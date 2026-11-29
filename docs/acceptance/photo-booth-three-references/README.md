@@ -95,3 +95,9 @@ Do **not** call this feature pixel-perfect, release-ready, or tested in customer
 7. Obtain independent review and CI green, then owner approval before any production deploy or website publication.
 
 **Current status:** Structural/backend implementation under review. Real live reference screenshot captures, authenticated account journeys, and pixel comparisons have **not been performed** in this environment. This file is an operational test contract, not a QA pass certificate.
+
+## Production rollout and safety
+
+See [PRODUCTION-ROLLOUT.md](PRODUCTION-ROLLOUT.md) for the exact, ordered production commands (backup, migrate, reference-only template
+install, queue restart, smoke checks), the per-account rebuild sequence, and the difference between a **code rollback** and a
+**published-website revision rollback**.

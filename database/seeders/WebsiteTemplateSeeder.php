@@ -237,6 +237,19 @@ class WebsiteTemplateSeeder extends Seeder
         ];
     }
 
+    /** The three opt-in reference Photo Booth template keys (the only rows the additive installer may create). */
+    public const REFERENCE_KEYS = ['photo_booth_reference_kaleb', 'photo_booth_reference_booths', 'photo_booth_reference_greenbelt'];
+
+    /**
+     * The three reference definitions, from the SAME single source the full seed uses (no second copy).
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public static function referenceTemplates(): array
+    {
+        return self::referencePhotoBoothTemplates(self::sharedPageManifest());
+    }
+
     /**
      * Opt-in reference layouts, additive to existing templates. No existing
      * template or published revision changes as a result of seeding.
