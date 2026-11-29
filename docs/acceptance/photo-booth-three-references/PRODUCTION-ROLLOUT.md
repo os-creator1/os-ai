@@ -92,7 +92,7 @@ php artisan queue:restart
 | What | Undoes | How |
 | --- | --- | --- |
 | **Published-site revision rollback** | A published website version → the earlier revision serves again (byte-identical public output, page identities kept) | Website → History → Rollback to that revision. Does **not** change code. |
-| **Code rollback** | The deployed Blade/CSS/PHP | `git checkout <PREVIOUS_SHA>`, `composer install --no-dev --optimize-autoloader`, `php artisan optimize:clear`, `php artisan queue:restart`. Does **not** change any website revision or the data below. |
+| **Code rollback** | The deployed Blade/CSS/PHP | After the ordering rule below: `git checkout <PREVIOUS_SHA>`, `composer install --no-dev --optimize-autoloader`, `php artisan optimize:clear`, `php artisan queue:restart`. Does **not** change any website revision or the data below. |
 
 The two migrations and the three template rows are data-only and are intentionally not reversed by a code rollback (published
 questionnaire versions are immutable and harmless; the extra template rows are simply unused). To hide the looks again without
@@ -102,4 +102,15 @@ deleting anything:
 update website_templates set is_active = 0 where `key` like 'photo_booth_reference_%';
 ```
 
-Sites already rebuilt to a reference look and published keep that frozen design until their own revision is rolled back.
+Hiding the template rows does **not** protect a site that is already published with a reference look.
+
+**Order matters once any account has published a reference look.** A published snapshot stores theme tokens and section data, but the
+page is still drawn by the deployed design registry, Blade components and CSS. The pre-PR release (`8042fc9`) does not recognise the
+three reference designs, so a code rollback would make those published pages render generically. Therefore:
+
+1. First roll **each affected site** back to a compatible (pre-reference) revision: Website → History → Rollback. Confirm the public
+   site renders as before.
+2. Only then perform the code rollback above.
+3. If any site must stay on its reference look, do **not** roll the code back; fix forward instead.
+
+Before anything has been published with a reference look, a code rollback is safe and needs no revision rollback.
