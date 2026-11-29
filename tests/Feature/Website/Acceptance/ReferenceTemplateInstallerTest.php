@@ -67,7 +67,7 @@ final class ReferenceTemplateInstallerTest extends TestCase
             $row = WebsiteTemplate::where('key', $definition['key'])->firstOrFail();
             $this->assertTrue($row->is_active);
             $this->assertSame('photo_booth_service', $row->niche_key);
-            $this->assertSame($definition['theme'], $row->theme);
+            $this->assertEquals($definition['theme'], $row->theme);   // MySQL JSON does not preserve key order
             $this->assertSame($definition['display_name'], $row->display_name);
         }
     }
