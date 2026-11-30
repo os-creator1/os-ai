@@ -217,6 +217,10 @@
 
     var FIELD_TEMPLATES = {
         hero: [
+            @if ($website->template_key === 'photo_booth_reference_kaleb')
+            {key: 'announcement', label: 'Booking announcement', type: 'text'},
+            {key: 'eyebrow', label: 'Script line above heading', type: 'text'},
+            @endif
             {key: 'heading', label: 'Heading', type: 'text'},
             {key: 'subheading', label: 'Subheading', type: 'text'},
             {key: 'background_image', label: 'Background photo', type: 'asset'},
