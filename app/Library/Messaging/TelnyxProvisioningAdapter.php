@@ -596,6 +596,8 @@ class TelnyxProvisioningAdapter implements MessagingProvisioningAdapter
 
             $profileResponse = $this->client()->post(self::API_BASE . '/messaging_profiles', [
                 'name' => sprintf('Business #%d', $business->id),
+                'webhook_url' => rtrim(config('app.url'), '/') . route('inbound.telnyx_managed', [], false),
+                'webhook_api_version' => '2',
                 // Required by Telnyx on every new Messaging Profile since 2024.
                 // This is a US-number product; do not whitelist every country.
                 'whitelisted_destinations' => ['US'],
