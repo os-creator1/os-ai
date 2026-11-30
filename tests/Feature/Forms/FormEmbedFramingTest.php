@@ -199,4 +199,97 @@ class FormEmbedFramingTest extends TestCase
         $this->assertStringContainsString('value="not-an-email"', $response->getContent());
         $this->assertStringContainsString($token, $response->getContent());
     }
+
+    // ------------------------------------------------------------ external websites (client-hosted)
+
+    private function directDeployment(Business $business, $location)
+    {
+        return $this->offered($business, $location, FormDeploymentSource::DirectLink);
+    }
+
+    private function saveOrigin(Business $business, $deployment, string $input, bool $add = true)
+    {
+        return app(FormManager::class)->changeExternalOrigin($business, $deployment->form, $deployment->location, $input, $add);
+    }
+
+    public function test_a_saved_external_origin_frames_only_that_deployment_with_an_exact_https_origin(): void
+    {
+        $mine = $this->directDeployment($this->business, $this->location);
+        $other = $this->directDeployment($this->business, $this->location);
+        [, $origin] = $this->saveOrigin($this->business, $mine, 'https://WWW.Example.com/contact?x=1#top');
+
+        $this->assertSame('https://www.example.com', $origin);
+        $this->get(route('public.forms.show', [$mine->uid]))->assertOk()
+            ->assertHeader('Content-Security-Policy', "frame-ancestors 'self' https://www.example.com");
+        $this->assertNull($this->get(route('public.forms.show', [$mine->uid]))->headers->get('X-Frame-Options'));
+        $this->get(route('public.forms.show', [$other->uid]))->assertHeader('Content-Security-Policy', "frame-ancestors 'self'");
+        $this->get(route('public.forms.thanks', [$mine->uid]))->assertHeader('Content-Security-Policy', "frame-ancestors 'self' https://www.example.com");
+    }
+
+    public function test_www_and_non_www_are_separate_origins_and_removal_takes_effect_on_the_next_load(): void
+    {
+        $dep = $this->directDeployment($this->business, $this->location);
+        $this->saveOrigin($this->business, $dep, 'example.com');
+        $this->saveOrigin($this->business, $dep, 'https://www.example.com/x');
+
+        $this->get(route('public.forms.show', [$dep->uid]))
+            ->assertHeader('Content-Security-Policy', "frame-ancestors 'self' https://example.com https://www.example.com");
+
+        $this->saveOrigin($this->business, $dep, 'https://www.example.com', false);
+
+        $this->get(route('public.forms.show', [$dep->uid]))->assertHeader('Content-Security-Policy', "frame-ancestors 'self' https://example.com");
+    }
+
+    public function test_a_request_origin_or_referer_never_authorises_a_site(): void
+    {
+        $dep = $this->directDeployment($this->business, $this->location);
+
+        $this->withHeaders(['Origin' => 'https://evil.example.net', 'Referer' => 'https://evil.example.net/page'])
+            ->get(route('public.forms.show', [$dep->uid]))->assertHeader('Content-Security-Policy', "frame-ancestors 'self'");
+    }
+
+    public function test_unsafe_inputs_are_refused_and_nothing_is_saved(): void
+    {
+        $dep = $this->directDeployment($this->business, $this->location);
+
+        foreach (['http://example.com', '*.example.com', 'https://*.example.com', 'javascript:alert(1)', 'https://user:pw@example.com', 'https://10.0.0.1', 'https://localhost', '', 'not a url'] as $bad) {
+            try {
+                $this->saveOrigin($this->business, $dep, $bad);
+                $this->fail('accepted '.$bad);
+            } catch (\App\Library\Forms\Exceptions\FormRuleException) {
+                $this->assertTrue(true);
+            }
+        }
+
+        $this->assertEmpty($dep->fresh()->external_origins);
+    }
+
+    public function test_another_businesss_deployment_cannot_be_edited_and_origins_do_not_leak_across_tenants(): void
+    {
+        $mine = $this->directDeployment($this->business, $this->location);
+        [, $other] = $this->formsTenant(\App\Enums\Entitlement\WorkspacePlanTier::Core, 'Other Business');
+        $theirLocation = $this->formsLocation($other, 'Elsewhere');
+        $theirs = $this->directDeployment($other, $theirLocation);
+        $this->saveOrigin($other, $theirs, 'https://attacker.example.net');
+
+        $this->get(route('public.forms.show', [$mine->uid]))->assertHeader('Content-Security-Policy', "frame-ancestors 'self'");
+
+        try {
+            $this->saveOrigin($this->business, $theirs, 'https://mine.example.com');
+            $this->fail('edited another business\'s deployment');
+        } catch (\App\Library\Forms\Exceptions\FormRuleException|\Throwable $e) {
+            $this->assertNotInstanceOf(\PHPUnit\Framework\AssertionFailedError::class, $e);
+        }
+
+        $this->assertSame(['https://attacker.example.net'], $theirs->fresh()->external_origins);
+    }
+
+    public function test_a_disabled_deployment_is_framable_by_nobody_even_with_saved_origins(): void
+    {
+        $dep = $this->directDeployment($this->business, $this->location);
+        $this->saveOrigin($this->business, $dep, 'https://www.example.com');
+        app(FormManager::class)->setDeployment($this->business, $dep->form, $this->location, false, FormDeploymentSource::DirectLink);
+
+        $this->get(route('public.forms.show', [$dep->uid]))->assertNotFound()->assertHeader('Content-Security-Policy', "frame-ancestors 'self'");
+    }
 }
