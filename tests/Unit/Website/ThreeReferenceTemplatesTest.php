@@ -219,6 +219,14 @@ final class ThreeReferenceTemplatesTest extends TestCase
         $this->assertStringNotContainsString('.website-faq-more { display: none; }', $css, 'visitors keep the route to the complete FAQ');
     }
 
+    public function test_the_review_layout_grows_and_wraps_with_the_number_of_reviews(): void
+    {
+        $css = (string) file_get_contents(public_path('css/website-design.css'));
+        $this->assertStringContainsString('.website-testimonials-row { display: flex; align-items: center; width: 1140px; min-height: 317px;', $css);
+        $this->assertStringContainsString('.website-testimonials-grid { display: flex; flex: 1 1 0; min-width: 0; flex-wrap: wrap;', $css);
+        $this->assertStringNotContainsString('width: 1140px; height: 317px;', $css, 'a fixed height would let long or many reviews overlap the next section');
+    }
+
     public function test_the_reference_fonts_are_self_hosted_with_the_exact_faces_the_reference_loads(): void
     {
         $css = (string) file_get_contents(public_path('css/website-reference-fonts.css'));
