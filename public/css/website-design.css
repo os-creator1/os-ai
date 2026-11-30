@@ -1870,3 +1870,75 @@ body.wd h1, body.wd h2, body.wd h3, body.wd h4 { font-family: var(--wd-font-head
     .wd-reference-kaleb .wd-footer-luxury .wd-footer-legal-links { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; margin-top: 19.6px; min-height: 94px; align-items: center; justify-items: center; }
     .wd-reference-kaleb .wd-footer-luxury .wd-footer-legal-links a { padding: 0 8px; text-align: center; }
 }
+
+/* ==========================================================================================================================
+   Kaleb destination pages (an event type, a service area, a booth, a legal document). Measured on the reference's own pages at 1440px.
+   ========================================================================================================================== */
+/* The footer already carries the phone, e-mail and service line; the contact band is never a section of its own on this design. */
+.wd-reference-kaleb .wd-band-contact_details { display: none; }
+
+@media (min-width: 1360px) {
+    /* Pages other than the home page use a compact header: 111px, a 75px logo and the menu on one row. */
+    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-header { height: 111px; }
+    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-header-inner { position: relative; height: 111px; }
+    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-header .wd-logo { flex: 0 0 74.8px; width: 74.8px; }
+    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-header .wd-logo img { width: 74.8px; height: 44.3px; }
+    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-header .wd-nav { position: static; margin: 0 0 0 61.4px; width: auto; }
+    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-nav-list { flex-wrap: nowrap; justify-content: flex-start; width: auto; gap: 0 12px; }
+    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-nav-list > .wd-nav-cta { position: absolute; left: 1137.6px; top: 27.1px; }
+}
+
+/* Content sections the owner wrote (a dark band like the introduction) and the closing sections (venues). */
+@media (min-width: 1200px) {
+    .wd-reference-kaleb .wd-band.wd-ref-content { background: #232323; padding: 80px 0 118px; }
+    .wd-reference-kaleb .wd-ref-content .wd-container, .wd-reference-kaleb .wd-ref-venues .wd-container, .wd-reference-kaleb .wd-ref-legal .wd-container { max-width: none; padding: 0; }
+    .wd-reference-kaleb .wd-ref-content .website-text { width: 1040px; margin: 0 auto; padding: 30px 0 0; text-align: center; }
+    .wd-reference-kaleb .wd-ref-content .wd-cta-icon img { display: block; margin: 0 auto; }
+    .wd-reference-kaleb .wd-ref-content .wd-section-title { margin: 22px 0 20px; font: 900 61px/79.3px var(--wd-font-head); color: #fff; text-align: center; }
+    .wd-reference-kaleb .wd-ref-content .website-text-body p { max-width: none; margin: 0 0 29.4px; font: 400 21px/29.4px var(--wd-font-body); color: #fff; text-align: center; }
+
+    .wd-reference-kaleb .wd-band.wd-ref-venues { background: #232323; padding: 42px 0 41px; }
+    .wd-reference-kaleb .wd-ref-venues .website-text { width: 1160px; margin: 0 auto; text-align: center; }
+    .wd-reference-kaleb .wd-ref-venues .wd-section-title { margin: 0 0 8px; font: 500 73px/65.7px "Corinthia", var(--wd-font-script); letter-spacing: 0; color: var(--wd-script-ink); text-align: center; }
+    .wd-reference-kaleb .wd-ref-venues .website-richtext-list { list-style: none; margin: 0; padding: 0; }
+    .wd-reference-kaleb .wd-ref-venues .website-richtext-list li { margin: 0 0 21px; }
+    .wd-reference-kaleb .wd-ref-venues .website-richtext-name { display: block; font: 400 20px/25.5px var(--wd-font-body); }
+    .wd-reference-kaleb .wd-ref-venues .website-richtext-name a { color: var(--wd-script-ink); text-decoration: none; }
+    .wd-reference-kaleb .wd-ref-venues .website-richtext-list p { max-width: 1060px; margin: 4px auto 0; font: 400 17px/25.5px var(--wd-font-body); color: #fff; }
+
+    /* The last feature row (the private-gallery band) as a band of its own, so content sections can sit above it. */
+    .wd-reference-kaleb .wd-band.wd-ref-feature-rows-last { background: #232323; padding: 0; overflow: visible; }
+    .wd-reference-kaleb .wd-ref-feature-rows-last .wd-container { max-width: none; padding: 0; }
+    .wd-reference-kaleb .wd-ref-feature-rows-last .website-backdrops-grid { display: block; width: auto; margin: 0; padding: 0; }
+}
+@media (min-width: 1300px) {
+    .wd-reference-kaleb .wd-ref-feature-rows-last figure { display: grid; grid-template-columns: 570px 570px; column-gap: 10px; width: 100%; margin: 0; padding: 0 145px; min-height: 390px; box-sizing: border-box; background: #232323; border: 0; box-shadow: none; }
+    .wd-reference-kaleb .wd-ref-feature-rows-last figure img { width: 570px; height: 380px; object-fit: cover; align-self: start; margin: -30px 0 0; }
+    .wd-reference-kaleb .wd-ref-feature-rows-last figcaption { width: 570px; text-align: center; align-self: start; margin-top: 84.3px; }
+    .wd-reference-kaleb .wd-ref-feature-rows-last figcaption h3 { margin: 0; font: 500 73px/65.7px "Corinthia", var(--wd-font-script); letter-spacing: 0; color: var(--wd-script-ink); text-align: center; }
+    .wd-reference-kaleb .wd-ref-feature-rows-last figcaption p { color: #fff; text-align: center; margin: 20.65px auto 0; font: 400 17px/25.5px var(--wd-font-body); }
+    .wd-reference-kaleb .wd-ref-feature-rows-last .wd-btn { margin: 16px 0 0; width: 255.33px; height: 55.92px; padding: 0; }
+}
+
+/* Owner-written legal documents: a plain white page, document text left-aligned in a readable column. */
+.wd-reference-kaleb .wd-ref-legal .website-text { max-width: 1040px; margin: 0 auto; padding: 0 1rem 3rem; text-align: left; }
+.wd-reference-kaleb .wd-ref-legal .website-text-body p, .wd-reference-kaleb .wd-ref-legal .website-richtext-list li { font: 400 20px/1.5 var(--wd-font-body); color: #000; margin: 0 0 1rem; }
+.wd-reference-kaleb .wd-ref-legal .website-richtext-heading { font: 700 24px/1.3 var(--wd-font-head); color: #000; margin: 2rem 0 0.75rem; }
+.wd-reference-kaleb .wd-ref-legal .website-richtext-list { margin: 0 0 1rem 1.5rem; padding: 0; }
+.wd-reference-kaleb .wd-ref-legal a { color: #000; text-decoration: underline; }
+
+/* Destination pages: the booth card, the availability body and the badges strip differ from the home page (measured at 1440px on a reference city page). */
+@media (min-width: 1260px) {
+    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-booths .wd-card { grid-template-columns: 545px 517px; column-gap: 24px; margin: 0 0 0 164px; padding: 55px 0 0; }
+    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-booths .wd-card-media { width: 545px; margin: 0; }
+    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-booths .wd-card-media img { width: 545px; height: 363px; }
+    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-booths .wd-card-body { width: 517px; }
+    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-booths .wd-card-body p:not(.wd-item-label) { width: 495px; }
+    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-availability .website-cta > p { width: 1018px; margin-inline: auto; font: 400 21px/36px var(--wd-font-body); }
+    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-band.wd-ref-badges { margin: 80px 0 0; }
+}
+
+@media (min-width: 1200px) {
+    /* A destination page's own paragraph under the feature rows heading (centred, 1088px). */
+    .wd-reference-kaleb .wd-ref-feature-rows .wd-features-intro { width: 1088px; max-width: none; margin: 38px auto 0; font: 400 21px/23.2px var(--wd-font-body); color: #000; text-align: center; }
+}

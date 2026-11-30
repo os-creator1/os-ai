@@ -1,0 +1,444 @@
+<?php
+
+namespace App\Library\Website\Setup;
+
+use App\Library\Website\Setup\Exceptions\InvalidAnswerException;
+use Illuminate\Support\Str;
+
+/**
+ * The optional, owner-written content of ONE destination page: an event type, a service area or a booth. Every field is optional and
+ * nothing is ever invented — a field left blank is simply not on the page. The values are stored beside (never inside) the lists
+ * that name the pages, as the companion answer `_page_content`, keyed `event:<slug>`, `area:<slug>` or `booth:<slug>`, so everything that
+ * reads those lists is unaffected and an older questionnaire version keeps working. A row's content travels with the row (the form
+ * submits it index-aligned with the names) and is re-keyed by slug on every save; the content of a removed row is dropped with it.
+ *
+ * Owner-written documents (the legal pages) use the same text markup: blank-line separated paragraphs, `#`/`##`/`###` headings,
+ * `- ` list items and `[label](https://address)` links, parsed here into plain structured blocks. There is no HTML anywhere: the
+ * blocks are escaped on output and a link is only kept when it is an https, http, mailto or tel address.
+ */
+final class PageContent
+{
+    public const ANSWER_KEY = '_page_content';
+
+    /** The photos an owner may pick for a page strip. */
+    public const MAX_STRIP_PHOTOS = 4;
+
+    /**
+     * Every field, grouped the way the wizard shows them. `type`: text (one line), textarea, markup (paragraph/heading/list text),
+     * photo (one gallery photo), photos (several, in the owner's order). The `example` is a grey placeholder only — never saved.
+     *
+     * @return array<string, array{label: string, fields: array<string, array{label: string, type: string, max: int, help?: string, example?: string}>}>
+     */
+    public static function groups(): array
+    {
+        return [
+            'top' => ['label' => 'Top of the page', 'fields' => [
+                'hero_eyebrow' => ['label' => 'Small line above the headline', 'type' => 'text', 'max' => 80],
+                'hero_headline' => ['label' => 'Page headline', 'type' => 'text', 'max' => 120],
+                'hero_text' => ['label' => 'Text under the headline', 'type' => 'textarea', 'max' => 300],
+                'hero_photo' => ['label' => 'Photo beside the headline', 'type' => 'photo', 'max' => 0],
+            ]],
+            'intro' => ['label' => 'Introduction', 'fields' => [
+                'intro_heading' => ['label' => 'Introduction heading', 'type' => 'text', 'max' => 120, 'help' => 'Put *asterisks* around words to set them in the script face.'],
+                'intro_body' => ['label' => 'Introduction text', 'type' => 'textarea', 'max' => 1500],
+                'experience_heading' => ['label' => 'Heading above the booth', 'type' => 'text', 'max' => 120],
+                'experience_intro' => ['label' => 'Text under that heading', 'type' => 'textarea', 'max' => 600],
+                'booth_heading' => ['label' => 'Booth title on this page', 'type' => 'text', 'max' => 120],
+                'booth_body' => ['label' => 'Booth description on this page', 'type' => 'textarea', 'max' => 1500],
+            ]],
+            'photos' => ['label' => 'Photos', 'fields' => [
+                'availability_heading' => ['label' => 'Heading above the photo strip', 'type' => 'text', 'max' => 120],
+                'availability_body' => ['label' => 'Text above the photo strip', 'type' => 'textarea', 'max' => 1200],
+                'photos' => ['label' => 'Photo strip (in order)', 'type' => 'photos', 'max' => self::MAX_STRIP_PHOTOS],
+            ]],
+            'features' => ['label' => 'Feature rows', 'fields' => [
+                'features_heading' => ['label' => 'Feature rows heading', 'type' => 'text', 'max' => 120],
+                'features_intro' => ['label' => 'Feature rows introduction', 'type' => 'textarea', 'max' => 1500],
+                'features_rows' => ['label' => 'Feature row wording', 'type' => 'markup', 'max' => 4000, 'help' => 'One block per row, in order: the first line is the row heading, the lines under it are its text. Separate rows with a blank line.'],
+            ]],
+            'content' => ['label' => 'Ordered content', 'fields' => [
+                'content' => ['label' => 'Content sections after the feature rows', 'type' => 'markup', 'max' => 8000, 'help' => 'A line starting with ## begins a section; paragraphs are separated by a blank line; "- [Name](https://address): description" adds a list item.'],
+                'closing_content' => ['label' => 'Content sections at the end of the page', 'type' => 'markup', 'max' => 8000, 'help' => 'Same format; shown below the final call to action.'],
+            ]],
+            'faq' => ['label' => 'Questions', 'fields' => [
+                'faq_heading' => ['label' => 'Questions heading', 'type' => 'text', 'max' => 120],
+                'faqs' => ['label' => 'Questions and answers', 'type' => 'markup', 'max' => 8000, 'help' => 'Start each question with "Q:" and its answer with "A:". Separate pairs with a blank line.'],
+            ]],
+            'cta' => ['label' => 'Call to action', 'fields' => [
+                'cta_eyebrow' => ['label' => 'Small line above the heading', 'type' => 'text', 'max' => 80],
+                'cta_heading' => ['label' => 'Heading', 'type' => 'text', 'max' => 120],
+                'cta_note' => ['label' => 'Small line under the button', 'type' => 'text', 'max' => 60],
+                'cta_photo' => ['label' => 'Background photo', 'type' => 'photo', 'max' => 0],
+            ]],
+        ];
+    }
+
+    /** @return array<string, array{label: string, type: string, max: int, help?: string}> */
+    public static function fields(): array
+    {
+        $out = [];
+
+        foreach (self::groups() as $group) {
+            $out += $group['fields'];
+        }
+
+        return $out;
+    }
+
+    /** The answer key of a page's content: `event:weddings`, `area:petal`, `booth:magic-mirror`. */
+    public static function key(string $kind, string $name): string
+    {
+        // A service area is named the way the owner wrote it ("Petal, MS"); its page is about the place, so "Petal".
+        return $kind . ':' . Str::slug($kind === 'area' ? trim(Str::before($name, ',')) : $name);
+    }
+
+    /**
+     * Cleans one page's submitted content. Text is trimmed and kept exactly as typed (no wording is changed, no length is silently
+     * cut: more than a field's limit is refused and nothing is saved). Photos must be this website's own gallery uids.
+     *
+     * @param  array<string, mixed>  $raw
+     * @param  array<int, string>  $ownedPhotoUids
+     * @return array<string, mixed>
+     */
+    public static function normalize(array $raw, array $ownedPhotoUids, string $label = 'this page'): array
+    {
+        $owned = array_flip($ownedPhotoUids);
+        $out = [];
+
+        foreach (self::fields() as $key => $field) {
+            $value = $raw[$key] ?? null;
+
+            if ($field['type'] === 'photo') {
+                $value = is_string($value) && isset($owned[$value]) ? $value : null;
+                if ($value !== null) {
+                    $out[$key] = $value;
+                }
+
+                continue;
+            }
+
+            if ($field['type'] === 'photos') {
+                $list = array_values(array_unique(array_filter((array) $value, fn ($uid) => is_string($uid) && isset($owned[$uid]))));
+
+                if (count($list) > $field['max']) {
+                    throw new InvalidAnswerException('Choose at most ' . $field['max'] . ' photos for ' . $label . ' (you selected ' . count($list) . '). Untick one and try again; your earlier selection was kept.');
+                }
+
+                if ($list !== []) {
+                    $out[$key] = $list;
+                }
+
+                continue;
+            }
+
+            $text = self::clean((string) (is_scalar($value) ? $value : ''), $field['type'] === 'text');
+
+            if ($text === '') {
+                continue;
+            }
+
+            if (mb_strlen($text) > $field['max']) {
+                throw new InvalidAnswerException($field['label'] . ' for ' . $label . ' can be at most ' . $field['max'] . ' characters (it has ' . mb_strlen($text) . '). Shorten it and try again; your earlier text was kept.');
+            }
+
+            $out[$key] = $text;
+        }
+
+        return $out;
+    }
+
+    /**
+     * Index-aligned submission -> content by key. `$rows[i]` is the JSON payload of the row named `$names[i]`.
+     *
+     * @param  array<int, mixed>  $names
+     * @param  array<int, mixed>  $rows
+     * @param  array<int, string>  $ownedPhotoUids
+     * @return array<string, array<string, mixed>>
+     */
+    public static function fromSubmission(string $kind, array $names, array $rows, array $ownedPhotoUids): array
+    {
+        $out = [];
+
+        foreach (array_values($names) as $index => $name) {
+            $name = trim(is_scalar($name) ? (string) $name : '');
+            $key = self::key($kind, $name);
+
+            if ($key === $kind . ':' || isset($out[$key])) {
+                continue;
+            }
+
+            $payload = $rows[$index] ?? null;
+            $payload = is_string($payload) ? json_decode($payload, true) : $payload;
+            $payload = is_array($payload) ? ($payload['page'] ?? $payload) : null;
+
+            if (! is_array($payload)) {
+                continue;
+            }
+
+            $clean = self::normalize($payload, $ownedPhotoUids, $name);
+
+            if ($clean !== []) {
+                $out[$key] = $clean;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * The saved content for one page, re-sanitised (an answer written by anything else is held to the same rules).
+     *
+     * @return array<string, mixed>
+     */
+    public static function for(mixed $stored, string $kind, string $name): array
+    {
+        $stored = is_array($stored) ? $stored : [];
+        $entry = $stored[self::key($kind, $name)] ?? null;
+
+        if (! is_array($entry)) {
+            return [];
+        }
+
+        $photos = [];
+        foreach (self::fields() as $key => $field) {
+            if (in_array($field['type'], ['photo', 'photos'], true)) {
+                $photos = array_merge($photos, (array) ($entry[$key] ?? []));
+            }
+        }
+
+        try {
+            return self::normalize($entry, array_values(array_filter($photos, 'is_string')), $name);
+        } catch (InvalidAnswerException) {
+            return [];
+        }
+    }
+
+    // ---------------------------------------------------------------- text markup
+
+    /** Trimmed text with normalised line endings; single-line fields lose their line breaks. */
+    private static function clean(string $text, bool $oneLine): string
+    {
+        $text = str_replace(["\r\n", "\r"], "\n", $text);
+        $text = preg_replace('/[^\P{C}\n\t]/u', '', $text) ?? '';
+
+        if ($oneLine) {
+            return trim(preg_replace('/\s+/u', ' ', $text) ?? '');
+        }
+
+        return trim($text);
+    }
+
+    /**
+     * Owner text -> structured blocks: `heading` (level 2-4), `paragraph` (lines joined with a space) and `list`
+     * (`- ` items, each with a name/text, an optional https/http/mailto/tel address and an optional description).
+     *
+     * @return array<int, array{type: string, level?: int, text?: string, items?: array<int, array<string, string>>}>
+     */
+    public static function blocks(string $text): array
+    {
+        $text = self::clean($text, false);
+
+        if ($text === '') {
+            return [];
+        }
+
+        $blocks = [];
+        $paragraph = [];
+        $list = [];
+
+        $flushParagraph = function () use (&$blocks, &$paragraph) {
+            if ($paragraph !== []) {
+                $blocks[] = ['type' => 'paragraph', 'text' => implode(' ', $paragraph)];
+                $paragraph = [];
+            }
+        };
+        $flushList = function () use (&$blocks, &$list) {
+            if ($list !== []) {
+                $blocks[] = ['type' => 'list', 'items' => $list];
+                $list = [];
+            }
+        };
+
+        foreach (explode("\n", $text) as $line) {
+            $line = rtrim($line);
+
+            if (trim($line) === '') {
+                $flushParagraph();
+                $flushList();
+
+                continue;
+            }
+
+            if (preg_match('/^(#{1,4})\s+(.+)$/u', $line, $m) === 1) {
+                $flushParagraph();
+                $flushList();
+                $blocks[] = ['type' => 'heading', 'level' => max(2, min(4, mb_strlen($m[1]) + 1)), 'text' => trim($m[2])];
+
+                continue;
+            }
+
+            if (preg_match('/^[-*]\s+(.+)$/u', $line, $m) === 1) {
+                $flushParagraph();
+                $list[] = self::listItem(trim($m[1]));
+
+                continue;
+            }
+
+            $flushList();
+            $paragraph[] = trim($line);
+        }
+
+        $flushParagraph();
+        $flushList();
+
+        return $blocks;
+    }
+
+    /**
+     * Content sections: each `##` heading starts a section; text before the first heading is a section without one.
+     *
+     * @return array<int, array{heading: ?string, blocks: array<int, array<string, mixed>>}>
+     */
+    public static function sections(string $text): array
+    {
+        $sections = [];
+        $current = null;
+
+        foreach (self::blocks($text) as $block) {
+            if ($block['type'] === 'heading' && ($block['level'] ?? 2) === 2) {
+                if ($current !== null) {
+                    $sections[] = $current;
+                }
+                $current = ['heading' => $block['text'], 'blocks' => []];
+
+                continue;
+            }
+
+            $current ??= ['heading' => null, 'blocks' => []];
+            $current['blocks'][] = $block;
+        }
+
+        if ($current !== null) {
+            $sections[] = $current;
+        }
+
+        return $sections;
+    }
+
+    /**
+     * "Q: ..." / "A: ..." pairs. The answer runs until the next "Q:" or the end; line breaks inside an answer become spaces.
+     *
+     * @return array<int, array{question: string, answer: string}>
+     */
+    public static function faqs(string $text): array
+    {
+        $items = [];
+        $question = null;
+        $answer = [];
+
+        $flush = function () use (&$items, &$question, &$answer) {
+            $joined = trim(implode(' ', $answer));
+            if ($question !== null && $question !== '' && $joined !== '') {
+                $items[] = ['question' => $question, 'answer' => $joined];
+            }
+            $question = null;
+            $answer = [];
+        };
+
+        foreach (explode("\n", self::clean($text, false)) as $line) {
+            $line = trim($line);
+
+            if (preg_match('/^Q\s*[:.)-]\s*(.+)$/iu', $line, $m) === 1) {
+                $flush();
+                $question = trim($m[1]);
+
+                continue;
+            }
+
+            if (preg_match('/^A\s*[:.)-]\s*(.*)$/iu', $line, $m) === 1 && $question !== null) {
+                $answer[] = trim($m[1]);
+
+                continue;
+            }
+
+            if ($line !== '' && $question !== null) {
+                $answer[] = $line;
+            }
+        }
+
+        $flush();
+
+        return $items;
+    }
+
+    /**
+     * Feature row wording: blocks separated by a blank line, first line the heading, the rest the text.
+     *
+     * @return array<int, array{heading: string, body: string}>
+     */
+    public static function rows(string $text): array
+    {
+        $rows = [];
+
+        foreach (preg_split('/\n\s*\n/u', self::clean($text, false)) ?: [] as $block) {
+            $lines = array_values(array_filter(array_map('trim', explode("\n", $block)), fn ($line) => $line !== ''));
+
+            if ($lines === []) {
+                continue;
+            }
+
+            $rows[] = ['heading' => array_shift($lines), 'body' => implode(' ', $lines)];
+        }
+
+        return $rows;
+    }
+
+    /** `Name: description`, `[Name](address): description`, `[Name](address)` or plain text. */
+    private static function listItem(string $line): array
+    {
+        if (preg_match('/^\[([^\]]+)\]\(([^)\s]+)\)\s*(?:[:\x{2014}-]\s*(.*))?$/u', $line, $m) === 1) {
+            $url = self::safeUrl($m[2]);
+
+            return array_filter(['name' => trim($m[1]), 'url' => $url, 'description' => trim((string) ($m[3] ?? ''))], fn ($v) => $v !== null && $v !== '');
+        }
+
+        return ['text' => $line];
+    }
+
+    /** Only https, http, mailto and tel addresses are ever kept (never javascript:, data: or a relative address). */
+    public static function safeUrl(string $url): ?string
+    {
+        $url = trim($url);
+
+        if ($url === '' || mb_strlen($url) > 500 || preg_match('/\s/u', $url) === 1) {
+            return null;
+        }
+
+        if (preg_match('#^https?://[^/\s]+#i', $url) === 1 || preg_match('/^(mailto|tel):[^\s]+$/i', $url) === 1) {
+            return $url;
+        }
+
+        return null;
+    }
+
+    /**
+     * Escaped HTML for a line of owner text with `[label](address)` links and `*accent*` words. Everything else is escaped.
+     */
+    public static function inline(string $text): string
+    {
+        $out = '';
+        $offset = 0;
+
+        if (preg_match_all('/\[([^\]]+)\]\(([^)\s]+)\)/u', $text, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE) !== false) {
+            foreach ($matches as $m) {
+                $start = (int) $m[0][1];
+                $out .= e(substr($text, $offset, $start - $offset));
+                $url = self::safeUrl($m[2][0]);
+                $out .= $url === null ? e($m[1][0]) : '<a href="' . e($url) . '" rel="noopener noreferrer"' . (str_starts_with(strtolower($url), 'http') ? ' target="_blank"' : '') . '>' . e($m[1][0]) . '</a>';
+                $offset = $start + strlen($m[0][0]);
+            }
+        }
+
+        return $out . e(substr($text, $offset));
+    }
+}

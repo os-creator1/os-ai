@@ -8,6 +8,9 @@
     @if (! empty($data['heading']))
         <h2 class="wd-section-title">{{ ($design ?? null) ? $design->sectionHeading((string) $data['heading']) : $data['heading'] }}</h2>
     @endif
+    @if (! empty($data['intro']))
+        <p class="wd-section-intro wd-features-intro">{{ $data['intro'] }}</p>
+    @endif
     <div class="website-backdrops-grid @if ($design ?? null) wd-grid @endif">
         @foreach (($data['items'] ?? []) as $item)
             @php($images = $item['images'] ?? [])

@@ -27,6 +27,8 @@ final class LocalAreaUsefulness
     public const VENUES = 'venues';
     public const LOGISTICS = 'logistics';
     public const PHOTOS = 'photos';
+    /** The owner wrote the page's own content (headline, introduction, sections ...): a distinct page of their making, never a doorway page. */
+    public const PAGE = 'page';
 
     private const MAX_VENUES = 8;
     public const MAX_PHOTOS = 6;
@@ -66,6 +68,10 @@ final class LocalAreaUsefulness
             $clean[self::PHOTOS] = array_slice($photos, 0, self::MAX_PHOTOS);
         }
 
+        if (($details[self::PAGE] ?? false) === true) {
+            $clean[self::PAGE] = true;
+        }
+
         return ['name' => $name, 'details' => $clean];
     }
 
@@ -75,6 +81,12 @@ final class LocalAreaUsefulness
      */
     public static function assess(array $area, ?string $baseCity, ?string $baseRegion = null): array
     {
+        // Content the owner wrote for this very page makes it a page of their own — including their base city, whose page is
+        // then the owner's deliberate choice rather than a second copy of the homepage.
+        if (($area['details'][self::PAGE] ?? false) === true) {
+            return ['qualifies' => true, 'signals' => [self::PAGE], 'reason' => 'You wrote this page\'s own content, so it gets its own page.'];
+        }
+
         if (self::isBasePlace($area['name'], $baseCity, $baseRegion)) {
             return [
                 'qualifies' => false,

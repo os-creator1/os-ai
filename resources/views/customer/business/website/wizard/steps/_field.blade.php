@@ -154,10 +154,14 @@
         @case('string_list')
             @php
                 $wantsAreaDetails = (bool) ($step['area_details'] ?? false);
+                $wantsPageContent = (bool) ($step['page_content'] ?? false);
                 // The first 40 gallery photos, PLUS every photo already assigned to an area (however far down the gallery it
                 // is), so a saved selection can never vanish from the panel — or be dropped by the next save.
                 $chosenUids = $wantsAreaDetails ? collect($answers[\App\Library\Website\Setup\ServiceAreaDetails::ANSWER_KEY] ?? [])->flatMap(fn ($d) => (array) ($d['photos'] ?? []))->unique()->values()->all() : [];
-                $galleryQuery = $wantsAreaDetails ? $website->assets()->where('purpose', \App\Enums\Website\WebsiteAssetPurpose::Gallery->value) : null;
+                if ($wantsPageContent) {
+                    $chosenUids = collect($answers[\App\Library\Website\Setup\PageContent::ANSWER_KEY] ?? [])->flatMap(fn ($d) => array_merge((array) ($d['photos'] ?? []), array_filter([$d['hero_photo'] ?? null, $d['cta_photo'] ?? null])))->merge($chosenUids)->unique()->values()->all();
+                }
+                $galleryQuery = ($wantsAreaDetails || $wantsPageContent) ? $website->assets()->where('purpose', \App\Enums\Website\WebsiteAssetPurpose::Gallery->value) : null;
                 $galleryTotal = $galleryQuery ? (clone $galleryQuery)->count() : 0;
                 $areaPhotos = $galleryQuery
                     ? $galleryQuery->orderBy('sort_order')->orderBy('id')->get()
@@ -170,6 +174,8 @@
                 'fieldName' => $n('value'),
                 'areaState' => $areaState[$stepKey] ?? null,
                 'areaDetailsName' => $wantsAreaDetails ? $n('area_details') : null,
+                'pageDetailsName' => $wantsPageContent ? $n('page_details') : null,
+                'pageContentSaved' => $answers[\App\Library\Website\Setup\PageContent::ANSWER_KEY] ?? [],
                 'areaDetailsSaved' => $wantsAreaDetails ? ($answers[\App\Library\Website\Setup\ServiceAreaDetails::ANSWER_KEY] ?? []) : [],
                 'areaPhotos' => $areaPhotos,
                 'areaPhotoTotal' => $galleryTotal,
@@ -177,7 +183,17 @@
             @break
 
         @case('repeatable_group')
-            @include('customer.business.website.wizard.steps._repeatable', ['rows' => is_array($answer) ? $answer : [], 'fieldBase' => $n('items')])
+            @php
+                $wantsPageContent = (bool) ($step['page_content'] ?? false);
+                $pageKind = ($step['item_kind'] ?? '') === 'event' ? 'event' : 'booth';
+                $pageChosen = collect($answers[\App\Library\Website\Setup\PageContent::ANSWER_KEY] ?? [])->flatMap(fn ($d) => array_merge((array) ($d['photos'] ?? []), array_filter([$d['hero_photo'] ?? null, $d['cta_photo'] ?? null])))->unique()->values()->all();
+                $pagePhotos = $wantsPageContent
+                    ? $website->assets()->where('purpose', \App\Enums\Website\WebsiteAssetPurpose::Gallery->value)->orderBy('sort_order')->orderBy('id')->get()
+                        ->values()->filter(fn ($asset, $i) => $i < 40 || in_array($asset->uid, $pageChosen, true))
+                        ->map(fn ($asset) => ['uid' => $asset->uid, 'url' => \App\Library\Website\Media\WebsiteMediaPayload::thumbUrl($asset), 'alt' => (string) ($asset->alt_text ?? '')])->values()->all()
+                    : [];
+            @endphp
+            @include('customer.business.website.wizard.steps._repeatable', ['rows' => is_array($answer) ? $answer : [], 'fieldBase' => $n('items'), 'pageKind' => $pageKind, 'pagePhotos' => $pagePhotos, 'pageContentSaved' => $answers[\App\Library\Website\Setup\PageContent::ANSWER_KEY] ?? []])
             @break
 
         @case('catalog_selection')

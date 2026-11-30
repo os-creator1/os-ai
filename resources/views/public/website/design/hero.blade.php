@@ -41,7 +41,12 @@
             @endif
             <h1 class="wd-hero-title">{{ $design->accentHeading($data['heading'] ?? '') }}</h1>
             @if (! empty($data['subheading']))
-                <p class="wd-hero-sub">{{ $data['subheading'] }}</p>
+                {{-- An owner line break starts a new paragraph (their own wording is shown as typed). --}}
+                @foreach (preg_split('/\R/u', (string) $data['subheading']) ?: [] as $subLine)
+                    @if (trim($subLine) !== '')
+                        <p class="wd-hero-sub">{{ trim($subLine) }}</p>
+                    @endif
+                @endforeach
             @endif
             @if (! empty($data['review_badge']['rating']))
                 @php($heroBadge = $data['review_badge'])

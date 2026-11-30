@@ -190,14 +190,14 @@ class PhotoboothWebsiteSetupQuestionnaireV3Seeder extends Seeder
             self::step('logo', 'Logo', 'image', false, 'website_look', 'logo', screen: 'basics'),
 
             self::step('base_location', 'Where are you based?', 'location', true, 'business_location', null, sharedFact: true, helpText: 'Your main city. We use it to suggest the areas you serve next.'),
-            self::step('service_area_cities', 'Where do you provide your services?', 'string_list', true, 'business_location', null, sharedFact: true, suggest: true, areaPages: false, areaDetails: true, helpText: 'One place per row — a city or area customers hire you in. Put your most important areas first. Optional: open "Add local details" on a place to add venues you have worked at, how serving it works, or event photos from there — that is what lets it earn its own page.'),
+            self::step('service_area_cities', 'Where do you provide your services?', 'string_list', true, 'business_location', null, sharedFact: true, suggest: true, areaPages: false, areaDetails: true, helpText: 'One place per row — a city or area customers hire you in. Put your most important areas first. Optional: open "Add local details" on a place to add venues you have worked at, how serving it works, or event photos from there — that is what lets it earn its own page.', pageContent: true),
 
             self::step('booth_services', 'What photo booth experiences do you offer?', 'repeatable_group', true, 'business_service', null,
                 helpText: 'Choose each experience you offer. Every one needs a real photo of that booth before your website can be published — you can add it now or later.',
-                presets: self::boothPresets(), rowFields: ['name', 'description', 'cover', 'extra_images', 'features', 'price', 'visible'], itemKind: 'service'),
+                presets: self::boothPresets(), rowFields: ['name', 'description', 'cover', 'extra_images', 'features', 'price', 'visible'], itemKind: 'service', pageContent: true),
             self::step('event_types', 'What types of events do you serve?', 'repeatable_group', true, 'business_service', null,
                 helpText: 'Tap the events you serve. We write the wording for you — change it any time.',
-                presets: self::eventPresets(), rowFields: ['name', 'description', 'cover', 'visible'], itemKind: 'event'),
+                presets: self::eventPresets(), rowFields: ['name', 'description', 'cover', 'visible'], itemKind: 'event', pageContent: true),
 
             self::step('pricing_strategy', 'How do you price your photo booth services?', 'select', true, 'answers', null,
                 helpText: 'This decides how prices appear across your website. We never show a price you haven\'t entered.',
@@ -279,6 +279,15 @@ class PhotoboothWebsiteSetupQuestionnaireV3Seeder extends Seeder
                 'message' => 'Message / additional details',
             ]),
             self::step('faq_items', 'What questions should your website answer?', 'repeatable_group', false, 'faq', null, defaults: 'faq', helpText: 'We filled in the common questions using your confirmed details. Edit, remove or add your own.'),
+
+            // The owner's own legal documents (all optional). Each becomes its own page, linked from the footer, with the owner's title and
+            // the document exactly as written: paragraphs, "#" headings, "- " lists and [label](https://address) links are kept.
+            self::step('legal_privacy_title', 'Privacy policy page title', 'text', false, 'answers', null, screen: 'legal_privacy', screenPrompt: 'Privacy policy page (optional)', screenHelp: 'Paste your own privacy policy. We never write legal text for you. Leave both boxes blank for no page.'),
+            self::step('legal_privacy_body', 'Privacy policy text', 'textarea', false, 'answers', null, screen: 'legal_privacy', helpText: 'Paragraphs are kept as you type them. Start a line with # for a heading, - for a list item, and write links as [label](https://address).', maxLength: 12000),
+            self::step('legal_terms_title', 'Terms and conditions page title', 'text', false, 'answers', null, screen: 'legal_terms', screenPrompt: 'Terms and conditions page (optional)', screenHelp: 'Paste your own terms and conditions. Leave both boxes blank for no page.'),
+            self::step('legal_terms_body', 'Terms and conditions text', 'textarea', false, 'answers', null, screen: 'legal_terms', helpText: 'Paragraphs are kept as you type them. Start a line with # for a heading, - for a list item, and write links as [label](https://address).', maxLength: 12000),
+            self::step('legal_service_title', 'Terms of service page title', 'text', false, 'answers', null, screen: 'legal_service', screenPrompt: 'Terms of service page (optional)', screenHelp: 'Paste your own terms of service. Leave both boxes blank for no page.'),
+            self::step('legal_service_body', 'Terms of service text', 'textarea', false, 'answers', null, screen: 'legal_service', helpText: 'Paragraphs are kept as you type them. Start a line with # for a heading, - for a list item, and write links as [label](https://address).', maxLength: 12000),
         ];
     }
 
@@ -308,6 +317,8 @@ class PhotoboothWebsiteSetupQuestionnaireV3Seeder extends Seeder
         ?string $defaults = null,
         ?array $templateHint = null,
         bool $ownerConfirms = false,
+        bool $pageContent = false,
+        ?int $maxLength = null,
     ): array {
         $step = [
             'key' => $key,
@@ -358,6 +369,14 @@ class PhotoboothWebsiteSetupQuestionnaireV3Seeder extends Seeder
 
         if ($ownerConfirms) {
             $step['owner_confirms'] = true;
+        }
+
+        if ($pageContent) {
+            $step['page_content'] = true;
+        }
+
+        if ($maxLength !== null) {
+            $step['max_length'] = $maxLength;
         }
 
         return $step;

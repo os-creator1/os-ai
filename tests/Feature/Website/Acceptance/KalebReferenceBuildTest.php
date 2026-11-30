@@ -131,17 +131,17 @@ final class KalebReferenceBuildTest extends TestCase
             'installed_from_version' => 1, 'state' => 'installed', 'required_feature_key' => 'forms', 'installed_record_id' => $form->id,
         ])->save();
         $this->deployment = app(FormManager::class)->setDeployment($this->business, $form, $this->business->primaryLocation()->firstOrFail(), true, FormDeploymentSource::Website);
+        $boothRow = ['key' => 'k-mirror', 'name' => $b['name'], 'description' => $b['description'], 'preset' => 'mirror', 'visible' => '1',
+            'image_path' => $this->uploadPhoto($b['cover']), 'extra_image_paths' => array_map(fn ($n) => $this->uploadPhoto($n), $b['extras'])];
+        $eventRows = array_map(
+            fn ($name, $i) => ['key' => 'e-' . $i, 'name' => $name, 'description' => '', 'preset' => ['weddings', 'corporate', 'private_parties'][$i], 'visible' => '1'],
+            $in['events'], array_keys($in['events']));
         $this->completeGuidedSetup([
             'business_name' => fn () => $this->continueBasics(['business_name' => $in['business']['name'], 'phone' => $in['business']['phone'], 'email' => $in['business']['email']]),
             'base_location' => fn () => $this->continueStep('base_location', ['value' => $in['location']]),
             'service_area_cities' => fn () => $this->continueStep('service_area_cities', ['value' => $in['cities']]),
-            'booth_services' => fn () => $this->continueStep('booth_services', ['items' => [[
-                'key' => 'k-mirror', 'name' => $b['name'], 'description' => $b['description'], 'preset' => 'mirror', 'visible' => '1',
-                'image_path' => $this->uploadPhoto($b['cover']), 'extra_image_paths' => array_map(fn ($n) => $this->uploadPhoto($n), $b['extras']),
-            ]]]),
-            'event_types' => fn () => $this->continueStep('event_types', ['items' => array_map(
-                fn ($name, $i) => ['key' => 'e-' . $i, 'name' => $name, 'description' => '', 'preset' => ['weddings', 'corporate', 'private_parties'][$i], 'visible' => '1'],
-                $in['events'], array_keys($in['events']))]),
+            'booth_services' => fn () => $this->continueStep('booth_services', ['items' => [$boothRow]]),
+            'event_types' => fn () => $this->continueStep('event_types', ['items' => $eventRows]),
             'pricing_strategy' => fn () => $this->continueStep('pricing_strategy', ['value' => 'custom_quote']),
             'packages' => null,
             'addons' => null,
@@ -163,10 +163,65 @@ final class KalebReferenceBuildTest extends TestCase
             $this->continueStep($step, ['value' => $value])->assertOk();
         }
 
+        $this->enterPageContent($in, $boothRow, $eventRows);
+
         Website::where('business_id', $this->business->id)->update(['template_key' => 'photo_booth_reference_kaleb']);
         $this->post($this->url('generate'), ['answers_revision' => $this->wizardSession()->answers_revision])->assertRedirect();
+        $attempt = \App\Models\WebsiteGuidedGenerationAttempt::query()->latest('id')->first();
+        $this->assertTrue($attempt !== null && $attempt->status === 'succeeded' || $attempt?->status === 'completed' || Website::where('business_id', $this->business->id)->firstOrFail()->pages()->exists(), 'generation failed: ' . json_encode($attempt?->only(['status', 'failure_reason'])));
 
         return Website::where('business_id', $this->business->id)->firstOrFail();
+    }
+
+    /**
+     * The owner's per-page content and legal documents, entered through the same wizard screens an owner uses (each event type, area and
+     * booth carries its own page content; the photos are chosen from the gallery just uploaded).
+     */
+    private function enterPageContent(array $in, array $boothRow, array $eventRows): void
+    {
+        $pages = $in['page_content'] ?? [];
+
+        if ($pages !== []) {
+            // The reference's own Gallery page shows 37 event photos: the page photos above plus enough of those to reach that many.
+            $files = KalebReferenceInputs::pagePhotoFiles($pages);
+            foreach ($in['gallery_page'] ?? [] as $file) {
+                if (count($files) + count($in['gallery']) >= 37) {
+                    break;
+                }
+                $files[] = $file;
+            }
+            $files = array_values(array_unique($files));
+            $uids = array_combine($files, $this->uploadGallery($files));
+            $json = function (string $key) use ($pages, $uids): string {
+                $c = $pages[$key] ?? [];
+                foreach (['hero_photo', 'cta_photo'] as $photo) {
+                    if (isset($c[$photo])) {
+                        $c[$photo] = $uids[$c[$photo]];
+                    }
+                }
+                if (isset($c['photos'])) {
+                    $c['photos'] = array_map(fn ($file) => $uids[$file], $c['photos']);
+                }
+
+                return json_encode($c, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            };
+
+            $this->continueStep('booth_services', ['items' => [$boothRow + ['page_content' => $json('booth:' . $boothRow['name'])]]])->assertOk();
+            $this->continueStep('event_types', ['items' => array_map(fn (array $row) => $row + ['page_content' => $json('event:' . $row['name'])], $eventRows)])->assertOk();
+            $this->continueStep('service_area_cities', [
+                'value' => $in['cities'],
+                'page_details' => array_map(fn (string $city) => $json('area:' . trim(explode(',', $city)[0])), $in['cities']),
+            ])->assertOk();
+        }
+
+        foreach ($in['legal'] ?? [] as $kind => $document) {
+            $response = $this->jpost($this->url('autosave', 'legal_' . $kind . '_title'), [
+                'answers_revision' => $this->wizardSession()->answers_revision,
+                '__present' => ['legal_' . $kind . '_title', 'legal_' . $kind . '_body'],
+                's' => ['legal_' . $kind . '_title' => ['value' => $document['title']], 'legal_' . $kind . '_body' => ['value' => $document['body']]],
+            ]);
+            $this->assertSame(200, $response->getStatusCode(), 'legal ' . $kind . ': ' . $response->getContent());
+        }
     }
 
     /** Publishes inside the isolated test database and writes the PUBLIC pages (no preview banner), as a visitor would see them. */

@@ -17,13 +17,15 @@
     // Optional per-area local details (the step's `area_details` flag): saved beside the list, keyed by the area's slug.
     $detailsName = ! empty($areaDetailsName) ? $areaDetailsName : null;
     $detailsBySlug = is_array($areaDetailsSaved ?? null) ? $areaDetailsSaved : [];
-    $galleryPhotos = $detailsName ? ($areaPhotos ?? []) : [];
+    $galleryPhotos = ($detailsName || ! empty($pageDetailsName)) ? ($areaPhotos ?? []) : [];
     $rowFor = fn (string $entry) => [
         'value' => $entry,
         'detailsName' => $detailsName,
         'detail' => $detailsBySlug[\Illuminate\Support\Str::slug($entry)] ?? [],
         'galleryPhotos' => $galleryPhotos,
         'galleryTotal' => $areaPhotoTotal ?? count($galleryPhotos),
+        'pageHiddenName' => ! empty($pageDetailsName) ? $pageDetailsName : null,
+        'pageSaved' => ! empty($pageDetailsName) ? \App\Library\Website\Setup\PageContent::for($pageContentSaved ?? [], 'area', trim(\Illuminate\Support\Str::before($entry, ','))) : [],
     ];
 @endphp
 @if ($area)

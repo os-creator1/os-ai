@@ -83,7 +83,65 @@ final class KalebReferenceInputs
             ],
             'closing_background' => '68694dccb1dd8116c73b735c-r1200.webp',
             'logo' => '6adcba2c736386d0dc9f98cb-r1200.webp',
+            // Each destination page's own content and the legal documents (all optional in the wizard).
+            'page_content' => self::pageContent(),
+            'legal' => self::legal(),
+            'gallery_page' => self::galleryPagePhotos(),
         ];
+    }
+
+    /** @return array<string, mixed> the reference's per-page owner content, as captured from its published pages (file names for photos) */
+    private static function pagesFile(): array
+    {
+        static $data = null;
+
+        return $data ??= (array) json_decode((string) file_get_contents(__DIR__ . '/kaleb-pages.json'), true);
+    }
+
+    /**
+     * The owner's content for each destination page, keyed `event:<name>`, `area:<name>` or `booth:<name>` (PageContent fields; photos are file names).
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    public static function pageContent(): array
+    {
+        return (array) (self::pagesFile()['pages'] ?? []);
+    }
+
+    /** @return array<string, array{title: string, body: string}> the owner's legal documents by kind */
+    public static function legal(): array
+    {
+        return (array) (self::pagesFile()['legal'] ?? []);
+    }
+
+    /** @return array<int, string> the photos of the reference's own Gallery page, in order */
+    public static function galleryPagePhotos(): array
+    {
+        return array_values((array) (self::pagesFile()['gallery_page'] ?? []));
+    }
+
+    /**
+     * Every photo file the page content refers to, once each.
+     *
+     * @param  array<string, array<string, mixed>>  $pages
+     * @return array<int, string>
+     */
+    public static function pagePhotoFiles(array $pages): array
+    {
+        $files = [];
+
+        foreach ($pages as $content) {
+            foreach (['hero_photo', 'cta_photo'] as $key) {
+                if (! empty($content[$key])) {
+                    $files[] = $content[$key];
+                }
+            }
+            foreach ((array) ($content['photos'] ?? []) as $file) {
+                $files[] = $file;
+            }
+        }
+
+        return array_values(array_unique($files));
     }
 
     /** Strings that belong to the first business only; no page of any other business may contain them. */
@@ -121,6 +179,10 @@ final class KalebReferenceInputs
         $in['features'] = [['name' => 'Warm Glow Wall', 'description' => 'A soft lit wall for portraits.', 'photo' => 'other-f1.jpg'], ['name' => 'Props Box', 'description' => 'Hats, signs and more.', 'photo' => 'other-f2.jpg']];
         $in['closing_background'] = 'other-closing.jpg';
         $in['logo'] = 'other-logo.png';
+        // The other business enters no per-page content and no legal documents: its pages are the generated defaults.
+        $in['page_content'] = [];
+        $in['legal'] = [];
+        $in['gallery_page'] = [];
 
         return $in;
     }

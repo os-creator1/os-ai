@@ -102,7 +102,19 @@ final class WebsiteSectionValidator
             ],
             WebsiteSectionType::Text => [
                 'heading' => 'nullable|string|max:120',
-                'body' => 'required|string|max:5000',
+                'body' => 'required|string|max:12000',
+                // An owner-written document or content band, kept as structured blocks (heading / paragraph / list). The body above is
+                // the plain-text equivalent. Links inside are validated and rendered by PageContent::inline(); there is no HTML here.
+                'icon' => 'nullable|string',
+                'blocks' => 'nullable|array|max:400',
+                'blocks.*.type' => 'required_with:blocks|in:heading,paragraph,list',
+                'blocks.*.level' => 'nullable|integer|min:2|max:4',
+                'blocks.*.text' => 'nullable|string|max:6000',
+                'blocks.*.items' => 'nullable|array|max:80',
+                'blocks.*.items.*.text' => 'nullable|string|max:1000',
+                'blocks.*.items.*.name' => 'nullable|string|max:200',
+                'blocks.*.items.*.description' => 'nullable|string|max:1500',
+                'blocks.*.items.*.url' => 'nullable|string|max:500',
             ],
             WebsiteSectionType::ImageText => [
                 'heading' => 'nullable|string|max:120',
@@ -126,7 +138,7 @@ final class WebsiteSectionValidator
                 'items.*.extra_images.*' => 'string',
                 'editorial' => 'nullable|boolean',
                 'eyebrow' => 'nullable|string|max:80',
-                'intro' => 'nullable|string|max:400',
+                'intro' => 'nullable|string|max:800',
                 'item_label' => 'nullable|string|max:40',
                 // Luxury Photo Booth link lists (events / areas) and the button under the areas list.
                 'link_list' => 'nullable|boolean',
@@ -152,7 +164,7 @@ final class WebsiteSectionValidator
             ],
             WebsiteSectionType::Cta => [
                 'heading' => 'required|string|max:120',
-                'body' => 'nullable|string|max:800',
+                'body' => 'nullable|string|max:1500',
                 // Optional photo tile (Greenbelt's "popular dates" strip) and the small icon above a heading (Luxury Photo Booth bands).
                 'image' => 'nullable|string',
                 'icon' => 'nullable|string',
@@ -191,7 +203,7 @@ final class WebsiteSectionValidator
             ],
             WebsiteSectionType::Gallery => [
                 'heading' => 'nullable|string|max:120',
-                'items' => 'required|array|min:1|max:24',
+                'items' => 'required|array|min:1|max:64',
                 'items.*.image' => 'required|string',
             ],
             // Customer-uploaded MP4s (WebsiteAssetUploadService::storeVideo), referenced by asset uid like images are.
@@ -220,9 +232,11 @@ final class WebsiteSectionValidator
             // create_business_backdrops_table migration).
             WebsiteSectionType::Backdrops => [
                 'heading' => 'nullable|string|max:120',
+                // Optional paragraph under the heading (the owner's own wording for a destination page).
+                'intro' => 'nullable|string|max:1500',
                 'items' => 'required|array|min:1|max:20',
                 'items.*.name' => 'required|string|max:160',
-                'items.*.description' => 'nullable|string|max:500',
+                'items.*.description' => 'nullable|string|max:800',
                 'items.*.availability' => 'required|boolean',
                 'items.*.images' => 'required|array|min:1|max:10',
                 'items.*.images.*.url' => 'required|string',
@@ -296,6 +310,16 @@ final class WebsiteSectionValidator
 
         $errors = [];
 
+        if ($type === WebsiteSectionType::Text) {
+            foreach ((array) ($data['blocks'] ?? []) as $b => $block) {
+                foreach ((array) ($block['items'] ?? []) as $i => $item) {
+                    if (isset($item['url']) && ! WebsiteUrlRules::isValid((string) $item['url'])) {
+                        $errors["blocks.{$b}.items.{$i}.url"][] = 'The URL must be https, tel: or mailto: only.';
+                    }
+                }
+            }
+        }
+
         foreach ($urlFields as $field) {
             if (str_contains($field, '*')) {
                 $buttons = $data['buttons'] ?? [];
@@ -339,6 +363,7 @@ final class WebsiteSectionValidator
             WebsiteSectionType::Hero => ['background_image'],
             WebsiteSectionType::ImageText => ['image', 'image_secondary'],
             WebsiteSectionType::Cta => ['image', 'icon'],
+            WebsiteSectionType::Text => ['icon'],
             WebsiteSectionType::Testimonials => ['badge_image'],
             default => [],
         };

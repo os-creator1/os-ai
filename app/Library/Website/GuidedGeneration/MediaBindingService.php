@@ -110,6 +110,12 @@ final class MediaBindingService
                 continue;
             }
 
+            // A page composed with its own areas list (the Luxury Photo Booth destination page) already links every place; it gets no
+            // second, generated "also serving" strip or services list.
+            if (collect($page['sections'] ?? [])->contains(fn ($section) => ($section['data']['ref'] ?? null) === 'areas')) {
+                continue;
+            }
+
             // A place page leads on to the real service pages (up to three, as linked cards), so a visitor and a crawler
             // both reach "what do you do here" from "where do you work". Planned pages only; nothing is invented.
             $serviceItems = array_map(
@@ -1170,7 +1176,7 @@ final class MediaBindingService
                 continue;
             }
 
-            $items = array_map(fn ($asset) => ['image' => $asset->uid], array_slice($assets, 0, 24));
+            $items = array_map(fn ($asset) => ['image' => $asset->uid], array_slice($assets, 0, 64));
             $pages[$index]['sections'] = $this->withContentSection($page['sections'] ?? [], ['type' => 'gallery', 'data' => ['heading' => 'Photos', 'items' => $items]]);
         }
 

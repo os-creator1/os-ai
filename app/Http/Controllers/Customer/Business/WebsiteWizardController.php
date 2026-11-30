@@ -22,6 +22,7 @@ use App\Library\Website\Setup\WebsiteCreationStage;
 use App\Library\Website\Setup\WebsiteCreationStateResolver;
 use App\Library\Business\BusinessImageStore;
 use App\Library\Website\Gallery\ImageAltText;
+use App\Library\Website\Setup\PageContent;
 use App\Library\Website\Setup\ServiceAreaDetails;
 use App\Library\Website\Setup\ServiceAreaList;
 use App\Library\Website\Setup\WebsiteReviewSourceStatus;
@@ -773,6 +774,38 @@ class WebsiteWizardController extends CustomerBaseController
                     (array) $stepRequest->input('area_details', []),
                     $galleryUids,
                 );
+            }
+
+            // The optional page content of each event type, area or booth also travels with its row, and is stored beside the
+            // lists as one companion answer (`_page_content`, keyed event:/area:/booth: + the row's slug). This step replaces only
+            // ITS OWN kind of keys, so the other lists' content is never lost; a submission that carries no page payload at all
+            // (an older form) leaves what was saved untouched.
+            if ($screenStep['page_content'] ?? false) {
+                $isAreaList = ($screenStep['input_type'] ?? '') === 'string_list';
+                $kind = $isAreaList ? 'area' : (($screenStep['item_kind'] ?? '') === 'event' ? 'event' : 'booth');
+                $carries = $isAreaList ? $stepRequest->has('page_details') : $stepRequest->has('items');
+
+                if ($carries) {
+                    $uids = $response->website->assets()
+                        ->where('purpose', \App\Enums\Website\WebsiteAssetPurpose::Gallery->value)
+                        ->pluck('uid')->all();
+
+                    if ($isAreaList) {
+                        $names = (array) $stepRequest->input('value', []);
+                        $payloads = (array) $stepRequest->input('page_details', []);
+                    } else {
+                        $items = array_values(array_filter((array) $stepRequest->input('items', []), fn ($item) => is_array($item) && trim((string) ($item['name'] ?? '')) !== ''));
+                        $names = array_map(fn ($item) => (string) ($item['name'] ?? ''), $items);
+                        $payloads = array_map(fn ($item) => $item['page_content'] ?? null, $items);
+                    }
+
+                    $kept = array_filter(
+                        (array) ($values[PageContent::ANSWER_KEY] ?? ($response->answers[PageContent::ANSWER_KEY] ?? [])),
+                        fn ($key) => ! str_starts_with((string) $key, $kind . ':'),
+                        ARRAY_FILTER_USE_KEY,
+                    );
+                    $values[PageContent::ANSWER_KEY] = $kept + PageContent::fromSubmission($kind, $names, $payloads, $uids);
+                }
             }
         }
 

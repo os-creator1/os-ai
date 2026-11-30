@@ -37,7 +37,7 @@ use Illuminate\Support\Facades\DB;
  */
 final class WebsiteGalleryManager
 {
-    public const MAX_GALLERY_ASSETS = 24;
+    public const MAX_GALLERY_ASSETS = 64;
 
     public const MAX_CUSTOM_SECTION_ASSETS = 6;
 

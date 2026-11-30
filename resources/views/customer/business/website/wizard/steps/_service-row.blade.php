@@ -90,6 +90,14 @@
         </div>
     @endif
 
+    @if (! empty($step['page_content']))
+        @include('customer.business.website.wizard.steps._page-content', [
+            'pageSaved' => \App\Library\Website\Setup\PageContent::for($pageContentSaved ?? [], $pageKind ?? 'booth', (string) ($row['name'] ?? '')),
+            'pagePhotos' => $pagePhotos ?? [],
+            'pageHiddenName' => $f('page_content'),
+        ])
+    @endif
+
     <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
         @if ($has('visible'))
             <label class="form-check mb-0 me-auto">
