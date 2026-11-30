@@ -1630,8 +1630,8 @@ body.wd h1, body.wd h2, body.wd h3, body.wd h4 { font-family: var(--wd-font-head
     .wd-reference-kaleb .wd-ref-feature-rows figcaption h3 { margin: 0; font: 500 73px/65.7px "Corinthia", var(--wd-font-script); color: var(--wd-script-ink); text-align: center; }
     .wd-reference-kaleb .wd-ref-feature-rows figcaption p { margin: 19px 0 0; font: 400 17px/25.5px var(--wd-font-body); color: #000; text-align: left; }
     .wd-reference-kaleb .wd-ref-feature-rows .wd-feature-link:not(.wd-btn) { display: inline-block; margin-top: 18px; padding: 5px 0; font: 400 12px/21px var(--wd-font-body); color: var(--wd-script-ink); text-decoration: none; }
-    .wd-reference-kaleb .wd-ref-feature-rows figure:has(.wd-btn) { grid-template-columns: 570px 570px; column-gap: 10px; width: 100%; margin: 75px 0 0; padding: 0 145px; height: 389px; background: #232323; box-sizing: border-box; }
-    .wd-reference-kaleb .wd-ref-feature-rows figure:has(.wd-btn) img { width: 570px; align-self: start; margin: -30px 0 0; }
+    .wd-reference-kaleb .wd-ref-feature-rows figure:has(.wd-btn) { grid-template-columns: 570px 570px; column-gap: 10px; width: 100%; margin: 75px 0 0; padding: 0 145px; min-height: 389px; background: #232323; box-sizing: border-box; }
+    .wd-reference-kaleb .wd-ref-feature-rows figure:has(.wd-btn) img { width: 570px; height: 380px; object-fit: cover; align-self: start; margin: -30px 0 0; }
     .wd-reference-kaleb .wd-ref-feature-rows figure:has(.wd-btn) figcaption { width: 570px; text-align: center; }
     .wd-reference-kaleb .wd-ref-feature-rows figure:has(.wd-btn) figcaption p { color: #fff; text-align: center; margin: 10px auto 0; }
     .wd-reference-kaleb .wd-ref-feature-rows figure:has(.wd-btn) .wd-btn { margin-top: 20px; width: 256px; }

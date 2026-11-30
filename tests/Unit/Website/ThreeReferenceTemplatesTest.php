@@ -217,6 +217,9 @@ final class ThreeReferenceTemplatesTest extends TestCase
         // 175 + 2*530 + 30 = 1265px, and the button row 145 + 570 + 10 + 570 = 1295px: neither may apply below 1300px.
         $this->assertMatchesRegularExpression('/@media \(min-width: 1300px\)\s*\{\s*\/\* feature rows[^@]*figure:has\(\.wd-btn\) \{ grid-template-columns: 570px 570px;/s', $css);
         $this->assertStringNotContainsString('.website-faq-more { display: none; }', $css, 'visitors keep the route to the complete FAQ');
+        // The button row grows with its content and its photo box is fixed (any aspect ratio is cropped to it), so it can never cover the next section.
+        $this->assertStringContainsString('padding: 0 145px; min-height: 389px;', $css);
+        $this->assertStringContainsString('figure:has(.wd-btn) img { width: 570px; height: 380px; object-fit: cover;', $css);
     }
 
     public function test_the_review_layout_grows_and_wraps_with_the_number_of_reviews(): void
