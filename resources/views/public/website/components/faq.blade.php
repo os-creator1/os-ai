@@ -16,7 +16,7 @@
     <div class="website-faq-list">
         @foreach ($faqItems as $faqIndex => $item)
             {{-- A design may show the first answer open (the owner's reference does); every other answer starts closed. --}}
-            <details class="website-faq-item" @if (! empty($data['open_first']) && $faqIndex === 0) open @endif>
+            <details class="website-faq-item"{!! ! empty($data['open_first']) && $faqIndex === 0 ? ' open' : '' !!}>
                 <summary>{{ $item['question'] ?? '' }}</summary>
                 <p>{{ $item['answer'] ?? '' }}</p>
             </details>
