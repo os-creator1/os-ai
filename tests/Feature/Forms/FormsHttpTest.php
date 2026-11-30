@@ -102,6 +102,7 @@ class FormsHttpTest extends TestCase
             'activate' => ['POST', $this->formsRoute('activate', $w, $b, [$this->form->uid]), []],
             'deactivate' => ['POST', $this->formsRoute('deactivate', $w, $b, [$this->form->uid]), []],
             'locations.set' => ['POST', $this->formsRoute('locations.set', $w, $b, [$this->form->uid, $this->downtown->uid]), ['enabled' => 1]],
+            'locations.embed-origins' => ['POST', $this->formsRoute('locations.embed-origins', $w, $b, [$this->form->uid, $this->downtown->uid]), ['action' => 'add', 'website_url' => 'https://www.example.com']],
             'builder.save' => ['POST', $this->formsRoute('builder.save', $w, $b, [$this->form->uid]), $this->builderDocument(['base_version' => (int) $this->form->current_version])],
             'builder.preview' => ['POST', $this->formsRoute('builder.preview', $w, $b, [$this->form->uid]), $this->builderDocument()],
             'notifications' => ['GET', $this->formsRoute('notifications', $w, $b, [$this->form->uid]), []],
@@ -278,6 +279,37 @@ class FormsHttpTest extends TestCase
 
         $this->post($this->formsRoute('locations.set', $w, $b, [$form->uid, $this->downtown->uid]), ['enabled' => 0])->assertRedirect();
         $this->assertFalse((bool) $deployment->fresh()->is_enabled);
+    }
+
+    public function test_a_business_user_adds_and_removes_an_external_website_for_the_embed(): void
+    {
+        $this->authenticateAs($this->owner);
+        [$w, $b] = [$this->workspace, $this->business];
+        $form = $this->makeForm($b, ['name' => 'Gallery inquiry'], true);
+        $this->post($this->formsRoute('locations.set', $w, $b, [$form->uid, $this->downtown->uid]), ['enabled' => 1])->assertRedirect();
+        $deployment = FormDeployment::where('form_id', $form->id)->firstOrFail();
+        $url = $this->formsRoute('locations.embed-origins', $w, $b, [$form->uid, $this->downtown->uid]);
+
+        $this->post($url, ['action' => 'add', 'website_url' => 'https://www.Client-Site.com/contact?a=1'])
+            ->assertRedirect()->assertSessionHas('flash_success');
+        $this->assertSame(['https://www.client-site.com'], $deployment->fresh()->external_origins);
+        $this->get($this->formsRoute('edit', $w, $b, [$form->uid]))
+            ->assertSee('data-role="forms-embed-origin"', false)->assertSee('https://www.client-site.com')->assertSee('Save website');
+
+        $this->post($url, ['action' => 'add', 'website_url' => 'http://client-site.com'])->assertSessionHasErrors('forms');
+        $this->assertSame(['https://www.client-site.com'], $deployment->fresh()->external_origins);
+
+        $this->post($url, ['action' => 'remove', 'website_url' => 'https://www.client-site.com'])->assertRedirect();
+        $this->assertSame([], $deployment->fresh()->external_origins);
+    }
+
+    public function test_a_foreign_businesss_form_cannot_have_embed_origins_changed_through_my_business(): void
+    {
+        [, $otherBusiness] = $this->formsTenant(name: 'Other Studio');
+        $theirs = $this->makeForm($otherBusiness, ['name' => 'Theirs']);
+        $this->authenticateAs($this->owner);
+
+        $this->post($this->formsRoute('locations.embed-origins', $this->workspace, $this->business, [$theirs->uid, $this->downtown->uid]), ['action' => 'add', 'website_url' => 'https://x.example.com'])->assertNotFound();
     }
 
     public function test_the_list_offers_a_live_link_only_where_the_public_form_would_open(): void

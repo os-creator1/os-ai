@@ -5,6 +5,7 @@ namespace App\Library\Forms;
 use App\Enums\Business\BusinessLocationLifecycleState;
 use App\Enums\Forms\FormDeploymentSource;
 use App\Enums\Forms\FormLifecycleState;
+use App\Library\Forms\Embed\ExternalOrigin;
 use App\Library\Forms\Exceptions\FormRuleException;
 use App\Library\Forms\Exceptions\FormStaleVersionException;
 use App\Models\Business;
@@ -261,6 +262,55 @@ final class FormManager
             }
 
             return $deployment;
+        });
+    }
+
+    public const MAX_EXTERNAL_ORIGINS = 10;
+
+    /**
+     * Authorise (or stop authorising) one external website origin to display this form deployment.
+     * The origin is normalised to an exact https origin; the deployment is re-derived under lock from the form's own
+     * Business and Location, so another Business's deployment is never reachable.
+     *
+     * @return array{0: FormDeployment, 1: string} the deployment and the exact origin that was added / removed
+     */
+    public function changeExternalOrigin(Business $business, Form $form, BusinessLocation $location, string $input, bool $add): array
+    {
+        $origin = ExternalOrigin::normalize($input);
+
+        if ($origin === null) {
+            throw new FormRuleException('Enter your website address as a normal https:// page URL, for example https://www.example.com/contact.');
+        }
+
+        return DB::transaction(function () use ($business, $form, $location, $origin, $add): array {
+            $locked = $this->lock($business, $form);
+
+            $deployment = FormDeployment::query()
+                ->where('form_id', $locked->id)
+                ->where('business_location_id', $location->id)
+                ->where('source', FormDeploymentSource::DirectLink->value)
+                ->where('is_enabled', true)
+                ->lockForUpdate()
+                ->first();
+
+            if ($deployment === null || ! BusinessLocation::query()->whereKey($location->id)->where('business_id', $locked->business_id)->exists()) {
+                throw new FormRuleException('Offer this form at the location before choosing where it may be embedded.');
+            }
+
+            $origins = collect($deployment->external_origins ?? []);
+
+            if ($add) {
+                if (! $origins->contains($origin) && $origins->count() >= self::MAX_EXTERNAL_ORIGINS) {
+                    throw new FormRuleException('A form can be embedded on at most '.self::MAX_EXTERNAL_ORIGINS.' website addresses. Remove one first.');
+                }
+                $origins->push($origin);
+            } else {
+                $origins = $origins->reject(fn ($saved) => $saved === $origin);
+            }
+
+            $deployment->forceFill(['external_origins' => $origins->unique()->sort()->values()->all()])->save();
+
+            return [$deployment, $origin];
         });
     }
 

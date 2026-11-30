@@ -187,6 +187,31 @@ class FormsController extends Controller
         );
     }
 
+    /** Add or remove one external website that may display this form's public link (client's own site). */
+    public function setEmbedOrigin(Request $request, string $workspaceUid, string $businessUid, string $formUid, string $locationUid): RedirectResponse
+    {
+        [, $business, $location] = $this->formsLocationScope($workspaceUid, $businessUid, $locationUid);
+        $form = $this->formOrAbort($business, $formUid);
+
+        $data = $request->validate([
+            'action' => ['required', 'in:add,remove'],
+            'website_url' => ['required', 'string', 'max:2048'],
+        ]);
+
+        try {
+            [, $origin] = $this->forms->changeExternalOrigin($business, $form, $location, $data['website_url'], $data['action'] === 'add');
+        } catch (FormRuleException $exception) {
+            return $this->refused($exception);
+        }
+
+        return $this->backToEdit($workspaceUid, $businessUid, $form)->with(
+            'flash_success',
+            $data['action'] === 'add'
+                ? $origin.' can now display this form. Copy the embed code and paste it into your website.'
+                : $origin.' can no longer display this form.'
+        );
+    }
+
     /**
      * Shape validation only — the RULES (field bounds, types, the Opportunity
      * requirement) are FormManager's, so the limits here are deliberately loose
