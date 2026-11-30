@@ -144,9 +144,13 @@ final class WebsiteSectionValidator
             ],
             WebsiteSectionType::Cta => [
                 'heading' => 'required|string|max:120',
-                'body' => 'nullable|string|max:300',
-                // Optional photo tile (Greenbelt's "popular dates" strip).
+                'body' => 'nullable|string|max:800',
+                // Optional photo tile (Greenbelt's "popular dates" strip) and the small icon above a heading (Luxury Photo Booth bands).
                 'image' => 'nullable|string',
+                'icon' => 'nullable|string',
+                // The strip of the owner's own photos under the heading (at most four).
+                'strip_images' => 'nullable|array|max:4',
+                'strip_images.*' => 'string',
                 'buttons' => 'required|array|min:1|max:2',
                 'buttons.*.label' => 'required|string|max:40',
                 'buttons.*.url' => 'required|string',
@@ -316,7 +320,7 @@ final class WebsiteSectionValidator
         $assetFields = match ($type) {
             WebsiteSectionType::Hero => ['background_image'],
             WebsiteSectionType::ImageText => ['image', 'image_secondary'],
-            WebsiteSectionType::Cta => ['image'],
+            WebsiteSectionType::Cta => ['image', 'icon'],
             default => [],
         };
 
@@ -324,6 +328,12 @@ final class WebsiteSectionValidator
 
         foreach ($assetFields as $field) {
             $this->checkAssetValue($data[$field] ?? null, $field, $validAssetUids, $allowAssetReferences, $errors);
+        }
+
+        if ($type === WebsiteSectionType::Cta) {
+            foreach ((array) ($data['strip_images'] ?? []) as $j => $stripUid) {
+                $this->checkAssetValue(is_string($stripUid) ? $stripUid : null, "strip_images.{$j}", $validAssetUids, $allowAssetReferences, $errors);
+            }
         }
 
         if ($type === WebsiteSectionType::Services || $type === WebsiteSectionType::Gallery) {

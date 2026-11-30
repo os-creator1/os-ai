@@ -639,9 +639,15 @@ final class WebsiteHealthChecker
             foreach ($page->sections ?? [] as $section) {
                 $data = $section['data'] ?? [];
 
-                foreach (['background_image', 'image', 'image_secondary'] as $key) {
+                foreach (['background_image', 'image', 'image_secondary', 'icon'] as $key) {
                     if (! empty($data[$key]) && is_string($data[$key])) {
                         $uids[$data[$key]] = true;
+                    }
+                }
+
+                foreach ((array) ($data['strip_images'] ?? []) as $stripUid) {
+                    if (is_string($stripUid) && $stripUid !== '') {
+                        $uids[$stripUid] = true;
                     }
                 }
 

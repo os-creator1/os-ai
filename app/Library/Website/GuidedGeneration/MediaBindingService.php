@@ -560,9 +560,9 @@ final class MediaBindingService
         // for one narrow, already-bound purpose each — see
         // bindCustomSection()/mirrorPackageImages()). Ordered by the
         // owner's own gallery `sort_order`, not insertion id.
-        // An image the owner categorised as an award/press badge belongs to the badge strip only: never the hero, a photo slot or the Gallery.
+        // An image the owner categorised as an award/press badge (or a small section icon) belongs to that strip/mark only: never the hero, a photo slot or the Gallery.
         $assets = $website->assets()->where('purpose', WebsiteAssetPurpose::Gallery->value)
-            ->where(fn ($query) => $query->whereNull('category_tag')->orWhere('category_tag', '!=', 'award_badge'))
+            ->where(fn ($query) => $query->whereNull('category_tag')->orWhereNotIn('category_tag', ['award_badge', 'section_icon']))
             ->orderBy('sort_order')->orderBy('id')->get();
         $warnings = $formWarnings;
 

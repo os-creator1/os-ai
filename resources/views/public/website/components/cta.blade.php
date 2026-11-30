@@ -18,7 +18,12 @@
         {{-- Decorative photo tile of a promotional strip (the heading and the button carry the meaning). --}}
         <div class="wd-cta-photo">{{ \App\Library\Website\Media\ResponsiveImage::tag($ctaPhoto, '(min-width: 900px) 34vw, 100vw', ['alt' => '']) }}</div>
     @endif
-    <h2>{{ $data['heading'] ?? '' }}</h2>
+    @php($ctaIcon = ! empty($data['icon']) && is_string($data['icon']) ? ($assetsByUid[$data['icon']] ?? null) : null)
+    @if ($ctaIcon)
+        {{-- The owner's small line-art mark above the heading: decorative (the heading carries the meaning). --}}
+        <div class="wd-cta-icon">{{ \App\Library\Website\Media\ResponsiveImage::tag($ctaIcon, '120px', ['alt' => '']) }}</div>
+    @endif
+    <h2>{{ ($design ?? null) ? $design->sectionHeading((string) ($data['heading'] ?? '')) : ($data['heading'] ?? '') }}</h2>
     @if (! empty($data['body']))
         <p>{{ $data['body'] }}</p>
     @endif

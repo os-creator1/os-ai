@@ -1,0 +1,86 @@
+{
+ "viewport": 1440,
+ "range_px": [
+  0,
+  2873
+ ],
+ "mode": "reference-ink (--wd-script-ink:#fac815, --wd-btn-label:#fff, --wd-eyebrow-ink:#cbd5e0)",
+ "bands": {
+  "announcement + header": {
+   "changed_pixels": 22789,
+   "of": 289440,
+   "bbox": [
+    135,
+    80,
+    1439,
+    170
+   ]
+  },
+  "hero": {
+   "changed_pixels": 234733,
+   "of": 685440,
+   "bbox": [
+    140,
+    227,
+    1299,
+    648
+   ]
+  },
+  "awards strip": {
+   "changed_pixels": 31191,
+   "of": 493920,
+   "bbox": [
+    170,
+    727,
+    1284,
+    889
+   ]
+  },
+  "dark introduction": {
+   "changed_pixels": 8546,
+   "of": 1131840,
+   "bbox": [
+    268,
+    1475,
+    1172,
+    1708
+   ]
+  },
+  "experience + package": {
+   "changed_pixels": 167169,
+   "of": 1536480,
+   "bbox": [
+    0,
+    2020,
+    1439,
+    2872
+   ]
+  }
+ },
+ "total_changed": 464428,
+ "total": 4137120,
+ "photographic_and_logo_regions": {
+  "header logo": {
+   "changed_pixels": 6563,
+   "of": 14014
+  },
+  "hero photo": {
+   "changed_pixels": 218081,
+   "of": 220800
+  },
+  "badge images": {
+   "changed_pixels": 31191,
+   "of": 192660
+  },
+  "dark intro icon": {
+   "changed_pixels": 0,
+   "of": 11880
+  },
+  "booth photos": {
+   "changed_pixels": 143806,
+   "of": 195520
+  }
+ },
+ "non_photographic_changed_pixels": 64787,
+ "non_photographic_total_px": 3502246
+}

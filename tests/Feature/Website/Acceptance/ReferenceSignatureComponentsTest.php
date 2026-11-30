@@ -77,7 +77,7 @@ final class ReferenceSignatureComponentsTest extends TestCase
     }
 
     /** @return array{0: Website, 1: array<int, array<string, mixed>>} */
-    private function generate(string $templateKey, int $photos = 6, int $badges = 0, array $setup = [], ?string $announcement = null, array $copy = []): array
+    private function generate(string $templateKey, int $photos = 6, int $badges = 0, array $setup = [], ?string $announcement = null, array $copy = [], int $icons = 0): array
     {
         $this->tenant(['name' => 'Signature Fixture'], ['city' => 'Boise', 'region' => 'ID']);
         // Event types carry the owner's own event photographs (as in the guided-path fixture), so the event cards are realistic.
@@ -90,6 +90,7 @@ final class ReferenceSignatureComponentsTest extends TestCase
         if ($badges > 0) {
             $this->badgeUids = $this->uploadGallery($badges, 'award_badge', false);
         }
+        $this->iconUids = $icons > 0 ? $this->uploadGallery($icons, 'section_icon', false) : [];
         $this->galleryUids = $gallery;
         if ($announcement !== null) {
             $this->continueStep('announcement_text', ['value' => $announcement])->assertOk();
@@ -109,6 +110,9 @@ final class ReferenceSignatureComponentsTest extends TestCase
 
     /** @var array<int, string> */
     private array $galleryUids = [];
+
+    /** @var array<int, string> */
+    private array $iconUids = [];
 
     private function homeHtml(Website $website): string
     {
@@ -241,6 +245,38 @@ final class ReferenceSignatureComponentsTest extends TestCase
         $this->assertStringContainsString('Our Booths Line-up', $html, 'another design shows the heading plain');
         $this->assertStringNotContainsString('*Line-up*', $html);
         $this->assertStringNotContainsString('SHOULD NOT APPEAR', $html);
+    }
+
+    public function test_kaleb_intro_shows_the_owners_first_section_icon_above_its_heading_and_icons_never_enter_the_photo_pools(): void
+    {
+        [$website, $sections] = $this->generate('photo_booth_reference_kaleb', 6, 0, [], null, ['intro_heading' => 'We Make Every Event *Extraordinary!*'], 2);
+
+        $intro = $this->section($sections, 'intro');
+        $this->assertSame('cta', $intro['type']);
+        $this->assertSame($this->iconUids[0], $intro['data']['icon'], 'the first uploaded icon is the introduction\'s mark');
+        $this->assertSame('We Make Every Event *Extraordinary!*', $intro['data']['heading']);
+
+        // Icons are never a hero, a booth/event photo, a gallery photo or a badge.
+        $pooled = collect($sections)->flatMap(fn ($s) => array_merge(
+            [$s['data']['background_image'] ?? null, $s['data']['image'] ?? null, $s['data']['image_secondary'] ?? null],
+            collect($s['data']['items'] ?? [])->pluck('image')->all(),
+        ))->filter()->all();
+        $this->assertSame([], array_values(array_intersect($pooled, $this->iconUids)));
+
+        $html = $this->homeHtml($website);
+        $this->assertStringContainsString('class="wd-cta-icon"', $html);
+        $this->assertStringContainsString('We Make Every Event <span class="wd-accent-word">Extraordinary!</span>', $html);
+    }
+
+    public function test_kaleb_without_icons_has_no_icon_and_a_long_story_is_kept_whole_up_to_eight_hundred_characters(): void
+    {
+        $about = str_repeat('A sentence that is exactly fifty characters long. ', 12);   // 600 characters
+        [$website, $sections] = $this->generate('photo_booth_reference_kaleb', 6, 0, ['about_story' => fn () => $this->continueStep('about_story', ['value' => trim($about)])]);
+
+        $intro = $this->section($sections, 'intro');
+        $this->assertArrayNotHasKey('icon', $intro['data']);
+        $this->assertSame(trim($about), $intro['data']['body'], 'the whole story, not a 300-character cut');
+        $this->assertStringNotContainsString('wd-cta-icon', $this->homeHtml($website));
     }
 
     public function test_kaleb_without_badge_images_has_no_awards_strip_and_invents_nothing(): void

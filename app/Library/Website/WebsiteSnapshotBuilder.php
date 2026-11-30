@@ -258,8 +258,19 @@ final class WebsiteSnapshotBuilder
             $uids[] = $data['image_secondary'];
         }
 
-        if ($type === WebsiteSectionType::Cta && ! empty($data['image']) && is_string($data['image'])) {
-            $uids[] = $data['image'];
+        if ($type === WebsiteSectionType::Cta) {
+            foreach (['image', 'icon'] as $key) {
+                if (! empty($data[$key]) && is_string($data[$key])) {
+                    $uids[] = $data[$key];
+                }
+            }
+
+            // The strip of photos under a call-to-action heading (Luxury Photo Booth availability band).
+            foreach ((array) ($data['strip_images'] ?? []) as $uid) {
+                if (is_string($uid) && $uid !== '') {
+                    $uids[] = $uid;
+                }
+            }
         }
 
         if ($type === WebsiteSectionType::Video) {

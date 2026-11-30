@@ -238,7 +238,7 @@ final class PhotoBoothBlueprint
         $intro = trim((string) $f['about']) === '' ? null : [
             'type' => 'image_text',
             'data' => [
-                'heading' => $this->copy($f, 'intro_heading', $kaleb ? 'We make every event extraordinary!' :
+                'heading' => $this->copy($f, 'intro_heading', $kaleb ? 'We make every event *extraordinary!*' :
                     ($booths ? 'Photo booth rental' . ($f['city'] === null ? '' : ' in ' . $f['city']) :
                     'Looking for a photo booth rental' . ($f['city'] === null ? '?' : ' in ' . $f['city'] . '?'))),
                 'body' => Str::limit((string) $f['about'], 3000, ''),
@@ -252,18 +252,19 @@ final class PhotoBoothBlueprint
             ] : []),
         ];
 
-        // Kaleb's intro is a centred dark band with ONE button; the CTA section holds a 300-character body, so the owner's story is
+        // Kaleb's intro is a centred dark band with ONE button; the CTA section holds an 800-character body, so a longer story is
         // shortened at a sentence boundary there (the full story stays on the About page). A first sentence longer than that keeps
-        // the full-text intro instead — never a mid-sentence cut.
+        // the full-text intro instead — never a mid-sentence cut. The owner's first small icon (when they uploaded one) sits above the heading.
         if ($kaleb && $intro !== null) {
-            $short = $this->sentenceExcerpt((string) $f['about'], 300);
+            $short = $this->sentenceExcerpt((string) $f['about'], 800);
             if ($short !== null) {
-                $intro = ['type' => 'cta', 'data' => [
+                $intro = ['type' => 'cta', 'data' => array_filter([
                     'heading' => $intro['data']['heading'],
                     'body' => $short,
+                    'icon' => $f['icons'][0] ?? null,
                     'buttons' => [$this->primaryCta($f)],
                     'ref' => 'intro',
-                ]];
+                ], fn ($v) => $v !== null)];
             }
         }
 
@@ -993,8 +994,10 @@ final class PhotoBoothBlueprint
         $faq = $customerFaq !== [] ? $customerFaq : array_map(fn (array $i) => ['question' => $i['question'], 'answer' => $i['answer']], $this->defaults->faq($business, $answers));
 
         // Award/press badge images (owner-categorised) are a strip of their own, never part of the photo gallery.
-        $notBadge = fn ($query) => $query->whereNull('category_tag')->orWhere('category_tag', '!=', 'award_badge');
+        $notBadge = fn ($query) => $query->whereNull('category_tag')->orWhereNotIn('category_tag', ['award_badge', 'section_icon']);
         $gallery = $website->assets()->where('purpose', WebsiteAssetPurpose::Gallery->value)->where($notBadge)->orderBy('sort_order')->orderBy('id')->pluck('uid')->all();
+        // Small line-art marks the owner uploaded for the headings of the Luxury Photo Booth bands, in upload order (never part of the gallery).
+        $icons = $website->assets()->where('purpose', WebsiteAssetPurpose::Gallery->value)->where('category_tag', 'section_icon')->orderBy('sort_order')->orderBy('id')->limit(2)->pluck('uid')->all();
         $badges = $website->assets()->where('purpose', WebsiteAssetPurpose::Gallery->value)->where('category_tag', 'award_badge')->orderBy('sort_order')->orderBy('id')->limit(8)->pluck('uid')->all();
 
         $backdrops = BusinessBackdrop::where('business_id', $business->id)->where('availability', true)->orderBy('position')->with('images')->get()
@@ -1029,6 +1032,7 @@ final class PhotoBoothBlueprint
             'faq' => $faq,
             'gallery' => $gallery,
             'badges' => $badges,
+            'icons' => $icons,
             'backdrops' => $backdrops,
             'about' => $about,
             'package_links' => (array) ($context['package_links'] ?? []),

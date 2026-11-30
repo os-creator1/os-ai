@@ -122,6 +122,7 @@ final class KalebReferenceBuildTest extends TestCase
         ]);
         $this->uploadGallery($in['gallery'], null, true);
         $this->uploadGallery($in['badges'], 'award_badge');
+        $this->uploadGallery($in['icons'], 'section_icon');
         $this->jpost($this->url('logo.upload'), ['logo' => $this->file($in['logo']), 'logo_alt' => $in['business']['name']])->assertOk();
         foreach ($in['copy'] as $step => $value) {
             $this->continueStep($step, ['value' => $value])->assertOk();
