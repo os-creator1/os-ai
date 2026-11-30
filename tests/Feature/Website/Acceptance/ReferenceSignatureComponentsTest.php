@@ -279,6 +279,20 @@ final class ReferenceSignatureComponentsTest extends TestCase
         $this->assertStringNotContainsString('wd-cta-icon', $this->homeHtml($website));
     }
 
+    public function test_the_page_editor_loads_the_stored_section_data_whole_so_a_save_cannot_drop_unedited_fields(): void
+    {
+        [$website] = $this->generate('photo_booth_reference_kaleb', 6, 0, [], null, ['services_eyebrow' => 'EXPLORE OUR PACKAGE', 'booth_label' => 'PACKAGE', 'services_heading' => 'Our Photo Booth *Experience*']);
+        $home = $website->pages()->where('is_home', true)->firstOrFail();
+
+        $this->app->usePublicPath(base_path('public'));   // the editor layout reads the real asset manifest
+        $html = $this->get(route('customer.workspaces.businesses.website.pages.edit', [$this->workspace->uid, $this->business->uid, $home->uid]))->assertOk()->getContent();
+        // The editor receives the stored data (including fields it has no control for) and starts every save from it.
+        $this->assertStringContainsString('EXPLORE OUR PACKAGE', $html);
+        $this->assertStringContainsString('item_label', $html);
+        $this->assertStringContainsString('wrap._orig = data;', $html);
+        $this->assertStringContainsString('JSON.parse(JSON.stringify(block._orig || {}))', $html);
+    }
+
     public function test_kaleb_without_badge_images_has_no_awards_strip_and_invents_nothing(): void
     {
         [, $sections] = $this->generate('photo_booth_reference_kaleb', 6, 0);

@@ -166,9 +166,9 @@ final class ThreeReferenceTemplatesTest extends TestCase
         $css = (string) file_get_contents(public_path('css/website-design.css'));
         // Tablet (700-959px): the split hero stays side by side for Kaleb and Greenbelt, as on the references.
         $this->assertMatchesRegularExpression('/@media \(min-width: 700px\) and \(max-width: 959px\)\s*\{[^@]*wd-reference-kaleb \.wd-hero-is-split \.wd-hero-grid/s', $css);
-        // Phones and tablets: the booth card is ONE column by default (photos above the text); the two-column placement exists only from 1200px.
+        // Phones and tablets: the booth card is ONE column by default (photos above the text); the two-column placement (it needs 1254px) exists only from 1260px.
         $this->assertMatchesRegularExpression('/\.wd-reference-kaleb \.wd-ref-booths \.wd-card \{ display: grid; grid-template-columns: minmax\(0, 1fr\);/', $css);
-        $this->assertMatchesRegularExpression('/@media \(min-width: 1200px\)\s*\{[^@]*\.wd-reference-kaleb \.wd-ref-booths \.wd-card \{ display: grid; grid-template-columns: 375px 525px;/s', $css);
+        $this->assertMatchesRegularExpression('/@media \(min-width: 1260px\)\s*\{[^@]*\.wd-reference-kaleb \.wd-ref-booths \.wd-card \{ display: grid; grid-template-columns: 375px 525px;/s', $css);
         // The inline header only starts where it fits (the nav lists measure 624-675px).
         $this->assertStringContainsString('@media (min-width: 920px) and (max-width: 959px)', $css);
     }
@@ -185,6 +185,21 @@ final class ThreeReferenceTemplatesTest extends TestCase
         $this->assertSame('&lt;b&gt;x&lt;/b&gt; <span class="wd-accent-word">&lt;i&gt;y&lt;/i&gt;</span>', (string) $kaleb->sectionHeading('<b>x</b> *<i>y</i>*'), 'every part is escaped');
         $this->assertSame('Our Photo Booth Experience', (string) $booths->sectionHeading('Our Photo Booth *Experience*'), 'other designs show the words plain, without asterisks');
         $this->assertSame('Areas we serve', \App\Library\Website\Design\WebsiteDesign::stripAccentMarkers('Areas we *serve*'));
+    }
+
+    public function test_the_section_icon_is_constrained_at_every_width_and_the_page_editor_keeps_unedited_section_data(): void
+    {
+        $css = (string) file_get_contents(public_path('css/website-design.css'));
+        // Outside any media query: phones and tablets never get a full-width icon.
+        $this->assertMatchesRegularExpression('/^\.wd-cta-icon img \{ display: block; width: 120px; max-width: 100%;/m', $css);
+
+        // Saving a page in the editor starts from the stored section/item data, so fields the editor does not show (script-word markers,
+        // photos, labels, design options) are never silently dropped.
+        $editor = (string) file_get_contents(resource_path('views/customer/business/website/page-form.blade.php'));
+        $this->assertStringContainsString("var data = JSON.parse(JSON.stringify(block._orig || {}));", $editor);
+        $this->assertStringContainsString("var item = JSON.parse(JSON.stringify(row._orig || {}));", $editor);
+        $this->assertStringContainsString('wrap._orig = data;', $editor);
+        $this->assertStringContainsString('row._orig = item;', $editor);
     }
 
     public function test_the_reference_fonts_are_self_hosted_with_the_exact_faces_the_reference_loads(): void

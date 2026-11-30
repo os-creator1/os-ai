@@ -1504,6 +1504,9 @@ body.wd h1, body.wd h2, body.wd h3, body.wd h4 { font-family: var(--wd-font-head
     .wd-reference-kaleb .wd-ref-booths .wd-section-title { margin-top: 0; margin-bottom: 0; font: 900 61px/79.3px "Sen", "Montserrat", sans-serif; letter-spacing: 0; text-transform: none; color: #000; }
     .wd-reference-kaleb .wd-ref-booths .wd-section-title .wd-accent-word { font: 900 61px/79.3px "Corinthia", var(--wd-font-script); -webkit-text-stroke: 0; padding: 0; color: var(--wd-script-ink); }
     .wd-reference-kaleb .wd-ref-booths .wd-section-intro { margin-top: 0; margin-bottom: 67px; font: 400 21px/29.4px var(--wd-font-body); color: #000; }
+}
+/* The two-column booth layout needs 249px + 375px + 105px + 525px = 1254px: it starts at 1260px; below that the booth card stacks (photos above the text). */
+@media (min-width: 1260px) {
     .wd-reference-kaleb .wd-ref-booths .website-services-grid { display: block; margin: 0; padding: 0; }
     .wd-reference-kaleb .wd-ref-booths .wd-card { display: grid; grid-template-columns: 375px 525px; column-gap: 105px; justify-content: start; align-items: center; margin: 0 0 0 249px; padding: 20px 0 0; background: transparent; border: 0; box-shadow: none; text-align: center; }
     .wd-reference-kaleb .wd-ref-booths .wd-card-media { grid-column: 1; align-self: center; margin: 0 0 6px; width: 375px; display: flex; flex-direction: column; gap: 20px; }
@@ -1538,13 +1541,16 @@ body.wd h1, body.wd h2, body.wd h3, body.wd h4 { font-family: var(--wd-font-head
     .wd-reference-kaleb .wd-ref-badges .website-gallery-item img { display: block; width: 100%; height: auto; max-height: none; aspect-ratio: auto; object-fit: contain; }
 }
 
+/* The small mark above a call-to-action heading: 120px wide at every width, centred, never larger than its container. */
+.wd-cta-icon img { display: block; width: 120px; max-width: 100%; height: auto; margin: 0 auto 1rem; }
+
 /* Kaleb dark introduction band (small icon, heading with its script word, paragraph, button). Measured at 1440px: band 786px, content 1040px. */
 @media (min-width: 1200px) {
     .wd-reference-kaleb .wd-band.wd-ref-intro { padding: 80px 0 97px; }
     .wd-reference-kaleb .wd-ref-intro .wd-container { max-width: none; padding: 0; }
     .wd-reference-kaleb .wd-ref-intro .website-cta { width: 1040px; max-width: none; margin: 0 auto; padding: 30px 0 0; text-align: center; }
     .wd-reference-kaleb .wd-cta-icon { margin: 0; }
-    .wd-reference-kaleb .wd-cta-icon img { display: block; width: 120px; height: auto; margin: 0 auto; }
+    .wd-reference-kaleb .wd-cta-icon img { margin: 0 auto; }
     .wd-reference-kaleb .wd-ref-intro .website-cta h2 { max-width: none; margin: 20px 0 10.7px; font: 900 61px/79.3px var(--wd-font-head); color: #fff; text-align: center; }
     .wd-reference-kaleb .wd-ref-intro .website-cta h2 .wd-accent-word { font: 900 100px/100px "Corinthia", var(--wd-font-script); -webkit-text-stroke: 0; padding: 0; color: #fac815; position: relative; top: -9px; }
     .wd-reference-kaleb .wd-ref-intro .website-cta p { max-width: none; margin: 0; font: 400 21px/29.4px var(--wd-font-body); color: #fff; }
