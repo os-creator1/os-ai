@@ -54,6 +54,9 @@ final class WebsitePageComposer
 
         $related = app(\App\Library\Website\Blog\WebsiteRelatedArticles::class)->forPage($website, $page, $pages, $isPreview);
 
+        // A design that serves the owner's ready-made WebP renditions as supplied (Luxury Photo Booth) says so for this render.
+        \App\Library\Website\Media\ResponsiveImage::preserveSupplied((bool) ($design?->variants['preserve_renditions'] ?? false));
+
         $siteCta = $data['siteCtaOverride'] ?? $this->cta->resolve($business, $pages, $isPreview, $design?->templateKey);
 
         // The Luxury Photo Booth menu labels the owner wrote ("page kind or title | Label", one per line), carried on the page's own contact_details.

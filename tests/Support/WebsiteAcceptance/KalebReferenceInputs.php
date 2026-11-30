@@ -6,7 +6,7 @@ namespace Tests\Support\WebsiteAcceptance;
  * The exact wizard inputs used to build the Kaleb reference website in an ISOLATED local business (test database only).
  * Text is the business's own published marketing copy; media are referenced by the SHA256SUMS file names of the original asset archive
  * (an env-pointed directory, never committed).
- * Three badge originals are AVIF and one is a GIF on the source CDN (the uploader accepts JPEG/PNG/WebP only): they are supplied as lossless PNG conversions (GIF: first frame), listed in the same SHA256SUMS. Nothing here is read by the shared template or renderer.
+ * Every photo is the already-optimised WebP rendition the reference site itself serves (authorised by the owner; delivered byte for byte). The animated GIF badge cannot be uploaded (the uploader accepts JPEG/PNG/WebP), so its first frame is supplied as PNG. Earlier text: three badge originals are AVIF and one is a GIF on the source CDN (the uploader accepts JPEG/PNG/WebP only): they are supplied as lossless PNG conversions (GIF: first frame), listed in the same SHA256SUMS. Nothing here is read by the shared template or renderer.
  */
 final class KalebReferenceInputs
 {
@@ -51,8 +51,8 @@ final class KalebReferenceInputs
             'booth' => [
                 'name' => 'Magiv Mirror Photo Booth',
                 'description' => "Our interactive Magic Mirror Photo Booth rental features studio-quality lighting, instant prints, custom photo templates, digital sharing, and interactive touch-screen experiences designed for weddings, corporate events, birthday parties, school events, and private celebrations throughout Mississippi.\n\nEnhance your event with premium add-ons including custom backdrops, red carpet setups, stanchions, themed props, branded overlays, and personalized print designs. Guests can instantly print and share photos while enjoying an engaging photo booth experience that creates memorable keepsakes for every event.",
-                'cover' => '36e19405-9f98-4bc5-920a-71903591551c.jpg',
-                'extras' => ['62daeb22-62ef-49da-ab11-12f46a70b88a.jpg'],
+                'cover' => '36e19405-9f98-4bc5-920a-71903591551c-r1200.webp',
+                'extras' => ['62daeb22-62ef-49da-ab11-12f46a70b88a-r1200.webp'],
             ],
             'events' => ['Wedding Photo Booth Rental', 'Corporate Photo Booth Rental', 'Party Photo Booth Rental'],
             'testimonials' => [
@@ -69,20 +69,20 @@ final class KalebReferenceInputs
                 ['question' => 'Dimensions', 'answer' => 'We need at least 10 by 10 feet of space, access to a single power outlet, and level ground. Please note that our backdrop stands are 8 feet tall.'],
             ],
             // Media: hero/cover first, then the availability strip photos; badges are the award/publication logos.
-            'gallery' => ['9533d87b-ac02-4b15-98fd-560bb0fe3427.jpg', '5b48f92f-bce8-439d-8fa0-4a28b5815838.jpg', '39c74dc4-3d35-4724-9e2f-1f06fa55d805.jpg', 'd2642a0b-5846-49a3-8339-aed8096f5e60.jpg', 'e9a9e6f3-e14f-49ce-a3ef-5948da22d143.jpg'],
-            'badges' => ['f3171aef-8b93-4634-bb0d-7c2aa8e006de.jpg', '4c3e5806-6e9e-41dd-a622-adcfad303c55.jpg', '80fb2bee-2152-40bf-b900-f8065b2aa563.png', 'f00c2b49-a3dc-444d-bd1e-575ffb9dd615.png', 'f4e15d3a-f954-4a99-a209-9769816015eb.png', '2488d1e3-0af3-44da-b68d-ee6d1c537f61.png'],
+            'gallery' => ['9533d87b-ac02-4b15-98fd-560bb0fe3427-r1200.webp', '5b48f92f-bce8-439d-8fa0-4a28b5815838-r1200.webp', '39c74dc4-3d35-4724-9e2f-1f06fa55d805-r1200.webp', 'd2642a0b-5846-49a3-8339-aed8096f5e60-r1200.webp', 'e9a9e6f3-e14f-49ce-a3ef-5948da22d143-r1200.webp'],
+            'badges' => ['f3171aef-8b93-4634-bb0d-7c2aa8e006de-r1200.webp', '4c3e5806-6e9e-41dd-a622-adcfad303c55-r1200.webp', '80fb2bee-2152-40bf-b900-f8065b2aa563-r1200.webp', 'f00c2b49-a3dc-444d-bd1e-575ffb9dd615-r1200.webp', 'f4e15d3a-f954-4a99-a209-9769816015eb-r1200.webp', '2488d1e3-0af3-44da-b68d-ee6d1c537f61.png'],
             // The two small line-art marks above the dark introduction and the availability headings.
-            'icons' => ['68f8f14942c58cfb3b32ca8b.png', '036534ce-4d34-41cb-b5d1-2a0c424daaff.png', '04fc9dde-debb-4b94-9c26-1b59f0e6d140.png'],
+            'icons' => ['68f8f14942c58cfb3b32ca8b-r1200.png', '036534ce-4d34-41cb-b5d1-2a0c424daaff-r1200.webp', '04fc9dde-debb-4b94-9c26-1b59f0e6d140-r1200.webp'],
             // Feature rows (the owner's backdrops/setups, each with its own photo and wording).
             'features' => [
-                ['name' => 'Backdrops', 'description' => 'Chic modern backdrops included in all of our photo booth packages. Preview our collection or let us create a custom decor to impeccably match your theme.', 'photo' => '11fec8c0-3457-4f09-9f81-139d0791b222.jpg'],
-                ['name' => 'Stanchions', 'description' => 'We can create the perfect entrance experience to match your vision! Choose from our selection of elegant stanchions or share your theme, and we’ll help design a red-carpet setup that complements your style beautifully. Add sophistication, and a touch of luxury to your event.', 'photo' => '77f58ba9-25fd-4507-83d9-f2ee15ac90e2.jpg'],
-                ['name' => 'Premium Props', 'description' => 'We offer premium quality and fun props to bring out the fun-loving side of your guests! You can select from several fun props packages that we offer. Every package includes classy acrylic wedding signs, sassy glasses, fun headpieces, and interactive accessories!', 'photo' => '66523a3b-61f6-4904-a9e0-5fdf16424e92.png'],
-                ['name' => 'Red Carpet', 'description' => 'Create a grand entrance your guests will never forget! Choose from our red carpet options or share your vision, and we’ll tailor the look to perfectly match your event’s theme and style. Our red carpet adds a luxurious, show-stopping touch that makes every guest feel like a VIP.', 'photo' => '1c3f3634-aea7-497e-898c-ec1f99298f3c.jpg'],
-                ['name' => 'Private Online Gallery', 'description' => 'On top of the instant sharing options at the event you will also receive the following day a private gallery with all photos! YES, all of them! Meaning not only the overlay prints but every single photo taken during the night.', 'photo' => 'ab2cd059-94ee-49f9-b749-66cec9ccd165.jpg'],
+                ['name' => 'Backdrops', 'description' => 'Chic modern backdrops included in all of our photo booth packages. Preview our collection or let us create a custom decor to impeccably match your theme.', 'photo' => '11fec8c0-3457-4f09-9f81-139d0791b222-r1200.webp'],
+                ['name' => 'Stanchions', 'description' => 'We can create the perfect entrance experience to match your vision! Choose from our selection of elegant stanchions or share your theme, and we’ll help design a red-carpet setup that complements your style beautifully. Add sophistication, and a touch of luxury to your event.', 'photo' => '77f58ba9-25fd-4507-83d9-f2ee15ac90e2-r1200.webp'],
+                ['name' => 'Premium Props', 'description' => 'We offer premium quality and fun props to bring out the fun-loving side of your guests! You can select from several fun props packages that we offer. Every package includes classy acrylic wedding signs, sassy glasses, fun headpieces, and interactive accessories!', 'photo' => '66523a3b-61f6-4904-a9e0-5fdf16424e92-r1200.webp'],
+                ['name' => 'Red Carpet', 'description' => 'Create a grand entrance your guests will never forget! Choose from our red carpet options or share your vision, and we’ll tailor the look to perfectly match your event’s theme and style. Our red carpet adds a luxurious, show-stopping touch that makes every guest feel like a VIP.', 'photo' => '1c3f3634-aea7-497e-898c-ec1f99298f3c-r1200.webp'],
+                ['name' => 'Private Online Gallery', 'description' => 'On top of the instant sharing options at the event you will also receive the following day a private gallery with all photos! YES, all of them! Meaning not only the overlay prints but every single photo taken during the night.', 'photo' => 'ab2cd059-94ee-49f9-b749-66cec9ccd165-r1200.webp'],
             ],
-            'closing_background' => '68694dccb1dd8116c73b735c.jpeg',
-            'logo' => '6adcba2c736386d0dc9f98cb.jpg',
+            'closing_background' => '68694dccb1dd8116c73b735c-r1200.webp',
+            'logo' => '6adcba2c736386d0dc9f98cb-r1200.webp',
         ];
     }
 

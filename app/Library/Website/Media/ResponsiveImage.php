@@ -24,6 +24,18 @@ final class ResponsiveImage
     private const FALLBACK_WIDTH = 1280;
 
     /**
+     * A design that preserves already-optimised renditions (the owner supplied a ready WebP and wants exactly those bytes delivered) asks for the
+     * stored original instead of a re-encoded derivative. Set per render by the page composer; only WebP originals are affected, and the file is the
+     * one the owner uploaded after normal upload validation.
+     */
+    private static bool $preserveSupplied = false;
+
+    public static function preserveSupplied(bool $on): void
+    {
+        self::$preserveSupplied = $on;
+    }
+
+    /**
      * @param  array<string, mixed>  $asset
      * @param  array{eager?: bool, priority?: bool, class?: string, alt?: ?string}  $options  priority: high fetch priority (hero only); alt: null = the asset's own alt text, '' = decorative
      */
@@ -36,6 +48,11 @@ final class ResponsiveImage
         $width = isset($asset['width']) ? (int) $asset['width'] : null;
         $height = isset($asset['height']) ? (int) $asset['height'] : null;
         $srcset = null;
+
+        if (self::$preserveSupplied && $variants !== [] && $src !== '' && str_ends_with(strtolower((string) parse_url($src, PHP_URL_PATH)), '.webp') && $width && $height) {
+            // The supplied WebP is delivered as it is: no derivative, no srcset (its own intrinsic size is the only candidate).
+            $variants = [];
+        }
 
         if ($variants !== []) {
             $chosen = $variants[0];
