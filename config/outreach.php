@@ -24,5 +24,9 @@ return [
         'sender_interval_seconds' => [],            // sending number (digits) => seconds
         'provider_min_interval_seconds' => [],      // 'managed' | 'byo_telnyx' => seconds
         'opener_daily_cap' => (int) env('OUTREACH_OPENER_DAILY_CAP', 50),   // new openers per 24h per number; 0 = unlimited
+        // Slot-row lock contention (MySQL deadlock / lock-wait timeout) before any provider call:
+        'reservation_attempts' => (int) env('OUTREACH_RESERVATION_ATTEMPTS', 3),          // in-process tries per reservation
+        'reservation_backoff_ms' => (int) env('OUTREACH_RESERVATION_BACKOFF_MS', 50),     // base pause between tries
+        'reservation_retry_seconds' => (int) env('OUTREACH_RESERVATION_RETRY_SECONDS', 30), // delayed retry once the tries are spent
     ],
 ];
