@@ -13,12 +13,20 @@
             @php($images = $item['images'] ?? [])
             <figure class="website-backdrop-card @if ($design ?? null) wd-card @endif">
                 @if (! empty($images[0]['url']))
-                    {{ \App\Library\Website\Media\ResponsiveImage::tag($images[0], '(min-width: 960px) 360px, 100vw', ['alt' => $images[0]['alt_text'] ?? ($item['name'] ?? '')]) }}
+                    {{-- A square or tall picture (a cut-out sheet, for example) is shown at a fixed small size instead of stretching to the row's photo width. --}}
+                    @php($squareish = ! empty($images[0]['width']) && ! empty($images[0]['height']) && ($images[0]['width'] / max(1, $images[0]['height'])) < 1.2)
+                    {{ \App\Library\Website\Media\ResponsiveImage::tag($images[0], '(min-width: 960px) 360px, 100vw', ['alt' => $images[0]['alt_text'] ?? ($item['name'] ?? ''), 'class' => $squareish ? 'wd-feature-image-square' : '']) }}
                 @endif
                 <figcaption>
                     <h3>{{ $item['name'] ?? '' }}</h3>
                     @if (! empty($item['description']))
                         <p>{{ $item['description'] }}</p>
+                    @endif
+                    {{-- An optional owner-chosen link on a feature row: the site's own Gallery / Backdrops page, or the live booking action. --}}
+                    @php($linkTo = $item['link_to'] ?? null)
+                    @php($linkUrl = $linkTo === 'gallery' ? (($pageUrls ?? [])['gallery'] ?? null) : ($linkTo === 'backdrops' ? (($pageUrls ?? [])['backdrops'] ?? null) : ($linkTo === 'availability' ? (($siteCta ?? null)['url'] ?? null) : null)))
+                    @if (! empty($item['link_label']) && $linkUrl)
+                        <a class="wd-feature-link @if (($item['link_style'] ?? 'link') === 'button') wd-btn wd-btn-primary @endif" href="{{ $linkUrl }}">{{ $item['link_label'] }}</a>
                     @endif
                 </figcaption>
             </figure>

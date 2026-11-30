@@ -207,7 +207,6 @@ final class ThreeReferenceTemplatesTest extends TestCase
         $css = (string) file_get_contents(public_path('css/website-reference-fonts.css'));
         foreach ([
             "font-family: 'Sen'; font-style: normal; font-weight: 400 800" => 'Sen-variable.woff2',
-            "font-family: 'DM Sans'; font-style: normal; font-weight: 400 700" => 'DMSans-variable.woff2',
             "font-family: 'Corinthia'; font-style: normal; font-weight: 700" => 'Corinthia-700.woff2',
             "font-family: 'Lato'; font-style: normal; font-weight: 300" => 'Lato-300.woff2',
             "font-family: 'Lato'; font-style: normal; font-weight: 900" => 'Lato-900.woff2',

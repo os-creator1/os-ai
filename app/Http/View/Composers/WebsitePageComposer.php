@@ -73,6 +73,8 @@ final class WebsitePageComposer
             'design' => $design,
             'nav' => $this->navigation->build($pages, $currentUid),
             'siteCta' => $siteCta,
+            // The owner's footer wording (Luxury Photo Booth design) rides on the page's own contact_details section, like the announcement on its hero.
+            'footerCopy' => collect((array) ($data['sections'] ?? []))->first(fn ($section) => ($section['type'] ?? null) === 'contact_details')['data'] ?? [],
             'announcementText' => collect((array) ($data['sections'] ?? []))->first(fn ($section) => ($section['type'] ?? null) === 'hero')['data']['announcement'] ?? null,
             'pageUrls' => collect($pages)->filter(fn ($candidate) => ! empty($candidate['url']))->mapWithKeys(fn ($candidate) => [(! empty($candidate['is_home']) ? '' : (string) ($candidate['slug'] ?? '')) => $candidate['url']])->all(),
             'brandStyle' => BrandColors::themeStyle($theme),

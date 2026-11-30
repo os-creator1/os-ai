@@ -639,7 +639,7 @@ final class WebsiteHealthChecker
             foreach ($page->sections ?? [] as $section) {
                 $data = $section['data'] ?? [];
 
-                foreach (['background_image', 'image', 'image_secondary', 'icon'] as $key) {
+                foreach (['background_image', 'image', 'image_secondary', 'icon', 'badge_image'] as $key) {
                     if (! empty($data[$key]) && is_string($data[$key])) {
                         $uids[$data[$key]] = true;
                     }

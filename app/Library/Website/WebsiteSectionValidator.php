@@ -128,9 +128,16 @@ final class WebsiteSectionValidator
                 'eyebrow' => 'nullable|string|max:80',
                 'intro' => 'nullable|string|max:400',
                 'item_label' => 'nullable|string|max:40',
+                // Luxury Photo Booth link lists (events / areas) and the button under the areas list.
+                'link_list' => 'nullable|boolean',
+                'fill_areas' => 'nullable|boolean',
+                'name_suffix' => 'nullable|string|max:60',
+                'button_label' => 'nullable|string|max:40',
             ],
             WebsiteSectionType::Testimonials => [
                 'heading' => 'nullable|string|max:120',
+                'intro' => 'nullable|string|max:300',
+                'badge_image' => 'nullable|string',
                 'items' => 'required|array|max:10',
                 'items.*.quote' => 'required|string|max:400',
                 'items.*.author_name' => 'required|string|max:80',
@@ -138,6 +145,7 @@ final class WebsiteSectionValidator
             ],
             WebsiteSectionType::Faq => [
                 'heading' => 'nullable|string|max:120',
+                'open_first' => 'nullable|boolean',
                 'items' => 'required|array|max:20',
                 'items.*.question' => 'required|string|max:200',
                 'items.*.answer' => 'required|string|max:1000',
@@ -149,6 +157,8 @@ final class WebsiteSectionValidator
                 'image' => 'nullable|string',
                 'icon' => 'nullable|string',
                 // The strip of the owner's own photos under the heading (at most four).
+                'eyebrow' => 'nullable|string|max:80',
+                'note' => 'nullable|string|max:60',
                 'strip_images' => 'nullable|array|max:4',
                 'strip_images.*' => 'string',
                 'buttons' => 'required|array|min:1|max:2',
@@ -159,6 +169,10 @@ final class WebsiteSectionValidator
                 'show_phone' => 'required|boolean',
                 'show_email' => 'required|boolean',
                 'show_address' => 'required|boolean',
+                // The owner's footer wording (Luxury Photo Booth design).
+                'footer_taglines' => 'nullable|string|max:90',
+                'footer_service_line' => 'nullable|string|max:160',
+                'footer_copyright' => 'nullable|string|max:160',
             ],
             WebsiteSectionType::TrustStrip => [
                 'facts' => 'required|array|min:1|max:4',
@@ -212,6 +226,9 @@ final class WebsiteSectionValidator
                 'items.*.images' => 'required|array|min:1|max:10',
                 'items.*.images.*.url' => 'required|string',
                 'items.*.images.*.alt_text' => 'nullable|string|max:160',
+                'items.*.link_label' => 'nullable|string|max:40',
+                'items.*.link_to' => 'nullable|in:gallery,backdrops,availability',
+                'items.*.link_style' => 'nullable|in:link,button',
             ],
             // The wizard's single optional editorial/story section —
             // images ARE ordinary WebsiteAsset uids (this content is
@@ -321,6 +338,7 @@ final class WebsiteSectionValidator
             WebsiteSectionType::Hero => ['background_image'],
             WebsiteSectionType::ImageText => ['image', 'image_secondary'],
             WebsiteSectionType::Cta => ['image', 'icon'],
+            WebsiteSectionType::Testimonials => ['badge_image'],
             default => [],
         };
 

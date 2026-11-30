@@ -29,6 +29,21 @@
     @if (! empty($data['intro']))
         <p class="wd-section-intro">{{ $data['intro'] }}</p>
     @endif
+    @if (! empty($data['link_list']))
+        {{-- Luxury Photo Booth: events and places as a plain centred list of links (each to its own page when the site has one). --}}
+        <ul class="wd-link-list">
+            @foreach (array_values($items) as $linkItem)
+                @php
+                    $linkUrl = ! empty($linkItem['service_uid']) ? (($servicePageUrls ?? [])[$linkItem['service_uid']] ?? null) : null;
+                    $linkUrl = $linkUrl ?? (! empty($linkItem['place']) ? (($placePageUrls ?? [])[\Illuminate\Support\Str::slug((string) $linkItem['place'])] ?? null) : null);
+                @endphp
+                <li>@if ($linkUrl)<a href="{{ $linkUrl }}">{{ $linkItem['name'] ?? '' }}</a>@else<span>{{ $linkItem['name'] ?? '' }}</span>@endif</li>
+            @endforeach
+        </ul>
+        @if (! empty($data['button_label']) && ! empty(($pageUrls ?? [])['gallery']))
+            <p class="wd-link-list-cta"><a class="wd-btn wd-btn-primary" href="{{ $pageUrls['gallery'] }}">{{ $data['button_label'] }}</a></p>
+        @endif
+    @else
     <div class="website-services-grid @if ($wd) wd-grid @endif">
         @foreach (array_values($items) as $itemIndex => $item)
             @php($detailUrl = ! $isPackages && ! empty($item['service_uid']) ? (($servicePageUrls ?? [])[$item['service_uid']] ?? null) : null)
@@ -99,4 +114,5 @@
             </div>
         @endforeach
     </div>
+    @endif
 </section>

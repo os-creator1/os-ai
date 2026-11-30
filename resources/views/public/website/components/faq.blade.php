@@ -14,8 +14,9 @@
         <h2 class="wd-section-title">{{ ($design ?? null) ? $design->sectionHeading((string) $data['heading']) : $data['heading'] }}</h2>
     @endif
     <div class="website-faq-list">
-        @foreach ($faqItems as $item)
-            <details class="website-faq-item">
+        @foreach ($faqItems as $faqIndex => $item)
+            {{-- A design may show the first answer open (the owner's reference does); every other answer starts closed. --}}
+            <details class="website-faq-item" @if (! empty($data['open_first']) && $faqIndex === 0) open @endif>
                 <summary>{{ $item['question'] ?? '' }}</summary>
                 <p>{{ $item['answer'] ?? '' }}</p>
             </details>

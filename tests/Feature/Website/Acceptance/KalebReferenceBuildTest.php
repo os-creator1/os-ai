@@ -6,6 +6,11 @@ use App\Library\Website\WebsiteAiGenerationClient;
 use App\Models\Website;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use App\Enums\Forms\FormDeploymentSource;
+use App\Library\Forms\FormManager;
+use App\Models\BusinessBlueprintComponentInstallation;
+use App\Models\NicheBlueprint;
+use Tests\Feature\Forms\Concerns\CreatesFormsFixtures;
 use Tests\Feature\Website\Concerns\CreatesWebsiteFixtures;
 use Tests\Feature\Website\Concerns\DrivesGuidedWizard;
 use Tests\Support\WebsiteAcceptance\KalebReferenceInputs;
@@ -19,13 +24,22 @@ use Tests\TestCase;
 final class KalebReferenceBuildTest extends TestCase
 {
     use RefreshDatabase;
-    use CreatesWebsiteFixtures, DrivesGuidedWizard {
-        DrivesGuidedWizard::tenant insteadof CreatesWebsiteFixtures;
+    use CreatesWebsiteFixtures, CreatesFormsFixtures, DrivesGuidedWizard {
+        DrivesGuidedWizard::tenant insteadof CreatesFormsFixtures;
+        CreatesWebsiteFixtures::ensureRequiredAppConfigRowsExist insteadof CreatesFormsFixtures;
+        CreatesWebsiteFixtures::platformAdminId insteadof CreatesFormsFixtures;
+        CreatesWebsiteFixtures::createCustomer insteadof CreatesFormsFixtures;
+        CreatesWebsiteFixtures::businessAttributes insteadof CreatesFormsFixtures;
+        CreatesWebsiteFixtures::createBusinessWithWorkspace insteadof CreatesFormsFixtures;
+        CreatesWebsiteFixtures::assignPaidPlanFixture insteadof CreatesFormsFixtures;
     }
 
     private string $publicRoot = '';
 
     private string $assets = '';
+
+    /** The live lead-form deployment of the isolated business. */
+    private $deployment;
 
     protected function setUp(): void
     {
@@ -73,7 +87,7 @@ final class KalebReferenceBuildTest extends TestCase
         // completeGuidedSetup() uploads three placeholder photos up front that this build's own answers never use; only archive files are used.
         $photo = is_file($this->assets . '/' . $name) ? $this->file($name) : \Tests\Support\WebsiteAcceptance\PhotoBoothFixture::jpeg(900, 700, $name, 1);
         $response = $this->jpost($this->url('backdrop-image.upload'), ['photo' => $photo, 'name' => $name]);
-        $response->assertOk();
+        $this->assertSame(200, $response->getStatusCode(), "photo upload of {$name} failed: " . $response->getContent());
 
         return (string) $response->json('path');
     }
@@ -99,6 +113,16 @@ final class KalebReferenceBuildTest extends TestCase
     {
         $this->tenant(['name' => $in['business']['name']], $in['location']);
         $b = $in['booth'];
+        // The business's own Website-source Forms deployment ("Check Availability"), live before the site is generated.
+        $this->formsPipeline($this->business);
+        $form = $this->makeForm($this->business, ['name' => 'Check Availability'], true);
+        app(FormManager::class)->update($this->business, $form, $this->leadFormInput(['create_opportunity' => true]));
+        $blueprint = NicheBlueprint::query()->first() ?? NicheBlueprint::create(['key' => 'test_niche', 'display_name' => 'Test niche', 'broad_industry' => 'photo_booth_service']);
+        (new BusinessBlueprintComponentInstallation())->forceFill([
+            'business_id' => $this->business->id, 'blueprint_id' => $blueprint->id, 'component_key' => 'pb3_form_lead', 'component_type' => 'form',
+            'installed_from_version' => 1, 'state' => 'installed', 'required_feature_key' => 'forms', 'installed_record_id' => $form->id,
+        ])->save();
+        $this->deployment = app(FormManager::class)->setDeployment($this->business, $form, $this->business->primaryLocation()->firstOrFail(), true, FormDeploymentSource::Website);
         $this->completeGuidedSetup([
             'business_name' => fn () => $this->continueBasics(['business_name' => $in['business']['name'], 'phone' => $in['business']['phone'], 'email' => $in['business']['email']]),
             'base_location' => fn () => $this->continueStep('base_location', ['value' => $in['location']]),
@@ -113,8 +137,10 @@ final class KalebReferenceBuildTest extends TestCase
             'pricing_strategy' => fn () => $this->continueStep('pricing_strategy', ['value' => 'custom_quote']),
             'packages' => null,
             'addons' => null,
-            'offers_backdrops' => fn () => $this->continueStep('offers_backdrops', ['value' => '0']),
-            'backdrops' => null,
+            'offers_backdrops' => fn () => $this->continueStep('offers_backdrops', ['value' => '1']),
+            'backdrops' => fn () => $this->continueStep('backdrops', ['items' => array_map(
+                fn ($f, $i) => ['key' => 'b' . $i, 'name' => $f['name'], 'description' => $f['description'], 'category' => 'backdrop', 'image_path' => $this->uploadPhoto($f['photo']), 'availability' => '1'],
+                $in['features'], array_keys($in['features']))]),
             'about_story' => fn () => $this->continueStep('about_story', ['value' => $in['about']]),
             'advantages' => fn () => $this->continueStep('advantages', ['value' => []]),
             'testimonials' => fn () => $this->continueStep('testimonials', ['items' => $in['testimonials']]),
@@ -123,6 +149,7 @@ final class KalebReferenceBuildTest extends TestCase
         $this->uploadGallery($in['gallery'], null, true);
         $this->uploadGallery($in['badges'], 'award_badge');
         $this->uploadGallery($in['icons'], 'section_icon');
+        $this->uploadGallery([$in['closing_background']], 'closing_background');
         $this->jpost($this->url('logo.upload'), ['logo' => $this->file($in['logo']), 'logo_alt' => $in['business']['name']])->assertOk();
         foreach ($in['copy'] as $step => $value) {
             $this->continueStep($step, ['value' => $value])->assertOk();
@@ -145,6 +172,7 @@ final class KalebReferenceBuildTest extends TestCase
         foreach ($website->publishedRevision->snapshot['pages'] as $page) {
             $isHome = ! empty($page['is_home']);
             $response = $isHome ? $this->get(route('public.website.home', $website->public_id)) : $this->get(route('public.website.page', [$website->public_id, $page['slug']]));
+            $this->assertSame(200, $response->getStatusCode(), 'public page ' . ($page['slug'] ?? '(home)') . ' failed: ' . ($response->exception?->getMessage() ?? $response->getContent()));
             file_put_contents($dir . '/' . ($isHome ? 'home' : preg_replace('/[^a-z0-9]+/i', '-', (string) $page['slug'])) . '.html', $response->getContent());
         }
         exec('rm -rf ' . escapeshellarg($dir . '/images') . '; cp -r ' . escapeshellarg($this->publicRoot) . '/images ' . escapeshellarg($dir) . '/images 2>&1');

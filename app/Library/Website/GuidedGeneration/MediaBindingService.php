@@ -441,6 +441,20 @@ final class MediaBindingService
 
             $sections = (array) ($page['sections'] ?? []);
 
+            // A section the generator marked `fill_areas` (Luxury Photo Booth link list) takes its items from the confirmed places that have
+            // (or lack) pages of their own, keeping the owner's wording after each place name.
+            $fillAt = collect($sections)->search(fn ($section) => ! empty($section['data']['fill_areas']));
+            if ($fillAt !== false) {
+                $suffix = trim((string) ($sections[$fillAt]['data']['name_suffix'] ?? ''));
+                $sections[$fillAt]['data']['items'] = array_map(
+                    fn (array $item) => ['name' => \Illuminate\Support\Str::limit(trim($item['name'] . ($suffix !== '' ? ' ' . $suffix : '')), 120, '')] + $item,
+                    $this->areaHubItems(array_slice($places->all(), 0, self::HUB_LIMIT), $pages),
+                );
+                $pages[$index]['sections'] = $sections;
+
+                return $pages;
+            }
+
             if (collect($sections)->contains(fn ($section) => str_contains(mb_strtolower(\App\Library\Website\Design\WebsiteDesign::stripAccentMarkers((string) ($section['data']['heading'] ?? ''))), 'areas we serve'))) {
                 return $pages;
             }
@@ -562,7 +576,7 @@ final class MediaBindingService
         // owner's own gallery `sort_order`, not insertion id.
         // An image the owner categorised as an award/press badge (or a small section icon) belongs to that strip/mark only: never the hero, a photo slot or the Gallery.
         $assets = $website->assets()->where('purpose', WebsiteAssetPurpose::Gallery->value)
-            ->where(fn ($query) => $query->whereNull('category_tag')->orWhereNotIn('category_tag', ['award_badge', 'section_icon']))
+            ->where(fn ($query) => $query->whereNull('category_tag')->orWhereNotIn('category_tag', ['award_badge', 'section_icon', 'closing_background']))
             ->orderBy('sort_order')->orderBy('id')->get();
         $warnings = $formWarnings;
 

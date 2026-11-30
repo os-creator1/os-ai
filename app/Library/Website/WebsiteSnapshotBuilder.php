@@ -258,6 +258,10 @@ final class WebsiteSnapshotBuilder
             $uids[] = $data['image_secondary'];
         }
 
+        if ($type === WebsiteSectionType::Testimonials && ! empty($data['badge_image']) && is_string($data['badge_image'])) {
+            $uids[] = $data['badge_image'];
+        }
+
         if ($type === WebsiteSectionType::Cta) {
             foreach (['image', 'icon'] as $key) {
                 if (! empty($data[$key]) && is_string($data[$key])) {
