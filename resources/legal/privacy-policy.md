@@ -166,7 +166,22 @@ Where applicable California or other US state laws grant consumers additional ri
 
 We may disclose information as legally required by competent authorities or as reasonably necessary for lawful corporate transactions, with appropriate safeguards. We may revise this Policy for product, provider or legal changes and give required material-change notice.
 
-## 23. Contact and entity details
+## 23. MotionGrove mobile app
+
+23.1. The MotionGrove app for Android and iOS lets existing account users sign in and work with their business's conversations and contacts. Accounts are not created in the app. The app processes:
+
+- **Sign-in:** the email address and password you enter, and a two-factor code or backup code if two-factor authentication is on, sent to our servers over an encrypted connection. The password is not stored on the device.
+- **Session:** a sign-in token kept in the device's secure storage (Android Keystore or iOS Keychain).
+- **Device registration:** a random installation identifier created by the app, the device name set on the phone, the platform (Android or iOS), the app version and the time the app was last used. We use these to show and manage your signed-in devices and to protect accounts.
+- **Push notifications:** only if you allow notifications, a push token from the operating system. Notifications are delivered through Expo's push service and Google Firebase Cloud Messaging (Android) or Apple Push Notification service (iOS). Notification text is generic ("New message received") and does not contain message content, contact names or phone numbers.
+- **Business data:** conversations, messages, contact details and replies you send are loaded from and stored in the business's MotionGrove account, as described in sections 6 and 8. Live updates use an encrypted connection that carries only a notice to refresh, not message content.
+- **Network data:** our servers receive your IP address with each request, which we use for security and rate limiting.
+
+23.2. The app has no advertising, no analytics or tracking SDKs, and does not access your location, the phone's contacts, photos, camera or microphone.
+
+23.3. Signing out deletes the sign-in token from the device and revokes it on our servers, and stops push notifications to that device. Uninstalling the app deletes the data the app stores on the device. To request deletion of your account or other personal information, contact **{{legal_email}}** (see section 16).
+
+## 24. Contact and entity details
 
 **Controller:** {{legal_name}}, company number {{company_number}}  
 **Registered address:** {{registered_address}}  

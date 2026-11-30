@@ -54,7 +54,7 @@ return [
             'nav' => 'Privacy Policy',
             'category' => 'Legal · Privacy',
             'version' => '1.0-draft',
-            'updated' => '2026-10-26',
+            'updated' => '2026-11-30',
             'acceptance_eligible' => false,
             'seo_title' => 'Privacy Policy | MotionGrove',
             'description' => 'How MotionGrove collects, uses, shares, transfers and protects personal information, and the rights individuals have.',
