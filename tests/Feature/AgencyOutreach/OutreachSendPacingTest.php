@@ -821,6 +821,34 @@ class OutreachSendPacingTest extends TestCase
         $this->assertSame(99, $m2->fresh()->stage->value);
     }
 
+    public function test_a_reply_deferred_by_contention_keeps_its_sender_slot_so_an_opener_cannot_overtake_it(): void
+    {
+        config(['outreach.send_pacing.reservation_backoff_ms' => 0]);
+        [$workspace, $business, $campaign] = $this->agencyWithCampaign();
+        $m1 = $this->member($workspace, $campaign, self::P1);
+        $m2 = $this->member($workspace, $campaign, self::P2);
+        $m3 = $this->member($workspace, $campaign, self::P3);
+        $this->reply($business, $m1, self::P1);                                          // sends, so the slot exists
+        $this->assertCount(1, $this->sentBodies());
+
+        $this->travel(10)->seconds();                                                    // the budget is free again
+        $deadlocks = $this->deadlockTheSlotLock(99);
+        $this->reply($business, $m2, self::P2);                                          // a NEW reply row: contention exhausts
+
+        $this->assertSame(3, $deadlocks->hit);
+        $reply = $this->outboundRow($m2);
+        $this->assertSame('paused', $reply->status);
+        $this->assertSame('rate_limited', $reply->failure_reason);
+        $this->assertNotNull($reply->outreach_send_slot_id, 'The sender slot association survives the rolled-back reservation.');
+        $this->assertCount(1, $this->sentBodies());
+
+        $deadlocks->left = 0;                                                            // contention clears
+        $this->opener($m3);                                                              // a cold opener tries to go first
+
+        $this->assertSame('paused', $this->outboundRow($m3)->status, 'The opener waits behind the deferred reply.');
+        $this->assertCount(1, $this->sentBodies(), 'No opener overtook the waiting reply.');
+    }
+
     public function test_only_lock_contention_is_retried(): void
     {
         $this->assertFalse(\App\Library\AgencyOutreach\OutreachSendBudget::isLockContention(new \RuntimeException('Duplicate entry for key')));

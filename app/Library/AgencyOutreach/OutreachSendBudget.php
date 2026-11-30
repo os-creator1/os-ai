@@ -72,6 +72,15 @@ final class OutreachSendBudget
                     // Ids only: never a number, a body or a key.
                     Log::warning('outreach.send_slot_contention', ['message_id' => (int) $row->id, 'attempts' => $attempt]);
 
+                    // The rolled-back transaction also rolled back the association with this sender's slot.
+                    // Restore it (a plain read plus a one-row update, no slot lock) so a deferred reply or
+                    // follow-up still counts as waiting on this number and an opener cannot overtake it.
+                    $slotId = DB::table('outreach_send_slots')->where('business_id', (int) $business->id)->where('sender_key', $key)->value('id');
+
+                    if ($slotId !== null) {
+                        DB::table('agency_prospect_messages')->where('id', $row->id)->update(['outreach_send_slot_id' => (int) $slotId]);
+                    }
+
                     return ['granted' => false, 'reason' => self::REASON_RATE,
                         'retryAt' => now()->addSeconds(max(1, (int) config('outreach.send_pacing.reservation_retry_seconds', 30)))];
                 }
