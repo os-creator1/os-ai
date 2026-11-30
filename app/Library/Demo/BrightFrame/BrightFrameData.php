@@ -13,6 +13,8 @@ final class BrightFrameData
     public const WORKSPACE_NAME = 'BrightFrame Photo Booths (Sales Demo)';
     public const BUSINESS_NAME = 'BrightFrame Photo Booths';
     public const DEFAULT_LOGIN_EMAIL = 'demo@brightframe-photobooths.example';
+    public const REVIEWER_WORKSPACE_NAME = 'BrightFrame Photo Booths (App Review Demo)';
+    public const REVIEWER_LOGIN_EMAIL = 'app-review@brightframe-photobooths.example';
     public const PHONE = '(704) 555-0142';
     public const PHONE_E164 = '+17045550142';
     public const EMAIL = 'hello@brightframe-photobooths.example';

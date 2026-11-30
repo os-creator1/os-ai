@@ -12,26 +12,12 @@ use Illuminate\Support\Facades\DB;
  * it twice produces the same rows. Additive only: it never deletes or edits a
  * row it did not create, and never touches any other Business.
  *
- * Stage order matters: later stages reference contacts, services, forms and
- * the website the earlier ones create.
+ * Which stages run comes from the DemoProfile (the full sales demo, or the
+ * app-store reviewer account). Stage order matters: later stages reference
+ * contacts, services, forms and the website the earlier ones create.
  */
 final class BrightFrameProvisioner
 {
-    /** @var array<int, class-string<DemoStage>> */
-    private const STAGES = [
-        ServicesStage::class,
-        ContactsStage::class,
-        CrmStage::class,
-        ConversationsStage::class,
-        CalendarStage::class,
-        FormsStage::class,
-        AutomationsStage::class,
-        WebsiteStage::class,
-        GoogleAndAdsStage::class,
-        SeoStage::class,
-        PaymentsStage::class,
-    ];
-
     public function __construct(
         private readonly AccountStage $account,
         private readonly DemoSafetyAudit $audit,
@@ -41,13 +27,15 @@ final class BrightFrameProvisioner
     /**
      * @return array{context: DemoContext, password_set: bool}
      */
-    public function provision(string $loginEmail, ?string $password, bool $rotatePassword): array
+    public function provision(string $loginEmail, ?string $password, bool $rotatePassword, ?DemoProfile $profile = null): array
     {
-        [$user, $customer, $workspace, $business, $location, $adminId, $passwordSet] = $this->account->run($loginEmail, $password, $rotatePassword);
+        $profile ??= DemoProfile::salesDemo();
+
+        [$user, $customer, $workspace, $business, $location, $adminId, $passwordSet] = $this->account->run($loginEmail, $password, $rotatePassword, $profile);
 
         $context = new DemoContext($user, $customer, $workspace, $business, $location, $adminId, CarbonImmutable::now());
 
-        foreach ($this->stages() as $stage) {
+        foreach ($this->stages($profile) as $stage) {
             DB::transaction(fn () => $stage->run($context));
         }
 
@@ -63,8 +51,8 @@ final class BrightFrameProvisioner
     }
 
     /** @return array<int, DemoStage> */
-    private function stages(): array
+    private function stages(DemoProfile $profile): array
     {
-        return array_map(fn (string $class): DemoStage => app($class), static::STAGES);
+        return array_map(fn (string $class): DemoStage => app($class), $profile->stages);
     }
 }
