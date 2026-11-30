@@ -1681,3 +1681,14 @@ body.wd h1, body.wd h2, body.wd h3, body.wd h4 { font-family: var(--wd-font-head
     .wd-reference-kaleb .wd-footer-luxury-legal p { justify-self: end; }
     .wd-reference-kaleb .wd-footer-luxury .wd-footer-legal-links { padding-left: 38px; gap: 40px; }
 }
+
+/* Kaleb header menu, measured at 1440px: right-aligned rows of 13px links in a 399px box at x572, the 213px button at x1138. */
+@media (min-width: 1200px) {
+    .wd-reference-kaleb .wd-header-inner { gap: 0; }
+    .wd-reference-kaleb .wd-header .wd-nav { position: relative; margin: -2px 0 0 284px; width: 399px; flex: none; }
+    .wd-reference-kaleb .wd-nav-list { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 18px; width: 399px; margin: 0; padding: 0; }
+    .wd-reference-kaleb .wd-nav-item { display: block; margin: 0; padding: 0; }
+    .wd-reference-kaleb .wd-nav-link { display: block; padding: 8.05px 6px; color: #000; text-transform: uppercase; }
+    .wd-reference-kaleb .wd-nav-item .wd-dd-toggle { display: none; }
+    .wd-reference-kaleb .wd-nav-list > .wd-nav-cta { position: absolute; left: 566px; top: 5.5px; margin: 0; }
+}

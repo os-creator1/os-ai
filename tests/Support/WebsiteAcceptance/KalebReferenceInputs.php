@@ -32,6 +32,7 @@ final class KalebReferenceInputs
                 'feature_links' => "Backdrops | PREVIEW OUR COLLECTION → | backdrops\nRed Carpet | PREVIEW OUR GALLERY → | gallery\nPrivate Online Gallery | VIEW PAST EVENTS | gallery | button",
                 'reviews_heading' => '*Reviews*',
                 'reviews_intro' => 'We proudly provide luxury Photo Booth rentals for weddings, corporate events, private parties, and celebrations throughout Petal, Ocean Springs, Hattiesburg, Laurel, Biloxi, and surrounding Mississippi communities.',
+                'menu_labels' => "Magiv Mirror Photo Booth | Magic Mirror Photo Booth",
                 'events_link_marker' => '👆',
                 'events_heading' => '*Event Types*',
                 'areas_heading' => '*Areas We Serve*',
@@ -83,5 +84,44 @@ final class KalebReferenceInputs
             'closing_background' => '68694dccb1dd8116c73b735c.jpeg',
             'logo' => '6adcba2c736386d0dc9f98cb.jpg',
         ];
+    }
+
+    /** Strings that belong to the first business only; no page of any other business may contain them. */
+    public static function tokensOfTheFirstBusiness(): array
+    {
+        return ['Kaleb', 'kalebhill', '601-307-1864', '307-1864', 'Petal', 'Mississippi', 'Ocean Springs', 'Hattiesburg', 'Laurel', 'Biloxi', 'Gulfport', 'Magiv', 'Molley', 'Lauren R', 'Hannah C', 'Sandy & Brenden', 'Louisiana', 'West Alabama'];
+    }
+
+    /** A second, unrelated business entering its own information (no archive media: authorised fixture photos). @return array<string, mixed> */
+    public static function otherBusiness(): array
+    {
+        $in = self::all();
+        $in['business'] = ['name' => 'Harbor Light Booths', 'phone' => '555-010-4242', 'email' => 'hello@harborlight.example'];
+        $in['location'] = ['city' => 'Stillwater', 'region' => 'OK', 'country_code' => 'US'];
+        $in['cities'] = ['Stillwater, OK', 'Perkins, OK', 'Cushing, OK'];
+        $in['copy'] = [
+            'announcement_text' => 'NOW BOOKING SUMMER DATES',
+            'intro_heading' => 'We Make Parties *Memorable*',
+            'services_heading' => 'Our Booth *Lineup*', 'services_eyebrow' => 'MEET THE BOOTH', 'services_intro' => 'Owner wording for another business.', 'booth_label' => 'FEATURED',
+            'hero_eyebrow' => 'Hello Stillwater', 'hero_headline' => 'Photo Booths For Every Celebration', 'hero_subtitle' => 'Fun booths for Stillwater and nearby towns.',
+            'availability_heading' => 'Pick Your Date', 'availability_body' => 'Dates fill early.', 'features_heading' => 'Every Rental Includes',
+            'feature_links' => "Warm Glow Wall | SEE THE WALLS | backdrops",
+            'reviews_heading' => '*Kind Words*', 'reviews_intro' => 'What our guests say.', 'events_heading' => '*Events*', 'areas_heading' => '*Places*', 'area_link_suffix' => 'Booth Rental', 'areas_button' => 'See Our Gallery',
+            'faq_heading' => 'Questions', 'closing_eyebrow' => 'Calendar filling', 'closing_heading' => 'Book Harbor Light', 'closing_note' => 'Cheers!',
+            'footer_taglines' => 'Pose., Print., Share.', 'footer_service_line' => 'Serving north-central Oklahoma', 'footer_copyright' => '© Harbor Light Booths.',
+        ];
+        $in['about'] = 'Harbor Light Booths brings friendly photo booths to weddings and parties around Stillwater. Our booths are simple to use, quick to set up and loved by guests of every age.';
+        $in['booth'] = ['name' => 'Harbor Light Mirror', 'description' => "A bright mirror booth with instant prints.\n\nPerfect for weddings and parties.", 'cover' => 'other-booth-1.jpg', 'extras' => ['other-booth-2.jpg']];
+        $in['events'] = ['Studio Anniversary Rental', 'Birthday Rental'];
+        $in['testimonials'] = [['quote' => 'The booth was the hit of our night.', 'author_name' => 'Dana P.', 'author_title' => ''], ['quote' => 'Easy, fun and fast.', 'author_name' => 'Chris T.', 'author_title' => '']];
+        $in['faq'] = [['question' => 'How far ahead should we book?', 'answer' => 'A month ahead is ideal.'], ['question' => 'Do you travel?', 'answer' => 'Yes, within the region.']];
+        $in['gallery'] = ['other-hero.jpg', 'other-g1.jpg', 'other-g2.jpg', 'other-g3.jpg', 'other-g4.jpg'];
+        $in['badges'] = ['other-badge-1.png', 'other-badge-2.png'];
+        $in['icons'] = ['other-icon-1.png', 'other-icon-2.png', 'other-icon-3.png'];
+        $in['features'] = [['name' => 'Warm Glow Wall', 'description' => 'A soft lit wall for portraits.', 'photo' => 'other-f1.jpg'], ['name' => 'Props Box', 'description' => 'Hats, signs and more.', 'photo' => 'other-f2.jpg']];
+        $in['closing_background'] = 'other-closing.jpg';
+        $in['logo'] = 'other-logo.png';
+
+        return $in;
     }
 }

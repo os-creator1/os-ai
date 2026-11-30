@@ -173,6 +173,7 @@ final class WebsiteSectionValidator
                 'footer_taglines' => 'nullable|string|max:90',
                 'footer_service_line' => 'nullable|string|max:160',
                 'footer_copyright' => 'nullable|string|max:160',
+                'menu_labels' => 'nullable|string|max:600',
             ],
             WebsiteSectionType::TrustStrip => [
                 'facts' => 'required|array|min:1|max:4',

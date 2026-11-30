@@ -56,6 +56,16 @@ final class WebsitePageComposer
 
         $siteCta = $data['siteCtaOverride'] ?? $this->cta->resolve($business, $pages, $isPreview, $design?->templateKey);
 
+        // The Luxury Photo Booth menu labels the owner wrote ("page kind or title | Label", one per line), carried on the page's own contact_details.
+        $menuLabels = [];
+        $footerData = collect((array) ($data['sections'] ?? []))->first(fn ($section) => ($section['type'] ?? null) === 'contact_details')['data'] ?? [];
+        foreach (preg_split('/\R/u', (string) ($footerData['menu_labels'] ?? '')) ?: [] as $line) {
+            $parts = array_map('trim', explode('|', $line));
+            if (count($parts) === 2 && $parts[0] !== '' && $parts[1] !== '') {
+                $menuLabels[mb_strtolower($parts[0])] = mb_substr($parts[1], 0, 40);
+            }
+        }
+
         $logoUid = $theme['logo_asset_uid'] ?? null;
         $assets = $data['assetsByUid'] ?? [];
         $logo = $logoUid !== null && isset($assets[$logoUid])
@@ -71,7 +81,7 @@ final class WebsitePageComposer
 
         $view->with([
             'design' => $design,
-            'nav' => $this->navigation->build($pages, $currentUid),
+            'nav' => $this->navigation->build($pages, $currentUid, (bool) ($design?->variants['accent_marked'] ?? false), $menuLabels),
             'siteCta' => $siteCta,
             // The owner's footer wording (Luxury Photo Booth design) rides on the page's own contact_details section, like the announcement on its hero.
             'footerCopy' => collect((array) ($data['sections'] ?? []))->first(fn ($section) => ($section['type'] ?? null) === 'contact_details')['data'] ?? [],

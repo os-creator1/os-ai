@@ -38,6 +38,13 @@ final class KalebReferenceBuildTest extends TestCase
 
     private string $assets = '';
 
+    private function requireArchive(): void
+    {
+        if ($this->assets === '' || ! is_file($this->assets . '/SHA256SUMS')) {
+            $this->markTestSkipped('KALEB_ASSETS (original asset archive with SHA256SUMS) is not set.');
+        }
+    }
+
     /** The live lead-form deployment of the isolated business. */
     private $deployment;
 
@@ -45,9 +52,6 @@ final class KalebReferenceBuildTest extends TestCase
     {
         parent::setUp();
         $this->assets = (string) getenv('KALEB_ASSETS');
-        if ($this->assets === '' || ! is_file($this->assets . '/SHA256SUMS')) {
-            $this->markTestSkipped('KALEB_ASSETS (original asset archive with SHA256SUMS) is not set.');
-        }
         $this->seedGuidedWizard();
         $this->publicRoot = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'kaleb-build-' . uniqid();
         mkdir($this->publicRoot, 0755, true);
@@ -70,6 +74,10 @@ final class KalebReferenceBuildTest extends TestCase
     private function file(string $name): UploadedFile
     {
         $path = $this->assets . '/' . $name;
+        if ($this->assets === '' || ! is_file($path)) {
+            // No archive (or a name that is not in it): an authorised fixture photo, never another business's picture.
+            return \Tests\Support\WebsiteAcceptance\PhotoBoothFixture::jpeg(1600, 1067, $name, crc32($name) % 1000);
+        }
         $this->assertFileExists($path);
         // The archive's integrity is verified against SHA256SUMS before any file is used.
         foreach (file($this->assets . '/SHA256SUMS', FILE_IGNORE_NEW_LINES) as $line) {
@@ -183,6 +191,7 @@ final class KalebReferenceBuildTest extends TestCase
 
     public function test_the_kaleb_reference_site_is_built_from_the_wizard(): void
     {
+        $this->requireArchive();
         $website = $this->buildKaleb(KalebReferenceInputs::all());
         $home = $website->pages()->where('is_home', true)->firstOrFail();
         $this->assertNotEmpty($home->sections);
@@ -191,5 +200,75 @@ final class KalebReferenceBuildTest extends TestCase
         if (($out = getenv('KALEB_DUMP')) !== false && $out !== '') {
             $this->dump($website, $out);
         }
+    }
+
+    /** @return array<string, string> slug ('' = home) => normalised public HTML, after publishing inside the isolated database */
+    private function publicPages(Website $website): array
+    {
+        app(\App\Library\Website\WebsiteSearchVisibility::class)->release($website);
+        app(\App\Library\Website\WebsitePublisher::class)->publish($website->fresh(), $this->platformAdminId());
+        $website->refresh();
+        $out = [];
+        foreach ($website->publishedRevision->snapshot['pages'] as $page) {
+            $isHome = ! empty($page['is_home']);
+            $response = $isHome ? $this->get(route('public.website.home', $website->public_id)) : $this->get(route('public.website.page', [$website->public_id, $page['slug']]));
+            $this->assertSame(200, $response->getStatusCode(), 'public page ' . ($page['slug'] ?? '(home)') . ' failed');
+            $out[$isHome ? '' : (string) $page['slug']] = self::normalise($response->getContent());
+        }
+        ksort($out);
+
+        return $out;
+    }
+
+    /** Removes only what legitimately differs between two businesses/runs (ids, hashes, tokens, the random analytics key). */
+    private static function normalise(string $html): string
+    {
+        $html = preg_replace('/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/', 'UUID', $html);
+        $html = preg_replace('#/business(?:es)?/[0-9a-f]{13}#', '/business/BID', (string) $html);
+        $html = preg_replace('/[0-9a-f]{64}/', 'HASH', (string) $html);
+        $html = preg_replace('/"key":"[a-z0-9]{24}"/', '"key":"AK"', (string) $html);
+        $html = preg_replace('/name="_token" value="[^"]*"/', 'name="_token" value="T"', (string) $html);
+
+        return (string) $html;
+    }
+
+    public function test_two_clean_builds_from_identical_inputs_give_identical_pages(): void
+    {
+        $this->requireArchive();
+        $in = KalebReferenceInputs::all();
+
+        $first = $this->publicPages($this->buildKaleb($in));
+        $second = $this->publicPages($this->buildKaleb($in));
+
+        $this->assertSame(array_keys($first), array_keys($second), 'the same page set');
+        foreach ($first as $slug => $html) {
+            $this->assertSame($html, $second[$slug], "page '/{$slug}' differs between two clean builds");
+        }
+        $this->assertNotEmpty($first['']);
+    }
+
+    public function test_another_business_gets_the_same_design_with_only_its_own_content(): void
+    {
+        $other = KalebReferenceInputs::otherBusiness();
+        $site = $this->buildKaleb($other);
+        $pages = $this->publicPages($site);
+        $home = $pages[''];
+
+        // Its own information is there…
+        foreach (['Harbor Light Booths', 'Stillwater', 'Harbor Light Mirror', 'Dana P.', 'Studio Anniversary Rental', 'Owner wording for another business.'] as $own) {
+            $this->assertStringContainsString($own, $home, "missing its own content: {$own}");
+        }
+        // …and nothing of the first business leaks into any page of the site.
+        foreach ($pages as $slug => $html) {
+            $html = str_replace('wd-reference-kaleb', '', $html);   // the template's own scope class is not business content
+            foreach (KalebReferenceInputs::tokensOfTheFirstBusiness() as $token) {
+                $this->assertStringNotContainsStringIgnoringCase($token, $html, "'{$token}' leaked onto '/{$slug}'");
+            }
+        }
+        // …in the same design: the same reference order of bands and the same template scope.
+        $refs = array_values(array_filter(array_map(fn ($section) => $section['data']['ref'] ?? null, $site->pages()->where('is_home', true)->firstOrFail()->sections)));
+        $this->assertSame(['intro', 'booths', 'availability', 'feature-rows', 'reviews', 'events', 'areas', 'faq', 'closing'], array_values(array_diff($refs, ['badges'])));
+        $this->assertStringContainsString('wd-reference-kaleb', $home);
+        $this->assertStringContainsString('Check Availability', $home, 'its own live Forms deployment drives the button');
     }
 }

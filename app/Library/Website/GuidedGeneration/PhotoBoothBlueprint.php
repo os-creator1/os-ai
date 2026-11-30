@@ -78,6 +78,7 @@ final class PhotoBoothBlueprint
                 'footer_taglines' => Str::limit(trim((string) ($answers['footer_taglines'] ?? '')), 90, ''),
                 'footer_service_line' => Str::limit(trim((string) ($answers['footer_service_line'] ?? '')), 160, ''),
                 'footer_copyright' => Str::limit(trim((string) ($answers['footer_copyright'] ?? '')), 160, ''),
+                'menu_labels' => Str::limit(trim((string) ($answers['menu_labels'] ?? '')), 600, ''),
             ], fn ($v) => $v !== '')
             : [];
 

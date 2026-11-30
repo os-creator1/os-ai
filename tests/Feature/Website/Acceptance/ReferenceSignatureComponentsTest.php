@@ -342,6 +342,25 @@ final class ReferenceSignatureComponentsTest extends TestCase
         }
     }
 
+    public function test_the_luxury_menu_lists_the_browsable_pages_with_the_owners_labels_and_other_designs_keep_theirs(): void
+    {
+        [$website] = $this->generate('photo_booth_reference_kaleb', 6, 0, [], null, ['menu_labels' => "Mirror Photo Booth | Magic Mirror Photo Booth\ngallery | The Event Gallery"]);
+        $html = $this->homeHtml($website);
+        $nav = substr($html, (int) strpos($html, 'data-wd-nav'), 4000);
+        $nav = substr($nav, 0, (int) strpos($nav, '</nav>'));
+        $this->assertStringContainsString('The Event Gallery', $nav, 'the owner relabelled the gallery entry');
+        $this->assertStringContainsString('Backdrop Collection', $nav, 'plain default for the other fixed destination');
+        $this->assertStringContainsString('Magic Mirror Photo Booth', $nav, 'a booth page is matched by its title');
+        $this->assertStringNotContainsString('>Home<', $nav);
+        $this->assertStringNotContainsString('>Contact<', $nav);
+
+        [$other] = $this->generate('photo_booth_reference_booths', 6, 0, [], null, ['menu_labels' => 'gallery | Should Not Apply']);
+        $otherHtml = $this->homeHtml($other);
+        $otherNav = substr($otherHtml, (int) strpos($otherHtml, 'data-wd-nav'), 4000);
+        $this->assertStringContainsString('>Home<', $otherNav);
+        $this->assertStringNotContainsString('Should Not Apply', $otherHtml);
+    }
+
     public function test_kaleb_without_badge_images_has_no_awards_strip_and_invents_nothing(): void
     {
         [, $sections] = $this->generate('photo_booth_reference_kaleb', 6, 0);
