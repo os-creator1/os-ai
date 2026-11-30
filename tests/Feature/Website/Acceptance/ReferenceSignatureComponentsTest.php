@@ -77,7 +77,7 @@ final class ReferenceSignatureComponentsTest extends TestCase
     }
 
     /** @return array{0: Website, 1: array<int, array<string, mixed>>} */
-    private function generate(string $templateKey, int $photos = 6, int $badges = 0, array $setup = [], ?string $announcement = null): array
+    private function generate(string $templateKey, int $photos = 6, int $badges = 0, array $setup = [], ?string $announcement = null, array $copy = []): array
     {
         $this->tenant(['name' => 'Signature Fixture'], ['city' => 'Boise', 'region' => 'ID']);
         // Event types carry the owner's own event photographs (as in the guided-path fixture), so the event cards are realistic.
@@ -93,6 +93,9 @@ final class ReferenceSignatureComponentsTest extends TestCase
         $this->galleryUids = $gallery;
         if ($announcement !== null) {
             $this->continueStep('announcement_text', ['value' => $announcement])->assertOk();
+        }
+        foreach ($copy as $step => $value) {
+            $this->continueStep($step, ['value' => $value])->assertOk();
         }
         Website::where('business_id', $this->business->id)->update(['template_key' => $templateKey]);
         $this->post($this->url('generate'), ['answers_revision' => $this->wizardSession()->answers_revision])->assertRedirect();
@@ -198,6 +201,46 @@ final class ReferenceSignatureComponentsTest extends TestCase
     public static function referenceTemplates(): array
     {
         return ['booths' => ['photo_booth_reference_booths'], 'greenbelt' => ['photo_booth_reference_greenbelt']];
+    }
+
+    public function test_kaleb_booths_section_carries_the_owners_eyebrow_intro_label_and_marked_script_word_and_no_second_areas_list(): void
+    {
+        [$website, $sections] = $this->generate('photo_booth_reference_kaleb', 6, 0, [], null, [
+            'services_heading' => 'Our Photo Booth *Experience*',
+            'services_eyebrow' => 'EXPLORE OUR PACKAGE',
+            'services_intro' => 'An owner written introduction to the booths.',
+            'booth_label' => 'PACKAGE',
+        ]);
+
+        $booths = $this->section($sections, 'booths');
+        $this->assertSame('Our Photo Booth *Experience*', $booths['data']['heading']);
+        $this->assertSame('EXPLORE OUR PACKAGE', $booths['data']['eyebrow']);
+        $this->assertSame('An owner written introduction to the booths.', $booths['data']['intro']);
+        $this->assertSame('PACKAGE', $booths['data']['item_label']);
+
+        $html = $this->homeHtml($website);
+        $this->assertStringContainsString('<p class="wd-section-eyebrow">EXPLORE OUR PACKAGE</p>', $html);
+        $this->assertStringContainsString('Our Photo Booth <span class="wd-accent-word">Experience</span>', $html, 'only the marked word is set in the script face');
+        $this->assertStringContainsString('<p class="wd-item-label">PACKAGE</p>', $html);
+        $this->assertStringNotContainsString('*Experience*', $html, 'markers never print');
+
+        // The default "Areas we *serve*" list is still recognised as the areas list: no second, generated one is added.
+        $this->assertSame(1, substr_count(strtolower(strip_tags($html)), 'areas we serve'));
+    }
+
+    public function test_the_script_word_markers_and_new_wording_are_kaleb_only_and_never_print_in_other_designs(): void
+    {
+        [$website, $sections] = $this->generate('photo_booth_reference_booths', 6, 0, [], null, [
+            'services_heading' => 'Our Booths *Line-up*', 'services_eyebrow' => 'SHOULD NOT APPEAR', 'booth_label' => 'NOR THIS',
+        ]);
+
+        $booths = $this->section($sections, 'booths');
+        $this->assertArrayNotHasKey('eyebrow', $booths['data'], 'the eyebrow/label wording belongs to the Luxury Photo Booth design only');
+        $this->assertArrayNotHasKey('item_label', $booths['data']);
+        $html = $this->homeHtml($website);
+        $this->assertStringContainsString('Our Booths Line-up', $html, 'another design shows the heading plain');
+        $this->assertStringNotContainsString('*Line-up*', $html);
+        $this->assertStringNotContainsString('SHOULD NOT APPEAR', $html);
     }
 
     public function test_kaleb_without_badge_images_has_no_awards_strip_and_invents_nothing(): void

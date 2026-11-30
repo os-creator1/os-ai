@@ -166,10 +166,42 @@ final class ThreeReferenceTemplatesTest extends TestCase
         $css = (string) file_get_contents(public_path('css/website-design.css'));
         // Tablet (700-959px): the split hero stays side by side for Kaleb and Greenbelt, as on the references.
         $this->assertMatchesRegularExpression('/@media \(min-width: 700px\) and \(max-width: 959px\)\s*\{[^@]*wd-reference-kaleb \.wd-hero-is-split \.wd-hero-grid/s', $css);
-        // Phones: the desktop "image col 1 / text col 2" placement must be reset or the image collapses to a dot at 320px.
-        $this->assertMatchesRegularExpression('/@media \(max-width: 699px\)\s*\{[^@]*wd-reference-kaleb \.wd-ref-booths \.wd-card:nth-child\(even\) > :not\(img\):not\(picture\)[^{]*\{[^}]*grid-column: 1;/s', $css);
+        // Phones and tablets: the booth card is ONE column by default (photos above the text); the two-column placement exists only from 1200px.
+        $this->assertMatchesRegularExpression('/\.wd-reference-kaleb \.wd-ref-booths \.wd-card \{ display: grid; grid-template-columns: minmax\(0, 1fr\);/', $css);
+        $this->assertMatchesRegularExpression('/@media \(min-width: 1200px\)\s*\{[^@]*\.wd-reference-kaleb \.wd-ref-booths \.wd-card \{ display: grid; grid-template-columns: 375px 525px;/s', $css);
         // The inline header only starts where it fits (the nav lists measure 624-675px).
         $this->assertStringContainsString('@media (min-width: 920px) and (max-width: 959px)', $css);
+    }
+
+    public function test_script_words_are_set_only_where_the_owner_marked_them_and_headings_are_escaped(): void
+    {
+        $kaleb = \App\Library\Website\Design\WebsiteDesigns::forTemplateKey('photo_booth_reference_kaleb');
+        $booths = \App\Library\Website\Design\WebsiteDesigns::forTemplateKey('photo_booth_reference_booths');
+
+        $this->assertSame('Our Photo Booth <span class="wd-accent-word">Experience</span>', (string) $kaleb->sectionHeading('Our Photo Booth *Experience*'));
+        $this->assertSame('We make every event extraordinary!', (string) $kaleb->sectionHeading('We make every event extraordinary!'), 'no marker, no script: the last word is never restyled automatically');
+        $this->assertSame('<span class="wd-accent-word">Reviews</span>', (string) $kaleb->sectionHeading('*Reviews*'));
+        $this->assertSame('A <span class="wd-accent-word">B</span> and <span class="wd-accent-word">C</span>!', (string) $kaleb->sectionHeading('A *B* and *C*!'));
+        $this->assertSame('&lt;b&gt;x&lt;/b&gt; <span class="wd-accent-word">&lt;i&gt;y&lt;/i&gt;</span>', (string) $kaleb->sectionHeading('<b>x</b> *<i>y</i>*'), 'every part is escaped');
+        $this->assertSame('Our Photo Booth Experience', (string) $booths->sectionHeading('Our Photo Booth *Experience*'), 'other designs show the words plain, without asterisks');
+        $this->assertSame('Areas we serve', \App\Library\Website\Design\WebsiteDesign::stripAccentMarkers('Areas we *serve*'));
+    }
+
+    public function test_the_reference_fonts_are_self_hosted_with_the_exact_faces_the_reference_loads(): void
+    {
+        $css = (string) file_get_contents(public_path('css/website-reference-fonts.css'));
+        foreach ([
+            "font-family: 'Sen'; font-style: normal; font-weight: 400 800" => 'Sen-variable.woff2',
+            "font-family: 'DM Sans'; font-style: normal; font-weight: 400 700" => 'DMSans-variable.woff2',
+            "font-family: 'Corinthia'; font-style: normal; font-weight: 700" => 'Corinthia-700.woff2',
+            "font-family: 'Lato'; font-style: normal; font-weight: 300" => 'Lato-300.woff2',
+            "font-family: 'Lato'; font-style: normal; font-weight: 900" => 'Lato-900.woff2',
+        ] as $face => $file) {
+            $this->assertStringContainsString($face, $css);
+            $this->assertStringContainsString('/fonts/website-reference/' . $file, $css);
+            $this->assertFileExists(public_path('fonts/website-reference/' . $file));
+        }
+        $this->assertStringNotContainsString('https://fonts.', $css, 'no runtime dependency on a font CDN');
     }
 
     public function test_signature_components_have_their_reduced_motion_fallback_and_no_overflow_guards(): void

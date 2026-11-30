@@ -1,0 +1,166 @@
+<?php
+
+namespace Tests\Feature\Website\Acceptance;
+
+use App\Library\Website\WebsiteAiGenerationClient;
+use App\Models\Website;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Tests\Feature\Website\Concerns\CreatesWebsiteFixtures;
+use Tests\Feature\Website\Concerns\DrivesGuidedWizard;
+use Tests\Support\WebsiteAcceptance\KalebReferenceInputs;
+use Tests\TestCase;
+
+/**
+ * Builds the Kaleb reference website through the REAL setup wizard (answers -> saved data -> generated sections -> rendered pages) in an
+ * isolated local business, from the original asset archive. Needs KALEB_ASSETS=/dir (the archive + SHA256SUMS, never committed); skipped
+ * without it. KALEB_DUMP=/dir writes every rendered page and its images for the visual comparison. No AI provider is ever called.
+ */
+final class KalebReferenceBuildTest extends TestCase
+{
+    use RefreshDatabase;
+    use CreatesWebsiteFixtures, DrivesGuidedWizard {
+        DrivesGuidedWizard::tenant insteadof CreatesWebsiteFixtures;
+    }
+
+    private string $publicRoot = '';
+
+    private string $assets = '';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->assets = (string) getenv('KALEB_ASSETS');
+        if ($this->assets === '' || ! is_file($this->assets . '/SHA256SUMS')) {
+            $this->markTestSkipped('KALEB_ASSETS (original asset archive with SHA256SUMS) is not set.');
+        }
+        $this->seedGuidedWizard();
+        $this->publicRoot = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'kaleb-build-' . uniqid();
+        mkdir($this->publicRoot, 0755, true);
+        $this->app->usePublicPath($this->publicRoot);
+        $ai = \Mockery::mock(WebsiteAiGenerationClient::class);
+        $ai->shouldNotReceive('complete');
+        $ai->shouldReceive('lastCallWasBudgetExhausted')->andReturn(false);
+        $ai->shouldReceive('lastRefusalReason')->andReturn(null);
+        $this->app->instance(WebsiteAiGenerationClient::class, $ai);
+    }
+
+    protected function tearDown(): void
+    {
+        if ($this->publicRoot !== '' && is_dir($this->publicRoot)) {
+            exec('rm -rf ' . escapeshellarg($this->publicRoot));
+        }
+        parent::tearDown();
+    }
+
+    private function file(string $name): UploadedFile
+    {
+        $path = $this->assets . '/' . $name;
+        $this->assertFileExists($path);
+        // The archive's integrity is verified against SHA256SUMS before any file is used.
+        foreach (file($this->assets . '/SHA256SUMS', FILE_IGNORE_NEW_LINES) as $line) {
+            [$sum, $file] = preg_split('/\s+/', trim($line), 2);
+            if ($file === $name) {
+                $this->assertSame($sum, hash_file('sha256', $path), "asset {$name} does not match SHA256SUMS");
+            }
+        }
+
+        return new UploadedFile($path, $name, mime_content_type($path) ?: 'image/jpeg', null, true);
+    }
+
+    protected function uploadPhoto(string $name = 'photo', string $unique = ''): string
+    {
+        // completeGuidedSetup() uploads three placeholder photos up front that this build's own answers never use; only archive files are used.
+        $photo = is_file($this->assets . '/' . $name) ? $this->file($name) : \Tests\Support\WebsiteAcceptance\PhotoBoothFixture::jpeg(900, 700, $name, 1);
+        $response = $this->jpost($this->url('backdrop-image.upload'), ['photo' => $photo, 'name' => $name]);
+        $response->assertOk();
+
+        return (string) $response->json('path');
+    }
+
+    private function uploadGallery(array $names, ?string $category = null, bool $cover = false): array
+    {
+        $uids = [];
+        foreach ($names as $name) {
+            $payload = ['photos' => [$this->file($name)]] + ($category !== null ? ['category_tag' => $category] : []);
+            $response = $this->withHeaders(['Accept' => 'application/json'])->post($this->url('gallery.upload'), $payload);
+            $this->assertSame(200, $response->getStatusCode(), "gallery upload of {$name} failed: " . $response->getContent());
+            $uids[] = (string) $response->json('assets.0.uid');
+        }
+        if ($cover && $uids !== []) {
+            $this->jpost(route('customer.workspaces.businesses.website.setup.gallery.update', [$this->workspace->uid, $this->business->uid, $uids[0]]), ['is_cover' => '1'])->assertOk();
+        }
+
+        return $uids;
+    }
+
+    /** Drives the wizard exactly as an owner would, then clicks Generate. @return Website the generated draft */
+    private function buildKaleb(array $in): Website
+    {
+        $this->tenant(['name' => $in['business']['name']], $in['location']);
+        $b = $in['booth'];
+        $this->completeGuidedSetup([
+            'business_name' => fn () => $this->continueBasics(['business_name' => $in['business']['name'], 'phone' => $in['business']['phone'], 'email' => $in['business']['email']]),
+            'base_location' => fn () => $this->continueStep('base_location', ['value' => $in['location']]),
+            'service_area_cities' => fn () => $this->continueStep('service_area_cities', ['value' => $in['cities']]),
+            'booth_services' => fn () => $this->continueStep('booth_services', ['items' => [[
+                'key' => 'k-mirror', 'name' => $b['name'], 'description' => $b['description'], 'preset' => 'mirror', 'visible' => '1',
+                'image_path' => $this->uploadPhoto($b['cover']), 'extra_image_paths' => array_map(fn ($n) => $this->uploadPhoto($n), $b['extras']),
+            ]]]),
+            'event_types' => fn () => $this->continueStep('event_types', ['items' => array_map(
+                fn ($name, $i) => ['key' => 'e-' . $i, 'name' => $name, 'description' => '', 'preset' => ['weddings', 'corporate', 'private_parties'][$i], 'visible' => '1'],
+                $in['events'], array_keys($in['events']))]),
+            'pricing_strategy' => fn () => $this->continueStep('pricing_strategy', ['value' => 'custom_quote']),
+            'packages' => null,
+            'addons' => null,
+            'offers_backdrops' => fn () => $this->continueStep('offers_backdrops', ['value' => '0']),
+            'backdrops' => null,
+            'about_story' => fn () => $this->continueStep('about_story', ['value' => $in['about']]),
+            'advantages' => fn () => $this->continueStep('advantages', ['value' => []]),
+            'testimonials' => fn () => $this->continueStep('testimonials', ['items' => $in['testimonials']]),
+            'faq_items' => fn () => $this->continueStep('faq_items', ['items' => $in['faq']]),
+        ]);
+        $this->uploadGallery($in['gallery'], null, true);
+        $this->uploadGallery($in['badges'], 'award_badge');
+        $this->jpost($this->url('logo.upload'), ['logo' => $this->file($in['logo']), 'logo_alt' => $in['business']['name']])->assertOk();
+        foreach ($in['copy'] as $step => $value) {
+            $this->continueStep($step, ['value' => $value])->assertOk();
+        }
+
+        Website::where('business_id', $this->business->id)->update(['template_key' => 'photo_booth_reference_kaleb']);
+        $this->post($this->url('generate'), ['answers_revision' => $this->wizardSession()->answers_revision])->assertRedirect();
+
+        return Website::where('business_id', $this->business->id)->firstOrFail();
+    }
+
+    /** Publishes inside the isolated test database and writes the PUBLIC pages (no preview banner), as a visitor would see them. */
+    private function dump(Website $website, string $dir): void
+    {
+        app(\App\Library\Website\WebsiteSearchVisibility::class)->release($website);
+        app(\App\Library\Website\WebsitePublisher::class)->publish($website->fresh(), $this->platformAdminId());
+        $website->refresh();
+
+        @mkdir($dir, 0755, true);
+        foreach ($website->publishedRevision->snapshot['pages'] as $page) {
+            $isHome = ! empty($page['is_home']);
+            $response = $isHome ? $this->get(route('public.website.home', $website->public_id)) : $this->get(route('public.website.page', [$website->public_id, $page['slug']]));
+            file_put_contents($dir . '/' . ($isHome ? 'home' : preg_replace('/[^a-z0-9]+/i', '-', (string) $page['slug'])) . '.html', $response->getContent());
+        }
+        exec('rm -rf ' . escapeshellarg($dir . '/images') . '; cp -r ' . escapeshellarg($this->publicRoot) . '/images ' . escapeshellarg($dir) . '/images 2>&1');
+        if (is_dir($dir . '/images/images')) {
+            exec('cp -r ' . escapeshellarg($dir . '/images/images/.') . ' ' . escapeshellarg($dir . '/images/'));
+        }
+    }
+
+    public function test_the_kaleb_reference_site_is_built_from_the_wizard(): void
+    {
+        $website = $this->buildKaleb(KalebReferenceInputs::all());
+        $home = $website->pages()->where('is_home', true)->firstOrFail();
+        $this->assertNotEmpty($home->sections);
+        $this->assertSame('hero', $home->sections[0]['type']);
+
+        if (($out = getenv('KALEB_DUMP')) !== false && $out !== '') {
+            $this->dump($website, $out);
+        }
+    }
+}

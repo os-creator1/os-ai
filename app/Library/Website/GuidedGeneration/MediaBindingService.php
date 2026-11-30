@@ -441,7 +441,7 @@ final class MediaBindingService
 
             $sections = (array) ($page['sections'] ?? []);
 
-            if (collect($sections)->contains(fn ($section) => str_contains(mb_strtolower((string) ($section['data']['heading'] ?? '')), 'areas we serve'))) {
+            if (collect($sections)->contains(fn ($section) => str_contains(mb_strtolower(\App\Library\Website\Design\WebsiteDesign::stripAccentMarkers((string) ($section['data']['heading'] ?? ''))), 'areas we serve'))) {
                 return $pages;
             }
 

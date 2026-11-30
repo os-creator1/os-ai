@@ -116,6 +116,10 @@ final class WebsiteDesign
     {
         $heading = trim($heading);
 
+        if ($this->variants['accent_marked'] ?? false) {
+            return $this->markedHeading($heading);
+        }
+
         if ($this->variant('accent') === 'none') {
             return new HtmlString(e($heading));
         }
@@ -128,5 +132,39 @@ final class WebsiteDesign
         $cut = (int) mb_strrpos($heading, ' ');
 
         return new HtmlString(e(mb_substr($heading, 0, $cut)) . ' <span class="wd-accent-word">' . e(mb_substr($heading, $cut + 1)) . '</span>');
+    }
+    /**
+     * A section heading as the owner wrote it. A design that sets words in an accent face only does so for the words the owner marked
+     * with *asterisks* (`accent_marked`); with no marker the heading is plain. Every other design shows the heading plain, with any
+     * markers removed, so a heading written for one design never prints stray asterisks in another.
+     */
+    public function sectionHeading(string $heading): HtmlString
+    {
+        if ($this->variants['accent_titles'] ?? false) {
+            return $this->accentHeading($heading);
+        }
+
+        return new HtmlString(e(self::stripAccentMarkers($heading)));
+    }
+
+    public static function stripAccentMarkers(string $heading): string
+    {
+        return trim((string) preg_replace('/\*([^*]+)\*/u', '$1', $heading));
+    }
+
+    /** Escapes every part; only the marked runs get the accent span. */
+    private function markedHeading(string $heading): HtmlString
+    {
+        $out = '';
+        $offset = 0;
+
+        if (preg_match_all('/\*([^*]+)\*/u', $heading, $matches, PREG_OFFSET_CAPTURE | PREG_SET_ORDER) > 0) {
+            foreach ($matches as $match) {
+                $out .= e(substr($heading, $offset, $match[0][1] - $offset)) . '<span class="wd-accent-word">' . e($match[1][0]) . '</span>';
+                $offset = $match[0][1] + strlen($match[0][0]);
+            }
+        }
+
+        return new HtmlString($out . e(substr($heading, $offset)));
     }
 }

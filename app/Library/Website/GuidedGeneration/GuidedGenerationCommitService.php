@@ -700,7 +700,7 @@ final class GuidedGenerationCommitService
     private function homeCoveredPlaces(Business $business, array $pages): array
     {
         $home = collect($pages)->firstWhere('is_home', true);
-        $hasHub = collect((array) ($home['sections'] ?? []))->contains(fn ($section) => str_contains(mb_strtolower((string) ($section['data']['heading'] ?? '')), 'areas we serve'));
+        $hasHub = collect((array) ($home['sections'] ?? []))->contains(fn ($section) => str_contains(mb_strtolower(\App\Library\Website\Design\WebsiteDesign::stripAccentMarkers((string) ($section['data']['heading'] ?? ''))), 'areas we serve'));
 
         if (! $hasHub) {
             return [];

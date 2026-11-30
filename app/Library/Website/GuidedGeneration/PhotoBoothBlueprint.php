@@ -270,14 +270,21 @@ final class PhotoBoothBlueprint
         $boothCards = $f['services'] === [] ? null : [
             'type' => 'services',
             'data' => [
-                'heading' => $this->copy($f, 'services_heading', $greenbelt ? 'Our photo booths' : 'Our photo booth experience'),
+                'heading' => $this->copy($f, 'services_heading', $greenbelt ? 'Our photo booths' : ($kaleb ? 'Our photo booth *experience*' : 'Our photo booth experience')),
                 'role' => 'booths',
                 'ref' => 'booths',
+                // The Luxury Photo Booth design's own wording around the booths: small line, introduction and the label above a booth name.
+                'eyebrow' => $kaleb ? $this->copy($f, 'services_eyebrow', '', 80) : null,
+                'intro' => $kaleb ? $this->copy($f, 'services_intro', '', 400) : null,
+                'item_label' => $kaleb ? $this->copy($f, 'booth_label', '', 40) : null,
                 // Kaleb's photo-led presentation: the booth's own additional photos are shown beside its main one.
                 'editorial' => $kaleb,
                 'items' => $this->serviceItems($f, array_slice($f['services'], 0, 6)),
             ],
         ];
+        if ($boothCards !== null) {
+            $boothCards['data'] = array_filter($boothCards['data'], fn ($value) => $value !== null && $value !== '');
+        }
         $featureCards = $f['advantages'] === [] ? null : [
             'type' => 'services',
             'data' => [
@@ -292,7 +299,7 @@ final class PhotoBoothBlueprint
             'type' => 'services',
             'data' => [
                 'heading' => $this->copy($f, 'events_heading', $greenbelt ? 'Rentals for every event' :
-                    ($booths ? 'What type of event are you planning?' : 'Events we cover')),
+                    ($booths ? 'What type of event are you planning?' : 'Events we *cover*')),
                 'role' => 'events',
                 'ref' => 'events',
                 'items' => array_map(
@@ -318,7 +325,7 @@ final class PhotoBoothBlueprint
         $gallery = count($f['gallery']) < self::HOME_GALLERY_MIN ? null : [
             'type' => 'gallery',
             'data' => [
-                'heading' => $this->copy($f, 'gallery_heading', $greenbelt ? 'Photo booth event gallery' : 'See some of our favorite events'),
+                'heading' => $this->copy($f, 'gallery_heading', $greenbelt ? 'Photo booth event gallery' : ($kaleb ? 'See some of our favorite *events*' : 'See some of our favorite events')),
                 'ref' => 'gallery',
                 'items' => array_map(fn (string $uid) => ['image' => $uid], array_slice($f['gallery'], 0, self::HOME_GALLERY)),
             ],
@@ -326,7 +333,7 @@ final class PhotoBoothBlueprint
         $reviews = $f['testimonials'] === [] ? null : [
             'type' => 'testimonials',
             'data' => array_filter([
-                'heading' => $this->copy($f, 'reviews_heading', 'Reviews'),
+                'heading' => $this->copy($f, 'reviews_heading', $kaleb ? '*Reviews*' : 'Reviews'),
                 'items' => array_slice($f['testimonials'], 0, 10),
                 // The Google rating badge is shown ONLY when the owner typed the real rating and count; never inferred.
                 'badge' => $this->googleBadge($f),
@@ -336,7 +343,7 @@ final class PhotoBoothBlueprint
         $places = $f['areas'] === [] ? null : [
             'type' => 'text',
             'data' => [
-                'heading' => $this->copy($f, 'areas_heading', 'Areas we serve'),
+                'heading' => $this->copy($f, 'areas_heading', $kaleb ? 'Areas we *serve*' : 'Areas we serve'),
                 'ref' => 'areas',
                 'body' => 'We serve events in ' . $this->joinList(array_slice($f['areas'], 0, 12)) . '.',
             ],
@@ -1031,7 +1038,7 @@ final class PhotoBoothBlueprint
                 array_intersect_key($answers, array_flip([
                     'hero_headline', 'hero_subtitle', 'hero_focus', 'intro_heading', 'services_heading', 'features_heading',
                     'events_heading', 'packages_heading', 'gallery_heading', 'reviews_heading', 'areas_heading', 'faq_heading', 'closing_heading',
-                    'hero_eyebrow', 'founder_name', 'google_rating', 'google_review_count',
+                    'hero_eyebrow', 'founder_name', 'google_rating', 'google_review_count', 'services_eyebrow', 'services_intro', 'booth_label',
                 ])),
                 fn ($v) => is_string($v) && trim($v) !== '',
             ),
@@ -1195,6 +1202,6 @@ final class PhotoBoothBlueprint
             return null;
         }
 
-        return Str::limit(trim($keepFeatures ? $description : \App\Library\Catalog\CatalogFeatureList::split($description)[0] ?? $description), 500, '');
+        return Str::limit(trim($keepFeatures ? $description : \App\Library\Catalog\CatalogFeatureList::split($description)[0] ?? $description), $keepFeatures ? 1200 : 500, '');
     }
 }

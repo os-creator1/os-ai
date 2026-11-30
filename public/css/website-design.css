@@ -997,8 +997,12 @@ body.wd h1, body.wd h2, body.wd h3, body.wd h4 { font-family: var(--wd-font-head
     --wd-muted: #333333;
     --wd-accent: #fac815;
     /* Contrast: the reference sets white labels on #fac815 (about 1.6:1). Deliberately darker ink here so every yellow button is readable (WCAG AA). */
-    --wd-accent-ink: #111111;
+    --wd-accent-ink: var(--wd-btn-label);
     --wd-accent-text: #8a6700;
+    /* The reference sets its script words in #fac815 on white (about 1.6:1) and its button labels in white on #fac815. These two variables are the ONLY
+       places where this template deliberately differs from the reference for legibility; setting them to #fac815 / #ffffff reproduces it exactly. */
+    --wd-script-ink: #b58900;
+    --wd-btn-label: #111111;
     --wd-announce-bg: #fac815;
     --wd-announce-ink: #000000;
     --wd-header-line: transparent;
@@ -1037,12 +1041,6 @@ body.wd h1, body.wd h2, body.wd h3, body.wd h4 { font-family: var(--wd-font-head
 .wd-reference-kaleb .wd-ref-intro .website-image-text { display: block; text-align: center; }
 .wd-reference-kaleb .wd-ref-booths { background: #fff; }
 .wd-reference-kaleb .wd-ref-booths .wd-grid { grid-template-columns: 1fr; gap: 3rem; }
-.wd-reference-kaleb .wd-ref-booths .wd-card { display: grid; grid-template-columns: 1fr 1fr; gap: 2.5rem; align-items: center; box-shadow: none; border: 0; border-radius: 0; background: transparent; text-align: center; }
-.wd-reference-kaleb .wd-ref-booths .wd-card > img, .wd-reference-kaleb .wd-ref-booths .wd-card > picture { grid-column: 1; grid-row: 1 / span 6; width: 100%; border: 2px solid #000; }
-.wd-reference-kaleb .wd-ref-booths .wd-card > :not(img):not(picture) { grid-column: 2; }
-.wd-reference-kaleb .wd-ref-booths .wd-card:nth-child(even) > img, .wd-reference-kaleb .wd-ref-booths .wd-card:nth-child(even) > picture { grid-column: 2; }
-.wd-reference-kaleb .wd-ref-booths .wd-card:nth-child(even) > :not(img):not(picture) { grid-column: 1; }
-.wd-reference-kaleb .wd-ref-booths .wd-card h3 { font: 400 clamp(2.6rem, 4.6vw, 4.4rem)/0.85 var(--wd-font-script); color: #b58900; text-transform: none; }
 .wd-reference-kaleb .wd-ref-feature-rows { background: #fff; }
 .wd-reference-kaleb .wd-ref-feature-rows .website-backdrops-grid { display: block; }
 .wd-reference-kaleb .wd-ref-feature-rows figure { display: grid; grid-template-columns: 1fr 1fr; gap: 2.5rem; align-items: center; margin: 0 0 3rem; box-shadow: none; border: 0; background: transparent; }
@@ -1078,7 +1076,7 @@ body.wd h1, body.wd h2, body.wd h3, body.wd h4 { font-family: var(--wd-font-head
 .wd-reference-kaleb .wd-ref-faq { background: #fff; }
 .wd-reference-kaleb .wd-ref-faq details { border-bottom: 1px solid #e3e3e3; }
 .wd-reference-kaleb .wd-band-cta { background: #232323; color: #fff; text-align: center; }
-.wd-reference-kaleb .wd-band-cta .wd-btn-primary { background: #fac815; border-color: #fac815; color: #111; }
+.wd-reference-kaleb .wd-band-cta .wd-btn-primary { background: #fac815; border-color: #fac815; color: var(--wd-btn-label); }
 /* on dark bands the bright reference yellow has ample contrast */
 .wd-reference-kaleb .wd-tone-dark .wd-accent-word, .wd-reference-kaleb .wd-ref-intro .wd-accent-word, .wd-reference-kaleb .wd-band-cta .wd-accent-word, .wd-reference-kaleb .wd-ref-events .wd-accent-word, .wd-reference-kaleb .wd-ref-areas .wd-accent-word { color: #fac815; }
 .wd-reference-kaleb .wd-ref-quote h2 { font-size: clamp(1.8rem, 3.4vw, 2.8rem); }
@@ -1295,10 +1293,9 @@ body.wd h1, body.wd h2, body.wd h3, body.wd h4 { font-family: var(--wd-font-head
     .wd-reference-booths .wd-ref-intro .website-image-text { grid-template-columns: 1fr; }
     .wd-reference-booths .wd-ref-addons .wd-grid, .wd-reference-booths .wd-ref-events .wd-grid, .wd-reference-greenbelt .wd-ref-events .wd-grid,
     .wd-reference-greenbelt .wd-ref-venues .wd-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .wd-reference-kaleb .wd-ref-booths .wd-card:nth-child(even) img, .wd-reference-kaleb .wd-ref-feature-rows figure:nth-child(even) img,
+    .wd-reference-kaleb .wd-ref-feature-rows figure:nth-child(even) img,
     .wd-reference-booths .wd-ref-feature-rows figure:nth-child(even) img { order: 0; }
     .wd-reference-kaleb .wd-hero-tagline { font-size: 3.2rem; }
-    .wd-reference-kaleb .wd-ref-booths .wd-card > *, .wd-reference-kaleb .wd-ref-booths .wd-card:nth-child(even) > * { grid-column: 1; grid-row: auto; }
 }
 @media (max-width: 599px) {
     .wd-reference-booths .wd-ref-addons .wd-grid, .wd-reference-booths .wd-ref-events .wd-grid, .wd-reference-greenbelt .wd-ref-events .wd-grid,
@@ -1369,12 +1366,7 @@ body.wd h1, body.wd h2, body.wd h3, body.wd h4 { font-family: var(--wd-font-head
 }
 /* Phones: one column, and the desktop "image in column 1 / text in column 2" placement must not leak into it (it collapsed the image to a dot at 320px). */
 @media (max-width: 699px) {
-    .wd-reference-kaleb .wd-ref-booths .wd-card, .wd-reference-kaleb .wd-ref-feature-rows figure { grid-template-columns: minmax(0, 1fr); }
-    .wd-reference-kaleb .wd-ref-booths .wd-card > img, .wd-reference-kaleb .wd-ref-booths .wd-card > picture,
-    .wd-reference-kaleb .wd-ref-booths .wd-card > :not(img):not(picture),
-    .wd-reference-kaleb .wd-ref-booths .wd-card:nth-child(even) > img, .wd-reference-kaleb .wd-ref-booths .wd-card:nth-child(even) > picture,
-    .wd-reference-kaleb .wd-ref-booths .wd-card:nth-child(even) > :not(img):not(picture) { grid-column: 1; grid-row: auto; }
-    .wd-reference-kaleb .wd-ref-booths .wd-card > img { width: 100%; height: auto; }
+    .wd-reference-kaleb .wd-ref-feature-rows figure { grid-template-columns: minmax(0, 1fr); }
     .wd-reference-kaleb .wd-ref-feature-rows figure:nth-child(even) img, .wd-reference-booths .wd-ref-feature-rows figure:nth-child(even) img { order: 0; }
 }
 
@@ -1397,11 +1389,7 @@ body.wd h1, body.wd h2, body.wd h3, body.wd h4 { font-family: var(--wd-font-head
 .wd-reference-kaleb .wd-ref-badges .website-gallery-item { flex: 0 0 auto; max-width: 100%; }
 .wd-reference-kaleb .wd-ref-badges .website-gallery-item img { height: clamp(80px, 11vw, 160px); width: auto; max-width: 100%; aspect-ratio: auto; object-fit: contain; border-radius: 0; box-shadow: none; }
 
-/* --- Kaleb: photo-led booth presentation (the booth's own main photo with its own extra photos stacked beneath) --- */
-.wd-reference-kaleb .wd-ref-booths .wd-card > .wd-card-media { grid-column: 1; grid-row: 1 / span 6; display: grid; gap: 0.75rem; align-content: start; }
-.wd-reference-kaleb .wd-ref-booths .wd-card:nth-child(even) > .wd-card-media { grid-column: 2; }
-.wd-reference-kaleb .wd-ref-booths .wd-card:nth-child(even) > :not(img):not(picture):not(.wd-card-media) { grid-column: 1; }
-.wd-reference-kaleb .wd-card-media img { width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; border: 2px solid #000; }
+/* --- Kaleb: photo-led booth presentation (the booth's own main photo with its own extra photos stacked beside the text) --- */
 
 /* --- Booths: two-photo intro collage (grid placement, so it can never overlap the text or overflow) --- */
 .wd-reference-booths .website-image-text-media.wd-collage { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-template-rows: repeat(10, minmax(0, 1fr)); aspect-ratio: 11 / 9; width: 100%; }
@@ -1437,19 +1425,8 @@ body.wd h1, body.wd h2, body.wd h3, body.wd h4 { font-family: var(--wd-font-head
 .wd-reference-greenbelt .wd-ref-strip .wd-cta-has-photo .wd-btn-primary { background: #f4a28f; border-color: #f4a28f; color: #2a1d45; }
 
 @media (max-width: 699px) {
-    .wd-reference-kaleb .wd-ref-booths .wd-card > .wd-card-media, .wd-reference-kaleb .wd-ref-booths .wd-card:nth-child(even) > .wd-card-media { grid-column: 1; grid-row: auto; }
     .wd-reference-greenbelt .wd-ref-strip .wd-cta-has-photo { grid-template-columns: minmax(0, 1fr); }
     .wd-reference-greenbelt .wd-cta-photo { aspect-ratio: 16 / 9; min-height: 0; }
-}
-
-/* A booth card with a photo stack: the text block is centred against the whole stack (spacer rows), not pinned to its first photo. */
-.wd-reference-kaleb .wd-ref-booths .wd-card:has(> .wd-card-media) { grid-template-rows: 1fr repeat(5, auto) 1fr; }
-.wd-reference-kaleb .wd-ref-booths .wd-card:has(> .wd-card-media) > .wd-card-media { grid-row: 1 / -1; }
-.wd-reference-kaleb .wd-ref-booths .wd-card:has(> .wd-card-media) > h3 { grid-row: 2; }
-.wd-reference-kaleb .wd-ref-booths .wd-card:has(> .wd-card-media) > p { grid-row: 3; }
-@media (max-width: 699px) {
-    .wd-reference-kaleb .wd-ref-booths .wd-card:has(> .wd-card-media) { grid-template-rows: none; }
-    .wd-reference-kaleb .wd-ref-booths .wd-card:has(> .wd-card-media) > .wd-card-media, .wd-reference-kaleb .wd-ref-booths .wd-card:has(> .wd-card-media) > h3, .wd-reference-kaleb .wd-ref-booths .wd-card:has(> .wd-card-media) > p { grid-row: auto; }
 }
 
 /* Kaleb's opening photo uses two equal columns and the full 3:2 print. */
@@ -1486,4 +1463,57 @@ body.wd h1, body.wd h2, body.wd h3, body.wd h4 { font-family: var(--wd-font-head
     .wd-reference-kaleb .wd-header .wd-logo img {
         width: clamp(127px, 12vw, 153.4px);
     }
+}
+
+/* Kaleb: the booth card (photo stack + text block). One column by default; two columns from 1200px (measured block below). */
+.wd-reference-kaleb .wd-ref-booths .wd-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; align-items: center; text-align: center; box-shadow: none; border: 0; border-radius: 0; background: transparent; }
+.wd-reference-kaleb .wd-ref-booths .wd-card-media { display: grid; gap: 20px; }
+.wd-reference-kaleb .wd-ref-booths .wd-card-media img { width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; border: 0; }
+.wd-reference-kaleb .wd-ref-booths .wd-card-body { display: flex; flex-direction: column; align-items: center; }
+.wd-reference-kaleb .wd-ref-booths .wd-card h3 { font: 400 clamp(2.6rem, 8vw, 4.4rem)/0.9 var(--wd-font-script); color: #b58900; text-transform: none; }
+.wd-reference-kaleb .wd-ref-booths .wd-card h3::after, .wd-reference-kaleb .wd-ref-booths .wd-card h3 a::after { content: none; }
+
+/* ==========================================================================================================================
+   Kaleb reference — measured desktop geometry (1440px viewport). Every value below was measured on the reference page in a real
+   browser (text runs, rectangles, computed fonts); nothing is estimated from a screenshot. Layout, type and spacing live here, in the
+   reusable template; the words, photos and links come from each business's own answers.
+   ========================================================================================================================== */
+@media (min-width: 1200px) {
+    .wd-reference-kaleb .wd-announce-text .wd-announce-inner { max-width: none; height: 50px; padding: 0; align-items: center; }
+    .wd-reference-kaleb .wd-announce-text p { margin: 0; font: 700 15px/19.5px var(--wd-font-body); letter-spacing: 1px; text-transform: uppercase; }
+    .wd-reference-kaleb .wd-header { height: 151px; }
+    .wd-reference-kaleb .wd-header-inner { max-width: none; height: 151px; padding: 0 0 0 135px; display: flex; align-items: center; }
+    .wd-reference-kaleb .wd-header .wd-logo { flex: 0 0 153px; width: 153px; }
+    .wd-reference-kaleb .wd-header .wd-logo img { width: 153px; height: 91px; object-fit: contain; }
+    .wd-reference-kaleb .wd-nav-link { font: 500 13px/16.9px var(--wd-font-body); padding: 8.05px 0; letter-spacing: 0; }
+    /* Buttons: 257px wide pills, Lato 900 caps; the header button is 213px. */
+    .wd-reference-kaleb .wd-btn { width: 257px; padding: 15px 40px; border: 0; font: 900 16px/27px var(--wd-font-body); letter-spacing: 0; text-transform: uppercase; text-align: center; box-shadow: none; }
+    .wd-reference-kaleb .wd-btn-lg { padding: 20px 40px; }
+    .wd-reference-kaleb .wd-nav-cta .wd-btn { width: 213px; padding: 15px 40px; font: 400 12px/25px var(--wd-font-body); box-shadow: 2px 2px 2px 0 rgb(112, 112, 112); }
+}
+
+/* Kaleb "Our photo booth experience": small line, heading, introduction, then the booth (photos left, text right). Measured at 1440px. */
+@media (min-width: 1200px) {
+    .wd-reference-kaleb .wd-band.wd-ref-booths { background: #fff; padding: 100px 0 40px; }
+    .wd-reference-kaleb .wd-ref-booths .wd-container { max-width: none; padding: 0; }
+    .wd-reference-kaleb .wd-ref-booths .wd-section-eyebrow,
+    .wd-reference-kaleb .wd-ref-booths .wd-section-title,
+    .wd-reference-kaleb .wd-ref-booths .wd-section-intro { width: 940px; margin-left: auto; margin-right: auto; text-align: center; }
+    .wd-reference-kaleb .wd-ref-booths .wd-section-eyebrow { margin-top: 20px; margin-bottom: 19px; font: 400 17px/23.8px var(--wd-font-body); letter-spacing: 3px; color: #000; }
+    .wd-reference-kaleb .wd-ref-booths .wd-section-title { margin-top: 0; margin-bottom: 0; font: 900 61px/79.3px "Sen", "Montserrat", sans-serif; letter-spacing: 0; text-transform: none; color: #000; }
+    .wd-reference-kaleb .wd-ref-booths .wd-section-title .wd-accent-word { font: 900 61px/79.3px "Corinthia", var(--wd-font-script); -webkit-text-stroke: 0; padding: 0; color: var(--wd-script-ink); }
+    .wd-reference-kaleb .wd-ref-booths .wd-section-intro { margin-top: 0; margin-bottom: 67px; font: 400 21px/29.4px var(--wd-font-body); color: #000; }
+    .wd-reference-kaleb .wd-ref-booths .website-services-grid { display: block; margin: 0; padding: 0; }
+    .wd-reference-kaleb .wd-ref-booths .wd-card { display: grid; grid-template-columns: 375px 525px; column-gap: 105px; justify-content: start; align-items: center; margin: 0 0 0 249px; padding: 20px 0 0; background: transparent; border: 0; box-shadow: none; text-align: center; }
+    .wd-reference-kaleb .wd-ref-booths .wd-card-media { grid-column: 1; align-self: center; margin: 0 0 6px; width: 375px; display: flex; flex-direction: column; gap: 20px; }
+    .wd-reference-kaleb .wd-ref-booths .wd-card-media img, .wd-reference-kaleb .wd-ref-booths .wd-card-media picture { display: block; margin: 0; }
+    .wd-reference-kaleb .wd-ref-booths .wd-card-media img { width: 375px; height: 250px; object-fit: cover; border: 0; border-radius: 0; box-shadow: none; }
+    .wd-reference-kaleb .wd-ref-booths .wd-card-body { grid-column: 2; width: 525px; display: flex; flex-direction: column; align-items: center; }
+    .wd-reference-kaleb .wd-ref-booths .wd-item-label { margin: 0; font: 700 14px/19.6px var(--wd-font-body); letter-spacing: 3px; color: #000; text-transform: none; }
+    .wd-reference-kaleb .wd-ref-booths .wd-card h3 a { font: 500 83px/74.7px "Corinthia", var(--wd-font-script); letter-spacing: 0; text-transform: none; color: var(--wd-script-ink); -webkit-text-stroke: 0; }
+    .wd-reference-kaleb .wd-ref-booths .wd-card h3 { margin: 23px 0 0; font: 500 61px/79.3px "Corinthia", var(--wd-font-script); color: var(--wd-script-ink); }
+    .wd-reference-kaleb .wd-ref-booths .wd-card-body p:not(.wd-item-label) { width: 495px; margin: 15px 0 0; font: 400 17px/25.5px var(--wd-font-body); color: #000; text-align: center; }
+    .wd-reference-kaleb .wd-ref-booths .wd-card h3 a::after { content: none; }
+    .wd-reference-kaleb .wd-ref-booths .wd-card-body p:not(.wd-item-label) + p { margin-top: 25px; }
+    .wd-reference-kaleb .wd-ref-booths .wd-card-cta { margin-top: 16px; width: 257px; padding: 15px 40px; text-align: center; }
 }

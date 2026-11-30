@@ -118,13 +118,16 @@ final class WebsiteSectionValidator
                 'heading' => 'nullable|string|max:120',
                 'items' => 'required|array|max:12',
                 'items.*.name' => 'required|string|max:120',
-                'items.*.description' => 'nullable|string|max:500',
+                'items.*.description' => 'nullable|string|max:1200',
                 'items.*.price_label' => 'nullable|string|max:40',
                 'items.*.image' => 'nullable|string',
                 // A booth's own additional photos (bound from that booth only, never from the gallery); at most two.
                 'items.*.extra_images' => 'nullable|array|max:2',
                 'items.*.extra_images.*' => 'string',
                 'editorial' => 'nullable|boolean',
+                'eyebrow' => 'nullable|string|max:80',
+                'intro' => 'nullable|string|max:400',
+                'item_label' => 'nullable|string|max:40',
             ],
             WebsiteSectionType::Testimonials => [
                 'heading' => 'nullable|string|max:120',
