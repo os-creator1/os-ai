@@ -1673,7 +1673,7 @@ body.wd h1, body.wd h2, body.wd h3, body.wd h4 { font-family: var(--wd-font-head
 
 /* The reference's own script weights are real faces now (no synthetic outline); and the footer wording rides on a contact section that Home does not show. */
 .wd-reference-kaleb .wd-accent-word { -webkit-text-stroke: 0; }
-.wd-reference-kaleb .wd-band-contact_details { display: none; }
+.wd-reference-kaleb main:has(.wd-hero:not(.wd-hero-inner-page)) .wd-band-contact_details { display: none; }
 .wd-reference-kaleb .wd-ref-feature-rows, .wd-reference-kaleb .wd-ref-feature-rows .wd-container, .wd-reference-kaleb .wd-ref-feature-rows .website-backdrops { overflow: visible; }
 
 @media (min-width: 1200px) {
@@ -1682,8 +1682,8 @@ body.wd h1, body.wd h2, body.wd h3, body.wd h4 { font-family: var(--wd-font-head
     .wd-reference-kaleb .wd-footer-luxury .wd-footer-legal-links { padding-left: 38px; gap: 40px; }
 }
 
-/* Kaleb header menu, measured at 1440px: right-aligned rows of 13px links in a 399px box at x572, the 213px button at x1138. */
-@media (min-width: 1200px) {
+/* Kaleb header menu, measured at 1440px (starts at 1360px: the button's right edge is at x1351): right-aligned rows of 13px links in a 399px box at x572, the 213px button at x1138. */
+@media (min-width: 1360px) {
     .wd-reference-kaleb .wd-header-inner { gap: 0; }
     .wd-reference-kaleb .wd-header .wd-nav { position: relative; margin: -2px 0 0 284px; width: 399px; flex: none; }
     .wd-reference-kaleb .wd-nav-list { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 18px; width: 399px; margin: 0; padding: 0; }

@@ -202,6 +202,15 @@ final class ThreeReferenceTemplatesTest extends TestCase
         $this->assertStringContainsString('row._orig = item;', $editor);
     }
 
+    public function test_fixed_header_geometry_starts_where_it_fits_and_the_contact_band_is_hidden_on_home_only(): void
+    {
+        $css = (string) file_get_contents(public_path('css/website-design.css'));
+        // The button's right edge is at x1351: that geometry may not apply below 1360px.
+        $this->assertMatchesRegularExpression('/@media \(min-width: 1360px\)\s*\{\s*\.wd-reference-kaleb \.wd-header-inner \{ gap: 0; \}[^@]*\.wd-nav-cta \{ position: absolute; left: 566px;/s', $css);
+        $this->assertStringContainsString('.wd-reference-kaleb main:has(.wd-hero:not(.wd-hero-inner-page)) .wd-band-contact_details { display: none; }', $css);
+        $this->assertStringNotContainsString('.wd-reference-kaleb .wd-band-contact_details { display: none; }', $css);
+    }
+
     public function test_the_reference_fonts_are_self_hosted_with_the_exact_faces_the_reference_loads(): void
     {
         $css = (string) file_get_contents(public_path('css/website-reference-fonts.css'));

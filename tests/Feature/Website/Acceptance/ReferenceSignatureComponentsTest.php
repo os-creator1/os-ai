@@ -353,6 +353,9 @@ final class ReferenceSignatureComponentsTest extends TestCase
         $this->assertStringContainsString('Magic Mirror Photo Booth', $nav, 'a booth page is matched by its title');
         $this->assertStringNotContainsString('>Home<', $nav);
         $this->assertStringNotContainsString('>Contact<', $nav);
+        $gallery = $website->pages()->where('slug', 'gallery')->firstOrFail();
+        $galleryHtml = $this->get(route('customer.workspaces.businesses.website.preview', [$this->workspace->uid, $this->business->uid, $gallery->uid]))->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('/<a class="wd-logo" href="[^"]+"/', $galleryHtml, 'the logo still links home without a Home entry');
 
         [$other] = $this->generate('photo_booth_reference_booths', 6, 0, [], null, ['menu_labels' => 'gallery | Should Not Apply']);
         $otherHtml = $this->homeHtml($other);
