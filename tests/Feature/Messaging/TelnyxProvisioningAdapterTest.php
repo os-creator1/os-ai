@@ -252,6 +252,7 @@ class TelnyxProvisioningAdapterTest extends TestCase
     public function test_provisioning_a_number_hits_the_confirmed_endpoints_once_funded(): void
     {
         $this->enableProvisioning();
+        config(['app.url' => 'https://platform.example.test/']);
         $business = $this->business();
         $this->fundWallet($business, TelnyxProvisioningAdapter::FEATURE_NUMBER_PURCHASE);
 
@@ -270,7 +271,9 @@ class TelnyxProvisioningAdapterTest extends TestCase
         Http::assertSent(fn ($request) => $request->method() === 'GET' && str_contains($request->url(), 'filter%5Bphone_number%5D%5Bcontains%5D=5550501'));
         Http::assertSent(fn ($request) => $request->method() === 'POST'
             && str_contains($request->url(), '/messaging_profiles')
-            && $request['whitelisted_destinations'] === ['US']);
+            && $request['whitelisted_destinations'] === ['US']
+            && $request['webhook_url'] === 'https://platform.example.test/inbound/telnyx-managed'
+            && $request['webhook_api_version'] === '2');
         $this->assertSame(1_000_000, $result->monthlyCostMicro);
     }
 
