@@ -41,8 +41,9 @@ final class AccountStage
     /**
      * @return array{0: User, 1: Customer, 2: Workspace, 3: Business, 4: BusinessLocation, 5: int, 6: bool} last = password was (re)set
      */
-    public function run(string $loginEmail, ?string $password, bool $rotatePassword): array
+    public function run(string $loginEmail, ?string $password, bool $rotatePassword, ?DemoProfile $profile = null): array
     {
+        $profile ??= DemoProfile::salesDemo();
         $adminId = (int) User::query()->where('is_admin', true)->orderBy('id')->value('id');
 
         if ($adminId < 1) {
@@ -68,7 +69,7 @@ final class AccountStage
             ], true);
             $passwordSet = true;
         } else {
-            $this->assertOwnsDemoWorkspace($user);
+            $this->assertOwnsDemoWorkspace($user, $profile->workspaceName);
 
             if ($rotatePassword) {
                 if ($password === null || $password === '') {
@@ -82,6 +83,11 @@ final class AccountStage
 
         $user->forceFill(['email_verified_at' => $user->email_verified_at ?? now(), 'status' => true, 'timezone' => BrightFrameData::TIMEZONE])->save();
 
+        if ($profile->twoFactorOff) {
+            // An app-store reviewer cannot receive the emailed code; the account holds fictional data only.
+            $user->forceFill(['two_factor' => false, 'two_factor_code' => null, 'two_factor_expires_at' => null])->save();
+        }
+
         $customer = Customer::query()->where('user_id', $user->id)->firstOrFail();
         $customer->forceFill([
             'company' => BrightFrameData::BUSINESS_NAME,
@@ -94,8 +100,8 @@ final class AccountStage
 
         $workspace = Workspace::query()
             ->where('owner_user_id', $user->id)
-            ->where('name', BrightFrameData::WORKSPACE_NAME)
-            ->first() ?? $this->workspaces->createWorkspace((int) $user->id, BrightFrameData::WORKSPACE_NAME);
+            ->where('name', $profile->workspaceName)
+            ->first() ?? $this->workspaces->createWorkspace((int) $user->id, $profile->workspaceName);
 
         $business = Business::query()->where('workspace_id', $workspace->id)->first()
             ?? $this->businesses->createForCustomerInWorkspace($customer, $workspace, [
@@ -141,7 +147,7 @@ final class AccountStage
                 $workspace,
                 WorkspacePlanTier::Growth,
                 $adminId,
-                'Sales demo account: complimentary Growth plan. Fictional data only; no billing.',
+                $profile->planReason,
                 true,
                 0,
             );
@@ -150,11 +156,11 @@ final class AccountStage
         return [$user->fresh(), $customer->fresh(), $workspace->fresh(), $business->fresh(), $location->fresh(), $adminId, $passwordSet];
     }
 
-    private function assertOwnsDemoWorkspace(User $user): void
+    private function assertOwnsDemoWorkspace(User $user, string $workspaceName): void
     {
         $owns = Workspace::query()
             ->where('owner_user_id', $user->id)
-            ->where('name', BrightFrameData::WORKSPACE_NAME)
+            ->where('name', $workspaceName)
             ->exists();
 
         if (! $owns) {
