@@ -1451,3 +1451,28 @@ body.wd h1, body.wd h2, body.wd h3, body.wd h4 { font-family: var(--wd-font-head
     .wd-reference-kaleb .wd-ref-booths .wd-card:has(> .wd-card-media) { grid-template-rows: none; }
     .wd-reference-kaleb .wd-ref-booths .wd-card:has(> .wd-card-media) > .wd-card-media, .wd-reference-kaleb .wd-ref-booths .wd-card:has(> .wd-card-media) > h3, .wd-reference-kaleb .wd-ref-booths .wd-card:has(> .wd-card-media) > p { grid-row: auto; }
 }
+
+/* Kaleb's opening photo uses two equal columns and the full 3:2 print. */
+.wd-reference-kaleb .wd-hero-is-split .wd-hero-media img {
+    height: auto;
+    aspect-ratio: 3 / 2;
+    border: 0;
+}
+
+.wd-reference-kaleb .wd-hero-is-split .wd-hero-title {
+    font-size: 27px;
+    line-height: 1.3;
+}
+
+@media (min-width: 768px) {
+    .wd-reference-kaleb .wd-hero-is-split .wd-hero-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        max-width: 1170px;
+        padding-inline: 5px;
+        gap: 10px;
+    }
+
+    .wd-reference-kaleb .wd-hero-is-split .wd-hero-title {
+        font-size: 40px;
+    }
+}
