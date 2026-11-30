@@ -8,13 +8,15 @@ use App\Models\AgencyProspectMessage;
 use App\Models\Business;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 
 /**
  * The shared outbound SMS budget of ONE sending number.
  *
  * Every Outreach send (reply, opener, follow-up, resumed send, across every campaign on that
  * number) reserves here under the number's slot row lock, so the limit is global to the number,
- * atomic across workers, and never a sleep: a refused reservation tells the caller WHEN to try
+ * atomic across workers, and never a pacing sleep: a refused reservation tells the caller WHEN to try
  * again and the pipeline defers the send with a delayed job.
  *
  *  - Spacing: at most one send per effective interval. The interval is the strictest of the
@@ -24,6 +26,11 @@ use Illuminate\Support\Facades\DB;
  *    them) but are never themselves blocked by it, so a person always goes first.
  *  - Openers (new conversations) are the lowest priority: they wait while any reply or follow-up
  *    is deferred, and are capped per 24h per number. The cap never touches replies.
+ *  - Lock contention on the slot row (a MySQL deadlock or lock-wait timeout) is retried a few times
+ *    in-process with a sub-second backoff. Every attempt is a fresh transaction and no provider call
+ *    is ever made inside it. If contention persists, the reservation is REFUSED with a retry time like
+ *    any other full budget, so the pipeline defers the send with a delayed job instead of leaving a
+ *    claimed row stranded. Callers must not hold an outer transaction (a deadlock rolls it all back).
  */
 final class OutreachSendBudget
 {
@@ -51,11 +58,80 @@ final class OutreachSendBudget
         $key = substr(($sender['number'] ?? 'default') . ':' . $sender['transport'], 0, 64);
         $interval = $this->interval($sender, $row);
 
-        return DB::transaction(function () use ($business, $row, $key, $interval): array {
+        $attempts = max(1, (int) config('outreach.send_pacing.reservation_attempts', 3));
+
+        for ($attempt = 1; ; $attempt++) {
+            try {
+                return $this->reserveOnce($business, $row, $key, $interval);
+            } catch (Throwable $e) {
+                if (! self::isLockContention($e)) {
+                    throw $e;
+                }
+
+                if ($attempt >= $attempts) {
+                    // Ids only: never a number, a body or a key.
+                    Log::warning('outreach.send_slot_contention', ['message_id' => (int) $row->id, 'attempts' => $attempt]);
+
+                    // The rolled-back transaction also rolled back the association with this sender's slot.
+                    // Restore it (a plain read plus a one-row update, no slot lock) so a deferred reply or
+                    // follow-up still counts as waiting on this number and an opener cannot overtake it.
+                    $slotId = DB::table('outreach_send_slots')->where('business_id', (int) $business->id)->where('sender_key', $key)->value('id');
+
+                    if ($slotId !== null) {
+                        DB::table('agency_prospect_messages')->where('id', $row->id)->update(['outreach_send_slot_id' => (int) $slotId]);
+                    }
+
+                    return ['granted' => false, 'reason' => self::REASON_RATE,
+                        'retryAt' => now()->addSeconds(max(1, (int) config('outreach.send_pacing.reservation_retry_seconds', 30)))];
+                }
+
+                $backoffMs = max(0, (int) config('outreach.send_pacing.reservation_backoff_ms', 50));
+
+                if ($backoffMs > 0) {
+                    usleep(($backoffMs * $attempt + random_int(0, $backoffMs)) * 1000);
+                }
+            }
+        }
+    }
+
+    /** A deadlock (MySQL 1213 / SQLSTATE 40001) or lock-wait timeout (1205): the transaction rolled back, nothing was granted. */
+    public static function isLockContention(Throwable $e): bool
+    {
+        for ($t = $e; $t !== null; $t = $t->getPrevious()) {
+            if ($t instanceof \Illuminate\Database\DeadlockException) {
+                return true;
+            }
+
+            $info = property_exists($t, 'errorInfo') ? $t->errorInfo : null;
+
+            if (is_array($info) && (($info[0] ?? null) === '40001' || in_array($info[1] ?? null, [1213, 1205], true))) {
+                return true;
+            }
+
+            if (str_contains($t->getMessage(), 'Deadlock found when trying to get lock')
+                || str_contains($t->getMessage(), 'Lock wait timeout exceeded')) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** One reservation attempt in one transaction. Nothing here contacts a provider. */
+    private function reserveOnce(Business $business, AgencyProspectMessage $row, string $key, int $interval): array
+    {
+        // The slot row is created OUTSIDE the transaction and only when it is missing. INSERT IGNORE
+        // on an existing key takes a SHARED lock on it; two workers that each held that shared lock and
+        // then asked for the exclusive row lock below deadlock each other (lock upgrade). Looking first,
+        // and creating in its own autocommit statement, means the transaction starts with the exclusive
+        // lock request alone, so workers simply queue on the slot row.
+        if (! DB::table('outreach_send_slots')->where('business_id', (int) $business->id)->where('sender_key', $key)->exists()) {
             DB::table('outreach_send_slots')->insertOrIgnore([
                 'business_id' => (int) $business->id, 'sender_key' => $key, 'created_at' => now(), 'updated_at' => now(),
             ]);
+        }
 
+        return DB::transaction(function () use ($business, $row, $key, $interval): array {
             $slot = DB::table('outreach_send_slots')
                 ->where('business_id', (int) $business->id)->where('sender_key', $key)->lockForUpdate()->first();
 

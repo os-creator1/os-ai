@@ -13,6 +13,8 @@ use App\Models\AgencyProspectCampaignMember;
 use App\Models\AgencyProspectMessage;
 use App\Models\Business;
 use App\Models\Workspace;
+use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
@@ -702,5 +704,154 @@ class OutreachSendPacingTest extends TestCase
         $this->sendOpeners($members);
 
         $this->assertCount(2, $this->sentBodies(), 'The other Agency\'s limit of 1 does not touch this one.');
+    }
+
+    // ---- slot-lock contention before dispatch ------------------------------------------------------------------
+
+    /**
+     * Makes the next $times "lock the send slot" SELECT ... FOR UPDATE fail exactly as MySQL reports a
+     * deadlock (1213 / SQLSTATE 40001). `hit` proves the failure really happened.
+     */
+    private function deadlockTheSlotLock(int $times): \stdClass
+    {
+        $state = (object) ['left' => $times, 'hit' => 0];
+
+        DB::listen(function (QueryExecuted $query) use ($state): void {
+            if ($state->left > 0 && str_contains($query->sql, 'outreach_send_slots') && str_contains($query->sql, 'for update')) {
+                $state->left--;
+                $state->hit++;
+                $pdo = new \PDOException('SQLSTATE[40001]: Serialization failure: 1213 Deadlock found when trying to get lock; try restarting transaction', 40001);
+                $pdo->errorInfo = ['40001', 1213, 'Deadlock found when trying to get lock; try restarting transaction'];
+
+                throw new QueryException($query->connectionName, $query->sql, $query->bindings, $pdo);
+            }
+        });
+
+        return $state;
+    }
+
+    /** @return array{0: AgencyProspectCampaignMember, 1: AgencyProspectMessage, 2: Workspace, 3: AgencyProspectCampaign, 4: Business} an opener deferred behind the first one */
+    private function deferredOpener(): array
+    {
+        config(['outreach.send_pacing.reservation_backoff_ms' => 0]);   // no real pause in tests
+        [$workspace, $business, $campaign] = $this->agencyWithCampaign();
+        $m1 = $this->member($workspace, $campaign, self::P1);
+        $m2 = $this->member($workspace, $campaign, self::P2);
+        $this->opener($m1);
+        $this->opener($m2);
+        $row = $this->outboundRow($m2);
+        $this->assertSame('paused', $row->status);
+        $this->assertSame('rate_limited', $row->failure_reason);
+        $this->assertCount(1, $this->sentBodies());
+
+        return [$m2, $row, $workspace, $campaign, $business];
+    }
+
+    public function test_a_deadlock_on_the_slot_lock_is_retried_and_the_deferred_opener_sends_exactly_once(): void
+    {
+        [, $row] = $this->deferredOpener();
+        $key = $row->operation_key;
+
+        $this->travel(10)->seconds();
+        $deadlocks = $this->deadlockTheSlotLock(2);                                      // fewer than the three attempts
+        $this->runDeferred($row);
+
+        $this->assertSame(2, $deadlocks->hit, 'The deadlock really happened twice.');
+        $this->assertSame('sent', $row->fresh()->status);
+        $this->assertNull($row->fresh()->failure_reason);
+        $this->assertSame($key, $row->fresh()->operation_key, 'The same message and operation key.');
+        $this->assertCount(2, $this->sentBodies());
+
+        $this->runDeferred($row->fresh());                                               // duplicate deliveries
+        $this->runDeferred($row->fresh());
+        $this->assertCount(2, $this->sentBodies(), 'Dispatched once.');
+        $this->assertSame(1, AgencyProspectMessage::where('operation_key', $key)->count());
+        $this->assertSame(1, DB::table('business_messaging_operations')->where('operation_key', $key)->count());
+    }
+
+    public function test_exhausted_slot_lock_retries_leave_a_scheduled_deferral_and_make_no_provider_call(): void
+    {
+        [, $row, $workspace, $campaign] = $this->deferredOpener();
+        $key = $row->operation_key;
+        $jobsBefore = Queue::pushed(OutreachDeferredSendJob::class)->count();
+
+        $this->travel(10)->seconds();
+        $deadlocks = $this->deadlockTheSlotLock(99);                                     // never clears
+        $this->runDeferred($row);
+
+        $this->assertSame(3, $deadlocks->hit, 'Bounded: exactly the configured three attempts.');
+        $fresh = $row->fresh();
+        $this->assertSame('paused', $fresh->status, 'Not left pending.');
+        $this->assertSame('rate_limited', $fresh->failure_reason);
+        $this->assertNull($fresh->sent_at);
+        $this->assertGreaterThan(now()->timestamp, $fresh->deferred_until->timestamp, 'A future retry time is recorded.');
+        $this->assertSame($jobsBefore + 1, Queue::pushed(OutreachDeferredSendJob::class)->count(), 'A new delayed job is scheduled.');
+        Queue::assertPushed(OutreachDeferredSendJob::class, fn ($job) => $job->delay !== null);
+        $this->assertCount(1, $this->sentBodies(), 'Zero provider calls for this message.');
+        $this->assertSame(0, DB::table('business_messaging_operations')->where('operation_key', $key)->count(), 'No dispatch was attempted.');
+
+        $d = app(OutreachCampaignDiagnostics::class)->forCampaign($workspace, $campaign->fresh());
+        $this->assertSame(1, $d['deferred'][0]['count'], 'The outcome is visible in the campaign diagnostics.');
+
+        // Recovery: contention clears, the delayed job runs, and it sends once under the same key.
+        $deadlocks->left = 0;
+        $this->travel(40)->seconds();
+        $this->runDeferred($fresh);
+        $this->runDeferred($fresh->fresh());                                             // a duplicate delivery
+        $this->assertSame('sent', $row->fresh()->status);
+        $this->assertCount(2, $this->sentBodies());
+        $this->assertSame(1, AgencyProspectMessage::where('operation_key', $key)->count());
+    }
+
+    public function test_an_opt_out_while_the_send_is_deferred_by_contention_prevents_the_retry(): void
+    {
+        [$m2, $row, , , $business] = $this->deferredOpener();
+
+        $this->travel(10)->seconds();
+        $this->deadlockTheSlotLock(99);
+        $this->runDeferred($row);
+        $this->assertSame('paused', $row->fresh()->status);
+
+        $this->inbound($business, 'STOP', self::P2);
+        $this->travel(40)->seconds();
+        $this->runDeferred($row->fresh());
+
+        $this->assertSame('failed', $row->fresh()->status, 'Eligibility is re-checked when the work resumes.');
+        $this->assertCount(1, $this->sentBodies());
+        $this->assertSame(99, $m2->fresh()->stage->value);
+    }
+
+    public function test_a_reply_deferred_by_contention_keeps_its_sender_slot_so_an_opener_cannot_overtake_it(): void
+    {
+        config(['outreach.send_pacing.reservation_backoff_ms' => 0]);
+        [$workspace, $business, $campaign] = $this->agencyWithCampaign();
+        $m1 = $this->member($workspace, $campaign, self::P1);
+        $m2 = $this->member($workspace, $campaign, self::P2);
+        $m3 = $this->member($workspace, $campaign, self::P3);
+        $this->reply($business, $m1, self::P1);                                          // sends, so the slot exists
+        $this->assertCount(1, $this->sentBodies());
+
+        $this->travel(10)->seconds();                                                    // the budget is free again
+        $deadlocks = $this->deadlockTheSlotLock(99);
+        $this->reply($business, $m2, self::P2);                                          // a NEW reply row: contention exhausts
+
+        $this->assertSame(3, $deadlocks->hit);
+        $reply = $this->outboundRow($m2);
+        $this->assertSame('paused', $reply->status);
+        $this->assertSame('rate_limited', $reply->failure_reason);
+        $this->assertNotNull($reply->outreach_send_slot_id, 'The sender slot association survives the rolled-back reservation.');
+        $this->assertCount(1, $this->sentBodies());
+
+        $deadlocks->left = 0;                                                            // contention clears
+        $this->opener($m3);                                                              // a cold opener tries to go first
+
+        $this->assertSame('paused', $this->outboundRow($m3)->status, 'The opener waits behind the deferred reply.');
+        $this->assertCount(1, $this->sentBodies(), 'No opener overtook the waiting reply.');
+    }
+
+    public function test_only_lock_contention_is_retried(): void
+    {
+        $this->assertFalse(\App\Library\AgencyOutreach\OutreachSendBudget::isLockContention(new \RuntimeException('Duplicate entry for key')));
+        $this->assertTrue(\App\Library\AgencyOutreach\OutreachSendBudget::isLockContention(new \RuntimeException('x', 0, new \Exception('Lock wait timeout exceeded; try restarting transaction'))));
     }
 }
