@@ -211,6 +211,14 @@ final class ThreeReferenceTemplatesTest extends TestCase
         $this->assertStringNotContainsString('.wd-reference-kaleb .wd-band-contact_details { display: none; }', $css);
     }
 
+    public function test_fixed_feature_rows_start_where_they_fit_and_the_full_faq_link_stays_visible(): void
+    {
+        $css = (string) file_get_contents(public_path('css/website-design.css'));
+        // 175 + 2*530 + 30 = 1265px, and the button row 145 + 570 + 10 + 570 = 1295px: neither may apply below 1300px.
+        $this->assertMatchesRegularExpression('/@media \(min-width: 1300px\)\s*\{\s*\/\* feature rows[^@]*figure:has\(\.wd-btn\) \{ grid-template-columns: 570px 570px;/s', $css);
+        $this->assertStringNotContainsString('.website-faq-more { display: none; }', $css, 'visitors keep the route to the complete FAQ');
+    }
+
     public function test_the_reference_fonts_are_self_hosted_with_the_exact_faces_the_reference_loads(): void
     {
         $css = (string) file_get_contents(public_path('css/website-reference-fonts.css'));
