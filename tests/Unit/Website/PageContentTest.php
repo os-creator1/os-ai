@@ -1,0 +1,104 @@
+<?php
+
+namespace Tests\Unit\Website;
+
+use App\Library\Website\Setup\Exceptions\InvalidAnswerException;
+use App\Library\Website\Setup\PageContent;
+use App\Library\Website\Setup\WizardPresentationAnswers;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * The owner-written content of a destination page and the legal documents: parsed from plain text into structured blocks, never HTML;
+ * links are only ever https, http, mailto or tel; nothing is invented and nothing is silently cut.
+ */
+final class PageContentTest extends TestCase
+{
+    public function test_a_row_travels_with_its_name_so_a_reorder_or_rename_never_attaches_content_to_another_page(): void
+    {
+        $uid = '11111111-1111-1111-1111-111111111111';
+        $rows = [json_encode(['headline' => 'x', 'hero_headline' => 'Petal page', 'photos' => [$uid]]), json_encode(['hero_headline' => 'Laurel page'])];
+
+        $byName = PageContent::fromSubmission('area', ['Petal, MS', 'Laurel, MS'], $rows, [$uid]);
+        $this->assertSame(['area:petal', 'area:laurel'], array_keys($byName), 'A service area is keyed by the place, without the region.');
+        $this->assertSame('Petal page', $byName['area:petal']['hero_headline']);
+        $this->assertSame([$uid], $byName['area:petal']['photos']);
+
+        $reordered = PageContent::fromSubmission('area', ['Laurel, MS', 'Petal, MS'], array_reverse($rows), [$uid]);
+        $this->assertSame($byName['area:petal'], $reordered['area:petal'], 'Moving a row moves its content with it.');
+
+        $this->assertSame([], PageContent::fromSubmission('area', ['Petal, MS'], [''], [$uid]), 'A row with no content stores nothing.');
+        $this->assertSame('Petal page', PageContent::for($byName, 'area', 'Petal')['hero_headline']);
+        $this->assertSame([], PageContent::for($byName, 'area', 'Biloxi'));
+    }
+
+    public function test_only_the_websites_own_photos_are_kept_and_too_many_or_too_long_is_refused_not_cut(): void
+    {
+        $own = '22222222-2222-2222-2222-222222222222';
+        $clean = PageContent::normalize(['hero_photo' => $own, 'cta_photo' => 'someone-elses-photo', 'photos' => [$own, 'someone-elses-photo', $own]], [$own]);
+        $this->assertSame(['hero_photo' => $own, 'photos' => [$own]], $clean, 'A foreign photo can never be attached; a photo is listed once.');
+
+        $this->expectException(InvalidAnswerException::class);
+        PageContent::normalize(['hero_headline' => str_repeat('x', 121)], []);
+    }
+
+    public function test_the_strip_holds_at_most_four_photos(): void
+    {
+        $uids = array_map(fn (int $n) => sprintf('%08d-0000-0000-0000-000000000000', $n), range(1, 5));
+
+        $this->expectException(InvalidAnswerException::class);
+        PageContent::normalize(['photos' => $uids], $uids);
+    }
+
+    public function test_text_becomes_headings_paragraphs_lists_and_links_with_the_owners_wording_untouched(): void
+    {
+        $blocks = PageContent::blocks("# Privacy Policy\n\nWe respect your privacy.\nSecond line, same paragraph.\n\n## 1. What we collect\n\nWe may collect:\n- Full name\n- [Email address](mailto:hello@example.com): to reply\n\nOur website is [example](https://example.com/).");
+
+        $this->assertSame(['heading', 'paragraph', 'heading', 'paragraph', 'list', 'paragraph'], array_column($blocks, 'type'));
+        $this->assertSame(2, $blocks[0]['level']);
+        $this->assertSame(3, $blocks[2]['level']);
+        $this->assertSame('We respect your privacy. Second line, same paragraph.', $blocks[1]['text']);
+        $this->assertSame('Full name', $blocks[4]['items'][0]['text']);
+        $this->assertSame(['name' => 'Email address', 'url' => 'mailto:hello@example.com', 'description' => 'to reply'], $blocks[4]['items'][1]);
+    }
+
+    public function test_content_sections_start_at_each_heading_and_the_questions_and_rows_parse_in_order(): void
+    {
+        $sections = PageContent::sections("## Why Petal\n\nOne.\n\nTwo.\n\n## Venues\n\n- [Civic Center](https://example.com/c): A venue.\n- [Barn](https://example.com/b)");
+        $this->assertSame(['Why Petal', 'Venues'], array_column($sections, 'heading'));
+        $this->assertSame(['paragraph', 'paragraph'], array_column($sections[0]['blocks'], 'type'));
+        $this->assertSame('Civic Center', $sections[1]['blocks'][0]['items'][0]['name']);
+
+        $faqs = PageContent::faqs("Q: Do you travel?\nA: Yes, within\nthe region.\n\nQ: Deposit?\nA: 25%.");
+        $this->assertSame([['question' => 'Do you travel?', 'answer' => 'Yes, within the region.'], ['question' => 'Deposit?', 'answer' => '25%.']], $faqs);
+
+        $this->assertSame([['heading' => 'Chic Backdrops', 'body' => 'Modern walls. Included.'], ['heading' => 'Quality Photos', 'body' => '']], PageContent::rows("Chic Backdrops\nModern walls.\nIncluded.\n\nQuality Photos"));
+    }
+
+    public function test_links_are_only_ever_https_http_mailto_or_tel_and_everything_else_is_escaped(): void
+    {
+        $this->assertNull(PageContent::safeUrl('javascript:alert(1)'));
+        $this->assertNull(PageContent::safeUrl('data:text/html,hi'));
+        $this->assertNull(PageContent::safeUrl('/relative'));
+        $this->assertSame('tel:+15550100', PageContent::safeUrl('tel:+15550100'));
+
+        $html = PageContent::inline('Read <b>this</b> [policy](https://example.com/p) or [bad](javascript:alert(1)) now');
+        $this->assertStringContainsString('&lt;b&gt;this&lt;/b&gt;', $html, 'Owner text is never HTML.');
+        $this->assertStringContainsString('<a href="https://example.com/p" rel="noopener noreferrer" target="_blank">policy</a>', $html);
+        $this->assertStringNotContainsString('javascript:', $html, 'An unsafe address is dropped, its label kept as plain text.');
+        $this->assertStringContainsString('bad', $html);
+    }
+
+    public function test_a_legal_document_needs_the_owners_text_and_defaults_only_its_title(): void
+    {
+        $legal = WizardPresentationAnswers::legalFrom([
+            'legal_privacy_title' => '', 'legal_privacy_body' => "We keep it simple.\r\n\r\nThat is all.",
+            'legal_terms_title' => 'Our Terms', 'legal_terms_body' => '',
+            'legal_service_title' => 'Service terms', 'legal_service_body' => 'Be kind.',
+        ]);
+
+        $this->assertSame(['privacy', 'service'], array_keys($legal), 'A title alone is not a page.');
+        $this->assertSame('Privacy Policy', $legal['privacy']['title']);
+        $this->assertSame("We keep it simple.\n\nThat is all.", $legal['privacy']['body']);
+        $this->assertSame('Service terms', $legal['service']['title']);
+    }
+}

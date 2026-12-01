@@ -90,6 +90,12 @@ final class WebsitePageComposer
             'footerCopy' => collect((array) ($data['sections'] ?? []))->first(fn ($section) => ($section['type'] ?? null) === 'contact_details')['data'] ?? [],
             'announcementText' => collect((array) ($data['sections'] ?? []))->first(fn ($section) => ($section['type'] ?? null) === 'hero')['data']['announcement'] ?? null,
             'pageUrls' => collect($pages)->filter(fn ($candidate) => ! empty($candidate['url']))->mapWithKeys(fn ($candidate) => [(! empty($candidate['is_home']) ? '' : (string) ($candidate['slug'] ?? '')) => $candidate['url']])->all(),
+            // The owner's own legal documents published as pages of this site (privacy policy, terms), in a fixed order; the footer links to them.
+            'legalPages' => collect(\App\Library\Website\Setup\WizardPresentationAnswers::LEGAL_PAGES)
+                ->map(fn ($legal) => collect($pages)->first(fn ($candidate) => ($candidate['slug'] ?? null) === $legal['slug'] && ! empty($candidate['url'])))
+                ->filter()
+                ->map(fn ($candidate) => ['title' => (string) ($candidate['title'] ?? ''), 'url' => (string) $candidate['url']])
+                ->values()->all(),
             'brandStyle' => BrandColors::themeStyle($theme),
             'paletteClasses' => BrandColors::paletteClasses($theme),
             'hasSecondaryBrand' => BrandColors::normalize($theme['secondary_brand_color'] ?? null) !== null,

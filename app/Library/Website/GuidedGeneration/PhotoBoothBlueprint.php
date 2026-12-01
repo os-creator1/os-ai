@@ -381,6 +381,14 @@ final class PhotoBoothBlueprint
             $faq['data']['heading'] = Str::limit($c['faq_heading'], 120, '');
         }
 
+        // The reference's destination pages show the review cards without the "Reviews" heading band, and the event list with its button.
+        if (isset($byRef['reviews'])) {
+            unset($byRef['reviews']['data']['heading'], $byRef['reviews']['data']['intro']);
+        }
+        if (isset($byRef['events']) && ($button = $this->copy($f, 'areas_button', '', 40)) !== '') {
+            $byRef['events']['data']['button_label'] = $button;
+        }
+
         // Closing call to action.
         if (isset($byRef['closing'])) {
             $closing = &$byRef['closing']['data'];
@@ -763,8 +771,9 @@ final class PhotoBoothBlueprint
         ];
 
         // Kaleb's awards/recognition strip: ONLY the owner's own approved badge images; none uploaded -> no strip at all.
+        $badgeLinks = $this->badgeLinks($f);
         $badges = $kaleb && $f['badges'] !== [] ? ['type' => 'gallery', 'data' => [
-            'items' => array_map(fn (string $uid) => ['image' => $uid], array_slice($f['badges'], 0, 8)),
+            'items' => array_map(fn (string $uid, int $i) => array_filter(['image' => $uid, 'link_url' => $badgeLinks[$i] ?? null]), array_slice($f['badges'], 0, 8), array_keys(array_slice($f['badges'], 0, 8))),
             'ref' => 'badges',
         ]] : null;
 
@@ -900,6 +909,37 @@ final class PhotoBoothBlueprint
         }
 
         return $out === '' ? null : $out;
+    }
+
+    /**
+     * The owner's optional https address for each award / press logo, one per line, written "position | https://address" (a bare address links the next logo).
+     *
+     * @param  array<string, mixed>  $f
+     * @return array<int, string>
+     */
+    private function badgeLinks(array $f): array
+    {
+        $links = [];
+        $next = 0;
+
+        foreach (preg_split('/\R/u', (string) ($f['copy']['badge_links'] ?? '')) ?: [] as $line) {
+            $line = trim($line);
+
+            if (preg_match('/^(\d{1,2})\s*[|:]\s*(\S+)$/u', $line, $m) === 1) {
+                $position = ((int) $m[1]) - 1;
+                $url = \App\Library\Website\Design\WebsiteLegalLinks::clean($m[2]);
+            } else {
+                $position = $next;
+                $url = \App\Library\Website\Design\WebsiteLegalLinks::clean($line);
+            }
+
+            if ($url !== null && $position >= 0) {
+                $links[$position] = $url;
+                $next = $position + 1;
+            }
+        }
+
+        return $links;
     }
 
     /**
@@ -1482,7 +1522,7 @@ final class PhotoBoothBlueprint
                 array_intersect_key($answers, array_flip([
                     'hero_headline', 'hero_subtitle', 'hero_focus', 'intro_heading', 'services_heading', 'features_heading',
                     'events_heading', 'packages_heading', 'gallery_heading', 'reviews_heading', 'areas_heading', 'faq_heading', 'closing_heading',
-                    'hero_eyebrow', 'founder_name', 'google_rating', 'google_review_count', 'services_eyebrow', 'services_intro', 'booth_label', 'availability_heading', 'availability_body', 'feature_links', 'reviews_intro', 'area_link_suffix', 'areas_button', 'closing_eyebrow', 'closing_note', 'footer_taglines', 'footer_service_line', 'footer_copyright', 'events_link_marker',
+                    'hero_eyebrow', 'founder_name', 'google_rating', 'google_review_count', 'services_eyebrow', 'services_intro', 'booth_label', 'availability_heading', 'availability_body', 'feature_links', 'reviews_intro', 'area_link_suffix', 'areas_button', 'closing_eyebrow', 'closing_note', 'footer_taglines', 'footer_service_line', 'footer_copyright', 'events_link_marker', 'badge_links',
                 ])),
                 fn ($v) => is_string($v) && trim($v) !== '',
             ),

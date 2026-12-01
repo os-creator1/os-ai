@@ -227,7 +227,7 @@ final class MediaBindingService
         $hasPhone = trim((string) ($website->business?->phone ?? '')) !== '';
 
         foreach ($pages as $index => $page) {
-            if (! in_array($page['page_type'] ?? null, ['service_detail', 'event_detail'], true)) {
+            if (! in_array($page['page_type'] ?? null, ['service_detail', 'event_detail'], true) || $this->composedByDesign($page)) {
                 continue;
             }
 
@@ -271,7 +271,7 @@ final class MediaBindingService
         }
 
         foreach ($pages as $index => $page) {
-            if (! in_array($page['page_type'] ?? null, ['service_detail', 'event_detail'], true)) {
+            if (! in_array($page['page_type'] ?? null, ['service_detail', 'event_detail'], true) || $this->composedByDesign($page)) {
                 continue;
             }
 
@@ -306,6 +306,15 @@ final class MediaBindingService
         }
 
         return $pages;
+    }
+
+    /**
+     * A page the design composed itself (the Luxury Photo Booth destination page carries its own introduction, availability band, areas
+     * list and closing call to action): it gets no generated inquiry panel or second closing band stacked on top.
+     */
+    private function composedByDesign(array $page): bool
+    {
+        return collect($page['sections'] ?? [])->contains(fn ($section) => in_array($section['data']['ref'] ?? null, ['areas', 'closing'], true));
     }
 
     /**
@@ -398,7 +407,7 @@ final class MediaBindingService
             }
 
             foreach ($pages as $index => $page) {
-                if (($page['page_type'] ?? null) !== $group['type'] || empty($page['slug']) || ! $group['eligible']($page)) {
+                if (($page['page_type'] ?? null) !== $group['type'] || empty($page['slug']) || ! $group['eligible']($page) || $this->composedByDesign($page)) {
                     continue;
                 }
 

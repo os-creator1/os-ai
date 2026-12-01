@@ -295,7 +295,7 @@ final class PageContent
     }
 
     /**
-     * Content sections: each `##` heading starts a section; text before the first heading is a section without one.
+     * Content sections: each `#` or `##` heading starts a section (a `###` stays a heading inside it); text before the first heading is a section without one.
      *
      * @return array<int, array{heading: ?string, blocks: array<int, array<string, mixed>>}>
      */
@@ -305,7 +305,7 @@ final class PageContent
         $current = null;
 
         foreach (self::blocks($text) as $block) {
-            if ($block['type'] === 'heading' && ($block['level'] ?? 2) === 2) {
+            if ($block['type'] === 'heading' && ($block['level'] ?? 2) <= 3) {
                 if ($current !== null) {
                     $sections[] = $current;
                 }

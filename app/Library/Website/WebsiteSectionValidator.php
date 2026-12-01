@@ -205,6 +205,8 @@ final class WebsiteSectionValidator
                 'heading' => 'nullable|string|max:120',
                 'items' => 'required|array|min:1|max:64',
                 'items.*.image' => 'required|string',
+                // An award or press logo may link to the owner's own https address.
+                'items.*.link_url' => 'nullable|string|max:500',
             ],
             // Customer-uploaded MP4s (WebsiteAssetUploadService::storeVideo), referenced by asset uid like images are.
             WebsiteSectionType::Video => [
@@ -309,6 +311,14 @@ final class WebsiteSectionValidator
         };
 
         $errors = [];
+
+        if ($type === WebsiteSectionType::Gallery) {
+            foreach ((array) ($data['items'] ?? []) as $i => $item) {
+                if (isset($item['link_url']) && \App\Library\Website\Design\WebsiteLegalLinks::clean($item['link_url']) === null) {
+                    $errors["items.{$i}.link_url"][] = 'The link must be an https address.';
+                }
+            }
+        }
 
         if ($type === WebsiteSectionType::Text) {
             foreach ((array) ($data['blocks'] ?? []) as $b => $block) {

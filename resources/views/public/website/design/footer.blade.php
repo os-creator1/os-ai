@@ -39,8 +39,14 @@
     <div class="wd-footer-luxury-legal">
         <p>{{ ! empty($luxFooter['footer_copyright']) ? $luxFooter['footer_copyright'] : '© ' . date('Y') . ' ' . $websiteMeta['name'] }}</p>
         <nav class="wd-footer-legal-links" aria-label="Legal">
-            @if ($luxLegal['privacy'])<a href="{{ $luxLegal['privacy'] }}" rel="noopener" data-testid="privacy-notice-link">Privacy Policy</a>@endif
-            @if ($luxLegal['terms'])<a href="{{ $luxLegal['terms'] }}" rel="noopener" data-testid="terms-link">Terms &amp; Conditions</a>@endif
+            @if (! empty($legalPages))
+                @foreach ($legalPages as $legalPage)
+                    <a href="{{ $legalPage['url'] }}" data-testid="legal-page-link">{{ $legalPage['title'] }}</a>
+                @endforeach
+            @else
+                @if ($luxLegal['privacy'])<a href="{{ $luxLegal['privacy'] }}" rel="noopener" data-testid="privacy-notice-link">Privacy Policy</a>@endif
+                @if ($luxLegal['terms'])<a href="{{ $luxLegal['terms'] }}" rel="noopener" data-testid="terms-link">Terms &amp; Conditions</a>@endif
+            @endif
         </nav>
     </div>
 </footer>

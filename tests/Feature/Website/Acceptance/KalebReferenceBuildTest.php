@@ -215,12 +215,10 @@ final class KalebReferenceBuildTest extends TestCase
         }
 
         foreach ($in['legal'] ?? [] as $kind => $document) {
-            $response = $this->jpost($this->url('autosave', 'legal_' . $kind . '_title'), [
-                'answers_revision' => $this->wizardSession()->answers_revision,
-                '__present' => ['legal_' . $kind . '_title', 'legal_' . $kind . '_body'],
-                's' => ['legal_' . $kind . '_title' => ['value' => $document['title']], 'legal_' . $kind . '_body' => ['value' => $document['body']]],
-            ]);
-            $this->assertSame(200, $response->getStatusCode(), 'legal ' . $kind . ': ' . $response->getContent());
+            foreach (['title', 'body'] as $part) {
+                $response = $this->continueStep('legal_' . $kind . '_' . $part, ['value' => $document[$part]]);
+                $this->assertSame(200, $response->getStatusCode(), 'legal ' . $kind . ' ' . $part . ': ' . $response->getContent());
+            }
         }
     }
 
@@ -300,6 +298,86 @@ final class KalebReferenceBuildTest extends TestCase
             $this->assertSame($html, $second[$slug], "page '/{$slug}' differs between two clean builds");
         }
         $this->assertNotEmpty($first['']);
+    }
+
+    /**
+     * The owner's per-page content is entered in the wizard, generated into the page, shown again when the owner reopens the step,
+     * saved again unchanged and rebuilt: every field (including the call to action's small line, note and background photo and the
+     * ordered photo strip) comes through each step, in the same order, and the rebuilt page is the same page.
+     */
+    public function test_page_content_survives_save_generate_reopen_save_and_rebuild(): void
+    {
+        $this->withoutMix();
+        $in = KalebReferenceInputs::otherBusiness();
+        $in['cities'] = ['Stillwater, OK', 'Perkins, OK', 'Cushing, OK'];
+        $in['page_content'] = [
+            'area:Perkins' => [
+                'hero_eyebrow' => 'Hello Perkins', 'hero_headline' => 'Booths In Perkins', 'hero_text' => "First line of text.\nSecond line.", 'hero_photo' => 'rt-hero.jpg',
+                'intro_heading' => 'Perkins *Parties*', 'intro_body' => 'Owner words about Perkins parties.',
+                'availability_heading' => 'Dates In Perkins', 'availability_body' => 'Book early.', 'photos' => ['rt-c.jpg', 'rt-a.jpg', 'rt-b.jpg'],
+                'features_heading' => 'Perkins Features', 'features_rows' => "Warm Walls\nA soft wall.\n\nProps Box\nHats and signs.",
+                'content' => "## Why Perkins\n\nParagraph one.\n\nParagraph two.", 'closing_content' => "## Venues\n\n- [Perkins Hall](https://example.com/hall): A hall in town.",
+                'faq_heading' => 'Perkins FAQs', 'faqs' => "Q: Do you come to Perkins?\nA: Yes.\n\nQ: How early?\nA: A month.",
+                'cta_eyebrow' => 'Few dates left', 'cta_heading' => 'Book Perkins Now', 'cta_note' => 'See you soon', 'cta_photo' => 'rt-cta.jpg',
+            ],
+            'event:Birthday Rental' => ['hero_headline' => 'Birthday Booths'],
+            'booth:Harbor Light Mirror' => ['hero_headline' => 'The Mirror Booth'],
+        ];
+        $in['legal'] = ['privacy' => ['title' => 'Our Privacy', 'body' => "Intro text.\n\n## 1. Data\n\n- Name\n- [Mail us](mailto:hello@harborlight.example)"]];
+        $in['gallery_page'] = [];
+
+        $site = $this->buildKaleb($in);
+        $pageOf = fn (string $slug) => $site->pages()->where('slug', $slug)->firstOrFail();
+        $find = fn (array $sections, string $type, ?string $ref = null) => (collect($sections)->first(fn ($s) => $s['type'] === $type && ($ref === null || ($s['data']['ref'] ?? null) === $ref)) ?? [])['data'] ?? null;
+        $pageTitled = fn (string $title) => $site->pages()->where('title', $title)->firstOrFail();
+
+        // 1. Generated: the owner's words are on the page, in the design's order.
+        $perkins = $pageOf('serving-perkins-ok');
+        $hero = $find($perkins->sections, 'hero');
+        $this->assertSame('Booths In Perkins', $hero['heading']);
+        $this->assertSame('Hello Perkins', $hero['eyebrow']);
+        $this->assertSame("First line of text.\nSecond line.", $hero['subheading']);
+        $this->assertNotEmpty($hero['background_image']);
+        $this->assertSame('Perkins *Parties*', $find($perkins->sections, 'cta', 'intro')['heading']);
+        $strip = $find($perkins->sections, 'cta', 'availability');
+        $this->assertCount(3, $strip['strip_images']);
+        $rows = $find($perkins->sections, 'backdrops', 'feature-rows');
+        $this->assertSame(['Warm Walls', 'Props Box'], array_slice(array_column($rows['items'], 'name'), 0, 2));
+        $this->assertSame('Why Perkins', $find($perkins->sections, 'text', 'content')['heading']);
+        $this->assertSame('Venues', $find($perkins->sections, 'text', 'venues')['heading']);
+        $this->assertSame(['Do you come to Perkins?', 'How early?'], array_column($find($perkins->sections, 'faq')['items'], 'question'));
+        $closing = $find($perkins->sections, 'cta', 'closing');
+        $this->assertSame(['Few dates left', 'Book Perkins Now', 'See you soon'], [$closing['eyebrow'], $closing['heading'], $closing['note']]);
+        $this->assertNotEmpty($closing['image']);
+        $this->assertSame('Birthday Booths', $find($pageTitled('Birthday Rental')->sections, 'hero')['heading']);
+        $this->assertSame('Our Privacy', $pageOf('privacy-policy')->title);
+        $this->assertSame('The Mirror Booth', $find($pageTitled('Harbor Light Mirror')->sections, 'hero')['heading']);
+        $order = fn (array $sections) => array_values(array_filter(array_map(fn ($s) => $s['data']['ref'] ?? null, $sections)));
+        $expected = ['badges', 'intro', 'booths', 'availability', 'feature-rows', 'content', 'faq', 'areas', 'events', 'reviews', 'closing', 'venues'];
+        $this->assertSame($expected, array_values(array_intersect($order($perkins->sections), $expected)), 'the design\'s order of bands');
+
+        // 2. Reopen: every step shows what was saved (the photo strip in its order), and saving it unchanged changes nothing.
+        // Reopen the finished setup for editing (a new session on the same answers).
+        $this->get(route('customer.workspaces.businesses.website.edit-setup', [$this->workspace->uid, $this->business->uid]));
+        $before = $this->wizardSession()->answers[\App\Library\Website\Setup\PageContent::ANSWER_KEY];
+        $this->assertCount(3, $before['area:perkins']['photos']);
+        $this->assertSame($before['area:perkins']['photos'], $strip['strip_images'], 'the strip keeps the owner\'s order');
+        foreach (['service_area_cities', 'event_types', 'booth_services'] as $step) {
+            $html = $this->get($this->url('step', $step))->assertOk()->getContent();
+            $this->assertStringContainsString('data-page-panel', $html, "{$step} shows the page-content panel");
+        }
+        $service = $this->get($this->url('step', 'service_area_cities'))->getContent();
+        $this->assertStringContainsString('Booths In Perkins', html_entity_decode($service), 'the saved headline is shown again');
+        $this->assertStringContainsString('Book Perkins Now', html_entity_decode($service));
+        $this->assertStringContainsString('data-order="1"', $service, 'the strip is shown in its saved order');
+        preg_match_all('/name="page_details\[\]" value="([^"]*)" data-page-json/', $service, $rowsJson);
+        $this->continueStep('service_area_cities', ['value' => $in['cities'], 'page_details' => array_map(fn ($v) => html_entity_decode($v, ENT_QUOTES), $rowsJson[1])])->assertOk();
+        $this->assertSame($before, $this->wizardSession()->answers[\App\Library\Website\Setup\PageContent::ANSWER_KEY], 'saved again unchanged');
+
+        // 3. Rebuild: the same page again.
+        $sectionsBefore = $perkins->sections;
+        $this->post($this->url('generate'), ['answers_revision' => $this->wizardSession()->answers_revision])->assertRedirect();
+        $this->assertSame($sectionsBefore, $site->pages()->where('slug', 'serving-perkins-ok')->firstOrFail()->sections);
     }
 
     public function test_another_business_gets_the_same_design_with_only_its_own_content(): void

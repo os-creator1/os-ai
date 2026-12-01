@@ -118,6 +118,11 @@ final class WebsiteNavigationBuilder
             // Labels are the owner's (`menu_labels`: "kind or page title | Label"), with plain defaults for the two fixed destinations.
             $label = fn (string $key, array $page, string $default) => $menuLabels[mb_strtolower($key)] ?? $menuLabels[mb_strtolower((string) $page['title'])] ?? $default;
             $labelled = fn (array $page, string $key, string $default) => array_merge($item($page), ['title' => $label($key, $page, $default)]);
+            // A dropdown entry (a place or an event) reads the way the owner labelled it, else as its page is titled.
+            $children = fn (array $list): array => array_map(
+                fn (array $page) => array_merge($item($page), ['title' => $menuLabels[mb_strtolower((string) $page['title'])] ?? $page['title']]),
+                array_slice($list, 0, self::MAX_DROPDOWN_CHILDREN),
+            );
 
             if ($gallery !== null) {
                 $primary[] = $labelled($gallery, 'gallery', 'Event Gallery');
