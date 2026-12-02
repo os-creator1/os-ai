@@ -216,8 +216,11 @@ final class PhotoBoothBlueprint
         $body = (string) ($document['body'] ?? '');
         $blocks = \App\Library\Website\Setup\PageContent::blocks($body);
 
+        $hero = $this->hero($title, null);
+        $hero['data']['ref'] = 'page-legal';
+
         return array_values(array_filter([
-            $this->hero($title, null),
+            $hero,
             $blocks === [] ? null : ['type' => 'text', 'data' => [
                 'body' => Str::limit($this->plainText($blocks), 12000, ''),
                 'blocks' => $blocks,

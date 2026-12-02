@@ -2390,3 +2390,27 @@ figure img.wd-row-photo-phone, .wd-reference-kaleb .wd-ref-feature-rows figure i
 @media (min-width: 768px) and (max-width: 1199px) {
     .wd-reference-kaleb .wd-band.wd-ref-backdrop-grid { padding: 50.2px 0 30.2px; }
 }
+
+/* Plain titled pages (availability, legal, Gallery, Backdrops) go straight to the footer: the reference has no separate contact band there. */
+.wd-reference-kaleb main:has(.wd-hero-compact) .wd-band-contact_details { display: none; }
+
+/* Legal pages (measured on the reference privacy page): a plain left-aligned document, every line 20px/32px, no heading or list styling. */
+.wd-reference-kaleb .wd-ref-page-legal .wd-hero-title { margin: 0; font: 700 48px/48px var(--wd-font-head); text-align: left; text-transform: none; }
+.wd-reference-kaleb .wd-ref-page-legal .wd-hero-sub, .wd-reference-kaleb .wd-ref-page-legal .wd-hero-ctas { display: none; }
+.wd-reference-kaleb .wd-ref-page-legal .wd-hero.wd-hero-compact { padding: 77.3px 0 0; }
+.wd-reference-kaleb .wd-ref-page-legal .wd-hero-compact .wd-hero-grid.website-container { display: block; width: min(1160px, 100% - 10px); max-width: none; margin: 0 auto; padding: 0 0 40px; }
+.wd-reference-kaleb .wd-ref-page-legal .wd-hero-compact .wd-hero-copy { width: auto; padding: 0; text-align: left; }
+.wd-reference-kaleb .wd-band.wd-ref-legal { padding: 0 0 80px; }
+.wd-reference-kaleb .wd-ref-legal .website-text { width: min(1160px, 100% - 10px); max-width: none; margin: 0 auto; padding: 0; text-align: left; }
+.wd-reference-kaleb .wd-ref-legal .website-text-body p, .wd-reference-kaleb .wd-ref-legal .website-richtext-list li, .wd-reference-kaleb .wd-ref-legal .website-richtext-heading { font: 400 20px/32px var(--wd-font-body); color: #000; margin: 0; }
+.wd-reference-kaleb .wd-ref-legal .website-richtext-list { list-style: none; margin: 0; padding: 0; }
+@media (min-width: 768px) and (max-width: 1199px) {
+    .wd-reference-kaleb .wd-ref-page-legal .wd-hero.wd-hero-compact { padding-top: 44px; }
+}
+@media (max-width: 767px) {
+    .wd-reference-kaleb .wd-ref-page-legal .wd-hero.wd-hero-compact { padding-top: 24px; }
+    .wd-reference-kaleb .wd-ref-page-legal .wd-hero-title { font: 700 35px/35px var(--wd-font-head); }
+    .wd-reference-kaleb .wd-ref-page-legal .wd-hero-compact .wd-hero-grid.website-container, .wd-reference-kaleb .wd-ref-legal .website-text { width: calc(100% - 20px); }
+}
+.wd-reference-kaleb .wd-ref-legal .website-text-body { max-width: none; width: auto; margin: 0; }
+.wd-reference-kaleb .wd-ref-legal .website-text-body p:first-child, .wd-reference-kaleb .wd-ref-legal .website-text-body > :first-child { font-size: 20px; }
