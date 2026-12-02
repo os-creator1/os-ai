@@ -49,9 +49,10 @@ final class ResponsiveImage
         $height = isset($asset['height']) ? (int) $asset['height'] : null;
         $srcset = null;
 
-        // Renditions the owner supplied for this very photo: offered beside the stored original (which stays the plain `src` and the fallback).
+        // Renditions the owner supplied for this very photo: offered beside the stored original (which stays the plain `src` and the fallback), only where
+        // the surface asks for them with its own `rendition_sizes` (today the Luxury Gallery page); every other surface renders as before.
         $renditions = array_values(array_filter((array) ($asset['renditions'] ?? []), fn ($r) => is_array($r) && ! empty($r['url']) && ! empty($r['w'])));
-        if ($renditions !== [] && $src !== '' && $width) {
+        if ($renditions !== [] && isset($options['rendition_sizes']) && $src !== '' && $width) {
             $renditions[] = ['w' => $width, 'h' => $height, 'url' => $src];
             usort($renditions, fn ($a, $b) => $a['w'] <=> $b['w']);
             $srcset = implode(', ', array_map(fn ($r) => $r['url'] . ' ' . $r['w'] . 'w', $renditions));

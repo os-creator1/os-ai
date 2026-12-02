@@ -103,6 +103,8 @@ class WebsiteGalleryManagerTest extends TestCase
         $html = (string) \App\Library\Website\Media\ResponsiveImage::tag(['url' => 'http://x/o.png', 'width' => 120, 'height' => 80, 'renditions' => \App\Library\Website\Media\ResponsiveImage::renditionsFor($asset->path)], '100vw', ['rendition_sizes' => '(max-width: 767px) 60px, 120px']);
         $this->assertStringContainsString(' 60w, http://x/o.png 120w', $html);
         $this->assertStringContainsString('src="http://x/o.png"', $html, 'the original stays the fallback');
+        $plain = (string) \App\Library\Website\Media\ResponsiveImage::tag(['url' => 'http://x/o.png', 'width' => 120, 'height' => 80, 'renditions' => \App\Library\Website\Media\ResponsiveImage::renditionsFor($asset->path)], '100vw');
+        $this->assertStringNotContainsString('srcset', $plain, 'a surface that does not ask for renditions renders exactly as before');
 
         foreach ([[$image(60, 60, 'webp'), 'proportions'], [$image(60, 40, 'png'), 'WebP']] as [$bad, $why]) {
             try {
