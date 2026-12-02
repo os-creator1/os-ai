@@ -2073,6 +2073,14 @@ body.wd h1, body.wd h2, body.wd h3, body.wd h4 { font-family: var(--wd-font-head
     .wd-reference-kaleb .wd-ref-feature-rows-last figcaption h3 { line-height: 78.2px; }
     .wd-reference-kaleb .wd-ref-feature-rows-last .wd-btn { margin-top: 9px; }
 
+    /* Event and booth pages: the booths heading wraps ("Corporate Photo Booth Experience" is two lines on the reference); the Home and city headings stay on one line (measured: wrapping them is worse). */
+    .wd-reference-kaleb:is(:has(.wd-ref-dest-event), :has(.wd-ref-dest-service-detail)) .wd-ref-booths .wd-section-title { white-space: normal; }
+
+    /* Event and booth intro band (measured on the reference Corporate page at 768px): the script word on its own line, the owner's paragraphs apart. */
+    .wd-reference-kaleb:is(:has(.wd-ref-dest-event), :has(.wd-ref-dest-service-detail)) .wd-ref-intro .website-cta h2 .wd-accent-word { display: block; }
+
+    .wd-reference-kaleb .wd-ref-intro .website-cta p + p { margin-top: 29.3px; }
+
     /* Destination content bands, as measured on the reference Petal page at 768px: the desktop type scale in a 638px column. */
     .wd-reference-kaleb .wd-band.wd-ref-content { background: #232323; padding: 80px 0 118px; }
     .wd-reference-kaleb .wd-ref-content .wd-container, .wd-reference-kaleb .wd-ref-venues .wd-container { max-width: none; padding: 0; }

@@ -39,7 +39,12 @@
     @endif
     <h2>{{ ($design ?? null) ? $design->sectionHeading((string) ($data['heading'] ?? '')) : ($data['heading'] ?? '') }}</h2>
     @if (! empty($data['body']))
-        <p>{{ $data['body'] }}</p>
+        {{-- The owner's paragraphs (separated by a blank line) are separate paragraphs; a body without one renders exactly as before. --}}
+        @foreach (preg_split('/\R{2,}/u', trim((string) $data['body'])) ?: [] as $paragraph)
+            @if (trim($paragraph) !== '')
+                <p>{{ trim($paragraph) }}</p>
+            @endif
+        @endforeach
     @endif
     @if ($stripPhotos->isNotEmpty())
         {{-- The owner's own event photos under the heading (decorative: the heading and button carry the meaning). --}}
