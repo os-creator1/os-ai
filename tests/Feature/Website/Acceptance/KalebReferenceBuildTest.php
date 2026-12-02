@@ -37,6 +37,8 @@ final class KalebReferenceBuildTest extends TestCase
     private string $publicRoot = '';
 
     private string $assets = '';
+    /** @var array<string, string> Original filename to UID returned by the wizard upload. */
+    private array $pagePhotoUids = [];
 
     private function requireArchive(): void
     {
@@ -193,6 +195,7 @@ final class KalebReferenceBuildTest extends TestCase
             foreach ($files as $file) {
                 $uids[$file] = $this->uploadGallery([$file], isset($shapes[$file]) ? 'tile_' . $shapes[$file] : null)[0];
             }
+            $this->pagePhotoUids = $uids;
             $json = function (string $key) use ($pages, $uids): string {
                 $c = $pages[$key] ?? [];
                 foreach (['hero_photo', 'cta_photo'] as $photo) {
@@ -259,6 +262,11 @@ final class KalebReferenceBuildTest extends TestCase
         $this->assertNotNull($grid, 'The Gallery page carries the owner photos as shaped tiles.');
         $this->assertCount(37, $grid['data']['items']);
         $this->assertCount(37, array_unique(array_column($grid['data']['items'], 'image')), 'No photo is repeated or dropped.');
+        $this->assertSame(
+            array_map(fn (string $file): string => $this->pagePhotoUids[$file], $expected),
+            array_column($grid['data']['items'], 'image'),
+            'The generated Gallery must preserve the reference photo sequence.'
+        );
 
         if (($out = getenv('KALEB_DUMP')) !== false && $out !== '') {
             $this->dump($website, $out);
