@@ -147,6 +147,24 @@ class PhotoBoothFreeToolsTest extends TestCase
         }
         $slots = $booking->map(function ($h) { parse_str((string) parse_url($h, PHP_URL_QUERY), $q); return $q['utm_content']; })->unique()->sort()->values()->all();
         $this->assertSame(['final', 'hero', 'nav'], $slots);
+
+        // The analytics click handler only counts anchors carrying the .btn class, in both layouts.
+        preg_match_all('/<a\s[^>]*href="https:\/\/getmotiongrove\.example\/book-demo\?[^>]*>/', $html, $anchors);
+        $this->assertNotEmpty($anchors[0]);
+        foreach ($anchors[0] as $anchor) {
+            $this->assertMatchesRegularExpression('/class="[^"]*\bbtn\b/', $anchor);
+        }
+    }
+
+    public function test_the_www_alias_of_a_photo_booth_host_also_hands_off_to_the_platform_booking_origin(): void
+    {
+        $html = $this->get('http://www.photobooth.test/')->assertOk()->getContent();
+        $booking = collect($this->hrefs($html))->filter(fn ($h) => str_contains($h, '/book-demo'));
+
+        $this->assertNotEmpty($booking);
+        foreach ($booking as $href) {
+            $this->assertStringStartsWith('https://getmotiongrove.example/book-demo?', $href);
+        }
     }
 
     public function test_supported_tags_survive_the_handoff_and_utm_content_names_the_button_after_the_variant(): void

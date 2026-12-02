@@ -35,7 +35,7 @@ final class BookingHandoff
 
         $parts = parse_url($url);
         $host = strtolower((string) ($parts['host'] ?? ''));
-        if ($host !== '' && in_array($host, (array) config('marketing.landing.photobooth_hosts', []), true)) {
+        if ($host !== '' && in_array($host, Context::landingHosts(), true)) {
             // route() was generated on a photo booth host, which serves no booking flow of its own.
             $origin = rtrim((string) config('app.url'), '/');
 
