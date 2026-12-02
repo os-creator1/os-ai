@@ -37,6 +37,31 @@ class OutreachCampaignTemplatesEngineTest extends TestCase
         $this->bootOutreach();
     }
 
+    /** The real matcher, counting every entry point the responder can use. */
+    private function countingMatcher(): OutreachQuestionMatcher
+    {
+        $matcher = new class($this->app->make(\App\Library\Ai\AiGateway::class), $this->app->make(\App\Library\Ai\AiModelRouter::class)) extends OutreachQuestionMatcher {
+            public int $calls = 0;
+
+            public function match(\App\Library\AgencyOutreach\OutreachFaq $faq, string $body, ?int $campaignId): \App\Library\AgencyOutreach\OutreachAnswerPlan
+            {
+                $this->calls++;
+
+                return parent::match($faq, $body, $campaignId);
+            }
+
+            public function resolveWithAi(\App\Library\AgencyOutreach\OutreachAnswerPlan $plan, \App\Library\AgencyOutreach\OutreachFaq $faq, \App\Models\Workspace $workspace, string $body, ?int $campaignId, int $inboundMessageId): \App\Library\AgencyOutreach\OutreachAnswerPlan
+            {
+                $this->calls++;
+
+                return parent::resolveWithAi($plan, $faq, $workspace, $body, $campaignId, $inboundMessageId);
+            }
+        };
+        $this->app->instance(OutreachQuestionMatcher::class, $matcher);
+
+        return $matcher;
+    }
+
     private function openerOnlyCampaign($workspace): AgencyProspectCampaign
     {
         return $this->managedCampaign($workspace, [
@@ -99,25 +124,7 @@ class OutreachCampaignTemplatesEngineTest extends TestCase
     public function test_opener_only_sends_one_opener_then_nothing_automated_and_leaves_replies_unread_for_the_owner(): void
     {
         $ai = $this->useFakeAi();
-        // The real matcher, counting every entry point the responder can use.
-        $matcher = new class($this->app->make(\App\Library\Ai\AiGateway::class), $this->app->make(\App\Library\Ai\AiModelRouter::class)) extends OutreachQuestionMatcher {
-            public int $calls = 0;
-
-            public function match(\App\Library\AgencyOutreach\OutreachFaq $faq, string $body, ?int $campaignId): \App\Library\AgencyOutreach\OutreachAnswerPlan
-            {
-                $this->calls++;
-
-                return parent::match($faq, $body, $campaignId);
-            }
-
-            public function resolveWithAi(\App\Library\AgencyOutreach\OutreachAnswerPlan $plan, \App\Library\AgencyOutreach\OutreachFaq $faq, \App\Models\Workspace $workspace, string $body, ?int $campaignId, int $inboundMessageId): \App\Library\AgencyOutreach\OutreachAnswerPlan
-            {
-                $this->calls++;
-
-                return parent::resolveWithAi($plan, $faq, $workspace, $body, $campaignId, $inboundMessageId);
-            }
-        };
-        $this->app->instance(OutreachQuestionMatcher::class, $matcher);
+        $matcher = $this->countingMatcher();
 
         [, $business, $workspace] = $this->agency();
         $this->saveScript($workspace);
@@ -214,5 +221,52 @@ class OutreachCampaignTemplatesEngineTest extends TestCase
 
         $this->assertSame(99, $this->member($member)->stage->value);
         $this->assertCount(1, $this->fakeAdapter->sentRequests);
+    }
+
+    public function test_a_reply_sent_through_the_conversations_send_action_is_the_only_text_after_the_opener(): void
+    {
+        $ai = $this->useFakeAi();
+        $matcher = $this->countingMatcher();
+
+        [$customer, $business, $workspace] = $this->agency();
+        $this->saveScript($workspace);
+        $campaign = $this->openerOnlyCampaign($workspace);
+        $member = $this->enroll($workspace, $campaign, $this->prospect($workspace));
+
+        OutreachInitialSendJob::dispatch($member->id);
+        $this->inbound($business, 'How much does this cost?');
+        $this->assertCount(1, $this->fakeAdapter->sentRequests, 'Only the opener so far.');
+
+        $box = ChatBox::query()->where('business_id', $business->id)->where('to', '12025551000')->sole();
+        $this->assertGreaterThanOrEqual(1, (int) $box->notification);
+
+        // The owner answers from Conversations: the real reply action, the fake transport.
+        $this->authenticateAsCustomer($customer, ['chat_box']);
+        $this->postJson(route('customer.workspaces.businesses.conversations.reply', [$workspace->uid, $business->uid, $box->uid]), [
+            'message' => 'Hi Dana, pricing depends on the venue. Free for a quick call?',
+            'idempotency_token' => (string) \Illuminate\Support\Str::uuid(),
+        ])->assertJson(['status' => 'success']);
+
+        $bodies = $this->sentBodies();
+        $this->assertCount(2, $bodies, 'The opener plus exactly one owner-authored reply.');
+        $this->assertSame('Hi Dana, pricing depends on the venue. Free for a quick call?', $bodies[1]);
+
+        $sent = DB::table('chat_box_messages')->where('box_id', $box->id)->where('direction', 'outgoing')->where('send_status', 'sent')
+            ->where('message', $bodies[1])->count();
+        $this->assertSame(1, $sent);
+
+        // Past every follow-up window: sweeper, a queued follow-up, a retried responder - nothing automated goes out.
+        $inbound = $this->ledger($member, 'inbound')[0];
+        $this->travel(10)->days();
+        Artisan::call('outreach:dispatch-due-followups');
+        OutreachFollowUpJob::dispatch($member->id);
+        OutreachRespondJob::dispatch($member->id, $inbound->id);
+        $this->inbound($business, 'ok, call me tomorrow');
+
+        $this->assertCount(2, $this->fakeAdapter->sentRequests);
+        $this->assertNull($this->member($member)->followup_at, 'The manual reply armed no timer.');
+        $this->assertSame(0, $matcher->calls);
+        $this->assertCount(0, $ai->requests());
+        $this->assertSame(1, count($this->ledger($member, 'outbound')), 'Only the opener is an automated send.');
     }
 }
