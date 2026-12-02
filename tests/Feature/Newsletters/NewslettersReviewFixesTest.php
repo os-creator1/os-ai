@@ -312,4 +312,92 @@ class NewslettersReviewFixesTest extends TestCase
         $this->assertCount(2, $this->fakeGoogle->sent);
         $this->assertSame('sent', $n->fresh()->status);
     }
+
+    public function test_preview_only_uses_contacts_the_member_may_access_else_neutral_sample_data(): void
+    {
+        [$owner, $business, $workspace] = $this->emailTenant();
+        $this->activeAccount($business);
+        $locA = \App\Models\BusinessLocation::query()->where('business_id', $business->id)->firstOrFail();
+        $locB = $this->makeLocation($business, 'Location B');
+        // The list's FIRST contact lives in Location B, the second in Location A.
+        $bob = $this->contactWithEmails($business, ['bob@example.com'], $locB->id, 'Bob');
+        $this->contactWithEmails($business, ['alice@example.com'], $locA->id, 'Alice');
+        $groupId = (int) DB::table('contact_groups')->where('business_id', $business->id)->value('id');
+        $base = url('/workspaces/' . $workspace->uid . '/businesses/' . $business->uid . '/newsletters');
+        $narrow = $this->createCustomer();
+        $this->grantLocations($workspace, $business, $narrow, [$locA]);
+        $perms = array_values(array_unique(array_merge(['access_backend'], $this->allCustomerPermissions())));
+        $render = fn () => $this->postJson($base . '/render', ['content' => ['mode' => 'simple', 'body' => 'Hi {{contact.first_name|neutral}} {{contact.phone|nophone}}'], 'contact_group_id' => $groupId, 'unsubscribe' => false])->assertOk()->json();
+
+        // Member restricted to Location A: Bob (Location B) must not appear; the first ACCESSIBLE contact is used.
+        $this->authenticateAs($narrow, $perms);
+        $out = $render();
+        $this->assertStringContainsString('Hi Alice', $out['text']);
+        $this->assertStringNotContainsString('Bob', $out['html']);
+        $this->assertStringNotContainsString((string) $bob->phone, $out['html'] . $out['text']);
+
+        // Nobody accessible in the list: neutral sample data, never another Location's contact.
+        DB::table('contacts')->where('business_id', $business->id)->where('location_id', $locA->id)->update(['location_id' => $locB->id]);
+        $out = $render();
+        $this->assertStringContainsString('Hi neutral nophone', $out['text']);
+        $this->assertStringNotContainsString('Bob', $out['text'] . $out['html']);
+
+        // Full reach (owner) keeps the real first contact.
+        $this->authenticateAs($owner);
+        $this->assertStringContainsString('Hi Bob', $render()['text']);
+    }
+
+    private function failedFirstAttempt(): array
+    {
+        [, $business, , $groupId] = $this->fixture(1);
+        $content = ['mode' => 'simple', 'body' => 'Hi {{contact.first_name|x}}, from {{business.name}}'];
+        $n = $this->scheduled($business, $groupId);
+        $n->forceFill(['content' => $content, 'frozen_content' => $content])->save();
+        $this->fakeGoogle->sendScript = [new \App\Exceptions\BusinessEmail\BusinessEmailProviderException(\App\Enums\BusinessEmail\BusinessEmailFailureCategory::TemporaryProviderFailure, '503')];
+        app(NewsletterService::class)->dispatch($n->id);
+        $this->assertSame(1, NewsletterRecipient::query()->where('status', 'failed')->count(), 'first attempt failed, retryable');
+
+        // The world changes before the retry: the contact is renamed and so is the Business.
+        $fieldId = DB::table('contact_group_fields')->where('tag', 'FIRST_NAME')->value('id');
+        DB::table('contacts_custom_field')->where('field_id', $fieldId)->update(['value' => 'Renamed']);
+        $business->forceFill(['name' => 'Renamed Co'])->save();
+
+        return [$business, $n];
+    }
+
+    public function test_retry_resends_the_recorded_message_not_a_rebuilt_one(): void
+    {
+        [$business, $n] = $this->failedFirstAttempt();
+        $original = BusinessEmailMessage::query()->sole();
+
+        Carbon::setTestNow(now()->addMinutes(10)); // past the provider backoff
+        app(NewsletterService::class)->retry($n->fresh(), $business);
+        \App\Jobs\Newsletters\ProcessNewsletter::dispatch($n->id);
+        Carbon::setTestNow();
+
+        $recipient = NewsletterRecipient::query()->sole();
+        $this->assertSame('accepted', $recipient->status, 'Not a permanent idempotency_conflict.');
+        $this->assertNotSame('refused: idempotency_conflict', $recipient->outcome_detail);
+        $this->assertSame(1, BusinessEmailMessage::query()->count(), 'Same operation key, same ledger row.');
+        $last = end($this->fakeGoogle->sent);
+        $this->assertStringContainsString('Hi C1', $last->bodyText, 'The ORIGINAL personalised text, not the renamed contact.');
+        $this->assertStringNotContainsString('Renamed', $last->bodyText);
+        $this->assertSame($original->subject, $last->subject);
+        $this->assertSame('sent', $n->fresh()->status);
+    }
+
+    public function test_retry_still_honors_an_unsubscribe_that_happened_after_the_failure(): void
+    {
+        [$business, $n] = $this->failedFirstAttempt();
+        \App\Library\Newsletters\EmailSuppression::suppress((int) $business->id, 'c1@example.com');
+        $calls = count($this->fakeGoogle->sent);
+
+        Carbon::setTestNow(now()->addMinutes(10));
+        app(NewsletterService::class)->retry($n->fresh(), $business);
+        \App\Jobs\Newsletters\ProcessNewsletter::dispatch($n->id);
+        Carbon::setTestNow();
+
+        $this->assertSame('skipped_suppressed', NewsletterRecipient::query()->sole()->status);
+        $this->assertCount($calls, $this->fakeGoogle->sent, 'No provider call after the unsubscribe.');
+    }
 }

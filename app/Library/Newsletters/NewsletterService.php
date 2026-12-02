@@ -11,11 +11,13 @@ use App\Exceptions\BusinessEmail\BusinessEmailSendRefusedException;
 use App\Enums\BusinessEmail\BusinessEmailProviderType;
 use App\Library\BusinessEmail\BusinessEmailAccountManager;
 use App\Library\BusinessEmail\BusinessEmailContactResolver;
+use App\Library\BusinessEmail\BusinessEmailLocationScope;
 use App\Library\BusinessEmail\BusinessEmailProviderRegistry;
 use App\Library\BusinessEmail\BusinessEmailSender;
 use App\Library\BusinessEmail\BusinessEmailSenderResolver;
 use App\Library\Merge\MergeContext;
 use App\Models\Business;
+use App\Models\BusinessEmailMessage;
 use App\Models\BusinessEmailAccount;
 use App\Models\Contacts;
 use App\Models\Newsletter;
@@ -51,11 +53,12 @@ final class NewsletterService
         private readonly BusinessEmailAccountManager $accounts,
         private readonly BusinessEmailProviderRegistry $providers,
         private readonly EmailAssets $assets,
+        private readonly BusinessEmailLocationScope $locations,
     ) {
     }
 
     /** What the owner sees before confirming. @return array<string, mixed> */
-    public function summary(Newsletter $newsletter, Business $business): array
+    public function summary(Newsletter $newsletter, Business $business, ?int $actorId = null): array
     {
         $account = $this->senders->defaultFor($business);
         $audience = $newsletter->contact_group_id === null
@@ -68,7 +71,7 @@ final class NewsletterService
             'reply_to' => $newsletter->reply_to,
             'eligible_recipients' => $audience['stats']['eligible'],
             'audience' => $audience['stats'],
-            'issues' => array_values(array_filter([...$this->problems($newsletter, $business), $this->lengthProblem($newsletter, $business)])),
+            'issues' => array_values(array_filter([...$this->problems($newsletter, $business), $this->lengthProblem($newsletter, $business, $actorId)])),
             'warnings' => $this->warnings($newsletter, $account),
             'sender_html' => $account === null ? null : $this->providers->for($account->provider)->capabilities()->htmlSend,
         ];
@@ -104,14 +107,14 @@ final class NewsletterService
      * The transport refuses a message whose text exceeds the sender's bound, and the mandatory
      * unsubscribe footer counts. Checked on the RENDERED message before anything is frozen or tested.
      */
-    public function lengthProblem(Newsletter $newsletter, Business $business): ?string
+    public function lengthProblem(Newsletter $newsletter, Business $business, ?int $actorId = null): ?string
     {
         $max = (int) config('business_email.send.max_body_length', 20000);
         $out = $this->renderer->render(
             (array) $newsletter->content,
             (string) $newsletter->subject,
             $newsletter->preview_text,
-            $this->previewContext($newsletter, $business),
+            $this->previewContext($newsletter, $business, $actorId),
             EmailSuppression::url((int) $business->id, 'preview@example.com', (int) $newsletter->id),
             (string) $business->name,
         );
@@ -156,9 +159,9 @@ final class NewsletterService
      *
      * @throws InvalidArgumentException when the issue is not a complete draft
      */
-    public function confirm(Newsletter $newsletter, Business $business, ?Carbon $sendAt): Newsletter
+    public function confirm(Newsletter $newsletter, Business $business, ?Carbon $sendAt, ?int $actorId = null): Newsletter
     {
-        return DB::transaction(function () use ($newsletter, $business, $sendAt): Newsletter {
+        return DB::transaction(function () use ($newsletter, $business, $sendAt, $actorId): Newsletter {
             $locked = Newsletter::query()->where('business_id', $business->id)->whereKey($newsletter->id)->lockForUpdate()->firstOrFail();
 
             if ($locked->status !== Newsletter::STATUS_DRAFT) {
@@ -171,7 +174,7 @@ final class NewsletterService
                 throw new InvalidArgumentException($problems[0]);
             }
 
-            if (($tooLong = $this->lengthProblem($locked, $business)) !== null) {
+            if (($tooLong = $this->lengthProblem($locked, $business, $actorId)) !== null) {
                 throw new InvalidArgumentException($tooLong);
             }
 
@@ -394,15 +397,31 @@ final class NewsletterService
             return;
         }
 
-        $unsubscribe = EmailSuppression::url((int) $business->id, (string) $recipient->email, (int) $newsletter->id);
-        $rendered = $this->renderer->render(
-            (array) $newsletter->frozen_content,
-            (string) $newsletter->frozen_subject,
-            $newsletter->frozen_preview_text,
-            MergeContext::forContact($contact, $business),
-            $unsubscribe,
-            (string) $business->name,
-        );
+        // RETRY: if this operation already has a ledger row, the message is whatever was recorded then. Rebuilding
+        // it from contact/Business data that may have changed since would differ from the row and the sender would
+        // refuse it as an idempotency conflict, so a recipient who never received it could never be retried.
+        // (Consent was re-read above and still wins: a recipient who unsubscribed in between is skipped.)
+        $recorded = BusinessEmailMessage::query()
+            ->where('business_id', $business->id)
+            ->where('operation_key', (string) $recipient->operation_key)
+            ->first();
+
+        if ($recorded !== null) {
+            $rendered = ['subject' => (string) $recorded->subject, 'text' => (string) $recorded->body_text, 'html' => $recorded->body_html];
+            $unsubscribe = $recorded->list_unsubscribe_url ?: EmailSuppression::url((int) $business->id, (string) $recipient->email, (int) $newsletter->id);
+            $replyTo = $recorded->reply_to ?: null;
+        } else {
+            $unsubscribe = EmailSuppression::url((int) $business->id, (string) $recipient->email, (int) $newsletter->id);
+            $rendered = $this->renderer->render(
+                (array) $newsletter->frozen_content,
+                (string) $newsletter->frozen_subject,
+                $newsletter->frozen_preview_text,
+                MergeContext::forContact($contact, $business),
+                $unsubscribe,
+                (string) $business->name,
+            );
+            $replyTo = $newsletter->frozen_reply_to ?: null;
+        }
 
         if (trim($rendered['subject']) === '' || trim($rendered['text']) === '') {
             $recipient->forceFill(['status' => NewsletterRecipient::SKIPPED_INVALID, 'outcome_detail' => 'rendered_empty'])->save();
@@ -419,7 +438,7 @@ final class NewsletterService
                 operationKey: (string) $recipient->operation_key,
                 source: BusinessEmailSource::Newsletter,
                 bodyHtml: $rendered['html'],
-                replyTo: $newsletter->frozen_reply_to ?: null,
+                replyTo: $replyTo,
                 listUnsubscribeUrl: $unsubscribe,
             ));
         } catch (BusinessEmailSendRefusedException $e) {
@@ -492,7 +511,7 @@ final class NewsletterService
      *
      * @return array{status: string, detail: ?string}
      */
-    public function sendTest(Newsletter $newsletter, Business $business, string $address): array
+    public function sendTest(Newsletter $newsletter, Business $business, string $address, ?int $actorId = null): array
     {
         $address = BusinessEmailContactResolver::normalize($address);
 
@@ -508,7 +527,7 @@ final class NewsletterService
         }
 
         // The same transport bound as a real send, so a test cannot "succeed" on a message the send would refuse.
-        if (($tooLong = $this->lengthProblem($newsletter, $business)) !== null) {
+        if (($tooLong = $this->lengthProblem($newsletter, $business, $actorId)) !== null) {
             throw new InvalidArgumentException($tooLong);
         }
 
@@ -525,7 +544,7 @@ final class NewsletterService
             (array) $newsletter->content,
             (string) $newsletter->subject,
             $newsletter->preview_text,
-            $this->previewContext($newsletter, $business),
+            $this->previewContext($newsletter, $business, $actorId),
             EmailSuppression::url((int) $business->id, $address, (int) $newsletter->id),
             (string) $business->name,
         );
@@ -549,19 +568,32 @@ final class NewsletterService
         return ['status' => 'accepted', 'detail' => null];
     }
 
-    /** Preview/test context: the first Contact of the chosen list, else none (fallbacks show). */
-    public function previewContext(Newsletter $newsletter, Business $business): ?MergeContext
+    /**
+     * Preview/test context: the first Contact of the chosen list THIS ACTOR may see (the same Location ACL the
+     * email surface applies), else a neutral, contact-free context so merge fields show their fallbacks. With
+     * no actor (system paths) it is always neutral: preview never exposes a contact the viewer cannot access.
+     */
+    public function previewContext(Newsletter $newsletter, Business $business, ?int $actorId = null): ?MergeContext
     {
-        if ($newsletter->contact_group_id === null) {
-            return new MergeContext($business, null);
+        $neutral = new MergeContext($business, null);
+
+        if ($actorId === null || $newsletter->contact_group_id === null) {
+            return $neutral;
         }
 
-        $contact = Contacts::query()
+        $candidates = Contacts::query()
             ->where('business_id', $business->id)
             ->where('group_id', $newsletter->contact_group_id)
             ->orderBy('id')
-            ->first();
+            ->limit(200)
+            ->get();
 
-        return $contact !== null ? (MergeContext::forContact($contact, $business) ?? new MergeContext($business, null)) : new MergeContext($business, null);
+        foreach ($candidates as $contact) {
+            if ($this->locations->contactAccessible($actorId, $contact)) {
+                return MergeContext::forContact($contact, $business) ?? $neutral;
+            }
+        }
+
+        return $neutral;
     }
 }

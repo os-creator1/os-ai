@@ -354,7 +354,7 @@ class NewslettersController extends CustomerBaseController
 
         $stub = new Newsletter(['contact_group_id' => $data['contact_group_id'] ?? null]);
         $context = ($stub->contact_group_id !== null && $this->audience->ownedList($business, (int) $stub->contact_group_id) !== null)
-            ? $this->service->previewContext($stub, $business)
+            ? $this->service->previewContext($stub, $business, (int) Auth::id())
             : new \App\Library\Merge\MergeContext($business, null);
 
         $content = $this->assets->enforceOwnership($business, EmailContent::normalize($data['content']));
@@ -375,7 +375,7 @@ class NewslettersController extends CustomerBaseController
     {
         $business = $this->business($workspaceUid, $businessUid);
 
-        return response()->json($this->service->summary($this->issue($business, $uid), $business) + ['timezone' => $this->timezone($business)]);
+        return response()->json($this->service->summary($this->issue($business, $uid), $business, (int) Auth::id()) + ['timezone' => $this->timezone($business)]);
     }
 
     public function test(Request $request, string $workspaceUid, string $businessUid, string $uid): JsonResponse
@@ -386,7 +386,7 @@ class NewslettersController extends CustomerBaseController
 
         try {
             // Sends only to the entered address; the issue's status is untouched.
-            $result = $this->service->sendTest($newsletter, $business, $data['email']);
+            $result = $this->service->sendTest($newsletter, $business, $data['email'], (int) Auth::id());
         } catch (InvalidArgumentException $e) {
             return response()->json(['message' => $e->getMessage()], 422);
         }
@@ -411,7 +411,7 @@ class NewslettersController extends CustomerBaseController
         }
 
         try {
-            $confirmed = $this->service->confirm($newsletter, $business, $sendAt);
+            $confirmed = $this->service->confirm($newsletter, $business, $sendAt, (int) Auth::id());
         } catch (InvalidArgumentException $e) {
             return response()->json(['message' => $e->getMessage()], 422);
         }
