@@ -136,7 +136,7 @@ class FreeToolsController extends Controller
             return $this->render($ft, 'free-tools.review', $slug, $this->reviewData($ft, $type, $slug, $input, $outcome['errors']), 422);
         }
 
-        return $this->render($ft, 'free-tools.review', $slug, $this->reviewData($ft, $type, $slug, [], [], true));
+        return $this->render($ft, 'free-tools.review', $slug, array_merge($this->reviewData($ft, $type, $slug, [], [], true), ['savedEmail' => (string) ($input['email'] ?? '')]));
     }
 
     /** @return array<string, mixed> */
@@ -146,7 +146,7 @@ class FreeToolsController extends Controller
             'type' => $type, 'config' => ReviewRequests::TYPES[$type], 'old' => $old, 'errors' => $errors, 'saved' => $saved,
             'action' => $ft->url($slug), 'honeypot' => ReviewRequests::HONEYPOT,
             'checkUrl' => $ft->url('booking-check', 'review_'.$type),
-            'bookUrl' => $ft->book('review_'.$type),
+            'bookUrl' => $ft->book('review_'.$type), 'savedEmail' => '',
         ];
     }
 

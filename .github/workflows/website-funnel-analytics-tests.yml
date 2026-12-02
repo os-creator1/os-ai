@@ -37,6 +37,18 @@ on:
       - 'app/Jobs/AgencyProspecting*.php'
       - 'app/Jobs/Outreach/**'
       - 'routes/public.php'
+      - 'routes/marketing.php'
+      - 'app/Library/FreeTools/**'
+      - 'app/Models/FreeToolRequest.php'
+      - 'app/Notifications/FreeToolReviewRequested.php'
+      - 'app/Http/Controllers/Public/FreeToolsController.php'
+      - 'app/Http/Controllers/Public/PhotoBoothLandingController.php'
+      - 'app/Http/Middleware/TrustHosts.php'
+      - 'resources/views/free-tools/**'
+      - 'resources/views/photobooth-landing/**'
+      - 'database/migrations/*free_tool_requests*'
+      - 'tests/Unit/FreeTools/**'
+      - 'tests/Feature/FreeTools/**'
       - 'routes/customer.php'
       - 'resources/views/marketing/layout.blade.php'
       - 'resources/views/public/booking/show.blade.php'
@@ -106,3 +118,11 @@ jobs:
           set -o pipefail
           php artisan test tests/Feature/Website/Tracking tests/Feature/Marketing/PhotoBoothAgencyLandingTest.php tests/Feature/AgencyOutreach/OutreachCompanyTokenTest.php tests/Feature/Calendar/PublicSchedulerAcceptanceTest.php tests/Feature/Calendar/DemoFormTest.php tests/Feature/Marketing/MarketingWebsiteTest.php tests/Feature/PlatformOwner/PlatformOwnerShellNavigationTest.php --stop-on-failure | tee test-output-existing.txt
           grep -Eq 'Tests:[[:space:]]+.*[1-9][0-9]* passed' test-output-existing.txt
+      - name: Test the photo booth landing page and Free Tools (logic, handoff, review intake)
+        run: |
+          set -o pipefail
+          php artisan test tests/Unit/FreeTools tests/Feature/FreeTools --stop-on-failure | tee test-output-free-tools.txt
+          # A zero-test success is a failure, and both suites must actually have run.
+          grep -Eq 'Tests:[[:space:]]+.*[1-9][0-9]* passed' test-output-free-tools.txt
+          grep -q 'BookingCheckTest' test-output-free-tools.txt
+          grep -q 'PhotoBoothFreeToolsTest' test-output-free-tools.txt

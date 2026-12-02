@@ -38,13 +38,13 @@
 @if ($saved)
     <b style="font-size:22px" data-saved="{{ $type }}">Request received.</b>
     @if ($ads)
-        <p class="cap">Your request is saved. Matt will email you to ask for your report. Reply to that email with it attached, and he'll review it himself and email you what he finds.</p>
+        <p class="cap">Your request is saved. A person on the MotionGrove team will email you{{ $savedEmail ? ' at '.$savedEmail : '' }} to ask for your report. Reply to that email with it attached, and they will review it by hand and email you what they find. We don't send an automatic confirmation email, and there is no set delivery time.</p>
     @else
-        <p class="cap">Your request is saved. Matt will look at your search and page himself and email the review to you. Because a person prepares it, it isn't instant.</p>
+        <p class="cap">Your request is saved. A person on the MotionGrove team will look at your search and page by hand and email the review to you{{ $savedEmail ? ' at '.$savedEmail : '' }}. We don't send an automatic confirmation email, and because a person prepares it, there is no set delivery time.</p>
     @endif
     <div style="display:flex;flex-direction:column;gap:10px"><b>While you wait</b>
         <a href="{{ $checkUrl }}" style="font-weight:700">Take the instant booking check →</a>
-        @if ($bookUrl)<a class="btn" href="{{ $bookUrl }}" style="font-weight:700">Or go through it live with Matt (15 minutes) →</a>@endif
+        @if ($bookUrl)<a class="btn" href="{{ $bookUrl }}" style="font-weight:700">Or go through it live with Matt →</a>@endif
     </div>
 @else
     <form method="post" action="{{ $action }}" style="display:flex;flex-direction:column;gap:14px" novalidate>

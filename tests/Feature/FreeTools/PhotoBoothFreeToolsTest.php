@@ -80,8 +80,11 @@ class PhotoBoothFreeToolsTest extends TestCase
         $html = $this->get(self::PB.'/')->assertOk()
             ->assertHeader('X-Robots-Tag', 'noindex, nofollow')
             ->assertSee('More Leads = More Bookings')
-            ->assertSee('Book a Free 15-minute Consultation')
+            ->assertSee('Book a Free Consultation')
             ->getContent();
+
+        // The booking duration belongs to the designated booking type, so no fixed minute count is promised.
+        $this->assertDoesNotMatchRegularExpression('/\b15[- ]min/i', strip_tags($html));
 
         // Both designs are present: the 1440px layout and the 390px layout.
         $this->assertStringContainsString('class="d-only"', $html);
@@ -334,7 +337,7 @@ class PhotoBoothFreeToolsTest extends TestCase
         Notification::fake();
 
         $this->post(self::PB.'/free-tools/local-search-review?src=result_volume&utm_source=email&utm_content=variant_a', $this->localPayload())
-            ->assertOk()->assertSee('Request received.')->assertSee('Your request is saved.');
+            ->assertOk()->assertSee('Request received.')->assertSee('Your request is saved.')->assertSee('A person on the MotionGrove team will look at your search')->assertSee('at Jordan@Example.test')->assertSee("We don't send an automatic confirmation email", false)->assertDontSee('Matt will');
 
         $row = FreeToolRequest::query()->sole();
         $this->assertSame('local_search', $row->review_type);

@@ -235,28 +235,28 @@ final class BookingCheck
                 'close' => 'I’d start with what the customer receives after asking for a price.',
                 'action' => 'Take your most recent unanswered quote. Send a short follow-up that mentions the event, answers one likely question, and gives the customer one easy next step.',
                 'tool' => 'quote', 'toolLabel' => 'Write my quote follow-up', 'toolText' => 'Fill in three details and get a follow-up you can edit and send today.', 'toolKind' => 'Instant tool',
-                'offer' => 'Review one quote with Matt — free, no obligation', 'offerText' => 'Bring one quote that went quiet. In 15 minutes, you’ll draft the follow-up together. It’s yours to use either way.',
+                'offer' => 'Review one quote with Matt — free, no obligation', 'offerText' => 'Bring one quote that went quiet. On the call, you’ll draft the follow-up together. It’s yours to use either way.',
             ],
             'volume' => [
                 'title' => 'Not enough of the right inquiries are reaching you.',
                 'close' => 'Before anything else, I’d check whether a planner searching for '.$eventLower.' can find a page that clearly offers it.',
                 'action' => 'Search the way a customer would, for example “'.$eventLower.' photo booth”. Note whether a page of yours shows up and whether it names that event. If none does, add a section with the event type in the heading, two or three venues you’ve worked, and your date-check form.',
                 'tool' => 'local', 'toolLabel' => 'Request a local search review', 'toolText' => 'Matt personally reviews one city, one event type, and one booking page, and emails you one specific change to try.', 'toolKind' => 'Prepared by Matt',
-                'offer' => 'Review this with Matt — free, no obligation', 'offerText' => 'Bring your website. In 15 minutes, you’ll pick the one page change for '.$eventLower.' together.',
+                'offer' => 'Review this with Matt — free, no obligation', 'offerText' => 'Bring your website. On the call, you’ll pick the one page change for '.$eventLower.' together.',
             ],
             'fit' => [
                 'title' => 'Too many inquiries don’t match what you sell.',
                 'close' => 'I’d start with what people see before they fill in your form.',
                 'action' => 'On your booking page, add three lines above the form: the events you focus on, the area you serve, and a “packages start at” price. Add event type and guest count to the form so mismatched requests sort themselves out.',
                 'tool' => 'page', 'toolLabel' => 'Check my booking page', 'toolText' => 'A two-minute checklist that shows what your page and form are missing.', 'toolKind' => 'Instant tool',
-                'offer' => 'Review your booking page with Matt — free, no obligation', 'offerText' => 'Bring your page link. In 15 minutes, you’ll rewrite its first section for '.$eventLower.' together.',
+                'offer' => 'Review your booking page with Matt — free, no obligation', 'offerText' => 'Bring your page link. On the call, you’ll rewrite its first section for '.$eventLower.' together.',
             ],
             'speed' => [
                 'title' => 'Good inquiries are cooling off before you reply.',
                 'close' => 'I’d start with the first message a customer gets, so they hear from you even while you’re working an event.',
                 'action' => 'Write one first reply you can send in under a minute: thank them by name, confirm the date they asked about, and say when you’ll send options. Save it on your phone, or have it sent automatically.',
                 'tool' => 'first', 'toolLabel' => 'Get my first-response template', 'toolText' => 'Your business name and main event type in, a ready first reply out.', 'toolKind' => 'Instant tool',
-                'offer' => 'Set up your first reply with Matt — free, no obligation', 'offerText' => 'In 15 minutes, you’ll write your first reply together and decide when it should send. It’s yours to use either way.',
+                'offer' => 'Set up your first reply with Matt — free, no obligation', 'offerText' => 'On the call, you’ll write your first reply together and decide when it should send. It’s yours to use either way.',
             ],
             'ops' => [
                 'title' => $moneyLimited ? 'The money left after each event is the limit, not inquiries.' : 'Your booths and staff are the limit, not inquiries.',
@@ -265,14 +265,14 @@ final class BookingCheck
                     ? 'Take your last three events. Add up attendant hours, travel, prints, and setup time, and compare each total with what you charged. Raise the minimum on the package with the thinnest margin.'
                     : 'List your next eight open dates and mark which booths and attendants are free. Pick one date type to protect for higher-value events, and set a higher minimum for your busiest dates.',
                 'tool' => 'profit', 'toolLabel' => 'Check my profit per event', 'toolText' => 'Price, hours, and costs in. What you actually keep per event out.', 'toolKind' => 'Instant tool',
-                'offer' => 'Talk capacity with Matt — free, no obligation', 'offerText' => 'Bring your package list. In 15 minutes, you’ll decide which events to protect and which to price up.',
+                'offer' => 'Talk capacity with Matt — free, no obligation', 'offerText' => 'Bring your package list. On the call, you’ll decide which events to protect and which to price up.',
             ],
             'thin' => [
                 'title' => 'There isn’t enough to go on yet. That’s useful to know.',
                 'close' => 'Rather than guess, I’d collect a little evidence first.',
                 'action' => 'For your next ten inquiries, write down five things: the event type, how long until you replied, whether you sent a quote, whether you followed up, and whether they paid a deposit. Patterns usually show up by inquiry six or seven.',
                 'tool' => 'track', 'toolLabel' => 'Get the ten-inquiry tracker', 'toolText' => 'A simple table with those five columns, ready to fill in.', 'toolKind' => 'Instant tool',
-                'offer' => 'Go through it with Matt — free, no obligation', 'offerText' => 'Bring whatever numbers you have, even rough ones. In 15 minutes, you’ll pick what to watch first.',
+                'offer' => 'Go through it with Matt — free, no obligation', 'offerText' => 'Bring whatever numbers you have, even rough ones. On the call, you’ll pick what to watch first.',
             ],
         ];
 

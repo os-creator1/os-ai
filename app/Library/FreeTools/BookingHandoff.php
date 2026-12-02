@@ -7,7 +7,7 @@ use App\Library\Marketing\MarketingSite;
 use Illuminate\Http\Request;
 
 /**
- * Where every "Book a Free 15-minute Consultation" button goes, and what it carries.
+ * Where every "Book a Free Consultation" button goes, and what it carries.
  *
  * The destination is the marketing site's ONE existing booking destination (MarketingSite::bookDemoUrl(): an explicit
  * cta.book_demo_url, else the native /book-demo flow once it is provisioned). On the photo booth domain that flow does not
