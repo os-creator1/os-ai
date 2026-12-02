@@ -2,6 +2,8 @@
 
 namespace App\Library\AgencyOutreach;
 
+use App\Models\AgencyProspectCampaign;
+use App\Models\AgencyProspectCampaignMember;
 use App\Models\AgencyProspectMessage;
 use App\Models\Workspace;
 
@@ -17,8 +19,46 @@ use App\Models\Workspace;
  */
 final class OutreachResumeService
 {
-    public function __construct(private readonly OutreachSendPipeline $pipeline)
+    public function __construct(
+        private readonly OutreachSendPipeline $pipeline,
+        private readonly AgencyOutreachReadiness $readiness,
+    ) {
+    }
+
+    /**
+     * Why held sends cannot be resumed right now, or null. The shared checks (sender, verification, wallet, business) always
+     * apply; the script check is made for each campaign that actually has a held message, against the messages THAT campaign
+     * sends (its own copy, or its opener in opener-only mode) — the same checklist Start and Resume use. With nothing held the
+     * Workspace checklist applies, as before.
+     */
+    public function blockingReason(Workspace $workspace): ?string
     {
+        $heldMembers = AgencyProspectMessage::query()
+            ->where('workspace_id', (int) $workspace->id)
+            ->where('direction', AgencyProspectMessage::DIRECTION_OUTBOUND)
+            ->where('status', AgencyProspectMessage::STATUS_PAUSED)
+            ->whereNotNull('campaign_member_id')
+            ->select('campaign_member_id');
+
+        $campaigns = AgencyProspectCampaign::query()
+            ->where('workspace_id', (int) $workspace->id)
+            ->whereIn('id', AgencyProspectCampaignMember::query()->whereIn('id', $heldMembers)->select('campaign_id'))
+            ->orderBy('id')
+            ->get();
+
+        if ($campaigns->isEmpty()) {
+            return $this->readiness->forWorkspace($workspace)->firstBlockingReason();
+        }
+
+        foreach ($campaigns as $campaign) {
+            $reason = $this->readiness->forWorkspace($workspace, $campaign)->firstBlockingReason();
+
+            if ($reason !== null) {
+                return $reason;
+            }
+        }
+
+        return null;
     }
 
     /** @return int how many paused messages were sent now */

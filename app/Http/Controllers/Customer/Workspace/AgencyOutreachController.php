@@ -401,7 +401,8 @@ class AgencyOutreachController extends CustomerBaseController
     {
         $workspace = $this->resolveEntitledWorkspace($workspaceUid);
 
-        $reason = app(AgencyOutreachReadiness::class)->forWorkspace($workspace)->firstBlockingReason();
+        // Wallet recovery resumes held sends of every campaign: each is checked against the messages it actually sends.
+        $reason = app(OutreachResumeService::class)->blockingReason($workspace);
 
         if ($reason !== null) {
             return redirect()->back()->with('flash_error', $reason);

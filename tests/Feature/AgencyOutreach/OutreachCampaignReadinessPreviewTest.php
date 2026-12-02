@@ -156,6 +156,51 @@ class OutreachCampaignReadinessPreviewTest extends TestCase
         $this->assertSame('draft', $a['campaign']->fresh()->status->value);
     }
 
+    // ------------------------------------------------------------------ wallet recovery ("Resume sending")
+
+    private function holdOpener(array $a): void
+    {
+        \App\Models\AgencyProspectMessage::create([
+            'workspace_id' => $a['workspace']->id, 'campaign_member_id' => $a['member']->id, 'direction' => 'outbound',
+            'purpose' => 'initial', 'operation_key' => 'outreach:initial:held-' . $a['member']->id, 'body' => 'Held opener', 'status' => 'paused',
+            'failure_reason' => 'insufficient_balance',
+        ]);
+    }
+
+    public function test_resume_sending_uses_the_campaign_aware_checklist_for_an_opener_only_campaign_without_a_booking_url(): void
+    {
+        $a = $this->agencyWithCampaign([
+            'reply_mode' => AgencyProspectCampaign::REPLY_OPENER_ONLY, 'script_snapshot' => $this->snapshot(),
+            'status' => 'active', 'opening_message' => 'Hi {{prospect.first_name}}, quick intro.',
+        ], ['calendar' => null]);
+        $this->holdOpener($a);
+
+        $this->post($this->outreachRoute('sending.resume', $a['workspace']))->assertRedirect()->assertSessionHas('flash_success');
+    }
+
+    public function test_resume_sending_follows_the_campaign_copy_not_a_broken_workspace_script(): void
+    {
+        $a = $this->agencyWithCampaign(['script_snapshot' => $this->snapshot(), 'status' => 'active']);
+        $this->breakWorkspaceScript($a);
+        $this->holdOpener($a);
+
+        $this->post($this->outreachRoute('sending.resume', $a['workspace']))->assertRedirect()->assertSessionHas('flash_success');
+    }
+
+    public function test_resume_sending_is_blocked_by_an_invalid_campaign_copy_and_by_the_shared_wallet_check(): void
+    {
+        $a = $this->agencyWithCampaign(['script_snapshot' => $this->snapshot(['message_3' => 'No link here.']), 'status' => 'active']);
+        $this->holdOpener($a);
+
+        $this->post($this->outreachRoute('sending.resume', $a['workspace']))->assertRedirect()->assertSessionHas('flash_error');
+        $this->assertStringContainsString('Message 3 must include your calendar link', (string) session('flash_error'));
+
+        // A valid copy is still stopped by the shared wallet check.
+        $a['campaign']->update(['script_snapshot' => $this->snapshot()]);
+        \Illuminate\Support\Facades\DB::table('business_usage_wallets')->where('business_id', $a['business']->id)->update(['paid_activity_paused_at' => now()]);
+        $this->post($this->outreachRoute('sending.resume', $a['workspace']))->assertRedirect()->assertSessionHas('flash_error');
+    }
+
     // ------------------------------------------------------------------ 2. preview accuracy
 
     public function test_an_automated_campaign_previews_its_own_saved_wording(): void
