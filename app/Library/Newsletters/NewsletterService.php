@@ -50,6 +50,7 @@ final class NewsletterService
         private readonly BusinessEmailContactResolver $contacts,
         private readonly BusinessEmailAccountManager $accounts,
         private readonly BusinessEmailProviderRegistry $providers,
+        private readonly EmailAssets $assets,
     ) {
     }
 
@@ -182,7 +183,8 @@ final class NewsletterService
 
             $locked->forceFill([
                 'status' => Newsletter::STATUS_SCHEDULED,
-                'frozen_content' => EmailContent::normalize((array) $locked->content),
+                // Frozen content is re-checked against THIS Business's image library, whatever path put it in `content`.
+                'frozen_content' => $this->assets->enforceOwnership($business, EmailContent::normalize((array) $locked->content)),
                 'frozen_subject' => (string) $locked->subject,
                 'frozen_preview_text' => $locked->preview_text,
                 'frozen_account_id' => $account?->id,

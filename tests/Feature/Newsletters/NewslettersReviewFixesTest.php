@@ -169,4 +169,37 @@ class NewslettersReviewFixesTest extends TestCase
         $this->assertSame(4, BusinessEmailMessage::query()->where('status', 'accepted')->distinct()->count('to_email'));
         $this->assertSame(4, BusinessEmailMessage::query()->count(), 'Recovery sent nobody twice.');
     }
+
+    public function test_foreign_images_cannot_enter_through_convert_or_slip_into_the_frozen_copy(): void
+    {
+        [$customer, $business, $workspace, $groupId] = $this->fixture(1);
+        $this->authenticateAs($customer);
+        $base = url('/workspaces/' . $workspace->uid . '/businesses/' . $business->uid . '/newsletters');
+        $evil = ['mode' => 'designed', 'blocks' => [['type' => 'image', 'props' => ['src' => 'https://evil.example/x.png', 'asset_uid' => 'not-mine']]]];
+        $n = Newsletter::query()->create(['business_id' => $business->id, 'name' => 'C', 'subject' => 'S', 'mode' => 'designed', 'contact_group_id' => $groupId, 'content' => ['mode' => 'simple', 'body' => 'x']]);
+
+        // /convert with already-designed content: previously returned and SAVED it unchecked.
+        $this->postJson($base . '/' . $n->uid . '/convert', ['mode' => 'designed', 'content' => $evil])->assertOk();
+        $this->assertSame('', $n->fresh()->content['blocks'][0]['props']['src']);
+        $this->postJson($base . '/convert', ['mode' => 'designed', 'content' => $evil])->assertOk()->assertJsonPath('content.blocks.0.props.src', '');
+
+        // Even content that reached the row by another route is cleaned when it is frozen.
+        $n->forceFill(['content' => $evil])->save();
+        $this->postJson($base . '/' . $n->uid . '/send', ['when' => 'now'])->assertOk();
+        $this->assertSame('', $n->fresh()->frozen_content['blocks'][0]['props']['src']);
+        foreach ($this->fakeGoogle->sent as $sent) {
+            $this->assertStringNotContainsString('evil.example', (string) $sent->bodyHtml);
+        }
+    }
+
+    public function test_an_automation_email_that_the_transport_would_refuse_cannot_be_published(): void
+    {
+        $registry = app(\App\Library\Automation\Workflow\NodeTypeRegistry::class);
+        $type = \App\Enums\Automation\Workflow\WorkflowNodeType::SendEmail;
+        $body = str_repeat('x', 20000);
+
+        $this->assertNotSame([], $registry->validateConfig($type, ['subject' => 'S', 'email_json' => json_encode(['mode' => 'simple', 'body' => $body, 'unsubscribe' => true])]));
+        $this->assertNotSame([], $registry->validateConfig($type, ['subject' => 'S', 'email_json' => json_encode(['mode' => 'designed', 'blocks' => [['type' => 'text', 'props' => ['text' => str_repeat('y', 12000)]], ['type' => 'text', 'props' => ['text' => str_repeat('z', 12000)]]]])]));
+        $this->assertSame([], $registry->validateConfig($type, ['subject' => 'S', 'email_json' => json_encode(['mode' => 'simple', 'body' => str_repeat('x', 19000), 'unsubscribe' => true])]));
+    }
 }

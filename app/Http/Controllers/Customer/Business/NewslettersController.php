@@ -276,6 +276,8 @@ class NewslettersController extends CustomerBaseController
             $converted = $result['content'];
         }
 
+        // Whatever the conversion returns is saved only after the same image-ownership rule as update().
+        $converted = $this->assets->enforceOwnership($business, $converted);
         $newsletter->forceFill(['content' => $converted, 'mode' => $converted['mode']])->save();
 
         return response()->json(['content' => $converted]);
@@ -284,12 +286,12 @@ class NewslettersController extends CustomerBaseController
     /** Mode switch without a saved issue (Automations steps keep their own copy). */
     public function convertContent(Request $request, string $workspaceUid, string $businessUid): JsonResponse
     {
-        $this->business($workspaceUid, $businessUid);
+        $business = $this->business($workspaceUid, $businessUid);
         $data = $request->validate(['mode' => ['required', 'in:simple,designed'], 'content' => ['required', 'array'], 'confirm_discard' => ['sometimes', 'boolean']]);
         $current = EmailContent::normalize($data['content']);
 
         if ($data['mode'] === 'designed') {
-            return response()->json(['content' => ModeConverter::toDesigned($current)]);
+            return response()->json(['content' => $this->assets->enforceOwnership($business, ModeConverter::toDesigned($current))]);
         }
 
         $result = ModeConverter::toSimple($current);
