@@ -49,7 +49,7 @@ class PhotoBoothFreeToolsTest extends TestCase
             'demo_booking.turnstile.secret_key' => 'secret-key-private',
             'demo_booking.turnstile.bypass' => false,
         ]);
-        Http::fake(['challenges.cloudflare.com/*' => Http::response(['success' => true, 'hostname' => 'localhost'])]);
+        Http::fake(['challenges.cloudflare.com/*' => Http::response(['success' => true, 'hostname' => 'getmotiongrove.example'])]);
         // The marketing site answers on the platform host (APP_URL) here.
         $this->withServerVariables(['HTTP_HOST' => 'getmotiongrove.example']);
     }
@@ -204,7 +204,8 @@ class PhotoBoothFreeToolsTest extends TestCase
         $this->assertSame(1, Appointment::query()->count());
 
         $touches = DB::table('lead_attribution_touches')->where('contact_id', $appointment->contact_id)->orderBy('id')->get();
-        $this->assertSame(['first', 'last'], $touches->pluck('touch_role')->all());
+        // One tagged arrival: first and last are the same touch, stored once.
+        $this->assertCount(1, $touches);
         $this->assertSame('variant_b.diag_quotes', $touches->last()->utm_content);
         $this->assertSame('email', $touches->last()->utm_source);
         $this->assertSame('booking', $touches->last()->entry_surface);
@@ -361,7 +362,7 @@ class PhotoBoothFreeToolsTest extends TestCase
         Notification::fake();
 
         $this->post($this->main('/free-tools/google-ads-review?src=hub'), $this->adsPayload())->assertOk()->assertSee('Request received.')
-            ->assertSee('reply to that email with it attached', false);
+            ->assertSee('Reply to that email with it attached', false);
         $this->post($this->main('/free-tools/local-search-review?src=hub'), $this->localPayload(['email' => 'sam@example.test', 'name' => 'Sam Lee']))->assertOk();
 
         $this->assertSame(['google_ads', 'local_search'], FreeToolRequest::query()->orderBy('id')->pluck('review_type')->all());
