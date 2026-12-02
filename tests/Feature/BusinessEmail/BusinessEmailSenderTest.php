@@ -151,7 +151,16 @@ class BusinessEmailSenderTest extends TestCase
         foreach ($params as $name) {
             $this->assertStringNotContainsString('from', $name);
             $this->assertStringNotContainsString('sender', $name);
-            $this->assertStringNotContainsString('replyto', $name);
+        }
+
+        // Reply-To / List-Unsubscribe exist only for Newsletters: any other source refuses them.
+        $this->readyTenant();
+        [$b, $c] = $this->readyTenant('other@example.com');
+        try {
+            $this->sender()->send(new BusinessEmailSendRequest($b, $c, 'Hi', 'Body', 'op-rt', replyTo: 'x@example.com'));
+            $this->fail('A non-newsletter send must not carry a reply-to.');
+        } catch (BusinessEmailSendRefusedException $exception) {
+            $this->assertSame(Category::MessageInvalid, $exception->category);
         }
 
         // With its own mailbox connected, the From is that mailbox, as the account holder authenticated it.

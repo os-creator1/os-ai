@@ -310,6 +310,8 @@
 
 @section('page-script')
     <script src="{{ asset('js/merge-fields/insert-field.js') }}"></script>
+    <script src="{{ asset('js/newsletters/email-editor.js') }}"></script>
+    <script src="{{ asset('js/newsletters/automation-email.js') }}"></script>
     <script src="{{ asset(mix('js/automations/workflow-builder.js')) }}"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function () {

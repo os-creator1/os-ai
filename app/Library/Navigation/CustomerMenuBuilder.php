@@ -338,6 +338,11 @@ final class CustomerMenuBuilder
             'customer.workspaces.businesses.automations.', 'customer.automations.',
         ]));
 
+        // Newsletters shares the Automations permission, entitlement and per-member visibility.
+        $items[] = $this->entitled('automations', $this->item($user, 'newsletters', 'Newsletters', 'mail', ['automations'], 'customer.workspaces.businesses.newsletters.index', $scoped, $current, [
+            'customer.workspaces.businesses.newsletters.',
+        ]));
+
         $items[] = $this->entitled('website_generation', $this->item($user, 'website', 'Website', 'globe', ['website'], 'customer.workspaces.businesses.website.show', $scoped, $current, [
             'customer.workspaces.businesses.website.', 'customer.website.',
         ]));

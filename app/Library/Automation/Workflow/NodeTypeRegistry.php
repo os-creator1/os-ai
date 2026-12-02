@@ -345,7 +345,13 @@ class NodeTypeRegistry
             $errors[] = sprintf('That subject is too long. Keep it under %d characters.', $maxSubject);
         }
 
-        if (! is_string($body) || trim($body) === '') {
+        $rich = \App\Library\Newsletters\EmailContent::fromStepConfig($config);
+
+        if ($rich !== null) {
+            if (\App\Library\Newsletters\EmailContent::isEmpty($rich['content'])) {
+                $errors[] = 'Write the email you want to send.';
+            }
+        } elseif (! is_string($body) || trim($body) === '') {
             $errors[] = 'Write the email you want to send.';
         } elseif (mb_strlen($body) > $maxBody) {
             $errors[] = sprintf('That email is too long. Keep it under %d characters.', $maxBody);

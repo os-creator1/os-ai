@@ -123,6 +123,9 @@ return [
         // user) from turning into thousands of emails.
         'per_business_per_hour' => 200,
         'per_contact_per_hour' => 5,
+
+        // Newsletters are bulk by nature: their own hourly bound, counted separately.
+        'newsletter_per_business_per_hour' => 5000,
     ],
 
 ];

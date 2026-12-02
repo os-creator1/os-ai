@@ -34,6 +34,9 @@ final class BusinessEmailSendRequest
         public readonly ?BusinessEmailMessage $inResponseTo = null,
         /** Sanitized HTML alternative (App\Library\BusinessEmail\SafeEmailMarkup), only when the person used formatting. */
         public readonly ?string $bodyHtml = null,
+        /** Newsletters: a validated reply-to address and the RFC 8058 one-click unsubscribe URL. */
+        public readonly ?string $replyTo = null,
+        public readonly ?string $listUnsubscribeUrl = null,
     ) {
     }
 }

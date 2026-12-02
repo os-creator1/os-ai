@@ -6,7 +6,12 @@ use App\Enums\Automation\Workflow\WorkflowNodeType;
 use App\Library\Automation\Workflow\Contracts\NodeExecutionOutcome;
 use App\Library\Automation\Workflow\Contracts\NodeExecutor;
 use App\Library\Automation\Workflow\Runtime\AutomationEmailDispatcher;
+use App\Library\Automation\Workflow\Runtime\AutomationMergeContextFactory;
 use App\Library\Automation\Workflow\Runtime\ContactMergeFields;
+use App\Library\BusinessEmail\BusinessEmailContactResolver;
+use App\Library\Newsletters\EmailContent;
+use App\Library\Newsletters\EmailRenderer;
+use App\Library\Newsletters\EmailSuppression;
 use App\Models\AutomationEnrollment;
 use App\Models\AutomationWorkflowNode;
 use App\Models\Business;
@@ -30,6 +35,37 @@ class SendEmailNodeExecutor implements NodeExecutor
     {
     }
 
+    /** @param array<string, mixed> $rich */
+    private function sendRich(AutomationWorkflowNode $node, AutomationEnrollment $enrollment, Business $business, Contacts $contact, string $subject, array $rich): NodeExecutionOutcome
+    {
+        if ($subject === '' || EmailContent::isEmpty($rich['content'])) {
+            return NodeExecutionOutcome::skipped('send_config_invalid');
+        }
+
+        $unsubscribe = null;
+
+        if ($rich['unsubscribe']) {
+            $address = app(BusinessEmailContactResolver::class)->singleAddressFor($contact);
+
+            if ($address !== null && EmailSuppression::isSuppressed((int) $business->id, $address)) {
+                return NodeExecutionOutcome::skipped('contact_unsubscribed');
+            }
+
+            $unsubscribe = $address === null ? null : EmailSuppression::url((int) $business->id, $address);
+        }
+
+        $context = app(AutomationMergeContextFactory::class)->for($enrollment, $business, $contact);
+        // Images are resolved from this Business's own library at send time, whatever the saved config says.
+        $rich['content'] = app(\App\Library\Newsletters\EmailAssets::class)->enforceOwnership($business, $rich['content']);
+        $out = app(EmailRenderer::class)->render($rich['content'], $subject, null, $context, $unsubscribe, (string) $business->name);
+
+        if (trim($out['subject']) === '' || trim($out['text']) === '') {
+            return NodeExecutionOutcome::skipped('rendered_content_empty');
+        }
+
+        return $this->email->send($node, $enrollment, $business, $contact, $out['subject'], $out['text'], $out['html']);
+    }
+
     public function handles(): WorkflowNodeType
     {
         return WorkflowNodeType::SendEmail;
@@ -43,6 +79,15 @@ class SendEmailNodeExecutor implements NodeExecutor
     ): NodeExecutionOutcome {
         $config = is_array($node->config) ? $node->config : [];
         $subject = is_string($config['subject'] ?? null) ? trim((string) $config['subject']) : '';
+
+        // Simple / Designed email: the step carries its OWN copy of the content
+        // (`email_json`). Steps without it are classic plain-text emails and send exactly as before.
+        $rich = EmailContent::fromStepConfig($config);
+
+        if ($rich !== null) {
+            return $this->sendRich($node, $enrollment, $business, $contact, $subject, $rich);
+        }
+
         $body = is_string($config['body'] ?? null) ? trim((string) $config['body']) : '';
 
         if ($subject === '' || $body === '') {

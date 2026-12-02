@@ -536,6 +536,7 @@ final class GoogleBusinessEmailProvider implements BusinessEmailProvider, Inboun
             'Message-ID: ' . $messageId,
             'Date: ' . now()->toRfc2822String(),
             ...$this->threadHeaders($email),
+            ...$this->marketingHeaders($email),
             'MIME-Version: 1.0',
         ];
 
@@ -557,6 +558,23 @@ final class GoogleBusinessEmailProvider implements BusinessEmailProvider, Inboun
         $body = chunk_split(base64_encode($email->bodyText), 76, "\r\n");
 
         return [implode("\r\n", $headers) . "\r\n\r\n" . $body, $messageId];
+    }
+
+    /** Reply-To and one-click unsubscribe (RFC 8058); both are validated upstream, and control characters are stripped here too. @return list<string> */
+    private function marketingHeaders(BusinessEmailOutbound $email): array
+    {
+        $headers = [];
+
+        if ($email->replyTo !== null && trim($email->replyTo) !== '') {
+            $headers[] = 'Reply-To: ' . $this->clean($email->replyTo);
+        }
+
+        if ($email->listUnsubscribeUrl !== null && trim($email->listUnsubscribeUrl) !== '') {
+            $headers[] = 'List-Unsubscribe: <' . $this->clean($email->listUnsubscribeUrl) . '>';
+            $headers[] = 'List-Unsubscribe-Post: List-Unsubscribe=One-Click';
+        }
+
+        return $headers;
     }
 
     /** @return list<string> */

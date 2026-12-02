@@ -91,6 +91,7 @@
             $schedule->command('business-email:sync-inbound')->everyFiveMinutes()->withoutOverlapping();
             $schedule->command('campaign:recurring')->everyMinute();
             $schedule->command('campaign:scheduled')->everyMinute();
+            $schedule->command('newsletters:dispatch-due')->everyMinute()->withoutOverlapping();
             $schedule->command('sms:schedule-api-message')->everyMinute();
             $schedule->command('subscription:check')->hourly();
             // Contract 03 §7 (Slice 4) — the two time-based account
