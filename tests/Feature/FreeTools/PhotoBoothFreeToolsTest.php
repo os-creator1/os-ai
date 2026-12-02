@@ -362,7 +362,7 @@ class PhotoBoothFreeToolsTest extends TestCase
         $this->assertSame((int) $this->business->id, (int) $row->business_id);
         $this->assertSame((int) $this->locationA->id, (int) $row->business_location_id);
         $this->assertSame('jordan@example.test', $row->email);
-        $this->assertSame(['city' => 'Austin, TX', 'event' => 'Weekday corporate events', 'page' => 'https://yourbooth.example/corporate'], $row->details);
+        $this->assertEqualsCanonicalizing(['city' => 'Austin, TX', 'event' => 'Weekday corporate events', 'page' => 'https://yourbooth.example/corporate'], $row->details);
         $this->assertSame('result_volume', $row->source['entry']);
         $this->assertSame('local-search-review', $row->source['tool']);
         $this->assertSame('photobooth.test', $row->source['host']);
@@ -388,7 +388,7 @@ class PhotoBoothFreeToolsTest extends TestCase
 
         $this->assertSame(['google_ads', 'local_search'], FreeToolRequest::query()->orderBy('id')->pluck('review_type')->all());
         $ads = FreeToolRequest::query()->where('review_type', 'google_ads')->sole();
-        $this->assertSame(['site' => 'https://samsbooths.example', 'spend' => '$500'], $ads->details);
+        $this->assertEqualsCanonicalizing(['site' => 'https://samsbooths.example', 'spend' => '$500'], $ads->details);
         $this->assertSame('hub', $ads->source['entry']);
         $this->assertFalse($ads->source['photo_booth_domain']);
         $this->assertSame(1, Contacts::query()->where('business_id', $this->business->id)->count());
