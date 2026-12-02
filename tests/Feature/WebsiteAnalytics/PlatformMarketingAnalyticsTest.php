@@ -128,6 +128,6 @@ class PlatformMarketingAnalyticsTest extends TestCase
 
         // A signed-in visitor opening a marketing page gets no analytics block.
         $this->actingAsPlatformOwner();
-        $this->assertNull($this->configOf('/pricing'));
+        $this->assertNull($this->configOf('/product'));
     }
 }
