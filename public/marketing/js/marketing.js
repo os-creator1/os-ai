@@ -40,6 +40,7 @@
     if (!button) { return; }
     button.addEventListener('click', function () {
       var src = box.getAttribute('data-video');
+      if (box.querySelector('iframe')) { return; }
       if (!/^https:\/\/www\.youtube-nocookie\.com\/embed\/[A-Za-z0-9_-]{11}\?autoplay=1$/.test(src)) { return; }
       var frame = doc.createElement('iframe');
       frame.src = src;
@@ -47,8 +48,13 @@
       frame.loading = 'lazy';
       frame.allow = 'autoplay; encrypted-media; picture-in-picture';
       frame.allowFullscreen = true;
-      box.textContent = '';
-      box.appendChild(frame);
+      // Replace only the thumbnail and the play button. The "Watch on YouTube" link stays in the tile, visible and in the
+      // tab order, so a visitor whose player does not start still has the way out.
+      [].slice.call(box.children).forEach(function (child) {
+        if (!child.classList.contains('vid-fallback')) { box.removeChild(child); }
+      });
+      box.classList.add('is-playing');
+      box.insertBefore(frame, box.firstChild);
       frame.focus();
     });
   });

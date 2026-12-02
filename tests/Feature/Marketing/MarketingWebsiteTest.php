@@ -370,6 +370,19 @@ class MarketingWebsiteTest extends TestCase
         $this->assertStringNotContainsString('Video placeholder', $html);
     }
 
+    public function test_playing_a_story_replaces_only_the_thumbnail_and_keeps_the_fallback_link(): void
+    {
+        // The tile markup carries the fallback link next to the play button...
+        $html = $this->html('/');
+        $this->assertStringContainsString('class="vid-fallback" href="https://www.youtube.com/watch?v=v7H4LOfOKAc"', $html);
+
+        // ...and the click handler must not empty the whole tile (that removed the link once the player was showing).
+        $js = (string) file_get_contents(public_path('marketing/js/marketing.js'));
+        $this->assertStringNotContainsString("box.textContent = ''", $js);
+        $this->assertStringContainsString("classList.contains('vid-fallback')", $js);
+        $this->assertStringContainsString("if (box.querySelector('iframe')) { return; }", $js, 'one iframe per tile');
+    }
+
     public function test_the_videos_show_without_a_customer_name_and_nothing_is_invented(): void
     {
         $html = $this->html('/');

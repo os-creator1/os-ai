@@ -45,6 +45,9 @@ body.mg{margin:0;background:#F7F5F2;color:#181413;font-family:'Figtree',system-u
 .play[disabled]{cursor:not-allowed;opacity:.55}.play[disabled]:hover{transform:none}
 .vid-fallback{position:absolute;right:10px;bottom:10px;z-index:2;font-size:11.5px;font-weight:600;color:#E9E2DC;background:rgba(0,0,0,.45);padding:3px 8px;border-radius:5px}
 .vid-fallback:hover{color:#FFFFFF;text-decoration:underline}
+.vid-fallback:focus-visible{outline:2px solid #FFFFFF;outline-offset:2px}
+/* While the player is showing, the link moves to the top corner so it never covers the player's own controls. */
+.vid.is-playing .vid-fallback{bottom:auto;top:10px}
 
 /* Header / menu */
 .mg-header{position:sticky;top:0;z-index:20;background:rgba(247,245,242,.92);border-bottom:1px solid #E7E1DB}
