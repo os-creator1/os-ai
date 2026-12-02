@@ -15,6 +15,17 @@ on:
       - 'app/Library/AgencyProspecting/AgencyProspectMessageTemplate.php'
       - 'app/Library/Website/Tracking/WebsiteTrackingSettings.php'
       - 'database/migrations/*website_analytics*'
+      - 'database/migrations/*platform_marketing_analytics*'
+      - 'app/Http/Controllers/Admin/PlatformWebsiteAnalyticsController.php'
+      - 'app/Http/Controllers/Public/MarketingController.php'
+      - 'app/Http/Controllers/Customer/DemoBookingController.php'
+      - 'app/Helpers/Helper.php'
+      - 'routes/admin.php'
+      - 'config/marketing.php'
+      - 'resources/views/admin/platform-owner/website-analytics.blade.php'
+      - 'resources/views/marketing/**'
+      - 'tests/Feature/Marketing/**'
+      - 'tests/Feature/PlatformOwner/PlatformOwnerShellNavigationTest.php'
       - 'public/js/website-analytics.js'
       - 'public/js/website-tracking.js'
       - 'resources/views/customer/website-analytics/**'
@@ -93,5 +104,5 @@ jobs:
       - name: Test the existing consumers of the shared seams (tracking, SMS rendering, booking, landing page)
         run: |
           set -o pipefail
-          php artisan test tests/Feature/Website/Tracking tests/Feature/Marketing/PhotoBoothAgencyLandingTest.php tests/Feature/AgencyOutreach/OutreachCompanyTokenTest.php tests/Feature/Calendar/PublicSchedulerAcceptanceTest.php --stop-on-failure | tee test-output-existing.txt
+          php artisan test tests/Feature/Website/Tracking tests/Feature/Marketing/PhotoBoothAgencyLandingTest.php tests/Feature/AgencyOutreach/OutreachCompanyTokenTest.php tests/Feature/Calendar/PublicSchedulerAcceptanceTest.php tests/Feature/Calendar/DemoFormTest.php tests/Feature/Marketing/MarketingWebsiteTest.php tests/Feature/PlatformOwner/PlatformOwnerShellNavigationTest.php --stop-on-failure | tee test-output-existing.txt
           grep -Eq 'Tests:[[:space:]]+.*[1-9][0-9]* passed' test-output-existing.txt

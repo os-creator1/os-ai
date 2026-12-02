@@ -829,6 +829,7 @@
             'Feature Management'      => 'Feature Management',
             'Platform Automations'    => 'Platform Automations',
             'Demo Form'               => 'Demo Form',
+            'Website Analytics'       => 'Website Analytics',
             'Governance'              => 'Governance',
             'Roles'                   => 'Roles',
             'System / Advanced'       => 'System / Advanced',

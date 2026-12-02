@@ -2,11 +2,13 @@
 
 namespace App\Library\WebsiteAnalytics;
 
+use App\Library\Marketing\MarketingSite;
 use App\Library\Website\Tracking\WebsiteTrackingSettings;
 use App\Models\AgencySite;
 use App\Models\BookingType;
 use App\Models\Website;
 use App\Models\Workspace;
+use Illuminate\Support\Facades\Auth;
 
 /**
  * What a PUBLISHED page tells MotionGrove's own analytics script (public/js/website-analytics.js), as one inert JSON block.
@@ -63,6 +65,30 @@ final class AnalyticsClientConfig
         $consent = app(WebsiteTrackingSettings::class)->requiresConsent($website, $pageScopeKey);
 
         return $this->payload($property->public_key, $consent, $consent && ! $trackingLoaderPresent, null, 'website');
+    }
+
+    /**
+     * The public MotionGrove marketing pages (never /photobooth, /dogs, customer websites or signed-in app pages).
+     * `ctas` lists the exact destinations whose click counts as a "Book a demo" or sign-up click; they come from the same
+     * MarketingSite the buttons are rendered from, so the two can never disagree.
+     *
+     * @return ?array<string, mixed>
+     */
+    public function forPlatform(MarketingSite $site): ?array
+    {
+        if (! config('marketing.enabled', true) || Auth::check()) {
+            return null;
+        }
+
+        $property = $this->properties->ensureForPlatform();
+        $signup = [$site->getStartedUrl(), $site->planUrl('core'), $site->planUrl('growth'), $site->planUrl('agency')];
+
+        return $this->payload($property->public_key, false, false, null, 'platform') + [
+            'ctas' => [
+                'demo' => array_values(array_filter([$site->bookDemoUrl()])),
+                'signup' => array_values(array_unique(array_filter($signup))),
+            ],
+        ];
     }
 
     /** The config for the booking page opened on ANOTHER route/tab from a landing page's handoff (query params), or null. */

@@ -722,6 +722,9 @@
         Route::post('platform-owner/marketing/demo-form/publish', 'DemoFormController@publish')->name('platform-owner.demo-form.publish');
         Route::post('platform-owner/marketing/demo-form/discard', 'DemoFormController@discard')->name('platform-owner.demo-form.discard');
 
+        // Marketing Website → Website Analytics: traffic and CTA clicks of the public marketing site (read-only).
+        Route::get('platform-owner/marketing/website-analytics', 'PlatformWebsiteAnalyticsController@show')->name('platform-owner.website-analytics');
+
         // Settings → Legal Company Information: the operator's registered identity shown on the public legal pages.
         Route::post('platform-owner/legal-company', 'LegalCompanyController@save')->name('platform-owner.legal-company.save');
 

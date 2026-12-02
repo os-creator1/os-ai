@@ -246,6 +246,8 @@ final class AnalyticsReport
         'form_open' => 'Opened the form',
         'booking_confirmed' => 'Booked a call',
         'form_inquiry' => 'Sent an inquiry',
+        'cta_demo' => 'Clicked “Book a demo”',
+        'cta_signup' => 'Clicked a sign-up button',
     ];
 
     /** @param array<int|string, string> $campaignNames */

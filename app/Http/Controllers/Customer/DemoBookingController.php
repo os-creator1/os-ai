@@ -63,7 +63,8 @@ class DemoBookingController extends PublicBookingController
                 'turnstileSiteKey' => $turnstile->isConfigured() ? $turnstile->siteKey() : null,
             ],
             'offerSmsConsent' => false,
-        ])->with('config', array_replace($data['config'], [
+        ])->with('analytics', $data['analytics'] ?? app(\App\Library\WebsiteAnalytics\AnalyticsClientConfig::class)->forPlatform($site))
+            ->with('config', array_replace($data['config'], [
             'datesUrl' => route('demo.booking.dates'),
             'slotsUrl' => route('demo.booking.slots'),
             'storeUrl' => route('demo.booking.store'),
@@ -205,6 +206,9 @@ class DemoBookingController extends PublicBookingController
             LeadAttributionEntrySurface::Booking,
             $request,
         );
+        // Platform Owner → Website Analytics: a confirmed demo booking, counted once per appointment, only when this very
+        // visit carried the marketing site's anonymous context. Never able to fail the booking.
+        app(\App\Library\WebsiteAnalytics\AnalyticsRecorder::class)->bookingConfirmed($request, $appointment, $type);
         try {
             $this->notifications->recordPublicBooking($appointment, $type, $identity['email'], $identity['phone'], false);
         } catch (\Throwable $exception) {

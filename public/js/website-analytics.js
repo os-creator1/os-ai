@@ -133,13 +133,27 @@
         post(kind, extra);
     }
 
+    // Landing-page campaign parameters (standard utm_*), sent with the page view only; the server normalises and caps them.
+    function utmParams() {
+        var out = {}, any = false;
+        ['source', 'medium', 'campaign'].forEach(function (n) {
+            var v = params.get('utm_' + n);
+            if (v) { out[n] = String(v).slice(0, 120); any = true; }
+        });
+        return any ? out : null;
+    }
+
     function post(kind, extra) {
         var body = {
             k: config.key, t: kind, v: visitorId(), s: sessionId(), e: randomHex(),
             p: window.location.pathname, r: document.referrer || '', c: campaign()
         };
         Object.keys(extra || {}).forEach(function (k) { body[k] = extra[k]; });
-        if (kind === 'pageview') { announced = body.s; }
+        if (kind === 'pageview') {
+            announced = body.s;
+            var utm = utmParams();
+            if (utm) { body.u = utm; }
+        }
         var json = JSON.stringify(body);
         try {
             fetch(config.endpoint, { method: 'POST', body: json, headers: { 'Content-Type': 'text/plain' }, mode: 'cors', credentials: 'omit', keepalive: true }).catch(function () {});
@@ -186,9 +200,41 @@
         });
     }
 
+    // The platform's own /book-demo form posts to /book-demo (not /book/{uuid}); the server checks the booking type itself.
+    function isDemoBookingForm(form) {
+        if (config.mode !== 'platform') { return false; }
+        try { return new URL(form.getAttribute('action') || '', window.location.href).pathname.replace(/\/+$/, '') === '/book-demo'; } catch (e) { return false; }
+    }
+
     function onSubmit(event) {
         var form = event.target;
-        if (form && form.tagName === 'FORM' && /\/book\/[0-9a-f-]{36}/i.test(form.getAttribute('action') || '')) { annotateBookingForm(form); }
+        if (form && form.tagName === 'FORM' && (/\/book\/[0-9a-f-]{36}/i.test(form.getAttribute('action') || '') || isDemoBookingForm(form))) { annotateBookingForm(form); }
+    }
+
+    // ---- platform marketing site: one "Book a demo" / sign-up click = one event (a fresh event id per click)
+    function ctaKey(href) {
+        try { var u = new URL(href, window.location.href); return u.origin + u.pathname.replace(/\/+$/, ''); } catch (e) { return null; }
+    }
+
+    function ctaKind(a) {
+        var ctas = config.ctas;
+        // Only real buttons (.btn) are calls to action: the Pricing links in the header and footer go to the same
+        // address as "Get started" but are navigation, not a conversion click.
+        if (!ctas || !a || !a.classList.contains('btn')) { return null; }
+        var key = ctaKey(a.getAttribute('href') || '');
+        if (!key) { return null; }
+        var found = null;
+        ['demo', 'signup'].forEach(function (kind) {
+            (ctas[kind] || []).forEach(function (u) { if (!found && ctaKey(u) === key) { found = kind; } });
+        });
+        return found;
+    }
+
+    function onCtaClick(event) {
+        if (config.mode !== 'platform') { return; }
+        var a = event.target && event.target.closest ? event.target.closest('a[href]') : null;
+        var kind = ctaKind(a);
+        if (kind) { send('cta', { cta: kind }); }
     }
 
     // ---- display detection
@@ -260,6 +306,7 @@
         document.addEventListener('focusin', onLinkIntent, true);
         document.addEventListener('keydown', onLinkIntent, true);
         document.addEventListener('submit', onSubmit, true);
+        document.addEventListener('click', onCtaClick, true);
         watchCalendar();
         watchForm();
     }

@@ -30,7 +30,10 @@ use Illuminate\Support\Str;
  */
 final class AnalyticsRecorder
 {
-    public const CLIENT_KINDS = ['pageview', 'calendar_open', 'form_open', 'form_inquiry'];
+    public const CLIENT_KINDS = ['pageview', 'calendar_open', 'form_open', 'form_inquiry', 'cta'];
+
+    /** A click on a "Book a demo" / sign-up button of the platform marketing site, stored as cta_demo / cta_signup. */
+    public const CTA_KINDS = ['demo' => 'cta_demo', 'signup' => 'cta_signup'];
 
     private const BOT = '~bot|crawl|spider|slurp|preview|facebookexternalhit|facebot|whatsapp|telegram|skype|discord|slack|linkedin|pinterest|embedly|quora|vkshare|bitly|twilio|telnyx|messagebird|vonage|sinch|bandwidth|headless|phantom|lighthouse|pingdom|uptime|curl/|wget|python|java/|go-http|okhttp|libwww|httpclient|scrapy|apache-httpclient|node-fetch|axios|postman|mediapartners|google-read|bingpreview|duckduck|baidu|yandex|sogou|applebot|petalbot|semrush|ahrefs|mj12|dotbot|zgrab|nmap~i';
 
@@ -81,6 +84,7 @@ final class AnalyticsRecorder
         }
 
         $subjectType = $subjectId = null;
+        $utm = [];
 
         switch ($kind) {
             case 'pageview':
@@ -88,6 +92,18 @@ final class AnalyticsRecorder
                     return 'rejected';
                 }
                 $dedupe = 'pv:' . $eventId;
+                if ($property->owner_type === WebsiteAnalyticsProperty::OWNER_PLATFORM) {
+                    $utm = $this->utm($payload['u'] ?? null);
+                }
+                break;
+            case 'cta':
+                // One stored click per interaction: the event id is minted per click in the browser, so a retry is a duplicate.
+                $cta = self::CTA_KINDS[$this->str($payload['cta'] ?? null, 12) ?? ''] ?? null;
+                if ($property->owner_type !== WebsiteAnalyticsProperty::OWNER_PLATFORM || $eventId === null || $cta === null) {
+                    return 'rejected';
+                }
+                $kind = $cta;
+                $dedupe = 'cta:' . $eventId;
                 break;
             case 'calendar_open':
                 // The calendar's own booking type must belong to this property's business; once per visit.
@@ -122,7 +138,31 @@ final class AnalyticsRecorder
             'campaign_id' => $campaign?->id,
             'subject_type' => $subjectType,
             'subject_id' => $subjectId,
-        ]);
+        ] + $utm);
+    }
+
+    /**
+     * The three standard campaign parameters of a landing page view, normalised and length-capped. Nothing else of the
+     * query string is accepted.
+     *
+     * @return array<string, string>
+     */
+    private function utm(mixed $value): array
+    {
+        if (! is_array($value)) {
+            return [];
+        }
+
+        $out = [];
+        foreach (['source' => 80, 'medium' => 80, 'campaign' => 120] as $name => $max) {
+            $v = $value[$name] ?? null;
+            $v = is_string($v) ? mb_strtolower(trim(preg_replace('/[^\p{L}\p{N} _.+:\/-]/u', '', $v) ?? '')) : '';
+            if ($v !== '') {
+                $out['utm_' . $name] = mb_substr($v, 0, $max);
+            }
+        }
+
+        return $out;
     }
 
     /**

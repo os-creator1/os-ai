@@ -339,20 +339,35 @@ class MarketingWebsiteTest extends TestCase
 
     // ------------------------------------------------- the five shipped channel videos
 
-    private const CHANNEL_VIDEOS = ['QBjC92lyUBc', 'KytVA5-R2DM', 'l7L4vXSwYMk', 'h-YIMbpoTxw', 'YrB0XJeqz1s'];
+    private const CHANNEL_VIDEOS = ['QBjC92lyUBc', 'KytVA5-R2DM', 'l7L4vXSwYMk', 'h-YIMbpoTxw', 'YrB0XJeqz1s', 'v7H4LOfOKAc'];
 
-    public function test_the_five_channel_videos_are_shipped_in_order_with_the_first_featured(): void
+    public function test_the_channel_videos_are_shipped_in_order_with_the_first_featured(): void
     {
         $stories = config('marketing.testimonials');
 
         $this->assertSame(self::CHANNEL_VIDEOS, array_column($stories, 'youtubeId'));
-        $this->assertSame([true, false, false, false, false], array_column($stories, 'featured'));
-        $this->assertSame(['standard', 'standard', 'standard', 'standard', 'short'], array_column($stories, 'format'));
+        $this->assertSame([true, false, false, false, false, false], array_column($stories, 'featured'));
+        $this->assertSame(['standard', 'standard', 'standard', 'standard', 'short', 'standard'], array_column($stories, 'format'));
 
         $site = $this->app->make(MarketingSite::class)->testimonials();
         $this->assertSame('QBjC92lyUBc', $site['featured']['youtubeId']);
-        $this->assertCount(4, $site['supporting']);
-        $this->assertCount(5, $site['all']);
+        $this->assertCount(5, $site['supporting']);
+        $this->assertCount(6, $site['all']);
+    }
+
+    public function test_the_supplied_customer_testimonial_shows_once_on_the_production_mode_homepage(): void
+    {
+        config(['marketing.show_placeholders' => false]);
+
+        $ids = array_column($this->app->make(MarketingSite::class)->testimonials()['all'], 'youtubeId');
+        $this->assertSame(1, count(array_keys($ids, 'v7H4LOfOKAc', true)), 'one slot for the supplied video');
+
+        $html = $this->html('/');
+        $this->assertStringContainsString('data-video="https://www.youtube-nocookie.com/embed/v7H4LOfOKAc?autoplay=1"', $html);
+        $this->assertStringContainsString('href="https://www.youtube.com/watch?v=v7H4LOfOKAc"', $html, 'Watch on YouTube fallback');
+        $this->assertStringContainsString('Customer testimonial', $this->text('/'));
+        $this->assertStringNotContainsString('<iframe', $html, 'the player loads only after a click');
+        $this->assertStringNotContainsString('Video placeholder', $html);
     }
 
     public function test_the_videos_show_without_a_customer_name_and_nothing_is_invented(): void
