@@ -57,7 +57,7 @@ proportions only, original kept as fallback and as the 1200px candidate); the Lu
 
 ### Largest remaining differences (measured causes)
 
-* Worst cell: Oceans Springs at 320px, 2,696,056 of 4,869,440 pixels (55.37%); page heights 15,217 (reference) vs 14,535, so the generated page is 682px shorter. Side by side: `evidence/oceansprings-320.jpg`.
+* Worst cell: Ocean Springs at 320px, 2,696,056 of 4,869,440 pixels (55.37%); page heights 15,217 (reference) vs 14,535, so the generated page is 682px shorter. Side by side: `evidence/oceansprings-320.jpg`.
 * City and event pages at 390/320px (35-55%): section heights and page-specific wording and photos differ band by band; the photos on these pages are not yet served as the reference's per-viewport renditions, so even aligned photos differ by resampling.
 * Event pages at 1440px (about 36-38%): hero and badges align after the tablet work only; the intro band is 80px short and the booths band 198px tall.
 * Backdrops at 320px (51.37%): the three-column to single-column switch is calibrated at 390px and 768px only.
