@@ -218,7 +218,9 @@
 
     function ctaKind(a) {
         var ctas = config.ctas;
-        if (!ctas || !a) { return null; }
+        // Only real buttons (.btn) are calls to action: the Pricing links in the header and footer go to the same
+        // address as "Get started" but are navigation, not a conversion click.
+        if (!ctas || !a || !a.classList.contains('btn')) { return null; }
         var key = ctaKey(a.getAttribute('href') || '');
         if (!key) { return null; }
         var found = null;
