@@ -101,4 +101,18 @@ final class PageContentTest extends TestCase
         $this->assertSame("We keep it simple.\n\nThat is all.", $legal['privacy']['body']);
         $this->assertSame('Service terms', $legal['service']['title']);
     }
+
+    public function test_each_parsed_question_and_answer_is_checked_at_submission_not_at_build(): void
+    {
+        $this->assertArrayHasKey('faqs', PageContent::normalize(['faqs' => "Q: Short?\nA: " . str_repeat('a', 1000)], []));
+
+        $this->expectException(InvalidAnswerException::class);
+        PageContent::normalize(['faqs' => "Q: Short?\nA: " . str_repeat('a', 1001)], []);
+    }
+
+    public function test_the_plain_text_of_blocks_is_stable_so_an_edited_body_can_be_told_apart(): void
+    {
+        $blocks = PageContent::blocks("Intro.\n\n- [Hall](https://example.com/h): A hall.");
+        $this->assertSame("Intro.\n\nHall: A hall.", PageContent::plain($blocks));
+    }
 }

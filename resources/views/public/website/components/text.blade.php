@@ -1,6 +1,10 @@
 {{-- Website Component Library — text (contract §7.2). Plain escaped text only; an owner-written document or content band arrives as structured blocks (heading / paragraph / list) whose links are validated by PageContent::inline(). --}}
 @php
     $blocks = (array) ($data['blocks'] ?? []);
+    // The structured blocks are shown only while they still say what the body says; once the owner edits the body in the page editor, the edited body wins.
+    if ($blocks !== [] && trim((string) ($data['body'] ?? '')) !== \App\Library\Website\Setup\PageContent::plain($blocks)) {
+        $blocks = [];
+    }
     $iconAsset = ! empty($data['icon']) ? ($assetsByUid[$data['icon']] ?? null) : null;
 @endphp
 <section class="website-section website-text @if ($blocks !== []) website-richtext @endif">

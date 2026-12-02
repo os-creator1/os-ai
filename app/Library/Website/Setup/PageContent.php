@@ -141,10 +141,62 @@ final class PageContent
                 throw new InvalidAnswerException($field['label'] . ' for ' . $label . ' can be at most ' . $field['max'] . ' characters (it has ' . mb_strlen($text) . '). Shorten it and try again; your earlier text was kept.');
             }
 
+            self::assertParsedLimits($key, $text, $label);
             $out[$key] = $text;
         }
 
         return $out;
+    }
+
+    /** The limits the page sections enforce on the parsed pieces, refused here so accepted content can never block a build. */
+    private static function assertParsedLimits(string $key, string $text, string $label): void
+    {
+        $fail = fn (string $what) => throw new InvalidAnswerException($what . ' for ' . $label . '. Shorten it and try again; your earlier text was kept.');
+
+        if ($key === 'faqs') {
+            $items = self::faqs($text);
+            if (count($items) > 20) {
+                $fail('At most 20 questions are allowed');
+            }
+            foreach ($items as $item) {
+                if (mb_strlen($item['question']) > 200) {
+                    $fail('A question is longer than 200 characters');
+                }
+                if (mb_strlen($item['answer']) > 1000) {
+                    $fail('An answer is longer than 1,000 characters');
+                }
+            }
+        }
+
+        if ($key === 'features_rows') {
+            foreach (self::rows($text) as $row) {
+                if (mb_strlen($row['heading']) > 160 || mb_strlen($row['body']) > 800) {
+                    $fail('A feature row heading (160) or text (800) is too long');
+                }
+            }
+        }
+
+        if ($key === 'content' || $key === 'closing_content') {
+            $sections = self::sections($text);
+            if (count($sections) > 8) {
+                $fail('At most 8 content sections are allowed');
+            }
+            foreach ($sections as $section) {
+                if (mb_strlen((string) $section['heading']) > 120) {
+                    $fail('A section heading is longer than 120 characters');
+                }
+                foreach ($section['blocks'] as $block) {
+                    if (mb_strlen((string) ($block['text'] ?? '')) > 6000) {
+                        $fail('A paragraph is too long');
+                    }
+                    foreach ((array) ($block['items'] ?? []) as $item) {
+                        if (mb_strlen((string) ($item['name'] ?? '')) > 200 || mb_strlen((string) ($item['description'] ?? $item['text'] ?? '')) > 1000 || count((array) $block['items']) > 80) {
+                            $fail('A list item is too long');
+                        }
+                    }
+                }
+            }
+        }
     }
 
     /**
@@ -403,6 +455,22 @@ final class PageContent
         }
 
         return ['text' => $line];
+    }
+
+    /** The plain-text equivalent of structured blocks (kept beside them as the section body, for search, fallbacks and editor sync). */
+    public static function plain(array $blocks): string
+    {
+        $parts = [];
+
+        foreach ($blocks as $block) {
+            if (($block['type'] ?? '') === 'list') {
+                $parts[] = implode("\n", array_map(fn (array $item) => trim(($item['name'] ?? $item['text'] ?? '') . (isset($item['description']) ? ': ' . $item['description'] : '')), (array) ($block['items'] ?? [])));
+            } else {
+                $parts[] = (string) ($block['text'] ?? '');
+            }
+        }
+
+        return trim(implode("\n\n", array_filter($parts, fn ($part) => $part !== '')));
     }
 
     /** Only https, http, mailto and tel addresses are ever kept (never javascript:, data: or a relative address). */

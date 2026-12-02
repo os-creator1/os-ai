@@ -200,17 +200,7 @@ final class PhotoBoothBlueprint
     /** The plain-text equivalent of structured blocks (kept beside them for search and fallbacks). */
     private function plainText(array $blocks): string
     {
-        $parts = [];
-
-        foreach ($blocks as $block) {
-            if (($block['type'] ?? '') === 'list') {
-                $parts[] = implode("\n", array_map(fn (array $item) => trim(($item['name'] ?? $item['text'] ?? '') . (isset($item['description']) ? ': ' . $item['description'] : '')), (array) $block['items']));
-            } else {
-                $parts[] = (string) ($block['text'] ?? '');
-            }
-        }
-
-        return trim(implode("\n\n", array_filter($parts, fn ($part) => $part !== '')));
+        return \App\Library\Website\Setup\PageContent::plain($blocks);
     }
 
     /**
