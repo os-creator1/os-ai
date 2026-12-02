@@ -2414,3 +2414,8 @@ figure img.wd-row-photo-phone, .wd-reference-kaleb .wd-ref-feature-rows figure i
 }
 .wd-reference-kaleb .wd-ref-legal .website-text-body { max-width: none; width: auto; margin: 0; }
 .wd-reference-kaleb .wd-ref-legal .website-text-body p:first-child, .wd-reference-kaleb .wd-ref-legal .website-text-body > :first-child { font-size: 20px; }
+
+/* Event pages on phones (measured on the reference): the award badges keep their 100px height instead of their natural size. */
+@media (max-width: 767px) {
+    .wd-reference-kaleb:has(main .wd-hero-inner-page):has(.wd-ref-dest-event) .wd-ref-badges .website-gallery-item img { height: 100px; width: auto; max-width: 100%; }
+}

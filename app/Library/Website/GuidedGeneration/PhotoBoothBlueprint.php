@@ -302,6 +302,8 @@ final class PhotoBoothBlueprint
             default => $title,
         };
         if ($hero !== null) {
+            // A hook for the design: the reference sizes some bands differently on its event, city and booth pages.
+            $hero['data']['ref'] = match ($type) { 'location' => 'dest-area', 'event_detail' => 'dest-event', default => 'dest-' . Str::slug((string) $type) };
             $hero['data']['heading'] = Str::limit($c['hero_headline'] ?? $default, 120, '');
             if (isset($c['hero_text'])) {
                 $hero['data']['subheading'] = $c['hero_text'];
