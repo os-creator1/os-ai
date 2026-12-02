@@ -57,7 +57,8 @@ class NewslettersReviewFixesTest extends TestCase
         return Newsletter::query()->create([
             'business_id' => $business->id, 'name' => 'N', 'subject' => 'S', 'mode' => 'simple', 'content' => $content, 'contact_group_id' => $groupId,
             'status' => Newsletter::STATUS_SCHEDULED, 'scheduled_at' => now()->subMinute(), 'confirmed_at' => now(), 'frozen_content' => $content,
-            'frozen_subject' => 'S', 'frozen_account_id' => \App\Models\BusinessEmailAccount::query()->where('business_id', $business->id)->value('id'),
+            'frozen_subject' => 'S', 'frozen_account_id' => ($account = \App\Models\BusinessEmailAccount::query()->where('business_id', $business->id)->firstOrFail())->id,
+            'frozen_sender_email' => strtolower((string) $account->mailbox_email), 'frozen_sender_provider' => 'google',
         ]);
     }
 
@@ -231,7 +232,6 @@ class NewslettersReviewFixesTest extends TestCase
         $this->authenticateAs($narrow, $perms);
         $this->get($base)->assertNotFound();
         $this->postJson($base, ['name' => 'Sneaky', 'mode' => 'simple'])->assertForbidden();
-        $this->postJson($base . '/render', ['content' => ['mode' => 'simple', 'body' => 'x']])->assertForbidden();
         $this->assertSame(0, Newsletter::query()->count(), 'A location-restricted member creates nothing.');
 
         $n = Newsletter::query()->create(['business_id' => $business->id, 'name' => 'Owned', 'subject' => 'S', 'mode' => 'simple', 'contact_group_id' => $groupId, 'content' => ['mode' => 'simple', 'body' => 'Hi']]);
@@ -268,5 +268,48 @@ class NewslettersReviewFixesTest extends TestCase
         $registry = app(\App\Library\Automation\Workflow\NodeTypeRegistry::class);
         $errors = $registry->validateConfig(\App\Enums\Automation\Workflow\WorkflowNodeType::SendEmail, ['subject' => 'S', 'email_json' => json_encode(['mode' => 'simple', 'body' => str_repeat('a', 20013), 'unsubscribe' => false])]);
         $this->assertStringContainsString('too long', implode(' ', $errors));
+    }
+
+    public function test_location_restricted_members_keep_the_shared_editor_helpers_used_by_automations(): void
+    {
+        [, $business, $workspace] = $this->fixture(1);
+        $locA = \App\Models\BusinessLocation::query()->where('business_id', $business->id)->firstOrFail();
+        $this->makeLocation($business, 'Location B');
+        $base = url('/workspaces/' . $workspace->uid . '/businesses/' . $business->uid . '/newsletters');
+        $narrow = $this->createCustomer();
+        $this->grantLocations($workspace, $business, $narrow, [$locA]);
+        $this->authenticateAs($narrow, array_values(array_unique(array_merge(['access_backend'], $this->allCustomerPermissions()))));
+
+        // Automations' rich Send email step: preview, mode switch, image and design pickers all keep working...
+        $this->postJson($base . '/render', ['content' => ['mode' => 'simple', 'body' => 'x']])->assertOk();
+        $this->postJson($base . '/convert', ['mode' => 'designed', 'content' => ['mode' => 'simple', 'body' => 'x']])->assertOk();
+        $this->getJson($base . '/assets')->assertOk();
+        $this->getJson($base . '/designs')->assertOk();
+
+        // ...while anything that speaks for the whole Business stays closed.
+        $this->postJson($base, ['name' => 'x'])->assertForbidden();
+        $this->postJson($base . '/designs', ['name' => 'd', 'content' => ['mode' => 'simple', 'body' => 'x']])->assertForbidden();
+    }
+
+    public function test_a_mailbox_reconnected_after_confirm_never_sends_as_the_unreviewed_address(): void
+    {
+        [, $business, , $groupId] = $this->fixture(2);
+        $n = $this->scheduled($business, $groupId);
+        $account = \App\Models\BusinessEmailAccount::query()->where('business_id', $business->id)->firstOrFail();
+        $n->forceFill(['frozen_sender_email' => strtolower((string) $account->mailbox_email), 'frozen_sender_provider' => 'google'])->save();
+
+        // Same account ROW, different mailbox (what disconnect + connect does).
+        DB::table('business_email_accounts')->where('id', $account->id)->update(['mailbox_email' => 'someone-else@elsewhere.test']);
+        app(NewsletterService::class)->dispatch($n->id);
+
+        $this->assertCount(0, $this->fakeGoogle->sent, 'Nothing is sent from an address the owner did not review.');
+        $this->assertSame(2, NewsletterRecipient::query()->where('newsletter_id', $n->id)->where('outcome_detail', 'sender_changed')->count());
+
+        // Restoring the reviewed mailbox lets the owner retry normally.
+        DB::table('business_email_accounts')->where('id', $account->id)->update(['mailbox_email' => $n->frozen_sender_email]);
+        app(NewsletterService::class)->retry($n->fresh(), $business);
+        \App\Jobs\Newsletters\ProcessNewsletter::dispatch($n->id);
+        $this->assertCount(2, $this->fakeGoogle->sent);
+        $this->assertSame('sent', $n->fresh()->status);
     }
 }

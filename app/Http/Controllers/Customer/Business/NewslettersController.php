@@ -48,7 +48,12 @@ class NewslettersController extends CustomerBaseController
     ) {
     }
 
-    private function business(string $workspaceUid, string $businessUid): Business
+    /**
+     * @param bool $wholeBusiness true for anything that speaks for the whole Business (newsletters themselves).
+     *        The SHARED editor helpers used inside Automations (preview, convert, image and design pickers) pass
+     *        false: they only need the Automations permission, and Location-scoped workflows stay usable.
+     */
+    private function business(string $workspaceUid, string $businessUid, bool $wholeBusiness = true): Business
     {
         $this->authorize(self::FEATURE);
 
@@ -57,7 +62,7 @@ class NewslettersController extends CustomerBaseController
         // A newsletter speaks for the WHOLE Business (its list spans every Location). A member whose Location
         // access is narrowed may not send business-wide — the same "full reach" rule business-wide Automations use.
         abort_unless(
-            app(WorkflowLocationAuthority::class)->hasFullReach((int) Auth::id(), $business),
+            ! $wholeBusiness || app(WorkflowLocationAuthority::class)->hasFullReach((int) Auth::id(), $business),
             403,
             'Newsletters go to your whole business, so they need access to every location. Ask the account owner to widen your location access.',
         );
@@ -313,7 +318,7 @@ class NewslettersController extends CustomerBaseController
     /** Mode switch without a saved issue (Automations steps keep their own copy). */
     public function convertContent(Request $request, string $workspaceUid, string $businessUid): JsonResponse
     {
-        $business = $this->business($workspaceUid, $businessUid);
+        $business = $this->business($workspaceUid, $businessUid, false);
         $data = $request->validate(['mode' => ['required', 'in:simple,designed'], 'content' => ['required', 'array'], 'confirm_discard' => ['sometimes', 'boolean']]);
         $current = EmailContent::normalize($data['content']);
 
@@ -332,13 +337,13 @@ class NewslettersController extends CustomerBaseController
 
     public function assetLibrary(string $workspaceUid, string $businessUid): JsonResponse
     {
-        return response()->json(['assets' => $this->assets->library($this->business($workspaceUid, $businessUid))]);
+        return response()->json(['assets' => $this->assets->library($this->business($workspaceUid, $businessUid, false))]);
     }
 
     /** The one render path, for the editor preview and for the Automations editor. */
     public function render(Request $request, string $workspaceUid, string $businessUid): JsonResponse
     {
-        $business = $this->business($workspaceUid, $businessUid);
+        $business = $this->business($workspaceUid, $businessUid, false);
         $data = $request->validate([
             'content' => ['required', 'array'],
             'subject' => ['nullable', 'string', 'max:200'],
@@ -501,7 +506,7 @@ class NewslettersController extends CustomerBaseController
     /** Saved designs, and one design's content for a COPY into an automation step. */
     public function designs(string $workspaceUid, string $businessUid, ?string $designUid = null): JsonResponse
     {
-        $business = $this->business($workspaceUid, $businessUid);
+        $business = $this->business($workspaceUid, $businessUid, false);
         $query = BusinessEmailDesign::query()->where('business_id', $business->id);
 
         if ($designUid !== null) {

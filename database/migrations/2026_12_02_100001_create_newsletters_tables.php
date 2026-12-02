@@ -70,6 +70,9 @@ return new class extends Migration {
             $table->string('frozen_subject', 200)->nullable();
             $table->string('frozen_preview_text', 200)->nullable();
             $table->unsignedBigInteger('frozen_account_id')->nullable();
+            // The mailbox the owner actually reviewed. An account row can be reconnected to a different mailbox.
+            $table->string('frozen_sender_email', 254)->nullable();
+            $table->string('frozen_sender_provider', 16)->nullable();
             $table->string('frozen_reply_to', 254)->nullable();
             $table->unsignedBigInteger('source_design_id')->nullable();
             $table->unsignedBigInteger('duplicated_from_id')->nullable();

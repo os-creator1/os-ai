@@ -188,6 +188,8 @@ final class NewsletterService
                 'frozen_subject' => (string) $locked->subject,
                 'frozen_preview_text' => $locked->preview_text,
                 'frozen_account_id' => $account?->id,
+                'frozen_sender_email' => $account === null ? null : strtolower(trim((string) $account->mailbox_email)),
+                'frozen_sender_provider' => $account === null ? null : ($account->provider instanceof \BackedEnum ? $account->provider->value : (string) $account->provider),
                 'frozen_reply_to' => $locked->reply_to,
                 'confirmed_at' => now(),
                 'scheduled_at' => $sendAt?->copy()->utc() ?? now(),
@@ -376,8 +378,18 @@ final class NewsletterService
 
         $account = $this->senders->defaultFor($business);
 
+        $providerNow = $account === null ? null : ($account->provider instanceof \BackedEnum ? $account->provider->value : (string) $account->provider);
+
         if ($account === null || (int) $account->id !== (int) $newsletter->frozen_account_id) {
             $recipient->forceFill(['status' => NewsletterRecipient::FAILED, 'outcome_detail' => 'sender_unavailable'])->save();
+
+            return;
+        }
+
+        // The account ROW can be reconnected to a different mailbox. Send only from the mailbox the owner reviewed;
+        // a changed identity fails closed (and is visible in the results) rather than sending from another address.
+        if (strtolower(trim((string) $account->mailbox_email)) !== (string) $newsletter->frozen_sender_email || $providerNow !== $newsletter->frozen_sender_provider) {
+            $recipient->forceFill(['status' => NewsletterRecipient::FAILED, 'outcome_detail' => 'sender_changed'])->save();
 
             return;
         }
