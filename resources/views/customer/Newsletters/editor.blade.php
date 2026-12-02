@@ -163,7 +163,12 @@
 
         el('nl-test').addEventListener('click', function () {
             var out = el('nl-test-result'); out.textContent = 'Sending…'; out.className = 'small';
-            save().then(function () { return api('POST', base + '/' + uid + '/test', { email: el('nl-test-email').value }); }).then(function (r) {
+            // Never test older stored content while the screen shows newer edits: a failed save stops here.
+            save().then(function (s) {
+                if (!s.ok) { out.textContent = ((s.body && s.body.message) || 'Could not save your latest changes') + ' No test was sent.'; out.className = 'small text-danger'; return null; }
+                return api('POST', base + '/' + uid + '/test', { email: el('nl-test-email').value });
+            }).then(function (r) {
+                if (!r) return;
                 out.textContent = r.ok ? (r.body.status === 'accepted' ? 'Test accepted by your email provider. Newsletter is still a draft.' : 'Test failed: ' + r.body.detail) : r.body.message;
                 out.className = 'small ' + (r.ok && r.body.status === 'accepted' ? 'text-success' : 'text-danger');
             });
@@ -175,7 +180,11 @@
         });
 
         el('nl-review').addEventListener('click', function () {
-            save().then(function () { return api('GET', base + '/' + uid + '/review'); }).then(function (r) {
+            save().then(function (sv) {
+                if (!sv.ok) { el('nl-confirm').classList.add('d-none'); saved.textContent = ((sv.body && sv.body.message) || 'Could not save your latest changes') + ' Fix this before reviewing.'; return null; }
+                return api('GET', base + '/' + uid + '/review');
+            }).then(function (r) {
+                if (!r) return;
                 var b = r.body, s = el('nl-summary'); s.innerHTML = '';
                 [['Subject', b.subject || '—'], ['Sender', b.sender || 'Not connected'], ['Reply-to', b.reply_to || '—'], ['Eligible recipients', String(b.eligible_recipients)]].forEach(function (row) {
                     var dt = document.createElement('dt'); dt.className = 'col-sm-3'; dt.textContent = row[0];
