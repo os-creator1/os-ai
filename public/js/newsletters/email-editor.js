@@ -94,7 +94,8 @@
 
         function setDevice(d) {
             device = d;
-            preview.style.width = d === 'mobile' ? '375px' : '100%';
+            // Desktop renders at a real desktop width (above the 620px stacking breakpoint) whatever the pane width.
+            preview.style.width = d === 'mobile' ? '375px' : '680px';
             preview.setAttribute('data-device', d);
             [].forEach.call(previewWrap.querySelectorAll('[data-device-btn]'), function (b) {
                 b.classList.toggle('active', b.getAttribute('data-device-btn') === d);
@@ -276,7 +277,7 @@
         '.ee-row{display:flex;flex-wrap:wrap;gap:.5rem}.ee-row .ee-field{flex:1 1 7rem}.ee-field{display:block;margin-bottom:.5rem}.ee-label{display:block;font-size:.75rem;color:var(--bs-secondary-color,#6e6b7b);margin-bottom:.125rem}' +
         '.ee-cols{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}@media(max-width:575.98px){.ee-cols{grid-template-columns:1fr}}.ee-col{border:1px dashed var(--bs-border-color,#d8d6de);border-radius:.5rem;padding:.5rem}' +
         '.ee-assets{display:flex;flex-wrap:wrap;gap:.375rem;max-height:9rem;overflow:auto}.ee-asset{width:64px;height:64px;object-fit:cover;border:2px solid transparent;border-radius:.375rem;cursor:pointer}.ee-asset.is-selected{border-color:var(--bs-primary,#2563eb)}' +
-        '.ee-frame{width:100%;height:640px;border:1px solid var(--bs-border-color,#ebe9f1);border-radius:.5rem;background:#fff}.ee-frame-wrap{display:flex;justify-content:center;background:rgba(0,0,0,.04);padding:.5rem;border-radius:.5rem;overflow:auto}.ee-theme{margin-bottom:.75rem}.ee-add{max-width:12rem}';
+        '.ee-frame{display:inline-block;max-width:none;width:680px;height:640px;border:1px solid var(--bs-border-color,#ebe9f1);border-radius:.5rem;background:#fff}.ee-frame-wrap{display:block;text-align:center;background:rgba(0,0,0,.04);padding:.5rem;border-radius:.5rem;overflow:auto}.ee-theme{margin-bottom:.75rem}.ee-add{max-width:12rem}';
     var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 
     w.MGEmailEditor = { mount: mount };

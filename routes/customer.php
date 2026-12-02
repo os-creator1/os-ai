@@ -1739,26 +1739,28 @@
 
         /*
         | Newsletters — same Workspace → Business → permission/entitlement chain as Automations.
-        | Static segments are registered before /{uid}.
+        | Static segments are registered before /{uid}. Every throttle carries its own prefix: an unprefixed
+        | `throttle:N,1` shares ONE bucket per user across all such routes, so live preview/autosave traffic
+        | would otherwise exhaust the 10/min limit of Test send and Send.
         */
         Route::prefix('{workspaceUid}/businesses/{businessUid}/newsletters')->name('businesses.newsletters.')->group(function () {
             Route::get('/', 'Business\NewslettersController@listing')->name('index');
             Route::get('/new', 'Business\NewslettersController@create')->name('create');
             Route::post('/', 'Business\NewslettersController@store')->name('store');
-            Route::post('/render', 'Business\NewslettersController@render')->middleware('throttle:120,1')->name('render');
+            Route::post('/render', 'Business\NewslettersController@render')->middleware('throttle:120,1,nl-render')->name('render');
             Route::post('/convert', 'Business\NewslettersController@convertContent')->name('convert-content');
             Route::get('/assets', 'Business\NewslettersController@assetLibrary')->name('assets');
             Route::get('/designs', 'Business\NewslettersController@designs')->name('designs');
             Route::get('/designs/{designUid}', 'Business\NewslettersController@designs')->name('designs.show');
-            Route::post('/designs', 'Business\NewslettersController@saveDesign')->middleware('throttle:30,1')->name('designs.store');
+            Route::post('/designs', 'Business\NewslettersController@saveDesign')->middleware('throttle:30,1,nl-design')->name('designs.store');
             Route::get('/{uid}', 'Business\NewslettersController@show')->name('show');
-            Route::put('/{uid}', 'Business\NewslettersController@update')->middleware('throttle:120,1')->name('update');
+            Route::put('/{uid}', 'Business\NewslettersController@update')->middleware('throttle:120,1,nl-save')->name('update');
             Route::post('/{uid}/convert', 'Business\NewslettersController@convert')->name('convert');
             Route::get('/{uid}/review', 'Business\NewslettersController@review')->name('review');
-            Route::post('/{uid}/test', 'Business\NewslettersController@test')->middleware('throttle:10,1')->name('test');
-            Route::post('/{uid}/send', 'Business\NewslettersController@send')->middleware('throttle:10,1')->name('send');
+            Route::post('/{uid}/test', 'Business\NewslettersController@test')->middleware('throttle:10,1,nl-test')->name('test');
+            Route::post('/{uid}/send', 'Business\NewslettersController@send')->middleware('throttle:10,1,nl-send')->name('send');
             Route::post('/{uid}/unschedule', 'Business\NewslettersController@unschedule')->name('unschedule');
-            Route::post('/{uid}/retry', 'Business\NewslettersController@retry')->middleware('throttle:10,1')->name('retry');
+            Route::post('/{uid}/retry', 'Business\NewslettersController@retry')->middleware('throttle:10,1,nl-retry')->name('retry');
             Route::post('/{uid}/duplicate', 'Business\NewslettersController@duplicate')->name('duplicate');
         });
 

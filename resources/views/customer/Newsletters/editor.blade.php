@@ -100,6 +100,7 @@
             <h6>Review before sending</h6>
             <dl class="row mb-2" id="nl-summary"></dl>
             <div class="text-danger small mb-2" id="nl-problems" role="alert"></div>
+            <div class="alert alert-warning small py-1 px-2 mb-2 d-none" id="nl-warnings" role="alert" data-role="nl-warnings"></div>
             <div class="d-flex flex-wrap gap-3 align-items-end">
                 <div class="form-check"><input class="form-check-input" type="radio" name="nl-when" id="nl-when-now" value="now" checked><label class="form-check-label" for="nl-when-now">Send now</label></div>
                 <div class="form-check"><input class="form-check-input" type="radio" name="nl-when" id="nl-when-later" value="schedule"><label class="form-check-label" for="nl-when-later">Schedule ({{ $timezone }})</label></div>
@@ -169,6 +170,7 @@
                     var dd = document.createElement('dd'); dd.className = 'col-sm-9'; dd.setAttribute('data-summary', row[0]); dd.textContent = row[1]; s.appendChild(dt); s.appendChild(dd);
                 });
                 el('nl-problems').textContent = (b.issues || []).join(' ');
+                var w = el('nl-warnings'); w.textContent = (b.warnings || []).join(' '); w.classList.toggle('d-none', !(b.warnings || []).length);
                 el('nl-confirm').classList.remove('d-none');
             });
         });

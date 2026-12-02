@@ -8,6 +8,7 @@ use App\Enums\BusinessEmail\BusinessEmailMessageStatus;
 use App\Enums\BusinessEmail\BusinessEmailSource;
 use App\Exceptions\BusinessEmail\BusinessEmailProviderException;
 use App\Exceptions\BusinessEmail\BusinessEmailSendRefusedException;
+use App\Enums\BusinessEmail\BusinessEmailProviderType;
 use App\Library\BusinessEmail\BusinessEmailAccountManager;
 use App\Library\BusinessEmail\BusinessEmailContactResolver;
 use App\Library\BusinessEmail\BusinessEmailProviderRegistry;
@@ -15,6 +16,7 @@ use App\Library\BusinessEmail\BusinessEmailSender;
 use App\Library\BusinessEmail\BusinessEmailSenderResolver;
 use App\Library\Merge\MergeContext;
 use App\Models\Business;
+use App\Models\BusinessEmailAccount;
 use App\Models\Contacts;
 use App\Models\Newsletter;
 use App\Models\NewsletterRecipient;
@@ -66,7 +68,35 @@ final class NewsletterService
             'eligible_recipients' => $audience['stats']['eligible'],
             'audience' => $audience['stats'],
             'issues' => $this->problems($newsletter, $business),
+            'warnings' => $this->warnings($newsletter, $account),
+            'sender_html' => $account === null ? null : $this->providers->for($account->provider)->capabilities()->htmlSend,
         ];
+    }
+
+    /**
+     * Things the owner must SEE before confirming because the chosen mailbox will not do what the
+     * editor shows. Never blocking, never silent.
+     *
+     * @return list<string>
+     */
+    public function warnings(Newsletter $newsletter, ?BusinessEmailAccount $account): array
+    {
+        if ($account === null) {
+            return [];
+        }
+
+        $warnings = [];
+        $capabilities = $this->providers->for($account->provider)->capabilities();
+
+        if (! $capabilities->htmlSend && (($newsletter->content['mode'] ?? 'simple') === EmailContent::MODE_DESIGNED)) {
+            $warnings[] = 'This mailbox sends plain text only. Your designed layout (images, columns, buttons and colours) will arrive as plain text.';
+        }
+
+        if ($account->provider === BusinessEmailProviderType::Imap && (string) config('business_email.smtp_gateway.url') !== '' && trim((string) $newsletter->reply_to) !== '') {
+            $warnings[] = 'This mailbox sends through a mail gateway that does not pass on your reply-to address, so replies will go to the sender address. The unsubscribe link in the email still works.';
+        }
+
+        return $warnings;
     }
 
     /** @return list<string> reasons this issue cannot be confirmed yet */

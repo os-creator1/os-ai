@@ -1,0 +1,93 @@
+name: Newsletters Regression
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'app/Library/Newsletters/**'
+      - 'app/Models/Newsletter*.php'
+      - 'app/Models/BusinessEmailDesign.php'
+      - 'app/Models/BusinessEmailSuppression.php'
+      - 'app/Jobs/Newsletters/**'
+      - 'app/Console/Commands/DispatchDueNewsletters.php'
+      - 'app/Http/Controllers/Customer/Business/NewslettersController.php'
+      - 'app/Http/Controllers/EmailUnsubscribeController.php'
+      - 'app/Library/BusinessEmail/**'
+      - 'app/Library/Automation/Workflow/Executors/SendEmailNodeExecutor.php'
+      - 'app/Library/Automation/Workflow/Runtime/AutomationEmailDispatcher.php'
+      - 'app/Library/Automation/Workflow/NodeTypeRegistry.php'
+      - 'resources/views/customer/Newsletters/**'
+      - 'resources/views/customer/Automations/Workflows/partials/node-form-send-email.blade.php'
+      - 'public/js/newsletters/**'
+      - 'routes/customer.php'
+      - 'routes/public.php'
+      - 'database/migrations/2026_12_02_*'
+      - 'tests/Feature/Newsletters/**'
+      - 'tests/Feature/BusinessEmail/BusinessEmailSenderTest.php'
+      - '.github/workflows/newsletters-tests.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: newsletters-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  focused:
+    name: Newsletters (PHP + MySQL)
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      APP_ENV: testing
+      APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: '3306'
+      DB_DATABASE: ultimatesms_testing
+      DB_USERNAME: ultimatesms_test
+      DB_PASSWORD: Choose-A-Local-Test-Password
+      EXPECTED_TEST_DATABASE: ultimatesms_testing
+      QUEUE_CONNECTION: sync
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_DATABASE: ultimatesms_testing
+          MYSQL_USER: ultimatesms_test
+          MYSQL_PASSWORD: Choose-A-Local-Test-Password
+          MYSQL_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    steps:
+      - name: Check out PR
+        uses: actions/checkout@v4
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: bcmath, curl, dom, exif, fileinfo, gd, intl, mbstring, pdo_mysql, zip
+          coverage: none
+          tools: composer:v2
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Compile Blade templates
+        run: php artisan view:cache
+      - name: Run Newsletters, sender and automation-email tests
+        run: |
+          set -o pipefail
+          php artisan test \
+            tests/Feature/Newsletters \
+            tests/Feature/BusinessEmail/BusinessEmailSenderTest.php \
+            tests/Feature/Automations/Workflow/Foundations/SendEmailActionTest.php \
+            --stop-on-failure 2>&1 | tee newsletters-test-output.txt
+      - name: Reject a zero-test pass
+        run: |
+          count=$(grep -Eo 'Tests: +[0-9]+' newsletters-test-output.txt | grep -Eo '[0-9]+' | tail -n 1)
+          echo "Reported test count: ${count:-none}"
+          test -n "$count" && test "$count" -gt 0
