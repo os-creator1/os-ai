@@ -107,6 +107,10 @@ final class ImageVariants
         if (! is_dir($directory) && ! mkdir($directory, 0755, true) && ! is_dir($directory)) {
             throw new \RuntimeException('The rendition directory could not be created.');
         }
+        // A rendition of a width already supplied replaces it (whatever its height), so there is one file per width and the storage accounting is exact.
+        foreach (glob($directory . DIRECTORY_SEPARATOR . pathinfo($relativePath, PATHINFO_FILENAME) . "-r{$width}x*.webp") ?: [] as $superseded) {
+            @unlink($superseded);
+        }
         $path = dirname($relativePath) . '/v/' . pathinfo($relativePath, PATHINFO_FILENAME) . "-r{$width}x{$height}.webp";
         if (file_put_contents(public_path($path), $bytes) === false) {
             throw new \RuntimeException('The rendition could not be stored.');

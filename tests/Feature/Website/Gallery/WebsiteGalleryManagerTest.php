@@ -115,8 +115,15 @@ class WebsiteGalleryManagerTest extends TestCase
             }
         }
 
+        // A second rendition of the same width (a slightly different height) replaces the first: one file per width, so the accounting is exact.
+        $manager->attachRendition($website, $asset, $image(600, 400, 'webp'));
+        $manager->attachRendition($website, $asset, $image(600, 401, 'webp'));
+        $this->assertSame([60, 600], array_column(app(\App\Library\Website\Media\ImageVariants::class)->supplied($asset->path), 'w'));
+        $this->assertCount(2, glob(public_path(dirname($asset->path) . '/v/' . pathinfo($asset->path, PATHINFO_FILENAME) . '-r*.webp')), 'no superseded same-width file is left behind');
+
         // The quota counts supplied renditions, and replacing a width adds only the difference.
-        $asset->forceFill(['size' => WebsiteGalleryManager::MAX_TOTAL_UPLOAD_BYTES - filesize(public_path($stored['path'])) - 10])->save();
+        $suppliedBytes = array_sum(array_map(fn ($r) => filesize(public_path($r['path'])), app(\App\Library\Website\Media\ImageVariants::class)->supplied($asset->path)));
+        $asset->forceFill(['size' => WebsiteGalleryManager::MAX_TOTAL_UPLOAD_BYTES - $suppliedBytes - 10])->save();
         $manager->attachRendition($website, $asset, $image(60, 40, 'webp'));          // same width: a replacement, still within the limit
         try {
             $manager->attachRendition($website, $asset, $image(90, 60, 'webp'));      // a new width pushes the total over the limit

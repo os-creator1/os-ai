@@ -94,8 +94,9 @@ final class WebsiteGalleryManager
             $dimensions = @getimagesize($file->getRealPath());
             $replaced = 0;
             if ($dimensions !== false) {
-                $existing = public_path(dirname($asset->path) . '/v/' . pathinfo($asset->path, PATHINFO_FILENAME) . "-r{$dimensions[0]}x{$dimensions[1]}.webp");
-                $replaced = is_file($existing) ? (int) filesize($existing) : 0;
+                foreach (glob(public_path(dirname($asset->path) . '/v/' . pathinfo($asset->path, PATHINFO_FILENAME) . "-r{$dimensions[0]}x*.webp")) ?: [] as $existing) {
+                    $replaced += (int) filesize($existing);
+                }
             }
 
             if ($this->uploadedBytes($locked) - $replaced + $incoming > self::MAX_TOTAL_UPLOAD_BYTES) {
