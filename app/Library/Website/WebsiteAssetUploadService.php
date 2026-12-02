@@ -50,6 +50,14 @@ final class WebsiteAssetUploadService
             throw new InvalidWebsiteAssetException('The rendition must show the same picture in the same proportions as the photo.');
         }
 
+        // One file per width: a different height at a width already supplied is refused (an earlier published revision may still reference that file,
+        // so it is never removed); the same width and height replaces the file in place with the same picture.
+        foreach (app(\App\Library\Website\Media\ImageVariants::class)->supplied($asset->path) as $existing) {
+            if ($existing['w'] === $width && $existing['h'] !== $height) {
+                throw new InvalidWebsiteAssetException("A {$width}px rendition of this photo already exists at a different height ({$existing['h']}px).");
+            }
+        }
+
         $path = app(\App\Library\Website\Media\ImageVariants::class)->storeSupplied($asset->path, $contents, $width, $height);
 
         return ['w' => $width, 'h' => $height, 'path' => $path];

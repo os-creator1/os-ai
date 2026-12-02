@@ -115,11 +115,17 @@ class WebsiteGalleryManagerTest extends TestCase
             }
         }
 
-        // A second rendition of the same width (a slightly different height) replaces the first: one file per width, so the accounting is exact.
+        // One file per width, never removed: the same size replaces in place, a different height at a supplied width is refused (a published revision may reference the file).
         $manager->attachRendition($website, $asset, $image(600, 400, 'webp'));
-        $manager->attachRendition($website, $asset, $image(600, 401, 'webp'));
+        $manager->attachRendition($website, $asset, $image(600, 400, 'webp'));
+        try {
+            $manager->attachRendition($website, $asset, $image(600, 401, 'webp'));
+            $this->fail('a different height at an existing width was accepted');
+        } catch (\App\Exceptions\Website\InvalidWebsiteAssetException $e) {
+            $this->assertStringContainsString('already exists', $e->getMessage());
+        }
         $this->assertSame([60, 600], array_column(app(\App\Library\Website\Media\ImageVariants::class)->supplied($asset->path), 'w'));
-        $this->assertCount(2, glob(public_path(dirname($asset->path) . '/v/' . pathinfo($asset->path, PATHINFO_FILENAME) . '-r*.webp')), 'no superseded same-width file is left behind');
+        $this->assertCount(2, glob(public_path(dirname($asset->path) . '/v/' . pathinfo($asset->path, PATHINFO_FILENAME) . '-r*.webp')));
 
         // The quota counts supplied renditions, and replacing a width adds only the difference.
         $suppliedBytes = array_sum(array_map(fn ($r) => filesize(public_path($r['path'])), app(\App\Library\Website\Media\ImageVariants::class)->supplied($asset->path)));
