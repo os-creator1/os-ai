@@ -350,6 +350,17 @@ class PhotoBoothFreeToolsTest extends TestCase
         return $override + ['name' => 'Sam Lee', 'email' => 'sam@example.test', 'site' => 'https://samsbooths.example', 'spend' => '$500'];
     }
 
+    public function test_using_the_booking_check_does_not_use_up_the_review_request_allowance(): void
+    {
+        Notification::fake();
+
+        for ($i = 0; $i < 12; $i++) {
+            $this->assertNotSame(429, $this->post(self::PB.'/free-tools/booking-check', [])->getStatusCode());
+        }
+
+        $this->post(self::PB.'/free-tools/local-search-review', $this->localPayload())->assertOk()->assertSee('Request received.');
+    }
+
     public function test_a_local_search_review_request_is_saved_in_the_internal_account_with_its_type_details_and_source(): void
     {
         Notification::fake();

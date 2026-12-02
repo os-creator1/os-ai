@@ -78,10 +78,10 @@ if (config('marketing.enabled', true)) {
 if (config('marketing.enabled', true)) {
     Route::get('free-tools', [FreeToolsController::class, 'hub'])->name('free-tools.hub');
     Route::get('free-tools/booking-check', [FreeToolsController::class, 'check'])->name('free-tools.check');
-    Route::post('free-tools/booking-check', [FreeToolsController::class, 'checkResult'])->middleware('throttle:60,1')->name('free-tools.check.result');
+    Route::post('free-tools/booking-check', [FreeToolsController::class, 'checkResult'])->middleware('throttle:free-tools-check')->name('free-tools.check.result');
     Route::get('free-tools/{slug}', [FreeToolsController::class, 'review'])
         ->where('slug', 'local-search-review|google-ads-review')->name('free-tools.review');
     Route::post('free-tools/{slug}', [FreeToolsController::class, 'submitReview'])
-        ->where('slug', 'local-search-review|google-ads-review')->middleware('throttle:10,1')->name('free-tools.review.submit');
+        ->where('slug', 'local-search-review|google-ads-review')->middleware('throttle:free-tools-review')->name('free-tools.review.submit');
     Route::get('photobooth/bookings', [PhotoBoothLandingController::class, 'show'])->name('photobooth.bookings');
 }
