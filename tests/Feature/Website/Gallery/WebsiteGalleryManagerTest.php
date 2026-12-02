@@ -115,6 +115,16 @@ class WebsiteGalleryManagerTest extends TestCase
             }
         }
 
+        // The quota counts supplied renditions, and replacing a width adds only the difference.
+        $asset->forceFill(['size' => WebsiteGalleryManager::MAX_TOTAL_UPLOAD_BYTES - filesize(public_path($stored['path'])) - 10])->save();
+        $manager->attachRendition($website, $asset, $image(60, 40, 'webp'));          // same width: a replacement, still within the limit
+        try {
+            $manager->attachRendition($website, $asset, $image(90, 60, 'webp'));      // a new width pushes the total over the limit
+            $this->fail('a rendition beyond the storage limit was accepted');
+        } catch (\App\Exceptions\Website\InvalidWebsiteAssetException $e) {
+            $this->assertStringContainsString('storage limit', $e->getMessage());
+        }
+
         $other = $this->createWebsite($this->entitledTenant()[1]);
         $this->expectException(\App\Exceptions\Website\InvalidWebsiteAssetException::class);
         $manager->attachRendition($other, $asset, $image(60, 40, 'webp'));

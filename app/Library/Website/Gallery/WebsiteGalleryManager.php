@@ -81,10 +81,45 @@ final class WebsiteGalleryManager
      * @throws InvalidWebsiteAssetException on the first invalid file, or when a server-enforced cap would be exceeded —
      *         nothing from this call is stored once any file in it would push the Website over a cap.
      */
-    /** Attaches an owner-supplied WebP rendition to one of the website's gallery photos (see WebsiteAssetUploadService::attachRendition). */
+    /**
+     * Attaches an owner-supplied WebP rendition to one of the website's gallery photos (see WebsiteAssetUploadService::attachRendition). Its bytes
+     * count against the same total-storage limit as every other upload, under the website lock; a rendition of a width that already exists replaces
+     * it, so only the difference is added.
+     */
     public function attachRendition(Website $website, WebsiteAsset $asset, UploadedFile $file): array
     {
-        return $this->uploads->attachRendition($website, $asset, $file);
+        return DB::transaction(function () use ($website, $asset, $file) {
+            $locked = Website::whereKey($website->id)->lockForUpdate()->firstOrFail();
+            $incoming = (int) ($file->getSize() ?: 0);
+            $dimensions = @getimagesize($file->getRealPath());
+            $replaced = 0;
+            if ($dimensions !== false) {
+                $existing = public_path(dirname($asset->path) . '/v/' . pathinfo($asset->path, PATHINFO_FILENAME) . "-r{$dimensions[0]}x{$dimensions[1]}.webp");
+                $replaced = is_file($existing) ? (int) filesize($existing) : 0;
+            }
+
+            if ($this->uploadedBytes($locked) - $replaced + $incoming > self::MAX_TOTAL_UPLOAD_BYTES) {
+                throw new InvalidWebsiteAssetException('This Website has reached its total uploaded-photo storage limit.');
+            }
+
+            return $this->uploads->attachRendition($locked, $asset, $file);
+        });
+    }
+
+    /** Everything the owner has uploaded to this website: gallery and custom-section photos plus the renditions supplied for them. */
+    private function uploadedBytes(Website $website): int
+    {
+        $assets = $website->assets()->whereIn('purpose', [WebsiteAssetPurpose::Gallery->value, WebsiteAssetPurpose::CustomSection->value])->get(['path', 'size']);
+        $bytes = (int) $assets->sum('size');
+        $variants = app(\App\Library\Website\Media\ImageVariants::class);
+        foreach ($assets as $asset) {
+            foreach ($variants->supplied((string) $asset->path) as $rendition) {
+                $file = public_path($rendition['path']);
+                $bytes += is_file($file) ? (int) filesize($file) : 0;
+            }
+        }
+
+        return $bytes;
     }
 
     public function uploadMany(Website $website, array $files, WebsiteAssetPurpose $purpose, ?string $categoryTag = null): array
@@ -103,9 +138,7 @@ final class WebsiteGalleryManager
                     throw new InvalidWebsiteAssetException("This Website can have at most {$maxCount} " . ($purpose === WebsiteAssetPurpose::CustomSection ? 'custom-section' : 'gallery') . ' photos.');
                 }
 
-                $existingUploadedBytes = (int) $lockedWebsite->assets()
-                    ->whereIn('purpose', [WebsiteAssetPurpose::Gallery->value, WebsiteAssetPurpose::CustomSection->value])
-                    ->sum('size');
+                $existingUploadedBytes = $this->uploadedBytes($lockedWebsite);
                 $incomingBytes = array_sum(array_map(fn (UploadedFile $file) => $file->getSize() ?: 0, $files));
 
                 if ($existingUploadedBytes + $incomingBytes > self::MAX_TOTAL_UPLOAD_BYTES) {
