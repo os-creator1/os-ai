@@ -250,6 +250,10 @@ final class WebsiteSnapshotBuilder
             $uids[] = $data['background_image'];
         }
 
+        if ($type === WebsiteSectionType::Hero && ! empty($data['icon']) && is_string($data['icon'])) {
+            $uids[] = $data['icon'];
+        }
+
         if ($type === WebsiteSectionType::ImageText && ! empty($data['image'])) {
             $uids[] = $data['image'];
         }

@@ -141,7 +141,7 @@ class WebsiteComponentValidationTest extends TestCase
         }
     }
 
-    public function test_gallery_items_enforces_min_1_max_64_and_requires_a_known_asset(): void
+    public function test_gallery_items_enforces_min_1_max_100_and_requires_a_known_asset(): void
     {
         $noItems = $this->section('gallery', ['items' => []]);
 
@@ -152,17 +152,17 @@ class WebsiteComponentValidationTest extends TestCase
             $this->assertArrayHasKey('sections.0.items', $e->errors());
         }
 
-        $sixtyFour = array_fill(0, 64, ['image' => 'asset-uid-1']);
-        $ok = $this->section('gallery', ['items' => $sixtyFour]);
+        $hundred = array_fill(0, 100, ['image' => 'asset-uid-1']);
+        $ok = $this->section('gallery', ['items' => $hundred]);
         $result = $this->validator()->validate([$ok], ['asset-uid-1']);
-        $this->assertCount(64, $result[0]['data']['items']);
+        $this->assertCount(100, $result[0]['data']['items']);
 
-        $sixtyFive = array_fill(0, 65, ['image' => 'asset-uid-1']);
-        $tooMany = $this->section('gallery', ['items' => $sixtyFive]);
+        $hundredOne = array_fill(0, 101, ['image' => 'asset-uid-1']);
+        $tooMany = $this->section('gallery', ['items' => $hundredOne]);
 
         try {
             $this->validator()->validate([$tooMany], ['asset-uid-1']);
-            $this->fail('Expected ValidationException for 65 gallery items.');
+            $this->fail('Expected ValidationException for 101 gallery items.');
         } catch (ValidationException $e) {
             $this->assertArrayHasKey('sections.0.items', $e->errors());
         }

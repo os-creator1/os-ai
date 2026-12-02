@@ -105,6 +105,9 @@ final class PhotoBoothBlueprint
             if ($this->isReferenceTemplate($facts) && in_array($type, ['gallery', 'backdrops', 'contact', 'faq', 'packages', 'legal'], true)
                 && ($sections[0]['type'] ?? null) === 'hero') {
                 $sections[0]['data']['compact'] = true;
+                if (($facts['template'] ?? '') === 'photo_booth_reference_kaleb') {
+                    unset($sections[0]['data']['announcement']);
+                }
             }
 
             $pages[] = [
@@ -137,17 +140,46 @@ final class PhotoBoothBlueprint
             'packages' => $this->packagesPage($facts),
             'about' => $this->about($facts),
             'faq' => $this->faqPage($facts),
-            'gallery' => [$this->hero($page['title'] ?? 'Gallery', 'A look at the booths and the events we love being part of.'), $this->closingCta($facts), $this->contactDetails($business)],
+            'gallery' => ($facts['template'] ?? '') === 'photo_booth_reference_kaleb'
+                ? [$this->plainPageHero($facts, 'gallery', (string) ($page['title'] ?? 'Gallery'), 'A look at the booths and the events we love being part of.'), $this->contactDetails($business)]
+                : [$this->hero($page['title'] ?? 'Gallery', 'A look at the booths and the events we love being part of.'), $this->closingCta($facts), $this->contactDetails($business)],
             'contact' => $this->isReferenceTemplate($facts) && $facts['lead_form_ready']
                 ? [$this->hero('Check Availability', "Tell us about your event and we'll follow up to confirm your date."), $this->contactDetails($business)]
                 : [$this->hero('Contact ' . $facts['name'], 'Tell us about your event and we will get back to you.'), $this->contactDetails($business)],
-            'backdrops' => [$this->hero('Backdrops', 'Choose the look that fits your event.'), $this->closingCta($facts), $this->contactDetails($business)],
+            'backdrops' => ($facts['template'] ?? '') === 'photo_booth_reference_kaleb'
+                ? $this->kalebBackdropsPage($business, $facts)
+                : [$this->hero('Backdrops', 'Choose the look that fits your event.'), $this->closingCta($facts), $this->contactDetails($business)],
             'custom_section' => [$this->hero((string) ($page['title'] ?? $facts['name']), null)],
             'location' => $this->location($facts, $page),
             default => [$this->hero((string) ($page['title'] ?? $facts['name']), null), $this->contactDetails($business)],
         };
 
         return $sections;
+    }
+
+    /** A plain titled page of the Luxury design (Gallery, Backdrops): the owner's own heading and text, no announcement bar. */
+    private function plainPageHero(array $f, string $key, string $defaultHeading, string $defaultText, bool $icon = false): array
+    {
+        $hero = $this->hero($this->copy($f, $key . '_page_heading', $defaultHeading, 120), $this->copy($f, $key . '_page_text', $defaultText, 300));
+        if ($icon && ($f['icons'][0] ?? null) !== null) {
+            $hero['data']['icon'] = $f['icons'][0];
+        }
+        $hero['data']['ref'] = 'page-' . $key;
+
+        return $hero;
+    }
+
+    /** The Backdrops page: the owner's backdrops (their "backdrop" entries) as a captioned grid. */
+    private function kalebBackdropsPage(Business $business, array $f): array
+    {
+        $items = array_values(array_filter($f['backdrops'], fn ($b) => ($b['category'] ?? '') === 'backdrop'));
+        $items = $items === [] ? $f['backdrops'] : $items;
+
+        return array_values(array_filter([
+            $this->plainPageHero($f, 'backdrops', 'Backdrops', 'Choose the look that fits your event.', true),
+            $items === [] ? null : ['type' => 'backdrops', 'data' => ['items' => array_slice($items, 0, 20), 'ref' => 'backdrop-grid']],
+            $this->contactDetails($business),
+        ]));
     }
 
     /**
@@ -705,9 +737,15 @@ final class PhotoBoothBlueprint
             'data' => ['heading' => $this->copy($f, 'faq_heading', $kaleb ? 'FAQs' : 'Frequently asked questions'), 'items' => array_slice($f['faq'], 0, self::HOME_FAQ), 'ref' => 'faq'],
         ];
 
-        $backdropRows = $f['backdrops'] === [] ? null : [
+        // Luxury Photo Booth: the home page's feature rows are the owner's non-"backdrop" entries (setups, extras, examples) when there are any;
+        // the Backdrops page shows the entries categorised as backdrops. Without that split every entry is both (the original behaviour).
+        $rowSource = $f['backdrops'];
+        if ($kaleb && collect($rowSource)->contains(fn ($b) => ($b['category'] ?? '') !== 'backdrop' && ($b['category'] ?? '') !== '')) {
+            $rowSource = array_values(array_filter($rowSource, fn ($b) => ($b['category'] ?? '') !== 'backdrop'));
+        }
+        $backdropRows = $rowSource === [] ? null : [
             'type' => 'backdrops',
-            'data' => ['heading' => $kaleb ? $this->copy($f, 'features_heading', 'All of our packages include') : 'Backdrops', 'items' => array_slice($f['backdrops'], 0, self::HOME_BACKDROPS), 'ref' => 'feature-rows'],
+            'data' => ['heading' => $kaleb ? $this->copy($f, 'features_heading', 'All of our packages include') : 'Backdrops', 'items' => array_slice($rowSource, 0, self::HOME_BACKDROPS), 'ref' => 'feature-rows'],
         ];
         $different = ['type' => 'services', 'data' => ['heading' => 'What makes us different', 'ref' => 'different', 'items' => array_map(
             fn (array $item) => $item,
@@ -1471,6 +1509,7 @@ final class PhotoBoothBlueprint
                 'name' => $b->name,
                 'description' => $b->description,
                 'availability' => true,
+                'category' => (string) $b->category,
                 'images' => $b->images->map(fn ($image) => ['url' => $image->url(), 'alt_text' => $image->alt_text])->all(),
             ])->filter(fn (array $item) => $item['images'] !== [])->values()->all();
 
@@ -1512,7 +1551,7 @@ final class PhotoBoothBlueprint
                 array_intersect_key($answers, array_flip([
                     'hero_headline', 'hero_subtitle', 'hero_focus', 'intro_heading', 'services_heading', 'features_heading',
                     'events_heading', 'packages_heading', 'gallery_heading', 'reviews_heading', 'areas_heading', 'faq_heading', 'closing_heading',
-                    'hero_eyebrow', 'founder_name', 'google_rating', 'google_review_count', 'services_eyebrow', 'services_intro', 'booth_label', 'availability_heading', 'availability_body', 'feature_links', 'reviews_intro', 'area_link_suffix', 'areas_button', 'closing_eyebrow', 'closing_note', 'footer_taglines', 'footer_service_line', 'footer_copyright', 'events_link_marker', 'badge_links',
+                    'hero_eyebrow', 'founder_name', 'google_rating', 'google_review_count', 'services_eyebrow', 'services_intro', 'booth_label', 'availability_heading', 'availability_body', 'feature_links', 'reviews_intro', 'area_link_suffix', 'areas_button', 'closing_eyebrow', 'closing_note', 'footer_taglines', 'footer_service_line', 'footer_copyright', 'events_link_marker', 'badge_links', 'gallery_page_heading', 'gallery_page_text', 'backdrops_page_heading', 'backdrops_page_text',
                 ])),
                 fn ($v) => is_string($v) && trim($v) !== '',
             ),

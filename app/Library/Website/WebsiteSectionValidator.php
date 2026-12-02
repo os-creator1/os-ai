@@ -203,10 +203,12 @@ final class WebsiteSectionValidator
             ],
             WebsiteSectionType::Gallery => [
                 'heading' => 'nullable|string|max:120',
-                'items' => 'required|array|min:1|max:64',
+                'items' => 'required|array|min:1|max:100',
                 'items.*.image' => 'required|string',
                 // An award or press logo may link to the owner's own https address.
                 'items.*.link_url' => 'nullable|string|max:500',
+                // A gallery tile the owner marked wide (16:9) or square: shown cropped to that shape.
+                'items.*.shape' => 'nullable|in:wide,square',
             ],
             // Customer-uploaded MP4s (WebsiteAssetUploadService::storeVideo), referenced by asset uid like images are.
             WebsiteSectionType::Video => [
@@ -270,6 +272,7 @@ final class WebsiteSectionValidator
         if ($type === WebsiteSectionType::Hero) {
             $rules['eyebrow'] = 'nullable|string|max:80';
             $rules['compact'] = 'nullable|boolean';
+            $rules['icon'] = 'nullable|string';
             $rules['announcement'] = 'nullable|string|max:160';
             $rules['review_badge'] = 'nullable|array';
             $rules['review_badge.rating'] = 'required_with:review_badge|string|regex:/^[1-5](\.\d)?$/';
@@ -370,7 +373,7 @@ final class WebsiteSectionValidator
     private function validateAssetReferences(WebsiteSectionType $type, array $data, array $validAssetUids, bool $allowAssetReferences): void
     {
         $assetFields = match ($type) {
-            WebsiteSectionType::Hero => ['background_image'],
+            WebsiteSectionType::Hero => ['background_image', 'icon'],
             WebsiteSectionType::ImageText => ['image', 'image_secondary'],
             WebsiteSectionType::Cta => ['image', 'icon'],
             WebsiteSectionType::Text => ['icon'],

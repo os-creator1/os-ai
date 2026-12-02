@@ -599,7 +599,7 @@ final class MediaBindingService
             $warnings[] = 'No uploaded photos are available yet — every page was generated without any photography.';
             $pages = $this->stripUnfillableImageTextSections($pages, $warnings);
 
-            return ['pages' => $this->fillGalleryFromAssets($pages, $assets->all(), $warnings), 'warnings' => $warnings];
+            return ['pages' => $this->fillGalleryFromAssets($website, $pages, $assets->all(), $warnings), 'warnings' => $warnings];
         }
 
         // Independent-review correction round 2 — the owner's selected
@@ -690,7 +690,7 @@ final class MediaBindingService
         // ever leaves a slot genuinely unfillable.
         $pages = $this->stripUnfillableImageTextSections($pages, $warnings);
 
-        return ['pages' => $this->fillGalleryFromAssets($pages, $assets->all(), $warnings), 'warnings' => $warnings];
+        return ['pages' => $this->fillGalleryFromAssets($website, $pages, $assets->all(), $warnings), 'warnings' => $warnings];
     }
 
     /**
@@ -1172,7 +1172,39 @@ final class MediaBindingService
      *
      * @param  array<int, \App\Models\WebsiteAsset>  $assets
      */
-    private function fillGalleryFromAssets(array $pages, array $assets, array &$warnings): array
+    private function galleryPageLimit(Website $website): int
+    {
+        return \App\Library\Website\Gallery\WebsiteGalleryManager::maxGalleryFor($website);
+    }
+
+    /** Every asset uid a page's sections already show (hero, strips, icons, cards ...), so the Gallery page can list the rest. */
+    private function usedAssetUids(array $pages): array
+    {
+        $used = [];
+        $walk = function ($node, string $key = '') use (&$walk, &$used) {
+            if (is_array($node)) {
+                foreach ($node as $k => $v) {
+                    $walk($v, is_string($k) ? $k : $key);
+                }
+
+                return;
+            }
+            if (is_string($node) && in_array($key, ['background_image', 'strip_images', 'image', 'icon', 'badge_image', 'image_secondary', 'extra_images', 'images'], true)
+                && preg_match('/^[0-9a-f-]{36}$/i', $node) === 1) {
+                $used[$node] = true;
+            }
+        };
+
+        foreach ($pages as $page) {
+            if (($page['page_type'] ?? null) !== 'gallery') {
+                $walk($page['sections'] ?? []);
+            }
+        }
+
+        return array_keys($used);
+    }
+
+    private function fillGalleryFromAssets(Website $website, array $pages, array $assets, array &$warnings): array
     {
         foreach ($pages as $index => $page) {
             if (($page['page_type'] ?? null) !== 'gallery') {
@@ -1185,7 +1217,12 @@ final class MediaBindingService
                 continue;
             }
 
-            $items = array_map(fn ($asset) => ['image' => $asset->uid], array_slice($assets, 0, 64));
+            // The Luxury Photo Booth Gallery lists the owner's event photos: the ones no other page already shows (cover, strips, page photos).
+            $pool = (string) $website->template_key === 'photo_booth_reference_kaleb'
+                ? array_values(array_filter($assets, fn ($asset) => ! in_array($asset->uid, $this->usedAssetUids($pages), true)))
+                : $assets;
+            $pool = $pool === [] ? $assets : $pool;
+            $items = array_map(fn ($asset) => array_filter(['image' => $asset->uid, 'shape' => match ((string) $asset->category_tag) { 'tile_wide' => 'wide', 'tile_square' => 'square', default => null }]), array_slice($pool, 0, max(24, $this->galleryPageLimit($website))));
             $pages[$index]['sections'] = $this->withContentSection($page['sections'] ?? [], ['type' => 'gallery', 'data' => ['heading' => 'Photos', 'items' => $items]]);
         }
 

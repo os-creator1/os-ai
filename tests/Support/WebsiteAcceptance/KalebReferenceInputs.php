@@ -40,6 +40,10 @@ final class KalebReferenceInputs
                 'area_link_suffix' => 'Photo Booth Rental',
                 'areas_button' => 'View Past Events',
                 'faq_heading' => 'FAQs',
+                'gallery_page_heading' => 'See Some Of Our Favorite Events 🤩',
+                'gallery_page_text' => 'Browse wedding, corporate, and party Photo Booth experiences throughout Mississippi.',
+                'backdrops_page_heading' => 'Premium Backdrops',
+                'backdrops_page_text' => "Included in all of our packages (Size 8x8)\nChoose from luxury wedding backdrops, corporate event backdrops, glam booth walls, hedge walls, neon signs...",
                 'closing_eyebrow' => 'Spots are filling up fast!',
                 'closing_heading' => 'Secure My Booth!',
                 'closing_note' => "Let's party!",
@@ -75,6 +79,15 @@ final class KalebReferenceInputs
             // The two small line-art marks above the dark introduction and the availability headings.
             'icons' => ['68f8f14942c58cfb3b32ca8b-r1200.png', '036534ce-4d34-41cb-b5d1-2a0c424daaff-r1200.webp', '04fc9dde-debb-4b94-9c26-1b59f0e6d140-r1200.webp'],
             // Feature rows (the owner's backdrops/setups, each with its own photo and wording).
+            // The Backdrops page's own backdrops (category "backdrop"): captioned photos, separate from the home page's feature rows.
+            'backdrop_catalog' => [
+                ['name' => 'WOOD', 'description' => '', 'photo' => '698289732dd985477fd517dc-r1200.webp', 'alt' => 'Rustic wooden plank photo booth backdrop'],
+                ['name' => 'GOLD', 'description' => '', 'photo' => '6982896d7cf44b7623c0c0b8-r1200.jpg', 'alt' => 'Gold sequin photo booth backdrop'],
+                ['name' => 'CURTAINS', 'description' => '', 'photo' => '6982896a2dd985dbe6d516f8-r1200.webp', 'alt' => 'Red velvet curtain photo booth backdrop'],
+                ['name' => 'SILVER', 'description' => '', 'photo' => '69828966c05d6504795288a1-r1200.jpg', 'alt' => 'Silver sequin photo booth backdrop'],
+                ['name' => 'FLOWERS', 'description' => '', 'photo' => '698289632dd985faa6d51648-r1200.jpg', 'alt' => 'Pink and white floral photo booth backdrop'],
+                ['name' => 'BRICK', 'description' => '', 'photo' => '698289600708e4c48075b4a4-r1200.jpg', 'alt' => 'Rustic brick wall photo booth backdrop'],
+            ],
             'features' => [
                 ['name' => 'Backdrops', 'description' => 'Chic modern backdrops included in all of our photo booth packages. Preview our collection or let us create a custom decor to impeccably match your theme.', 'photo' => '11fec8c0-3457-4f09-9f81-139d0791b222-r1200.webp'],
                 ['name' => 'Stanchions', 'description' => 'We can create the perfect entrance experience to match your vision! Choose from our selection of elegant stanchions or share your theme, and we’ll help design a red-carpet setup that complements your style beautifully. Add sophistication, and a touch of luxury to your event.', 'photo' => '77f58ba9-25fd-4507-83d9-f2ee15ac90e2-r1200.webp'],
@@ -119,6 +132,12 @@ final class KalebReferenceInputs
     public static function galleryPagePhotos(): array
     {
         return array_values((array) (self::pagesFile()['gallery_page'] ?? []));
+    }
+
+    /** @return array<string, string> the reference Gallery tiles' shapes by file (wide or square) */
+    public static function galleryPageShapes(): array
+    {
+        return (array) (self::pagesFile()['gallery_page_shapes'] ?? []);
     }
 
     /**
@@ -177,6 +196,7 @@ final class KalebReferenceInputs
         $in['gallery'] = ['other-hero.jpg', 'other-g1.jpg', 'other-g2.jpg', 'other-g3.jpg', 'other-g4.jpg'];
         $in['badges'] = ['other-badge-1.png', 'other-badge-2.png'];
         $in['icons'] = ['other-icon-1.png', 'other-icon-2.png', 'other-icon-3.png'];
+        $in['backdrop_catalog'] = [];
         $in['features'] = [['name' => 'Warm Glow Wall', 'description' => 'A soft lit wall for portraits.', 'photo' => 'other-f1.jpg'], ['name' => 'Props Box', 'description' => 'Hats, signs and more.', 'photo' => 'other-f2.jpg']];
         $in['closing_background'] = 'other-closing.jpg';
         $in['logo'] = 'other-logo.png';

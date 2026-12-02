@@ -36,6 +36,9 @@
             @if ($isEditorial && $isHomePage && trim((string) ($websiteMeta['name'] ?? '')) !== '')
                 <p class="wd-hero-eyebrow">{{ $websiteMeta['name'] }}</p>
             @endif
+            @if (! empty($data['icon']) && isset($assetsByUid[$data['icon']]))
+                <div class="wd-hero-icon">{{ \App\Library\Website\Media\ResponsiveImage::tag($assetsByUid[$data['icon']], '120px', ['alt' => '']) }}</div>
+            @endif
             @if (! empty($data['eyebrow']))
                 <p class="wd-hero-tagline">{{ $data['eyebrow'] }}</p>
             @endif

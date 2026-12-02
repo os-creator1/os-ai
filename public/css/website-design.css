@@ -2160,3 +2160,68 @@ body.wd h1, body.wd h2, body.wd h3, body.wd h4 { font-family: var(--wd-font-head
     .wd-reference-kaleb .wd-footer-luxury .wd-footer-contact li { margin: 0 0 10px; }
     .wd-reference-kaleb .wd-footer-luxury-legal { display: grid; grid-template-columns: 1fr 1fr; width: auto; margin: 54px 5px 0; padding-top: 63px; }
 }
+
+/* ==========================================================================================================================
+   Kaleb Gallery and Backdrops pages (measured at 1440px): no announcement bar, an uppercase title block, and
+   - Gallery: the owner's photos in four gap-free columns at their own proportions;
+   - Backdrops: a three-column grid of captioned photos below a small icon.
+   ========================================================================================================================== */
+.wd-reference-kaleb .wd-hero-compact .wd-hero-icon img { display: block; width: 120px; height: auto; margin: 0 auto 4px; }
+.wd-reference-kaleb .wd-hero-compact .wd-hero-title { text-transform: uppercase; }
+.wd-reference-kaleb .wd-hero-compact .wd-hero-sub { text-transform: uppercase; text-align: center; }
+.wd-reference-kaleb .wd-band-gallery:not(.wd-ref-badges) .website-gallery-grid { display: block; column-count: 4; column-gap: 0; width: min(1152px, 100%); margin: 0 auto; }
+.wd-reference-kaleb .wd-band.wd-band-gallery:not(.wd-ref-badges) { padding: 0 0 87px; }
+.wd-reference-kaleb .wd-band-gallery:not(.wd-ref-badges) .website-gallery-masonry { width: min(1150px, 100%); display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-count: auto; align-items: start; }
+.wd-reference-kaleb .website-gallery-column { min-width: 0; }
+.wd-reference-kaleb .website-gallery-masonry .website-gallery-item:not(.website-gallery-item-wide):not(.website-gallery-item-square) img { aspect-ratio: 3 / 2 !important; object-fit: cover !important; }
+.wd-reference-kaleb .wd-band-gallery:not(.wd-ref-badges) .website-gallery-item { break-inside: avoid; margin: 0; padding: 0; }
+.wd-reference-kaleb .wd-band-gallery:not(.wd-ref-badges) .website-gallery-item img { display: block; width: 100%; height: auto; aspect-ratio: auto; object-fit: initial; border-radius: 0; box-shadow: none; }
+.wd-reference-kaleb .wd-band-gallery:not(.wd-ref-badges) .wd-section-title { display: none; }
+.wd-reference-kaleb .wd-ref-backdrop-grid .website-backdrops-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 49px 101px; width: min(960px, 100%); margin: 0 auto; padding: 0; }
+.wd-reference-kaleb .wd-ref-backdrop-grid figure { display: block; margin: 0; padding: 0; text-align: center; background: transparent; border: 0; box-shadow: none; max-width: none; }
+.wd-reference-kaleb .wd-ref-backdrop-grid figure img { display: block; width: 100%; height: 280px; object-fit: cover; margin: 0 0 16px; }
+.wd-reference-kaleb .wd-ref-backdrop-grid figcaption h3 { margin: 0; font: 400 17px/20px var(--wd-font-head); text-transform: uppercase; letter-spacing: 0; color: #000; text-align: center; }
+.wd-reference-kaleb .wd-ref-backdrop-grid figcaption p { display: none; }
+
+/* Inner pages: the footer logo is shown at its natural 250px width (the Home footer keeps its own measured size). */
+.wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-footer-luxury .wd-logo-img { max-width: none; max-height: none; }
+
+@media (min-width: 1200px) {
+    .wd-reference-kaleb:has(main .wd-ref-page-gallery) .wd-footer.wd-footer-luxury, .wd-reference-kaleb:has(main .wd-ref-page-backdrops) .wd-footer.wd-footer-luxury { padding-bottom: 38.33px; }
+    .wd-reference-kaleb:has(main .wd-ref-page-gallery) .wd-footer-luxury-legal { padding-top: 67px; }
+    .wd-reference-kaleb:has(main .wd-ref-page-backdrops) .wd-footer-luxury-legal { padding-top: 49px; }
+    .wd-reference-kaleb:has(main .wd-ref-page-backdrops) .wd-footer.wd-footer-luxury { padding-bottom: 35.33px; }
+}
+
+/* Gallery / Backdrops plain pages: the title block as measured, no announcement bar, no contact band. */
+.wd-reference-kaleb:has(main .wd-ref-page-gallery) .wd-announce, .wd-reference-kaleb:has(main .wd-ref-page-backdrops) .wd-announce { display: none; }
+.wd-reference-kaleb main:has(.wd-ref-page-gallery) .wd-band-contact_details, .wd-reference-kaleb main:has(.wd-ref-page-backdrops) .wd-band-contact_details { display: none; }
+.wd-reference-kaleb .wd-ref-page-gallery .wd-hero-title { margin: 0; font: 700 32px/41.6px var(--wd-font-head); text-align: center; }
+.wd-reference-kaleb .wd-ref-page-gallery .wd-hero-sub { max-width: none; width: auto; margin: 10px 0 0; font: 400 16px/20.8px var(--wd-font-head); text-align: center; }
+.wd-reference-kaleb .wd-ref-page-backdrops .wd-hero-title { margin: 5px 0 0; font: 600 45px/45px var(--wd-font-head); text-align: center; }
+.wd-reference-kaleb .wd-ref-page-backdrops .wd-hero-sub { max-width: none; width: auto; margin: 0; font: 400 20px/22px var(--wd-font-head); text-align: center; }
+.wd-reference-kaleb .wd-ref-page-gallery .wd-hero-compact, .wd-reference-kaleb .wd-ref-page-backdrops .wd-hero-compact { padding-block: 45px 0; }
+.wd-reference-kaleb .wd-ref-page-gallery .wd-hero-compact.wd-hero-is-split .wd-hero-grid, .wd-reference-kaleb .wd-ref-page-backdrops .wd-hero-compact.wd-hero-is-split .wd-hero-grid { display: block; width: 1160px; max-width: 100%; margin: 0 auto; padding: 0 0 55px; }
+.wd-reference-kaleb .wd-ref-page-gallery .wd-hero.wd-hero-compact, .wd-reference-kaleb .wd-ref-page-backdrops .wd-hero.wd-hero-compact.wd-hero-inner-page { padding: 45px 0 0; }
+.wd-reference-kaleb .wd-ref-page-gallery .wd-hero-compact .wd-hero-copy, .wd-reference-kaleb .wd-ref-page-backdrops .wd-hero-compact .wd-hero-copy { width: auto; padding: 0; }
+.wd-reference-kaleb .wd-ref-page-gallery .wd-hero-compact .wd-hero-media, .wd-reference-kaleb .wd-ref-page-gallery .wd-hero-compact .wd-hero-ctas, .wd-reference-kaleb .wd-ref-page-backdrops .wd-hero-compact .wd-hero-media, .wd-reference-kaleb .wd-ref-page-backdrops .wd-hero-compact .wd-hero-ctas { display: none; }
+.wd-reference-kaleb .wd-ref-page-backdrops .wd-hero-grid, .wd-reference-kaleb .wd-ref-page-gallery .wd-hero-grid { max-width: none; }
+.wd-reference-kaleb .wd-band-gallery:not(.wd-ref-badges) .wd-container, .wd-reference-kaleb .wd-ref-backdrop-grid .wd-container { max-width: none; padding: 0; }
+.wd-reference-kaleb .wd-band-gallery:not(.wd-ref-badges) { padding: 29px 0 0; }
+@media (min-width: 1200px) {
+    .wd-reference-kaleb .wd-ref-backdrop-grid .website-backdrops-grid { grid-template-columns: repeat(3, 286px); gap: 65.5px 101px; width: 1060px; justify-content: center; }
+    .wd-reference-kaleb .wd-ref-backdrop-grid figure img { height: 280px; margin-bottom: 21px; }
+    .wd-reference-kaleb .wd-band.wd-ref-backdrop-grid { padding: 50px 0 106.2px; }
+    .wd-reference-kaleb .wd-ref-page-backdrops .wd-hero.wd-hero-compact.wd-hero-inner-page { padding-top: 55px; }
+    .wd-reference-kaleb .wd-band.wd-ref-page-backdrops .wd-hero-compact .wd-hero-grid.website-container { padding: 0 0 15.5px; width: 1160px; max-width: 100%; margin: 0 auto; }
+    .wd-reference-kaleb .wd-ref-page-backdrops .wd-hero-compact .wd-hero-icon img { margin: 0 auto 10px; }
+    .wd-reference-kaleb .wd-ref-page-backdrops .wd-hero-title { margin: 0 auto; max-width: 770px; }
+    .wd-reference-kaleb .wd-ref-page-backdrops .wd-hero-sub { max-width: 1010px; margin: 0 auto; font: 400 20px/20px var(--wd-font-head); }
+    .wd-reference-kaleb .wd-ref-page-backdrops .wd-hero-sub:first-of-type { margin-top: 10px; }
+    .wd-reference-kaleb .wd-ref-backdrop-grid figure img { margin-bottom: 9px; }
+    .wd-reference-kaleb .wd-ref-backdrop-grid figcaption h3 { font: 400 17px/17px var(--wd-font-head); }
+    .wd-reference-kaleb .wd-ref-backdrop-grid figcaption { padding-bottom: 0; }
+    .wd-reference-kaleb:has(main .wd-ref-page-backdrops) .wd-footer-luxury .wd-logo-img { width: 200px; }
+}
+.wd-reference-kaleb .website-gallery-item-wide img { aspect-ratio: 16 / 9 !important; object-fit: cover !important; }
+.wd-reference-kaleb .website-gallery-item-square img { aspect-ratio: 1 / 1 !important; object-fit: cover !important; }

@@ -37,7 +37,15 @@ use Illuminate\Support\Facades\DB;
  */
 final class WebsiteGalleryManager
 {
-    public const MAX_GALLERY_ASSETS = 64;
+    public const MAX_GALLERY_ASSETS = 24;
+
+    /** The Luxury Photo Booth reference design is built on a large owner gallery (the reference shows 37 event photos besides its page photos). */
+    public const MAX_GALLERY_ASSETS_LUXURY = 100;
+
+    public static function maxGalleryFor(?\App\Models\Website $website): int
+    {
+        return $website !== null && (string) $website->template_key === 'photo_booth_reference_kaleb' ? self::MAX_GALLERY_ASSETS_LUXURY : self::MAX_GALLERY_ASSETS;
+    }
 
     public const MAX_CUSTOM_SECTION_ASSETS = 6;
 
@@ -80,7 +88,7 @@ final class WebsiteGalleryManager
                 $lockedWebsite = Website::whereKey($website->id)->lockForUpdate()->firstOrFail();
 
                 $existingCount = $lockedWebsite->assets()->where('purpose', $purpose->value)->count();
-                $maxCount = $purpose === WebsiteAssetPurpose::CustomSection ? self::MAX_CUSTOM_SECTION_ASSETS : self::MAX_GALLERY_ASSETS;
+                $maxCount = $purpose === WebsiteAssetPurpose::CustomSection ? self::MAX_CUSTOM_SECTION_ASSETS : self::maxGalleryFor($lockedWebsite);
 
                 if ($existingCount + count($files) > $maxCount) {
                     throw new InvalidWebsiteAssetException("This Website can have at most {$maxCount} " . ($purpose === WebsiteAssetPurpose::CustomSection ? 'custom-section' : 'gallery') . ' photos.');

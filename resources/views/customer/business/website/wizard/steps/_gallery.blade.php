@@ -8,7 +8,7 @@
      data-update-url="{{ $galleryRoute('gallery.update', '__UID__') }}"
      data-move-url="{{ $galleryRoute('gallery.move', '__UID__') }}"
      data-remove-url="{{ $galleryRoute('gallery.remove', '__UID__') }}"
-     data-max="{{ \App\Library\Website\Gallery\WebsiteGalleryManager::MAX_GALLERY_ASSETS }}">
+     data-max="{{ \App\Library\Website\Gallery\WebsiteGalleryManager::maxGalleryFor($website) }}">
     <div class="border rounded p-3 mb-3" data-cover-note>
         <strong>Choose your homepage cover.</strong>
         <span class="text-caption d-block">The photo marked <em>Cover photo</em> is the large picture at the top of your homepage. Press <em>Make cover</em> on the one you want. Add a category or caption to any photo if you like.</span>
@@ -16,7 +16,7 @@
             <span class="d-block text-warning small mt-1" data-cover-missing>No cover chosen yet — until you choose one, your first photo is used.</span>
         @endif
     </div>
-    <p class="text-caption mb-2"><span data-gallery-count>{{ $galleryAssets->count() }}</span> of {{ \App\Library\Website\Gallery\WebsiteGalleryManager::MAX_GALLERY_ASSETS }} photos</p>
+    <p class="text-caption mb-2"><span data-gallery-count>{{ $galleryAssets->count() }}</span> of {{ \App\Library\Website\Gallery\WebsiteGalleryManager::maxGalleryFor($website) }} photos</p>
 
     <div data-gallery-list>
         @foreach ($galleryAssets as $asset)

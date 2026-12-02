@@ -146,14 +146,17 @@ final class KalebReferenceBuildTest extends TestCase
             'packages' => null,
             'addons' => null,
             'offers_backdrops' => fn () => $this->continueStep('offers_backdrops', ['value' => '1']),
-            'backdrops' => fn () => $this->continueStep('backdrops', ['items' => array_map(
-                fn ($f, $i) => ['key' => 'b' . $i, 'name' => $f['name'], 'description' => $f['description'], 'category' => 'backdrop', 'image_path' => $this->uploadPhoto($f['photo']), 'availability' => '1'],
-                $in['features'], array_keys($in['features']))]),
+            'backdrops' => fn () => $this->continueStep('backdrops', ['items' => array_merge(
+                array_map(fn ($f, $i) => ['key' => 'b' . $i, 'name' => $f['name'], 'description' => $f['description'], 'category' => empty($in['backdrop_catalog']) ? 'backdrop' : 'package_example', 'image_path' => $this->uploadPhoto($f['photo']), 'availability' => '1'], $in['features'], array_keys($in['features'])),
+                array_map(fn ($f, $i) => ['key' => 'c' . $i, 'name' => $f['name'], 'description' => $f['description'], 'category' => 'backdrop', 'alt_text' => $f['alt'], 'image_path' => $this->uploadPhoto($f['photo']), 'availability' => '1'], $in['backdrop_catalog'] ?? [], array_keys($in['backdrop_catalog'] ?? []))
+            )]),
             'about_story' => fn () => $this->continueStep('about_story', ['value' => $in['about']]),
             'advantages' => fn () => $this->continueStep('advantages', ['value' => []]),
             'testimonials' => fn () => $this->continueStep('testimonials', ['items' => $in['testimonials']]),
             'faq_items' => fn () => $this->continueStep('faq_items', ['items' => $in['faq']]),
         ]);
+        // The Luxury design is chosen before the large gallery is uploaded (its higher photo limit applies once it is the website's design).
+        Website::where('business_id', $this->business->id)->update(['template_key' => 'photo_booth_reference_kaleb']);
         $this->uploadGallery($in['gallery'], null, true);
         $this->uploadGallery($in['badges'], 'award_badge');
         $this->uploadGallery($in['icons'], 'section_icon');
@@ -182,16 +185,14 @@ final class KalebReferenceBuildTest extends TestCase
         $pages = $in['page_content'] ?? [];
 
         if ($pages !== []) {
-            // The reference's own Gallery page shows 37 event photos: the page photos above plus enough of those to reach that many.
-            $files = KalebReferenceInputs::pagePhotoFiles($pages);
-            foreach ($in['gallery_page'] ?? [] as $file) {
-                if (count($files) + count($in['gallery']) >= 37) {
-                    break;
-                }
-                $files[] = $file;
+            // The reference's own Gallery page lists 37 event photos in its own order; they are uploaded after the page photos.
+            $files = array_values(array_unique(array_merge(KalebReferenceInputs::pagePhotoFiles($pages), $in['gallery_page'] ?? [])));
+
+            $shapes = KalebReferenceInputs::galleryPageShapes();
+            $uids = [];
+            foreach ($files as $file) {
+                $uids[$file] = $this->uploadGallery([$file], isset($shapes[$file]) ? 'tile_' . $shapes[$file] : null)[0];
             }
-            $files = array_values(array_unique($files));
-            $uids = array_combine($files, $this->uploadGallery($files));
             $json = function (string $key) use ($pages, $uids): string {
                 $c = $pages[$key] ?? [];
                 foreach (['hero_photo', 'cta_photo'] as $photo) {
@@ -249,6 +250,15 @@ final class KalebReferenceBuildTest extends TestCase
         $home = $website->pages()->where('is_home', true)->firstOrFail();
         $this->assertNotEmpty($home->sections);
         $this->assertSame('hero', $home->sections[0]['type']);
+
+        // Every one of the reference Gallery's 37 photos survives upload -> save -> generation, each exactly once, with its tile shape.
+        $expected = KalebReferenceInputs::all()['gallery_page'];
+        $this->assertCount(37, $expected);
+        $galleryPage = $website->pages()->where('slug', 'gallery')->firstOrFail();
+        $grid = collect($galleryPage->sections)->first(fn ($s) => $s['type'] === 'gallery' && ! empty($s['data']['items'][0]['shape'] ?? null));
+        $this->assertNotNull($grid, 'The Gallery page carries the owner photos as shaped tiles.');
+        $this->assertCount(37, $grid['data']['items']);
+        $this->assertCount(37, array_unique(array_column($grid['data']['items'], 'image')), 'No photo is repeated or dropped.');
 
         if (($out = getenv('KALEB_DUMP')) !== false && $out !== '') {
             $this->dump($website, $out);
