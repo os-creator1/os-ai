@@ -37,6 +37,8 @@ final class KalebReferenceBuildTest extends TestCase
     private string $publicRoot = '';
 
     private string $assets = '';
+    /** @var array<string, string> Original filename to UID returned by the wizard upload. */
+    private array $pagePhotoUids = [];
 
     private function requireArchive(): void
     {
@@ -89,9 +91,6 @@ final class KalebReferenceBuildTest extends TestCase
 
         return new UploadedFile($path, $name, mime_content_type($path) ?: 'image/jpeg', null, true);
     }
-
-    /** @var array<int, string> the asset ids of the reference Gallery photos, in the owner's order */
-    private array $galleryPageUids = [];
 
     protected function uploadPhoto(string $name = 'photo', string $unique = ''): string
     {
@@ -196,7 +195,7 @@ final class KalebReferenceBuildTest extends TestCase
             foreach ($files as $file) {
                 $uids[$file] = $this->uploadGallery([$file], isset($shapes[$file]) ? 'tile_' . $shapes[$file] : null)[0];
             }
-            $this->galleryPageUids = array_map(fn (string $file) => $uids[$file], $in['gallery_page'] ?? []);
+            $this->pagePhotoUids = $uids;
             $json = function (string $key) use ($pages, $uids): string {
                 $c = $pages[$key] ?? [];
                 foreach (array_merge(['hero_photo', 'cta_photo'], array_filter(array_keys($c), fn ($k) => str_starts_with($k, 'row_photo_') || str_starts_with($k, 'row_mobile_'))) as $photo) {
@@ -278,7 +277,11 @@ final class KalebReferenceBuildTest extends TestCase
         $this->assertNotNull($grid, 'The Gallery page carries the owner photos as shaped tiles.');
         $this->assertCount(37, $grid['data']['items']);
         $this->assertCount(37, array_unique(array_column($grid['data']['items'], 'image')), 'No photo is repeated or dropped.');
-        $this->assertSame($this->galleryPageUids, array_column($grid['data']['items'], 'image'), 'The photos are in the owner\'s exact order: swapping two would fail.');
+        $this->assertSame(
+            array_map(fn (string $file): string => $this->pagePhotoUids[$file], $expected),
+            array_column($grid['data']['items'], 'image'),
+            'The generated Gallery must preserve the reference photo sequence.'
+        );
 
         if (($out = getenv('KALEB_DUMP')) !== false && $out !== '') {
             $this->dump($website, $out);
