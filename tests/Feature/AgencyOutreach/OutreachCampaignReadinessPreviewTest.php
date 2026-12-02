@@ -236,6 +236,26 @@ class OutreachCampaignReadinessPreviewTest extends TestCase
         $this->assertSame('Edited opener on purpose.', $this->messageForm($this->get($url)->getContent())['opening_message']);
     }
 
+    public function test_the_legacy_first_reply_message_is_editable_and_drives_the_preview(): void
+    {
+        // Legacy three-message flow: when the first text differs from Message 1, a prospect's first reply gets Message 1.
+        $a = $this->agencyWithCampaign(['opening_message' => 'A custom first text.', 'status' => 'draft']);
+        $url = $this->outreachRoute('campaigns.show', $a['workspace'], [$a['campaign']->uid]);
+
+        $form = $this->messageForm($this->get($url)->getContent());
+        $this->assertArrayHasKey('message_1', $form, 'Message 1 is exposed in the editor');
+        $this->assertNotSame('', trim($form['message_1']));
+
+        $form['message_1'] = 'Edited first reply.';
+        $this->post($this->outreachRoute('campaigns.messages', $a['workspace'], [$a['campaign']->uid]), $form)->assertSessionHas('flash_success');
+
+        $campaign = $a['campaign']->fresh();
+        $this->assertSame('Edited first reply.', $campaign->script_snapshot['message_1']);
+        $this->assertSame('A custom first text.', $campaign->opening_message);
+        $this->assertSame('Edited first reply.', $this->messageForm($this->get($url)->getContent())['message_1'], 'and it survives a reopen');
+        $this->assertStringContainsString('Edited first reply.', app(OutreachCampaignDiagnostics::class)->forCampaign($a['workspace'], $campaign)['first_reply']['preview']);
+    }
+
     // ------------------------------------------------------------------ helpers
 
     private function normalise(string $s): string

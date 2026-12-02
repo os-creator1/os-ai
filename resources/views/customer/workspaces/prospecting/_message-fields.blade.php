@@ -24,6 +24,10 @@
         @endforeach
     </div>
 @else
+    <div class="fl">
+        <label>Message 1 (sent when they first reply, unless it is identical to your first text)</label>
+        <textarea name="message_1" class="in" rows="2" maxlength="1600">{{ $s['message_1'] ?? '' }}</textarea>
+    </div>
     <div class="fl"><label>Message 2 (when they reply)</label><textarea name="message_2" class="in" rows="2" maxlength="1600">{{ $s['message_2'] ?? '' }}</textarea></div>
     <div class="fl"><label>Message 3 (when they reply again)</label><textarea name="message_3" class="in" rows="2" maxlength="1600">{{ $s['message_3'] ?? '' }}</textarea></div>
     <div class="fl">
