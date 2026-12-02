@@ -74,4 +74,37 @@ final class CopyLimitsAgreeTest extends TestCase
         $this->expectException(InvalidAnswerException::class);
         $validator->validate($step, str_repeat('a', $capacity + 1));
     }
+
+    /** @return array<string, array{0: string, 1: int}> every text or textarea question whose help text states a limit */
+    public static function everyAdvertisedLimit(): array
+    {
+        $cases = [];
+        foreach (PhotoboothWebsiteSetupQuestionnaireV3Seeder::steps() as $step) {
+            if (in_array($step['input_type'], ['text', 'textarea'], true) && preg_match('/Up to ([\d,]+) characters/', (string) ($step['help_text'] ?? ''), $m) === 1) {
+                $cases[$step['key']] = [$step['key'], (int) str_replace(',', '', $m[1])];
+            }
+        }
+
+        return $cases;
+    }
+
+    /**
+     * Whatever a question says about its own length is what the server enforces: no question can advertise a limit it does not apply, so accepted
+     * wording can never be cut at generation. (The rendered capacity of each is checked above and in the blueprint's own caps.)
+     *
+     * @dataProvider everyAdvertisedLimit
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('everyAdvertisedLimit')]
+    public function test_every_advertised_question_limit_is_enforced(string $key, int $advertised): void
+    {
+        $step = collect(PhotoboothWebsiteSetupQuestionnaireV3Seeder::steps())->firstWhere('key', $key);
+        $this->assertSame($advertised, $step['max_length'] ?? null, "{$key} advertises {$advertised} characters");
+
+        $validator = new QuestionnaireAnswerValidator();
+        $validator->validate($step, str_repeat('a', $advertised));
+        $this->addToAssertionCount(1);
+
+        $this->expectException(InvalidAnswerException::class);
+        $validator->validate($step, str_repeat('a', $advertised + 1));
+    }
 }
