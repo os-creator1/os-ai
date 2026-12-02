@@ -106,7 +106,7 @@ class PlatformMarketingAnalyticsTest extends TestCase
 
     public function test_the_report_and_its_data_are_for_platform_owners_only(): void
     {
-        $this->get(route('admin.platform-owner.website-analytics'))->assertRedirect();
+        $this->get(route('admin.platform-owner.website-analytics'))->assertUnauthorized();
 
         $customer = \App\Models\User::create(['first_name' => 'Cass', 'last_name' => 'Customer', 'email' => 'cass-' . uniqid() . '@example.test', 'status' => true, 'is_admin' => false, 'is_customer' => true]);
         $this->actingAs($customer);
