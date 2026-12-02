@@ -254,7 +254,7 @@ final class KalebReferenceBuildTest extends TestCase
         $this->assertNotEmpty($home->sections);
         $this->assertSame('hero', $home->sections[0]['type']);
 
-        // The animated award badge is stored and served as the very same GIF: identical bytes, the same frames and delays.
+        // The award badge GIF (the reference's own rendition, a single frame) is stored and served as the very same file: identical bytes, the same frame timing.
         $source = file_get_contents($this->assets . '/2488d1e3-0af3-44da-b68d-ee6d1c537f61.gif');
         $badge = $website->assets()->where('category_tag', 'award_badge')->where('mime_type', 'image/gif')->firstOrFail();
         $stored = file_get_contents(public_path($badge->path));
@@ -264,10 +264,9 @@ final class KalebReferenceBuildTest extends TestCase
 
             return array_map(fn (string $d) => unpack('v', $d)[1], $m[1]);
         };
-        $this->assertGreaterThan(1, count($timing($stored)), 'the badge is animated (more than one frame)');
         $this->assertSame($timing($source), $timing($stored), 'every frame keeps its delay');
         $home = $this->publicPages($website)[''];
-        $this->assertStringContainsString(basename($badge->path), $home, 'the animated badge is the file the home page serves');
+        $this->assertStringContainsString('HASH.gif', $home, 'the GIF badge is served as a GIF (the page output has its content hashes normalised)');
 
         // Every one of the reference Gallery's 37 photos survives upload -> save -> generation, each exactly once, with its tile shape.
         $expected = KalebReferenceInputs::all()['gallery_page'];

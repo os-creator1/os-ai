@@ -48,6 +48,32 @@ class WebsiteGalleryManagerTest extends TestCase
         $this->assertSame(24, WebsiteGalleryManager::MAX_GALLERY_ASSETS);
     }
 
+    public function test_an_animated_gif_is_accepted_only_as_an_award_badge_and_is_stored_byte_for_byte(): void
+    {
+        [, $business] = $this->entitledTenant();
+        $website = $this->createWebsite($business);
+        $path = __DIR__ . '/fixtures/animated-badge.gif';
+        $source = file_get_contents($path);
+        $timing = function (string $gif): array {
+            preg_match_all('/\x21\xF9\x04.(..)/s', $gif, $m);
+
+            return array_map(fn (string $d) => unpack('v', $d)[1], $m[1]);
+        };
+        $this->assertSame([10, 20, 30], $timing($source), 'fixture: three frames, 100/200/300 ms');
+
+        $manager = app(WebsiteGalleryManager::class);
+        $file = fn () => new \Illuminate\Http\UploadedFile($path, 'badge.gif', 'image/gif', null, true);
+
+        $asset = $manager->uploadMany($website, [$file()], WebsiteAssetPurpose::Gallery, 'award_badge')[0];
+        $stored = file_get_contents(public_path($asset->path));
+        $this->assertSame('image/gif', $asset->mime_type);
+        $this->assertSame(hash('sha256', $source), hash('sha256', $stored), 'delivered byte for byte');
+        $this->assertSame([10, 20, 30], $timing($stored), 'every frame keeps its delay');
+
+        $this->expectException(\App\Exceptions\Website\InvalidWebsiteAssetException::class);
+        $manager->uploadMany($website, [$file()], WebsiteAssetPurpose::Gallery, null);
+    }
+
     public function test_reorder_rewrites_every_assets_sort_order_to_the_given_position(): void
     {
         [, $business] = $this->entitledTenant();
