@@ -1,1298 +1,942 @@
 {
- "home@1440": {
-  "page": "home",
-  "width": 1440,
-  "ref_size": [
-   1440,
-   8871
-  ],
-  "gen_size": [
-   1440,
-   8871
-  ],
-  "denominator": 12774240,
-  "differing_exact": 1227580,
-  "differing_over_16": 503780,
-  "pct_exact": 9.61,
-  "pct_over_16": 3.94,
-  "evidence": "evidence/home-1440.jpg"
- },
- "home@768": {
-  "page": "home",
-  "width": 768,
-  "ref_size": [
-   818,
-   9931
-  ],
-  "gen_size": [
-   768,
-   11146
-  ],
-  "denominator": 9117428,
-  "differing_exact": 6864531,
-  "differing_over_16": 6455531,
-  "pct_exact": 75.29,
-  "pct_over_16": 70.8,
-  "evidence": "evidence/home-768.jpg"
- },
- "home@390": {
-  "page": "home",
-  "width": 390,
-  "ref_size": [
-   390,
-   10811
-  ],
-  "gen_size": [
-   390,
-   10811
-  ],
-  "denominator": 4216290,
-  "differing_exact": 835705,
-  "differing_over_16": 504190,
-  "pct_exact": 19.82,
-  "pct_over_16": 11.96,
-  "evidence": "evidence/home-390.jpg"
- },
- "home@320": {
-  "page": "home",
-  "width": 320,
-  "ref_size": [
-   320,
-   11541
-  ],
-  "gen_size": [
-   320,
-   11502
-  ],
-  "denominator": 3693120,
-  "differing_exact": 846428,
-  "differing_over_16": 581042,
-  "pct_exact": 22.92,
-  "pct_over_16": 15.73,
-  "evidence": "evidence/home-320.jpg"
- },
- "petal@1440": {
-  "page": "petal",
-  "width": 1440,
-  "ref_size": [
-   1440,
-   10459
-  ],
-  "gen_size": [
-   1440,
-   10467
-  ],
-  "denominator": 15072480,
-  "differing_exact": 2474307,
-  "differing_over_16": 1486855,
-  "pct_exact": 16.42,
-  "pct_over_16": 9.86,
-  "evidence": "evidence/petal-1440.jpg"
- },
- "petal@768": {
-  "page": "petal",
-  "width": 768,
-  "ref_size": [
-   818,
-   11908
-  ],
-  "gen_size": [
-   768,
-   12954
-  ],
-  "denominator": 10596372,
-  "differing_exact": 7721356,
-  "differing_over_16": 7256283,
-  "pct_exact": 72.87,
-  "pct_over_16": 68.48,
-  "evidence": "evidence/petal-768.jpg"
- },
- "petal@390": {
-  "page": "petal",
-  "width": 390,
-  "ref_size": [
-   390,
-   13804
-  ],
-  "gen_size": [
-   390,
-   13524
-  ],
-  "denominator": 5383560,
-  "differing_exact": 2909385,
-  "differing_over_16": 2593288,
-  "pct_exact": 54.04,
-  "pct_over_16": 48.17,
-  "evidence": "evidence/petal-390.jpg"
- },
- "petal@320": {
-  "page": "petal",
-  "width": 320,
-  "ref_size": [
-   320,
-   14916
-  ],
-  "gen_size": [
-   320,
-   14554
-  ],
-  "denominator": 4773120,
-  "differing_exact": 2573900,
-  "differing_over_16": 2306156,
-  "pct_exact": 53.92,
-  "pct_over_16": 48.32,
-  "evidence": "evidence/petal-320.jpg"
- },
- "oceansprings@1440": {
-  "page": "oceansprings",
-  "width": 1440,
-  "ref_size": [
-   1440,
-   10376
-  ],
-  "gen_size": [
-   1440,
-   10184
-  ],
-  "denominator": 14941440,
-  "differing_exact": 6121653,
-  "differing_over_16": 5346651,
-  "pct_exact": 40.97,
-  "pct_over_16": 35.78,
-  "evidence": "evidence/oceansprings-1440.jpg"
- },
- "oceansprings@768": {
-  "page": "oceansprings",
-  "width": 768,
-  "ref_size": [
-   818,
-   12063
-  ],
-  "gen_size": [
-   768,
-   12808
-  ],
-  "denominator": 10476944,
-  "differing_exact": 7012992,
-  "differing_over_16": 6550154,
-  "pct_exact": 66.94,
-  "pct_over_16": 62.52,
-  "evidence": "evidence/oceansprings-768.jpg"
- },
- "oceansprings@390": {
-  "page": "oceansprings",
-  "width": 390,
-  "ref_size": [
-   390,
-   14030
-  ],
-  "gen_size": [
-   390,
-   13276
-  ],
-  "denominator": 5471700,
-  "differing_exact": 3750691,
-  "differing_over_16": 3458994,
-  "pct_exact": 68.55,
-  "pct_over_16": 63.22,
-  "evidence": "evidence/oceansprings-390.jpg"
- },
- "oceansprings@320": {
-  "page": "oceansprings",
-  "width": 320,
-  "ref_size": [
-   320,
-   15217
-  ],
-  "gen_size": [
-   320,
-   14241
-  ],
-  "denominator": 4869440,
-  "differing_exact": 3250136,
-  "differing_over_16": 3013162,
-  "pct_exact": 66.75,
-  "pct_over_16": 61.88,
-  "evidence": "evidence/oceansprings-320.jpg"
- },
- "hattiesburg@1440": {
-  "page": "hattiesburg",
-  "width": 1440,
-  "ref_size": [
-   1440,
-   10553
-  ],
-  "gen_size": [
-   1440,
-   10353
-  ],
-  "denominator": 15196320,
-  "differing_exact": 6192943,
-  "differing_over_16": 5479656,
-  "pct_exact": 40.75,
-  "pct_over_16": 36.06,
-  "evidence": "evidence/hattiesburg-1440.jpg"
- },
- "hattiesburg@768": {
-  "page": "hattiesburg",
-  "width": 768,
-  "ref_size": [
-   818,
-   12227
-  ],
-  "gen_size": [
-   768,
-   12865
-  ],
-  "denominator": 10523570,
-  "differing_exact": 6884201,
-  "differing_over_16": 6365172,
-  "pct_exact": 65.42,
-  "pct_over_16": 60.48,
-  "evidence": "evidence/hattiesburg-768.jpg"
- },
- "hattiesburg@390": {
-  "page": "hattiesburg",
-  "width": 390,
-  "ref_size": [
-   390,
-   13921
-  ],
-  "gen_size": [
-   390,
-   13488
-  ],
-  "denominator": 5429190,
-  "differing_exact": 3285317,
-  "differing_over_16": 3013824,
-  "pct_exact": 60.51,
-  "pct_over_16": 55.51,
-  "evidence": "evidence/hattiesburg-390.jpg"
- },
- "hattiesburg@320": {
-  "page": "hattiesburg",
-  "width": 320,
-  "ref_size": [
-   320,
-   15194
-  ],
-  "gen_size": [
-   320,
-   14707
-  ],
-  "denominator": 4862080,
-  "differing_exact": 2889869,
-  "differing_over_16": 2665648,
-  "pct_exact": 59.44,
-  "pct_over_16": 54.83,
-  "evidence": "evidence/hattiesburg-320.jpg"
- },
- "laurel@1440": {
-  "page": "laurel",
-  "width": 1440,
-  "ref_size": [
-   1440,
-   10560
-  ],
-  "gen_size": [
-   1440,
-   10205
-  ],
-  "denominator": 15206400,
-  "differing_exact": 6157071,
-  "differing_over_16": 5471710,
-  "pct_exact": 40.49,
-  "pct_over_16": 35.98,
-  "evidence": "evidence/laurel-1440.jpg"
- },
- "laurel@768": {
-  "page": "laurel",
-  "width": 768,
-  "ref_size": [
-   818,
-   12146
-  ],
-  "gen_size": [
-   768,
-   12662
-  ],
-  "denominator": 10357516,
-  "differing_exact": 6721767,
-  "differing_over_16": 6213758,
-  "pct_exact": 64.9,
-  "pct_over_16": 59.99,
-  "evidence": "evidence/laurel-768.jpg"
- },
- "laurel@390": {
-  "page": "laurel",
-  "width": 390,
-  "ref_size": [
-   390,
-   13815
-  ],
-  "gen_size": [
-   390,
-   13266
-  ],
-  "denominator": 5387850,
-  "differing_exact": 3284464,
-  "differing_over_16": 3007645,
-  "pct_exact": 60.96,
-  "pct_over_16": 55.82,
-  "evidence": "evidence/laurel-390.jpg"
- },
- "laurel@320": {
-  "page": "laurel",
-  "width": 320,
-  "ref_size": [
-   320,
-   15001
-  ],
-  "gen_size": [
-   320,
-   14304
-  ],
-  "denominator": 4800320,
-  "differing_exact": 2942307,
-  "differing_over_16": 2703478,
-  "pct_exact": 61.29,
-  "pct_over_16": 56.32,
-  "evidence": "evidence/laurel-320.jpg"
- },
- "biloxi@1440": {
-  "page": "biloxi",
-  "width": 1440,
-  "ref_size": [
-   1440,
-   10667
-  ],
-  "gen_size": [
-   1440,
-   10117
-  ],
-  "denominator": 15360480,
-  "differing_exact": 8267333,
-  "differing_over_16": 7716060,
-  "pct_exact": 53.82,
-  "pct_over_16": 50.23,
-  "evidence": "evidence/biloxi-1440.jpg"
- },
- "biloxi@768": {
-  "page": "biloxi",
-  "width": 768,
-  "ref_size": [
-   818,
-   12464
-  ],
-  "gen_size": [
-   768,
-   12861
-  ],
-  "denominator": 10520298,
-  "differing_exact": 7170972,
-  "differing_over_16": 6757092,
-  "pct_exact": 68.16,
-  "pct_over_16": 64.23,
-  "evidence": "evidence/biloxi-768.jpg"
- },
- "biloxi@390": {
-  "page": "biloxi",
-  "width": 390,
-  "ref_size": [
-   390,
-   14349
-  ],
-  "gen_size": [
-   390,
-   13332
-  ],
-  "denominator": 5596110,
-  "differing_exact": 3779391,
-  "differing_over_16": 3512618,
-  "pct_exact": 67.54,
-  "pct_over_16": 62.77,
-  "evidence": "evidence/biloxi-390.jpg"
- },
- "biloxi@320": {
-  "page": "biloxi",
-  "width": 320,
-  "ref_size": [
-   320,
-   15584
-  ],
-  "gen_size": [
-   320,
-   14321
-  ],
-  "denominator": 4986880,
-  "differing_exact": 3405644,
-  "differing_over_16": 3166210,
-  "pct_exact": 68.29,
-  "pct_over_16": 63.49,
-  "evidence": "evidence/biloxi-320.jpg"
- },
- "gulfport@1440": {
-  "page": "gulfport",
-  "width": 1440,
-  "ref_size": [
-   1440,
-   10313
-  ],
-  "gen_size": [
-   1440,
-   10205
-  ],
-  "denominator": 14850720,
-  "differing_exact": 3503365,
-  "differing_over_16": 2543672,
-  "pct_exact": 23.59,
-  "pct_over_16": 17.13,
-  "evidence": "evidence/gulfport-1440.jpg"
- },
- "gulfport@768": {
-  "page": "gulfport",
-  "width": 768,
-  "ref_size": [
-   818,
-   11827
-  ],
-  "gen_size": [
-   768,
-   12719
-  ],
-  "denominator": 10404142,
-  "differing_exact": 7526208,
-  "differing_over_16": 7099090,
-  "pct_exact": 72.34,
-  "pct_over_16": 68.23,
-  "evidence": "evidence/gulfport-768.jpg"
- },
- "gulfport@390": {
-  "page": "gulfport",
-  "width": 390,
-  "ref_size": [
-   390,
-   13753
-  ],
-  "gen_size": [
-   390,
-   13317
-  ],
-  "denominator": 5363670,
-  "differing_exact": 3106138,
-  "differing_over_16": 2793006,
-  "pct_exact": 57.91,
-  "pct_over_16": 52.07,
-  "evidence": "evidence/gulfport-390.jpg"
- },
- "gulfport@320": {
-  "page": "gulfport",
-  "width": 320,
-  "ref_size": [
-   320,
-   14876
-  ],
-  "gen_size": [
-   320,
-   14308
-  ],
-  "denominator": 4760320,
-  "differing_exact": 2724117,
-  "differing_over_16": 2474616,
-  "pct_exact": 57.23,
-  "pct_over_16": 51.98,
-  "evidence": "evidence/gulfport-320.jpg"
- },
- "jackson@1440": {
-  "page": "jackson",
-  "width": 1440,
-  "ref_size": [
-   1440,
-   10466
-  ],
-  "gen_size": [
-   1440,
-   9907
-  ],
-  "denominator": 15071040,
-  "differing_exact": 4379599,
-  "differing_over_16": 3480853,
-  "pct_exact": 29.06,
-  "pct_over_16": 23.1,
-  "evidence": "evidence/jackson-1440.jpg"
- },
- "jackson@768": {
-  "page": "jackson",
-  "width": 768,
-  "ref_size": [
-   818,
-   12043
-  ],
-  "gen_size": [
-   768,
-   12388
-  ],
-  "denominator": 10133384,
-  "differing_exact": 7122650,
-  "differing_over_16": 6697049,
-  "pct_exact": 70.29,
-  "pct_over_16": 66.09,
-  "evidence": "evidence/jackson-768.jpg"
- },
- "jackson@390": {
-  "page": "jackson",
-  "width": 390,
-  "ref_size": [
-   390,
-   13925
-  ],
-  "gen_size": [
-   390,
-   12886
-  ],
-  "denominator": 5430750,
-  "differing_exact": 3270192,
-  "differing_over_16": 2974003,
-  "pct_exact": 60.22,
-  "pct_over_16": 54.76,
-  "evidence": "evidence/jackson-390.jpg"
- },
- "jackson@320": {
-  "page": "jackson",
-  "width": 320,
-  "ref_size": [
-   320,
-   15058
-  ],
-  "gen_size": [
-   320,
-   13847
-  ],
-  "denominator": 4818560,
-  "differing_exact": 2778965,
-  "differing_over_16": 2535862,
-  "pct_exact": 57.67,
-  "pct_over_16": 52.63,
-  "evidence": "evidence/jackson-320.jpg"
- },
- "wedding@1440": {
-  "page": "wedding",
-  "width": 1440,
-  "ref_size": [
-   1440,
-   10130
-  ],
-  "gen_size": [
-   1440,
-   10146
-  ],
-  "denominator": 14610240,
-  "differing_exact": 5250147,
-  "differing_over_16": 4486767,
-  "pct_exact": 35.93,
-  "pct_over_16": 30.71,
-  "evidence": "evidence/wedding-1440.jpg"
- },
- "wedding@768": {
-  "page": "wedding",
-  "width": 768,
-  "ref_size": [
-   818,
-   12267
-  ],
-  "gen_size": [
-   768,
-   12763
-  ],
-  "denominator": 10440134,
-  "differing_exact": 7102011,
-  "differing_over_16": 6614368,
-  "pct_exact": 68.03,
-  "pct_over_16": 63.36,
-  "evidence": "evidence/wedding-768.jpg"
- },
- "wedding@390": {
-  "page": "wedding",
-  "width": 390,
-  "ref_size": [
-   390,
-   12663
-  ],
-  "gen_size": [
-   390,
-   13474
-  ],
-  "denominator": 5254860,
-  "differing_exact": 3549822,
-  "differing_over_16": 3362136,
-  "pct_exact": 67.55,
-  "pct_over_16": 63.98,
-  "evidence": "evidence/wedding-390.jpg"
- },
- "wedding@320": {
-  "page": "wedding",
-  "width": 320,
-  "ref_size": [
-   320,
-   13846
-  ],
-  "gen_size": [
-   320,
-   14535
-  ],
-  "denominator": 4651200,
-  "differing_exact": 3050260,
-  "differing_over_16": 2900643,
-  "pct_exact": 65.58,
-  "pct_over_16": 62.36,
-  "evidence": "evidence/wedding-320.jpg"
- },
- "corporate@1440": {
-  "page": "corporate",
-  "width": 1440,
-  "ref_size": [
-   1440,
-   10354
-  ],
-  "gen_size": [
-   1440,
-   10261
-  ],
-  "denominator": 14909760,
-  "differing_exact": 5139302,
-  "differing_over_16": 4347004,
-  "pct_exact": 34.47,
-  "pct_over_16": 29.16,
-  "evidence": "evidence/corporate-1440.jpg"
- },
- "corporate@768": {
-  "page": "corporate",
-  "width": 768,
-  "ref_size": [
-   818,
-   12893
-  ],
-  "gen_size": [
-   768,
-   12942
-  ],
-  "denominator": 10586556,
-  "differing_exact": 7089416,
-  "differing_over_16": 6633127,
-  "pct_exact": 66.97,
-  "pct_over_16": 62.66,
-  "evidence": "evidence/corporate-768.jpg"
- },
- "corporate@390": {
-  "page": "corporate",
-  "width": 390,
-  "ref_size": [
-   390,
-   13361
-  ],
-  "gen_size": [
-   390,
-   13862
-  ],
-  "denominator": 5406180,
-  "differing_exact": 3659887,
-  "differing_over_16": 3485702,
-  "pct_exact": 67.7,
-  "pct_over_16": 64.48,
-  "evidence": "evidence/corporate-390.jpg"
- },
- "corporate@320": {
-  "page": "corporate",
-  "width": 320,
-  "ref_size": [
-   320,
-   14752
-  ],
-  "gen_size": [
-   320,
-   15119
-  ],
-  "denominator": 4838080,
-  "differing_exact": 3052199,
-  "differing_over_16": 2891151,
-  "pct_exact": 63.09,
-  "pct_over_16": 59.76,
-  "evidence": "evidence/corporate-320.jpg"
- },
- "party@1440": {
-  "page": "party",
-  "width": 1440,
-  "ref_size": [
-   1440,
-   9980
-  ],
-  "gen_size": [
-   1440,
-   10071
-  ],
-  "denominator": 14502240,
-  "differing_exact": 5350231,
-  "differing_over_16": 4725709,
-  "pct_exact": 36.89,
-  "pct_over_16": 32.59,
-  "evidence": "evidence/party-1440.jpg"
- },
- "party@768": {
-  "page": "party",
-  "width": 768,
-  "ref_size": [
-   818,
-   11605
-  ],
-  "gen_size": [
-   768,
-   12727
-  ],
-  "denominator": 10410686,
-  "differing_exact": 7451712,
-  "differing_over_16": 7029156,
-  "pct_exact": 71.58,
-  "pct_over_16": 67.52,
-  "evidence": "evidence/party-768.jpg"
- },
- "party@390": {
-  "page": "party",
-  "width": 390,
-  "ref_size": [
-   390,
-   12502
-  ],
-  "gen_size": [
-   390,
-   13346
-  ],
-  "denominator": 5204940,
-  "differing_exact": 3563526,
-  "differing_over_16": 3375513,
-  "pct_exact": 68.46,
-  "pct_over_16": 64.85,
-  "evidence": "evidence/party-390.jpg"
- },
- "party@320": {
-  "page": "party",
-  "width": 320,
-  "ref_size": [
-   320,
-   13714
-  ],
-  "gen_size": [
-   320,
-   14429
-  ],
-  "denominator": 4617280,
-  "differing_exact": 3086590,
-  "differing_over_16": 2944931,
-  "pct_exact": 66.85,
-  "pct_over_16": 63.78,
-  "evidence": "evidence/party-320.jpg"
- },
- "magicmirror@1440": {
-  "page": "magicmirror",
-  "width": 1440,
-  "ref_size": [
-   1440,
-   10329
-  ],
-  "gen_size": [
-   1440,
-   10470
-  ],
-  "denominator": 15076800,
-  "differing_exact": 5537292,
-  "differing_over_16": 4742791,
-  "pct_exact": 36.73,
-  "pct_over_16": 31.46,
-  "evidence": "evidence/magicmirror-1440.jpg"
- },
- "magicmirror@768": {
-  "page": "magicmirror",
-  "width": 768,
-  "ref_size": [
-   818,
-   12789
-  ],
-  "gen_size": [
-   768,
-   13045
-  ],
-  "denominator": 10670810,
-  "differing_exact": 7204122,
-  "differing_over_16": 6793307,
-  "pct_exact": 67.51,
-  "pct_over_16": 63.66,
-  "evidence": "evidence/magicmirror-768.jpg"
- },
- "magicmirror@390": {
-  "page": "magicmirror",
-  "width": 390,
-  "ref_size": [
-   390,
-   12652
-  ],
-  "gen_size": [
-   390,
-   13732
-  ],
-  "denominator": 5355480,
-  "differing_exact": 3558409,
-  "differing_over_16": 3363103,
-  "pct_exact": 66.44,
-  "pct_over_16": 62.8,
-  "evidence": "evidence/magicmirror-390.jpg"
- },
- "magicmirror@320": {
-  "page": "magicmirror",
-  "width": 320,
-  "ref_size": [
-   320,
-   13897
-  ],
-  "gen_size": [
-   320,
-   14979
-  ],
-  "denominator": 4793280,
-  "differing_exact": 3068412,
-  "differing_over_16": 2901398,
-  "pct_exact": 64.01,
-  "pct_over_16": 60.53,
-  "evidence": "evidence/magicmirror-320.jpg"
- },
- "availability@1440": {
-  "page": "availability",
-  "width": 1440,
-  "ref_size": [
-   1440,
-   1453
-  ],
-  "gen_size": [
-   1440,
-   2433
-  ],
-  "denominator": 3503520,
-  "differing_exact": 1651941,
-  "differing_over_16": 1627681,
-  "pct_exact": 47.15,
-  "pct_over_16": 46.46,
-  "evidence": "evidence/availability-1440.jpg"
- },
- "availability@768": {
-  "page": "availability",
-  "width": 768,
-  "ref_size": [
-   818,
-   1491
-  ],
-  "gen_size": [
-   768,
-   2166
-  ],
-  "denominator": 1771788,
-  "differing_exact": 905909,
-  "differing_over_16": 852694,
-  "pct_exact": 51.13,
-  "pct_over_16": 48.13,
-  "evidence": "evidence/availability-768.jpg"
- },
- "availability@390": {
-  "page": "availability",
-  "width": 390,
-  "ref_size": [
-   390,
-   1986
-  ],
-  "gen_size": [
-   390,
-   2347
-  ],
-  "denominator": 915330,
-  "differing_exact": 397552,
-  "differing_over_16": 379978,
-  "pct_exact": 43.43,
-  "pct_over_16": 41.51,
-  "evidence": "evidence/availability-390.jpg"
- },
- "availability@320": {
-  "page": "availability",
-  "width": 320,
-  "ref_size": [
-   320,
-   2213
-  ],
-  "gen_size": [
-   320,
-   2436
-  ],
-  "denominator": 779520,
-  "differing_exact": 300766,
-  "differing_over_16": 283491,
-  "pct_exact": 38.58,
-  "pct_over_16": 36.37,
-  "evidence": "evidence/availability-320.jpg"
- },
- "gallery@1440": {
-  "page": "gallery",
-  "width": 1440,
-  "ref_size": [
-   1440,
-   2881
-  ],
-  "gen_size": [
-   1440,
-   4364
-  ],
-  "denominator": 6284160,
-  "differing_exact": 5056487,
-  "differing_over_16": 4852732,
-  "pct_exact": 80.46,
-  "pct_over_16": 77.22,
-  "evidence": "evidence/gallery-1440.jpg"
- },
- "gallery@768": {
-  "page": "gallery",
-  "width": 768,
-  "ref_size": [
-   818,
-   2214
-  ],
-  "gen_size": [
-   768,
-   3163
-  ],
-  "denominator": 2587334,
-  "differing_exact": 2234672,
-  "differing_over_16": 2106109,
-  "pct_exact": 86.37,
-  "pct_over_16": 81.4,
-  "evidence": "evidence/gallery-768.jpg"
- },
- "gallery@390": {
-  "page": "gallery",
-  "width": 390,
-  "ref_size": [
-   390,
-   11431
-  ],
-  "gen_size": [
-   390,
-   2592
-  ],
-  "denominator": 4458090,
-  "differing_exact": 4326448,
-  "differing_over_16": 4075816,
-  "pct_exact": 97.05,
-  "pct_over_16": 91.43,
-  "evidence": "evidence/gallery-390.jpg"
- },
- "gallery@320": {
-  "page": "gallery",
-  "width": 320,
-  "ref_size": [
-   320,
-   9557
-  ],
-  "gen_size": [
-   320,
-   2466
-  ],
-  "denominator": 3058240,
-  "differing_exact": 2939026,
-  "differing_over_16": 2787029,
-  "pct_exact": 96.1,
-  "pct_over_16": 91.13,
-  "evidence": "evidence/gallery-320.jpg"
- },
- "backdrops@1440": {
-  "page": "backdrops",
-  "width": 1440,
-  "ref_size": [
-   1440,
-   1667
-  ],
-  "gen_size": [
-   1440,
-   3487
-  ],
-  "denominator": 5021280,
-  "differing_exact": 3621472,
-  "differing_over_16": 3580280,
-  "pct_exact": 72.12,
-  "pct_over_16": 71.3,
-  "evidence": "evidence/backdrops-1440.jpg"
- },
- "backdrops@768": {
-  "page": "backdrops",
-  "width": 768,
-  "ref_size": [
-   818,
-   1662
-  ],
-  "gen_size": [
-   768,
-   2938
-  ],
-  "denominator": 2403284,
-  "differing_exact": 1694852,
-  "differing_over_16": 1613449,
-  "pct_exact": 70.52,
-  "pct_over_16": 67.14,
-  "evidence": "evidence/backdrops-768.jpg"
- },
- "backdrops@390": {
-  "page": "backdrops",
-  "width": 390,
-  "ref_size": [
-   390,
-   3330
-  ],
-  "gen_size": [
-   390,
-   3997
-  ],
-  "denominator": 1558830,
-  "differing_exact": 1088928,
-  "differing_over_16": 1074381,
-  "pct_exact": 69.86,
-  "pct_over_16": 68.92,
-  "evidence": "evidence/backdrops-390.jpg"
- },
- "backdrops@320": {
-  "page": "backdrops",
-  "width": 320,
-  "ref_size": [
-   320,
-   3321
-  ],
-  "gen_size": [
-   320,
-   4898
-  ],
-  "denominator": 1567360,
-  "differing_exact": 1046818,
-  "differing_over_16": 1034223,
-  "pct_exact": 66.79,
-  "pct_over_16": 65.99,
-  "evidence": "evidence/backdrops-320.jpg"
- },
- "privacy@1440": {
-  "page": "privacy",
-  "width": 1440,
-  "ref_size": [
-   1440,
-   4560
-  ],
-  "gen_size": [
-   1440,
-   7352
-  ],
-  "denominator": 10586880,
-  "differing_exact": 4899836,
-  "differing_over_16": 4781356,
-  "pct_exact": 46.28,
-  "pct_over_16": 45.16,
-  "evidence": "evidence/privacy-1440.jpg"
- },
- "privacy@768": {
-  "page": "privacy",
-  "width": 768,
-  "ref_size": [
-   818,
-   5259
-  ],
-  "gen_size": [
-   768,
-   7824
-  ],
-  "denominator": 6400032,
-  "differing_exact": 3199373,
-  "differing_over_16": 2964159,
-  "pct_exact": 49.99,
-  "pct_over_16": 46.31,
-  "evidence": "evidence/privacy-768.jpg"
- },
- "privacy@390": {
-  "page": "privacy",
-  "width": 390,
-  "ref_size": [
-   390,
-   8640
-  ],
-  "gen_size": [
-   390,
-   10890
-  ],
-  "denominator": 4247100,
-  "differing_exact": 1725374,
-  "differing_over_16": 1632329,
-  "pct_exact": 40.62,
-  "pct_over_16": 38.43,
-  "evidence": "evidence/privacy-390.jpg"
- },
- "privacy@320": {
-  "page": "privacy",
-  "width": 320,
-  "ref_size": [
-   320,
-   10252
-  ],
-  "gen_size": [
-   320,
-   12750
-  ],
-  "denominator": 4080000,
-  "differing_exact": 1625209,
-  "differing_over_16": 1532722,
-  "pct_exact": 39.83,
-  "pct_over_16": 37.57,
-  "evidence": "evidence/privacy-320.jpg"
- },
- "terms@1440": {
-  "page": "terms",
-  "width": 1440,
-  "ref_size": [
-   1440,
-   4272
-  ],
-  "gen_size": [
-   1440,
-   7032
-  ],
-  "denominator": 10126080,
-  "differing_exact": 4875108,
-  "differing_over_16": 4757045,
-  "pct_exact": 48.14,
-  "pct_over_16": 46.98,
-  "evidence": "evidence/terms-1440.jpg"
- },
- "terms@768": {
-  "page": "terms",
-  "width": 768,
-  "ref_size": [
-   818,
-   5131
-  ],
-  "gen_size": [
-   768,
-   7444
-  ],
-  "denominator": 6089192,
-  "differing_exact": 3011006,
-  "differing_over_16": 2791247,
-  "pct_exact": 49.45,
-  "pct_over_16": 45.84,
-  "evidence": "evidence/terms-768.jpg"
- },
- "terms@390": {
-  "page": "terms",
-  "width": 390,
-  "ref_size": [
-   390,
-   8723
-  ],
-  "gen_size": [
-   390,
-   10754
-  ],
-  "denominator": 4194060,
-  "differing_exact": 1659819,
-  "differing_over_16": 1569594,
-  "pct_exact": 39.58,
-  "pct_over_16": 37.42,
-  "evidence": "evidence/terms-390.jpg"
- },
- "terms@320": {
-  "page": "terms",
-  "width": 320,
-  "ref_size": [
-   320,
-   10175
-  ],
-  "gen_size": [
-   320,
-   12493
-  ],
-  "denominator": 3997760,
-  "differing_exact": 1605775,
-  "differing_over_16": 1513657,
-  "pct_exact": 40.17,
-  "pct_over_16": 37.86,
-  "evidence": "evidence/terms-320.jpg"
- },
- "tos@1440": {
-  "page": "tos",
-  "width": 1440,
-  "ref_size": [
-   1440,
-   4654
-  ],
-  "gen_size": [
-   1440,
-   7955
-  ],
-  "denominator": 11455200,
-  "differing_exact": 5555569,
-  "differing_over_16": 5430331,
-  "pct_exact": 48.5,
-  "pct_over_16": 47.4,
-  "evidence": "evidence/tos-1440.jpg"
- },
- "tos@768": {
-  "page": "tos",
-  "width": 768,
-  "ref_size": [
-   818,
-   5481
-  ],
-  "gen_size": [
-   768,
-   8157
-  ],
-  "denominator": 6672426,
-  "differing_exact": 3252744,
-  "differing_over_16": 3010936,
-  "pct_exact": 48.75,
-  "pct_over_16": 45.13,
-  "evidence": "evidence/tos-768.jpg"
- },
- "tos@390": {
-  "page": "tos",
-  "width": 390,
-  "ref_size": [
-   390,
-   8561
-  ],
-  "gen_size": [
-   390,
-   10828
-  ],
-  "denominator": 4222920,
-  "differing_exact": 1674468,
-  "differing_over_16": 1585342,
-  "pct_exact": 39.65,
-  "pct_over_16": 37.54,
-  "evidence": "evidence/tos-390.jpg"
- },
- "tos@320": {
-  "page": "tos",
-  "width": 320,
-  "ref_size": [
-   320,
-   9949
-  ],
-  "gen_size": [
-   320,
-   12572
-  ],
-  "denominator": 4023040,
-  "differing_exact": 1617360,
-  "differing_over_16": 1526751,
-  "pct_exact": 40.2,
-  "pct_over_16": 37.95,
-  "evidence": "evidence/tos-320.jpg"
- }
+ "commit": "dbcfd8f4b1981f28a81f16dbf414709e51adbabd",
+ "note": "ref | generated | differing pixels (red); the shorter page is padded magenta; padded tail counts as differing",
+ "cells": [
+  {
+   "page": "home",
+   "reference_path": "/",
+   "width": 1440,
+   "ref_w": 1440,
+   "ref_h": 8871,
+   "gen_w": 1440,
+   "gen_h": 8871,
+   "differing": 469765,
+   "total": 12774240,
+   "percent": 3.68,
+   "evidence": "evidence/home-1440.jpg"
+  },
+  {
+   "page": "home",
+   "reference_path": "/",
+   "width": 768,
+   "ref_w": 818,
+   "ref_h": 9931,
+   "gen_w": 818,
+   "gen_h": 9925,
+   "differing": 1050871,
+   "total": 8118650,
+   "percent": 12.94,
+   "evidence": "evidence/home-768.jpg"
+  },
+  {
+   "page": "home",
+   "reference_path": "/",
+   "width": 390,
+   "ref_w": 390,
+   "ref_h": 10811,
+   "gen_w": 390,
+   "gen_h": 10811,
+   "differing": 478485,
+   "total": 4216290,
+   "percent": 11.35,
+   "evidence": "evidence/home-390.jpg"
+  },
+  {
+   "page": "home",
+   "reference_path": "/",
+   "width": 320,
+   "ref_w": 320,
+   "ref_h": 11541,
+   "gen_w": 320,
+   "gen_h": 11502,
+   "differing": 548167,
+   "total": 3680640,
+   "percent": 14.89,
+   "evidence": "evidence/home-320.jpg"
+  },
+  {
+   "page": "petal",
+   "reference_path": "/petalphotoboothrental",
+   "width": 1440,
+   "ref_w": 1440,
+   "ref_h": 10459,
+   "gen_w": 1440,
+   "gen_h": 10477,
+   "differing": 1408745,
+   "total": 15060960,
+   "percent": 9.35,
+   "evidence": "evidence/petal-1440.jpg"
+  },
+  {
+   "page": "petal",
+   "reference_path": "/petalphotoboothrental",
+   "width": 768,
+   "ref_w": 818,
+   "ref_h": 11908,
+   "gen_w": 818,
+   "gen_h": 11880,
+   "differing": 1420002,
+   "total": 9717840,
+   "percent": 14.61,
+   "evidence": "evidence/petal-768.jpg"
+  },
+  {
+   "page": "petal",
+   "reference_path": "/petalphotoboothrental",
+   "width": 390,
+   "ref_w": 390,
+   "ref_h": 13804,
+   "gen_w": 390,
+   "gen_h": 13524,
+   "differing": 2452927,
+   "total": 5274360,
+   "percent": 46.51,
+   "evidence": "evidence/petal-390.jpg"
+  },
+  {
+   "page": "petal",
+   "reference_path": "/petalphotoboothrental",
+   "width": 320,
+   "ref_w": 320,
+   "ref_h": 14916,
+   "gen_w": 320,
+   "gen_h": 14554,
+   "differing": 2165433,
+   "total": 4657280,
+   "percent": 46.5,
+   "evidence": "evidence/petal-320.jpg"
+  },
+  {
+   "page": "oceansprings",
+   "reference_path": "/oceanspringsphotoboothrental",
+   "width": 1440,
+   "ref_w": 1440,
+   "ref_h": 10376,
+   "gen_w": 1440,
+   "gen_h": 10194,
+   "differing": 4963912,
+   "total": 14679360,
+   "percent": 33.82,
+   "evidence": "evidence/oceansprings-1440.jpg"
+  },
+  {
+   "page": "oceansprings",
+   "reference_path": "/oceanspringsphotoboothrental",
+   "width": 768,
+   "ref_w": 818,
+   "ref_h": 12063,
+   "gen_w": 818,
+   "gen_h": 11791,
+   "differing": 3241743,
+   "total": 9645038,
+   "percent": 33.61,
+   "evidence": "evidence/oceansprings-768.jpg"
+  },
+  {
+   "page": "oceansprings",
+   "reference_path": "/oceanspringsphotoboothrental",
+   "width": 390,
+   "ref_w": 390,
+   "ref_h": 14030,
+   "gen_w": 390,
+   "gen_h": 13276,
+   "differing": 3134219,
+   "total": 5177640,
+   "percent": 60.53,
+   "evidence": "evidence/oceansprings-390.jpg"
+  },
+  {
+   "page": "oceansprings",
+   "reference_path": "/oceanspringsphotoboothrental",
+   "width": 320,
+   "ref_w": 320,
+   "ref_h": 15217,
+   "gen_w": 320,
+   "gen_h": 14241,
+   "differing": 2682923,
+   "total": 4557120,
+   "percent": 58.87,
+   "evidence": "evidence/oceansprings-320.jpg"
+  },
+  {
+   "page": "hattiesburg",
+   "reference_path": "/Hattiesburgphotoboothrental",
+   "width": 1440,
+   "ref_w": 1440,
+   "ref_h": 10553,
+   "gen_w": 1440,
+   "gen_h": 10362,
+   "differing": 5092928,
+   "total": 14921280,
+   "percent": 34.13,
+   "evidence": "evidence/hattiesburg-1440.jpg"
+  },
+  {
+   "page": "hattiesburg",
+   "reference_path": "/Hattiesburgphotoboothrental",
+   "width": 768,
+   "ref_w": 818,
+   "ref_h": 12227,
+   "gen_w": 818,
+   "gen_h": 11831,
+   "differing": 3936506,
+   "total": 9677758,
+   "percent": 40.68,
+   "evidence": "evidence/hattiesburg-768.jpg"
+  },
+  {
+   "page": "hattiesburg",
+   "reference_path": "/Hattiesburgphotoboothrental",
+   "width": 390,
+   "ref_w": 390,
+   "ref_h": 13921,
+   "gen_w": 390,
+   "gen_h": 13488,
+   "differing": 2813327,
+   "total": 5260320,
+   "percent": 53.48,
+   "evidence": "evidence/hattiesburg-390.jpg"
+  },
+  {
+   "page": "hattiesburg",
+   "reference_path": "/Hattiesburgphotoboothrental",
+   "width": 320,
+   "ref_w": 320,
+   "ref_h": 15194,
+   "gen_w": 320,
+   "gen_h": 14707,
+   "differing": 2484971,
+   "total": 4706240,
+   "percent": 52.8,
+   "evidence": "evidence/hattiesburg-320.jpg"
+  },
+  {
+   "page": "laurel",
+   "reference_path": "/laurelphotoboothrental",
+   "width": 1440,
+   "ref_w": 1440,
+   "ref_h": 10560,
+   "gen_w": 1440,
+   "gen_h": 10214,
+   "differing": 4875755,
+   "total": 14708160,
+   "percent": 33.15,
+   "evidence": "evidence/laurel-1440.jpg"
+  },
+  {
+   "page": "laurel",
+   "reference_path": "/laurelphotoboothrental",
+   "width": 768,
+   "ref_w": 818,
+   "ref_h": 12146,
+   "gen_w": 818,
+   "gen_h": 11623,
+   "differing": 3636506,
+   "total": 9507614,
+   "percent": 38.25,
+   "evidence": "evidence/laurel-768.jpg"
+  },
+  {
+   "page": "laurel",
+   "reference_path": "/laurelphotoboothrental",
+   "width": 390,
+   "ref_w": 390,
+   "ref_h": 13815,
+   "gen_w": 390,
+   "gen_h": 13266,
+   "differing": 2763711,
+   "total": 5173740,
+   "percent": 53.42,
+   "evidence": "evidence/laurel-390.jpg"
+  },
+  {
+   "page": "laurel",
+   "reference_path": "/laurelphotoboothrental",
+   "width": 320,
+   "ref_w": 320,
+   "ref_h": 15001,
+   "gen_w": 320,
+   "gen_h": 14304,
+   "differing": 2460930,
+   "total": 4577280,
+   "percent": 53.76,
+   "evidence": "evidence/laurel-320.jpg"
+  },
+  {
+   "page": "biloxi",
+   "reference_path": "/biloxiphotoboothrental",
+   "width": 1440,
+   "ref_w": 1440,
+   "ref_h": 10667,
+   "gen_w": 1440,
+   "gen_h": 10126,
+   "differing": 6851737,
+   "total": 14581440,
+   "percent": 46.99,
+   "evidence": "evidence/biloxi-1440.jpg"
+  },
+  {
+   "page": "biloxi",
+   "reference_path": "/biloxiphotoboothrental",
+   "width": 768,
+   "ref_w": 818,
+   "ref_h": 12464,
+   "gen_w": 818,
+   "gen_h": 11792,
+   "differing": 4279230,
+   "total": 9645856,
+   "percent": 44.36,
+   "evidence": "evidence/biloxi-768.jpg"
+  },
+  {
+   "page": "biloxi",
+   "reference_path": "/biloxiphotoboothrental",
+   "width": 390,
+   "ref_w": 390,
+   "ref_h": 14349,
+   "gen_w": 390,
+   "gen_h": 13332,
+   "differing": 3087481,
+   "total": 5199480,
+   "percent": 59.38,
+   "evidence": "evidence/biloxi-390.jpg"
+  },
+  {
+   "page": "biloxi",
+   "reference_path": "/biloxiphotoboothrental",
+   "width": 320,
+   "ref_w": 320,
+   "ref_h": 15584,
+   "gen_w": 320,
+   "gen_h": 14321,
+   "differing": 2742502,
+   "total": 4582720,
+   "percent": 59.84,
+   "evidence": "evidence/biloxi-320.jpg"
+  },
+  {
+   "page": "gulfport",
+   "reference_path": "/gulfportphotoboothrental",
+   "width": 1440,
+   "ref_w": 1440,
+   "ref_h": 10313,
+   "gen_w": 1440,
+   "gen_h": 10214,
+   "differing": 2321629,
+   "total": 14708160,
+   "percent": 15.78,
+   "evidence": "evidence/gulfport-1440.jpg"
+  },
+  {
+   "page": "gulfport",
+   "reference_path": "/gulfportphotoboothrental",
+   "width": 768,
+   "ref_w": 818,
+   "ref_h": 11827,
+   "gen_w": 818,
+   "gen_h": 11632,
+   "differing": 2361024,
+   "total": 9514976,
+   "percent": 24.81,
+   "evidence": "evidence/gulfport-768.jpg"
+  },
+  {
+   "page": "gulfport",
+   "reference_path": "/gulfportphotoboothrental",
+   "width": 390,
+   "ref_w": 390,
+   "ref_h": 13753,
+   "gen_w": 390,
+   "gen_h": 13317,
+   "differing": 2591345,
+   "total": 5193630,
+   "percent": 49.89,
+   "evidence": "evidence/gulfport-390.jpg"
+  },
+  {
+   "page": "gulfport",
+   "reference_path": "/gulfportphotoboothrental",
+   "width": 320,
+   "ref_w": 320,
+   "ref_h": 14876,
+   "gen_w": 320,
+   "gen_h": 14308,
+   "differing": 2269434,
+   "total": 4578560,
+   "percent": 49.57,
+   "evidence": "evidence/gulfport-320.jpg"
+  },
+  {
+   "page": "jackson",
+   "reference_path": "/jacksonphotoboothrental",
+   "width": 1440,
+   "ref_w": 1440,
+   "ref_h": 10466,
+   "gen_w": 1440,
+   "gen_h": 9917,
+   "differing": 2610333,
+   "total": 14280480,
+   "percent": 18.28,
+   "evidence": "evidence/jackson-1440.jpg"
+  },
+  {
+   "page": "jackson",
+   "reference_path": "/jacksonphotoboothrental",
+   "width": 768,
+   "ref_w": 818,
+   "ref_h": 12043,
+   "gen_w": 818,
+   "gen_h": 11372,
+   "differing": 1917383,
+   "total": 9302296,
+   "percent": 20.61,
+   "evidence": "evidence/jackson-768.jpg"
+  },
+  {
+   "page": "jackson",
+   "reference_path": "/jacksonphotoboothrental",
+   "width": 390,
+   "ref_w": 390,
+   "ref_h": 13925,
+   "gen_w": 390,
+   "gen_h": 12886,
+   "differing": 2539096,
+   "total": 5025540,
+   "percent": 50.52,
+   "evidence": "evidence/jackson-390.jpg"
+  },
+  {
+   "page": "jackson",
+   "reference_path": "/jacksonphotoboothrental",
+   "width": 320,
+   "ref_w": 320,
+   "ref_h": 15058,
+   "gen_w": 320,
+   "gen_h": 13847,
+   "differing": 2125464,
+   "total": 4431040,
+   "percent": 47.97,
+   "evidence": "evidence/jackson-320.jpg"
+  },
+  {
+   "page": "wedding",
+   "reference_path": "/Weddingphotoboothrental",
+   "width": 1440,
+   "ref_w": 1440,
+   "ref_h": 10130,
+   "gen_w": 1440,
+   "gen_h": 10156,
+   "differing": 4380937,
+   "total": 14587200,
+   "percent": 30.03,
+   "evidence": "evidence/wedding-1440.jpg"
+  },
+  {
+   "page": "wedding",
+   "reference_path": "/Weddingphotoboothrental",
+   "width": 768,
+   "ref_w": 818,
+   "ref_h": 12267,
+   "gen_w": 1124,
+   "gen_h": 12123,
+   "differing": 3201609,
+   "total": 9916614,
+   "percent": 32.29,
+   "evidence": "evidence/wedding-768.jpg"
+  },
+  {
+   "page": "wedding",
+   "reference_path": "/Weddingphotoboothrental",
+   "width": 390,
+   "ref_w": 390,
+   "ref_h": 12663,
+   "gen_w": 390,
+   "gen_h": 13474,
+   "differing": 3014891,
+   "total": 4938570,
+   "percent": 61.05,
+   "evidence": "evidence/wedding-390.jpg"
+  },
+  {
+   "page": "wedding",
+   "reference_path": "/Weddingphotoboothrental",
+   "width": 320,
+   "ref_w": 320,
+   "ref_h": 13846,
+   "gen_w": 320,
+   "gen_h": 14535,
+   "differing": 2653783,
+   "total": 4430720,
+   "percent": 59.9,
+   "evidence": "evidence/wedding-320.jpg"
+  },
+  {
+   "page": "corporate",
+   "reference_path": "/corporatephotoboothrental",
+   "width": 1440,
+   "ref_w": 1440,
+   "ref_h": 10354,
+   "gen_w": 1440,
+   "gen_h": 10270,
+   "differing": 4116029,
+   "total": 14788800,
+   "percent": 27.83,
+   "evidence": "evidence/corporate-1440.jpg"
+  },
+  {
+   "page": "corporate",
+   "reference_path": "/corporatephotoboothrental",
+   "width": 768,
+   "ref_w": 818,
+   "ref_h": 12893,
+   "gen_w": 1150,
+   "gen_h": 12353,
+   "differing": 3695690,
+   "total": 10104754,
+   "percent": 36.57,
+   "evidence": "evidence/corporate-768.jpg"
+  },
+  {
+   "page": "corporate",
+   "reference_path": "/corporatephotoboothrental",
+   "width": 390,
+   "ref_w": 390,
+   "ref_h": 13361,
+   "gen_w": 390,
+   "gen_h": 13862,
+   "differing": 3248053,
+   "total": 5210790,
+   "percent": 62.33,
+   "evidence": "evidence/corporate-390.jpg"
+  },
+  {
+   "page": "corporate",
+   "reference_path": "/corporatephotoboothrental",
+   "width": 320,
+   "ref_w": 320,
+   "ref_h": 14752,
+   "gen_w": 320,
+   "gen_h": 15119,
+   "differing": 2745935,
+   "total": 4720640,
+   "percent": 58.17,
+   "evidence": "evidence/corporate-320.jpg"
+  },
+  {
+   "page": "party",
+   "reference_path": "/partyphotoboothrental",
+   "width": 1440,
+   "ref_w": 1440,
+   "ref_h": 9980,
+   "gen_w": 1440,
+   "gen_h": 10080,
+   "differing": 4511913,
+   "total": 14371200,
+   "percent": 31.4,
+   "evidence": "evidence/party-1440.jpg"
+  },
+  {
+   "page": "party",
+   "reference_path": "/partyphotoboothrental",
+   "width": 768,
+   "ref_w": 818,
+   "ref_h": 11605,
+   "gen_w": 1000,
+   "gen_h": 11444,
+   "differing": 3069673,
+   "total": 9361192,
+   "percent": 32.79,
+   "evidence": "evidence/party-768.jpg"
+  },
+  {
+   "page": "party",
+   "reference_path": "/partyphotoboothrental",
+   "width": 390,
+   "ref_w": 390,
+   "ref_h": 12502,
+   "gen_w": 390,
+   "gen_h": 13346,
+   "differing": 3018683,
+   "total": 4875780,
+   "percent": 61.91,
+   "evidence": "evidence/party-390.jpg"
+  },
+  {
+   "page": "party",
+   "reference_path": "/partyphotoboothrental",
+   "width": 320,
+   "ref_w": 320,
+   "ref_h": 13714,
+   "gen_w": 320,
+   "gen_h": 14429,
+   "differing": 2696918,
+   "total": 4388480,
+   "percent": 61.45,
+   "evidence": "evidence/party-320.jpg"
+  },
+  {
+   "page": "magicmirror",
+   "reference_path": "/magicmirrorPhotoboothrental",
+   "width": 1440,
+   "ref_w": 1440,
+   "ref_h": 10329,
+   "gen_w": 1440,
+   "gen_h": 10479,
+   "differing": 4452550,
+   "total": 14873760,
+   "percent": 29.94,
+   "evidence": "evidence/magicmirror-1440.jpg"
+  },
+  {
+   "page": "magicmirror",
+   "reference_path": "/magicmirrorPhotoboothrental",
+   "width": 768,
+   "ref_w": 818,
+   "ref_h": 12789,
+   "gen_w": 1049,
+   "gen_h": 12647,
+   "differing": 3251436,
+   "total": 10345246,
+   "percent": 31.43,
+   "evidence": "evidence/magicmirror-768.jpg"
+  },
+  {
+   "page": "magicmirror",
+   "reference_path": "/magicmirrorPhotoboothrental",
+   "width": 390,
+   "ref_w": 390,
+   "ref_h": 12652,
+   "gen_w": 390,
+   "gen_h": 13732,
+   "differing": 2929193,
+   "total": 4934280,
+   "percent": 59.36,
+   "evidence": "evidence/magicmirror-390.jpg"
+  },
+  {
+   "page": "magicmirror",
+   "reference_path": "/magicmirrorPhotoboothrental",
+   "width": 320,
+   "ref_w": 320,
+   "ref_h": 13897,
+   "gen_w": 320,
+   "gen_h": 14979,
+   "differing": 2549063,
+   "total": 4447040,
+   "percent": 57.32,
+   "evidence": "evidence/magicmirror-320.jpg"
+  },
+  {
+   "page": "availability",
+   "reference_path": "/checkavailability",
+   "width": 1440,
+   "ref_w": 1440,
+   "ref_h": 1453,
+   "gen_w": 1440,
+   "gen_h": 2430,
+   "differing": 205017,
+   "total": 2092320,
+   "percent": 9.8,
+   "evidence": "evidence/availability-1440.jpg"
+  },
+  {
+   "page": "availability",
+   "reference_path": "/checkavailability",
+   "width": 768,
+   "ref_w": 818,
+   "ref_h": 1491,
+   "gen_w": 818,
+   "gen_h": 2151,
+   "differing": 225584,
+   "total": 1219638,
+   "percent": 18.5,
+   "evidence": "evidence/availability-768.jpg"
+  },
+  {
+   "page": "availability",
+   "reference_path": "/checkavailability",
+   "width": 390,
+   "ref_w": 390,
+   "ref_h": 1986,
+   "gen_w": 390,
+   "gen_h": 2366,
+   "differing": 234612,
+   "total": 774540,
+   "percent": 30.29,
+   "evidence": "evidence/availability-390.jpg"
+  },
+  {
+   "page": "availability",
+   "reference_path": "/checkavailability",
+   "width": 320,
+   "ref_w": 320,
+   "ref_h": 2213,
+   "gen_w": 320,
+   "gen_h": 2466,
+   "differing": 215493,
+   "total": 708160,
+   "percent": 30.43,
+   "evidence": "evidence/availability-320.jpg"
+  },
+  {
+   "page": "gallery",
+   "reference_path": "/gallery",
+   "width": 1440,
+   "ref_w": 1440,
+   "ref_h": 2881,
+   "gen_w": 1440,
+   "gen_h": 2881,
+   "differing": 38960,
+   "total": 4148640,
+   "percent": 0.94,
+   "evidence": "evidence/gallery-1440.jpg"
+  },
+  {
+   "page": "gallery",
+   "reference_path": "/gallery",
+   "width": 768,
+   "ref_w": 818,
+   "ref_h": 2214,
+   "gen_w": 818,
+   "gen_h": 2278,
+   "differing": 968883,
+   "total": 1811052,
+   "percent": 53.5,
+   "evidence": "evidence/gallery-768.jpg"
+  },
+  {
+   "page": "gallery",
+   "reference_path": "/gallery",
+   "width": 390,
+   "ref_w": 390,
+   "ref_h": 11431,
+   "gen_w": 390,
+   "gen_h": 1831,
+   "differing": 542941,
+   "total": 714090,
+   "percent": 76.03,
+   "evidence": "evidence/gallery-390.jpg"
+  },
+  {
+   "page": "gallery",
+   "reference_path": "/gallery",
+   "width": 320,
+   "ref_w": 320,
+   "ref_h": 9557,
+   "gen_w": 320,
+   "gen_h": 1776,
+   "differing": 417419,
+   "total": 568320,
+   "percent": 73.45,
+   "evidence": "evidence/gallery-320.jpg"
+  },
+  {
+   "page": "backdrops",
+   "reference_path": "/backdrops",
+   "width": 1440,
+   "ref_w": 1440,
+   "ref_h": 1667,
+   "gen_w": 1440,
+   "gen_h": 1667,
+   "differing": 164880,
+   "total": 2400480,
+   "percent": 6.87,
+   "evidence": "evidence/backdrops-1440.jpg"
+  },
+  {
+   "page": "backdrops",
+   "reference_path": "/backdrops",
+   "width": 768,
+   "ref_w": 818,
+   "ref_h": 1662,
+   "gen_w": 818,
+   "gen_h": 1677,
+   "differing": 402787,
+   "total": 1359516,
+   "percent": 29.63,
+   "evidence": "evidence/backdrops-768.jpg"
+  },
+  {
+   "page": "backdrops",
+   "reference_path": "/backdrops",
+   "width": 390,
+   "ref_w": 390,
+   "ref_h": 3330,
+   "gen_w": 390,
+   "gen_h": 2159,
+   "differing": 478262,
+   "total": 842010,
+   "percent": 56.8,
+   "evidence": "evidence/backdrops-390.jpg"
+  },
+  {
+   "page": "backdrops",
+   "reference_path": "/backdrops",
+   "width": 320,
+   "ref_w": 320,
+   "ref_h": 3321,
+   "gen_w": 320,
+   "gen_h": 2336,
+   "differing": 455657,
+   "total": 747520,
+   "percent": 60.96,
+   "evidence": "evidence/backdrops-320.jpg"
+  },
+  {
+   "page": "privacy",
+   "reference_path": "/privacypolicy",
+   "width": 1440,
+   "ref_w": 1440,
+   "ref_h": 4560,
+   "gen_w": 1440,
+   "gen_h": 7349,
+   "differing": 787498,
+   "total": 6566400,
+   "percent": 11.99,
+   "evidence": "evidence/privacy-1440.jpg"
+  },
+  {
+   "page": "privacy",
+   "reference_path": "/privacypolicy",
+   "width": 768,
+   "ref_w": 818,
+   "ref_h": 5259,
+   "gen_w": 818,
+   "gen_h": 7773,
+   "differing": 767235,
+   "total": 4301862,
+   "percent": 17.83,
+   "evidence": "evidence/privacy-768.jpg"
+  },
+  {
+   "page": "privacy",
+   "reference_path": "/privacypolicy",
+   "width": 390,
+   "ref_w": 390,
+   "ref_h": 8640,
+   "gen_w": 390,
+   "gen_h": 10883,
+   "differing": 763484,
+   "total": 3369600,
+   "percent": 22.66,
+   "evidence": "evidence/privacy-390.jpg"
+  },
+  {
+   "page": "privacy",
+   "reference_path": "/privacypolicy",
+   "width": 320,
+   "ref_w": 320,
+   "ref_h": 10252,
+   "gen_w": 320,
+   "gen_h": 12753,
+   "differing": 749260,
+   "total": 3280640,
+   "percent": 22.84,
+   "evidence": "evidence/privacy-320.jpg"
+  },
+  {
+   "page": "terms",
+   "reference_path": "/termsandconditions",
+   "width": 1440,
+   "ref_w": 1440,
+   "ref_h": 4272,
+   "gen_w": 1440,
+   "gen_h": 7029,
+   "differing": 801791,
+   "total": 6151680,
+   "percent": 13.03,
+   "evidence": "evidence/terms-1440.jpg"
+  },
+  {
+   "page": "terms",
+   "reference_path": "/termsandconditions",
+   "width": 768,
+   "ref_w": 818,
+   "ref_h": 5131,
+   "gen_w": 818,
+   "gen_h": 7393,
+   "differing": 797395,
+   "total": 4197158,
+   "percent": 19.0,
+   "evidence": "evidence/terms-768.jpg"
+  },
+  {
+   "page": "terms",
+   "reference_path": "/termsandconditions",
+   "width": 390,
+   "ref_w": 390,
+   "ref_h": 8723,
+   "gen_w": 390,
+   "gen_h": 10747,
+   "differing": 779535,
+   "total": 3401970,
+   "percent": 22.91,
+   "evidence": "evidence/terms-390.jpg"
+  },
+  {
+   "page": "terms",
+   "reference_path": "/termsandconditions",
+   "width": 320,
+   "ref_w": 320,
+   "ref_h": 10175,
+   "gen_w": 320,
+   "gen_h": 12529,
+   "differing": 783556,
+   "total": 3256000,
+   "percent": 24.06,
+   "evidence": "evidence/terms-320.jpg"
+  },
+  {
+   "page": "tos",
+   "reference_path": "/termsofservice",
+   "width": 1440,
+   "ref_w": 1440,
+   "ref_h": 4654,
+   "gen_w": 1440,
+   "gen_h": 7952,
+   "differing": 717442,
+   "total": 6701760,
+   "percent": 10.71,
+   "evidence": "evidence/tos-1440.jpg"
+  },
+  {
+   "page": "tos",
+   "reference_path": "/termsofservice",
+   "width": 768,
+   "ref_w": 818,
+   "ref_h": 5481,
+   "gen_w": 818,
+   "gen_h": 8106,
+   "differing": 720532,
+   "total": 4483458,
+   "percent": 16.07,
+   "evidence": "evidence/tos-768.jpg"
+  },
+  {
+   "page": "tos",
+   "reference_path": "/termsofservice",
+   "width": 390,
+   "ref_w": 390,
+   "ref_h": 8561,
+   "gen_w": 390,
+   "gen_h": 10821,
+   "differing": 714415,
+   "total": 3338790,
+   "percent": 21.4,
+   "evidence": "evidence/tos-390.jpg"
+  },
+  {
+   "page": "tos",
+   "reference_path": "/termsofservice",
+   "width": 320,
+   "ref_w": 320,
+   "ref_h": 9949,
+   "gen_w": 320,
+   "gen_h": 12575,
+   "differing": 713369,
+   "total": 3183680,
+   "percent": 22.41,
+   "evidence": "evidence/tos-320.jpg"
+  }
+ ]
 }
