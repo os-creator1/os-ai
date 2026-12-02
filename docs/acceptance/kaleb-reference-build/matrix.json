@@ -1,36 +1,36 @@
 {
- "commit": "956f245df2541bce18c46cef5b601d6095c33adf",
+ "commit": "8e91e14307afcb1d67aac9292b4f25584b5331f5",
  "manifest": {
-  "commit": "956f245df2541bce18c46cef5b601d6095c33adf",
+  "commit": "8e91e14307afcb1d67aac9292b4f25584b5331f5",
   "css_sha256": {
-   "website-design.css": "a6bb5d4b8ac322f5952d302d34576557408e958c0ec06b67e30e5dc22411f138",
+   "website-design.css": "bc1f1f82750c6d236eff47fd926ac52fbff9e87055c369331e64a50a56a9f6c8",
    "website-public.css": "b9a19821f9547d8af1fd256eb3a4e70a98716735745282cdff31f4110fc5d03d",
    "website-reference-fonts.css": "0e6f86828025e84dd6859e595cdec4d5163cc73081f50ba4e0eb149ac45199bb"
   },
   "fonts_tree_sha256": "6e8bfe3f7703f2145d559a32dbf3ae9ff46a9e8558530033d290ddf1e9fe198e",
-  "media_tree_sha256": "59e7956861b2882ba9d2fcd9fea7ac08318badaf5d346b82ad7de20858d7b526",
+  "media_tree_sha256": "91513dce5214bf6d15f0ea4ed8ef2e0ee182c70deb6e72fa85a4b97fdf31c419",
   "pages": {
-   "backdrops": "bef729a6b81487ca038d9db3661fa2c3735d9059a19267fc1cc431b8b1279cbf",
-   "corporate-photo-booth-photo-booth-rental": "3b1c9f47b5a555d70aa167b9958f2885fd8ee59db1e2d0ecbdde53faa9973ce0",
-   "gallery": "136fe5436ac58d043e70e943b69c138fcfc7f7e1f4ba579cc33db87fb739ce43",
-   "home": "98b106223cc692570d1b6c29e9d227bc597a1358792d6fdcfdbf9f0c5e52aa10",
-   "party-photo-booth-photo-booth-rental": "f8538ff3eae4cdf9331fb61b216476aee3f38f5efcae449677e4b21e732674ec",
-   "photo-booth-about": "68277c2b3fa768c1ab3cd08c0512d200d3b976dad71ae9c3291627e0f1f2ba83",
-   "photo-booth-contact": "9db56ecde69604294feab47eab47b3257bc4918b8fc905d7ee8112ae48e8cc79",
-   "photo-booth-faq": "844fcd3e5b4c84b08c9c6a8c0a74585a8747780d2dbb158d5717cdfe116b6105",
-   "privacy-policy": "11bf0a731df16613a4c78f946139218d85712481ea11b66c07a736c1f2ace92a",
-   "service-magiv-mirror-photo-booth": "37d1f7a983d7e11b8af78408686e5558e8e2c40565d0c4d7940023ee8b7303dd",
-   "services": "247a9d5801470c81ef020c05947abf7d4d9ea3bef42d048192322b4d58371293",
-   "serving-biloxi-ms": "a0bcd191151a225ce6597a00db3450fde9aa3e69492a9c2b6473733a47e8fb37",
-   "serving-gulfport-ms": "a6ca3d5060929ca80f0dca53b7357992f679653b3877ea5389056813843cdd1e",
-   "serving-hattiesburg-ms": "5af409c2f6ea31a4dc95e29197361d240d4317672566067ccd7eab5d42930d08",
-   "serving-jackson-ms": "26055f3518c9903298f2cb5bd2fe32128871ef17525ce70d09598676762b3615",
-   "serving-laurel-ms": "49e20673f0fceb57b8beff41f04054325b44615e87da66e4a12641075482cfee",
-   "serving-ocean-springs-ms": "e889e2406b8384d5b0250f66e82fb4cd3d2e375e6c31067c0fc59dc0412d5317",
-   "serving-petal-ms": "760dfcc2a6b264ff49abb43e2405a8c5b293d6e2f25506297f86685bad8422b5",
-   "terms-and-conditions": "e31d1e8ba1c8312bff75c80229d0a7f32286b38c39269bea9d6fca6f50306253",
-   "terms-of-service": "e702719feb17471600fd99859fe55f138693e9c97ce195048be64a92acb1d51a",
-   "wedding-photo-booth-photo-booth-rental": "46f7ca782328d9682f86703c5ce47d6cd6a56608c64b47a5c25b2d488bac67bf"
+   "backdrops": "27216a83f11f4ec055225f4a2ee4e7afc21b207563f2e2a9b45f540c2961f3f3",
+   "corporate-photo-booth-photo-booth-rental": "2631fc031485810d11aa60ecea2078e9e207c502262004dcece257d94231cc3e",
+   "gallery": "849bf060b3db27ea07e97813bd63d957cf6a27df400f06406ae7bba7bfe04c49",
+   "home": "0dd2975debfa86ee053554566da251c60608ce4aa9741614715fcd5155d1a49c",
+   "party-photo-booth-photo-booth-rental": "44d6d013007d1b15d678e82cbda13048f3898c03fc69be1938c8fb8067d4a9b6",
+   "photo-booth-about": "19a7d8270581a24f1eb2a73051abda6f9f05d27bc7c9f9bfd42705a6733c96fa",
+   "photo-booth-contact": "7610992d361b93abdaf867ded802dd8ab1c86f43b5c08d8c28c1d8dfd6d7b1af",
+   "photo-booth-faq": "0040a08258409d578ffe3094c06dffed0f2c5235f31fbb5ed213c4a6398af500",
+   "privacy-policy": "b4b81cd2d987310d762cb63c406c8ec3abfe050517b70485e1e97a76095d44ce",
+   "service-magiv-mirror-photo-booth": "89ab9090fb58d3f056848b133a8ae64662b39e4959e26049d9b7de2087ce1790",
+   "services": "66e8240a482b60d59f7af649a918c48e7b1db313b94333c0338da95cf26f4b5b",
+   "serving-biloxi-ms": "42b82ae45e6f8fc0790ae5f299914f38001f0e619c6f6ddc1591f92c5de8f6a8",
+   "serving-gulfport-ms": "9816e8993fd309dde0cda04f0e65e87f76aec21829a8d87b86a5bc283e972e99",
+   "serving-hattiesburg-ms": "0b24b2f4d3f107a70c22a6a0386a962aa1e0f4dce3240112f66f2cc1d85187cc",
+   "serving-jackson-ms": "c4a0fed51af0ed4c979acc50df55d1cfaa8e0684c52493b517ab19da63c65fc1",
+   "serving-laurel-ms": "9f2cf60596b98629f1a30930f13c73c9c2b7f855b269834e9020ed62fc1b2447",
+   "serving-ocean-springs-ms": "d4ebb473d00000b9c6c66f84c76035b5bcc50d721d499b45d09e11aa4fbd0984",
+   "serving-petal-ms": "7edf19eb3604cf293cf88bc49691f9ede9d90ddcbabec73c3eafa279356ca931",
+   "terms-and-conditions": "82624660da6b51862bf37c2cb851f8e9995c67a2aef0da2032f5586455a8c4c6",
+   "terms-of-service": "a58703d6f2dff9f62aed7f7d12233fc3ba12d2c4a1f90feaab4ef8d8fa18e312",
+   "wedding-photo-booth-photo-booth-rental": "bac9a5eb52baa5af31c868ef9dffb2f7ff17bc127dd47be61bacdda8deee73b1"
   }
  },
  "cells": [
@@ -53,7 +53,7 @@
    "gen_overflow_px": 0,
    "reference_path": "/",
    "evidence": "evidence/home-1440.jpg",
-   "context_overlap_only_diff_gt16_percent": 5.13
+   "baseline_956f245_percent": 9.412
   },
   {
    "page": "home",
@@ -74,7 +74,7 @@
    "gen_overflow_px": 50,
    "reference_path": "/",
    "evidence": "evidence/home-768.jpg",
-   "context_overlap_only_diff_gt16_percent": 15.43
+   "baseline_956f245_percent": 19.959
   },
   {
    "page": "home",
@@ -95,7 +95,7 @@
    "gen_overflow_px": 0,
    "reference_path": "/",
    "evidence": "evidence/home-390.jpg",
-   "context_overlap_only_diff_gt16_percent": 13.98
+   "baseline_956f245_percent": 19.596
   },
   {
    "page": "home",
@@ -116,7 +116,7 @@
    "gen_overflow_px": 0,
    "reference_path": "/",
    "evidence": "evidence/home-320.jpg",
-   "context_overlap_only_diff_gt16_percent": 17.89
+   "baseline_956f245_percent": 22.663
   },
   {
    "page": "petal",
@@ -137,7 +137,7 @@
    "gen_overflow_px": 0,
    "reference_path": "/petalphotoboothrental",
    "evidence": "evidence/petal-1440.jpg",
-   "context_overlap_only_diff_gt16_percent": 11.6
+   "baseline_956f245_percent": 16.349
   },
   {
    "page": "petal",
@@ -158,7 +158,7 @@
    "gen_overflow_px": 50,
    "reference_path": "/petalphotoboothrental",
    "evidence": "evidence/petal-768.jpg",
-   "context_overlap_only_diff_gt16_percent": 16.73
+   "baseline_956f245_percent": 20.185
   },
   {
    "page": "petal",
@@ -179,7 +179,7 @@
    "gen_overflow_px": 0,
    "reference_path": "/petalphotoboothrental",
    "evidence": "evidence/petal-390.jpg",
-   "context_overlap_only_diff_gt16_percent": 23.06
+   "baseline_956f245_percent": 27.668
   },
   {
    "page": "petal",
@@ -200,7 +200,7 @@
    "gen_overflow_px": 0,
    "reference_path": "/petalphotoboothrental",
    "evidence": "evidence/petal-320.jpg",
-   "context_overlap_only_diff_gt16_percent": 24.73
+   "baseline_956f245_percent": 27.677
   },
   {
    "page": "oceansprings",
@@ -221,7 +221,7 @@
    "gen_overflow_px": 0,
    "reference_path": "/oceanspringsphotoboothrental",
    "evidence": "evidence/oceansprings-1440.jpg",
-   "context_overlap_only_diff_gt16_percent": 36.35
+   "baseline_956f245_percent": 40.864
   },
   {
    "page": "oceansprings",
@@ -242,7 +242,7 @@
    "gen_overflow_px": 50,
    "reference_path": "/oceanspringsphotoboothrental",
    "evidence": "evidence/oceansprings-768.jpg",
-   "context_overlap_only_diff_gt16_percent": 35.89
+   "baseline_956f245_percent": 39.626
   },
   {
    "page": "oceansprings",
@@ -263,7 +263,7 @@
    "gen_overflow_px": 0,
    "reference_path": "/oceanspringsphotoboothrental",
    "evidence": "evidence/oceansprings-390.jpg",
-   "context_overlap_only_diff_gt16_percent": 47.93
+   "baseline_956f245_percent": 52.736
   },
   {
    "page": "oceansprings",
@@ -284,7 +284,7 @@
    "gen_overflow_px": 0,
    "reference_path": "/oceanspringsphotoboothrental",
    "evidence": "evidence/oceansprings-320.jpg",
-   "context_overlap_only_diff_gt16_percent": 50.33
+   "baseline_956f245_percent": 55.367
   },
   {
    "page": "hattiesburg",
@@ -305,7 +305,7 @@
    "gen_overflow_px": 0,
    "reference_path": "/Hattiesburgphotoboothrental",
    "evidence": "evidence/hattiesburg-1440.jpg",
-   "context_overlap_only_diff_gt16_percent": 36.51
+   "baseline_956f245_percent": 40.622
   },
   {
    "page": "hattiesburg",
@@ -326,7 +326,7 @@
    "gen_overflow_px": 50,
    "reference_path": "/Hattiesburgphotoboothrental",
    "evidence": "evidence/hattiesburg-768.jpg",
-   "context_overlap_only_diff_gt16_percent": 42.78
+   "baseline_956f245_percent": 46.401
   },
   {
    "page": "hattiesburg",
@@ -347,7 +347,7 @@
    "gen_overflow_px": 0,
    "reference_path": "/Hattiesburgphotoboothrental",
    "evidence": "evidence/hattiesburg-390.jpg",
-   "context_overlap_only_diff_gt16_percent": 39.2
+   "baseline_956f245_percent": 43.786
   },
   {
    "page": "hattiesburg",
@@ -368,7 +368,7 @@
    "gen_overflow_px": 0,
    "reference_path": "/Hattiesburgphotoboothrental",
    "evidence": "evidence/hattiesburg-320.jpg",
-   "context_overlap_only_diff_gt16_percent": 41.55
+   "baseline_956f245_percent": 45.767
   },
   {
    "page": "laurel",
@@ -389,7 +389,7 @@
    "gen_overflow_px": 0,
    "reference_path": "/laurelphotoboothrental",
    "evidence": "evidence/laurel-1440.jpg",
-   "context_overlap_only_diff_gt16_percent": 35.42
+   "baseline_956f245_percent": 40.239
   },
   {
    "page": "laurel",
@@ -410,7 +410,7 @@
    "gen_overflow_px": 50,
    "reference_path": "/laurelphotoboothrental",
    "evidence": "evidence/laurel-768.jpg",
-   "context_overlap_only_diff_gt16_percent": 40.3
+   "baseline_956f245_percent": 44.557
   },
   {
    "page": "laurel",
@@ -431,7 +431,7 @@
    "gen_overflow_px": 0,
    "reference_path": "/laurelphotoboothrental",
    "evidence": "evidence/laurel-390.jpg",
-   "context_overlap_only_diff_gt16_percent": 34.29
+   "baseline_956f245_percent": 38.659
   },
   {
    "page": "laurel",
@@ -452,7 +452,7 @@
    "gen_overflow_px": 0,
    "reference_path": "/laurelphotoboothrental",
    "evidence": "evidence/laurel-320.jpg",
-   "context_overlap_only_diff_gt16_percent": 33.8
+   "baseline_956f245_percent": 37.979
   },
   {
    "page": "biloxi",
@@ -473,7 +473,7 @@
    "gen_overflow_px": 0,
    "reference_path": "/biloxiphotoboothrental",
    "evidence": "evidence/biloxi-1440.jpg",
-   "context_overlap_only_diff_gt16_percent": 49.31
+   "baseline_956f245_percent": 53.658
   },
   {
    "page": "biloxi",
@@ -494,7 +494,7 @@
    "gen_overflow_px": 50,
    "reference_path": "/biloxiphotoboothrental",
    "evidence": "evidence/biloxi-768.jpg",
-   "context_overlap_only_diff_gt16_percent": 46.4
+   "baseline_956f245_percent": 50.96
   },
   {
    "page": "biloxi",
@@ -515,7 +515,7 @@
    "gen_overflow_px": 0,
    "reference_path": "/biloxiphotoboothrental",
    "evidence": "evidence/biloxi-390.jpg",
-   "context_overlap_only_diff_gt16_percent": 50.12
+   "baseline_956f245_percent": 55.314
   },
   {
    "page": "biloxi",
@@ -536,7 +536,7 @@
    "gen_overflow_px": 0,
    "reference_path": "/biloxiphotoboothrental",
    "evidence": "evidence/biloxi-320.jpg",
-   "context_overlap_only_diff_gt16_percent": 49.57
+   "baseline_956f245_percent": 54.554
   },
   {
    "page": "gulfport",
@@ -557,7 +557,7 @@
    "gen_overflow_px": 0,
    "reference_path": "/gulfportphotoboothrental",
    "evidence": "evidence/gulfport-1440.jpg",
-   "context_overlap_only_diff_gt16_percent": 18.02
+   "baseline_956f245_percent": 23.461
   },
   {
    "page": "gulfport",
@@ -578,7 +578,7 @@
    "gen_overflow_px": 50,
    "reference_path": "/gulfportphotoboothrental",
    "evidence": "evidence/gulfport-768.jpg",
-   "context_overlap_only_diff_gt16_percent": 27.01
+   "baseline_956f245_percent": 31.527
   },
   {
    "page": "gulfport",
@@ -599,7 +599,7 @@
    "gen_overflow_px": 0,
    "reference_path": "/gulfportphotoboothrental",
    "evidence": "evidence/gulfport-390.jpg",
-   "context_overlap_only_diff_gt16_percent": 33.57
+   "baseline_956f245_percent": 38.492
   },
   {
    "page": "gulfport",
@@ -620,7 +620,7 @@
    "gen_overflow_px": 0,
    "reference_path": "/gulfportphotoboothrental",
    "evidence": "evidence/gulfport-320.jpg",
-   "context_overlap_only_diff_gt16_percent": 36.02
+   "baseline_956f245_percent": 40.834
   },
   {
    "page": "jackson",
@@ -641,7 +641,7 @@
    "gen_overflow_px": 0,
    "reference_path": "/jacksonphotoboothrental",
    "evidence": "evidence/jackson-1440.jpg",
-   "context_overlap_only_diff_gt16_percent": 20.75
+   "baseline_956f245_percent": 28.995
   },
   {
    "page": "jackson",
@@ -662,7 +662,7 @@
    "gen_overflow_px": 50,
    "reference_path": "/jacksonphotoboothrental",
    "evidence": "evidence/jackson-768.jpg",
-   "context_overlap_only_diff_gt16_percent": 22.65
+   "baseline_956f245_percent": 30.364
   },
   {
    "page": "jackson",
@@ -683,7 +683,7 @@
    "gen_overflow_px": 0,
    "reference_path": "/jacksonphotoboothrental",
    "evidence": "evidence/jackson-390.jpg",
-   "context_overlap_only_diff_gt16_percent": 33.47
+   "baseline_956f245_percent": 40.704
   },
   {
    "page": "jackson",
@@ -704,7 +704,7 @@
    "gen_overflow_px": 0,
    "reference_path": "/jacksonphotoboothrental",
    "evidence": "evidence/jackson-320.jpg",
-   "context_overlap_only_diff_gt16_percent": 32.9
+   "baseline_956f245_percent": 40.368
   },
   {
    "page": "wedding",
@@ -725,7 +725,7 @@
    "gen_overflow_px": 0,
    "reference_path": "/Weddingphotoboothrental",
    "evidence": "evidence/wedding-1440.jpg",
-   "context_overlap_only_diff_gt16_percent": 32.46
+   "baseline_956f245_percent": 35.959
   },
   {
    "page": "wedding",
@@ -746,7 +746,7 @@
    "gen_overflow_px": 356,
    "reference_path": "/Weddingphotoboothrental",
    "evidence": "evidence/wedding-768.jpg",
-   "context_overlap_only_diff_gt16_percent": 34.19
+   "baseline_956f245_percent": 54.169
   },
   {
    "page": "wedding",
@@ -767,7 +767,7 @@
    "gen_overflow_px": 0,
    "reference_path": "/Weddingphotoboothrental",
    "evidence": "evidence/wedding-390.jpg",
-   "context_overlap_only_diff_gt16_percent": 41.29
+   "baseline_956f245_percent": 44.908
   },
   {
    "page": "wedding",
@@ -788,7 +788,7 @@
    "gen_overflow_px": 0,
    "reference_path": "/Weddingphotoboothrental",
    "evidence": "evidence/wedding-320.jpg",
-   "context_overlap_only_diff_gt16_percent": 45.7
+   "baseline_956f245_percent": 48.586
   },
   {
    "page": "corporate",
@@ -809,7 +809,7 @@
    "gen_overflow_px": 0,
    "reference_path": "/corporatephotoboothrental",
    "evidence": "evidence/corporate-1440.jpg",
-   "context_overlap_only_diff_gt16_percent": 30.11
+   "baseline_956f245_percent": 34.369
   },
   {
    "page": "corporate",
@@ -830,7 +830,7 @@
    "gen_overflow_px": 382,
    "reference_path": "/corporatephotoboothrental",
    "evidence": "evidence/corporate-768.jpg",
-   "context_overlap_only_diff_gt16_percent": 38.3
+   "baseline_956f245_percent": 57.979
   },
   {
    "page": "corporate",
@@ -851,7 +851,7 @@
    "gen_overflow_px": 0,
    "reference_path": "/corporatephotoboothrental",
    "evidence": "evidence/corporate-390.jpg",
-   "context_overlap_only_diff_gt16_percent": 33.69
+   "baseline_956f245_percent": 35.842
   },
   {
    "page": "corporate",
@@ -872,7 +872,7 @@
    "gen_overflow_px": 0,
    "reference_path": "/corporatephotoboothrental",
    "evidence": "evidence/corporate-320.jpg",
-   "context_overlap_only_diff_gt16_percent": 37.34
+   "baseline_956f245_percent": 39.902
   },
   {
    "page": "party",
@@ -893,7 +893,7 @@
    "gen_overflow_px": 0,
    "reference_path": "/partyphotoboothrental",
    "evidence": "evidence/party-1440.jpg",
-   "context_overlap_only_diff_gt16_percent": 33.59
+   "baseline_956f245_percent": 36.92
   },
   {
    "page": "party",
@@ -914,7 +914,7 @@
    "gen_overflow_px": 232,
    "reference_path": "/partyphotoboothrental",
    "evidence": "evidence/party-768.jpg",
-   "context_overlap_only_diff_gt16_percent": 34.58
+   "baseline_956f245_percent": 49.621
   },
   {
    "page": "party",
@@ -935,7 +935,7 @@
    "gen_overflow_px": 0,
    "reference_path": "/partyphotoboothrental",
    "evidence": "evidence/party-390.jpg",
-   "context_overlap_only_diff_gt16_percent": 39.92
+   "baseline_956f245_percent": 43.222
   },
   {
    "page": "party",
@@ -956,7 +956,7 @@
    "gen_overflow_px": 0,
    "reference_path": "/partyphotoboothrental",
    "evidence": "evidence/party-320.jpg",
-   "context_overlap_only_diff_gt16_percent": 39.79
+   "baseline_956f245_percent": 42.441
   },
   {
    "page": "magicmirror",
@@ -977,7 +977,7 @@
    "gen_overflow_px": 0,
    "reference_path": "/magicmirrorPhotoboothrental",
    "evidence": "evidence/magicmirror-1440.jpg",
-   "context_overlap_only_diff_gt16_percent": 31.85
+   "baseline_956f245_percent": 36.769
   },
   {
    "page": "magicmirror",
@@ -998,7 +998,7 @@
    "gen_overflow_px": 281,
    "reference_path": "/magicmirrorPhotoboothrental",
    "evidence": "evidence/magicmirror-768.jpg",
-   "context_overlap_only_diff_gt16_percent": 33.05
+   "baseline_956f245_percent": 50.118
   },
   {
    "page": "magicmirror",
@@ -1009,17 +1009,17 @@
    ],
    "gen_size": [
     390,
-    14048
+    13140
    ],
-   "differing": 3695018,
-   "total": 5478720,
-   "percent": 67.443,
-   "unmatched_tail_px": 544440,
+   "differing": 2371580,
+   "total": 5124600,
+   "percent": 46.278,
+   "unmatched_tail_px": 190320,
    "ref_overflow_px": 0,
    "gen_overflow_px": 0,
    "reference_path": "/magicmirrorPhotoboothrental",
    "evidence": "evidence/magicmirror-390.jpg",
-   "context_overlap_only_diff_gt16_percent": 60.97
+   "baseline_956f245_percent": 67.443
   },
   {
    "page": "magicmirror",
@@ -1030,17 +1030,17 @@
    ],
    "gen_size": [
     320,
-    15223
+    14459
    ],
-   "differing": 3164014,
-   "total": 4871360,
-   "percent": 64.951,
-   "unmatched_tail_px": 424320,
+   "differing": 2230141,
+   "total": 4626880,
+   "percent": 48.2,
+   "unmatched_tail_px": 179840,
    "ref_overflow_px": 0,
    "gen_overflow_px": 0,
    "reference_path": "/magicmirrorPhotoboothrental",
    "evidence": "evidence/magicmirror-320.jpg",
-   "context_overlap_only_diff_gt16_percent": 59.24
+   "baseline_956f245_percent": 64.951
   },
   {
    "page": "availability",
@@ -1061,7 +1061,7 @@
    "gen_overflow_px": 0,
    "reference_path": "/checkavailability",
    "evidence": "evidence/availability-1440.jpg",
-   "context_overlap_only_diff_gt16_percent": 7.13
+   "baseline_956f245_percent": 32.076
   },
   {
    "page": "availability",
@@ -1082,7 +1082,7 @@
    "gen_overflow_px": 50,
    "reference_path": "/checkavailability",
    "evidence": "evidence/availability-768.jpg",
-   "context_overlap_only_diff_gt16_percent": 11.05
+   "baseline_956f245_percent": 28.153
   },
   {
    "page": "availability",
@@ -1103,7 +1103,7 @@
    "gen_overflow_px": 0,
    "reference_path": "/checkavailability",
    "evidence": "evidence/availability-390.jpg",
-   "context_overlap_only_diff_gt16_percent": 14.4
+   "baseline_956f245_percent": 15.982
   },
   {
    "page": "availability",
@@ -1124,7 +1124,7 @@
    "gen_overflow_px": 0,
    "reference_path": "/checkavailability",
    "evidence": "evidence/availability-320.jpg",
-   "context_overlap_only_diff_gt16_percent": 16.34
+   "baseline_956f245_percent": 23.006
   },
   {
    "page": "gallery",
@@ -1145,7 +1145,7 @@
    "gen_overflow_px": 0,
    "reference_path": "/gallery",
    "evidence": "evidence/gallery-1440.jpg",
-   "context_overlap_only_diff_gt16_percent": 1.08
+   "baseline_956f245_percent": 1.217
   },
   {
    "page": "gallery",
@@ -1158,15 +1158,15 @@
     818,
     2211
    ],
-   "differing": 927098,
+   "differing": 68261,
    "total": 1811052,
-   "percent": 51.191,
+   "percent": 3.769,
    "unmatched_tail_px": 2454,
    "ref_overflow_px": 50,
    "gen_overflow_px": 50,
    "reference_path": "/gallery",
    "evidence": "evidence/gallery-768.jpg",
-   "context_overlap_only_diff_gt16_percent": 14.72
+   "baseline_956f245_percent": 51.191
   },
   {
    "page": "gallery",
@@ -1179,15 +1179,15 @@
     390,
     11424
    ],
-   "differing": 3452814,
+   "differing": 424156,
    "total": 4458090,
-   "percent": 77.451,
+   "percent": 9.514,
    "unmatched_tail_px": 2730,
    "ref_overflow_px": 0,
    "gen_overflow_px": 0,
    "reference_path": "/gallery",
    "evidence": "evidence/gallery-390.jpg",
-   "context_overlap_only_diff_gt16_percent": 19.21
+   "baseline_956f245_percent": 77.451
   },
   {
    "page": "gallery",
@@ -1198,17 +1198,17 @@
    ],
    "gen_size": [
     320,
-    9551
+    9550
    ],
-   "differing": 2294459,
+   "differing": 70529,
    "total": 3058240,
-   "percent": 75.025,
-   "unmatched_tail_px": 1920,
+   "percent": 2.306,
+   "unmatched_tail_px": 2240,
    "ref_overflow_px": 0,
    "gen_overflow_px": 0,
    "reference_path": "/gallery",
    "evidence": "evidence/gallery-320.jpg",
-   "context_overlap_only_diff_gt16_percent": 27.15
+   "baseline_956f245_percent": 75.025
   },
   {
    "page": "backdrops",
@@ -1229,7 +1229,7 @@
    "gen_overflow_px": 0,
    "reference_path": "/backdrops",
    "evidence": "evidence/backdrops-1440.jpg",
-   "context_overlap_only_diff_gt16_percent": 10.67
+   "baseline_956f245_percent": 14.449
   },
   {
    "page": "backdrops",
@@ -1250,7 +1250,7 @@
    "gen_overflow_px": 50,
    "reference_path": "/backdrops",
    "evidence": "evidence/backdrops-768.jpg",
-   "context_overlap_only_diff_gt16_percent": 20.24
+   "baseline_956f245_percent": 25.734
   },
   {
    "page": "backdrops",
@@ -1271,7 +1271,7 @@
    "gen_overflow_px": 0,
    "reference_path": "/backdrops",
    "evidence": "evidence/backdrops-390.jpg",
-   "context_overlap_only_diff_gt16_percent": 23.96
+   "baseline_956f245_percent": 27.895
   },
   {
    "page": "backdrops",
@@ -1292,7 +1292,7 @@
    "gen_overflow_px": 0,
    "reference_path": "/backdrops",
    "evidence": "evidence/backdrops-320.jpg",
-   "context_overlap_only_diff_gt16_percent": 46.13
+   "baseline_956f245_percent": 51.369
   },
   {
    "page": "privacy",
@@ -1313,7 +1313,7 @@
    "gen_overflow_px": 0,
    "reference_path": "/privacypolicy",
    "evidence": "evidence/privacy-1440.jpg",
-   "context_overlap_only_diff_gt16_percent": 11.5
+   "baseline_956f245_percent": 14.493
   },
   {
    "page": "privacy",
@@ -1334,7 +1334,7 @@
    "gen_overflow_px": 50,
    "reference_path": "/privacypolicy",
    "evidence": "evidence/privacy-768.jpg",
-   "context_overlap_only_diff_gt16_percent": 20.09
+   "baseline_956f245_percent": 27.77
   },
   {
    "page": "privacy",
@@ -1355,7 +1355,7 @@
    "gen_overflow_px": 0,
    "reference_path": "/privacypolicy",
    "evidence": "evidence/privacy-390.jpg",
-   "context_overlap_only_diff_gt16_percent": 20.39
+   "baseline_956f245_percent": 21.802
   },
   {
    "page": "privacy",
@@ -1376,7 +1376,7 @@
    "gen_overflow_px": 0,
    "reference_path": "/privacypolicy",
    "evidence": "evidence/privacy-320.jpg",
-   "context_overlap_only_diff_gt16_percent": 22.19
+   "baseline_956f245_percent": 23.461
   },
   {
    "page": "terms",
@@ -1397,7 +1397,7 @@
    "gen_overflow_px": 0,
    "reference_path": "/termsandconditions",
    "evidence": "evidence/terms-1440.jpg",
-   "context_overlap_only_diff_gt16_percent": 12.88
+   "baseline_956f245_percent": 14.143
   },
   {
    "page": "terms",
@@ -1418,7 +1418,7 @@
    "gen_overflow_px": 50,
    "reference_path": "/termsandconditions",
    "evidence": "evidence/terms-768.jpg",
-   "context_overlap_only_diff_gt16_percent": 20.91
+   "baseline_956f245_percent": 28.677
   },
   {
    "page": "terms",
@@ -1439,7 +1439,7 @@
    "gen_overflow_px": 0,
    "reference_path": "/termsandconditions",
    "evidence": "evidence/terms-390.jpg",
-   "context_overlap_only_diff_gt16_percent": 22.14
+   "baseline_956f245_percent": 23.059
   },
   {
    "page": "terms",
@@ -1460,7 +1460,7 @@
    "gen_overflow_px": 0,
    "reference_path": "/termsandconditions",
    "evidence": "evidence/terms-320.jpg",
-   "context_overlap_only_diff_gt16_percent": 19.54
+   "baseline_956f245_percent": 20.874
   },
   {
    "page": "tos",
@@ -1481,7 +1481,7 @@
    "gen_overflow_px": 0,
    "reference_path": "/termsofservice",
    "evidence": "evidence/tos-1440.jpg",
-   "context_overlap_only_diff_gt16_percent": 10.92
+   "baseline_956f245_percent": 16.635
   },
   {
    "page": "tos",
@@ -1502,7 +1502,7 @@
    "gen_overflow_px": 50,
    "reference_path": "/termsofservice",
    "evidence": "evidence/tos-768.jpg",
-   "context_overlap_only_diff_gt16_percent": 18.42
+   "baseline_956f245_percent": 26.75
   },
   {
    "page": "tos",
@@ -1523,7 +1523,7 @@
    "gen_overflow_px": 0,
    "reference_path": "/termsofservice",
    "evidence": "evidence/tos-390.jpg",
-   "context_overlap_only_diff_gt16_percent": 23.19
+   "baseline_956f245_percent": 25.549
   },
   {
    "page": "tos",
@@ -1544,7 +1544,7 @@
    "gen_overflow_px": 0,
    "reference_path": "/termsofservice",
    "evidence": "evidence/tos-320.jpg",
-   "context_overlap_only_diff_gt16_percent": 24.25
+   "baseline_956f245_percent": 26.201
   }
  ]
 }

@@ -36,14 +36,32 @@ the whole unmatched tail or margin counts as differing, overflow is recorded. **
 Correction of earlier reports in this PR: figures quoted before this matrix came from a looser script (grey difference above 16 on the overlapping
 height only, so photographic resampling and unmatched tails were not counted). They are not comparable with these numbers; the strict figures are higher.
 
-* Home: 9.41% (1440), 19.96% (768), 19.60% (390), 22.66% (320).
-* Gallery: 1.22% at 1440, but 51.19% / 77.45% / 75.03% at 768 / 390 / 320 although page heights are within 3-7px and every tile has the reference's box.
-  **Measured cause:** the reference delivers a different rendition per width (390px: 768x512 JPEG; the generated site stores one 1200x800 WebP), so
-  the browser resamples different sources and nearly every photo pixel differs slightly (overlap-only, tolerance-16 context: 14.7% / 19.2% / 27.2%).
-  Matching it exactly would need the identical bytes at every width, which one stored asset cannot provide.
-* Petal 16.35 / 20.18 / 27.67 / 27.68%; other cities 23-55%; events 34-58%; Magic Mirror 37-67% (not diagnosed); availability 16-32% (its form is the
-  business's own embedded deployment, not the reference's inline form); legal pages 14-29%; Backdrops 14.45 / 25.73 / 27.89 / 51.37%.
-* Largest remaining mismatch: Gallery at 390px (77.45%, rendition cause above); then Magic Mirror at 390px (67.44%, layout bands, undiagnosed).
+Against the first strict baseline (rendering commit 956f245), the final matrix (rendering commit 8e91e14, `matrix.md`) improves 5 cells and worsens none:
+
+* Gallery: 1.22 / 51.19 / 77.45 / 75.03% became 1.22 / 3.77 / 9.51 / 2.31% (1440 / 768 / 390 / 320).
+* Magic Mirror at 390 / 320: 67.44 / 64.95% became 46.28 / 48.20%.
+* Every other cell is unchanged to the printed precision (Home 9.41 / 19.96 / 19.60 / 22.66; Petal 16.35 / 20.18 / 27.67 / 27.68; legal 14-29%;
+  availability 16-32%; Backdrops 14.45 / 25.73 / 27.89 / 51.37; other cities and events 23-58%).
+* An intermediate matrix (commit 05a66a5) showed Home 1440 at 11.15%: supplied renditions were being applied to Home's images. Renditions are now
+  opt-in per surface (only the Luxury Gallery asks), and the final matrix has Home back at 9.41%.
+
+### Why Gallery needed renditions (measured)
+
+The reference delivers a different WebP rendition per viewport (r_768 at 320/390px, r_900 at 768px, r_1200 at 1440px); the generated site stored one
+1200px WebP, so the browser resampled a different source and almost every photo pixel differed. One-tile experiment at 390px: the reference tile is
+`images.leadconnectorhq.com/image/f_webp/q_80/r_768/...` (WebP 768x512, 65,840 bytes, sha256 `388b6182...`), box 370x208.125, `object-fit: cover`,
+`50% 50%`. Serving those exact bytes from a local asset at the same box made the tile itself identical (0 of 76,960 pixels differing; 93.31% with the 1200px
+WebP). The platform now accepts optional owner-supplied WebP renditions per photo (stored byte for byte beside the original, same picture and
+proportions only, original kept as fallback and as the 1200px candidate); the Luxury Gallery offers them with `sizes` banded by viewport. Verified `currentSrc`:
+768px rendition at 320 and 390, 900px at 768, the 1200px original at 1440.
+
+### Largest remaining differences (measured causes)
+
+* Magic Mirror at 390px (46.28%) and the other phone destination pages (35-55%): section heights and page-specific wording/photos differ band by band
+  (the first band now matches within 5px; later bands, the booth card text, and per-page photos do not). The photos on these pages are not yet served as
+  the reference's per-viewport renditions, so even aligned photos differ by resampling.
+* Backdrops at 320px (51.37%): the three-column to single-column switch is calibrated at 390px and 768px only.
+* Gallery residual (2-10%): a few tiles whose crop differs from the reference's, and the footer.
 
 ## Reference URL coverage
 
