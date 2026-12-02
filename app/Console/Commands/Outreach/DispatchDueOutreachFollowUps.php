@@ -26,7 +26,10 @@ class DispatchDueOutreachFollowUps extends Command
         $dispatched = 0;
 
         AgencyProspectCampaignMember::query()
-            ->whereIn('campaign_id', AgencyProspectCampaign::query()->where('sending_mode', AgencyProspectCampaign::MODE_MANAGED)->select('id'))
+            ->whereIn('campaign_id', AgencyProspectCampaign::query()
+                ->where('sending_mode', AgencyProspectCampaign::MODE_MANAGED)
+                ->where('reply_mode', '!=', AgencyProspectCampaign::REPLY_OPENER_ONLY)
+                ->select('id'))
             ->whereNotNull('followup_at')
             ->where('followup_at', '<=', now())
             ->whereNull('followup_sent_at')

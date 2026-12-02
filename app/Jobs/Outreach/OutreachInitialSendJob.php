@@ -74,7 +74,7 @@ class OutreachInitialSendJob extends Base
             purpose: AgencyProspectMessage::PURPOSE_INITIAL,
             stageFrom: 1,
             stageTo: 1,
-            scriptVersion: OutreachScript::forWorkspace($eligible->workspace)->version(),
+            scriptVersion: OutreachScript::forCampaign($eligible->workspace, $eligible->campaign)->version(),
         ));
     }
 }

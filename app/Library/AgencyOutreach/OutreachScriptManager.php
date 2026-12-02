@@ -226,7 +226,7 @@ final class OutreachScriptManager
      * @param  mixed  $raw
      * @return array{0: array<int, array<string, mixed>>, 1: array<string, string>}
      */
-    private static function steps(mixed $raw): array
+    public static function steps(mixed $raw): array
     {
         $errors = [];
         $steps = [];

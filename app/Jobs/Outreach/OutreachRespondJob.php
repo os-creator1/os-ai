@@ -95,6 +95,14 @@ class OutreachRespondJob extends Base
             return;
         }
 
+        // Opener-only: the owner answers. A reply job queued before the mode was set (or by a redelivery)
+        // stops here, before eligibility, classification, the answer matcher or any model call.
+        if ($member->campaign?->isOpenerOnly()) {
+            $ledger->markHandled($inbound->id, null, 'opener_only');
+
+            return;
+        }
+
         $eligible = $eligibility->check($member, true);
 
         if (! $eligible->ok()) {
@@ -118,7 +126,7 @@ class OutreachRespondJob extends Base
             ->exists();
 
         $classification = OutreachClassification::of((string) $inbound->body, $linkRepeatUsed);
-        $sequence = OutreachSequence::forWorkspace($eligible->workspace);
+        $sequence = OutreachSequence::forCampaign($eligible->workspace, $eligible->campaign);
         $faq = OutreachFaq::forWorkspace($eligible->workspace);
         $campaignId = $member->campaign_id === null ? null : (int) $member->campaign_id;
         $plan = $matcher->match($faq, (string) $inbound->body, $campaignId);
@@ -173,6 +181,7 @@ class OutreachRespondJob extends Base
             $lastOutbound === null ? null : (string) $lastOutbound,
             $sequence->deliveredByContent($member),
             $plan,
+            $eligible->campaign,
         );
 
         // Recorded once per (inbound, wording) whatever happens to the reply; teaching from the
@@ -194,7 +203,7 @@ class OutreachRespondJob extends Base
             // A held booking pitch is not delivered: the stage stays and the step stays pending.
             stageTo: $composed->stepDeferred ? $decision->stageFrom : $decision->stageTo,
             intent: $decision->action === OutreachDecision::RESEND_LINK ? 'link_resend' : $classification->intent,
-            scriptVersion: OutreachScript::forWorkspace($eligible->workspace)->version(),
+            scriptVersion: OutreachScript::forCampaign($eligible->workspace, $eligible->campaign)->version(),
             suppressAfterManualReply: true,
             stepId: $composed->stepDeferred ? null : $decision->stepId,
         ), fn () => $this->hasNewerInbound($member->id, $inbound->id) ? 'superseded_by_newer_inbound' : null);

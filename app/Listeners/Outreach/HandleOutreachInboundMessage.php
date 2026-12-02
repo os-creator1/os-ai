@@ -144,11 +144,20 @@ class HandleOutreachInboundMessage implements ShouldQueue
         // A hard opt-out / rejection is applied NOW, not left to a queue worker.
         // The same decision the responder makes, so a stop is never held back by reply pacing.
         $classification = OutreachClassification::of((string) $inbound->body);
-        $sequence = OutreachSequence::forWorkspace($business->workspace);
+        $sequence = OutreachSequence::forCampaign($business->workspace, $member->campaign);
         $decision = OutreachStageMachine::decide($member->stage, $classification, $sequence, $sequence->sentIdsFor($member));
 
         if ($decision->stops()) {
             $this->stops->apply($member, $decision->action === 'opt_out', $inbound->id);
+
+            return;
+        }
+
+        // Opener-only campaign: the reply is recorded, linked to its Conversation and left unread for the
+        // owner (an opt-out above was still applied). No responder job is queued, so no matcher or model
+        // call and no automated message can follow, however the reply is worded.
+        if ($member->campaign?->isOpenerOnly()) {
+            $this->ledger->markHandled($inbound->id, $classification->intent, 'opener_only');
 
             return;
         }

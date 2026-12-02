@@ -3,6 +3,7 @@
 namespace App\Library\AgencyOutreach;
 
 use App\Library\AgencyProspecting\AgencyProspectUrlPolicy;
+use App\Models\AgencyProspectCampaign;
 use App\Models\AgencyProspectingSetting;
 use App\Models\Workspace;
 
@@ -28,6 +29,32 @@ final class OutreachScript
         $settings = $workspace->exists
             ? AgencyProspectingSetting::query()->where('workspace_id', (int) $workspace->id)->first()
             : null;
+
+        return new self($workspace, $settings);
+    }
+
+    /**
+     * The script as ONE campaign reads it. A campaign created from a template owns a copy of its message
+     * settings (`script_snapshot`); those fields are read from the copy, everything else (approved answers,
+     * booking link, AI switch, the pause switch, agency name) stays the Workspace's live value, because those
+     * must reflect current state after launch. A campaign without a snapshot (every pre-template campaign)
+     * reads the Workspace script exactly as before.
+     */
+    public static function forCampaign(Workspace $workspace, ?AgencyProspectCampaign $campaign): self
+    {
+        $base = self::forWorkspace($workspace);
+        $snapshot = $campaign?->script_snapshot;
+
+        if (! is_array($snapshot) || $snapshot === [] || (int) $campaign->workspace_id !== (int) $workspace->id) {
+            return $base;
+        }
+
+        // A detached copy of the live row: never saved, never shared with the Workspace script.
+        $settings = $base->settings() !== null
+            ? (clone $base->settings())
+            : new AgencyProspectingSetting(['workspace_id' => (int) $workspace->id]);
+
+        $settings->forceFill(array_intersect_key($snapshot, array_flip(OutreachTemplateManager::SNAPSHOT_FIELDS)));
 
         return new self($workspace, $settings);
     }

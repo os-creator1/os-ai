@@ -36,7 +36,7 @@ use Throwable;
  *
  * Unresolved requests are what the owner sees in Outreach -> Unanswered questions.
  */
-final class OutreachQuestionMatcher
+class OutreachQuestionMatcher
 {
     public const MAX_REQUESTS = 12;
 

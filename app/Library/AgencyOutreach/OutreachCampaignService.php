@@ -51,7 +51,7 @@ class OutreachCampaignService
             return $this->fail('Choose a valid contact group for this campaign before starting it.');
         }
 
-        $reason = $this->readiness->forWorkspace($workspace)->firstBlockingReason();
+        $reason = $this->readiness->forWorkspace($workspace, $campaign)->firstBlockingReason();
 
         if ($reason !== null) {
             return $this->fail($reason);
@@ -113,6 +113,33 @@ class OutreachCampaignService
         return ['ok' => true, 'error' => null, 'message' => 'Campaign started.'];
     }
 
+    /**
+     * What launching this draft will do, for the confirmation panel: how many prospects will receive the opener
+     * and from which sender. The count uses the same filter start() applies, so the two can never disagree.
+     *
+     * @return array{eligible: int, senders: list<string>, opener_only: bool}
+     */
+    public function launchPreview(Workspace $workspace, AgencyProspectCampaign $campaign): array
+    {
+        $members = $campaign->members()->whereNotIn('stage', self::TERMINAL)->get();
+        $prospects = AgencyProspect::query()
+            ->where('workspace_id', $workspace->id)
+            ->whereIn('id', $members->pluck('prospect_id')->unique()->all())
+            ->get()->keyBy('id');
+        $clients = app(OutreachExistingClients::class);
+
+        $eligible = $members->filter(fn ($member) => $prospects->get($member->prospect_id)?->status === AgencyProspectStatus::Active
+            && ! $clients->blocksProspect($prospects->get($member->prospect_id)))->count();
+
+        $number = $this->readiness->forWorkspace($workspace)->info()['number'] ?? null;
+
+        return [
+            'eligible' => $eligible,
+            'senders' => $number === null || trim((string) $number) === '' ? [] : [(string) $number],
+            'opener_only' => $campaign->isOpenerOnly(),
+        ];
+    }
+
     /** @return array{ok: bool, error: ?string, message: ?string} */
     public function pause(Workspace $workspace, AgencyProspectCampaign $campaign): array
     {
@@ -136,7 +163,7 @@ class OutreachCampaignService
     /** @return array{ok: bool, error: ?string, message: ?string} */
     public function resume(Workspace $workspace, AgencyProspectCampaign $campaign): array
     {
-        $reason = $this->readiness->forWorkspace($workspace)->firstBlockingReason();
+        $reason = $this->readiness->forWorkspace($workspace, $campaign)->firstBlockingReason();
 
         if ($reason !== null) {
             return $this->fail($reason);

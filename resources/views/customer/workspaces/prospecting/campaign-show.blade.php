@@ -11,7 +11,9 @@
     $report = $campaign->recipient_report ?? [];
     $groupLinkOk = $linkedGroup !== null && $groupBusiness !== null;
     $enrolled = $members->count();
-    $ready = $readiness?->isReady() ?? true;
+    $openerOnly = $campaign->isOpenerOnly();
+    // The checklist is this campaign's own: its copy of the messages, or its opener in opener-only mode.
+    $ready = $readiness === null ? true : $readiness->isReady();
     $canStart = $managed ? ($enrolled > 0 && $ready) : true;
     $startHint = $managed ? ($enrolled === 0 ? 'Add at least one recipient to start.' : (! $ready ? ($readiness->firstBlockingReason() ?? 'Finish the checklist to start.') : null)) : null;
     $step1 = $sequenceSteps[0]['body'] ?? null;
@@ -141,6 +143,37 @@
         @endif
     @endif
 
+    @if($managed)
+        <div class="note" data-role="campaign-mode">
+            <span><b>{{ $openerOnly ? 'Opener only' : 'Automated sequence' }}</b> —
+                {{ $openerOnly ? 'One SMS per prospect. You handle all replies.' : 'Follow-ups and approved answers run automatically.' }}</span>
+        </div>
+    @endif
+
+    @if($isDraft && $managed && $launchPreview)
+        <section class="panel" data-role="launch-preview" aria-label="What launching does">
+            <span class="eyebrow">On launch</span>
+            <span data-role="launch-eligible"><b>{{ $launchPreview['eligible'] }}</b> eligible {{ \Illuminate\Support\Str::plural('prospect', $launchPreview['eligible']) }} will receive the opener{{ $openerOnly ? ' — and nothing else automatically' : '' }}.</span>
+            <span data-role="launch-senders">Sending from: {{ $launchPreview['senders'] === [] ? 'no sender selected yet' : implode(', ', $launchPreview['senders']) }}</span>
+        </section>
+
+        <section class="panel" aria-labelledby="og-messages" data-role="campaign-messages">
+            <span class="eyebrow" id="og-messages">Messages &amp; mode (this campaign's own copy)</span>
+            <form method="post" action="{{ route('customer.workspaces.prospecting.campaigns.messages', [$workspaceUid, $campaign->uid]) }}" style="display:flex;flex-direction:column;gap:12px">
+                @csrf
+                <div class="fl">
+                    <label>How replies are handled</label>
+                    <select name="reply_mode" class="in">
+                        <option value="automated" @selected(! $openerOnly)>Automated sequence</option>
+                        <option value="opener_only" @selected($openerOnly)>Opener only — I handle replies</option>
+                    </select>
+                </div>
+                @include('customer.workspaces.prospecting._message-fields', ['s' => $messageSettings])
+                <div><button type="submit" class="btn out">Save messages</button></div>
+            </form>
+        </section>
+    @endif
+
     {{-- ============ Two-column body: first text/script/readiness  +  recipients ============ --}}
     <div class="grid2">
         <div style="flex:3 1 520px;min-width:0;display:flex;flex-direction:column;gap:16px">
@@ -209,12 +242,18 @@
                             @endforeach
                         </div>
                     @endif
-                    @if($diagnostics['first_reply'])
+                    @if($diagnostics['opener_only'])
+                        <p data-role="opener-preview"><strong>First text sent</strong>
+                            <span class="mut" style="display:block">{{ $diagnostics['opener'] }}</span></p>
+                    @endif
+                    @if($diagnostics['first_reply'] && $diagnostics['opener_only'])
+                        <p data-role="first-reply"><strong>After a reply: {{ $diagnostics['first_reply']['label'] }}</strong></p>
+                    @elseif($diagnostics['first_reply'])
                         <p data-role="first-reply"><strong>First message sent after a reply: {{ $diagnostics['first_reply']['label'] }}</strong>
                             <span class="mut" style="display:block">{{ $diagnostics['first_reply']['preview'] }}</span></p>
                     @endif
                     @if(! empty($diagnostics['next_by_member']))
-                        <b style="font-size:14px">Next automated message per prospect</b>
+                        <b style="font-size:14px">{{ $diagnostics['opener_only'] ? 'Replies per prospect' : 'Next automated message per prospect' }}</b>
                         <ul style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px" data-role="next-by-member">
                             @foreach($diagnostics['next_by_member'] as $row)
                                 <li>{{ $row['name'] }}: <strong>{{ $row['next'] }}</strong>

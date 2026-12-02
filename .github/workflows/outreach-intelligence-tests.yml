@@ -12,10 +12,18 @@ on:
       - 'app/Http/Controllers/Customer/Workspace/AgencyOutreachAnalyticsController.php'
       - 'app/Http/Controllers/Customer/Workspace/AgencyOutreachClientsController.php'
       - 'app/Http/Controllers/Customer/Workspace/AgencyProspectingController.php'
+      - 'app/Http/Controllers/Customer/Workspace/AgencyOutreachController.php'
+      - 'app/Http/Controllers/Customer/Workspace/AgencyOutreachTemplateController.php'
+      - 'app/Jobs/Outreach/**'
+      - 'app/Listeners/Outreach/**'
+      - 'app/Console/Commands/Outreach/**'
+      - 'app/Models/AgencyOutreachTemplate.php'
+      - 'app/Models/AgencyProspectCampaign.php'
       - 'app/Models/AgencyProspect.php'
       - 'app/Models/AgencyProspectExclusion.php'
       - 'app/Models/AgencyProspectImportBatch.php'
       - 'app/Models/AgencyProspectImportRow.php'
+      - 'database/migrations/2026_12_24_100000_add_outreach_templates_and_campaign_reply_mode.php'
       - 'database/migrations/2026_12_19_100000_add_outreach_exclusions_imports_and_client_won.php'
       - 'database/migrations/2026_12_20_100000_link_outreach_imports_to_contact_groups.php'
       - 'resources/views/customer/workspaces/prospecting/**'
@@ -27,6 +35,8 @@ on:
       - 'tests/Feature/AgencyOutreach/OutreachImportGroupTest.php'
       - 'tests/Feature/AgencyOutreach/OutreachImportGroupReviewTest.php'
       - 'tests/Feature/AgencyOutreach/OutreachSingleHeadingTest.php'
+      - 'tests/Feature/AgencyOutreach/OutreachCampaignTemplatesEngineTest.php'
+      - 'tests/Feature/AgencyOutreach/OutreachCampaignTemplatesUiTest.php'
       - '.github/workflows/outreach-intelligence-tests.yml'
 
 permissions:
@@ -80,4 +90,4 @@ jobs:
       - name: Install dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
       - name: Test Outreach analytics, exclusions, import and single-heading regressions
-        run: php artisan test tests/Feature/AgencyOutreach/OutreachAnalyticsTest.php tests/Feature/AgencyOutreach/OutreachExistingClientsTest.php tests/Feature/AgencyOutreach/OutreachSmartImportTest.php tests/Feature/AgencyOutreach/OutreachImportGroupTest.php tests/Feature/AgencyOutreach/OutreachImportGroupReviewTest.php tests/Feature/AgencyOutreach/OutreachSingleHeadingTest.php tests/Feature/AgencyOutreach/OutreachRedesignRenderTest.php tests/Feature/AgencyOutreach/OutreachSendPacingTest.php tests/Feature/AgencyOutreach/OutreachReplyTimingTest.php tests/Feature/AgencyOutreach/OutreachEngineTest.php tests/Feature/AgencyOutreach/CampaignContactGroupTest.php --stop-on-failure
+        run: php artisan test tests/Feature/AgencyOutreach/OutreachAnalyticsTest.php tests/Feature/AgencyOutreach/OutreachExistingClientsTest.php tests/Feature/AgencyOutreach/OutreachSmartImportTest.php tests/Feature/AgencyOutreach/OutreachImportGroupTest.php tests/Feature/AgencyOutreach/OutreachImportGroupReviewTest.php tests/Feature/AgencyOutreach/OutreachSingleHeadingTest.php tests/Feature/AgencyOutreach/OutreachRedesignRenderTest.php tests/Feature/AgencyOutreach/OutreachSendPacingTest.php tests/Feature/AgencyOutreach/OutreachReplyTimingTest.php tests/Feature/AgencyOutreach/OutreachEngineTest.php tests/Feature/AgencyOutreach/CampaignContactGroupTest.php tests/Feature/AgencyOutreach/OutreachCampaignTemplatesEngineTest.php tests/Feature/AgencyOutreach/OutreachCampaignTemplatesUiTest.php --stop-on-failure

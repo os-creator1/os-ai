@@ -2541,6 +2541,14 @@
             Route::post('/campaigns/{campaign}/recipients/group', 'Workspace\AgencyOutreachController@changeRecipientGroup')->name('campaigns.recipients.group');
 
             Route::post('/campaigns/{campaign}/config', 'Workspace\AgencyProspectingController@updateCampaignConfig')->name('campaigns.config');
+            Route::post('/campaigns/{campaign}/messages', 'Workspace\AgencyOutreachController@updateCampaignMessages')->name('campaigns.messages');
+
+            // Saved campaign templates (Workspace-owned). A campaign copies a template when it is created.
+            Route::get('/templates', 'Workspace\AgencyOutreachTemplateController@templates')->name('templates.index');
+            Route::post('/templates', 'Workspace\AgencyOutreachTemplateController@saveTemplate')->name('templates.store');
+            Route::post('/templates/{template}/duplicate', 'Workspace\AgencyOutreachTemplateController@duplicateTemplate')->name('templates.duplicate');
+            Route::post('/templates/{template}/rename', 'Workspace\AgencyOutreachTemplateController@renameTemplate')->name('templates.rename');
+            Route::post('/templates/{template}', 'Workspace\AgencyOutreachTemplateController@updateTemplate')->name('templates.update');
             Route::post('/campaigns/{campaign}/start', 'Workspace\AgencyProspectingController@startCampaign')->name('campaigns.start');
 
             // Agency Outreach V1 — Conversations, Script & Settings, managed campaigns.

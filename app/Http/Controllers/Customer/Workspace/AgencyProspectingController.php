@@ -343,7 +343,25 @@ class AgencyProspectingController extends CustomerBaseController
         $bridge = app(\App\Library\AgencyOutreach\OutreachContactGroupBridge::class);
         $groupBusiness = $bridge->businessFor($workspace, auth()->user());
 
+        $templateManager = app(\App\Library\AgencyOutreach\OutreachTemplateManager::class);
+        $templates = $templateManager->all($workspace);
+        $option = fn (array $settings, string $mode) => [
+            'reply_mode' => $mode,
+            'opening_message' => (string) ($settings['opening_message'] ?? ''),
+            'followup_message' => (string) ($settings['followup_message'] ?? ''),
+            'followup_enabled' => (bool) ($settings['followup_enabled'] ?? true),
+            'follow_up_delay_hours' => (int) ($settings['follow_up_delay_hours'] ?? 24),
+            'custom' => is_array($settings['sequence_steps'] ?? null),
+            'followups' => \App\Library\AgencyOutreach\OutreachTemplateManager::followUps($settings),
+        ];
+        $templateOptions = ['current' => $option(\App\Library\AgencyOutreach\OutreachTemplateManager::currentSettings($workspace), 'automated')];
+        foreach ($templates as $template) {
+            $templateOptions[$template->uid] = $option((array) $template->settings, (string) $template->reply_mode);
+        }
+
         return view('customer.workspaces.prospecting.campaigns', [
+            'templates' => $templates,
+            'templateOptions' => $templateOptions,
             'workspaceUid' => $workspaceUid,
             'contactGroups' => $groupBusiness === null ? collect() : $bridge->groupsFor($groupBusiness),
             'groupBusinessReady' => $groupBusiness !== null,
@@ -399,7 +417,7 @@ class AgencyProspectingController extends CustomerBaseController
                 ->orderBy('company_name')
                 ->get(),
             'diagnostics' => $campaign->isManaged() ? app(\App\Library\AgencyOutreach\OutreachCampaignDiagnostics::class)->forCampaign($workspace, $campaign) : null,
-            'readiness' => $campaign->isManaged() ? app(\App\Library\AgencyOutreach\AgencyOutreachReadiness::class)->forWorkspace($workspace) : null,
+            'readiness' => $campaign->isManaged() ? app(\App\Library\AgencyOutreach\AgencyOutreachReadiness::class)->forWorkspace($workspace, $campaign) : null,
             'availableChannels' => \App\Models\AgencyProspectingChannel::where('workspace_id', $workspace->id)
                 ->where('status', \App\Models\AgencyProspectingChannel::STATUS_ACTIVE)
                 ->get(),
@@ -409,8 +427,18 @@ class AgencyProspectingController extends CustomerBaseController
                 ? app(\App\Library\AgencyOutreach\OutreachCampaignLaunchSnapshot::class)->forCampaign($workspace, $campaign, $summary)
                 : null,
             'sequenceSteps' => $campaign->isManaged()
-                ? \App\Library\AgencyOutreach\OutreachSequence::forWorkspace($workspace)->enabledSteps()
+                ? \App\Library\AgencyOutreach\OutreachSequence::forCampaign($workspace, $campaign)->enabledSteps()
                 : [],
+            'launchPreview' => $campaign->isManaged() && $campaign->status === AgencyProspectCampaignStatus::Draft
+                ? app(\App\Library\AgencyOutreach\OutreachCampaignService::class)->launchPreview($workspace, $campaign)
+                : null,
+            'messageSettings' => $campaign->isManaged() && $campaign->status === AgencyProspectCampaignStatus::Draft
+                ? (is_array($campaign->script_snapshot)
+                    ? $campaign->script_snapshot + ['opening_message' => $campaign->opening_message]
+                    // A draft with no copy yet: the Workspace's message text, but the CAMPAIGN'S OWN saved opener, so opening
+                    // the editor and saving never replaces a customised first text with the Workspace default.
+                    : ['opening_message' => $campaign->opening_message] + \App\Library\AgencyOutreach\OutreachTemplateManager::currentSettings($workspace))
+                : null,
             'sendingNumber' => app(\App\Library\AgencyOutreach\AgencyOutreachReadiness::class)->forWorkspace($workspace)->info()['number'] ?? null,
         ]);
     }

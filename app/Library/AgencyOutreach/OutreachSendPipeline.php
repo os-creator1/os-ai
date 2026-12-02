@@ -67,6 +67,12 @@ final class OutreachSendPipeline
                 return $eligible->reason;
             }
 
+            // Opener-only campaigns send the first text and nothing else automatically. This is the one choke
+            // point for every automatic send, so a queued, delayed or retried job cannot slip past the mode.
+            if (self::blockedByOpenerOnly($eligible->campaign, $plan->purpose)) {
+                return 'opener_only_mode';
+            }
+
             if ($member->stage->value !== $plan->stageFrom) {
                 return 'stage_changed';
             }
@@ -74,7 +80,7 @@ final class OutreachSendPipeline
             // A step is delivered to a prospect once, whatever order the sends arrive in.
             if ($plan->stepId !== null
                 && $plan->intent !== 'link_resend'
-                && in_array($plan->stepId, OutreachSequence::forWorkspace($member->workspace)->sentIdsFor($member), true)) {
+                && in_array($plan->stepId, OutreachSequence::forCampaign($member->workspace, $eligible->campaign)->sentIdsFor($member), true)) {
                 return 'step_already_sent';
             }
 
@@ -228,9 +234,8 @@ final class OutreachSendPipeline
                     ? $member->booking_link_sent_at : $member->last_outbound_at;
                 $replied = $member->last_inbound_at !== null
                     && ($since === null || $member->last_inbound_at->greaterThan($since));
-                $next = OutreachSequence::forWorkspace($member->workspace)->nextTimeStep(
-                    OutreachSequence::forWorkspace($member->workspace)->sentIdsFor($member)
-                );
+                $campaignSequence = OutreachSequence::forCampaign($member->workspace, $member->campaign);
+                $next = $campaignSequence->nextTimeStep($campaignSequence->sentIdsFor($member));
 
                 // Unlike new scripted follow-up jobs, a deferred row bypasses
                 // OutreachFollowUpJob. Enforce all of its cancellation/step
@@ -253,6 +258,13 @@ final class OutreachSendPipeline
 
                     return 'followup_cancelled';
                 }
+            }
+
+            if (self::blockedByOpenerOnly($member->campaign, $row->purpose)) {
+                $row->update(['status' => AgencyProspectMessage::STATUS_FAILED,
+                    'failure_reason' => 'opener_only_mode', 'deferred_until' => null]);
+
+                return 'opener_only_mode';
             }
 
             $eligible = $this->eligibility->check($member, true);
@@ -414,7 +426,7 @@ final class OutreachSendPipeline
         $from = $row->stage_from === null ? null : (int) $row->stage_from;
         $to = $row->stage_to === null ? null : (int) $row->stage_to;
 
-        $sequence = OutreachSequence::forWorkspace($member->workspace);
+        $sequence = OutreachSequence::forCampaign($member->workspace, $member->campaign);
         $sentBefore = $sequence->sentIdsFor($member);
         $stepId = $row->sequence_step_id;
 
@@ -450,6 +462,7 @@ final class OutreachSendPipeline
             $next = $sequence->nextTimeStep($sentNow);
 
             if ($next !== null
+                && ! $member->campaign?->isOpenerOnly()
                 && ! ($next['id'] === OutreachSequence::LEGACY_FOLLOWUP
                     && ($member->followup_sent_at !== null || $member->followup_cancelled_at !== null))) {
                 $followUpAt = now()->addHours((int) $next['delay_hours']);
@@ -469,6 +482,14 @@ final class OutreachSendPipeline
         }
 
         return $followUpAt;
+    }
+
+    /** In opener-only mode only the campaign's first text (purpose `initial`) may ever be sent automatically. */
+    private static function blockedByOpenerOnly(?\App\Models\AgencyProspectCampaign $campaign, ?string $purpose): bool
+    {
+        return $campaign !== null
+            && $campaign->isOpenerOnly()
+            && $purpose !== AgencyProspectMessage::PURPOSE_INITIAL;
     }
 
     private function cancelFollowUpIfFollowUp(AgencyProspectMessage $row): void

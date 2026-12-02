@@ -49,8 +49,9 @@ final class OutreachReplyComposer
         ?string $lastOutboundBody = null,
         array $deliveredStepIds = [],
         ?OutreachAnswerPlan $plan = null,
+        ?\App\Models\AgencyProspectCampaign $campaign = null,
     ): OutreachComposedReply {
-        $script = OutreachScript::forWorkspace($workspace);
+        $script = OutreachScript::forCampaign($workspace, $campaign);
         $faq = OutreachFaq::forWorkspace($workspace);
 
         $inbound = AgencyProspectMessage::query()->with('campaignMember')->find($inboundMessageId);
@@ -61,7 +62,7 @@ final class OutreachReplyComposer
         $stageTemplate = null;
 
         if ($decision->stepId !== null) {
-            $stageTemplate = OutreachScriptTokens::canonicalise((string) (OutreachSequence::forWorkspace($workspace)->find($decision->stepId)['body'] ?? ''));
+            $stageTemplate = OutreachScriptTokens::canonicalise((string) (OutreachSequence::forCampaign($workspace, $campaign)->find($decision->stepId)['body'] ?? ''));
         } elseif ($decision->messageNumber !== null) {
             $stageTemplate = OutreachScriptTokens::canonicalise($script->get('message_' . $decision->messageNumber));
         }
