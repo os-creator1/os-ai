@@ -35,7 +35,7 @@ final class PageContent
             'top' => ['label' => 'Top of the page', 'fields' => [
                 'hero_eyebrow' => ['label' => 'Small line above the headline', 'type' => 'text', 'max' => 80],
                 'hero_headline' => ['label' => 'Page headline', 'type' => 'text', 'max' => 120],
-                'hero_text' => ['label' => 'Text under the headline', 'type' => 'textarea', 'max' => 300],
+                'hero_text' => ['label' => 'Text under the headline', 'type' => 'textarea', 'max' => 240],
                 'hero_photo' => ['label' => 'Photo beside the headline', 'type' => 'photo', 'max' => 0],
             ]],
             'intro' => ['label' => 'Introduction', 'fields' => [
@@ -44,7 +44,7 @@ final class PageContent
                 'experience_heading' => ['label' => 'Heading above the booth', 'type' => 'text', 'max' => 120],
                 'experience_intro' => ['label' => 'Text under that heading', 'type' => 'textarea', 'max' => 600],
                 'booth_heading' => ['label' => 'Booth title on this page', 'type' => 'text', 'max' => 120],
-                'booth_body' => ['label' => 'Booth description on this page', 'type' => 'textarea', 'max' => 1500],
+                'booth_body' => ['label' => 'Booth description on this page', 'type' => 'textarea', 'max' => 1200],
             ]],
             'photos' => ['label' => 'Photos', 'fields' => [
                 'availability_heading' => ['label' => 'Heading above the photo strip', 'type' => 'text', 'max' => 120],

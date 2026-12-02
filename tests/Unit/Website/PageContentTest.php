@@ -143,4 +143,14 @@ final class PageContentTest extends TestCase
         $this->assertNull(PageContent::safeUrl('http://example.com'), 'the section policy is https, tel: or mailto: only');
         $this->assertSame('https://example.com', PageContent::safeUrl('https://example.com'));
     }
+
+    public function test_accepted_page_text_never_exceeds_what_the_sections_can_hold(): void
+    {
+        // The limits the page sections enforce (hero subheading 240, booth description 1,200): refused at submission, never cut at build.
+        $this->assertSame(240, PageContent::fields()['hero_text']['max']);
+        $this->assertSame(1200, PageContent::fields()['booth_body']['max']);
+        $this->assertArrayHasKey('hero_text', PageContent::normalize(['hero_text' => str_repeat('a', 240)], []));
+        $this->expectException(InvalidAnswerException::class);
+        PageContent::normalize(['hero_text' => str_repeat('a', 241)], []);
+    }
 }
