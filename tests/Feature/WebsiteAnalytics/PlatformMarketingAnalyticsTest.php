@@ -104,6 +104,19 @@ class PlatformMarketingAnalyticsTest extends TestCase
         $this->get(route('admin.platform-owner.website-analytics', ['range' => 'today']))->assertOk()->assertSee('Traffic by hour');
     }
 
+    public function test_a_configured_photo_booth_host_is_our_own_site_not_an_external_referrer(): void
+    {
+        config(['marketing.landing.photobooth_hosts' => ['photobooth.example.test']]);
+        $key = $this->configOf('/')['key'];
+        $id = $this->ids();
+        $base = ['k' => $key, 'v' => $id['v'], 's' => $id['s'], 't' => 'pageview'];
+
+        $this->beacon($base + ['p' => '/free-tools', 'e' => str_repeat('1', 32), 'r' => 'https://photobooth.example.test/']);
+        $this->beacon($base + ['p' => '/free-tools/booking-check', 'e' => str_repeat('2', 32), 'r' => 'https://www.photobooth.example.test/']);
+
+        $this->assertSame([null, null], WebsiteAnalyticsEvent::query()->orderBy('id')->pluck('referrer_host')->all());
+    }
+
     public function test_the_report_and_its_data_are_for_platform_owners_only(): void
     {
         $this->get(route('admin.platform-owner.website-analytics'))->assertUnauthorized();
