@@ -11,9 +11,11 @@
     $report = $campaign->recipient_report ?? [];
     $groupLinkOk = $linkedGroup !== null && $groupBusiness !== null;
     $enrolled = $members->count();
-    $ready = $readiness?->isReady() ?? true;
+    $openerOnly = $campaign->isOpenerOnly();
+    // Opener-only does not use the sequence, so an unfinished sequence script does not block it.
+    $ready = $readiness === null ? true : ($openerOnly ? $readiness->firstBlockingReason(['script']) === null : $readiness->isReady());
     $canStart = $managed ? ($enrolled > 0 && $ready) : true;
-    $startHint = $managed ? ($enrolled === 0 ? 'Add at least one recipient to start.' : (! $ready ? ($readiness->firstBlockingReason() ?? 'Finish the checklist to start.') : null)) : null;
+    $startHint = $managed ? ($enrolled === 0 ? 'Add at least one recipient to start.' : (! $ready ? ($readiness->firstBlockingReason($openerOnly ? ['script'] : []) ?? 'Finish the checklist to start.') : null)) : null;
     $step1 = $sequenceSteps[0]['body'] ?? null;
     $step2 = $sequenceSteps[1]['body'] ?? null;
     $sameAsMessage1 = $step1 !== null && trim((string) old('opening_message', $campaign->opening_message)) === trim($step1);
@@ -139,6 +141,37 @@
                 <div class="k5"><span>Calls booked</span><b>{{ $summary['booked'] }}</b></div>
             </div>
         @endif
+    @endif
+
+    @if($managed)
+        <div class="note" data-role="campaign-mode">
+            <span><b>{{ $openerOnly ? 'Opener only' : 'Automated sequence' }}</b> —
+                {{ $openerOnly ? 'One SMS per prospect. You handle all replies.' : 'Follow-ups and approved answers run automatically.' }}</span>
+        </div>
+    @endif
+
+    @if($isDraft && $managed && $launchPreview)
+        <section class="panel" data-role="launch-preview" aria-label="What launching does">
+            <span class="eyebrow">On launch</span>
+            <span data-role="launch-eligible"><b>{{ $launchPreview['eligible'] }}</b> eligible {{ \Illuminate\Support\Str::plural('prospect', $launchPreview['eligible']) }} will receive the opener{{ $openerOnly ? ' — and nothing else automatically' : '' }}.</span>
+            <span data-role="launch-senders">Sending from: {{ $launchPreview['senders'] === [] ? 'no sender selected yet' : implode(', ', $launchPreview['senders']) }}</span>
+        </section>
+
+        <section class="panel" aria-labelledby="og-messages" data-role="campaign-messages">
+            <span class="eyebrow" id="og-messages">Messages &amp; mode (this campaign's own copy)</span>
+            <form method="post" action="{{ route('customer.workspaces.prospecting.campaigns.messages', [$workspaceUid, $campaign->uid]) }}" style="display:flex;flex-direction:column;gap:12px">
+                @csrf
+                <div class="fl">
+                    <label>How replies are handled</label>
+                    <select name="reply_mode" class="in">
+                        <option value="automated" @selected(! $openerOnly)>Automated sequence</option>
+                        <option value="opener_only" @selected($openerOnly)>Opener only — I handle replies</option>
+                    </select>
+                </div>
+                @include('customer.workspaces.prospecting._message-fields', ['s' => $messageSettings])
+                <div><button type="submit" class="btn out">Save messages</button></div>
+            </form>
+        </section>
     @endif
 
     {{-- ============ Two-column body: first text/script/readiness  +  recipients ============ --}}

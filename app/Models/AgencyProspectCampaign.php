@@ -20,6 +20,9 @@ class AgencyProspectCampaign extends Model
         'context',
         'opening_message',
         'sending_mode',
+        'reply_mode',
+        'script_snapshot',
+        'template_id',
         'recipient_source',
         'contact_group_id',
         'contact_group_business_id',
@@ -47,10 +50,22 @@ class AgencyProspectCampaign extends Model
         return $this->sending_mode === self::MODE_MANAGED;
     }
 
+    /** The existing behaviour: scripted follow-ups, approved-answer matching and AI help. */
+    public const REPLY_AUTOMATED = 'automated';
+
+    /** One opener per prospect; the owner answers every reply. Nothing else is ever sent automatically. */
+    public const REPLY_OPENER_ONLY = 'opener_only';
+
+    public function isOpenerOnly(): bool
+    {
+        return $this->reply_mode === self::REPLY_OPENER_ONLY;
+    }
+
     protected $casts = [
         'status' => AgencyProspectCampaignStatus::class,
         'recipients_synced_at' => 'datetime',
         'recipient_report' => 'array',
+        'script_snapshot' => 'array',
     ];
 
     public function workspace(): BelongsTo

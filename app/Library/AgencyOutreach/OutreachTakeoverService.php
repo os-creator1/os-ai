@@ -49,7 +49,8 @@ final class OutreachTakeoverService
         DB::transaction(function () use ($member, $actor): void {
             $locked = AgencyProspectCampaignMember::query()->where('id', $member->id)->lockForUpdate()->first();
 
-            if ($locked === null || ! $locked->isAiPaused()) {
+            // An opener-only campaign has no automated replies to resume: a manual reply stays final.
+            if ($locked === null || ! $locked->isAiPaused() || $locked->campaign?->isOpenerOnly()) {
                 return;
             }
 
@@ -75,7 +76,7 @@ final class OutreachTakeoverService
             'source' => AgencyProspectMessage::SOURCE_MANUAL,
             'stage_from' => $member->stage->value,
             'stage_to' => $member->stage->value,
-            'script_version' => OutreachScript::forWorkspace($member->workspace)->version(),
+            'script_version' => OutreachScript::forCampaign($member->workspace, $member->campaign)->version(),
             'actor_user_id' => $actor->id,
         ]);
     }

@@ -13,6 +13,7 @@
         'conversations' => ['Conversations', route('customer.workspaces.prospecting.conversations.index', $workspaceUid)],
         'unanswered' => ['Unanswered questions', route('customer.workspaces.prospecting.unanswered.index', $workspaceUid)],
         'campaigns' => ['Campaigns', route('customer.workspaces.prospecting.campaigns.index', $workspaceUid)],
+        'templates' => ['Templates', route('customer.workspaces.prospecting.templates.index', $workspaceUid)],
         'analytics' => ['Analytics', route('customer.workspaces.prospecting.analytics.index', $workspaceUid)],
         'script' => ['Script', route('customer.workspaces.prospecting.script.show', $workspaceUid)],
         'phone-messaging' => ['Phone & texting', route('customer.workspaces.prospecting.phone-messaging', $workspaceUid)],

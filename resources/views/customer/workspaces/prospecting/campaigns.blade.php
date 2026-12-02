@@ -50,7 +50,8 @@
                             $show = route('customer.workspaces.prospecting.campaigns.show', [$workspaceUid, $campaign->uid]);
                         @endphp
                         <div class="row rsp" style="grid-template-columns:{{ $cols }}" data-campaign="{{ $campaign->uid }}" data-bucket="{{ $bucket($campaign) }}">
-                            <a href="{{ $show }}" class="ell" title="{{ $campaign->name }}"><b style="font-weight:600">{{ $campaign->name }}</b>@unless($campaign->isManaged())<span class="mut" style="display:block">Own channel</span>@endunless</a>
+                            <a href="{{ $show }}" class="ell" title="{{ $campaign->name }}"><b style="font-weight:600">{{ $campaign->name }}</b>@unless($campaign->isManaged())<span class="mut" style="display:block">Own channel</span>@endunless
+                                @if($campaign->isManaged())<span class="mut" style="display:block" data-role="campaign-mode">{{ $campaign->isOpenerOnly() ? 'Opener only' : 'Automated sequence' }}</span>@endif</a>
                             <span style="display:flex;flex-direction:column;gap:4px;align-items:flex-start">
                                 <span class="pl {{ $tone($st) }}">{{ ucfirst($st) }}</span>
                                 @if($summary['paused_for_funds'])<span class="pl a">Paused — add funds</span>@endif
@@ -104,10 +105,39 @@
                     @error('name')<span class="err" role="alert">{{ $message }}</span>@enderror
                 </div>
                 <div class="fl">
+                    <label for="template_uid">Template</label>
+                    <select id="template_uid" name="template_uid" class="in" data-role="template-select">
+                        <option value="current">Current automated sequence (default)</option>
+                        @foreach($templates as $template)
+                            <option value="{{ $template->uid }}" @selected(old('template_uid') === $template->uid)>{{ $template->name }}</option>
+                        @endforeach
+                    </select>
+                    @error('template_uid')<span class="err" role="alert">{{ $message }}</span>@enderror
+                    <span class="hint">Your campaign gets its own copy, so editing the template later never changes it. <a class="link" href="{{ route('customer.workspaces.prospecting.templates.index', $workspaceUid) }}">Manage templates</a></span>
+                </div>
+                <fieldset class="fl" style="border:0;padding:0;margin:0" data-role="reply-mode">
+                    <legend class="lab" style="margin-bottom:6px">How replies are handled</legend>
+                    <div class="seg" style="align-self:flex-start">
+                        <label><input type="radio" name="reply_mode" value="automated" @checked(old('reply_mode', 'automated') === 'automated')><span>Automated sequence</span></label>
+                        <label><input type="radio" name="reply_mode" value="opener_only" @checked(old('reply_mode') === 'opener_only')><span>Opener only — I handle replies</span></label>
+                    </div>
+                    @error('reply_mode')<span class="err" role="alert">{{ $message }}</span>@enderror
+                </fieldset>
+                <div class="note" data-role="template-preview" aria-live="polite" style="flex-direction:column;align-items:flex-start;gap:6px"></div>
+                <div class="fl">
                     <label for="opening_message">First text</label>
                     <textarea id="opening_message" name="opening_message" class="in @error('opening_message') bad @enderror" rows="4">{{ old('opening_message', $defaultOpener) }}</textarea>
                     @error('opening_message')<span class="err" role="alert">{{ $message }}</span>@enderror
-                    <span class="hint">From Message 1 of your script. Edit it just for this campaign.</span>
+                    <span class="hint">Edit it just for this campaign.</span>
+                </div>
+                <div class="fl" data-role="followup-fields">
+                    <input type="hidden" name="_followup_present" value="1">
+                    <label for="followup_message">Follow-up</label>
+                    <textarea id="followup_message" name="followup_message" class="in" rows="2" maxlength="1600">{{ old('followup_message', $templateOptions['current']['followup_message']) }}</textarea>
+                    <div style="display:flex;gap:12px;align-items:center;font-size:13px;flex-wrap:wrap">
+                        <label><input type="checkbox" name="followup_enabled" value="1" @checked(old('followup_enabled', $templateOptions['current']['followup_enabled']))> Send a follow-up</label>
+                        <label>after <input type="number" min="1" max="168" class="in" style="width:80px" name="follow_up_delay_hours" value="{{ old('follow_up_delay_hours', $templateOptions['current']['follow_up_delay_hours']) }}"> hours with no reply</label>
+                    </div>
                 </div>
 
                 <fieldset class="fl" data-role="recipients-section" style="border:0;padding:0;margin:0">
@@ -230,6 +260,44 @@
         var o = e.target.closest('[data-og-open="og-new-campaign"]');
         if (o) { var p = document.getElementById('og-new-campaign'); p.hidden = false; p.scrollIntoView({block: 'nearest'}); var n = document.getElementById('name'); if (n) { n.focus(); } }
     });
+})();
+</script>
+<script>
+(function () {
+    var data = @json($templateOptions);
+    var sel = document.querySelector('[data-role="template-select"]');
+    var box = document.querySelector('[data-role="template-preview"]');
+    var follow = document.querySelector('[data-role="followup-fields"]');
+    var opener = document.getElementById('opening_message');
+    if (!sel || !box) { return; }
+    function esc(t) { var d = document.createElement('div'); d.textContent = t == null ? '' : String(t); return d.innerHTML; }
+    function mode() { var m = document.querySelector('input[name="reply_mode"]:checked'); return m ? m.value : 'automated'; }
+    function render() {
+        var t = data[sel.value] || data.current, m = mode(), h = '<b>Preview</b><div><span class="mut">Opener:</span> ' + esc(opener.value) + '</div>';
+        if (m === 'opener_only') {
+            h += '<div><span class="mut">Follow-ups:</span> none</div><div><span class="mut">Replies:</span> One SMS per prospect. You handle all replies.</div>';
+        } else {
+            h += '<div><span class="mut">Follow-ups:</span></div><ol style="margin:0;padding-left:18px">' + t.followups.map(function (f) { return '<li>' + esc(f.body) + ' <span class="mut">(' + esc(f.when) + ')</span></li>'; }).join('') + '</ol>'
+              + '<div><span class="mut">Replies:</span> Answered automatically from your approved answers, then the sequence continues.</div>';
+        }
+        box.innerHTML = h;
+        if (follow) { follow.hidden = m === 'opener_only' || t.custom; }
+    }
+    function load() {
+        var t = data[sel.value] || data.current;
+        opener.value = t.opening_message;
+        var r = document.querySelector('input[name="reply_mode"][value="' + t.reply_mode + '"]'); if (r) { r.checked = true; }
+        if (follow) {
+            follow.querySelector('[name="followup_message"]').value = t.followup_message;
+            follow.querySelector('[name="followup_enabled"]').checked = !!t.followup_enabled;
+            follow.querySelector('[name="follow_up_delay_hours"]').value = t.follow_up_delay_hours;
+        }
+        render();
+    }
+    sel.addEventListener('change', load);
+    document.querySelectorAll('input[name="reply_mode"]').forEach(function (r) { r.addEventListener('change', render); });
+    opener.addEventListener('input', render);
+    render();
 })();
 </script>
 @endsection

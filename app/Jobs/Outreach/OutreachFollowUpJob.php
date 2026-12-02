@@ -51,8 +51,16 @@ class OutreachFollowUpJob extends Base
             return;
         }
 
-        $script = OutreachScript::forWorkspace($member->workspace);
-        $sequence = OutreachSequence::forWorkspace($member->workspace);
+        // Opener-only campaigns never send a follow-up: a timer that was armed (or a delayed job queued
+        // before the mode was set) is closed here, before any message is composed.
+        if ($member->campaign?->isOpenerOnly()) {
+            $this->cancel($member->id);
+
+            return;
+        }
+
+        $script = OutreachScript::forCampaign($member->workspace, $member->campaign);
+        $sequence = OutreachSequence::forCampaign($member->workspace, $member->campaign);
         $step = $sequence->nextTimeStep($sequence->sentIdsFor($member));
 
         if ($step === null || $this->prospectRepliedSinceLink($member, $step['id'])) {
@@ -108,8 +116,8 @@ class OutreachFollowUpJob extends Base
                 return 'followup_not_due';
             }
 
-            $currentStep = OutreachSequence::forWorkspace($locked->workspace)
-                ->nextTimeStep(OutreachSequence::forWorkspace($locked->workspace)->sentIdsFor($locked));
+            $lockedSequence = OutreachSequence::forCampaign($locked->workspace, $locked->campaign);
+            $currentStep = $lockedSequence->nextTimeStep($lockedSequence->sentIdsFor($locked));
             if (($currentStep['id'] ?? null) !== $step['id']) {
                 return 'followup_step_changed';
             }

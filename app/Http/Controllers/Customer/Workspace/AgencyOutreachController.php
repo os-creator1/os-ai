@@ -17,6 +17,7 @@ use App\Library\AgencyOutreach\OutreachScriptDefaults;
 use App\Library\AgencyOutreach\OutreachScriptManager;
 use App\Library\AgencyOutreach\OutreachScriptRenderer;
 use App\Library\AgencyOutreach\OutreachTakeoverService;
+use App\Library\AgencyOutreach\OutreachTemplateManager;
 use App\Library\Entitlement\EntitlementManager;
 use App\Library\Merge\MergeFieldRegistry;
 use App\Library\Workspace\WorkspaceManager;
@@ -154,6 +155,8 @@ class AgencyOutreachController extends CustomerBaseController
             'contact_group_uid' => ['required_if:group_mode,existing', 'nullable', 'string', 'max:64'],
             'new_group_name' => ['required_if:group_mode,new', 'nullable', 'string', 'max:255'],
             'intent' => ['nullable', 'in:draft,start'],
+            'template_uid' => ['nullable', 'string', 'max:64'],
+            'reply_mode' => ['nullable', 'in:' . implode(',', OutreachTemplateManager::MODES)],
         ], [
             'group_mode.required' => 'Choose a contact group for this campaign.',
             'contact_group_uid.required_if' => 'Select a contact group.',
@@ -163,6 +166,29 @@ class AgencyOutreachController extends CustomerBaseController
         if ($business === null) {
             return back()->withInput()->withErrors(['group_mode' => 'Your Outreach business is not set up, so contact groups cannot be used yet.']);
         }
+
+        // Template: a saved one of THIS workspace, or (default) the current automated sequence. The campaign
+        // gets its own copy of the message settings; the template is never read again after this point.
+        $template = null;
+
+        if (! blank($validated['template_uid'] ?? null) && $validated['template_uid'] !== 'current') {
+            $template = app(OutreachTemplateManager::class)->find($workspace, (string) $validated['template_uid']);
+
+            if ($template === null) {
+                return back()->withInput()->withErrors(['template_uid' => 'That template is not available.']);
+            }
+        }
+
+        try {
+            $settings = OutreachTemplateManager::validatedSettings(
+                $request->only(['opening_message', 'followup_message', 'follow_up_delay_hours', 'followup_enabled', '_followup_present']),
+                $template !== null ? (array) $template->settings : OutreachTemplateManager::currentSettings($workspace),
+            );
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return back()->withInput()->withErrors($e->errors());
+        }
+
+        $replyMode = $validated['reply_mode'] ?? $template?->reply_mode ?? AgencyProspectCampaign::REPLY_AUTOMATED;
 
         $group = null;
         $name = null;
@@ -187,7 +213,7 @@ class AgencyOutreachController extends CustomerBaseController
         }
 
         try {
-            $campaign = DB::transaction(function () use ($validated, $workspace, $business, $bridge, $group, $name) {
+            $campaign = DB::transaction(function () use ($validated, $workspace, $business, $bridge, $group, $name, $settings, $replyMode, $template) {
                 $group ??= app(ContactsRepository::class)->store([
                     'name' => $name,
                     'business_id' => $business->id,
@@ -198,9 +224,12 @@ class AgencyOutreachController extends CustomerBaseController
                     'workspace_id' => $workspace->id,
                     'name' => $validated['name'],
                     'context' => $validated['context'] ?? null,
-                    'opening_message' => $validated['opening_message'],
+                    'opening_message' => $settings['opening_message'],
                     'status' => AgencyProspectCampaignStatus::Draft->value,
                     'sending_mode' => AgencyProspectCampaign::MODE_MANAGED,
+                    'reply_mode' => $replyMode,
+                    'script_snapshot' => OutreachTemplateManager::snapshotOf($settings),
+                    'template_id' => $template?->id,
                     'recipient_source' => AgencyProspectCampaign::SOURCE_CONTACT_GROUP,
                     'contact_group_id' => $group->id,
                     'contact_group_business_id' => $business->id,
@@ -226,6 +255,46 @@ class AgencyOutreachController extends CustomerBaseController
         return redirect()
             ->route('customer.workspaces.prospecting.campaigns.show', [$workspaceUid, $campaign->uid])
             ->with('flash_success', 'Draft created with ' . ($report['eligible'] ?? 0) . ' recipient(s) from "' . ($name ?? $group?->name) . '".' . $note);
+    }
+
+    /**
+     * Draft-only: change this campaign's reply mode, first text and its OWN copy of the message settings.
+     * Re-checked under the campaign row lock so a concurrent Start wins cleanly, like the channel config.
+     */
+    public function updateCampaignMessages(Request $request, string $workspaceUid, string $campaign): RedirectResponse
+    {
+        $workspace = $this->resolveEntitledWorkspace($workspaceUid);
+        $row = AgencyProspectCampaign::query()->where('uid', $campaign)->where('workspace_id', $workspace->id)->first();
+        abort_if($row === null || ! $row->isManaged(), 404);
+
+        $request->validate(['reply_mode' => ['required', 'in:' . implode(',', OutreachTemplateManager::MODES)]]);
+
+        $error = DB::transaction(function () use ($request, $workspace, $row) {
+            $locked = AgencyProspectCampaign::query()->whereKey($row->id)->where('workspace_id', $workspace->id)->lockForUpdate()->first();
+
+            if ($locked === null || $locked->status !== AgencyProspectCampaignStatus::Draft) {
+                return 'Messages can only be changed before the campaign starts.';
+            }
+
+            $base = is_array($locked->script_snapshot)
+                ? $locked->script_snapshot + ['opening_message' => $locked->opening_message]
+                : OutreachTemplateManager::currentSettings($workspace);
+            $base['opening_message'] = $locked->opening_message;
+
+            $settings = OutreachTemplateManager::validatedSettings($request->all(), $base);
+
+            $locked->update([
+                'reply_mode' => (string) $request->input('reply_mode'),
+                'opening_message' => $settings['opening_message'],
+                'script_snapshot' => OutreachTemplateManager::snapshotOf($settings),
+            ]);
+
+            return null;
+        });
+
+        return redirect()
+            ->route('customer.workspaces.prospecting.campaigns.show', [$workspaceUid, $row->uid])
+            ->with($error === null ? 'flash_success' : 'flash_error', $error ?? 'Campaign messages saved.');
     }
 
     /** Recipient summary for the picker: real counts for one group, nothing written. */

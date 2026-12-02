@@ -48,7 +48,17 @@ final class OutreachSequence
 
     public static function forWorkspace(Workspace $workspace): self
     {
-        $script = OutreachScript::forWorkspace($workspace);
+        return self::fromScript(OutreachScript::forWorkspace($workspace));
+    }
+
+    /** The sequence one campaign follows: its own copy when it has one, else the Workspace's. */
+    public static function forCampaign(Workspace $workspace, ?\App\Models\AgencyProspectCampaign $campaign): self
+    {
+        return self::fromScript(OutreachScript::forCampaign($workspace, $campaign));
+    }
+
+    private static function fromScript(OutreachScript $script): self
+    {
         $raw = $script->settings()?->sequence_steps;
 
         if (is_array($raw)) {

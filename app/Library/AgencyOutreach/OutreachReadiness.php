@@ -37,10 +37,11 @@ final class OutreachReadiness
         return $this->items;
     }
 
-    public function firstBlockingReason(): ?string
+    /** @param list<string> $ignoreKeys checklist items that do not apply to this campaign (e.g. `script` for opener-only) */
+    public function firstBlockingReason(array $ignoreKeys = []): ?string
     {
         foreach ($this->items as $item) {
-            if (! $item['ok']) {
+            if (! $item['ok'] && ! in_array($item['key'], $ignoreKeys, true)) {
                 return $item['reason'] ?? $item['label'];
             }
         }

@@ -52,6 +52,8 @@ final class OutreachManualStepFollowUp
             ->where('workspace_id', (int) $business->workspace_id)
             ->whereIn('campaign_id', AgencyProspectCampaign::query()
                 ->where('sending_mode', AgencyProspectCampaign::MODE_MANAGED)
+                // Opener-only: the owner's own reply never arms a timer or restarts any automation.
+                ->where('reply_mode', '!=', AgencyProspectCampaign::REPLY_OPENER_ONLY)
                 ->whereIn('status', [AgencyProspectCampaignStatus::Active->value, AgencyProspectCampaignStatus::Paused->value])
                 ->select('id'))
             // Even a pending earlier timer needs reconciliation when the owner
@@ -67,7 +69,8 @@ final class OutreachManualStepFollowUp
                 if ($member === null || $member->isTerminal()
                     || (int) $member->workspace_id !== (int) $business->workspace_id
                     || ! in_array($member->campaign?->status, [AgencyProspectCampaignStatus::Active, AgencyProspectCampaignStatus::Paused], true)
-                    || ! $member->campaign->isManaged()) {
+                    || ! $member->campaign->isManaged()
+                    || $member->campaign->isOpenerOnly()) {
                     return null;
                 }
 
@@ -94,7 +97,7 @@ final class OutreachManualStepFollowUp
                     return null;
                 }
 
-                $sequence = OutreachSequence::forWorkspace($workspace);
+                $sequence = OutreachSequence::forCampaign($workspace, $member->campaign);
                 $sent = $sequence->sentIdsFor($member);
                 $evidence = $sequence->evidenceFor($member);
 
