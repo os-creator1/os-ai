@@ -1890,7 +1890,7 @@ body.wd h1, body.wd h2, body.wd h3, body.wd h4 { font-family: var(--wd-font-head
 
 /* Content sections the owner wrote (a dark band like the introduction) and the closing sections (venues). */
 @media (min-width: 1200px) {
-    .wd-reference-kaleb .wd-band.wd-ref-content { background: #232323; padding: 80px 0 118px; }
+    .wd-reference-kaleb .wd-band.wd-ref-content { background: #232323; padding: 80px 0 60px; }
     .wd-reference-kaleb .wd-ref-content .wd-container, .wd-reference-kaleb .wd-ref-venues .wd-container, .wd-reference-kaleb .wd-ref-legal .wd-container { max-width: none; padding: 0; }
     .wd-reference-kaleb .wd-ref-content .website-text { width: 1040px; max-width: none; margin: 0 auto; padding: 30px 0 0; text-align: center; }
     .wd-reference-kaleb .wd-ref-content .wd-cta-icon img { display: block; margin: 0 auto; }
@@ -2052,11 +2052,57 @@ body.wd h1, body.wd h2, body.wd h3, body.wd h4 { font-family: var(--wd-font-head
     .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-hero-is-split .wd-hero-title { margin-top: 20px; }
     .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-hero-tagline { text-align: left; }
     .wd-reference-kaleb .wd-hero-inner-page.wd-hero-is-split { padding-bottom: 77px; }
+    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-hero-ctas .wd-btn { width: 256.7px; padding: 20px 40px; line-height: 26.07px; height: auto; min-height: 66.07px; box-sizing: border-box; }
     .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-band.wd-ref-badges { margin-bottom: 1px; }
     .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-header .wd-logo { display: none; }
     .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-header .wd-nav { margin: 0; width: calc(555.3px + 0.6856 * (100vw - 768px)); }
     .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-nav-list { flex-wrap: nowrap; justify-content: flex-end; width: 100%; }
     .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-nav-item { flex: none; white-space: nowrap; }
+
+    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-availability .website-cta > p { margin: 19px 5px 0; padding-bottom: 23px; font: 400 21px/36px var(--wd-font-body); }
+    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-availability .website-cta-buttons { margin-top: 71px; }
+    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-band.wd-ref-availability { padding-bottom: 47px; }
+
+    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-feature-rows figure:not(:first-child) { margin-top: 107px; }
+    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-feature-rows figure:has(+ figure .wd-feature-link:not(.wd-btn)), .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-feature-rows figure + figure:has(.wd-feature-link:not(.wd-btn)) { margin-top: 107px; }
+    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-feature-rows figcaption h3 { line-height: 78.2px; }
+    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-band.wd-ref-feature-rows { padding-bottom: 62px; }
+    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-feature-rows figcaption:has(.wd-feature-link:not(.wd-btn)) { padding-bottom: 0; }
+
+    .wd-reference-kaleb .wd-ref-feature-rows-last figcaption { padding: 0; margin-top: 84.3px; }
+    .wd-reference-kaleb .wd-ref-feature-rows-last figcaption h3 { line-height: 78.2px; }
+    .wd-reference-kaleb .wd-ref-feature-rows-last .wd-btn { margin-top: 9px; }
+
+    /* Destination content bands, as measured on the reference Petal page at 768px: the desktop type scale in a 638px column. */
+    .wd-reference-kaleb .wd-band.wd-ref-content { background: #232323; padding: 80px 0 118px; }
+    .wd-reference-kaleb .wd-ref-content .wd-container, .wd-reference-kaleb .wd-ref-venues .wd-container { max-width: none; padding: 0; }
+    .wd-reference-kaleb .wd-ref-content .website-text { width: calc(100% - 130px); max-width: none; margin: 0 auto; padding: 30px 0 0; text-align: center; }
+    .wd-reference-kaleb .wd-ref-content .wd-cta-icon img { display: block; width: 120px; height: 98.95px; margin: 0 auto; }
+    .wd-reference-kaleb .wd-ref-content .wd-section-title { margin: 22px 0 20px; font: 900 61px/79.3px var(--wd-font-head); color: #fff; text-align: center; }
+    .wd-reference-kaleb .wd-ref-content .website-text-body { max-width: none; margin-inline: 0; }
+    .wd-reference-kaleb .wd-ref-content .website-text-body p { max-width: none; margin: 0; font: 400 21px/29.4px var(--wd-font-body); color: #fff; text-align: center; }
+    .wd-reference-kaleb .wd-band.wd-ref-feature-rows-last { background: #232323; padding: 0; overflow: visible; }
+    .wd-reference-kaleb .wd-ref-feature-rows-last .wd-container { max-width: none; padding: 0; }
+    .wd-reference-kaleb .wd-ref-feature-rows-last .website-backdrops-grid { display: block; width: auto; margin: 0; padding: 0; }
+    .wd-reference-kaleb .wd-ref-feature-rows-last figure { display: grid; grid-template-columns: calc(50% - 15px) calc(50% - 15px); column-gap: 10px; width: 100%; margin: 0; padding: 0 10px; min-height: 390px; box-sizing: border-box; background: #232323; border: 0; box-shadow: none; }
+    .wd-reference-kaleb .wd-ref-feature-rows-last figure img { width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; align-self: start; margin: -30px 0 0; }
+    .wd-reference-kaleb .wd-ref-feature-rows-last figcaption { width: 100%; text-align: center; align-self: start; margin-top: 84.3px; }
+    .wd-reference-kaleb .wd-ref-feature-rows-last figcaption h3 { margin: 0; font: 500 73px/65.7px "Corinthia", var(--wd-font-script); letter-spacing: 0; color: var(--wd-script-ink); text-align: center; }
+    .wd-reference-kaleb .wd-ref-feature-rows-last figcaption p { color: #fff; text-align: center; margin: 20.65px auto 0; font: 400 17px/25.5px var(--wd-font-body); }
+    .wd-reference-kaleb .wd-ref-feature-rows-last .wd-btn { margin: 16px 0 0; width: 255.33px; height: 55.92px; padding: 0; }
+    .wd-reference-kaleb .wd-ref-feature-rows-last figcaption { padding: 0; margin-top: 84.3px; }
+    .wd-reference-kaleb .wd-ref-feature-rows-last figcaption h3 { line-height: 78.2px; }
+    .wd-reference-kaleb .wd-ref-feature-rows-last .wd-btn { margin-top: 9px; }
+    .wd-reference-kaleb .wd-band.wd-ref-venues { background: #232323; padding: 42px 0 41.5px; }
+    .wd-reference-kaleb .wd-ref-venues .website-text { width: calc(100% - 20px); max-width: none; margin: 0 auto; text-align: center; }
+    .wd-reference-kaleb .wd-ref-venues .wd-section-title { margin: 0 0 44px; font: 500 73px/65.7px "Corinthia", var(--wd-font-script); letter-spacing: 0; color: var(--wd-script-ink); text-align: center; }
+    .wd-reference-kaleb .wd-ref-venues .website-text-body { max-width: none; margin-inline: 0; }
+    .wd-reference-kaleb .wd-ref-venues .website-richtext-list { list-style: none; margin: 0; padding: 0; }
+    .wd-reference-kaleb .wd-ref-venues .website-richtext-list li { margin: 0 0 21px; }
+    .wd-reference-kaleb .wd-ref-venues .website-richtext-list li:last-child { margin-bottom: 0; }
+    .wd-reference-kaleb .wd-ref-venues .website-richtext-name { display: block; font: 400 20px/25.5px var(--wd-font-body); }
+    .wd-reference-kaleb .wd-ref-venues .website-richtext-name a { color: var(--wd-script-ink); text-decoration: none; }
+    .wd-reference-kaleb .wd-ref-venues .website-richtext-list p { max-width: none; margin: 0 auto; font: 400 17px/25.5px var(--wd-font-body); color: #fff; }
 
     /* Hero: two equal columns, the photo vertically centred beside the copy. */
     .wd-reference-kaleb .wd-hero-is-split { padding: 0; background: #fff; }
@@ -2067,7 +2113,7 @@ body.wd h1, body.wd h2, body.wd h3, body.wd h4 { font-family: var(--wd-font-head
     .wd-reference-kaleb .wd-hero-is-split .wd-hero-title { margin: 42px 0 0; font: 700 40px/52px var(--wd-font-head); text-align: center; }
     .wd-reference-kaleb .wd-hero-sub { width: calc(50vw - 50px); max-width: 100%; margin: 20px 0 0; font: 500 22px/28.6px var(--wd-font-body); text-align: left; }
     .wd-reference-kaleb .wd-hero-ctas { display: block; margin: 0; padding: 0; text-align: left; }
-    .wd-reference-kaleb .wd-hero-ctas .wd-btn { width: 256.7px; margin: 10px 0 0; padding: 20px 40px; line-height: 26.07px; height: auto; min-height: 66.07px; box-sizing: border-box; }
+    .wd-reference-kaleb .wd-hero-ctas .wd-btn { width: 255.5px; margin: 10px 0 0; padding: 15px 40px; line-height: 31px; }
     .wd-reference-kaleb .wd-hero-is-split .wd-hero-media img { width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; border: 0; }
 
     /* Awards: six columns across the width. */
@@ -2160,6 +2206,8 @@ body.wd h1, body.wd h2, body.wd h3, body.wd h4 { font-family: var(--wd-font-head
     .wd-reference-kaleb .wd-ref-faq .wd-section-title { margin: 0 auto 56px; font: 500 56px/50.4px "Sen", var(--wd-font-head); color: #000; text-align: center; }
     .wd-reference-kaleb .wd-ref-faq .website-faq-list { width: 450px; max-width: calc(100% - 40px); margin: 0 auto; }
     .wd-reference-kaleb .wd-ref-faq .website-faq-item p { width: auto; margin: 0 15px 12px; }
+    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-faq .website-faq-item p { width: auto; margin: 0 10px 12px; padding: 0; font: 300 15px/22.5px var(--wd-font-body); color: #000; }
+    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-faq .website-faq-list .website-faq-item > summary { padding: 15px 0 15px 45px; font: 500 16.6px/25px "Montserrat", sans-serif; text-transform: none; }
     .wd-reference-kaleb .wd-band.wd-ref-closing { position: relative; background: #000; padding: 221px 0 101px; overflow: hidden; }
     .wd-reference-kaleb .wd-ref-closing .website-cta > :not(.wd-cta-backdrop) { position: relative; z-index: 1; }
     .wd-reference-kaleb .wd-ref-closing .website-cta { max-width: none; padding: 0 20px; text-align: center; background: transparent; position: static; }
