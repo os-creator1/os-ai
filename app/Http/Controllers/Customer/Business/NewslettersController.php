@@ -410,6 +410,7 @@ class NewslettersController extends CustomerBaseController
         $business = $this->business($workspaceUid, $businessUid);
         $newsletter = $this->issue($business, $uid);
         $this->service->retry($newsletter, $business);
+        ProcessNewsletter::dispatch((int) $newsletter->id);
 
         return redirect($this->base($workspaceUid, $businessUid) . '/' . $newsletter->uid);
     }

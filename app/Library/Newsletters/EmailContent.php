@@ -79,6 +79,44 @@ final class EmailContent
         return ['content' => self::normalize($decoded), 'unsubscribe' => ($decoded['unsubscribe'] ?? true) !== false];
     }
 
+    /**
+     * Applies `$fn` to every free-text string of normalized content (message body, block text, labels,
+     * alt text, links), leaving structure, ids, colours and numbers alone.
+     *
+     * @param array<string, mixed> $content
+     * @return array<string, mixed>
+     */
+    public static function mapText(array $content, callable $fn): array
+    {
+        $content = self::normalize($content);
+        $textKeys = ['text', 'label', 'url', 'alt', 'link', 'src'];
+
+        if ($content['mode'] === self::MODE_SIMPLE) {
+            $content['body'] = $fn($content['body']);
+
+            return $content;
+        }
+
+        $walk = function (array $blocks) use (&$walk, $fn, $textKeys): array {
+            foreach ($blocks as &$block) {
+                foreach ($textKeys as $key) {
+                    if (isset($block['props'][$key]) && is_string($block['props'][$key])) {
+                        $block['props'][$key] = $fn($block['props'][$key]);
+                    }
+                }
+
+                if (isset($block['columns'])) {
+                    $block['columns'] = [$walk($block['columns'][0] ?? []), $walk($block['columns'][1] ?? [])];
+                }
+            }
+
+            return $blocks;
+        };
+        $content['blocks'] = $walk($content['blocks']);
+
+        return $content;
+    }
+
     public static function isEmpty(array $content): bool
     {
         $content = self::normalize($content);

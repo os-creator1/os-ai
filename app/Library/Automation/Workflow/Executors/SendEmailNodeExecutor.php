@@ -54,6 +54,11 @@ class SendEmailNodeExecutor implements NodeExecutor
             $unsubscribe = $address === null ? null : EmailSuppression::url((int) $business->id, $address);
         }
 
+        // A step converted from classic text may still hold {FIRST_NAME} / {first_name}: translate them first.
+        $legacy = static fn (string $s): string => ContactMergeFields::legacy($s, $contact);
+        $rich['content'] = EmailContent::mapText($rich['content'], $legacy);
+        $subject = $legacy($subject);
+
         $context = app(AutomationMergeContextFactory::class)->for($enrollment, $business, $contact);
         // Images are resolved from this Business's own library at send time, whatever the saved config says.
         $rich['content'] = app(\App\Library\Newsletters\EmailAssets::class)->enforceOwnership($business, $rich['content']);

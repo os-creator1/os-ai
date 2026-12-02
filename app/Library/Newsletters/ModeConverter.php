@@ -91,10 +91,17 @@ final class ModeConverter
             $losses['Brand colours and fonts'] = true;
         }
 
+        $body = trim(implode("\n\n", array_filter($parts, static fn ($s) => trim($s) !== '')));
+
+        // normalize() caps a simple body; never let that cut the owner's words without saying so.
+        if (mb_strlen($body) > EmailContent::MAX_TEXT) {
+            $losses['Text beyond the ' . number_format(EmailContent::MAX_TEXT) . '-character limit of a simple email'] = true;
+        }
+
         return [
             'content' => EmailContent::normalize([
                 'mode' => EmailContent::MODE_SIMPLE,
-                'body' => trim(implode("\n\n", array_filter($parts, static fn ($s) => trim($s) !== ''))),
+                'body' => $body,
             ]),
             'lossy' => $losses !== [],
             'losses' => array_keys($losses),

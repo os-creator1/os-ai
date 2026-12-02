@@ -27,6 +27,7 @@ class Newsletter extends Model
         'scheduled_at' => 'datetime',
         'confirmed_at' => 'datetime',
         'dispatch_started_at' => 'datetime',
+        'audience_materialized_at' => 'datetime',
         'sent_at' => 'datetime',
     ];
 

@@ -131,12 +131,24 @@
             var s = el('nl-sender').value;
             return Object.assign({ name: el('nl-name').value, content: editor.getContent(), business_email_account_id: s ? Number(s) : null, reply_to: el('nl-reply').value }, meta(), { contact_group_id: el('nl-list').value ? Number(el('nl-list').value) : null });
         }
+        // Saves are chained so two can never overlap, and save() always sends the CURRENT field values.
+        var chain = Promise.resolve({ ok: true });
         function save() {
-            if (!editable) return Promise.resolve();
-            saved.textContent = 'Saving…';
-            return api('PUT', base + '/' + uid, payload()).then(function (r) { saved.textContent = r.ok ? 'Saved' : (r.body.message || 'Could not save'); return r; });
+            if (!editable) return Promise.resolve({ ok: true });
+            clearTimeout(saveTimer);
+            var run = function () {
+                saved.textContent = 'Saving…';
+                return api('PUT', base + '/' + uid, payload()).then(function (r) { saved.textContent = r.ok ? 'Saved' : (r.body.message || 'Could not save'); return r; });
+            };
+            chain = chain.then(run, run);
+            return chain;
         }
-        function queueSave() { clearTimeout(saveTimer); saved.textContent = 'Unsaved changes'; saveTimer = setTimeout(save, 800); }
+        function queueSave() {
+            clearTimeout(saveTimer); saved.textContent = 'Unsaved changes'; saveTimer = setTimeout(save, 800);
+            // The review (recipient count, subject, sender) described the OLD content: make the owner look again.
+            var panel = el('nl-confirm');
+            if (panel && !panel.classList.contains('d-none')) { panel.classList.add('d-none'); saved.textContent = 'Unsaved changes — review again before sending'; }
+        }
 
         editor = MGEmailEditor.mount(el('nl-editor'), {
             content: @json($newsletter->content), editable: editable, assets: @json($assets),
@@ -177,7 +189,13 @@
 
         el('nl-confirm-send').addEventListener('click', function () {
             var when = document.querySelector('input[name=nl-when]:checked').value, out = el('nl-send-result');
-            api('POST', base + '/' + uid + '/send', { when: when, scheduled_local: el('nl-schedule-at').value || null }).then(function (r) {
+            // Flush any pending edit first; never freeze and send older saved values.
+            out.textContent = 'Saving your latest changes…';
+            save().then(function (s) {
+                if (!s.ok) { out.textContent = (s.body && s.body.message) || 'Could not save your latest changes, so nothing was sent.'; return null; }
+                return api('POST', base + '/' + uid + '/send', { when: when, scheduled_local: el('nl-schedule-at').value || null });
+            }).then(function (r) {
+                if (!r) return;
                 out.textContent = r.ok ? (r.body.status === 'scheduled' && r.body.scheduled_at ? 'Scheduled for ' + r.body.scheduled_at : 'Sending started.') : r.body.message || 'Could not send.';
                 if (r.ok) setTimeout(function () { location.reload(); }, 700);
             });

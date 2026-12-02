@@ -347,6 +347,7 @@ final class BusinessEmailSender
             ->where('business_id', $business->id)
             ->when($contact !== null, fn ($q) => $q->where('contact_id', $contact->id), fn ($q) => $q->where('to_email', $to))
             ->where('direction', 'outbound')
+            ->where('source', '!=', BusinessEmailSource::Newsletter->value)
             ->where('created_at', '>=', $since)
             ->count() >= $perContact) {
             throw new BusinessEmailSendRefusedException(BusinessEmailFailureCategory::SendLimitExceeded);

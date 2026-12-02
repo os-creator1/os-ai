@@ -63,6 +63,8 @@ return new class extends Migration {
             $table->timestamp('scheduled_at')->nullable()->index();
             $table->timestamp('confirmed_at')->nullable();
             $table->timestamp('dispatch_started_at')->nullable();
+            // Set once the recipient rows exist; continuation batches never rebuild the audience.
+            $table->timestamp('audience_materialized_at')->nullable();
             $table->timestamp('sent_at')->nullable();
             $table->json('frozen_content')->nullable();
             $table->string('frozen_subject', 200)->nullable();

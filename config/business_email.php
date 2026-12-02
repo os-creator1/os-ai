@@ -126,6 +126,9 @@ return [
 
         // Newsletters are bulk by nature: their own hourly bound, counted separately.
         'newsletter_per_business_per_hour' => 5000,
+
+        // A newsletter queue job stops taking new recipients after this long, leaving room to queue the next batch.
+        'newsletter_batch_seconds' => 60,
     ],
 
 ];

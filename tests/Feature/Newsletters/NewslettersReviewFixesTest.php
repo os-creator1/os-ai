@@ -1,0 +1,172 @@
+<?php
+
+namespace Tests\Feature\Newsletters;
+
+use App\DTO\BusinessEmail\BusinessEmailSendRequest;
+use App\Enums\BusinessEmail\BusinessEmailSource;
+use App\Enums\Automation\Workflow\EnrollmentStatus;
+use App\Enums\Automation\Workflow\WorkflowTriggerType;
+use App\Library\Automation\Workflow\Contracts\EnrollmentService;
+use App\Library\Automation\Workflow\Runtime\WorkflowAdvancer;
+use App\Library\BusinessEmail\BusinessEmailSender;
+use App\Library\Newsletters\EmailContent;
+use App\Library\Newsletters\ModeConverter;
+use App\Library\Newsletters\NewsletterService;
+use App\Models\BusinessEmailMessage;
+use App\Models\Newsletter;
+use App\Models\NewsletterRecipient;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
+use Tests\Feature\Automations\Workflow\Foundations\Support\BuildsFoundationWorkflows;
+use Tests\Feature\BusinessEmail\Concerns\CreatesBusinessEmailFixtures;
+use Tests\TestCase;
+
+/** Regression tests for the independent review of PR #744 (each finding reproduced first). */
+class NewslettersReviewFixesTest extends TestCase
+{
+    use BuildsFoundationWorkflows;
+    use CreatesBusinessEmailFixtures;
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Http::preventStrayRequests();
+        $this->bindFakeEmailProviders();
+    }
+
+    /** @return array{0: object, 1: object, 2: object, 3: int} owner, business, workspace, list id (4 contacts) */
+    private function fixture(int $contacts = 4): array
+    {
+        [$customer, $business, $workspace] = $this->emailTenant();
+        $this->activeAccount($business);
+        for ($i = 1; $i <= $contacts; $i++) {
+            $this->contactWithEmails($business, ["c{$i}@example.com"], null, "C{$i}");
+        }
+
+        return [$customer, $business, $workspace, (int) DB::table('contact_groups')->where('business_id', $business->id)->value('id')];
+    }
+
+    private function scheduled(object $business, int $groupId, string $body = 'Hello'): Newsletter
+    {
+        $content = ['mode' => 'simple', 'body' => $body];
+
+        return Newsletter::query()->create([
+            'business_id' => $business->id, 'name' => 'N', 'subject' => 'S', 'mode' => 'simple', 'content' => $content, 'contact_group_id' => $groupId,
+            'status' => Newsletter::STATUS_SCHEDULED, 'scheduled_at' => now()->subMinute(), 'confirmed_at' => now(), 'frozen_content' => $content,
+            'frozen_subject' => 'S', 'frozen_account_id' => \App\Models\BusinessEmailAccount::query()->where('business_id', $business->id)->value('id'),
+        ]);
+    }
+
+    public function test_newsletters_do_not_consume_the_per_contact_one_to_one_allowance(): void
+    {
+        [, $business] = $this->fixture(1);
+        $contact = \App\Models\Contacts::query()->where('business_id', $business->id)->firstOrFail();
+        $send = fn (string $key, BusinessEmailSource $source) => app(BusinessEmailSender::class)->send(new BusinessEmailSendRequest($business, $contact, 'Hi', 'Body ' . $key, $key, source: $source));
+
+        for ($i = 1; $i <= 6; $i++) {
+            $this->assertSame('accepted', $send("nl-{$i}", BusinessEmailSource::Newsletter)->status->value);
+        }
+
+        // Six newsletter issues in the hour must not block the first ordinary email to that contact.
+        $this->assertSame('accepted', $send('one-to-one', BusinessEmailSource::Manual)->status->value);
+    }
+
+    public function test_converting_overflowing_designed_text_is_reported_as_lossy(): void
+    {
+        $big = str_repeat('a', 15000);
+        $designed = ['mode' => 'designed', 'blocks' => [
+            ['type' => 'text', 'props' => ['text' => $big]], ['type' => 'text', 'props' => ['text' => $big]],
+        ]];
+
+        $result = ModeConverter::toSimple($designed);
+
+        $this->assertTrue($result['lossy']);
+        $this->assertStringContainsString('character limit', implode(' ', $result['losses']));
+    }
+
+    public function test_a_converted_step_keeps_legacy_merge_tokens_working(): void
+    {
+        [, $business] = $this->fixture(0);
+        $business = $this->activate($business);
+        $contact = $this->contactWithEmails($business, ['pat@example.com'], null, 'Pat');
+        $workflow = $this->triggerWorkflow($business, WorkflowTriggerType::ManualEnrollment, [], [[
+            'key' => (string) Str::uuid(), 'type' => 'send_email',
+            'config' => ['subject' => 'Hi {first_name}', 'email_json' => json_encode(['mode' => 'simple', 'body' => 'Dear {FIRST_NAME}, welcome.', 'unsubscribe' => false])],
+        ], $this->endStep()]);
+        $enrollment = app(EnrollmentService::class)->enroll($workflow, $contact, 'm-1');
+        app(WorkflowAdvancer::class)->advance($enrollment);
+
+        $this->assertSame(EnrollmentStatus::Completed, $enrollment->fresh()->status);
+        $this->assertSame('Hi Pat', $this->fakeGoogle->sent[0]->subject);
+        $this->assertStringContainsString('Dear Pat, welcome.', $this->fakeGoogle->sent[0]->bodyText);
+        $this->assertStringNotContainsString('{FIRST_NAME}', $this->fakeGoogle->sent[0]->bodyText);
+    }
+
+    public function test_a_message_the_transport_would_refuse_is_stopped_before_confirm_and_before_a_test(): void
+    {
+        [$customer, $business, $workspace, $groupId] = $this->fixture(1);
+        $this->authenticateAs($customer);
+        $base = url('/workspaces/' . $workspace->uid . '/businesses/' . $business->uid . '/newsletters');
+        $n = Newsletter::query()->create(['business_id' => $business->id, 'name' => 'Long', 'subject' => 'S', 'mode' => 'simple', 'contact_group_id' => $groupId, 'content' => ['mode' => 'simple', 'body' => str_repeat('x', 20000)]]);
+
+        $review = $this->getJson($base . '/' . $n->uid . '/review')->assertOk()->json();
+        $this->assertStringContainsString('too long', implode(' ', $review['issues']));
+        $this->postJson($base . '/' . $n->uid . '/send', ['when' => 'now'])->assertStatus(422);
+        $this->postJson($base . '/' . $n->uid . '/test', ['email' => 'me@example.com'])->assertStatus(422);
+        $this->assertSame('draft', $n->fresh()->status, 'Nothing was frozen.');
+        $this->assertCount(0, $this->fakeGoogle->sent);
+    }
+
+    public function test_batches_continue_the_job_and_the_audience_is_materialized_exactly_once(): void
+    {
+        [, $business, , $groupId] = $this->fixture(5);
+        config(['business_email.send.newsletter_batch_seconds' => 0]); // every batch hands over after ONE recipient
+        $n = $this->scheduled($business, $groupId);
+
+        $inserts = 0;
+        DB::listen(function ($q) use (&$inserts) {
+            if (str_contains(strtolower($q->sql), 'newsletter_recipients') && str_starts_with(strtolower($q->sql), 'insert')) {
+                $inserts++;
+            }
+        });
+
+        \App\Jobs\Newsletters\ProcessNewsletter::dispatch($n->id); // sync queue: each batch queues the next
+
+        $this->assertSame(5, NewsletterRecipient::query()->where('newsletter_id', $n->id)->where('status', 'accepted')->count());
+        $this->assertSame('sent', $n->fresh()->status);
+        $this->assertNotNull($n->fresh()->audience_materialized_at);
+        $this->assertSame(5, $inserts, 'One insert per address in total, not per batch.');
+        $this->assertSame(5, BusinessEmailMessage::query()->where('source', 'newsletter')->count());
+    }
+
+    public function test_an_interrupted_job_is_recovered_without_duplicates(): void
+    {
+        [, $business, , $groupId] = $this->fixture(4);
+        $n = $this->scheduled($business, $groupId);
+
+        // First worker sends part of the issue, then dies (timeout): status stays `sending`, rest pending.
+        config(['business_email.send.newsletter_batch_seconds' => 0]);
+        app(NewsletterService::class)->dispatch($n->id);
+        $this->assertSame('sending', $n->fresh()->status);
+        $done = NewsletterRecipient::query()->where('status', 'accepted')->count();
+        $this->assertGreaterThan(0, $done);
+        $this->assertLessThan(4, $done);
+
+        // Fresh heartbeat: not stalled yet. Stale heartbeat: picked up again.
+        $this->assertNotContains($n->id, app(NewsletterService::class)->dueIds());
+        Carbon::setTestNow(now()->addMinutes(10));
+        $this->assertContains($n->id, app(NewsletterService::class)->dueIds());
+
+        config(['business_email.send.newsletter_batch_seconds' => 60]);
+        $this->artisan('newsletters:dispatch-due')->assertExitCode(0);
+        Carbon::setTestNow();
+
+        $this->assertSame('sent', $n->fresh()->status);
+        $this->assertSame(4, BusinessEmailMessage::query()->where('status', 'accepted')->distinct()->count('to_email'));
+        $this->assertSame(4, BusinessEmailMessage::query()->count(), 'Recovery sent nobody twice.');
+    }
+}

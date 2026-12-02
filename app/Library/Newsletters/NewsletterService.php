@@ -67,7 +67,7 @@ final class NewsletterService
             'reply_to' => $newsletter->reply_to,
             'eligible_recipients' => $audience['stats']['eligible'],
             'audience' => $audience['stats'],
-            'issues' => $this->problems($newsletter, $business),
+            'issues' => array_values(array_filter([...$this->problems($newsletter, $business), $this->lengthProblem($newsletter, $business)])),
             'warnings' => $this->warnings($newsletter, $account),
             'sender_html' => $account === null ? null : $this->providers->for($account->provider)->capabilities()->htmlSend,
         ];
@@ -97,6 +97,27 @@ final class NewsletterService
         }
 
         return $warnings;
+    }
+
+    /**
+     * The transport refuses a message whose text exceeds the sender's bound, and the mandatory
+     * unsubscribe footer counts. Checked on the RENDERED message before anything is frozen or tested.
+     */
+    public function lengthProblem(Newsletter $newsletter, Business $business): ?string
+    {
+        $max = (int) config('business_email.send.max_body_length', 20000);
+        $out = $this->renderer->render(
+            (array) $newsletter->content,
+            (string) $newsletter->subject,
+            $newsletter->preview_text,
+            $this->previewContext($newsletter, $business),
+            EmailSuppression::url((int) $business->id, 'preview@example.com', (int) $newsletter->id),
+            (string) $business->name,
+        );
+
+        return mb_strlen(trim($out['text'])) > $max
+            ? sprintf('This email is too long to send: it is %s characters of text once the unsubscribe footer is added, and the limit is %s. Shorten it.', number_format(mb_strlen(trim($out['text']))), number_format($max))
+            : null;
     }
 
     /** @return list<string> reasons this issue cannot be confirmed yet */
@@ -149,6 +170,10 @@ final class NewsletterService
                 throw new InvalidArgumentException($problems[0]);
             }
 
+            if (($tooLong = $this->lengthProblem($locked, $business)) !== null) {
+                throw new InvalidArgumentException($tooLong);
+            }
+
             if ($sendAt !== null && $sendAt->lte(now()->addMinute()->subSeconds(5))) {
                 throw new InvalidArgumentException('Choose a send time in the future, or send now.');
             }
@@ -171,16 +196,36 @@ final class NewsletterService
         });
     }
 
-    /** Issues whose time has come. @return list<int> */
+    /**
+     * Issues that need a worker: confirmed issues whose time has come, plus issues stuck mid-send
+     * (a job that was killed by its timeout never queues its continuation) — recognised by no
+     * progress for a few minutes while recipients are still waiting.
+     *
+     * @return list<int>
+     */
     public function dueIds(): array
     {
-        return Newsletter::query()
+        $due = Newsletter::query()
             ->where('status', Newsletter::STATUS_SCHEDULED)
             ->where('scheduled_at', '<=', now())
             ->orderBy('scheduled_at')
             ->limit(50)
             ->pluck('id')
             ->all();
+
+        $stalled = Newsletter::query()
+            ->where('status', Newsletter::STATUS_SENDING)
+            ->where('updated_at', '<', now()->subMinutes(3))
+            ->where(function ($q): void {
+                $q->whereNull('audience_materialized_at')
+                    ->orWhereExists(fn ($e) => $e->selectRaw('1')->from('newsletter_recipients as nr')
+                        ->whereColumn('nr.newsletter_id', 'newsletters.id')->where('nr.status', NewsletterRecipient::PENDING));
+            })
+            ->limit(50)
+            ->pluck('id')
+            ->all();
+
+        return array_values(array_unique(array_merge($due, $stalled)));
     }
 
     /**
@@ -218,7 +263,14 @@ final class NewsletterService
             return $newsletter;
         }
 
-        $this->materialize($newsletter, $business);
+        // The audience is built ONCE. insertOrIgnore makes a crash between the inserts and the marker safe to redo.
+        if ($newsletter->audience_materialized_at === null) {
+            $this->materialize($newsletter, $business);
+            Newsletter::query()->whereKey($newsletter->id)->update(['audience_materialized_at' => now()]);
+        }
+
+        // Heartbeat: a worker that dies leaves this stale, which is how dueIds() finds the issue again.
+        Newsletter::query()->whereKey($newsletter->id)->update(['updated_at' => now()]);
 
         $this->sendOpenRecipients($newsletter, $business, [NewsletterRecipient::PENDING], self::BATCH);
 
@@ -226,7 +278,7 @@ final class NewsletterService
     }
 
     /** Recipients handled per queue job, so one job stays well inside the worker timeout. */
-    public const BATCH = 25;
+    public const BATCH = 100;
 
     /** True while recipients are still waiting for their first attempt. */
     public function hasPending(Newsletter $newsletter): bool
@@ -234,17 +286,23 @@ final class NewsletterService
         return NewsletterRecipient::query()->where('newsletter_id', $newsletter->id)->where('status', NewsletterRecipient::PENDING)->exists();
     }
 
-    /** Re-attempt recipients that did not finish. Never touches accepted/unconfirmed rows. */
+    /**
+     * Re-queue recipients that failed. They go back to pending and are sent by the same time-budgeted
+     * queue job as the first pass; the ledger's operation key still guarantees nobody who already
+     * received the issue (accepted) or may have (unconfirmed) is sent to again.
+     */
     public function retry(Newsletter $newsletter, Business $business): Newsletter
     {
         if (! in_array($newsletter->status, [Newsletter::STATUS_SENDING, Newsletter::STATUS_SENT, Newsletter::STATUS_FAILED], true)) {
             return $newsletter;
         }
 
-        $newsletter->forceFill(['status' => Newsletter::STATUS_SENDING])->save();
-        $this->sendOpenRecipients($newsletter, $business, [NewsletterRecipient::PENDING, NewsletterRecipient::FAILED], PHP_INT_MAX);
+        NewsletterRecipient::query()->where('newsletter_id', $newsletter->id)->where('status', NewsletterRecipient::FAILED)
+            ->update(['status' => NewsletterRecipient::PENDING, 'updated_at' => now()]);
 
-        return $this->refreshStatus($newsletter);
+        $newsletter->forceFill(['status' => Newsletter::STATUS_SENDING])->save();
+
+        return $newsletter->fresh();
     }
 
     private function materialize(Newsletter $newsletter, Business $business): void
@@ -277,7 +335,16 @@ final class NewsletterService
             ->limit(min($limit, 100000))
             ->get();
 
-        foreach ($rows as $recipient) {
+        // A batch also stops on a time budget (one provider call can take ~20s, Microsoft needs two), so
+        // the job always has room left to queue its continuation. At least one recipient is always handled.
+        $budget = (float) config('business_email.send.newsletter_batch_seconds', 60);
+        $started = microtime(true);
+
+        foreach ($rows as $i => $recipient) {
+            if ($i > 0 && (microtime(true) - $started) >= $budget) {
+                break;
+            }
+
             $this->sendRecipient($newsletter, $business, $recipient);
         }
     }
@@ -424,6 +491,11 @@ final class NewsletterService
 
         if ($problem !== []) {
             throw new InvalidArgumentException($problem[0]);
+        }
+
+        // The same transport bound as a real send, so a test cannot "succeed" on a message the send would refuse.
+        if (($tooLong = $this->lengthProblem($newsletter, $business)) !== null) {
+            throw new InvalidArgumentException($tooLong);
         }
 
         $account = $this->senders->defaultFor($business);
