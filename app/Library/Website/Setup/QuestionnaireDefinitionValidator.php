@@ -403,8 +403,9 @@ final class QuestionnaireDefinitionValidator
             throw new DomainException("Step '{$key}' sets area_details, which only a business_location string_list supports.");
         }
 
-        if (array_key_exists('max_length', $step) && (! is_int($step['max_length']) || $step['max_length'] < 1 || $step['max_length'] > QuestionnaireAnswerValidator::MAX_DOCUMENT || $inputType !== 'textarea')) {
-            throw new DomainException("Step '{$key}' has an invalid max_length (a whole number up to " . QuestionnaireAnswerValidator::MAX_DOCUMENT . ' on a textarea step).');
+        if (array_key_exists('max_length', $step) && (! is_int($step['max_length']) || $step['max_length'] < 1 || ! in_array($inputType, ['textarea', 'text'], true)
+            || $step['max_length'] > ($inputType === 'text' ? QuestionnaireAnswerValidator::MAX_TEXT : QuestionnaireAnswerValidator::MAX_DOCUMENT))) {
+            throw new DomainException("Step '{$key}' has an invalid max_length (a whole number up to " . QuestionnaireAnswerValidator::MAX_DOCUMENT . ' on a textarea step, up to ' . QuestionnaireAnswerValidator::MAX_TEXT . ' on a text step).');
         }
 
         if (array_key_exists('page_content', $step) && ! (($inputType === 'string_list' && $targetModule === 'business_location') || ($inputType === 'repeatable_group' && $targetModule === 'business_service'))) {

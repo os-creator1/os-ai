@@ -73,7 +73,8 @@ final class QuestionnaireAnswerValidator
         }
 
         match ($inputType) {
-            'text', 'tel' => $this->validateText($value, self::MAX_TEXT),
+            // A step may allow fewer characters than the general limit (never more) through its own `max_length`.
+            'text', 'tel' => $this->validateText($value, max(1, min(self::MAX_TEXT, (int) ($step['max_length'] ?? self::MAX_TEXT)))),
             'email' => $draft ? $this->validateText($value, self::MAX_TEXT) : $this->validateEmail($value, $required),
             'textarea' => $this->validateText($value, max(1, min(self::MAX_DOCUMENT, (int) ($step['max_length'] ?? self::MAX_TEXTAREA)))),
             'select' => $this->validateSelect($step, $value),
