@@ -2303,3 +2303,12 @@ body.wd h1, body.wd h2, body.wd h3, body.wd h4 { font-family: var(--wd-font-head
     .wd-reference-kaleb .wd-row-photo-desktop { display: none; }
     .wd-reference-kaleb .wd-row-photo-phone { display: block; }
 }
+
+/* The reference shows no announcement bar on its plain titled pages (Gallery, Backdrops, availability, legal); the text stays in the page data. */
+.wd-reference-kaleb:has(main .wd-hero-compact) .wd-announce { display: none; }
+
+/* Inner pages on phones (measured on the reference Petal page at 390px): a larger, paler script tagline and more room beneath it. */
+@media (max-width: 767px) {
+    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-hero-tagline { padding-top: 51.8px; font: 700 68px/47.6px "Corinthia", var(--wd-font-script); color: #cbd5e0; }
+    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-hero-is-split .wd-hero-title { margin-top: 38px; }
+}

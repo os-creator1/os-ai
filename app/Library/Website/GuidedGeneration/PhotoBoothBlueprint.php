@@ -104,10 +104,8 @@ final class PhotoBoothBlueprint
             // The references show these pages as a plain titled page on white, not a photographic hero.
             if ($this->isReferenceTemplate($facts) && in_array($type, ['gallery', 'backdrops', 'contact', 'faq', 'packages', 'legal'], true)
                 && ($sections[0]['type'] ?? null) === 'hero') {
+                // The announcement stays in the page's data (every page carries the owner's text); the Luxury design simply does not show the bar on these pages.
                 $sections[0]['data']['compact'] = true;
-                if (($facts['template'] ?? '') === 'photo_booth_reference_kaleb') {
-                    unset($sections[0]['data']['announcement']);
-                }
             }
 
             $pages[] = [
