@@ -8,6 +8,7 @@ use App\Jobs\Newsletters\ProcessNewsletter;
 use App\Library\BusinessEmail\BusinessEmailContactResolver;
 use App\Library\BusinessEmail\BusinessEmailProviderRegistry;
 use App\Library\BusinessEmail\BusinessEmailSenderResolver;
+use App\Library\Automation\Workflow\WorkflowLocationAuthority;
 use App\Library\Newsletters\AudienceResolver;
 use App\Library\Newsletters\EmailAssets;
 use App\Library\Newsletters\EmailContent;
@@ -51,7 +52,25 @@ class NewslettersController extends CustomerBaseController
     {
         $this->authorize(self::FEATURE);
 
-        return $this->resolveEntitledBusinessTenancy($workspaceUid, $businessUid, self::FEATURE)[1];
+        $business = $this->resolveEntitledBusinessTenancy($workspaceUid, $businessUid, self::FEATURE)[1];
+
+        // A newsletter speaks for the WHOLE Business (its list spans every Location). A member whose Location
+        // access is narrowed may not send business-wide — the same "full reach" rule business-wide Automations use.
+        abort_unless(
+            app(WorkflowLocationAuthority::class)->hasFullReach((int) Auth::id(), $business),
+            403,
+            'Newsletters go to your whole business, so they need access to every location. Ask the account owner to widen your location access.',
+        );
+
+        return $business;
+    }
+
+    /** Oversized editor content is refused with a reason; it is never silently cut short and reported as saved. */
+    private function oversized(?array $content): ?JsonResponse
+    {
+        $problem = $content === null ? null : EmailContent::overflow($content);
+
+        return $problem === null ? null : response()->json(['message' => $problem, 'errors' => ['content' => [$problem]]], 422);
     }
 
     private function issue(Business $business, string $uid): Newsletter
@@ -206,6 +225,10 @@ class NewslettersController extends CustomerBaseController
             'reply_to' => ['sometimes', 'nullable', 'string', 'max:254'],
         ]);
 
+        if (($refused = $this->oversized($data['content'] ?? null)) !== null) {
+            return $refused;
+        }
+
         $fill = [];
 
         foreach (['name', 'subject', 'preview_text'] as $field) {
@@ -257,6 +280,10 @@ class NewslettersController extends CustomerBaseController
             'content' => ['sometimes', 'array'],
             'confirm_discard' => ['sometimes', 'boolean'],
         ]);
+
+        if (($refused = $this->oversized($data['content'] ?? null)) !== null) {
+            return $refused;
+        }
 
         $current = EmailContent::normalize($data['content'] ?? (array) $newsletter->content);
 
@@ -451,6 +478,10 @@ class NewslettersController extends CustomerBaseController
             'preview_text' => ['nullable', 'string', 'max:200'],
             'content' => ['required', 'array'],
         ]);
+
+        if (($refused = $this->oversized($data['content'])) !== null) {
+            return $refused;
+        }
 
         $content = $this->assets->enforceOwnership($business, EmailContent::normalize($data['content']));
 

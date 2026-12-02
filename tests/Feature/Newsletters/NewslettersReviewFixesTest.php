@@ -202,4 +202,71 @@ class NewslettersReviewFixesTest extends TestCase
         $this->assertNotSame([], $registry->validateConfig($type, ['subject' => 'S', 'email_json' => json_encode(['mode' => 'designed', 'blocks' => [['type' => 'text', 'props' => ['text' => str_repeat('y', 12000)]], ['type' => 'text', 'props' => ['text' => str_repeat('z', 12000)]]]])]));
         $this->assertSame([], $registry->validateConfig($type, ['subject' => 'S', 'email_json' => json_encode(['mode' => 'simple', 'body' => str_repeat('x', 19000), 'unsubscribe' => true])]));
     }
+
+    private function grantLocations(object $workspace, object $business, \App\Models\Customer $customer, array $locations): void
+    {
+        $membership = $this->member($workspace, $customer->user, \App\Enums\Workspace\WorkspaceMembershipRole::Staff, \App\Enums\Workspace\WorkspaceBusinessAccessScope::Selected);
+        $this->assign($membership, $business);
+        $membership->forceFill(['location_access_scope' => \App\Enums\Workspace\LocationAccessScope::Selected])->save();
+
+        foreach ($locations as $location) {
+            app(\App\Repositories\Contracts\WorkspaceMembershipLocationRepository::class)->assign($membership, $location);
+        }
+    }
+
+    public function test_a_location_restricted_member_cannot_send_business_wide_but_full_reach_can(): void
+    {
+        [$owner, $business, $workspace, $groupId] = $this->fixture(2);
+        $locA = \App\Models\BusinessLocation::query()->where('business_id', $business->id)->firstOrFail();
+        $locB = $this->makeLocation($business, 'Location B');
+        $base = url('/workspaces/' . $workspace->uid . '/businesses/' . $business->uid . '/newsletters');
+        $perms = array_values(array_unique(array_merge(['access_backend'], $this->allCustomerPermissions())));
+
+        $narrow = $this->createCustomer();
+        $this->grantLocations($workspace, $business, $narrow, [$locA]);
+        $wide = $this->createCustomer();
+        $this->grantLocations($workspace, $business, $wide, [$locA, $locB]);
+
+        // Refused: browsers get the app's usual not-found page, JSON callers the real 403.
+        $this->authenticateAs($narrow, $perms);
+        $this->get($base)->assertNotFound();
+        $this->postJson($base, ['name' => 'Sneaky', 'mode' => 'simple'])->assertForbidden();
+        $this->postJson($base . '/render', ['content' => ['mode' => 'simple', 'body' => 'x']])->assertForbidden();
+        $this->assertSame(0, Newsletter::query()->count(), 'A location-restricted member creates nothing.');
+
+        $n = Newsletter::query()->create(['business_id' => $business->id, 'name' => 'Owned', 'subject' => 'S', 'mode' => 'simple', 'contact_group_id' => $groupId, 'content' => ['mode' => 'simple', 'body' => 'Hi']]);
+        $this->postJson($base . '/' . $n->uid . '/send', ['when' => 'now'])->assertForbidden();
+        $this->assertSame('draft', $n->fresh()->status);
+        $this->assertCount(0, $this->fakeGoogle->sent);
+
+        // Reaching every Location is "the whole business": allowed, like the owner.
+        $this->authenticateAs($wide, $perms);
+        $this->get($base)->assertOk();
+        $this->authenticateAs($owner);
+        $this->get($base)->assertOk();
+    }
+
+    public function test_oversized_content_is_refused_not_silently_shortened(): void
+    {
+        [$customer, $business, $workspace] = $this->fixture(1);
+        $this->authenticateAs($customer);
+        $base = url('/workspaces/' . $workspace->uid . '/businesses/' . $business->uid . '/newsletters');
+        $n = Newsletter::query()->create(['business_id' => $business->id, 'name' => 'Big', 'subject' => 'S', 'mode' => 'simple', 'content' => ['mode' => 'simple', 'body' => 'original']]);
+
+        $this->putJson($base . '/' . $n->uid, ['content' => ['mode' => 'simple', 'body' => str_repeat('a', 20013)]])->assertStatus(422)->assertJsonPath('errors.content.0', fn ($m) => str_contains($m, 'too long'));
+        $this->assertSame('original', $n->fresh()->content['body'], 'Nothing was stored.');
+
+        $this->putJson($base . '/' . $n->uid, ['content' => ['mode' => 'designed', 'blocks' => [['type' => 'text', 'props' => ['text' => str_repeat('b', 20001)]]]]])->assertStatus(422);
+        $many = array_fill(0, EmailContent::MAX_BLOCKS + 1, ['type' => 'spacer', 'props' => []]);
+        $this->putJson($base . '/' . $n->uid, ['content' => ['mode' => 'designed', 'blocks' => $many]])->assertStatus(422);
+        $this->postJson($base . '/designs', ['name' => 'D', 'content' => ['mode' => 'simple', 'body' => str_repeat('a', 20013)]])->assertStatus(422);
+
+        // Content exactly at the limit is accepted unchanged.
+        $this->putJson($base . '/' . $n->uid, ['content' => ['mode' => 'simple', 'body' => str_repeat('a', 20000)]])->assertOk();
+        $this->assertSame(20000, mb_strlen($n->fresh()->content['body']));
+
+        $registry = app(\App\Library\Automation\Workflow\NodeTypeRegistry::class);
+        $errors = $registry->validateConfig(\App\Enums\Automation\Workflow\WorkflowNodeType::SendEmail, ['subject' => 'S', 'email_json' => json_encode(['mode' => 'simple', 'body' => str_repeat('a', 20013), 'unsubscribe' => false])]);
+        $this->assertStringContainsString('too long', implode(' ', $errors));
+    }
 }

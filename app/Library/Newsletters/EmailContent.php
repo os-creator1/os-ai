@@ -56,6 +56,51 @@ final class EmailContent
     }
 
     /**
+     * Why RAW (not yet normalized) content cannot be stored without losing words, or null when it fits.
+     * normalize() caps sizes to keep the renderer safe; callers that SAVE must refuse oversized input
+     * instead, so nothing is silently shortened and reported as saved.
+     *
+     * @param array<string, mixed> $raw
+     */
+    public static function overflow(array $raw): ?string
+    {
+        if (($raw['mode'] ?? null) !== self::MODE_DESIGNED) {
+            return mb_strlen((string) ($raw['body'] ?? '')) > self::MAX_TEXT
+                ? sprintf('This message is too long to save: the limit is %s characters.', number_format(self::MAX_TEXT))
+                : null;
+        }
+
+        $count = 0;
+        $problem = null;
+        $walk = function (mixed $blocks) use (&$walk, &$count, &$problem): void {
+            foreach (is_array($blocks) ? $blocks : [] as $block) {
+                if (! is_array($block)) {
+                    continue;
+                }
+
+                $count++;
+
+                foreach (is_array($block['props'] ?? null) ? $block['props'] : [] as $value) {
+                    if (is_string($value) && mb_strlen($value) > self::MAX_TEXT) {
+                        $problem ??= sprintf('A block has too much text to save: the limit is %s characters per block.', number_format(self::MAX_TEXT));
+                    }
+                }
+
+                foreach (is_array($block['columns'] ?? null) ? $block['columns'] : [] as $column) {
+                    $walk($column);
+                }
+            }
+        };
+        $walk($raw['blocks'] ?? []);
+
+        if ($problem === null && is_array($raw['blocks'] ?? null) && count($raw['blocks']) > self::MAX_BLOCKS) {
+            $problem = sprintf('This email has too many blocks to save: the limit is %d.', self::MAX_BLOCKS);
+        }
+
+        return $problem;
+    }
+
+    /**
      * The rich email an Automations Send email step carries, or null for a classic plain-text
      * step. The step stores its own copy as JSON in `email_json` ({mode, body|blocks, theme,
      * unsubscribe}); a malformed value is treated as "no rich content", never as a crash.

@@ -348,7 +348,9 @@ class NodeTypeRegistry
         $rich = \App\Library\Newsletters\EmailContent::fromStepConfig($config);
 
         if ($rich !== null) {
-            if (\App\Library\Newsletters\EmailContent::isEmpty($rich['content'])) {
+            if (($raw = json_decode((string) ($config['email_json'] ?? ''), true)) && ($over = \App\Library\Newsletters\EmailContent::overflow($raw)) !== null) {
+                $errors[] = $over;
+            } elseif (\App\Library\Newsletters\EmailContent::isEmpty($rich['content'])) {
                 $errors[] = 'Write the email you want to send.';
             } else {
                 // The step is sent through the same bounded transport as every email, and the unsubscribe footer

@@ -146,7 +146,7 @@
         function blockForm(b, inColumn) {
             var p = b.props, f = [];
             if (b.type === 'text') {
-                f.push(field('Text (blank line = new paragraph; **bold**, _italic_, [label](https://link))', bind(p, 'text', 'textarea', { rows: 5, 'data-field': 'text' })));
+                f.push(field('Text (blank line = new paragraph; **bold**, _italic_, [label](https://link))', bind(p, 'text', 'textarea', { rows: 5, maxlength: 20000, 'data-field': 'text' })));
                 f.push(h('div', { class: 'ee-row' }, [field('Align', select(p, 'align', ALIGN)), field('Size', bind(p, 'size', 'input', { type: 'number', min: 12, max: 28, placeholder: '16' })), field('Colour', color(p, 'color', content.theme ? content.theme.text_color : '#1f2937'))]));
             } else if (b.type === 'heading') {
                 f.push(field('Headline', bind(p, 'text', 'input', { 'data-field': 'headline' })));
@@ -215,7 +215,7 @@
 
         /* ---------- simple mode ---------- */
         function simpleForm() {
-            var ta = h('textarea', { class: 'form-control', rows: 12, 'data-role': 'ee-simple-body', disabled: !editable, placeholder: 'Hi {{contact.first_name|there}},\n\nWrite your message…' });
+            var ta = h('textarea', { class: 'form-control', rows: 12, maxlength: 20000, 'data-role': 'ee-simple-body', disabled: !editable, placeholder: 'Hi {{contact.first_name|there}},\n\nWrite your message…' });
             ta.value = content.body || '';
             ta.addEventListener('input', function () { content.body = ta.value; changed(); });
             function wrapSel(l, r) {
