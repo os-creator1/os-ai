@@ -11,6 +11,7 @@
     $fmt = fn ($n) => number_format((int) $n);
     $rate = fn ($v) => $v === null ? '—' : rtrim(rtrim(number_format($v, 1), '0'), '.') . '%';
     $isAgency = $mode === 'agency';
+    $isPlatform = $mode === 'platform';
     $showCalendar = $isAgency || ! empty($hasBooking);
     $showForm = ! $isAgency && ! empty($hasForm);
     $peak = $report ? max(1, max(array_column($report['series'], 'visits') ?: [0])) : 1;
@@ -71,7 +72,11 @@
     @if ($report === null)
         <div class="wa-card" data-testid="analytics-not-started">
             <h3>No measurement yet</h3>
+            @if ($isPlatform)
+            <p class="mb-0">Measurement starts the first time a visitor views a public marketing page (home, product, solutions, how it works, customers, pricing). Nothing has been measured so far, so there are no numbers to show — not even zeros. Visits from signed-in users, /photobooth, /dogs and customer websites are never counted here.</p>
+            @else
             <p class="mb-0">Analytics starts the first time your published @if ($isAgency) landing page @else website @endif is viewed by a visitor. Nothing has been measured so far, so there are no numbers to show — not even zeros.@if ($isAgency) Publish the page on the Landing Page tab, then paste its link into your next SMS campaign.@endif</p>
+            @endif
         </div>
     @else
         <div class="wa-head">
@@ -141,7 +146,7 @@
             @endif
         </div>
 
-        @if (! $isAgency && ! $showCalendar && ! $showForm)
+        @if (! $isAgency && ! $isPlatform && ! $showCalendar && ! $showForm)
             <div class="wa-notice" data-testid="no-goal-note">Your published site has no live lead form or booking calendar, so only traffic is measured here. Add a form on the Forms tab to measure inquiries.</div>
         @endif
 

@@ -54,6 +54,20 @@ final class AnalyticsProperties
         );
     }
 
+    /** The one platform-owned property of the public marketing site. No workspace owns it (workspace_id 0). */
+    public function ensureForPlatform(): WebsiteAnalyticsProperty
+    {
+        return $this->ensure(
+            ['platform_site' => WebsiteAnalyticsProperty::PLATFORM_MARKETING],
+            ['owner_type' => WebsiteAnalyticsProperty::OWNER_PLATFORM, 'workspace_id' => 0, 'business_id' => null],
+        );
+    }
+
+    public function findForPlatform(): ?WebsiteAnalyticsProperty
+    {
+        return WebsiteAnalyticsProperty::query()->where('platform_site', WebsiteAnalyticsProperty::PLATFORM_MARKETING)->first();
+    }
+
     public function findForAgencySite(AgencySite $site): ?WebsiteAnalyticsProperty
     {
         return WebsiteAnalyticsProperty::query()->where('agency_site_id', $site->id)->first();
@@ -82,6 +96,10 @@ final class AnalyticsProperties
     /** Is the measured site still live right now? A property of an unpublished/suspended site accepts nothing. */
     public function isLive(WebsiteAnalyticsProperty $property): bool
     {
+        if ($property->owner_type === WebsiteAnalyticsProperty::OWNER_PLATFORM) {
+            return (bool) config('marketing.enabled', true);
+        }
+
         if ($property->owner_type === WebsiteAnalyticsProperty::OWNER_AGENCY_SITE) {
             $site = AgencySite::query()->find($property->agency_site_id);
             $agency = $site === null ? null : Workspace::query()->find($site->agency_workspace_id);
@@ -97,6 +115,13 @@ final class AnalyticsProperties
     /** May this booking type's calendar be reported under this property? (Its business must be the property's own.) */
     public function ownsBookingType(WebsiteAnalyticsProperty $property, ?string $bookingTypeUuid): bool
     {
+        // The platform's only calendar is the designated /book-demo booking type.
+        if ($property->owner_type === WebsiteAnalyticsProperty::OWNER_PLATFORM) {
+            $designated = config('demo_booking.booking_type_uuid');
+
+            return is_string($bookingTypeUuid) && is_string($designated) && $designated !== '' && strtolower($designated) === strtolower($bookingTypeUuid);
+        }
+
         if ($property->business_id === null || ! is_string($bookingTypeUuid) || ! Str::isUuid($bookingTypeUuid)) {
             return false;
         }

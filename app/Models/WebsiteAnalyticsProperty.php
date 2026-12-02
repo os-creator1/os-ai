@@ -13,6 +13,11 @@ class WebsiteAnalyticsProperty extends Model
 
     public const OWNER_WEBSITE = 'website';
 
+    /** The public MotionGrove marketing site itself (Platform Owner → Website Analytics). */
+    public const OWNER_PLATFORM = 'platform';
+
+    public const PLATFORM_MARKETING = 'marketing';
+
     protected $guarded = [];
 
     protected $casts = [

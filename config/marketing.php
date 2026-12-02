@@ -567,7 +567,7 @@ return [
     | Testimonials (CMS-ready shape — see HANDOFF.md)
     |   context: 'motiongrove' | 'jazmin_media' | null (origin not confirmed)
     | Every value that is not supplied yet is null. Do not invent any of it.
-    | The five slots and their order follow the approved design; slot 4 is the
+    | The first five slots and their order follow the approved design; slot 6 is a later supplied testimonial; slot 4 is the
     | historical Jazmin Media client slot.
     |--------------------------------------------------------------------------
     */
@@ -577,6 +577,8 @@ return [
         ['id' => 'story-3', 'youtubeId' => 'l7L4vXSwYMk', 'format' => 'standard', 'customerName' => null, 'businessName' => null, 'category' => null, 'location' => null, 'quote' => null, 'context' => null, 'featured' => false, 'order' => 3, 'visible' => true],
         ['id' => 'story-4', 'youtubeId' => 'h-YIMbpoTxw', 'format' => 'standard', 'customerName' => null, 'businessName' => null, 'category' => null, 'location' => null, 'quote' => null, 'context' => null, 'featured' => false, 'order' => 4, 'visible' => true],
         ['id' => 'story-5', 'youtubeId' => 'YrB0XJeqz1s', 'format' => 'short', 'customerName' => null, 'businessName' => null, 'category' => null, 'location' => null, 'quote' => null, 'context' => null, 'featured' => false, 'order' => 5, 'visible' => true],
+        // Supplied customer video testimonial (https://youtu.be/v7H4LOfOKAc). No verified name, business, quote or origin: neutral label only.
+        ['id' => 'story-6', 'youtubeId' => 'v7H4LOfOKAc', 'format' => 'standard', 'customerName' => 'Customer testimonial', 'businessName' => null, 'category' => null, 'location' => null, 'quote' => null, 'context' => null, 'featured' => false, 'order' => 6, 'visible' => true],
     ],
 
     /*

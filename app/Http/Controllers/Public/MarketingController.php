@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Library\AgencySite\OfficialDomainPaths;
 use App\Library\Marketing\CallOnlyMarketingSite;
 use App\Library\Marketing\MarketingSite;
+use App\Library\WebsiteAnalytics\AnalyticsClientConfig;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -125,6 +126,9 @@ class MarketingController extends Controller
             'mg' => $this->site,
             'page' => $page,
             'meta' => $this->site->meta($page),
+            // Platform Owner → Website Analytics. Only this method (the main marketing pages) measures the platform
+            // property; /photobooth and /dogs render elsewhere and keep their own Agency tracking.
+            'analytics' => app(AnalyticsClientConfig::class)->forPlatform($this->site),
         ]);
     }
 }

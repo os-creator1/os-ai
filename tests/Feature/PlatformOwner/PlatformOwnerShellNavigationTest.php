@@ -46,6 +46,7 @@ class PlatformOwnerShellNavigationTest extends TestCase
         'Announcements' => 'platform-announcements',
         'Platform Automations' => 'platform-automations',
         'Demo Form' => 'platform-owner/marketing/demo-form',
+        'Website Analytics' => 'platform-owner/marketing/website-analytics',
         'Audit Logs' => 'platform-owner/audit',
         'Administrators' => 'administrators',
         'Roles' => 'roles',

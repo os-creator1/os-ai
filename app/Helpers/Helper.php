@@ -782,6 +782,15 @@
                         'access'     => 'access backend',
                         'admin_only' => true,
                     ],
+                    [
+                        'url'        => url(config('app.admin_path') . '/platform-owner/marketing/website-analytics'),
+                        'slug'       => config('app.admin_path') . '/platform-owner/marketing/website-analytics',
+                        'name'       => 'Website Analytics',
+                        'i18n'       => 'Website Analytics',
+                        'icon'       => 'bar-chart-2',
+                        'access'     => 'access backend',
+                        'admin_only' => true,
+                    ],
                     ['navheader' => 'Governance', 'admin_only' => true],
                     [
                         'url'        => url(config('app.admin_path') . '/platform-owner/audit'),
