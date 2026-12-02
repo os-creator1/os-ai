@@ -1222,7 +1222,7 @@ final class MediaBindingService
                 ? array_values(array_filter($assets, fn ($asset) => ! in_array($asset->uid, $this->usedAssetUids($pages), true)))
                 : $assets;
             $pool = $pool === [] ? $assets : $pool;
-            $items = array_map(fn ($asset) => array_filter(['image' => $asset->uid, 'shape' => match ((string) $asset->category_tag) { 'tile_wide' => 'wide', 'tile_square' => 'square', default => null }]), array_slice($pool, 0, max(24, $this->galleryPageLimit($website))));
+            $items = array_map(fn ($asset) => array_filter(['image' => $asset->uid, 'shape' => (string) $website->template_key !== 'photo_booth_reference_kaleb' ? null : match ((string) $asset->category_tag) { 'tile_wide' => 'wide', 'tile_square' => 'square', default => null }]), array_slice($pool, 0, max(24, $this->galleryPageLimit($website))));
             $pages[$index]['sections'] = $this->withContentSection($page['sections'] ?? [], ['type' => 'gallery', 'data' => ['heading' => 'Photos', 'items' => $items]]);
         }
 

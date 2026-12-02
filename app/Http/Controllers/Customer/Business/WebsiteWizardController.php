@@ -1438,7 +1438,7 @@ class WebsiteWizardController extends CustomerBaseController
         $asset = WebsiteAsset::where('website_id', $website->id)->where('uid', $assetUid)->where('purpose', WebsiteAssetPurpose::Gallery->value)->first();
         abort_unless($asset !== null, 404);
 
-        $request->validate(['title' => 'nullable|string|max:160', 'category_tag' => 'nullable|string|max:80', 'alt_text' => 'nullable|string|max:160']);
+        $request->validate(['title' => 'nullable|string|max:160', 'category_tag' => 'nullable|string|max:80', 'alt_text' => 'nullable|string|max:160', 'rendition' => 'nullable|file|mimes:webp|max:8192']);
 
         // A niche that defines a category vocabulary for its gallery step
         // accepts only those keys — never free text.
@@ -1458,6 +1458,11 @@ class WebsiteWizardController extends CustomerBaseController
 
                 if ($request->boolean('is_cover')) {
                     $this->gallery->setCover($website, $asset);
+                }
+
+                // An optional ready-made rendition (WebP, same picture) offered to browsers beside the original.
+                if ($request->hasFile('rendition')) {
+                    $this->gallery->attachRendition($website, $asset, $request->file('rendition'));
                 }
             });
         } catch (GenerationInProgressException $e) {

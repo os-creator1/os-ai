@@ -364,7 +364,77 @@ final class PageContent
         $flushParagraph();
         $flushList();
 
-        return $blocks;
+        return self::fit($blocks);
+    }
+
+    /**
+     * Makes accepted owner text fit what a page section can hold, without cutting a word: a paragraph or heading over 6,000 characters becomes
+     * several, a list longer than 80 items several lists, a list item over the item limits an ordinary paragraph, and when more than 400 blocks
+     * result, neighbouring paragraphs are joined. (The wizard accepts up to 12,000 characters, so an accepted document can never block a build.)
+     *
+     * @param  array<int, array<string, mixed>>  $blocks
+     * @return array<int, array<string, mixed>>
+     */
+    private static function fit(array $blocks): array
+    {
+        $chunk = function (string $text): array {
+            $parts = [];
+            while (mb_strlen($text) > 6000) {
+                $cut = mb_strrpos(mb_substr($text, 0, 6000), ' ') ?: 6000;
+                $parts[] = rtrim(mb_substr($text, 0, $cut));
+                $text = ltrim(mb_substr($text, $cut));
+            }
+            $parts[] = $text;
+
+            return $parts;
+        };
+        $out = [];
+
+        foreach ($blocks as $block) {
+            if ($block['type'] === 'list') {
+                $run = [];
+                $flush = function () use (&$run, &$out) {
+                    foreach (array_chunk($run, 80) as $items) {
+                        $out[] = ['type' => 'list', 'items' => $items];
+                    }
+                    $run = [];
+                };
+                foreach ($block['items'] as $item) {
+                    $tooLong = mb_strlen((string) ($item['text'] ?? '')) > 1000 || mb_strlen((string) ($item['name'] ?? '')) > 200 || mb_strlen((string) ($item['description'] ?? '')) > 1500;
+                    if (! $tooLong) {
+                        $run[] = $item;
+
+                        continue;
+                    }
+                    $flush();
+                    $plain = (string) ($item['text'] ?? trim(($item['name'] ?? '') . ': ' . ($item['description'] ?? ''), ': '));
+                    foreach ($chunk($plain) as $part) {
+                        $out[] = ['type' => 'paragraph', 'text' => $part];
+                    }
+                }
+                $flush();
+
+                continue;
+            }
+            foreach ($chunk((string) ($block['text'] ?? '')) as $part) {
+                $out[] = ['text' => $part] + $block;
+            }
+        }
+
+        if (count($out) > 400) {
+            $merged = [];
+            foreach ($out as $block) {
+                $last = count($merged) - 1;
+                if ($last >= 0 && $block['type'] === 'paragraph' && $merged[$last]['type'] === 'paragraph' && mb_strlen($merged[$last]['text'] . ' ' . $block['text']) <= 6000) {
+                    $merged[$last]['text'] .= ' ' . $block['text'];
+                } else {
+                    $merged[] = $block;
+                }
+            }
+            $out = $merged;
+        }
+
+        return $out;
     }
 
     /**
@@ -503,11 +573,8 @@ final class PageContent
             return null;
         }
 
-        if (preg_match('#^https?://[^/\s]+#i', $url) === 1 || preg_match('/^(mailto|tel):[^\s]+$/i', $url) === 1) {
-            return $url;
-        }
-
-        return null;
+        // The same policy the page sections enforce (https, tel: or mailto: only), so an accepted link can never block a build.
+        return \App\Library\Website\WebsiteUrlRules::isValid($url) ? $url : null;
     }
 
     /**

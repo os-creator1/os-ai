@@ -2311,6 +2311,9 @@ figure img.wd-row-photo-phone, .wd-reference-kaleb .wd-ref-feature-rows figure i
 @media (max-width: 767px) {
     .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-hero-tagline { padding-top: 51.8px; font: 700 68px/47.6px "Corinthia", var(--wd-font-script); color: #cbd5e0; }
     .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-hero-is-split .wd-hero-title { margin-top: 38px; }
+    /* The booth page's tagline keeps the Home page's 54px size (measured on the reference Magic Mirror page). */
+    .wd-reference-kaleb:has(main .wd-hero-inner-page):has(.wd-ref-dest-service-detail) .wd-hero-tagline { padding-top: 83.3px; font: 700 54px/37.8px "Corinthia", var(--wd-font-script); }
+    .wd-reference-kaleb:has(main .wd-hero-inner-page):has(.wd-ref-dest-service-detail) .wd-hero-is-split .wd-hero-title { margin-top: 6px; }
     .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-availability .website-cta > p { margin-top: -2.8px; padding: 0 4px 30px; }
     .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-band.wd-ref-availability { padding-bottom: calc(59.3px + 12px); }
     .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-feature-rows .wd-features-intro { padding: 0 35px 32.8px; }
@@ -2415,7 +2418,10 @@ figure img.wd-row-photo-phone, .wd-reference-kaleb .wd-ref-feature-rows figure i
 .wd-reference-kaleb .wd-ref-legal .website-text-body { max-width: none; width: auto; margin: 0; }
 .wd-reference-kaleb .wd-ref-legal .website-text-body p:first-child, .wd-reference-kaleb .wd-ref-legal .website-text-body > :first-child { font-size: 20px; }
 
-/* Event pages on phones (measured on the reference): the award badges keep their 100px height instead of their natural size. */
+/* Event and booth pages on phones (measured on the reference): the award badges keep their 100px height instead of their natural size. */
 @media (max-width: 767px) {
-    .wd-reference-kaleb:has(main .wd-hero-inner-page):has(.wd-ref-dest-event) .wd-ref-badges .website-gallery-item img { height: 100px; width: auto; max-width: 100%; }
+    .wd-reference-kaleb:has(main .wd-hero-inner-page):is(:has(.wd-ref-dest-event), :has(.wd-ref-dest-service-detail)) .wd-ref-badges .website-gallery-item img { height: 100px; width: auto; max-width: 100%; }
+}
+@media (max-width: 340px) {
+    .wd-reference-kaleb .wd-band.wd-band-gallery:not(.wd-ref-badges) { padding-top: 5.1px; }
 }

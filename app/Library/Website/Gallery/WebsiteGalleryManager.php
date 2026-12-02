@@ -81,6 +81,12 @@ final class WebsiteGalleryManager
      * @throws InvalidWebsiteAssetException on the first invalid file, or when a server-enforced cap would be exceeded —
      *         nothing from this call is stored once any file in it would push the Website over a cap.
      */
+    /** Attaches an owner-supplied WebP rendition to one of the website's gallery photos (see WebsiteAssetUploadService::attachRendition). */
+    public function attachRendition(Website $website, WebsiteAsset $asset, UploadedFile $file): array
+    {
+        return $this->uploads->attachRendition($website, $asset, $file);
+    }
+
     public function uploadMany(Website $website, array $files, WebsiteAssetPurpose $purpose, ?string $categoryTag = null): array
     {
         /** @var array<int, WebsiteAsset> $createdAssets */

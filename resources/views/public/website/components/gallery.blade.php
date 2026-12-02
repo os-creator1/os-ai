@@ -29,9 +29,9 @@
                 <div class="website-gallery-item @if (! empty($item['shape'])) website-gallery-item-{{ $item['shape'] === 'square' ? 'square' : 'wide' }} @endif">
                     {{-- An owner-supplied https address (a press or award mention) makes the picture a link; nothing else is ever linked. --}}
                     @if (! empty($item['link_url']) && \App\Library\Website\Design\WebsiteLegalLinks::clean($item['link_url']) !== null)
-                        <a href="{{ $item['link_url'] }}" rel="noopener noreferrer" target="_blank">{{ \App\Library\Website\Media\ResponsiveImage::tag($assetsByUid[$item['image']], '(min-width: 960px) 33vw, 50vw') }}</a>
+                        <a href="{{ $item['link_url'] }}" rel="noopener noreferrer" target="_blank">{{ \App\Library\Website\Media\ResponsiveImage::tag($assetsByUid[$item['image']], '(min-width: 960px) 33vw, 50vw', ['rendition_sizes' => '(max-width: 767px) 768px, (max-width: 1199px) 900px, 1200px']) }}</a>
                     @else
-                        {{ \App\Library\Website\Media\ResponsiveImage::tag($assetsByUid[$item['image']], '(min-width: 960px) 33vw, 50vw') }}
+                        {{ \App\Library\Website\Media\ResponsiveImage::tag($assetsByUid[$item['image']], '(min-width: 960px) 33vw, 50vw', ['rendition_sizes' => '(max-width: 767px) 768px, (max-width: 1199px) 900px, 1200px']) }}
                     @endif
                 </div>
             @endif

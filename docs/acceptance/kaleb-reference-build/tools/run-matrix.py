@@ -15,6 +15,10 @@ if sh('git', 'rev-parse', 'HEAD') != m['commit']: problems.append('HEAD differs 
 if sh('git', 'status', '--porcelain', '--', 'app', 'public', 'resources', 'database', 'tests'): problems.append('uncommitted changes in rendering paths')
 for f, digest in m['css_sha256'].items():
     if h(f'{repo}/public/css/{f}') != digest: problems.append(f'{f} changed since the dump was frozen')
+tree = lambda d: hashlib.sha256(''.join(f'{n}:{h(os.path.join(r, n))}\n' for r, _, fs in sorted(os.walk(d)) for n in sorted(fs)).encode()).hexdigest()
+if m.get('media_tree_sha256') and tree(f'{dump}/images') != m['media_tree_sha256']: problems.append('the dump images changed since it was frozen')
+fonts = f'{repo}/public/fonts'
+if m.get('fonts_tree_sha256') and os.path.isdir(fonts) and tree(fonts) != m['fonts_tree_sha256']: problems.append('the fonts changed since the dump was frozen')
 for page, digest in m['pages'].items():
     if h(f'{dump}/{page}.html') != digest: problems.append(f'{page}.html changed')
 if problems: sys.exit('REFUSED: ' + '; '.join(problems))

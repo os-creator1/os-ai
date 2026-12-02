@@ -74,6 +74,50 @@ class WebsiteGalleryManagerTest extends TestCase
         $manager->uploadMany($website, [$file()], WebsiteAssetPurpose::Gallery, null);
     }
 
+    public function test_an_owner_supplied_rendition_is_stored_as_uploaded_for_the_same_picture_only(): void
+    {
+        [, $business] = $this->entitledTenant();
+        $website = $this->createWebsite($business);
+        $manager = app(WebsiteGalleryManager::class);
+        $tmp = sys_get_temp_dir();
+        $image = function (int $w, int $h, string $kind) use ($tmp): \Illuminate\Http\UploadedFile {
+            $im = imagecreatetruecolor($w, $h);
+            imagefill($im, 0, 0, imagecolorallocate($im, 200, 40, 40));
+            $path = tempnam($tmp, 'rend') . '.' . $kind;
+            $kind === 'webp' ? imagewebp($im, $path, 80) : imagepng($im, $path);
+
+            return new \Illuminate\Http\UploadedFile($path, 'r.' . $kind, 'image/' . $kind, null, true);
+        };
+
+        $asset = $manager->uploadMany($website, [$image(120, 80, 'png')], WebsiteAssetPurpose::Gallery)[0];
+
+        $file = $image(60, 40, 'webp');
+        $bytes = file_get_contents($file->getRealPath());
+        $stored = $manager->attachRendition($website, $asset, $file);
+        $this->assertSame(['w' => 60, 'h' => 40], ['w' => $stored['w'], 'h' => $stored['h']]);
+        $this->assertSame(hash('sha256', $bytes), hash('sha256', file_get_contents(public_path($stored['path']))), 'delivered byte for byte');
+        $this->assertSame([60], array_column(app(\App\Library\Website\Media\ImageVariants::class)->supplied($asset->path), 'w'));
+        $this->assertSame([60], array_column(\App\Library\Website\Media\ResponsiveImage::renditionsFor($asset->path), 'w'));
+        $this->assertNotContains(60, array_column(app(\App\Library\Website\Media\ImageVariants::class)->existing($asset->path), 'w'), 'a supplied rendition is never mistaken for a platform derivative');
+
+        $html = (string) \App\Library\Website\Media\ResponsiveImage::tag(['url' => 'http://x/o.png', 'width' => 120, 'height' => 80, 'renditions' => \App\Library\Website\Media\ResponsiveImage::renditionsFor($asset->path)], '100vw', ['rendition_sizes' => '(max-width: 767px) 60px, 120px']);
+        $this->assertStringContainsString(' 60w, http://x/o.png 120w', $html);
+        $this->assertStringContainsString('src="http://x/o.png"', $html, 'the original stays the fallback');
+
+        foreach ([[$image(60, 60, 'webp'), 'proportions'], [$image(60, 40, 'png'), 'WebP']] as [$bad, $why]) {
+            try {
+                $manager->attachRendition($website, $asset, $bad);
+                $this->fail("a rendition with wrong {$why} was accepted");
+            } catch (\App\Exceptions\Website\InvalidWebsiteAssetException) {
+                $this->addToAssertionCount(1);
+            }
+        }
+
+        $other = $this->createWebsite($this->entitledTenant()[1]);
+        $this->expectException(\App\Exceptions\Website\InvalidWebsiteAssetException::class);
+        $manager->attachRendition($other, $asset, $image(60, 40, 'webp'));
+    }
+
     public function test_reorder_rewrites_every_assets_sort_order_to_the_given_position(): void
     {
         [, $business] = $this->entitledTenant();

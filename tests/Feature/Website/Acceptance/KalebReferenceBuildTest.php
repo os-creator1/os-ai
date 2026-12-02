@@ -194,6 +194,14 @@ final class KalebReferenceBuildTest extends TestCase
             $uids = [];
             foreach ($files as $file) {
                 $uids[$file] = $this->uploadGallery([$file], isset($shapes[$file]) ? 'tile_' . $shapes[$file] : null)[0];
+                // The renditions the reference serves for this photo at tablet (900px) and phone (768px) widths, supplied by the owner, stored as they are.
+                foreach (['r900', 'r768'] as $rendition) {
+                    $name = str_replace('-r1200.webp', "-{$rendition}.webp", $file);
+                    if ($name !== $file && is_file($this->assets . '/' . $name)) {
+                        $res = $this->withHeaders(['Accept' => 'application/json'])->post(route('customer.workspaces.businesses.website.setup.gallery.update', [$this->workspace->uid, $this->business->uid, $uids[$file]]), ['rendition' => $this->file($name)]);
+                        $this->assertSame(200, $res->getStatusCode(), "rendition {$name} was refused: " . $res->getContent());
+                    }
+                }
             }
             $this->pagePhotoUids = $uids;
             $json = function (string $key) use ($pages, $uids): string {
@@ -265,7 +273,8 @@ final class KalebReferenceBuildTest extends TestCase
             return array_map(fn (string $d) => unpack('v', $d)[1], $m[1]);
         };
         $this->assertSame($timing($source), $timing($stored), 'every frame keeps its delay');
-        $home = $this->publicPages($website)[''];
+        $published = $this->publicPages($website);
+        $home = $published[''];
         $this->assertStringContainsString('HASH.gif', $home, 'the GIF badge is served as a GIF (the page output has its content hashes normalised)');
 
         // Every one of the reference Gallery's 37 photos survives upload -> save -> generation, each exactly once, with its tile shape.
@@ -281,6 +290,11 @@ final class KalebReferenceBuildTest extends TestCase
             array_column($grid['data']['items'], 'image'),
             'The generated Gallery must preserve the reference photo sequence.'
         );
+
+        // Each Gallery tile offers the owner's own renditions beside the stored original (768w, 900w and the original 1200w), the original staying the fallback.
+        $tiles = substr_count($published['gallery'], ' 768w, ');
+        $this->assertGreaterThanOrEqual(37, $tiles, 'every Gallery photo carries its supplied renditions');
+        $this->assertStringContainsString('(max-width: 767px) 768px, (max-width: 1199px) 900px, 1200px', $published['gallery']);
 
         if (($out = getenv('KALEB_DUMP')) !== false && $out !== '') {
             $this->dump($website, $out);
@@ -352,7 +366,7 @@ final class KalebReferenceBuildTest extends TestCase
                 'faq_heading' => 'Perkins FAQs', 'faqs' => "Q: Do you come to Perkins?\nA: Yes.\n\nQ: How early?\nA: A month.",
                 'cta_eyebrow' => 'Few dates left', 'cta_heading' => 'Book Perkins Now', 'cta_note' => 'See you soon', 'cta_photo' => 'rt-cta.jpg',
                 // Row 1 has its own desktop photo and a different phone photo; row 2 has a desktop photo only (phones fall back to it); row 3 keeps the default.
-                'row_photo_1' => 'rt-a.jpg', 'row_mobile_1' => 'rt-b.jpg', 'row_photo_2' => 'rt-c.jpg',
+                'row_photo_1' => 'rt-a.jpg', 'row_mobile_1' => 'rt-b.jpg', 'row_photo_2' => 'rt-c.jpg', 'row_mobile_3' => 'rt-b.jpg',
             ],
             'event:Birthday Rental' => ['hero_headline' => 'Birthday Booths'],
             'booth:Harbor Light Mirror' => ['hero_headline' => 'The Mirror Booth'],
@@ -383,7 +397,8 @@ final class KalebReferenceBuildTest extends TestCase
         $this->assertSame($stripUids[2], $rows['items'][0]['mobile_image'], 'row 1 has a different phone photo');
         $this->assertSame($stripUids[0], $rows['items'][1]['image'], 'row 2 has its own desktop photo');
         $this->assertArrayNotHasKey('mobile_image', $rows['items'][1], 'row 2 has no phone override, so phones use its desktop photo');
-        $this->assertArrayNotHasKey('image', $rows['items'][2] ?? [], 'row 3 has no override');
+        $this->assertArrayNotHasKey('image', $rows['items'][2] ?? [], 'row 3 has no desktop override');
+        $this->assertSame($stripUids[2], $rows['items'][2]['mobile_image'], 'row 3 has only a phone photo');
         $this->assertSame('Why Perkins', $find($perkins->sections, 'text', 'content')['heading']);
         $this->assertSame('Venues', $find($perkins->sections, 'text', 'venues')['heading']);
         $this->assertSame(['Do you come to Perkins?', 'How early?'], array_column($find($perkins->sections, 'faq')['items'], 'question'));
@@ -422,8 +437,8 @@ final class KalebReferenceBuildTest extends TestCase
 
         // 4. Published: the phone photo is only offered to phones, the chosen photo to everyone else, and an unset row stays as it was.
         $html = $this->publicPages($site)['serving-perkins-ok'];
-        $this->assertSame(1, substr_count($html, 'wd-row-photo-phone'), 'exactly one phone-only photo');
-        $this->assertSame(1, substr_count($html, 'wd-row-photo-desktop'), 'row 1 keeps a desktop-only photo');
+        $this->assertSame(2, substr_count($html, 'wd-row-photo-phone'), 'rows 1 and 3 have a phone-only photo');
+        $this->assertSame(2, substr_count($html, 'wd-row-photo-desktop'), 'row 1 its own desktop photo, row 3 keeps its original photo for desktop');
         $this->assertGreaterThanOrEqual(3, substr_count($html, 'wd-row-photo'));
         if (($out = getenv('KALEB_RT_DUMP')) !== false && $out !== '') {
             $this->dump($site, $out);

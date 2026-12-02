@@ -125,4 +125,22 @@ final class PageContentTest extends TestCase
         $this->assertArrayHasKey('row_mobile_8', PageContent::fields());
         $this->assertArrayNotHasKey('row_photo_9', PageContent::fields());
     }
+
+    public function test_accepted_owner_text_always_fits_the_section_limits_and_only_https_links_survive(): void
+    {
+        $long = str_repeat('word ', 1300);                                  // one 6,500 character paragraph (the wizard accepts 12,000)
+        $blocks = PageContent::blocks($long . "\n\n- " . str_repeat('x', 1200));
+        foreach ($blocks as $block) {
+            $this->assertLessThanOrEqual(6000, mb_strlen((string) ($block['text'] ?? '')));
+        }
+        $this->assertSame('word', explode(' ', $blocks[0]['text'])[0]);
+        $this->assertSame(['paragraph', 'paragraph', 'paragraph'], array_column($blocks, 'type'), 'long paragraph split in two; an over-long list item becomes a paragraph, nothing is cut');
+        $this->assertSame(1200, mb_strlen($blocks[2]['text']));
+
+        $many = PageContent::blocks(implode("\n", array_map(fn ($n) => "- item {$n}", range(1, 170))));
+        $this->assertSame([80, 80, 10], array_map(fn ($b) => count($b['items']), $many));
+
+        $this->assertNull(PageContent::safeUrl('http://example.com'), 'the section policy is https, tel: or mailto: only');
+        $this->assertSame('https://example.com', PageContent::safeUrl('https://example.com'));
+    }
 }

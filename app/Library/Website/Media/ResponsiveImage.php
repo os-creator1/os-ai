@@ -49,12 +49,22 @@ final class ResponsiveImage
         $height = isset($asset['height']) ? (int) $asset['height'] : null;
         $srcset = null;
 
-        if (self::$preserveSupplied && $variants !== [] && $src !== '' && str_ends_with(strtolower((string) parse_url($src, PHP_URL_PATH)), '.webp') && $width && $height) {
+        // Renditions the owner supplied for this very photo: offered beside the stored original (which stays the plain `src` and the fallback).
+        $renditions = array_values(array_filter((array) ($asset['renditions'] ?? []), fn ($r) => is_array($r) && ! empty($r['url']) && ! empty($r['w'])));
+        if ($renditions !== [] && $src !== '' && $width) {
+            $renditions[] = ['w' => $width, 'h' => $height, 'url' => $src];
+            usort($renditions, fn ($a, $b) => $a['w'] <=> $b['w']);
+            $srcset = implode(', ', array_map(fn ($r) => $r['url'] . ' ' . $r['w'] . 'w', $renditions));
+            $sizes = (string) ($options['rendition_sizes'] ?? $sizes);
+            $variants = [];
+        }
+
+        if ($srcset === null && self::$preserveSupplied && $variants !== [] && $src !== '' && str_ends_with(strtolower((string) parse_url($src, PHP_URL_PATH)), '.webp') && $width && $height) {
             // The supplied WebP is delivered as it is: no derivative, no srcset (its own intrinsic size is the only candidate).
             $variants = [];
         }
 
-        if ($variants !== []) {
+        if ($srcset === null && $variants !== []) {
             $chosen = $variants[0];
             foreach ($variants as $variant) {
                 if ($variant['w'] <= self::FALLBACK_WIDTH) {
@@ -112,6 +122,17 @@ final class ResponsiveImage
      * The same payload as a list of `{w,h,url}` for a stored original, from
      * the derivatives on disk. Empty when none exist.
      *
+     * @return array<int, array{h: int, w: int, url: string}>
+     */
+    public static function renditionsFor(string $relativePath): array
+    {
+        return array_map(
+            fn (array $v) => ['h' => $v['h'], 'w' => $v['w'], 'url' => asset($v['path'])],
+            app(ImageVariants::class)->supplied($relativePath)
+        );
+    }
+
+    /**
      * @return array<int, array{h: int, w: int, url: string}>
      */
     public static function variantsFor(string $relativePath): array
