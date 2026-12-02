@@ -5,7 +5,7 @@
     @endif
     @php
         // A gallery whose photos carry tile shapes is laid out as a masonry of four columns: each photo goes to the currently
-        // shortest column (tile heights are proportional to 16:9, 3:2 and 1:1), so the owner's order is the reading order of the wall.
+        // shortest column (tile heights are proportional to 16:9, 3:2 and 1:1), so the owner's order is the reading order of the wall. On a phone the columns read one after another (the reference does the same).
         $items = array_values(array_filter(($data['items'] ?? []), fn ($i) => ! empty($i['image']) && isset($assetsByUid[$i['image']])));
         $masonry = collect($items)->contains(fn ($i) => ! empty($i['shape']));
         $columns = [[], [], [], []];

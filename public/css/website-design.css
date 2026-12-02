@@ -2331,3 +2331,62 @@ body.wd h1, body.wd h2, body.wd h3, body.wd h4 { font-family: var(--wd-font-head
     .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-feature-rows-last figure img { margin-bottom: calc(29.3px - 24.3px); }
     .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-feature-rows-last figcaption p { margin-top: calc(18.7px + 10.3px); }
 }
+
+/* Gallery page below the desktop width (reference at 768px: four columns across the page; on phones one column in the owner's order). */
+@media (max-width: 1199px) {
+    .wd-reference-kaleb .wd-band-gallery:not(.wd-ref-badges) .website-gallery-masonry { width: calc(100% - 20px); margin-inline: auto; }
+}
+@media (max-width: 767px) {
+    .wd-reference-kaleb .wd-band-gallery:not(.wd-ref-badges) .website-gallery-masonry { display: flex; flex-direction: column; gap: 0; }
+    .wd-reference-kaleb .website-gallery-column { display: contents; }
+    .wd-reference-kaleb .wd-band.wd-band-gallery:not(.wd-ref-badges) { padding: 5.5px 0 100px; }
+}
+
+/* Gallery / Backdrops title block below the desktop width (measured on the reference at 768px and 390px). */
+@media (min-width: 768px) and (max-width: 1199px) {
+    .wd-reference-kaleb .wd-ref-page-gallery .wd-hero.wd-hero-compact, .wd-reference-kaleb .wd-ref-page-backdrops .wd-hero.wd-hero-compact.wd-hero-inner-page { padding-top: 15px; }
+    .wd-reference-kaleb .wd-ref-page-gallery .wd-hero-compact .wd-hero-grid.website-container { padding-inline: 5px; }
+}
+@media (max-width: 767px) {
+    .wd-reference-kaleb .wd-ref-page-gallery .wd-hero.wd-hero-compact, .wd-reference-kaleb .wd-ref-page-backdrops .wd-hero.wd-hero-compact.wd-hero-inner-page { padding-top: 29px; }
+    .wd-reference-kaleb:has(main .wd-ref-page-gallery) .wd-hero-is-split .wd-hero-title, .wd-reference-kaleb:has(main .wd-ref-page-backdrops) .wd-hero-title { margin-top: 0; }
+    .wd-reference-kaleb .wd-ref-page-gallery .wd-hero-compact .wd-hero-grid.website-container, .wd-reference-kaleb .wd-ref-page-backdrops .wd-hero-compact .wd-hero-grid.website-container { padding-inline: 10px; }
+}
+@media (max-width: 340px) {
+    .wd-reference-kaleb .wd-ref-page-gallery .wd-hero.wd-hero-compact, .wd-reference-kaleb .wd-ref-page-backdrops .wd-hero.wd-hero-compact.wd-hero-inner-page { padding-top: 31.3px; }
+}
+
+/* Backdrops page below the desktop width (measured on the reference): three columns at tablet widths, one centred column on phones. */
+@media (min-width: 768px) and (max-width: 1199px) {
+    .wd-reference-kaleb .wd-ref-backdrop-grid .website-backdrops-grid { grid-template-columns: repeat(3, 223px); column-gap: 29.5px; row-gap: 65.5px; width: 728px; max-width: none; justify-content: center; }
+    .wd-reference-kaleb .wd-ref-backdrop-grid figure img { height: 218px; }
+    .wd-reference-kaleb .wd-ref-page-backdrops .wd-hero-title { max-width: 368px; }
+    .wd-reference-kaleb .wd-ref-page-backdrops .wd-hero-sub { max-width: 608px; }
+    .wd-reference-kaleb .wd-ref-page-backdrops .wd-hero.wd-hero-compact.wd-hero-inner-page { padding-top: 45px; }
+}
+@media (max-width: 767px) {
+    .wd-reference-kaleb .wd-ref-backdrop-grid .website-backdrops-grid { grid-template-columns: 286px; row-gap: 45px; justify-content: center; width: auto; padding: 0; }
+    .wd-reference-kaleb .wd-ref-backdrop-grid figure img { width: 286px; height: 280px; margin: 0 0 25px; }
+    .wd-reference-kaleb .wd-ref-backdrop-grid figcaption { padding: 0; }
+    .wd-reference-kaleb .wd-ref-backdrop-grid figcaption h3 { font: 400 17px/17px var(--wd-font-head); text-transform: uppercase; text-align: center; margin: 0 auto; width: 220px; }
+    .wd-reference-kaleb .wd-ref-page-backdrops .wd-hero.wd-hero-compact.wd-hero-inner-page { padding-top: 47.7px; }
+    .wd-reference-kaleb .wd-ref-page-backdrops .wd-hero-compact .wd-hero-icon img { width: 90px; height: auto; margin: 0 auto 10px; }
+    .wd-reference-kaleb .wd-ref-page-backdrops .wd-hero-title { font: 600 35px/35px var(--wd-font-head); }
+    .wd-reference-kaleb .wd-ref-page-backdrops .wd-hero-sub { font: 400 16px/16px var(--wd-font-head); margin: 0; }
+    .wd-reference-kaleb .wd-ref-page-backdrops .wd-hero-sub:first-of-type { margin-top: 10px; }
+    .wd-reference-kaleb .wd-band.wd-ref-backdrop-grid { padding: 50px 0 28.2px; }
+}
+@media (max-width: 1199px) {
+    .wd-reference-kaleb .wd-band.wd-ref-page-backdrops .wd-hero-compact .wd-hero-grid.website-container { padding: 0 10px 15.5px; width: auto; max-width: 100%; margin: 0 auto; }
+}
+@media (min-width: 768px) and (max-width: 1199px) {
+    .wd-reference-kaleb .wd-ref-page-backdrops .wd-hero-compact .wd-hero-icon img { margin: 0 auto 10px; }
+    .wd-reference-kaleb .wd-ref-page-backdrops .wd-hero-sub { font: 400 20px/20px var(--wd-font-head); margin: 0 auto; }
+    .wd-reference-kaleb .wd-ref-page-backdrops .wd-hero-sub:first-of-type { margin-top: 10px; }
+}
+@media (max-width: 767px) {
+    .wd-reference-kaleb .wd-band.wd-ref-backdrop-grid { padding-top: 40px; }
+}
+@media (min-width: 768px) and (max-width: 1199px) {
+    .wd-reference-kaleb .wd-band.wd-ref-backdrop-grid { padding: 50.2px 0 30.2px; }
+}
