@@ -51,7 +51,7 @@ class OutreachCampaignService
             return $this->fail('Choose a valid contact group for this campaign before starting it.');
         }
 
-        $reason = $this->readiness->forWorkspace($workspace)->firstBlockingReason($this->ignoredChecks($campaign));
+        $reason = $this->readiness->forWorkspace($workspace, $campaign)->firstBlockingReason();
 
         if ($reason !== null) {
             return $this->fail($reason);
@@ -140,12 +140,6 @@ class OutreachCampaignService
         ];
     }
 
-    /** Opener-only campaigns do not use the sequence, so an unfinished sequence script must not block them. */
-    private function ignoredChecks(AgencyProspectCampaign $campaign): array
-    {
-        return $campaign->isOpenerOnly() ? ['script'] : [];
-    }
-
     /** @return array{ok: bool, error: ?string, message: ?string} */
     public function pause(Workspace $workspace, AgencyProspectCampaign $campaign): array
     {
@@ -169,7 +163,7 @@ class OutreachCampaignService
     /** @return array{ok: bool, error: ?string, message: ?string} */
     public function resume(Workspace $workspace, AgencyProspectCampaign $campaign): array
     {
-        $reason = $this->readiness->forWorkspace($workspace)->firstBlockingReason($this->ignoredChecks($campaign));
+        $reason = $this->readiness->forWorkspace($workspace, $campaign)->firstBlockingReason();
 
         if ($reason !== null) {
             return $this->fail($reason);

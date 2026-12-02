@@ -9,6 +9,7 @@ use App\Library\Opportunity\ActionCostEstimator;
 use App\Library\Usage\EffectivePayerResolver;
 use App\Library\Usage\UsageBillingPresenter;
 use App\Library\Workspace\WorkspaceManager;
+use App\Models\AgencyProspectCampaign;
 use App\Models\AgencyProspectCampaignMember;
 use App\Models\Business;
 use App\Models\Workspace;
@@ -39,13 +40,17 @@ class AgencyOutreachReadiness
     ) {
     }
 
-    public function forWorkspace(Workspace $workspace): OutreachReadiness
+    /**
+     * The checklist for this Workspace; with a campaign, the script item validates the messages THAT campaign will send
+     * (its own copy, or its opener in opener-only mode). Sender, verification, wallet and every other item are shared.
+     */
+    public function forWorkspace(Workspace $workspace, ?AgencyProspectCampaign $campaign = null): OutreachReadiness
     {
         $business = $this->businesses->forWorkspace($workspace);
         $items = [];
         $info = ['business' => $business, 'number' => null, 'balance' => null, 'currency' => null, 'auto_recharge' => null, 'cost_per_message' => null, 'metered' => false];
 
-        $items[] = $this->scriptItem($workspace, $business);
+        $items[] = $this->scriptItem($workspace, $business, $campaign);
 
         if ($business === null) {
             $items[] = $this->item('business', 'Your own business account', false, 'Outreach sends from your agency\'s own business account, and none could be found. An agency needs exactly one active business of its own.');
@@ -106,31 +111,54 @@ class AgencyOutreachReadiness
         return new OutreachReadiness($items, $info);
     }
 
-    private function scriptItem(Workspace $workspace, ?Business $business): array
+    private function scriptItem(Workspace $workspace, ?Business $business, ?AgencyProspectCampaign $campaign = null): array
     {
-        $script = OutreachScript::forWorkspace($workspace);
-        $url = route('customer.workspaces.prospecting.script.show', $workspace->uid);
+        // A campaign with its own copy reads its messages from it; the booking link, agency name and approved answers
+        // stay the Workspace's live values (OutreachScript::forCampaign).
+        $script = OutreachScript::forCampaign($workspace, $campaign);
+        $owned = $campaign !== null && (int) $campaign->workspace_id === (int) $workspace->id && is_array($campaign->script_snapshot) && $campaign->script_snapshot !== [];
+        $workspaceUrl = route('customer.workspaces.prospecting.script.show', $workspace->uid);
+        $url = $campaign !== null && ($owned || $campaign->isOpenerOnly())
+            ? route('customer.workspaces.prospecting.campaigns.show', [$workspace->uid, $campaign->uid])
+            : $workspaceUrl;
+        $where = $campaign !== null && ($owned || $campaign->isOpenerOnly()) ? "this campaign's Messages & mode" : 'Script & Settings';
 
-        $sequence = OutreachSequence::forWorkspace($workspace);
+        // Opener-only: the opener is the only message ever sent automatically, so that is what must be ready.
+        if ($campaign !== null && $campaign->isOpenerOnly()) {
+            $opener = trim((string) $campaign->opening_message);
+
+            if ($opener === '') {
+                return $this->item('script', 'Script', false, "Write the first text in {$where}.", $url);
+            }
+
+            if (str_contains(OutreachScriptTokens::canonicalise($opener), self::CALENDAR_TOKEN)
+                && ($script->calendarUrl() === null || trim((string) $script->calendarUrl()) === '')) {
+                return $this->item('script', 'Script', false, 'Your first text includes your calendar link, but none is set. Add a calendar link (a valid http or https address) in Script & Settings.', $workspaceUrl);
+            }
+
+            return $this->item('script', 'Script', true, null, $url);
+        }
+
+        $sequence = OutreachSequence::forCampaign($workspace, $campaign);
 
         if ($sequence->isCustom()) {
             if ($sequence->enabledSteps() === []) {
-                return $this->item('script', 'Script', false, 'Add at least one message to your sequence in Script & Settings.', $url);
+                return $this->item('script', 'Script', false, "Add at least one message to your sequence in {$where}.", $url);
             }
         } else {
             foreach (['message_1' => 'Message 1', 'message_2' => 'Message 2', 'message_3' => 'Message 3'] as $field => $label) {
                 if (trim((string) $script->get($field)) === '') {
-                    return $this->item('script', 'Script', false, "{$label} is empty. Write it in Script & Settings.", $url);
+                    return $this->item('script', 'Script', false, "{$label} is empty. Write it in {$where}.", $url);
                 }
             }
         }
 
         if (trim((string) $script->agencyName()) === '') {
-            return $this->item('script', 'Script', false, 'Add your agency name in Script & Settings.', $url);
+            return $this->item('script', 'Script', false, 'Add your agency name in Script & Settings.', $workspaceUrl);
         }
 
         if ($script->calendarUrl() === null || trim((string) $script->calendarUrl()) === '') {
-            return $this->item('script', 'Script', false, 'Add a calendar link (a valid http or https address) in Script & Settings.', $url);
+            return $this->item('script', 'Script', false, 'Add a calendar link (a valid http or https address) in Script & Settings.', $workspaceUrl);
         }
 
         if ($sequence->isCustom()) {

@@ -53,6 +53,8 @@ final class OutreachCampaignDiagnostics
 
     /**
      * @return array{
+     *   opener_only: bool,
+     *   opener: string,
      *   opener_duplicates_first_step: bool,
      *   first_reply: ?array{id: string, label: string, preview: string},
      *   warnings: list<string>,
@@ -63,7 +65,9 @@ final class OutreachCampaignDiagnostics
      */
     public function forCampaign(Workspace $workspace, AgencyProspectCampaign $campaign): array
     {
-        $sequence = OutreachSequence::forWorkspace($workspace);
+        // The sequence THIS campaign sends (its own copy when it has one): the same selection the sender makes.
+        $sequence = OutreachSequence::forCampaign($workspace, $campaign);
+        $openerOnly = $campaign->isOpenerOnly();
         $enabled = $sequence->enabledSteps();
         $sample = new AgencyProspect(['workspace_id' => $workspace->id, 'company_name' => 'Example Company', 'contact_name' => 'Alex Morgan']);
         $render = fn (string $body, ?AgencyProspect $p = null): string => OutreachScriptRenderer::render(OutreachScriptTokens::canonicalise($body), $workspace, $p ?? $sample);
@@ -73,14 +77,14 @@ final class OutreachCampaignDiagnostics
         $duplicates = false;
         $first = $enabled[0] ?? null;
 
-        if ($first !== null && $first['advance_on'] === OutreachSequence::REPLY && trim((string) $campaign->opening_message) !== '') {
+        if (! $openerOnly && $first !== null && $first['advance_on'] === OutreachSequence::REPLY && trim((string) $campaign->opening_message) !== '') {
             $duplicates = OutreachSequence::sameText($render((string) $campaign->opening_message), $render($first['body']));
         }
 
         // The first reply step a prospect who has just replied would receive.
         $firstReply = null;
 
-        foreach ($enabled as $index => $step) {
+        foreach ($openerOnly ? [] : $enabled as $index => $step) {
             if ($duplicates && $index === 0) {
                 continue;
             }
@@ -96,7 +100,10 @@ final class OutreachCampaignDiagnostics
                 . ($firstReply['label'] ?? 'the next message') . '. Change the first text or Message 1 if you want a different flow.';
         }
 
-        if ($firstReply === null) {
+        if ($openerOnly) {
+            // Nothing after the opener is ever sent automatically: say who answers instead of previewing a reply that will not go out.
+            $firstReply = ['id' => 'opener_only', 'label' => 'You handle replies', 'preview' => ''];
+        } elseif ($firstReply === null) {
             $warnings[] = 'There is no reply message after the first text, so prospects who reply will not get an automatic answer. Add a reply message in Script & Settings.';
         } elseif (OutreachStepTone::assumesYes($firstReply['preview'])) {
             $warnings[] = $firstReply['label'] . ' opens as if the prospect said yes ("' . mb_substr($firstReply['preview'], 0, 40)
@@ -121,8 +128,13 @@ final class OutreachCampaignDiagnostics
                 ->orderBy('id')->limit(self::MEMBER_LIMIT)->get();
 
             foreach ($members as $member) {
-                $step = $sequence->nextReplyStep($sequence->sentIdsFor($member));
-                $next[] = [
+                $step = $openerOnly ? null : $sequence->nextReplyStep($sequence->sentIdsFor($member));
+                $next[] = $openerOnly ? [
+                    'uid' => $member->uid,
+                    'name' => (string) ($member->prospect?->company_name ?? ''),
+                    'next' => 'You handle replies',
+                    'preview' => '',
+                ] : [
                     'uid' => $member->uid,
                     'name' => (string) ($member->prospect?->company_name ?? ''),
                     'next' => $step === null ? 'Nothing further is scripted' : $label($step['id']),
@@ -145,6 +157,9 @@ final class OutreachCampaignDiagnostics
 
         return [
             'deferred' => $deferred,
+            'opener_only' => $openerOnly,
+            // The first text exactly as a prospect receives it (merge fields filled with an example prospect).
+            'opener' => $render((string) $campaign->opening_message),
             'opener_duplicates_first_step' => $duplicates,
             'first_reply' => $firstReply,
             'warnings' => $warnings,

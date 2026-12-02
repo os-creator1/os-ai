@@ -417,7 +417,7 @@ class AgencyProspectingController extends CustomerBaseController
                 ->orderBy('company_name')
                 ->get(),
             'diagnostics' => $campaign->isManaged() ? app(\App\Library\AgencyOutreach\OutreachCampaignDiagnostics::class)->forCampaign($workspace, $campaign) : null,
-            'readiness' => $campaign->isManaged() ? app(\App\Library\AgencyOutreach\AgencyOutreachReadiness::class)->forWorkspace($workspace) : null,
+            'readiness' => $campaign->isManaged() ? app(\App\Library\AgencyOutreach\AgencyOutreachReadiness::class)->forWorkspace($workspace, $campaign) : null,
             'availableChannels' => \App\Models\AgencyProspectingChannel::where('workspace_id', $workspace->id)
                 ->where('status', \App\Models\AgencyProspectingChannel::STATUS_ACTIVE)
                 ->get(),
@@ -435,7 +435,9 @@ class AgencyProspectingController extends CustomerBaseController
             'messageSettings' => $campaign->isManaged() && $campaign->status === AgencyProspectCampaignStatus::Draft
                 ? (is_array($campaign->script_snapshot)
                     ? $campaign->script_snapshot + ['opening_message' => $campaign->opening_message]
-                    : \App\Library\AgencyOutreach\OutreachTemplateManager::currentSettings($workspace))
+                    // A draft with no copy yet: the Workspace's message text, but the CAMPAIGN'S OWN saved opener, so opening
+                    // the editor and saving never replaces a customised first text with the Workspace default.
+                    : ['opening_message' => $campaign->opening_message] + \App\Library\AgencyOutreach\OutreachTemplateManager::currentSettings($workspace))
                 : null,
             'sendingNumber' => app(\App\Library\AgencyOutreach\AgencyOutreachReadiness::class)->forWorkspace($workspace)->info()['number'] ?? null,
         ]);

@@ -283,6 +283,13 @@ class AgencyOutreachController extends CustomerBaseController
 
             $settings = OutreachTemplateManager::validatedSettings($request->all(), $base);
 
+            // Saving without touching the first text keeps it exactly as stored (validation trims, and a browser posts
+            // line breaks as CRLF); only a real edit replaces it.
+            $lineBreaks = fn (string $text): string => str_replace("\r\n", "\n", $text);
+            if ($lineBreaks(trim((string) $request->input('opening_message'))) === $lineBreaks(trim((string) $locked->opening_message))) {
+                $settings['opening_message'] = $locked->opening_message;
+            }
+
             $locked->update([
                 'reply_mode' => (string) $request->input('reply_mode'),
                 'opening_message' => $settings['opening_message'],

@@ -12,10 +12,10 @@
     $groupLinkOk = $linkedGroup !== null && $groupBusiness !== null;
     $enrolled = $members->count();
     $openerOnly = $campaign->isOpenerOnly();
-    // Opener-only does not use the sequence, so an unfinished sequence script does not block it.
-    $ready = $readiness === null ? true : ($openerOnly ? $readiness->firstBlockingReason(['script']) === null : $readiness->isReady());
+    // The checklist is this campaign's own: its copy of the messages, or its opener in opener-only mode.
+    $ready = $readiness === null ? true : $readiness->isReady();
     $canStart = $managed ? ($enrolled > 0 && $ready) : true;
-    $startHint = $managed ? ($enrolled === 0 ? 'Add at least one recipient to start.' : (! $ready ? ($readiness->firstBlockingReason($openerOnly ? ['script'] : []) ?? 'Finish the checklist to start.') : null)) : null;
+    $startHint = $managed ? ($enrolled === 0 ? 'Add at least one recipient to start.' : (! $ready ? ($readiness->firstBlockingReason() ?? 'Finish the checklist to start.') : null)) : null;
     $step1 = $sequenceSteps[0]['body'] ?? null;
     $step2 = $sequenceSteps[1]['body'] ?? null;
     $sameAsMessage1 = $step1 !== null && trim((string) old('opening_message', $campaign->opening_message)) === trim($step1);
@@ -242,12 +242,18 @@
                             @endforeach
                         </div>
                     @endif
-                    @if($diagnostics['first_reply'])
+                    @if($diagnostics['opener_only'])
+                        <p data-role="opener-preview"><strong>First text sent</strong>
+                            <span class="mut" style="display:block">{{ $diagnostics['opener'] }}</span></p>
+                    @endif
+                    @if($diagnostics['first_reply'] && $diagnostics['opener_only'])
+                        <p data-role="first-reply"><strong>After a reply: {{ $diagnostics['first_reply']['label'] }}</strong></p>
+                    @elseif($diagnostics['first_reply'])
                         <p data-role="first-reply"><strong>First message sent after a reply: {{ $diagnostics['first_reply']['label'] }}</strong>
                             <span class="mut" style="display:block">{{ $diagnostics['first_reply']['preview'] }}</span></p>
                     @endif
                     @if(! empty($diagnostics['next_by_member']))
-                        <b style="font-size:14px">Next automated message per prospect</b>
+                        <b style="font-size:14px">{{ $diagnostics['opener_only'] ? 'Replies per prospect' : 'Next automated message per prospect' }}</b>
                         <ul style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px" data-role="next-by-member">
                             @foreach($diagnostics['next_by_member'] as $row)
                                 <li>{{ $row['name'] }}: <strong>{{ $row['next'] }}</strong>
