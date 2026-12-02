@@ -91,6 +91,26 @@ final class AnalyticsClientConfig
         ];
     }
 
+    /**
+     * The photo booth landing page and Free Tools (never a signed-in app page). They measure on the platform property, as
+     * the marketing site does: a page view, and one `cta_demo` click per press of a booking button. The booking button
+     * only counts as a click here; a confirmed appointment is recorded separately, server-side, by the booking flow.
+     *
+     * @return ?array<string, mixed>
+     */
+    public function forFreeTools(?string $bookingUrl): ?array
+    {
+        if (! config('marketing.enabled', true) || Auth::check()) {
+            return null;
+        }
+
+        $property = $this->properties->ensureForPlatform();
+
+        return $this->payload($property->public_key, false, false, null, 'platform') + [
+            'ctas' => ['demo' => $bookingUrl === null ? [] : [$bookingUrl], 'signup' => []],
+        ];
+    }
+
     /** The config for the booking page opened on ANOTHER route/tab from a landing page's handoff (query params), or null. */
     public function forHandoff(?string $propertyKey, BookingType $type): ?array
     {

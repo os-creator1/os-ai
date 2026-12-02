@@ -53,6 +53,11 @@ final class AgencyMarketingSite extends MarketingSite
         return $this->context;
     }
 
+    public function hasFreeTools(): bool
+    {
+        return false;
+    }
+
     public function showPlaceholders(): bool
     {
         return false;

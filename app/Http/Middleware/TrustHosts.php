@@ -47,8 +47,23 @@ class TrustHosts extends Middleware
     {
         return array_filter([
             $this->allSubdomainsOfApplicationUrl(),
+            ...$this->photoBoothHostPatterns(),
             ...$this->activeCustomDomainPatterns(),
         ]);
+    }
+
+    /**
+     * The photo booth landing domains from MARKETING_PHOTOBOOTH_HOSTS (and their www form): an exact, operator-configured
+     * list, never taken from a request.
+     *
+     * @return array<int, string>
+     */
+    private function photoBoothHostPatterns(): array
+    {
+        return array_map(
+            fn (string $host) => '^'.preg_quote($host, '#').'$',
+            \App\Library\FreeTools\Context::landingHosts(),
+        );
     }
 
     /**

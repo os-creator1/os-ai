@@ -1,7 +1,9 @@
 <?php
 
+use App\Http\Controllers\Public\FreeToolsController;
 use App\Http\Controllers\Public\LegalController;
 use App\Http\Controllers\Public\MarketingController;
+use App\Http\Controllers\Public\PhotoBoothLandingController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -58,4 +60,28 @@ if (config('marketing.enabled', true)) {
             Route::domain($host)->group(fn () => $register($i === 0));
         }
     }
+}
+
+/*
+|--------------------------------------------------------------------------
+| Photo booth landing page and Free Tools
+|--------------------------------------------------------------------------
+|
+| Registered WITHOUT a domain constraint and gated per request, so the host list is read at request time
+| (config marketing.hosts / marketing.landing.photobooth_hosts) and an unlisted host gets a plain 404:
+|   - /free-tools, /free-tools/booking-check, /free-tools/local-search-review, /free-tools/google-ads-review answer on the
+|     marketing host AND on every photo booth host (MARKETING_PHOTOBOOTH_HOSTS), sharing one controller;
+|   - the photo booth landing page is the ROOT of a photo booth host (the `/` route in routes/web.php hands it over) and is
+|     also reachable at /photobooth/bookings on the marketing host, which is how it is tried before the domain is connected.
+| The existing /photobooth and /photobooth/{page} routes above are unchanged.
+*/
+if (config('marketing.enabled', true)) {
+    Route::get('free-tools', [FreeToolsController::class, 'hub'])->name('free-tools.hub');
+    Route::get('free-tools/booking-check', [FreeToolsController::class, 'check'])->name('free-tools.check');
+    Route::post('free-tools/booking-check', [FreeToolsController::class, 'checkResult'])->middleware('throttle:60,1')->name('free-tools.check.result');
+    Route::get('free-tools/{slug}', [FreeToolsController::class, 'review'])
+        ->where('slug', 'local-search-review|google-ads-review')->name('free-tools.review');
+    Route::post('free-tools/{slug}', [FreeToolsController::class, 'submitReview'])
+        ->where('slug', 'local-search-review|google-ads-review')->middleware('throttle:10,1')->name('free-tools.review.submit');
+    Route::get('photobooth/bookings', [PhotoBoothLandingController::class, 'show'])->name('photobooth.bookings');
 }

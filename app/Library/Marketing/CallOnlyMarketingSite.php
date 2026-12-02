@@ -68,6 +68,12 @@ final class CallOnlyMarketingSite extends MarketingSite
         return true;
     }
 
+    /** /photobooth stays exactly the page already sent to prospects. */
+    public function hasFreeTools(): bool
+    {
+        return false;
+    }
+
     public function sellsOnline(): bool
     {
         return false;

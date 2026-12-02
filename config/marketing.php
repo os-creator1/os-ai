@@ -67,6 +67,14 @@ return [
     // under the root domain: path => immutable workspace UID of the one Agency account that owns it (see
     // App\Library\AgencySite\OfficialDomainPaths). Not env-driven, not editable by an Agency, never taken from a request.
     'landing' => [
+        // Extra hostnames that serve the photo booth outreach landing page at their ROOT (e.g. "motionphotobooth.com"),
+        // plus the Free Tools under /free-tools. Blank = none: the page is then reachable only at /photobooth/bookings on
+        // the marketing host, which is how it is tested before the domain is connected. Comma-separated, exact hostnames.
+        'photobooth_hosts' => array_values(array_filter(array_map(
+            fn ($host) => strtolower(trim($host)),
+            explode(',', (string) env('MARKETING_PHOTOBOOTH_HOSTS', ''))
+        ))),
+
         'official_paths' => [
             'photobooth' => 'e14e25d2-42f2-4c24-b840-25efcdede356', // Motion Grove Photo Booth
             'dogs' => 'cb403a56-3fb9-4694-b04e-a407495622db',       // MotionGrove
@@ -252,6 +260,10 @@ return [
     ],
 
     'pages' => [
+        'free-tools' => [
+            'title' => 'Free tools for photo booth owners — MotionGrove',
+            'description' => 'A two-minute booking check you can use now, plus a local search review and a Google Ads review prepared by a real person. Free, no commitment.',
+        ],
         'support' => [
             'title' => 'Support Center | MotionGrove',
             'description' => 'Contact MotionGrove support by email, review our published business hours and first-response commitment, or find help with your Zoom calendar integration.',

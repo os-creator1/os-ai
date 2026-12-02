@@ -164,6 +164,7 @@ class MarketingSite
         return match ($page) {
             'pricing' => url('pricing'),
             'book-demo' => route('demo.booking.show'),
+            'free-tools' => url('free-tools'),
             'home' => rtrim(route('marketing.home'), '/').'/',
             default => route('marketing.'.$page),
         };
@@ -268,6 +269,15 @@ class MarketingSite
      * that sells by "Book a call" only turns it off, and the shared views then drop pricing and signup prompts.
      */
     public function sellsOnline(): bool
+    {
+        return true;
+    }
+
+    /**
+     * Whether the main-site navigation carries "Free tools" (/free-tools). MotionGrove's own site does; an Agency's white
+     * label site and the call-only landing pages are other businesses' pages and keep the navigation they already had.
+     */
+    public function hasFreeTools(): bool
     {
         return true;
     }
