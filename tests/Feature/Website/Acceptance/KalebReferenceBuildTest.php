@@ -90,6 +90,9 @@ final class KalebReferenceBuildTest extends TestCase
         return new UploadedFile($path, $name, mime_content_type($path) ?: 'image/jpeg', null, true);
     }
 
+    /** @var array<int, string> the asset ids of the reference Gallery photos, in the owner's order */
+    private array $galleryPageUids = [];
+
     protected function uploadPhoto(string $name = 'photo', string $unique = ''): string
     {
         // completeGuidedSetup() uploads three placeholder photos up front that this build's own answers never use; only archive files are used.
@@ -193,6 +196,7 @@ final class KalebReferenceBuildTest extends TestCase
             foreach ($files as $file) {
                 $uids[$file] = $this->uploadGallery([$file], isset($shapes[$file]) ? 'tile_' . $shapes[$file] : null)[0];
             }
+            $this->galleryPageUids = array_map(fn (string $file) => $uids[$file], $in['gallery_page'] ?? []);
             $json = function (string $key) use ($pages, $uids): string {
                 $c = $pages[$key] ?? [];
                 foreach (['hero_photo', 'cta_photo'] as $photo) {
@@ -259,6 +263,7 @@ final class KalebReferenceBuildTest extends TestCase
         $this->assertNotNull($grid, 'The Gallery page carries the owner photos as shaped tiles.');
         $this->assertCount(37, $grid['data']['items']);
         $this->assertCount(37, array_unique(array_column($grid['data']['items'], 'image')), 'No photo is repeated or dropped.');
+        $this->assertSame($this->galleryPageUids, array_column($grid['data']['items'], 'image'), 'The photos are in the owner\'s exact order: swapping two would fail.');
 
         if (($out = getenv('KALEB_DUMP')) !== false && $out !== '') {
             $this->dump($website, $out);

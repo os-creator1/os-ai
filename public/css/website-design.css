@@ -2038,9 +2038,25 @@ body.wd h1, body.wd h2, body.wd h3, body.wd h4 { font-family: var(--wd-font-head
     .wd-reference-kaleb .wd-nav-item { display: block; margin: 0; padding: 0; border: 0; }
     .wd-reference-kaleb .wd-nav-link { display: block; padding: 8.05px 0; font: 500 13px/16.9px var(--wd-font-body); text-transform: uppercase; color: #000; text-align: right; }
     .wd-reference-kaleb .wd-nav-item .wd-dd-toggle, .wd-reference-kaleb .wd-dd { display: none; }
+    .wd-reference-kaleb .wd-dd-label::after, .wd-reference-kaleb .wd-dd-label::before { display: none; }
     .wd-reference-kaleb .wd-nav-list > .wd-nav-cta { position: absolute; left: min(calc(100% - 167.3px), 1022px); top: 50%; transform: translateY(-50%); margin: 0; }
     .wd-reference-kaleb .wd-nav-cta .wd-btn { width: 213px; padding: 15px 40px; border: 0; font: 400 12px/25px var(--wd-font-body); text-transform: uppercase; box-shadow: 2px 2px 2px 0 rgb(112, 112, 112); }
     .wd-reference-kaleb .wd-header-inner::after { content: ""; position: absolute; top: 0; left: calc(min(100vw + 50px, 1235px) - 1px); width: 1px; height: 1px; }
+
+    /* Inner pages (measured on the reference Petal page at 768-1199px): no logo, and one nowrap menu row right-aligned to the
+       first header column, so the longest items spill past the left edge; the button column is the same as the Home page's. */
+    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-header-inner { padding: 28px 0 49px; align-items: flex-start; }
+    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-nav-link { padding-left: 6px; padding-right: 6px; }
+    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-nav-list > .wd-nav-cta { top: 28px; transform: none; }
+    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-header .wd-nav { padding-top: 11px; }
+    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-hero-is-split .wd-hero-title { margin-top: 20px; }
+    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-hero-tagline { text-align: left; }
+    .wd-reference-kaleb .wd-hero-inner-page.wd-hero-is-split { padding-bottom: 77px; }
+    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-band.wd-ref-badges { margin-bottom: 1px; }
+    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-header .wd-logo { display: none; }
+    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-header .wd-nav { margin: 0; width: calc(555.3px + 0.6856 * (100vw - 768px)); }
+    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-nav-list { flex-wrap: nowrap; justify-content: flex-end; width: 100%; }
+    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-nav-item { flex: none; white-space: nowrap; }
 
     /* Hero: two equal columns, the photo vertically centred beside the copy. */
     .wd-reference-kaleb .wd-hero-is-split { padding: 0; background: #fff; }
@@ -2051,7 +2067,7 @@ body.wd h1, body.wd h2, body.wd h3, body.wd h4 { font-family: var(--wd-font-head
     .wd-reference-kaleb .wd-hero-is-split .wd-hero-title { margin: 42px 0 0; font: 700 40px/52px var(--wd-font-head); text-align: center; }
     .wd-reference-kaleb .wd-hero-sub { width: calc(50vw - 50px); max-width: 100%; margin: 20px 0 0; font: 500 22px/28.6px var(--wd-font-body); text-align: left; }
     .wd-reference-kaleb .wd-hero-ctas { display: block; margin: 0; padding: 0; text-align: left; }
-    .wd-reference-kaleb .wd-hero-ctas .wd-btn { width: 255.5px; margin: 10px 0 0; padding: 15px 40px; line-height: 31px; }
+    .wd-reference-kaleb .wd-hero-ctas .wd-btn { width: 256.7px; margin: 10px 0 0; padding: 20px 40px; line-height: 26.07px; height: auto; min-height: 66.07px; box-sizing: border-box; }
     .wd-reference-kaleb .wd-hero-is-split .wd-hero-media img { width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; border: 0; }
 
     /* Awards: six columns across the width. */
@@ -2191,6 +2207,13 @@ body.wd h1, body.wd h2, body.wd h3, body.wd h4 { font-family: var(--wd-font-head
     .wd-reference-kaleb:has(main .wd-ref-page-gallery) .wd-footer-luxury-legal { padding-top: 67px; }
     .wd-reference-kaleb:has(main .wd-ref-page-backdrops) .wd-footer-luxury-legal { padding-top: 49px; }
     .wd-reference-kaleb:has(main .wd-ref-page-backdrops) .wd-footer.wd-footer-luxury { padding-bottom: 35.33px; }
+}
+
+/* Measured on the reference header (1200-1269px): the button column's right edge, 635px + half the viewport, keeps the document wider
+   than the window until 1270px, where it equals it (1235px at 1200px). Below 1200px the tablet block above carries the same rule. */
+@media (min-width: 1200px) and (max-width: 1269px) {
+    .wd-reference-kaleb .wd-header-inner { position: relative; }
+    .wd-reference-kaleb .wd-header-inner::after { content: ""; position: absolute; top: 0; left: calc(max(1235px, 635px + 50vw) - 1px); width: 1px; height: 1px; }
 }
 
 /* Gallery / Backdrops plain pages: the title block as measured, no announcement bar, no contact band. */

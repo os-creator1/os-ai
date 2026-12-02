@@ -32,6 +32,22 @@ class WebsiteGalleryManagerTest extends TestCase
         ]);
     }
 
+    public function test_the_large_gallery_limit_belongs_only_to_the_luxury_reference_template(): void
+    {
+        [, $business] = $this->entitledTenant();
+        $website = $this->createWebsite($business);
+
+        $website->template_key = 'photo_booth_reference_kaleb';
+        $this->assertSame(100, WebsiteGalleryManager::maxGalleryFor($website));
+
+        foreach (['photo_booth_reference_booths', 'photo_booth_reference_greenbelt', null, ''] as $other) {
+            $website->template_key = $other;
+            $this->assertSame(24, WebsiteGalleryManager::maxGalleryFor($website), 'Every other template keeps the 24 photo limit.');
+        }
+        $this->assertSame(24, WebsiteGalleryManager::maxGalleryFor(null));
+        $this->assertSame(24, WebsiteGalleryManager::MAX_GALLERY_ASSETS);
+    }
+
     public function test_reorder_rewrites_every_assets_sort_order_to_the_given_position(): void
     {
         [, $business] = $this->entitledTenant();
