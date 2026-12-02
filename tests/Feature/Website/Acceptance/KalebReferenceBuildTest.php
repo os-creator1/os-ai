@@ -365,8 +365,8 @@ final class KalebReferenceBuildTest extends TestCase
                 'content' => "## Why Perkins\n\nParagraph one.\n\nParagraph two.", 'closing_content' => "## Venues\n\n- [Perkins Hall](https://example.com/hall): A hall in town.",
                 'faq_heading' => 'Perkins FAQs', 'faqs' => "Q: Do you come to Perkins?\nA: Yes.\n\nQ: How early?\nA: A month.",
                 'cta_eyebrow' => 'Few dates left', 'cta_heading' => 'Book Perkins Now', 'cta_note' => 'See you soon', 'cta_photo' => 'rt-cta.jpg',
-                // Row 1 has its own desktop photo and a different phone photo; row 2 has a desktop photo only (phones fall back to it); row 3 keeps the default.
-                'row_photo_1' => 'rt-a.jpg', 'row_mobile_1' => 'rt-b.jpg', 'row_photo_2' => 'rt-c.jpg', 'row_mobile_3' => 'rt-b.jpg',
+                // Row 1 has its own desktop photo and a different phone photo; row 2 only a phone photo (desktop keeps its original).
+                'row_photo_1' => 'rt-a.jpg', 'row_mobile_1' => 'rt-b.jpg', 'row_mobile_2' => 'rt-c.jpg',
             ],
             'event:Birthday Rental' => ['hero_headline' => 'Birthday Booths'],
             'booth:Harbor Light Mirror' => ['hero_headline' => 'The Mirror Booth'],
@@ -395,10 +395,8 @@ final class KalebReferenceBuildTest extends TestCase
         $stripUids = $find($perkins->sections, 'cta', 'availability')['strip_images'];
         $this->assertSame($stripUids[1], $rows['items'][0]['image'], 'row 1 shows the photo the owner chose');
         $this->assertSame($stripUids[2], $rows['items'][0]['mobile_image'], 'row 1 has a different phone photo');
-        $this->assertSame($stripUids[0], $rows['items'][1]['image'], 'row 2 has its own desktop photo');
-        $this->assertArrayNotHasKey('mobile_image', $rows['items'][1], 'row 2 has no phone override, so phones use its desktop photo');
-        $this->assertArrayNotHasKey('image', $rows['items'][2] ?? [], 'row 3 has no desktop override');
-        $this->assertSame($stripUids[2], $rows['items'][2]['mobile_image'], 'row 3 has only a phone photo');
+        $this->assertArrayNotHasKey('image', $rows['items'][1], 'row 2 has no desktop override: it keeps its original photo');
+        $this->assertSame($stripUids[0], $rows['items'][1]['mobile_image'], 'row 2 has only a phone photo');
         $this->assertSame('Why Perkins', $find($perkins->sections, 'text', 'content')['heading']);
         $this->assertSame('Venues', $find($perkins->sections, 'text', 'venues')['heading']);
         $this->assertSame(['Do you come to Perkins?', 'How early?'], array_column($find($perkins->sections, 'faq')['items'], 'question'));
@@ -437,8 +435,8 @@ final class KalebReferenceBuildTest extends TestCase
 
         // 4. Published: the phone photo is only offered to phones, the chosen photo to everyone else, and an unset row stays as it was.
         $html = $this->publicPages($site)['serving-perkins-ok'];
-        $this->assertSame(2, substr_count($html, 'wd-row-photo-phone'), 'rows 1 and 3 have a phone-only photo');
-        $this->assertSame(2, substr_count($html, 'wd-row-photo-desktop'), 'row 1 its own desktop photo, row 3 keeps its original photo for desktop');
+        $this->assertSame(2, substr_count($html, 'wd-row-photo-phone'), 'rows 1 and 2 have a phone-only photo');
+        $this->assertSame(2, substr_count($html, 'wd-row-photo-desktop'), 'row 1 its own desktop photo, row 2 keeps its original photo for desktop');
         $this->assertGreaterThanOrEqual(3, substr_count($html, 'wd-row-photo'));
         if (($out = getenv('KALEB_RT_DUMP')) !== false && $out !== '') {
             $this->dump($site, $out);
