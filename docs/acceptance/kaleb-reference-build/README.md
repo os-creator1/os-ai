@@ -26,17 +26,24 @@ availability (Forms) page, About/FAQ/Services, and the three legal pages. All 78
 footer legal links are wired; the native Forms deployment and Blog are untouched. Two clean builds of the whole page set from identical inputs are identical
 (normalised ids/hashes); a second business gets the same design with none of the first business's strings.
 
-## Measured results (see `matrix.md` / `matrix.json`; 18 pages x 4 widths = 72 cells, raw and unmasked)
+## Measured results (see `matrix.md` / `matrix.json`; 18 pages x 4 widths = 72 cells)
 
-Captured from the fresh build in one dump directory (`MANIFEST.json` records the commit and the stylesheet hash); the shorter page is padded and its
-unmatched tail counts as differing. **No cell is zero.** Highlights at the time of capture:
+One frozen dump (`tools/freeze.py` records the rendering commit and the stylesheet, font and media hashes; `tools/run-matrix.py` refuses to run when the
+dump, commit or stylesheets differ, so cells can never mix two dumps). Fixed browser conditions: Chromium, device scale 1, fonts loaded, animations
+frozen, page scrolled once so lazy images load. **Strict comparison** (`tools/compare.py`): union canvas, a pixel differs when any colour channel differs,
+the whole unmatched tail or margin counts as differing, overflow is recorded. **No cell is zero.**
 
-* Home: 3.68% (1440), 12.94% (768), 11.35% (390), 14.89% (320) - the one 390px baseline is 11.35%; earlier 12.0% readings came from an older capture.
-* Gallery 1440: 0.94% (page height equal, all 37 photos, the reference's order, masonry geometry). Backdrops 1440: 6.87%.
-* Petal 768: 14.61% (the header's 818px overflow reproduced; 767 uses the phone layout at 58.8%).
-* Other destination pages: 16-47% at 1440, 20-44% at 768, 48-62% at 390/320; Gallery/Backdrops at 768/390/320 are 30-76% (tablet/phone layouts not done).
-  Legal and availability pages: 10-30%.
-* The matrix was captured while the stylesheet was still changing; Petal 768 and Gallery/Backdrops 1440 were re-measured afterwards.
+Correction of earlier reports in this PR: figures quoted before this matrix came from a looser script (grey difference above 16 on the overlapping
+height only, so photographic resampling and unmatched tails were not counted). They are not comparable with these numbers; the strict figures are higher.
+
+* Home: 9.41% (1440), 19.96% (768), 19.60% (390), 22.66% (320).
+* Gallery: 1.22% at 1440, but 51.19% / 77.45% / 75.03% at 768 / 390 / 320 although page heights are within 3-7px and every tile has the reference's box.
+  **Measured cause:** the reference delivers a different rendition per width (390px: 768x512 JPEG; the generated site stores one 1200x800 WebP), so
+  the browser resamples different sources and nearly every photo pixel differs slightly (overlap-only, tolerance-16 context: 14.7% / 19.2% / 27.2%).
+  Matching it exactly would need the identical bytes at every width, which one stored asset cannot provide.
+* Petal 16.35 / 20.18 / 27.67 / 27.68%; other cities 23-55%; events 34-58%; Magic Mirror 37-67% (not diagnosed); availability 16-32% (its form is the
+  business's own embedded deployment, not the reference's inline form); legal pages 14-29%; Backdrops 14.45 / 25.73 / 27.89 / 51.37%.
+* Largest remaining mismatch: Gallery at 390px (77.45%, rendition cause above); then Magic Mirror at 390px (67.44%, layout bands, undiagnosed).
 
 ## Reference URL coverage
 
@@ -46,10 +53,9 @@ reference's navigation).
 
 ## Known remaining differences (plainly)
 
-* Tablet layouts for destination pages other than Petal, Gallery and Backdrops; phone layouts of every destination page (46-62%).
+* Tablet and phone layouts of destination pages other than Petal, Gallery, Backdrops and the availability/legal pages are only partly calibrated; every city/event page still has page-specific photo and wording differences.
 * 1200-1269px: only the document width (overflow) is reproduced.
-* The reference's mobile-only Red Carpet image is an optional per-row "photo on phones" input (generated, validated, round-trip tested); it has not been
-  compared in a browser against the reference.
+* The reference's mobile-only Red Carpet image is an optional per-row "photo on phones" input (generated, validated, round-trip tested); verified in Chromium (`browser-checks/`: the desktop photo at 1440, the phone photo at 390, desktop fallback when no phone photo) but not compared with the reference page.
 * The award badge may be a GIF (stored and served byte for byte, frame delays kept - proven with a three-frame fixture). The reference's own badge rendition
   is a single frame, so no animation difference exists to compare; browser playback was not verified.
 * Gallery limit: 24 photos for every template; 100 only for the Luxury Photo Booth template.
