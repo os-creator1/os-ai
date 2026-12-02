@@ -23,7 +23,7 @@ final class WebsiteAssetUploadService
     /**
      * @throws InvalidWebsiteAssetException
      */
-    public function store(Website $website, UploadedFile $file, ?string $altText = null, WebsiteAssetPurpose $purpose = WebsiteAssetPurpose::Gallery): WebsiteAsset
+    public function store(Website $website, UploadedFile $file, ?string $altText = null, WebsiteAssetPurpose $purpose = WebsiteAssetPurpose::Gallery, bool $allowAnimatedGif = false): WebsiteAsset
     {
         $contents = file_get_contents($file->getRealPath());
 
@@ -33,7 +33,7 @@ final class WebsiteAssetUploadService
 
         // Re-validated here, independent of the FormRequest's own rule —
         // this service never trusts that validation already ran upstream.
-        $extension = ValidWebsiteImageRule::detectExtension($contents);
+        $extension = ValidWebsiteImageRule::detectExtension($contents, $allowAnimatedGif);
         $dimensions = @getimagesizefromstring($contents);
 
         if ($dimensions === false) {

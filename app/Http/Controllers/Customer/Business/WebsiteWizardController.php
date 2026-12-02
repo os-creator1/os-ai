@@ -1353,7 +1353,7 @@ class WebsiteWizardController extends CustomerBaseController
 
         $request->validate([
             'photos' => 'required|array|max:20',
-            'photos.*' => 'required|image|mimes:jpeg,jpg,png,webp|max:8192',
+            'photos.*' => 'required|image|mimes:' . ($request->input('category_tag') === WebsiteGalleryManager::BADGE_CATEGORY ? 'jpeg,jpg,png,webp,gif' : 'jpeg,jpg,png,webp') . '|max:8192',
         ]);
 
         // Independent-review correction round 4 (item 6) — the same

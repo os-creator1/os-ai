@@ -39,6 +39,9 @@ final class WebsiteGalleryManager
 {
     public const MAX_GALLERY_ASSETS = 24;
 
+    /** The only category whose photos may be an animated GIF (an award or press badge); every other upload stays JPEG, PNG or WebP. */
+    public const BADGE_CATEGORY = 'award_badge';
+
     /** The Luxury Photo Booth reference design is built on a large owner gallery (the reference shows 37 event photos besides its page photos). */
     public const MAX_GALLERY_ASSETS_LUXURY = 100;
 
@@ -106,7 +109,7 @@ final class WebsiteGalleryManager
                 $nextPosition = (int) ($lockedWebsite->assets()->where('purpose', $purpose->value)->max('sort_order') ?? -1) + 1;
 
                 foreach ($files as $file) {
-                    $asset = $this->uploads->store($lockedWebsite, $file, null, $purpose);
+                    $asset = $this->uploads->store($lockedWebsite, $file, null, $purpose, $categoryTag === self::BADGE_CATEGORY);
                     $createdAssets[] = $asset;
                     $asset->forceFill(['sort_order' => $nextPosition, 'category_tag' => $categoryTag])->save();
                     $asset->forceFill(['alt_text' => $this->altText->suggest($lockedWebsite->business, $asset)])->save();

@@ -1189,7 +1189,7 @@ final class MediaBindingService
 
                 return;
             }
-            if (is_string($node) && in_array($key, ['background_image', 'strip_images', 'image', 'icon', 'badge_image', 'image_secondary', 'extra_images', 'images'], true)
+            if (is_string($node) && in_array($key, ['background_image', 'strip_images', 'image', 'icon', 'badge_image', 'image_secondary', 'extra_images', 'images', 'mobile_image'], true)
                 && preg_match('/^[0-9a-f-]{36}$/i', $node) === 1) {
                 $used[$node] = true;
             }

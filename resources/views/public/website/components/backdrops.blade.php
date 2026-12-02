@@ -15,7 +15,17 @@
         @foreach (($data['items'] ?? []) as $item)
             @php($images = $item['images'] ?? [])
             <figure class="website-backdrop-card @if ($design ?? null) wd-card @endif">
-                @if (! empty($images[0]['url']))
+                @php($ownImage = ! empty($item['image']) && isset($assetsByUid[$item['image']]) ? $assetsByUid[$item['image']] : null)
+                @php($phoneImage = ! empty($item['mobile_image']) && isset($assetsByUid[$item['mobile_image']]) ? $assetsByUid[$item['mobile_image']] : null)
+                @if ($ownImage !== null || $phoneImage !== null)
+                    {{-- The owner chose this row's photo (and optionally another for phones, up to 767px wide); the phone photo is only shown there. --}}
+                    @if ($ownImage !== null)
+                        {{ \App\Library\Website\Media\ResponsiveImage::tag($ownImage, '(min-width: 960px) 360px, 100vw', ['alt' => $ownImage['alt_text'] ?? ($item['name'] ?? ''), 'class' => $phoneImage !== null ? 'wd-row-photo wd-row-photo-desktop' : 'wd-row-photo']) }}
+                    @endif
+                    @if ($phoneImage !== null)
+                        {{ \App\Library\Website\Media\ResponsiveImage::tag($phoneImage, '100vw', ['alt' => $phoneImage['alt_text'] ?? ($item['name'] ?? ''), 'class' => 'wd-row-photo wd-row-photo-phone']) }}
+                    @endif
+                @elseif (! empty($images[0]['url']))
                     {{-- A square or tall picture (a cut-out sheet, for example) is shown at a fixed small size instead of stretching to the row's photo width. --}}
                     @php($squareish = ! empty($images[0]['width']) && ! empty($images[0]['height']) && ($images[0]['width'] / max(1, $images[0]['height'])) < 1.2)
                     {{ \App\Library\Website\Media\ResponsiveImage::tag($images[0], '(min-width: 960px) 360px, 100vw', ['alt' => $images[0]['alt_text'] ?? ($item['name'] ?? ''), 'class' => $squareish ? 'wd-feature-image-square' : '']) }}

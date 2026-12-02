@@ -56,6 +56,7 @@ final class PageContent
                 'features_intro' => ['label' => 'Feature rows introduction', 'type' => 'textarea', 'max' => 1500],
                 'features_rows' => ['label' => 'Feature row wording', 'type' => 'markup', 'max' => 4000, 'help' => 'One block per row, in order: the first line is the row heading, the lines under it are its text. Separate rows with a blank line.'],
             ]],
+            'row_photos' => ['label' => 'Feature row photos (optional)', 'fields' => self::rowPhotoFields()],
             'content' => ['label' => 'Ordered content', 'fields' => [
                 'content' => ['label' => 'Content sections after the feature rows', 'type' => 'markup', 'max' => 8000, 'help' => 'A line starting with ## begins a section; paragraphs are separated by a blank line; "- [Name](https://address): description" adds a list item.'],
                 'closing_content' => ['label' => 'Content sections at the end of the page', 'type' => 'markup', 'max' => 8000, 'help' => 'Same format; shown below the final call to action.'],
@@ -74,6 +75,26 @@ final class PageContent
     }
 
     /** @return array<string, array{label: string, type: string, max: int, help?: string}> */
+    /** How many feature rows can carry their own photo. */
+    public const MAX_ROW_PHOTOS = 8;
+
+    /**
+     * One optional photo per feature row (in row order) and one optional different photo for phones (up to 767px wide). A row with
+     * neither keeps the photo the page already shows; a row with only a desktop photo uses it on phones too.
+     *
+     * @return array<string, array{label: string, type: string, max: int, help?: string}>
+     */
+    private static function rowPhotoFields(): array
+    {
+        $fields = [];
+        for ($n = 1; $n <= self::MAX_ROW_PHOTOS; $n++) {
+            $fields['row_photo_' . $n] = ['label' => "Row {$n} photo", 'type' => 'photo', 'max' => 0];
+            $fields['row_mobile_' . $n] = ['label' => "Row {$n} photo on phones", 'type' => 'photo', 'max' => 0] + ($n === 1 ? ['help' => 'Optional. Shown instead of the row photo on phone-width screens; leave it on "Use the default photo" to use the same photo everywhere.'] : []);
+        }
+
+        return $fields;
+    }
+
     public static function fields(): array
     {
         $out = [];

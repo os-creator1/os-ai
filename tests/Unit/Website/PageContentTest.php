@@ -115,4 +115,14 @@ final class PageContentTest extends TestCase
         $blocks = PageContent::blocks("Intro.\n\n- [Hall](https://example.com/h): A hall.");
         $this->assertSame("Intro.\n\nHall: A hall.", PageContent::plain($blocks));
     }
+
+    public function test_each_feature_row_can_carry_its_own_photo_and_a_phone_photo_from_the_websites_own_photos_only(): void
+    {
+        $own = '33333333-3333-3333-3333-333333333333';
+        $clean = PageContent::normalize(['row_photo_1' => $own, 'row_mobile_4' => $own, 'row_photo_2' => 'someone-elses', 'row_mobile_9' => $own], [$own]);
+
+        $this->assertSame(['row_photo_1' => $own, 'row_mobile_4' => $own], $clean, 'Own photos are kept for rows 1-8; a foreign photo or a ninth row is not stored.');
+        $this->assertArrayHasKey('row_mobile_8', PageContent::fields());
+        $this->assertArrayNotHasKey('row_photo_9', PageContent::fields());
+    }
 }

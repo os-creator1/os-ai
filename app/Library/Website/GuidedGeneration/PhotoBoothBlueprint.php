@@ -373,6 +373,18 @@ final class PhotoBoothBlueprint
                     }
                 }
             }
+            // The owner's own photo for a row (and a different one for phones): a website photo, so it is business-owned and resolved
+            // like every other asset; a row without one keeps the photo the page already shows.
+            for ($n = 1; $n <= \App\Library\Website\Setup\PageContent::MAX_ROW_PHOTOS; $n++) {
+                if (! isset($rows['data']['items'][$n - 1])) {
+                    break;
+                }
+                foreach (['row_photo_' => 'image', 'row_mobile_' => 'mobile_image'] as $prefix => $target) {
+                    if (isset($c[$prefix . $n]) && in_array($c[$prefix . $n], $f['gallery'], true)) {
+                        $rows['data']['items'][$n - 1][$target] = $c[$prefix . $n];
+                    }
+                }
+            }
         }
 
         // The owner's content sections come after the feature rows; the last row (the private-gallery band) is its own band so

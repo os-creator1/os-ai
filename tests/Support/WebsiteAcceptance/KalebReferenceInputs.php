@@ -6,7 +6,7 @@ namespace Tests\Support\WebsiteAcceptance;
  * The exact wizard inputs used to build the Kaleb reference website in an ISOLATED local business (test database only).
  * Text is the business's own published marketing copy; media are referenced by the SHA256SUMS file names of the original asset archive
  * (an env-pointed directory, never committed).
- * Every photo is the already-optimised WebP rendition the reference site itself serves (authorised by the owner; delivered byte for byte). The animated GIF badge cannot be uploaded (the uploader accepts JPEG/PNG/WebP), so its first frame is supplied as PNG. Earlier text: three badge originals are AVIF and one is a GIF on the source CDN (the uploader accepts JPEG/PNG/WebP only): they are supplied as lossless PNG conversions (GIF: first frame), listed in the same SHA256SUMS. Nothing here is read by the shared template or renderer.
+ * Every photo is the already-optimised WebP rendition the reference site itself serves (authorised by the owner; delivered byte for byte). The animated GIF badge is uploaded as the GIF itself (an award badge may be a GIF; it is stored and delivered byte for byte, so its frames and timing are kept). Earlier text: three badge originals are AVIF and one is a GIF on the source CDN (the uploader accepts JPEG/PNG/WebP only): they are supplied as lossless PNG conversions (GIF: first frame), listed in the same SHA256SUMS. Nothing here is read by the shared template or renderer.
  */
 final class KalebReferenceInputs
 {
@@ -75,7 +75,7 @@ final class KalebReferenceInputs
             ],
             // Media: hero/cover first, then the availability strip photos; badges are the award/publication logos.
             'gallery' => ['9533d87b-ac02-4b15-98fd-560bb0fe3427-r1200.webp', '5b48f92f-bce8-439d-8fa0-4a28b5815838-r1200.webp', '39c74dc4-3d35-4724-9e2f-1f06fa55d805-r1200.webp', 'd2642a0b-5846-49a3-8339-aed8096f5e60-r1200.webp', 'e9a9e6f3-e14f-49ce-a3ef-5948da22d143-r1200.webp'],
-            'badges' => ['f3171aef-8b93-4634-bb0d-7c2aa8e006de-r1200.webp', '4c3e5806-6e9e-41dd-a622-adcfad303c55-r1200.webp', '80fb2bee-2152-40bf-b900-f8065b2aa563-r1200.webp', 'f00c2b49-a3dc-444d-bd1e-575ffb9dd615-r1200.webp', 'f4e15d3a-f954-4a99-a209-9769816015eb-r1200.webp', '2488d1e3-0af3-44da-b68d-ee6d1c537f61.png'],
+            'badges' => ['f3171aef-8b93-4634-bb0d-7c2aa8e006de-r1200.webp', '4c3e5806-6e9e-41dd-a622-adcfad303c55-r1200.webp', '80fb2bee-2152-40bf-b900-f8065b2aa563-r1200.webp', 'f00c2b49-a3dc-444d-bd1e-575ffb9dd615-r1200.webp', 'f4e15d3a-f954-4a99-a209-9769816015eb-r1200.webp', '2488d1e3-0af3-44da-b68d-ee6d1c537f61.gif'],
             // The two small line-art marks above the dark introduction and the availability headings.
             'icons' => ['68f8f14942c58cfb3b32ca8b-r1200.png', '036534ce-4d34-41cb-b5d1-2a0c424daaff-r1200.webp', '04fc9dde-debb-4b94-9c26-1b59f0e6d140-r1200.webp'],
             // Feature rows (the owner's backdrops/setups, each with its own photo and wording).

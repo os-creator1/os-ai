@@ -238,6 +238,16 @@ final class WebsiteSnapshotBuilder
     {
         $uids = [];
 
+        if ($type === WebsiteSectionType::Backdrops) {
+            foreach (($data['items'] ?? []) as $item) {
+                foreach (['image', 'mobile_image'] as $key) {
+                    if (! empty($item[$key]) && is_string($item[$key])) {
+                        $uids[] = $item[$key];
+                    }
+                }
+            }
+        }
+
         if ($type === WebsiteSectionType::CustomSection) {
             foreach (($data['images'] ?? []) as $imageUid) {
                 if (is_string($imageUid) && $imageUid !== '') {

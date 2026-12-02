@@ -245,6 +245,9 @@ final class WebsiteSectionValidator
                 'items.*.images' => 'required|array|min:1|max:10',
                 'items.*.images.*.url' => 'required|string',
                 'items.*.images.*.alt_text' => 'nullable|string|max:160',
+                // An owner-chosen website photo for the row, and a different one shown on phones (asset references).
+                'items.*.image' => 'nullable|string',
+                'items.*.mobile_image' => 'nullable|string',
                 'items.*.link_label' => 'nullable|string|max:40',
                 'items.*.link_to' => 'nullable|in:gallery,backdrops,availability',
                 'items.*.link_style' => 'nullable|in:link,button',
@@ -400,6 +403,13 @@ final class WebsiteSectionValidator
                 foreach ((array) ($item['extra_images'] ?? []) as $j => $extra) {
                     $this->checkAssetValue(is_string($extra) ? $extra : null, "items.{$i}.extra_images.{$j}", $validAssetUids, $allowAssetReferences, $errors);
                 }
+            }
+        }
+
+        if ($type === WebsiteSectionType::Backdrops) {
+            foreach (($data['items'] ?? []) as $i => $item) {
+                $this->checkAssetValue($item['image'] ?? null, "items.{$i}.image", $validAssetUids, $allowAssetReferences, $errors);
+                $this->checkAssetValue($item['mobile_image'] ?? null, "items.{$i}.mobile_image", $validAssetUids, $allowAssetReferences, $errors);
             }
         }
 

@@ -199,7 +199,7 @@ final class KalebReferenceBuildTest extends TestCase
             $this->galleryPageUids = array_map(fn (string $file) => $uids[$file], $in['gallery_page'] ?? []);
             $json = function (string $key) use ($pages, $uids): string {
                 $c = $pages[$key] ?? [];
-                foreach (['hero_photo', 'cta_photo'] as $photo) {
+                foreach (array_merge(['hero_photo', 'cta_photo'], array_filter(array_keys($c), fn ($k) => str_starts_with($k, 'row_photo_') || str_starts_with($k, 'row_mobile_'))) as $photo) {
                     if (isset($c[$photo])) {
                         $c[$photo] = $uids[$c[$photo]];
                     }
@@ -254,6 +254,21 @@ final class KalebReferenceBuildTest extends TestCase
         $home = $website->pages()->where('is_home', true)->firstOrFail();
         $this->assertNotEmpty($home->sections);
         $this->assertSame('hero', $home->sections[0]['type']);
+
+        // The animated award badge is stored and served as the very same GIF: identical bytes, the same frames and delays.
+        $source = file_get_contents($this->assets . '/2488d1e3-0af3-44da-b68d-ee6d1c537f61.gif');
+        $badge = $website->assets()->where('category_tag', 'award_badge')->where('mime_type', 'image/gif')->firstOrFail();
+        $stored = file_get_contents(public_path($badge->path));
+        $this->assertSame(hash('sha256', $source), hash('sha256', $stored), 'the badge GIF is stored byte for byte');
+        $timing = function (string $gif): array {
+            preg_match_all('/\x21\xF9\x04.(..)/s', $gif, $m);
+
+            return array_map(fn (string $d) => unpack('v', $d)[1], $m[1]);
+        };
+        $this->assertGreaterThan(1, count($timing($stored)), 'the badge is animated (more than one frame)');
+        $this->assertSame($timing($source), $timing($stored), 'every frame keeps its delay');
+        $home = $this->publicPages($website)[''];
+        $this->assertStringContainsString(basename($badge->path), $home, 'the animated badge is the file the home page serves');
 
         // Every one of the reference Gallery's 37 photos survives upload -> save -> generation, each exactly once, with its tile shape.
         $expected = KalebReferenceInputs::all()['gallery_page'];
@@ -334,6 +349,8 @@ final class KalebReferenceBuildTest extends TestCase
                 'content' => "## Why Perkins\n\nParagraph one.\n\nParagraph two.", 'closing_content' => "## Venues\n\n- [Perkins Hall](https://example.com/hall): A hall in town.",
                 'faq_heading' => 'Perkins FAQs', 'faqs' => "Q: Do you come to Perkins?\nA: Yes.\n\nQ: How early?\nA: A month.",
                 'cta_eyebrow' => 'Few dates left', 'cta_heading' => 'Book Perkins Now', 'cta_note' => 'See you soon', 'cta_photo' => 'rt-cta.jpg',
+                // Row 1 has its own photo, row 2 a different photo on phones (and the page's own on desktop), row 3 keeps the default.
+                'row_photo_1' => 'rt-a.jpg', 'row_mobile_2' => 'rt-b.jpg',
             ],
             'event:Birthday Rental' => ['hero_headline' => 'Birthday Booths'],
             'booth:Harbor Light Mirror' => ['hero_headline' => 'The Mirror Booth'],
@@ -358,6 +375,13 @@ final class KalebReferenceBuildTest extends TestCase
         $this->assertCount(3, $strip['strip_images']);
         $rows = $find($perkins->sections, 'backdrops', 'feature-rows');
         $this->assertSame(['Warm Walls', 'Props Box'], array_slice(array_column($rows['items'], 'name'), 0, 2));
+        // The strip lists rt-c, rt-a, rt-b in that order; row 1 was given rt-a and row 2's phone photo is rt-b.
+        $stripUids = $find($perkins->sections, 'cta', 'availability')['strip_images'];
+        $this->assertSame($stripUids[1], $rows['items'][0]['image'], 'row 1 shows the photo the owner chose');
+        $this->assertArrayNotHasKey('mobile_image', $rows['items'][0]);
+        $this->assertSame($stripUids[2], $rows['items'][1]['mobile_image'], 'row 2 has its phone photo');
+        $this->assertArrayNotHasKey('image', $rows['items'][1], 'row 2 keeps the default desktop photo');
+        $this->assertArrayNotHasKey('image', $rows['items'][2] ?? [], 'row 3 has no override');
         $this->assertSame('Why Perkins', $find($perkins->sections, 'text', 'content')['heading']);
         $this->assertSame('Venues', $find($perkins->sections, 'text', 'venues')['heading']);
         $this->assertSame(['Do you come to Perkins?', 'How early?'], array_column($find($perkins->sections, 'faq')['items'], 'question'));
@@ -393,6 +417,11 @@ final class KalebReferenceBuildTest extends TestCase
         $sectionsBefore = $perkins->sections;
         $this->post($this->url('generate'), ['answers_revision' => $this->wizardSession()->answers_revision])->assertRedirect();
         $this->assertSame($sectionsBefore, $site->pages()->where('slug', 'serving-perkins-ok')->firstOrFail()->sections);
+
+        // 4. Published: the phone photo is only offered to phones, the chosen photo to everyone else, and an unset row stays as it was.
+        $html = $this->publicPages($site)['serving-perkins-ok'];
+        $this->assertSame(1, substr_count($html, 'wd-row-photo-phone'), 'exactly one phone-only photo');
+        $this->assertGreaterThanOrEqual(1, substr_count($html, 'wd-row-photo'));
     }
 
     public function test_another_business_gets_the_same_design_with_only_its_own_content(): void
