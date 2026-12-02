@@ -155,6 +155,30 @@ final class PhotoBoothBlueprint
         return $sections;
     }
 
+    /**
+     * The booth card a destination page's booth wording belongs to: the card whose service uid is the page's own booth, else (a page that is not
+     * a booth's own) the first card. A booth page whose booth is not among the cards edits nothing, so its words are never published beside
+     * another product's photos and link.
+     *
+     * @param  array<int, array<string, mixed>>  $items
+     */
+    private static function boothCardIndex(array $items, string $serviceUid): ?int
+    {
+        if ($items === []) {
+            return null;
+        }
+        if ($serviceUid === '') {
+            return array_key_first($items);
+        }
+        foreach ($items as $index => $item) {
+            if (($item['service_uid'] ?? null) === $serviceUid) {
+                return $index;
+            }
+        }
+
+        return null;
+    }
+
     /** A plain titled page of the Luxury design (Gallery, Backdrops): the owner's own heading and text, no announcement bar. */
     private function plainPageHero(array $f, string $key, string $defaultHeading, string $defaultText, bool $icon = false): array
     {
@@ -336,12 +360,14 @@ final class PhotoBoothBlueprint
             if (isset($c['experience_intro'])) {
                 $booths['intro'] = Str::limit($c['experience_intro'], 800, '');
             }
-            if (isset($booths['items'][0])) {
+            // A booth's own page edits that booth's card (matched by its service uid); on any other page the card shown first is edited.
+            $at = self::boothCardIndex((array) ($booths['items'] ?? []), (string) ($page['entity']['service_uid'] ?? ''));
+            if ($at !== null) {
                 if (isset($c['booth_heading'])) {
-                    $booths['items'][0]['name'] = Str::limit($c['booth_heading'], 120, '');
+                    $booths['items'][$at]['name'] = Str::limit($c['booth_heading'], 120, '');
                 }
                 if (isset($c['booth_body'])) {
-                    $booths['items'][0]['description'] = Str::limit($c['booth_body'], 1200, '');
+                    $booths['items'][$at]['description'] = Str::limit($c['booth_body'], 1200, '');
                 }
             }
             unset($booths);
