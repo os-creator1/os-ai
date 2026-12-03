@@ -188,6 +188,10 @@ class PhotoBoothBookingHandoffTest extends TestCase
         // The only parameter the photo booth link gains is mgt; the ids never go into a URL for this destination.
         $this->assertStringContainsString("url.searchParams.set('mgt', handoffToken)", $js);
         $this->assertStringContainsString("param('mgt', /^[A-Za-z0-9]{40}\$/)", $js);
+        // A single-use, 30-minute token is renewed after each use and well before it can expire.
+        $this->assertStringContainsString('function renewHandoff', $js);
+        $this->assertStringContainsString('HANDOFF_RENEW_MS = 15 * 60 * 1000', $js);
+        $this->assertStringContainsString("document.addEventListener('click', onHandoffUse, true)", $js);
         $start = strpos($js, 'function decorateHandoff');
         $block = substr($js, $start, strpos($js, 'function mintHandoff') - $start);
         $this->assertStringNotContainsString('mgv', $block);

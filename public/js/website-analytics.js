@@ -168,6 +168,8 @@
 
     // ---- links to the booking calendar carry the anonymous context to another route or tab
     var handoffToken = null; // minted for THIS page view once collection is allowed; null means links stay undecorated
+    var handoffAt = 0;       // when it was minted: the server keeps a token 30 minutes, so it is renewed well before that
+    var HANDOFF_RENEW_MS = 15 * 60 * 1000;
 
     function decorateHandoff(a, href) {
         var h = config.handoff;
@@ -189,10 +191,25 @@
             fetch(h.issue, { method: 'POST', body: body, headers: { 'Content-Type': 'text/plain' }, mode: 'cors', credentials: 'omit' })
                 .then(function (r) { return r.ok && r.status !== 204 ? r.json() : null; })
                 .then(function (j) {
-                    if (j && typeof j.t === 'string' && /^[A-Za-z0-9]{40}$/.test(j.t)) { handoffToken = j.t; decorateAll(); }
+                    if (j && typeof j.t === 'string' && /^[A-Za-z0-9]{40}$/.test(j.t)) { handoffToken = j.t; handoffAt = Date.now(); decorateAll(); }
                 })
                 .catch(function () {});
         } catch (e) { /* no token: the booking still works, just unattributed */ }
+    }
+
+    // A token is single use and short lived, so a link used once (another tab, then again) or left on a long-open page must not
+    // keep the old one: mint a fresh token after every use, and before the current one is old enough to expire.
+    function renewHandoff(force) {
+        if (!config.handoff || !config.handoff.issue || !started) { return; }
+        if (force || !handoffToken || Date.now() - handoffAt > HANDOFF_RENEW_MS) { mintHandoff(); }
+    }
+
+    function onHandoffUse(event) {
+        var a = event.target && event.target.closest ? event.target.closest('a[href]') : null;
+        var h = config.handoff;
+        if (!a || !h || !h.dest || !handoffToken || ctaKey(a.getAttribute('href') || '') !== ctaKey(h.dest)) { return; }
+        // The click proceeds with the token already on the link; the next use gets a new one as soon as it arrives.
+        window.setTimeout(function () { renewHandoff(true); }, 0);
     }
 
     // The booking page: redeem the token (once) so this origin continues the visit the link came from.
@@ -372,6 +389,9 @@
         document.addEventListener('keydown', onLinkIntent, true);
         document.addEventListener('submit', onSubmit, true);
         document.addEventListener('click', onCtaClick, true);
+        document.addEventListener('click', onHandoffUse, true);
+        window.setInterval(function () { if (document.visibilityState === 'visible') { renewHandoff(false); } }, 60 * 1000);
+        document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { renewHandoff(false); } });
         watchCalendar();
         watchForm();
     }
