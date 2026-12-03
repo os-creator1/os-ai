@@ -433,6 +433,20 @@ final class KalebReferenceBuildTest extends TestCase
         $this->post($this->url('generate'), ['answers_revision' => $this->wizardSession()->answers_revision])->assertRedirect();
         $this->assertSame($sectionsBefore, $site->pages()->where('slug', 'serving-perkins-ok')->firstOrFail()->sections);
 
+        // 3b. Content saved before service areas kept their region sits under the city alone (area:perkins). Perkins is the only place with that
+        // city name, so the legacy entry still loads in the wizard and still builds the same page.
+        $this->get(route('customer.workspaces.businesses.website.edit-setup', [$this->workspace->uid, $this->business->uid]));
+        $session = $this->wizardSession();
+        $answers = $session->answers;
+        $key = \App\Library\Website\Setup\PageContent::ANSWER_KEY;
+        $answers[$key]['area:perkins'] = $answers[$key]['area:perkins-ok'];
+        unset($answers[$key]['area:perkins-ok']);
+        $session->forceFill(['answers' => $answers])->save();
+        $legacyPage = $this->get($this->url('step', 'service_area_cities'))->getContent();
+        $this->assertStringContainsString('Booths In Perkins', html_entity_decode($legacyPage), 'a legacy city-only entry reappears in the wizard');
+        $this->post($this->url('generate'), ['answers_revision' => $this->wizardSession()->answers_revision])->assertRedirect();
+        $this->assertSame($sectionsBefore, $site->pages()->where('slug', 'serving-perkins-ok')->firstOrFail()->sections, 'and rebuilds the same page');
+
         // 4. Published: the phone photo is only offered to phones, the chosen photo to everyone else, and an unset row stays as it was.
         $html = $this->publicPages($site)['serving-perkins-ok'];
         $this->assertSame(2, substr_count($html, 'wd-row-photo-phone'), 'rows 1 and 2 have a phone-only photo');
