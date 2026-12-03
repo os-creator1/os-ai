@@ -31,12 +31,16 @@
       });
       sessionStorage.setItem(KEY, JSON.stringify(saved));
     } catch (e) { /* storage unavailable: the visitor retypes */ }
-    notice.textContent = (data.message || 'We have updated this form.') + ' ';
-    var again = document.createElement('a');
-    again.href = location.pathname; again.textContent = 'Reload the form';
-    again.style.textDecoration = 'underline';
-    notice.appendChild(again);
-    notice.hidden = false;
+    // The scheduler renders its own error state right after dispatching this event (clearing this alert), so show the
+    // reload instruction on the next tick, after that has run.
+    setTimeout(function () {
+      notice.textContent = (data.message || 'We have updated this form.') + ' ';
+      var again = document.createElement('a');
+      again.href = location.pathname; again.textContent = 'Reload the form';
+      again.style.textDecoration = 'underline';
+      notice.appendChild(again);
+      notice.hidden = false;
+    }, 0);
   });
 
   // Restore answers saved before a reload, for the fields that still exist.

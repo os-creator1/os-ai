@@ -83,5 +83,5 @@ if (config('marketing.enabled', true)) {
         ->where('slug', 'local-search-review|google-ads-review')->name('free-tools.review');
     Route::post('free-tools/{slug}', [FreeToolsController::class, 'submitReview'])
         ->where('slug', 'local-search-review|google-ads-review')->middleware('throttle:free-tools-review')->name('free-tools.review.submit');
-    Route::get('photobooth/bookings', [PhotoBoothLandingController::class, 'show'])->name('photobooth.bookings');
+    Route::get('photobooth/bookings', [PhotoBoothLandingController::class, 'show'])->middleware('attribution.capture')->name('photobooth.bookings');
 }

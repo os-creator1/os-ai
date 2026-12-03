@@ -166,4 +166,29 @@ class PhotoBoothAgencyCalendarTest extends TestCase
         $this->assertStringNotContainsString('owner videos', $html);
         $this->assertStringNotContainsString('From booth owners', $html);
     }
+
+    public function test_the_origin_disclaimer_and_tags_of_the_main_site_travel_with_the_testimonials(): void
+    {
+        config(['marketing.testimonials' => [
+            ['id' => 'story-1', 'youtubeId' => 'QBjC92lyUBc', 'format' => 'standard', 'order' => 1, 'featured' => true, 'visible' => true, 'context' => null],
+            ['id' => 'story-2', 'youtubeId' => 'KytVA5-R2DM', 'format' => 'standard', 'order' => 2, 'featured' => false, 'visible' => true, 'context' => 'jazmin_media'],
+        ]]);
+
+        $html = html_entity_decode($this->get(self::PB.'/')->assertOk()->getContent());
+
+        $this->assertStringContainsString((string) config('marketing.copy.unspecified_disclaimer'), $html);
+        $this->assertStringContainsString('Jazmin Media client', $html);
+    }
+
+    public function test_a_tagged_arrival_on_the_landing_page_is_captured_for_attribution_when_the_calendar_is_embedded(): void
+    {
+        $this->boothSite();
+
+        foreach ([self::PB.'/', 'http://getmotiongrove.example/photobooth/bookings'] as $url) {
+            config(['marketing.hosts' => ['getmotiongrove.example']]);
+            $response = $this->get($url.'?utm_source=email&utm_medium=outreach&utm_campaign=booths')->assertOk();
+            $names = array_map(fn ($c) => $c->getName(), $response->headers->getCookies());
+            $this->assertContains(\App\Library\GoogleAds\Attribution\AttributionCookie::LAST, $names, $url);
+        }
+    }
 }

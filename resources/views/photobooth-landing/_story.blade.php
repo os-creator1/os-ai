@@ -6,5 +6,6 @@
         <span class="st-label"><span>Testimonial video {{ $s['order'] }}</span><a href="{{ $s['watchUrl'] }}" rel="noopener" target="_blank">Watch on YouTube</a></span>
     </div>
     <span style="font-size:14.5px;font-weight:700;color:#181413">{{ $s['customerName'] }}@if ($s['businessName']) · <span style="font-weight:500;color:#6B625E">{{ $s['businessName'] }}@if ($s['location']), {{ $s['location'] }}@endif</span>@endif</span>
+    @include('marketing.partials.testimonial-meta', ['s' => $s])
     @if ($s['quote'])<span style="font-size:14.5px;color:#4A4340">“{{ $s['quote'] }}”</span>@endif
 </div>

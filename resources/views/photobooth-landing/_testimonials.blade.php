@@ -1,7 +1,7 @@
 {{--
     Customer stories: the SAME approved list as the main website (MarketingSite::testimonials(), config marketing.testimonials), in the
     same order, so testimonial 1 is first. This is the design's "All N owner videos" section (#videos), rendered once below both layouts.
-    The phone layout's hero card (_testimonial-hero) shows testimonial 1 and links here. Receives: $testimonials.
+    The phone layout's hero card (_testimonial-hero) shows testimonial 1 and links here. Receives: $testimonials and $testimonialCopy (the main site's origin disclaimers).
 --}}
 @php($stories = array_values(array_filter($testimonials['all'], fn ($s) => ! $s['placeholder'])))
 @if (count($stories) > 0)
@@ -13,6 +13,12 @@
             @include('photobooth-landing._story', ['s' => $s, 'big' => false])
         @endforeach
     </div>
+    @if ($testimonials['hasJazmin'])
+    <p style="margin:0;font-size:13px;color:#6B625E;line-height:1.5">{{ $testimonialCopy['jazmin'] }}</p>
+    @endif
+    @if ($testimonials['hasUnspecified'])
+    <p style="margin:0;font-size:13px;color:#6B625E;line-height:1.5">{{ $testimonialCopy['unspecified'] }}</p>
+    @endif
 </section>
 <script>
 (function () {

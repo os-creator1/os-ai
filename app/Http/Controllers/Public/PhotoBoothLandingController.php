@@ -70,6 +70,11 @@ class PhotoBoothLandingController extends Controller
         return response()->view('photobooth-landing.show', [
             'hero' => $hero,
             'testimonials' => $this->site->testimonials(),
+            // The main site's origin qualifications travel with its testimonials.
+            'testimonialCopy' => [
+                'jazmin' => (string) $this->site->get('copy.jazmin_disclaimer_home'),
+                'unspecified' => (string) $this->site->get('copy.unspecified_disclaimer'),
+            ],
             'calendar' => $calendar['embed'] ?? null,
             'cta' => $calendar !== null
                 ? ['nav' => '#book', 'hero' => '#book', 'final' => '#book']

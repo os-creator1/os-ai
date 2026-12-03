@@ -18,7 +18,7 @@
 @include('photobooth-landing._mobile')
     </div>
 @if (! empty($testimonials))
-@include('photobooth-landing._testimonials', ['testimonials' => $testimonials])
+@include('photobooth-landing._testimonials', ['testimonials' => $testimonials, 'testimonialCopy' => $testimonialCopy])
 @endif
 @if (! empty($calendar))
 @include('photobooth-landing._calendar', ['calendar' => $calendar])
