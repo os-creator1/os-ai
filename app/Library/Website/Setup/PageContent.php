@@ -287,10 +287,21 @@ final class PageContent
      *
      * @return array<string, mixed>
      */
-    public static function for(mixed $stored, string $kind, string $name): array
+    public static function for(mixed $stored, string $kind, string $name, ?array $places = null): array
     {
         $stored = is_array($stored) ? $stored : [];
         $entry = $stored[self::key($kind, $name)] ?? null;
+
+        // Content saved before service areas kept their region sits under the city alone (`area:petal`). It still belongs to a place when that
+        // city is unambiguous among the owner's places; two places sharing a city name (Portland, OR and Portland, ME) never inherit it.
+        if (! is_array($entry) && $kind === 'area' && $places !== null && str_contains($name, ',')) {
+            $city = Str::slug(trim(Str::before($name, ',')));
+            $sameCity = array_filter($places, fn ($place) => is_string($place) && Str::slug(trim(Str::before($place, ','))) === $city);
+            $legacy = $stored['area:' . $city] ?? null;
+            if (count($sameCity) === 1 && is_array($legacy)) {
+                $entry = $legacy;
+            }
+        }
 
         if (! is_array($entry)) {
             return [];

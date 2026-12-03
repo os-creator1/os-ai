@@ -221,7 +221,7 @@ final class PhotoBoothBlueprint
             default => [null, ''],
         };
 
-        return $kind === null || trim($name) === '' ? [] : \App\Library\Website\Setup\PageContent::for($f['page_content'] ?? [], $kind, $name);
+        return $kind === null || trim($name) === '' ? [] : \App\Library\Website\Setup\PageContent::for($f['page_content'] ?? [], $kind, $name, $kind === 'area' ? (array) ($f['areas'] ?? []) : null);
     }
 
     /**

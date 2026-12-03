@@ -169,4 +169,20 @@ final class PageContentTest extends TestCase
         // The photo picker keeps every photo a saved page refers to, including feature-row and phone photos, however far down the gallery they sit.
         $this->assertSame([$a, $b], PageContent::photoUids($saved));
     }
+
+    public function test_content_saved_under_a_city_alone_still_loads_when_the_city_is_unambiguous(): void
+    {
+        $legacy = ['area:petal' => ['hero_headline' => 'Saved before regions were kept'], 'area:portland' => ['hero_headline' => 'Ambiguous legacy']];
+
+        // One place with that city: the legacy entry still belongs to it.
+        $this->assertSame('Saved before regions were kept', PageContent::for($legacy, 'area', 'Petal, MS', ['Petal, MS', 'Laurel, MS'])['hero_headline']);
+        // Two places share a city name: neither inherits the city-only entry, so Portland, OR and Portland, ME stay distinct.
+        $places = ['Portland, OR', 'Portland, ME'];
+        $this->assertSame([], PageContent::for($legacy, 'area', 'Portland, OR', $places));
+        $this->assertSame([], PageContent::for($legacy, 'area', 'Portland, ME', $places));
+        // A full-place entry always wins over a legacy one, and without the place list nothing is guessed.
+        $both = $legacy + ['area:petal-ms' => ['hero_headline' => 'Current']];
+        $this->assertSame('Current', PageContent::for($both, 'area', 'Petal, MS', ['Petal, MS'])['hero_headline']);
+        $this->assertSame([], PageContent::for($legacy, 'area', 'Petal, MS'));
+    }
 }

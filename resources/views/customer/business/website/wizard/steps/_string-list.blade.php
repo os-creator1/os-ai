@@ -25,7 +25,7 @@
         'galleryPhotos' => $galleryPhotos,
         'galleryTotal' => $areaPhotoTotal ?? count($galleryPhotos),
         'pageHiddenName' => ! empty($pageDetailsName) ? $pageDetailsName : null,
-        'pageSaved' => ! empty($pageDetailsName) ? \App\Library\Website\Setup\PageContent::for($pageContentSaved ?? [], 'area', trim(\Illuminate\Support\Str::before($entry, ','))) : [],
+        'pageSaved' => ! empty($pageDetailsName) ? \App\Library\Website\Setup\PageContent::for($pageContentSaved ?? [], 'area', trim((string) $entry), array_map('strval', $entries)) : [],
     ];
 @endphp
 @if ($area)
