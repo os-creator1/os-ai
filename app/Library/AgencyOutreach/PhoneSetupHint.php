@@ -2,6 +2,7 @@
 
 namespace App\Library\AgencyOutreach;
 
+use App\Models\AgencyProspectingChannel;
 use App\Models\Workspace;
 
 /**
@@ -26,12 +27,58 @@ final class PhoneSetupHint
             return true;
         }
 
-        $byo = AgencyByoSender::selectedChannel($business);
-
-        if ($byo !== null) {
-            return ! AgencyByoSender::sendReadiness($byo)['ok'];
+        // A chosen own-Telnyx sender means a number IS configured; whether it can send right now is
+        // reported by problem(), never as "not set up".
+        if (AgencyByoSender::selectedChannel($business) !== null) {
+            return false;
         }
 
         return ($this->readiness->situation($business)['state'] ?? null) !== 'ready';
+    }
+
+    /** Stored codes that describe the shared Telnyx connection rather than one number. */
+    private const ACCOUNT_CODES = ['invalid_api_key', 'missing_credentials', 'unverified', 'disconnected'];
+
+    /**
+     * A configured sender that cannot send now: its last four digits, its real status, and whether the cause is
+     * this one number or the shared Telnyx account. Null when setup is missing (see needed()) or sending works.
+     *
+     * @return array{scope: 'number'|'account', last4: string, code: string, message: string}|null
+     */
+    public function problem(Workspace $workspace): ?array
+    {
+        $business = AgencyOutreachBusinessResolver::forWorkspace($workspace);
+        $byo = AgencyByoSender::selectedChannel($business);
+
+        if ($byo === null) {
+            return null;
+        }
+
+        $state = AgencyByoSender::sendReadiness($byo);
+
+        if ($state['ok']) {
+            return null;
+        }
+
+        $code = (string) $state['code'];
+        $account = in_array($code, self::ACCOUNT_CODES, true);
+
+        // A restriction is stored per number. When every live number on this one Telnyx account is restricted,
+        // it is the account, not a single number.
+        if ($code === 'sender_restricted') {
+            $siblings = AgencyProspectingChannel::query()
+                ->where('workspace_id', (int) $byo->workspace_id)
+                ->where('sending_server_id', (int) $byo->sending_server_id)
+                ->where('status', '!=', AgencyProspectingChannel::STATUS_DISCONNECTED)
+                ->get();
+            $account = $siblings->count() > 1 && $siblings->every(fn ($c) => AgencyByoSender::restrictionActive($c));
+        }
+
+        return [
+            'scope' => $account ? 'account' : 'number',
+            'last4' => substr(preg_replace('/\D/', '', (string) $byo->sender_number), -4),
+            'code' => $code,
+            'message' => (string) $state['message'],
+        ];
     }
 }
