@@ -36,14 +36,13 @@ the whole unmatched tail or margin counts as differing, overflow is recorded. **
 Correction of earlier reports in this PR: figures quoted before this matrix came from a looser script (grey difference above 16 on the overlapping
 height only, so photographic resampling and unmatched tails were not counted). They are not comparable with these numbers; the strict figures are higher.
 
-Latest strict matrix: rendering commit 571aa18 (`matrix.md`). Compared with the first strict baseline (956f245):
+Latest strict matrix: rendering commit 0f531d8 (`matrix.md`), compared with the previous one (571aa18): 18 cells improved, 3 got worse, 51 are unchanged.
 
-* Gallery: 1.22 / 51.19 / 77.45 / 75.03% became 1.22 / 3.77 / 9.51 / 2.43% (1440 / 768 / 390 / 320).
-* Magic Mirror: 36.77 / 50.12 / 67.44 / 64.95% became 36.77 / 25.66 / 46.28 / 48.20%.
-* Event pages at 768px: Corporate 57.98 -> 32.87%, Wedding 54.17 -> 33.44%, Party 49.62 -> 36.65% (the booths heading wraps, the owner's intro paragraphs stay apart, the script word is on its own line; the page is 818px wide, as the reference, instead of 1000-1150px).
-* Unchanged: Home 9.41 / 19.96 / 19.60 / 22.66; Petal 16.35 / 20.18 / 27.67 / 27.68; the other cities, availability, legal and Backdrops pages.
-* **Regressions, stated plainly:** Corporate, Wedding and Party are 0.8-2.5 points worse at 1440 and 390 (and Wedding/Party 320) than in the 8e91e14 matrix, e.g. Corporate 1440 34.37 -> 35.64%. The owner's two intro paragraphs are now two paragraphs at every width, but those widths' bands are independently misaligned (the intro band is 80px short and the booths band 198px tall at 1440), so the added structure does not yet line up; the extra paragraph gap and the 1440 badge spacing were tried and made 1440 worse, so they are scoped to tablet. Gallery at 320 moved 2.31 -> 2.43% (noise-level).
-* An intermediate matrix (commit 05a66a5) showed Home 1440 at 11.15% (renditions applied to Home's images); renditions are opt-in per surface and Home is back at 9.41%.
+* **Ocean Springs** (the previous worst cell): 1440 / 768 / 390 / 320 went from 40.86 / 39.63 / 52.74 / 55.37% to 35.66 / 25.93 / 40.39 / 37.58%. At 320 the page was 682px shorter than the reference; the first divergence was the availability paragraph (the fixture had none for five cities; the reference's is 345px high there), then the feature-rows intro paragraph (missing for Ocean Springs and Biloxi). Both are wizard inputs now in the acceptance fixture; the reference also sets that text in two sizes, so the wizard has an optional "Compact" size for it.
+* Biloxi 53.66 / 50.96 / 55.31 / 54.55% -> 33.46 / 36.09 / 34.08 / 30.68%; Hattiesburg 1440 40.62 -> 24.94%; Laurel 40.24 / 44.56 / 38.66 / 37.98 -> 28.16 / 33.95 / 36.03 / 33.50%.
+* **Worse (stated plainly):** Gulfport 1440 23.46 -> 30.99% and 390 38.49 -> 41.59%; Hattiesburg 390 43.79 -> 44.39%. At Gulfport 1440 the page height is now within 9px of the reference (10,304 vs 10,313), but its hero band is 40px too tall while the dark band below was previously 70px short, so the old figure was an accidental alignment; the extra hero height sits below the hero text (which is within 1px).
+* Unchanged: Home, Petal, Gallery, Backdrops, availability, legal, Corporate, Wedding, Party, Magic Mirror (their earlier figures stand), Jackson except 320 (40.37 -> 40.04%).
+* Earlier baseline (956f245) results for Gallery, Magic Mirror and the 768px event pages are as listed below.
 
 ### Why Gallery needed renditions (measured)
 
@@ -57,11 +56,9 @@ proportions only, original kept as fallback and as the 1200px candidate); the Lu
 
 ### Largest remaining differences (measured causes)
 
-* Worst cell: Ocean Springs at 320px, 2,696,056 of 4,869,440 pixels (55.37%); page heights 15,217 (reference) vs 14,535, so the generated page is 682px shorter. Side by side: `evidence/oceansprings-320.jpg`.
-* City and event pages at 390/320px (35-55%): section heights and page-specific wording and photos differ band by band; the photos on these pages are not yet served as the reference's per-viewport renditions, so even aligned photos differ by resampling.
-* Event pages at 1440px (about 36-38%): hero and badges align after the tablet work only; the intro band is 80px short and the booths band 198px tall.
-* Backdrops at 320px (51.37%): the three-column to single-column switch is calibrated at 390px and 768px only.
-* Gallery residual (2-10%): a few tiles whose crop differs from the reference's, and the footer.
+* Worst cell: Backdrops at 320px, 548,865 of 1,068,480 pixels (51.37%); heights 3,321 (reference) vs 3,339. Side by side: `evidence/backdrops-320.jpg`. The three-column to single-column switch is calibrated at 390px and 768px only, so at 320 the captions and photo widths are off.
+* Next: Ocean Springs (35-40%), Biloxi, Hattiesburg and Gulfport at phone widths and Corporate/Wedding/Party (33-49%): the hero and badge band heights differ per reference page (the reference's pages are hand-built variants), and the photos on these pages are not yet served as the reference's per-viewport renditions, so even aligned photos differ by resampling.
+* Gallery residual (2-10%): a few tiles whose crop differs, and the footer.
 
 ## Reference URL coverage
 
