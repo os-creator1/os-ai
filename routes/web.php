@@ -33,7 +33,12 @@
         // an uninstalled instance and a host outside marketing.hosts keep the behaviour below unchanged.
         // The root of a photo booth domain (marketing.landing.photobooth_hosts) is the outreach landing page.
         if (\App\Library\FreeTools\Context::isLandingHost(request())) {
-            return app(\App\Http\Controllers\Public\PhotoBoothLandingController::class)->show(request());
+            // Same first-party attribution capture the booking page runs, so a tagged arrival is still attributed when the
+            // booking happens inside this page (the embedded calendar posts only its own form fields).
+            return app(\App\Http\Middleware\CaptureAttributionTouch::class)->handle(
+                request(),
+                fn ($request) => app(\App\Http\Controllers\Public\PhotoBoothLandingController::class)->show($request),
+            );
         }
 
         if (app(\App\Library\Marketing\MarketingSite::class)->servesRequest(request())) {
