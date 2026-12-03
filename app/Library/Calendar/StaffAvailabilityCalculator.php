@@ -7,6 +7,7 @@ use App\Models\StaffAvailabilityRule;
 use App\Models\StaffTimeOff;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 
 /**
  * Implementation Contract 15 §5.2/§5.3 — "is this staff member AVAILABLE for
@@ -60,6 +61,34 @@ class StaffAvailabilityCalculator
     }
 
     /**
+     * The same decision as isAvailable(), from rows the caller already loaded (the public scheduler asks about many
+     * candidate times in one request, so it loads the staff member's rules and time off once instead of once per time).
+     * The window logic is the one fitsARecurringWindow() runs; only where the rows come from differs.
+     *
+     * @param  Collection<int, StaffAvailabilityRule>  $rules  this staff member's rules at this Location (any weekday)
+     * @param  Collection<int, StaffTimeOff>  $timeOff  this staff member's time off overlapping the span being asked about
+     */
+    public function isAvailablePreloaded(
+        BusinessLocation $location,
+        CarbonInterface $startAt,
+        CarbonInterface $endAt,
+        Collection $rules,
+        Collection $timeOff
+    ): bool {
+        if (! $startAt->lessThan($endAt)) {
+            return false;
+        }
+
+        foreach ($timeOff as $off) {
+            if ($off->start_at->lessThan($endAt) && $off->end_at->greaterThan($startAt)) {
+                return false;
+            }
+        }
+
+        return $this->fitsARecurringWindow(0, $location, $startAt, $endAt, $rules);
+    }
+
+    /**
      * §5.3 — User-global, so no Location filter. A half-open overlap test:
      * time off ending exactly when the appointment starts does not block it.
      */
@@ -76,7 +105,8 @@ class StaffAvailabilityCalculator
         int $staffUserId,
         BusinessLocation $location,
         CarbonInterface $startAt,
-        CarbonInterface $endAt
+        CarbonInterface $endAt,
+        ?Collection $preloadedRules = null
     ): bool {
         $timezone = $this->timezoneFor($location);
 
@@ -100,11 +130,13 @@ class StaffAvailabilityCalculator
 
         // Carbon's dayOfWeek is already 0=Sunday..6=Saturday, matching
         // staff_availability_rules.day_of_week (§5.2).
-        $rules = StaffAvailabilityRule::query()
-            ->where('business_location_id', $location->id)
-            ->where('staff_user_id', $staffUserId)
-            ->where('day_of_week', $localStart->dayOfWeek)
-            ->get();
+        $rules = $preloadedRules !== null
+            ? $preloadedRules->filter(fn ($rule) => (int) $rule->day_of_week === $localStart->dayOfWeek)
+            : StaffAvailabilityRule::query()
+                ->where('business_location_id', $location->id)
+                ->where('staff_user_id', $staffUserId)
+                ->where('day_of_week', $localStart->dayOfWeek)
+                ->get();
 
         foreach ($rules as $rule) {
             $windowStart = $this->localTimeOn($localStart, (string) $rule->start_time, $timezone);

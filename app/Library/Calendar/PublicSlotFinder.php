@@ -2,10 +2,18 @@
 
 namespace App\Library\Calendar;
 
+use App\Enums\Calendar\AppointmentStatus;
+use App\Enums\Calendar\ExternalCalendarConnectionState;
+use App\Models\Appointment;
 use App\Models\BookingType;
 use App\Models\BusinessLocation;
+use App\Models\ExternalCalendarBusyBlock;
+use App\Models\ExternalCalendarConnection;
 use App\Models\StaffAvailabilityRule;
+use App\Models\StaffTimeOff;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * The public scheduler's read side: which instants may a guest be OFFERED.
@@ -23,10 +31,12 @@ use Illuminate\Support\Carbon;
  *   - the VISITOR timezone only decides which calendar day a slot is shown
  *     on and how it is labelled. It never moves a slot.
  *
- * The only in-memory shortcut is pruning candidates on weekdays for which no
- * eligible staff member has any availability rule, which is the same rows the
- * calculator would read; every surviving candidate is still verified by the
- * canonical pair.
+ * Speed: a month or a day means dozens of candidate times, and asking the database about each one separately cost
+ * hundreds of queries per request. So the rows the canonical pair would read (the staff members' rules, time off,
+ * scheduled appointments and external busy blocks for the span being asked about) are loaded ONCE and every candidate
+ * is still verified by the canonical pair's own logic over those rows (StaffAvailabilityCalculator::isAvailablePreloaded,
+ * BookingConflictDetector::hasConflictPreloaded). The booking write re-runs the canonical per-time queries under lock.
+ * Candidates on weekdays for which no eligible staff member has any rule are pruned first, as before.
  */
 class PublicSlotFinder
 {
@@ -87,10 +97,13 @@ class PublicSlotFinder
         string $visitorTimezone,
         string $businessTimezone,
     ): array {
-        $weekdays = $this->weekdaysByStaff($location, $staffIds);
+        $rules = $this->rulesByStaff($location, $staffIds);
+        $weekdays = $this->weekdaysFrom($rules);
+        $candidates = $this->candidates($type, $visitorDate, $visitorTimezone, $businessTimezone, $weekdays);
+        $data = $this->preload($location, $type, $staffIds, $rules, $candidates);
         $slots = [];
-        foreach ($this->candidates($type, $visitorDate, $visitorTimezone, $businessTimezone, $weekdays) as $candidate) {
-            if ($this->isOffered($location, $type, $candidate['staff'], $candidate['start'])) {
+        foreach ($candidates as $candidate) {
+            if ($this->isOffered($location, $type, $candidate['staff'], $candidate['start'], $data)) {
                 $slots[] = [
                     'start' => $candidate['start']->toIso8601ZuluString(),
                     'label' => $candidate['start']->copy()->setTimezone($visitorTimezone)->format('g:i A'),
@@ -120,13 +133,19 @@ class PublicSlotFinder
         string $visitorTimezone,
         string $businessTimezone,
     ): array {
-        $weekdays = $this->weekdaysByStaff($location, $staffIds);
+        $rules = $this->rulesByStaff($location, $staffIds);
+        $weekdays = $this->weekdaysFrom($rules);
         $first = Carbon::createFromFormat('!Y-m-d', $month.'-01', $visitorTimezone);
-        $dates = [];
+        $perDay = [];
         for ($day = $first->copy(); $day->month === $first->month; $day->addDay()) {
-            foreach ($this->candidates($type, $day->toDateString(), $visitorTimezone, $businessTimezone, $weekdays) as $candidate) {
-                if ($this->isOffered($location, $type, $candidate['staff'], $candidate['start'])) {
-                    $dates[] = $day->toDateString();
+            $perDay[$day->toDateString()] = $this->candidates($type, $day->toDateString(), $visitorTimezone, $businessTimezone, $weekdays);
+        }
+        $data = $this->preload($location, $type, $staffIds, $rules, array_merge(...array_values($perDay)));
+        $dates = [];
+        foreach ($perDay as $date => $candidates) {
+            foreach ($candidates as $candidate) {
+                if ($this->isOffered($location, $type, $candidate['staff'], $candidate['start'], $data)) {
+                    $dates[] = $date;
                     break;
                 }
             }
@@ -176,15 +195,21 @@ class PublicSlotFinder
         return $found;
     }
 
-    /** @param list<int> $staffIds */
-    private function isOffered(BusinessLocation $location, BookingType $type, array $staffIds, Carbon $start): bool
+    /**
+     * @param  list<int>  $staffIds
+     * @param  array{rules: array<int, Collection>, timeOff: array<int, Collection>, appointments: array<int, list<object>>, busy: array<int, Collection>}  $data
+     */
+    private function isOffered(BusinessLocation $location, BookingType $type, array $staffIds, Carbon $start, array $data): bool
     {
         $end = $start->copy()->addMinutes((int) $type->duration_minutes);
         foreach ($staffIds as $staffId) {
-            if ($this->availability->isAvailable($staffId, $location, $start, $end)
-                && ! $this->conflicts->hasConflict(
-                    $staffId, $start, $end, null, $type->bufferBeforeMinutes(), $type->bufferAfterMinutes()
-                )) {
+            if ($this->availability->isAvailablePreloaded(
+                $location, $start, $end,
+                $data['rules'][$staffId] ?? collect(), $data['timeOff'][$staffId] ?? collect()
+            ) && ! $this->conflicts->hasConflictPreloaded(
+                $start, $end, $data['appointments'][$staffId] ?? [], $data['busy'][$staffId] ?? collect(),
+                $type->bufferBeforeMinutes(), $type->bufferAfterMinutes()
+            )) {
                 return true;
             }
         }
@@ -192,20 +217,86 @@ class PublicSlotFinder
         return false;
     }
 
-    /** @return array<int, array<int, true>> */
-    private function weekdaysByStaff(BusinessLocation $location, array $staffIds): array
+    /**
+     * Everything the canonical pair would read for these candidates, loaded once: the span runs from the earliest
+     * candidate (less the type's before-buffer) to the latest candidate's end (plus its after-buffer).
+     *
+     * @param  list<int>  $staffIds
+     * @param  array<int, Collection>  $rules  staff id => rules at this Location
+     * @param  list<array{start: Carbon}>  $candidates
+     * @return array{rules: array<int, Collection>, timeOff: array<int, Collection>, appointments: array<int, list<object>>, busy: array<int, Collection>}
+     */
+    private function preload(BusinessLocation $location, BookingType $type, array $staffIds, array $rules, array $candidates): array
     {
-        $map = [];
-        if ($staffIds === []) {
-            return $map;
+        $empty = ['rules' => $rules, 'timeOff' => [], 'appointments' => [], 'busy' => []];
+        if ($candidates === [] || $staffIds === []) {
+            return $empty;
         }
-        StaffAvailabilityRule::query()
+
+        $starts = array_map(static fn (array $c): Carbon => $c['start'], $candidates);
+        $min = min($starts);
+        $max = max($starts);
+        $spanStart = $min->copy()->subMinutes($type->bufferBeforeMinutes());
+        $spanEnd = $max->copy()->addMinutes((int) $type->duration_minutes + $type->bufferAfterMinutes());
+        $startSql = $spanStart->copy()->utc()->toDateTimeString();
+        $endSql = $spanEnd->copy()->utc()->toDateTimeString();
+
+        // User-global time off overlapping the span (same half-open test as the canonical query).
+        $timeOff = StaffTimeOff::query()->whereIn('staff_user_id', $staffIds)
+            ->where('start_at', '<', $spanEnd)->where('end_at', '>', $spanStart)->get()->groupBy('staff_user_id')->all();
+
+        // Scheduled appointments across every Location, each widened by ITS booking type's buffers (as the canonical query does).
+        $appointments = Appointment::query()
+            ->leftJoin('booking_types', 'booking_types.id', '=', 'appointments.booking_type_id')
+            ->whereIn('appointments.staff_user_id', $staffIds)
+            ->where('appointments.status', AppointmentStatus::Scheduled->value)
+            ->whereRaw('DATE_SUB(appointments.start_at, INTERVAL COALESCE(booking_types.buffer_before_minutes, 0) MINUTE) < ?', [$endSql])
+            ->whereRaw('DATE_ADD(appointments.end_at, INTERVAL COALESCE(booking_types.buffer_after_minutes, 0) MINUTE) > ?', [$startSql])
+            ->get([
+                'appointments.staff_user_id', 'appointments.start_at', 'appointments.end_at',
+                DB::raw('COALESCE(booking_types.buffer_before_minutes, 0) as buffer_before'),
+                DB::raw('COALESCE(booking_types.buffer_after_minutes, 0) as buffer_after'),
+            ])->groupBy('staff_user_id')->map(fn ($rows) => $rows->all())->all();
+
+        // External busy blocks of each staff member's ACTIVE connection.
+        $connections = ExternalCalendarConnection::query()->whereIn('user_id', $staffIds)
+            ->where('state', ExternalCalendarConnectionState::Active->value)->pluck('id', 'user_id')->all();
+        $busy = [];
+        if ($connections !== []) {
+            $blocks = ExternalCalendarBusyBlock::query()->whereIn('external_calendar_connection_id', array_values($connections))
+                ->where('start_at', '<', $spanEnd)->where('end_at', '>', $spanStart)->get()->groupBy('external_calendar_connection_id');
+            foreach ($connections as $userId => $connectionId) {
+                $busy[(int) $userId] = $blocks->get($connectionId, collect());
+            }
+        }
+
+        return ['rules' => $rules, 'timeOff' => $timeOff, 'appointments' => $appointments, 'busy' => $busy];
+    }
+
+    /** @return array<int, Collection<int, StaffAvailabilityRule>> staff id => that staff member's rules at this Location */
+    private function rulesByStaff(BusinessLocation $location, array $staffIds): array
+    {
+        if ($staffIds === []) {
+            return [];
+        }
+
+        return StaffAvailabilityRule::query()
             ->where('business_location_id', $location->id)
             ->whereIn('staff_user_id', $staffIds)
-            ->get(['staff_user_id', 'day_of_week'])
-            ->each(function ($rule) use (&$map): void {
-                $map[(int) $rule->staff_user_id][(int) $rule->day_of_week] = true;
-            });
+            ->get()
+            ->groupBy('staff_user_id')
+            ->all();
+    }
+
+    /** @return array<int, array<int, true>> staff id => day_of_week set */
+    private function weekdaysFrom(array $rules): array
+    {
+        $map = [];
+        foreach ($rules as $staffId => $rows) {
+            foreach ($rows as $rule) {
+                $map[(int) $staffId][(int) $rule->day_of_week] = true;
+            }
+        }
 
         return $map;
     }

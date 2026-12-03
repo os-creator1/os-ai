@@ -69,6 +69,41 @@ class BookingConflictDetector
     }
 
     /**
+     * The same two overlap tests hasConflict() runs for one staff member, over rows the caller already loaded (read path
+     * only: the public scheduler asking about many candidate times). The booking WRITE path keeps using hasConflict()
+     * under its lock; nothing here replaces it.
+     *
+     * @param  iterable<object>  $appointments  scheduled appointments of this staff member: start_at, end_at (Carbon), buffer_before, buffer_after (minutes of the appointment's own booking type)
+     * @param  iterable<object>  $busyBlocks  external busy blocks of this staff member's ACTIVE connection: start_at, end_at (Carbon)
+     */
+    public function hasConflictPreloaded(
+        CarbonInterface $startAt,
+        CarbonInterface $endAt,
+        iterable $appointments,
+        iterable $busyBlocks,
+        int $bufferBeforeMinutes = 0,
+        int $bufferAfterMinutes = 0
+    ): bool {
+        $occupiedStart = $startAt->copy()->subMinutes($bufferBeforeMinutes);
+        $occupiedEnd = $endAt->copy()->addMinutes($bufferAfterMinutes);
+
+        foreach ($appointments as $a) {
+            if ($a->start_at->copy()->subMinutes((int) $a->buffer_before)->lessThan($occupiedEnd)
+                && $a->end_at->copy()->addMinutes((int) $a->buffer_after)->greaterThan($occupiedStart)) {
+                return true;
+            }
+        }
+
+        foreach ($busyBlocks as $b) {
+            if ($b->start_at->lessThan($occupiedEnd) && $b->end_at->greaterThan($occupiedStart)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * The union point. Sub-slice F adds its busy-block source here and
      * changes nothing else — no lock, no transaction boundary, no call site.
      *
