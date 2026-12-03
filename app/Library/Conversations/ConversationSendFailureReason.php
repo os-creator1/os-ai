@@ -113,7 +113,8 @@ enum ConversationSendFailureReason: string
             // The provider conclusively refused this sender (403 that is not an authentication failure).
             ProviderErrorCategory::Restricted => $byo ? self::ByoSenderNotReady : self::SendFailed,
             ProviderErrorCategory::Retryable, ProviderErrorCategory::Unknown => self::Ambiguous,
-            ProviderErrorCategory::Terminal, null => self::SendFailed,
+            // The provider conclusively refused the message (account inactive): it did not go out, so a Retry is safe.
+            ProviderErrorCategory::Terminal, ProviderErrorCategory::AccountInactive, null => self::SendFailed,
         };
     }
 

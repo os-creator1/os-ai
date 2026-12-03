@@ -144,6 +144,9 @@ class TelnyxAdapterAndKillSwitchTest extends TestCase
         $this->assertSame(ProviderErrorCategory::Configuration, TelnyxMessagingAdapter::categorizeStatus(403, ['10009']));
         $this->assertSame(ProviderErrorCategory::Restricted, TelnyxMessagingAdapter::categorizeStatus(403, ['40300']));
         $this->assertSame(ProviderErrorCategory::Restricted, TelnyxMessagingAdapter::categorizeStatus(403));
+        // 20012 "Account inactive" (out of funds) is an account condition, never a sender restriction.
+        $this->assertSame(ProviderErrorCategory::AccountInactive, TelnyxMessagingAdapter::categorizeStatus(403, ['20012']));
+        $this->assertSame(ProviderErrorCategory::Configuration, TelnyxMessagingAdapter::categorizeStatus(403, ['20012', '10009']));
         $this->assertSame(ProviderErrorCategory::Retryable, TelnyxMessagingAdapter::categorizeStatus(429));
         $this->assertSame(ProviderErrorCategory::Retryable, TelnyxMessagingAdapter::categorizeStatus(503));
     }

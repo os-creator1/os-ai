@@ -249,6 +249,13 @@ class TelnyxMessagingAdapter implements MessagingProviderAdapter
     public const AUTHENTICATION_FAILED_CODE = '10009';
 
     /**
+     * Telnyx's structured code for "Account inactive" (the account is deactivated, e.g. out of funds). It arrives as
+     * an HTTP 403 but describes the ACCOUNT, not this sender or recipient, and clears as soon as the account is funded,
+     * so it must not become a 12-hour sender restriction that blocks every other send.
+     */
+    public const ACCOUNT_INACTIVE_CODE = '20012';
+
+    /**
      * A CONFIRMED rejection of the credentials: HTTP 401, or an HTTP 403 whose structured Telnyx error
      * code says authentication itself failed. Any other 403 is a permission, registration, profile or
      * account restriction on an otherwise accepted key — never an invalid key.
@@ -267,6 +274,7 @@ class TelnyxMessagingAdapter implements MessagingProviderAdapter
     {
         return match (true) {
             self::isAuthenticationRejection($status, $codes) => ProviderErrorCategory::Configuration,
+            $status === 403 && in_array(self::ACCOUNT_INACTIVE_CODE, $codes, true) => ProviderErrorCategory::AccountInactive,
             $status === 403 => ProviderErrorCategory::Restricted,
             $status === 429, $status >= 500 => ProviderErrorCategory::Retryable,
             $status >= 400 => ProviderErrorCategory::Terminal,
