@@ -20,8 +20,19 @@ trait BuildsAgencyByoChannels
 
     protected function byoChannel(Workspace $workspace, array $o = []): AgencyProspectingChannel
     {
-        $keypair = sodium_crypto_sign_keypair();
-        $publicKey = base64_encode(sodium_crypto_sign_publickey($keypair));
+        // `like` => another channel of the SAME Telnyx account: it shares that account's webhook signing key and
+        // Messaging profile (one account signs every event it sends), unless `profile` says otherwise.
+        $like = $o['like'] ?? null;
+
+        if ($like instanceof AgencyProspectingChannel) {
+            $publicKey = (string) $like->webhook_public_key;
+            $secretKey = $this->byoSecretKeys[(int) $like->id];
+            $o['profile'] ??= $like->sendingServer->c1;
+        } else {
+            $keypair = sodium_crypto_sign_keypair();
+            $publicKey = base64_encode(sodium_crypto_sign_publickey($keypair));
+            $secretKey = sodium_crypto_sign_secretkey($keypair);
+        }
 
         $server = SendingServer::create([
             'name' => 'Telnyx',
@@ -45,7 +56,7 @@ trait BuildsAgencyByoChannels
             'credentials_verified_at' => array_key_exists('verified', $o) ? $o['verified'] : now(),
         ]);
 
-        $this->byoSecretKeys[(int) $channel->id] = sodium_crypto_sign_secretkey($keypair);
+        $this->byoSecretKeys[(int) $channel->id] = $secretKey;
 
         return $channel->fresh();
     }
