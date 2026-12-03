@@ -56,9 +56,11 @@ proportions only, original kept as fallback and as the 1200px candidate); the Lu
 
 ### Largest remaining differences (measured causes)
 
-* Worst cell: Backdrops at 320px, 548,865 of 1,068,480 pixels (51.37%); heights 3,321 (reference) vs 3,339. Side by side: `evidence/backdrops-320.jpg`. The three-column to single-column switch is calibrated at 390px and 768px only, so at 320 the captions and photo widths are off.
-* Next: Ocean Springs (35-40%), Biloxi, Hattiesburg and Gulfport at phone widths and Corporate/Wedding/Party (33-49%): the hero and badge band heights differ per reference page (the reference's pages are hand-built variants), and the photos on these pages are not yet served as the reference's per-viewport renditions, so even aligned photos differ by resampling.
-* Gallery residual (2-10%): a few tiles whose crop differs, and the footer.
+* **Still not pixel-identical: 0 of 72 cells are zero** (fresh wizard build frozen at rendering commit `fa0cedb`; mean 26.4%, best Gallery 1440 at 1.11%, worst Magic Mirror 320 at 48.19%).
+* Fixed in this round (measured, same cells before/after): Backdrops 320 **51.369% -> 1.776%** and 390 27.895% -> 1.739% (natural-size photos, header logo width, hero/band padding, real Montserrat semibold, hero subtitle opacity); Backdrops 1440 14.449% -> 13.828%. Jackson 1440 28.995% -> see `matrix.md` (venue/closing content now in the owner inputs). Event pages (Wedding/Corporate/Party/Magic Mirror) now take owner choices for the award-logo spacing, feature-row count, FAQ link and per-page booth photos, and render the reference's 565/565 booth card at 1260px and wider.
+* Backdrops residual (1.7-1.8% at phones, 13.8% at 1440, 24.9% at 768): footer variant and photo resampling at phones; at 768/1440 the generated grid is not yet calibrated to the reference's column geometry.
+* Largest remaining: event pages and Magic Mirror at phone widths (45-49%) and Ocean Springs / Hattiesburg / Gulfport at 390-320 (37-44%). Measured causes: the reference's pages are hand-built variants (different hero/badge spacing, FAQ and feature-row counts, per-page booth photos), the footer differs per page (phone number format, icon set, legal links), Hattiesburg's reference carries stray literal text, and photos are resampled differently from the reference's per-viewport renditions. Heights now differ by tens to a few hundred pixels, so unmatched tails and shifted content dominate rather than a single element.
+* Gallery residual (1.1-9.5%): a few tiles whose crop differs, and the footer.
 
 ## Reference URL coverage
 
