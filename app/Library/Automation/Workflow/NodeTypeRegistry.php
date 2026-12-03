@@ -345,7 +345,26 @@ class NodeTypeRegistry
             $errors[] = sprintf('That subject is too long. Keep it under %d characters.', $maxSubject);
         }
 
-        if (! is_string($body) || trim($body) === '') {
+        $rich = \App\Library\Newsletters\EmailContent::fromStepConfig($config);
+
+        if ($rich !== null) {
+            if (($raw = json_decode((string) ($config['email_json'] ?? ''), true)) && ($over = \App\Library\Newsletters\EmailContent::overflow($raw)) !== null) {
+                $errors[] = $over;
+            } elseif (\App\Library\Newsletters\EmailContent::isEmpty($rich['content'])) {
+                $errors[] = 'Write the email you want to send.';
+            } else {
+                // The step is sent through the same bounded transport as every email, and the unsubscribe footer
+                // counts toward the bound: refuse here rather than let every run fail at send time.
+                $probe = app(\App\Library\Newsletters\EmailRenderer::class)->render(
+                    $rich['content'], is_string($subject) ? $subject : '', null, null,
+                    $rich['unsubscribe'] ? 'https://example.test/email/unsubscribe/' . str_repeat('x', 120) : null, str_repeat('B', 60),
+                );
+
+                if (mb_strlen(trim($probe['text'])) > $maxBody) {
+                    $errors[] = sprintf('That email is too long. Keep it under %d characters of text, including the unsubscribe link.', $maxBody);
+                }
+            }
+        } elseif (! is_string($body) || trim($body) === '') {
             $errors[] = 'Write the email you want to send.';
         } elseif (mb_strlen($body) > $maxBody) {
             $errors[] = sprintf('That email is too long. Keep it under %d characters.', $maxBody);

@@ -54,6 +54,16 @@ final class ContactMergeFields
         return app(MergeFieldResolver::class)->render($text, $context);
     }
 
+    /**
+     * Only the LEGACY single-brace syntaxes (`{FIRST_NAME}`, `{first_name}`), translated for this Contact.
+     * Used when a classic step's words move into a Simple/Designed email, whose renderer speaks the
+     * canonical `{{…}}` syntax only, so existing personalisation keeps working.
+     */
+    public static function legacy(string $text, Contacts $contact): string
+    {
+        return self::legacyAliases(self::legacyGroupTags($text, $contact));
+    }
+
     /** Render inside an automation run, with the enrollment's trigger facts. */
     public static function renderForEnrollment(string $text, Contacts $contact, AutomationEnrollment $enrollment, Business $business): string
     {

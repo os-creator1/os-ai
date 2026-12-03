@@ -169,6 +169,15 @@ final class ImapBusinessEmailProvider implements BusinessEmailProvider, InboundB
             $headers->addTextHeader('References', InboundText::headerLine($email->references ?: $email->inReplyTo, 2000));
         }
 
+        if ($email->replyTo !== null && trim($email->replyTo) !== '') {
+            $message->replyTo(InboundText::headerLine($email->replyTo, 254));
+        }
+
+        if ($email->listUnsubscribeUrl !== null && trim($email->listUnsubscribeUrl) !== '') {
+            $headers->addTextHeader('List-Unsubscribe', '<' . InboundText::headerLine($email->listUnsubscribeUrl, 500) . '>');
+            $headers->addTextHeader('List-Unsubscribe-Post', 'List-Unsubscribe=One-Click');
+        }
+
         try {
             $this->mailer()->send($settings, $ip, $message);
         } catch (\Throwable $exception) {

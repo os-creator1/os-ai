@@ -79,6 +79,7 @@ class AutomationEmailDispatcher
         Contacts $contact,
         string $subject,
         string $body,
+        ?string $bodyHtml = null,
     ): NodeExecutionOutcome {
         $stepRunId = ClaimedStepRun::idFor($node, $enrollment);
 
@@ -110,6 +111,7 @@ class AutomationEmailDispatcher
                 source: BusinessEmailSource::Automation,
                 location: $location,
                 automationStepRunId: $stepRunId,
+                bodyHtml: $bodyHtml,
             ));
         } catch (BusinessEmailSendRefusedException $exception) {
             return NodeExecutionOutcome::failed('email_refused: ' . $exception->category->value);

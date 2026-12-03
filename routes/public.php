@@ -1,5 +1,9 @@
 <?php
 
+    // Email unsubscribe (Newsletters): GET confirms, POST records. Throttled per visitor.
+    Route::get('email/unsubscribe/{token}', 'EmailUnsubscribeController@show')->middleware('throttle:30,1')->name('email.unsubscribe.show');
+    Route::post('email/unsubscribe/{token}', 'EmailUnsubscribeController@store')->middleware('throttle:20,1')->name('email.unsubscribe.store');
+
     Route::get('book/{bookingTypeUuid}', 'Customer\PublicBookingController@show')
         ->whereUuid('bookingTypeUuid')->middleware('attribution.capture')->name('public.booking.show');
     // The scheduler's two read-only questions while a guest browses. Sized for a

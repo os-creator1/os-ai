@@ -22,6 +22,8 @@ final class BusinessEmailOutbound
         public readonly ?string $replyToProviderMessageId = null,
         /** Sanitized HTML alternative; only ever set for a provider whose capabilities say htmlSend. */
         public readonly ?string $bodyHtml = null,
+        public readonly ?string $replyTo = null,
+        public readonly ?string $listUnsubscribeUrl = null,
     ) {
     }
 }
