@@ -196,6 +196,9 @@ class PhotoBoothBookingHandoffTest extends TestCase
         $this->assertStringContainsString('function mintHandoff(passive)', $js);
         $this->assertStringContainsString('if (passive && !sessionLive()) { return; }', $js);
         $this->assertStringContainsString('if (handoffToken && !sessionLive()) { handoffToken = null; }', $js);
+        // A returning idle visitor's click waits briefly for a token for the NEW visit before leaving (never for long).
+        $this->assertStringContainsString('var timer = window.setTimeout(leave, 1200);', $js);
+        $this->assertStringContainsString('mintHandoff(false).then(', $js);
         $start = strpos($js, 'function decorateHandoff');
         $block = substr($js, $start, strpos($js, 'function mintHandoff') - $start);
         $this->assertStringNotContainsString('mgv', $block);

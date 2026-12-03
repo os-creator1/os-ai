@@ -195,18 +195,18 @@
     // lets its visit expire) and it simply stops once the visit has gone idle.
     function mintHandoff(passive) {
         var h = config.handoff;
-        if (config.mode !== 'platform' || !h || !h.issue || !h.dest) { return; }
-        if (passive && !sessionLive()) { return; }
-        try { if (new URL(h.dest, window.location.href).origin === window.location.origin) { return; } } catch (e) { return; }
+        if (config.mode !== 'platform' || !h || !h.issue || !h.dest) { return Promise.resolve(); }
+        if (passive && !sessionLive()) { return Promise.resolve(); }
+        try { if (new URL(h.dest, window.location.href).origin === window.location.origin) { return Promise.resolve(); } } catch (e) { return Promise.resolve(); }
         var body = JSON.stringify({ k: config.key, v: visitorId(), s: passive ? store('session', SESSION_KEY) : sessionId(), c: campaign(), d: h.scope });
         try {
-            fetch(h.issue, { method: 'POST', body: body, headers: { 'Content-Type': 'text/plain' }, mode: 'cors', credentials: 'omit' })
+            return fetch(h.issue, { method: 'POST', body: body, headers: { 'Content-Type': 'text/plain' }, mode: 'cors', credentials: 'omit' })
                 .then(function (r) { return r.ok && r.status !== 204 ? r.json() : null; })
                 .then(function (j) {
                     if (j && typeof j.t === 'string' && /^[A-Za-z0-9]{40}$/.test(j.t)) { handoffToken = j.t; handoffAt = Date.now(); decorateAll(); }
                 })
                 .catch(function () {});
-        } catch (e) { /* no token: the booking still works, just unattributed */ }
+        } catch (e) { return Promise.resolve(); /* no token: the booking still works, just unattributed */ }
     }
 
     // A token is single use and short lived, so a link used once (another tab, then again) or left on a long-open page must not
@@ -219,9 +219,29 @@
     function onHandoffUse(event) {
         var a = event.target && event.target.closest ? event.target.closest('a[href]') : null;
         var h = config.handoff;
-        if (!a || !h || !h.dest || !handoffToken || ctaKey(a.getAttribute('href') || '') !== ctaKey(h.dest)) { return; }
-        // The click proceeds with the token already on the link; the next use gets a new one as soon as it arrives.
-        window.setTimeout(function () { renewHandoff(true); }, 0);
+        if (!a || !h || !h.dest || ctaKey(a.getAttribute('href') || '') !== ctaKey(h.dest)) { return; }
+        if (handoffToken) {
+            // The click proceeds with the token already on the link; the next use gets a new one as soon as it arrives.
+            window.setTimeout(function () { renewHandoff(true); }, 0);
+            return;
+        }
+        // No token for the CURRENT visit (an idle visitor returned, so this click began a new visit, or the first token is still
+        // on its way). Wait briefly for one before leaving so the booking can be tied to this visit; never block for long.
+        // A modified click or another target is left alone and just renews for the next use.
+        if (event.defaultPrevented || event.button > 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || (a.target && a.target !== '_self')) {
+            window.setTimeout(function () { renewHandoff(true); }, 0);
+            return;
+        }
+        event.preventDefault();
+        var left = false;
+        function leave() {
+            if (left) { return; }
+            left = true;
+            decorate(a);
+            window.location.assign(a.href);
+        }
+        var timer = window.setTimeout(leave, 1200);
+        mintHandoff(false).then(function () { window.clearTimeout(timer); leave(); });
     }
 
     // The booking page: redeem the token (once) so this origin continues the visit the link came from.
