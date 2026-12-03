@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Public;
 
 use App\Http\Controllers\Controller;
+use App\Library\FreeTools\AgencyCalendar;
 use App\Library\FreeTools\BookingHandoff;
 use App\Library\FreeTools\Context;
 use App\Library\Marketing\MarketingSite;
@@ -42,6 +43,7 @@ class PhotoBoothLandingController extends Controller
         private readonly MarketingSite $site,
         private readonly BookingHandoff $handoff,
         private readonly AnalyticsClientConfig $analytics,
+        private readonly AgencyCalendar $agencyCalendar,
     ) {}
 
     public function show(Request $request): Response
@@ -51,6 +53,9 @@ class PhotoBoothLandingController extends Controller
         // A landing page is only worth serving when its one call to action works.
         $base = $this->handoff->baseUrl();
         abort_if($base === null, 404);
+
+        // The bottom calendar is the agency's own date-first scheduler; without one the buttons go to the booking page as before.
+        $calendar = $this->agencyCalendar->resolve();
 
         $ft = new Context($request, $this->handoff, Context::isLandingHost($request));
         $hero = $this->hero((string) $request->query('utm_content', ''));
@@ -64,10 +69,15 @@ class PhotoBoothLandingController extends Controller
 
         return response()->view('photobooth-landing.show', [
             'hero' => $hero,
-            'cta' => ['nav' => $ft->book('nav'), 'hero' => $ft->book('hero'), 'final' => $ft->book('final')],
+            'calendar' => $calendar['embed'] ?? null,
+            'cta' => $calendar !== null
+                ? ['nav' => '#book', 'hero' => '#book', 'final' => '#book']
+                : ['nav' => $ft->book('nav'), 'hero' => $ft->book('hero'), 'final' => $ft->book('final')],
             'tools' => $tools,
             'mainSite' => rtrim((string) config('app.url'), '/'),
-            'analytics' => $this->analytics->forFreeTools($base),
+            'analytics' => $calendar !== null
+                ? $this->analytics->forAgencySite($calendar['site'], false)
+                : $this->analytics->forFreeTools($base),
             'canonical' => $ft->home(),
         ])->header('X-Robots-Tag', 'noindex, nofollow');
     }

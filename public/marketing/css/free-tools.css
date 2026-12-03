@@ -209,3 +209,18 @@
 .lp a.cta,.lp a.cta2,.lp a.btnx{text-decoration:none}
 .lp .tc a.cta{width:100%}
 @media print{.lp .noprint{display:none!important}}
+
+/* Landing page booking section (#book): the agency calendar embed, in the page's palette. */
+.lp #book{scroll-margin-top:16px}
+.lp .cal-card{max-width:880px;margin:0 auto;background:#FFFFFF;border:1px solid #E7E1DB;border-radius:24px;padding:32px;box-shadow:0 30px 60px -36px rgba(24,20,19,.35)}
+.lp .cal-head{display:flex;flex-direction:column;gap:8px;margin-bottom:20px}
+.lp .cal-head h2{margin:0;font-size:30px;font-weight:800;letter-spacing:-.02em}
+.lp .cal-head .lead{margin:0;font-size:16px}
+.lp .cal-card .pb-app{--pb-accent:#B4514A;--pb-accent-hover:#9E443E;--pb-accent-soft:#F6E7E4;--pb-ink:#181413;--pb-muted:#5E5652;--pb-line:#E7E1DB;font-family:'Figtree',system-ui,sans-serif;color:#181413}
+.lp .cal-card .pb-btn{min-height:54px;border-radius:12px;font-size:16px;font-weight:600;font-family:inherit;box-sizing:border-box}
+.lp .cal-card .pb-slot,.lp .cal-card .pb-tz select{border-radius:12px;font-family:inherit}
+.lp .cal-card .pb-picked{border-radius:12px}
+.lp .cal-card .pb-summary{border-radius:16px}
+.lp .cal-card .pb-stage{flex-wrap:wrap}
+.lp .cal-card .pb-times{flex:1 1 200px}
+@media (max-width:720px){.lp .cal-card{padding:20px 16px;border-radius:20px}.lp .cal-head h2{font-size:24px}}
