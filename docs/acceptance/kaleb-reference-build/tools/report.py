@@ -15,7 +15,7 @@ for c in new['cells']:
     k = (c['page'], c['width']); p = prev.get(k, {})
     c['evidence'] = f"evidence/{c['page']}-{c['width']}.jpg"
     c['baseline_956f245_percent'] = p.get('baseline_956f245_percent'); c['previous_571aa18_percent'] = p.get('previous_571aa18_percent')
-    c['previous_0f531d8_percent'] = p.get('previous_0f531d8_percent'); c['previous_ec5c697_percent'] = p.get('percent')
+    c['previous_0f531d8_percent'] = p.get('previous_0f531d8_percent'); c['previous_ec5c697_percent'] = p.get('previous_ec5c697_percent'); c['previous_fa0cedb_percent'] = p.get('percent')
     r = np.array(Image.open(f"{out}/ref-{c['page']}-{c['width']}.png").convert('RGB')); g = np.array(Image.open(f"{out}/gen-{c['page']}-{c['width']}.png").convert('RGB'))
     H, W = max(r.shape[0], g.shape[0]), max(r.shape[1], g.shape[1])
     R = np.zeros((H, W, 3), np.uint8); G = R.copy(); R[:r.shape[0], :r.shape[1]] = r; G[:g.shape[0], :g.shape[1]] = g
@@ -27,12 +27,12 @@ new['commit'] = man['commit']; new['manifest'] = man
 json.dump(new, open(f'{root}/matrix.json', 'w'), indent=1)
 W = [1440, 768, 390, 320]; order = list(dict.fromkeys(c['page'] for c in new['cells']))
 L = [f"# Kaleb reference build: 18 pages x 4 widths (strict, one frozen dump)\n", f"Rendering commit `{man['commit']}`. Manifest: stylesheets `{json.dumps(man['css_sha256'])}`; media tree `{man['media_tree_sha256']}`; fonts tree `{man['fonts_tree_sha256']}`.\n",
-     "Each cell: differing pixels / total pixels on the union canvas (any colour channel, no tolerance, no masking; the unmatched tail or margin of the shorter or narrower page counts as differing), the share, then `<- previous strict matrix (ec5c697) / 0f531d8 / 571aa18 / 956f245`. Evidence image = reference | generated | differing pixels in red. **No cell is zero.**\n",
+     "Each cell: differing pixels / total pixels on the union canvas (any colour channel, no tolerance, no masking; the unmatched tail or margin of the shorter or narrower page counts as differing), the share, then `<- previous strict matrix (fa0cedb) / ec5c697 / 0f531d8 / 571aa18`. Evidence image = reference | generated | differing pixels in red. **No cell is zero.**\n",
      "| page | " + " | ".join(map(str, W)) + " |", "|---|" + "---|" * 4]
 for p in order:
     cells = []
     for w in W:
         c = rows[p][w]; f = lambda v: '-' if v is None else v
-        cells.append(f"[{c['percent']}%]({c['evidence']}) {c['differing']:,}/{c['total']:,} (<- {f(c['previous_ec5c697_percent'])} / {f(c['previous_0f531d8_percent'])} / {f(c['previous_571aa18_percent'])} / {f(c['baseline_956f245_percent'])}); h {c['ref_size'][1]}/{c['gen_size'][1]}")
+        cells.append(f"[{c['percent']}%]({c['evidence']}) {c['differing']:,}/{c['total']:,} (<- {f(c['previous_fa0cedb_percent'])} / {f(c['previous_ec5c697_percent'])} / {f(c['previous_0f531d8_percent'])} / {f(c['previous_571aa18_percent'])}); h {c['ref_size'][1]}/{c['gen_size'][1]}")
     L.append(f"| {p} | " + " | ".join(cells) + " |")
 open(f'{root}/matrix.md', 'w').write("\n".join(L) + "\n")

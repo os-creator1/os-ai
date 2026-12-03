@@ -1,36 +1,36 @@
 {
- "commit": "fa0cedb98cb9ce1943d960a7d47336bbb4a4de09",
+ "commit": "892b5b58f4e267f25ce7ee601c74d098c2e5d5a3",
  "manifest": {
-  "commit": "fa0cedb98cb9ce1943d960a7d47336bbb4a4de09",
+  "commit": "892b5b58f4e267f25ce7ee601c74d098c2e5d5a3",
   "css_sha256": {
-   "website-design.css": "d0c46854fcc6622adba2c6373b1222e05b04ef2e0ec3eed28b3af7c365856a45",
+   "website-design.css": "52de98b47e9648041e70c68de90c2d858f9b6115919507e4341e53967f0798fc",
    "website-public.css": "b9a19821f9547d8af1fd256eb3a4e70a98716735745282cdff31f4110fc5d03d",
    "website-reference-fonts.css": "7b53f8fd58a307bff418434e0fabaa799f7ce7bfb84dc7dcfbe156ac873cd530"
   },
   "fonts_tree_sha256": "6e8bfe3f7703f2145d559a32dbf3ae9ff46a9e8558530033d290ddf1e9fe198e",
   "media_tree_sha256": "52e524077bdbfe72968bd4cc5df30468e4a5351d9d81595152d064c32085b5e0",
   "pages": {
-   "backdrops": "452c6b3efd620182a87f7a17718703a43b803513307726866c3e7a618a3286d5",
-   "corporate-photo-booth-photo-booth-rental": "e37119a36865ea81178e6f45524ad9b6ea1e57184bfdd5883379b7858618bf23",
-   "gallery": "2a359f8ba3bd738ef7cbfe2e0bf784c3922cedf3cb7cb81dd8f17824ac94202a",
-   "home": "6e62c8b3b58a8570e23ab5278bd412d225345106315cc0bcb1708f1b25ae7a3f",
-   "party-photo-booth-photo-booth-rental": "be3c0b73348a1475ee1b0195d61bb6ee6d77d584e8d8e5a46c17179ac6f044b4",
-   "photo-booth-about": "0f716dd3811992f201cbde6e538a27478cef7dead622271e778fb654674df6fa",
-   "photo-booth-contact": "49ed9749d724ca3a48bc183ae201041a079d6d6e0b045528501fda7725db110e",
-   "photo-booth-faq": "6f8f21b436a1174e864ac3e98a361f4666e5374a6bbd7e913568b46e719aba12",
-   "privacy-policy": "8ae94798d33f39e3537725c93e7a7e069079dff55405b30edcc33a207c8f5e9e",
-   "service-magiv-mirror-photo-booth": "d7f89029237c90907064b2233608f89d6456c669615397995fb7ee8c31196036",
-   "services": "5334d3deacdc4c080ca01a7f134c3189971aeedefb9466e1756450431efe1309",
-   "serving-biloxi-ms": "ccd2d7ff1ce7c32d74fea2f44b1c9969cb83fb6df92e307e07e80325cdb0b1b1",
-   "serving-gulfport-ms": "689d5a878e3c01261554d5c6ce16ace2ca430465731b67de13156535879a6ed1",
-   "serving-hattiesburg-ms": "670966bdc626c2e7e56aef61e1f417856230f21d1592dad0eaa3f42b811ab37e",
-   "serving-jackson-ms": "31dfe0b37a3658deb9a8298f3c8cf5d0c749aa3cf6eedece9849073540a02739",
-   "serving-laurel-ms": "f79b2b360b949b85c4d35c74b2d1a58d9ad161623a97e83e45fe528705120e7b",
-   "serving-ocean-springs-ms": "73541ef0ec7b39cd5b6c22bd5f09e3d0725f1cde3c5ea2af44c0efbbe2bd5671",
-   "serving-petal-ms": "91b221b96a21c9616db78308fa49996bb5af136c69de47e66af1a0f9325690ba",
-   "terms-and-conditions": "f898ef388f865e6cbb7154caa1d5181e30094fe22eb203c437d2847745245f42",
-   "terms-of-service": "b07cd782b60580d6587196725ff3f2fa7e0434c1f978eb8bd12d88b36069fe72",
-   "wedding-photo-booth-photo-booth-rental": "d118f8f49eddeea4831d4b3b2b89415c4895d9e75bce230f4d33e9c0ef16206a"
+   "backdrops": "42fe557097623e738af618a132fbe7ff7072380a15a404cb482cd38a5cd2732f",
+   "corporate-photo-booth-photo-booth-rental": "01810e412f1e540866ebb5b44af8b73df30d74bfbeb694f3313d1ca62ffc5a2e",
+   "gallery": "d3f7c61ede3b7d67a6ba82ef64eda5d64a95e8425f7702bee7cebfc2ca082db5",
+   "home": "bce64718524faaaa54cbcb0df28297fb889ad9006ec3c84b153938fb7fb3293d",
+   "party-photo-booth-photo-booth-rental": "ed040be909806bd61c41bc224f3fb5309661d40807c501fb809b9bfe5b27e55e",
+   "photo-booth-about": "490aa716f2c64504c048df8917104263444eef237c6f65448b17ced76d841288",
+   "photo-booth-contact": "6efb5580f10fb3b4615ddc4881d2922aa7c1da380f20c8764d78e38235fd4fa1",
+   "photo-booth-faq": "08198916a90a3296f97d951203b53592f4d2a66497f6f6377a2105a190af981d",
+   "privacy-policy": "895fe13a776d5a64671dfd43d1d713464bcd516512260fc93aa0b7e5e8feff4d",
+   "service-magiv-mirror-photo-booth": "8d08fe0cf360af3e483758790502488e3c0153ce6a8b4ba7042c1a92dc858533",
+   "services": "ef4bd0124832df27b3154598e0125c094e818db913160fe9b8f7c83e7ccbdffd",
+   "serving-biloxi-ms": "11f8f478a13e35b406c4657fde1cff742ebb70319e5bf2e645cc92f85fce6279",
+   "serving-gulfport-ms": "c3b6bc8366e552bdb7d3dc7dbe0c8684a2b980c859ffe61347083c8cfd8b7070",
+   "serving-hattiesburg-ms": "e4e5a4b1d11e31aa80c97596a366aab37e61bd6c0e289e856e30f8198c55442f",
+   "serving-jackson-ms": "c6f70fde57e75fbc9a1e02a9f45d3382b466d14d85e0c6893a6bb83b5e4200e7",
+   "serving-laurel-ms": "aa8248adc09cbf1fb1db44219c0a1728ac6d1a98aaf84e6e7d852539450eb583",
+   "serving-ocean-springs-ms": "e5f29b096c6d276cff95ee0a63e06952e41cd6355e8314bdc0b68ac50269d323",
+   "serving-petal-ms": "7f59f8d8fd914f2d007ae91b10d28e70d347225b9e26f9ccc3578d3c9838d453",
+   "terms-and-conditions": "c084c479909183468e23945b6dd9d9835048b88259f7c5e4d15861d23dbdda61",
+   "terms-of-service": "b3c7054074ec412b2a796066272ab277f233885a1c747d9ee8994c98824a36a1",
+   "wedding-photo-booth-photo-booth-rental": "c03aa36d6693d0996fcffd7268606584fa55f7ab258e5a4426021abf77b7bfc1"
   }
  },
  "cells": [
@@ -55,7 +55,8 @@
    "baseline_956f245_percent": 9.412,
    "previous_571aa18_percent": 9.412,
    "previous_0f531d8_percent": 9.412,
-   "previous_ec5c697_percent": 9.315
+   "previous_ec5c697_percent": 9.315,
+   "previous_fa0cedb_percent": 9.315
   },
   {
    "page": "home",
@@ -78,7 +79,8 @@
    "baseline_956f245_percent": 19.959,
    "previous_571aa18_percent": 19.959,
    "previous_0f531d8_percent": 19.959,
-   "previous_ec5c697_percent": 19.958
+   "previous_ec5c697_percent": 19.958,
+   "previous_fa0cedb_percent": 19.958
   },
   {
    "page": "home",
@@ -101,7 +103,8 @@
    "baseline_956f245_percent": 19.596,
    "previous_571aa18_percent": 19.596,
    "previous_0f531d8_percent": 19.596,
-   "previous_ec5c697_percent": 19.391
+   "previous_ec5c697_percent": 19.391,
+   "previous_fa0cedb_percent": 19.391
   },
   {
    "page": "home",
@@ -124,7 +127,8 @@
    "baseline_956f245_percent": 22.663,
    "previous_571aa18_percent": 22.663,
    "previous_0f531d8_percent": 22.663,
-   "previous_ec5c697_percent": 22.426
+   "previous_ec5c697_percent": 22.426,
+   "previous_fa0cedb_percent": 22.426
   },
   {
    "page": "petal",
@@ -137,9 +141,9 @@
     1440,
     10477
    ],
-   "differing": 2464547,
+   "differing": 2463718,
    "total": 15086880,
-   "percent": 16.336,
+   "percent": 16.33,
    "unmatched_tail_px": 25920,
    "ref_overflow_px": 0,
    "gen_overflow_px": 0,
@@ -147,7 +151,8 @@
    "baseline_956f245_percent": 16.349,
    "previous_571aa18_percent": 16.349,
    "previous_0f531d8_percent": 16.349,
-   "previous_ec5c697_percent": 16.336
+   "previous_ec5c697_percent": 16.336,
+   "previous_fa0cedb_percent": 16.336
   },
   {
    "page": "petal",
@@ -170,7 +175,8 @@
    "baseline_956f245_percent": 20.185,
    "previous_571aa18_percent": 20.185,
    "previous_0f531d8_percent": 20.185,
-   "previous_ec5c697_percent": 20.15
+   "previous_ec5c697_percent": 20.15,
+   "previous_fa0cedb_percent": 20.15
   },
   {
    "page": "petal",
@@ -193,7 +199,8 @@
    "baseline_956f245_percent": 27.668,
    "previous_571aa18_percent": 27.668,
    "previous_0f531d8_percent": 27.666,
-   "previous_ec5c697_percent": 27.65
+   "previous_ec5c697_percent": 27.65,
+   "previous_fa0cedb_percent": 27.65
   },
   {
    "page": "petal",
@@ -216,7 +223,8 @@
    "baseline_956f245_percent": 27.677,
    "previous_571aa18_percent": 27.677,
    "previous_0f531d8_percent": 27.677,
-   "previous_ec5c697_percent": 27.666
+   "previous_ec5c697_percent": 27.666,
+   "previous_fa0cedb_percent": 27.666
   },
   {
    "page": "oceansprings",
@@ -227,19 +235,20 @@
    ],
    "gen_size": [
     1440,
-    10532
+    10528
    ],
-   "differing": 5326481,
-   "total": 15166080,
-   "percent": 35.121,
-   "unmatched_tail_px": 224640,
+   "differing": 5223343,
+   "total": 15160320,
+   "percent": 34.454,
+   "unmatched_tail_px": 218880,
    "ref_overflow_px": 0,
    "gen_overflow_px": 0,
    "evidence": "evidence/oceansprings-1440.jpg",
    "baseline_956f245_percent": 40.864,
    "previous_571aa18_percent": 40.864,
    "previous_0f531d8_percent": 35.659,
-   "previous_ec5c697_percent": 35.121
+   "previous_ec5c697_percent": 35.121,
+   "previous_fa0cedb_percent": 35.121
   },
   {
    "page": "oceansprings",
@@ -262,7 +271,8 @@
    "baseline_956f245_percent": 39.626,
    "previous_571aa18_percent": 39.626,
    "previous_0f531d8_percent": 25.93,
-   "previous_ec5c697_percent": 25.894
+   "previous_ec5c697_percent": 25.894,
+   "previous_fa0cedb_percent": 25.894
   },
   {
    "page": "oceansprings",
@@ -285,7 +295,8 @@
    "baseline_956f245_percent": 52.736,
    "previous_571aa18_percent": 52.736,
    "previous_0f531d8_percent": 40.389,
-   "previous_ec5c697_percent": 37.971
+   "previous_ec5c697_percent": 37.971,
+   "previous_fa0cedb_percent": 37.971
   },
   {
    "page": "oceansprings",
@@ -308,7 +319,8 @@
    "baseline_956f245_percent": 55.367,
    "previous_571aa18_percent": 55.367,
    "previous_0f531d8_percent": 37.575,
-   "previous_ec5c697_percent": 34.974
+   "previous_ec5c697_percent": 34.974,
+   "previous_fa0cedb_percent": 34.974
   },
   {
    "page": "hattiesburg",
@@ -321,9 +333,9 @@
     1440,
     10542
    ],
-   "differing": 3787770,
+   "differing": 3786941,
    "total": 15196320,
-   "percent": 24.926,
+   "percent": 24.92,
    "unmatched_tail_px": 15840,
    "ref_overflow_px": 0,
    "gen_overflow_px": 0,
@@ -331,7 +343,8 @@
    "baseline_956f245_percent": 40.622,
    "previous_571aa18_percent": 40.622,
    "previous_0f531d8_percent": 24.94,
-   "previous_ec5c697_percent": 24.926
+   "previous_ec5c697_percent": 24.926,
+   "previous_fa0cedb_percent": 24.926
   },
   {
    "page": "hattiesburg",
@@ -354,7 +367,8 @@
    "baseline_956f245_percent": 46.401,
    "previous_571aa18_percent": 46.401,
    "previous_0f531d8_percent": 34.764,
-   "previous_ec5c697_percent": 34.724
+   "previous_ec5c697_percent": 34.724,
+   "previous_fa0cedb_percent": 34.724
   },
   {
    "page": "hattiesburg",
@@ -377,7 +391,8 @@
    "baseline_956f245_percent": 43.786,
    "previous_571aa18_percent": 43.786,
    "previous_0f531d8_percent": 44.393,
-   "previous_ec5c697_percent": 44.38
+   "previous_ec5c697_percent": 44.38,
+   "previous_fa0cedb_percent": 44.38
   },
   {
    "page": "hattiesburg",
@@ -400,7 +415,8 @@
    "baseline_956f245_percent": 45.767,
    "previous_571aa18_percent": 45.767,
    "previous_0f531d8_percent": 44.262,
-   "previous_ec5c697_percent": 44.251
+   "previous_ec5c697_percent": 44.251,
+   "previous_fa0cedb_percent": 44.251
   },
   {
    "page": "laurel",
@@ -413,9 +429,9 @@
     1440,
     10358
    ],
-   "differing": 4280161,
+   "differing": 4279332,
    "total": 15206400,
-   "percent": 28.147,
+   "percent": 28.142,
    "unmatched_tail_px": 290880,
    "ref_overflow_px": 0,
    "gen_overflow_px": 0,
@@ -423,7 +439,8 @@
    "baseline_956f245_percent": 40.239,
    "previous_571aa18_percent": 40.239,
    "previous_0f531d8_percent": 28.161,
-   "previous_ec5c697_percent": 28.147
+   "previous_ec5c697_percent": 28.147,
+   "previous_fa0cedb_percent": 28.147
   },
   {
    "page": "laurel",
@@ -446,7 +463,8 @@
    "baseline_956f245_percent": 44.557,
    "previous_571aa18_percent": 44.557,
    "previous_0f531d8_percent": 33.951,
-   "previous_ec5c697_percent": 33.912
+   "previous_ec5c697_percent": 33.912,
+   "previous_fa0cedb_percent": 33.912
   },
   {
    "page": "laurel",
@@ -469,7 +487,8 @@
    "baseline_956f245_percent": 38.659,
    "previous_571aa18_percent": 38.659,
    "previous_0f531d8_percent": 36.027,
-   "previous_ec5c697_percent": 36.016
+   "previous_ec5c697_percent": 36.016,
+   "previous_fa0cedb_percent": 36.016
   },
   {
    "page": "laurel",
@@ -492,7 +511,8 @@
    "baseline_956f245_percent": 37.979,
    "previous_571aa18_percent": 37.979,
    "previous_0f531d8_percent": 33.5,
-   "previous_ec5c697_percent": 33.486
+   "previous_ec5c697_percent": 33.486,
+   "previous_fa0cedb_percent": 33.486
   },
   {
    "page": "biloxi",
@@ -505,9 +525,9 @@
     1440,
     10489
    ],
-   "differing": 5137253,
+   "differing": 5136424,
    "total": 15360480,
-   "percent": 33.445,
+   "percent": 33.439,
    "unmatched_tail_px": 256320,
    "ref_overflow_px": 0,
    "gen_overflow_px": 0,
@@ -515,7 +535,8 @@
    "baseline_956f245_percent": 53.658,
    "previous_571aa18_percent": 53.658,
    "previous_0f531d8_percent": 33.458,
-   "previous_ec5c697_percent": 33.445
+   "previous_ec5c697_percent": 33.445,
+   "previous_fa0cedb_percent": 33.445
   },
   {
    "page": "biloxi",
@@ -538,7 +559,8 @@
    "baseline_956f245_percent": 50.96,
    "previous_571aa18_percent": 50.96,
    "previous_0f531d8_percent": 36.086,
-   "previous_ec5c697_percent": 36.026
+   "previous_ec5c697_percent": 36.026,
+   "previous_fa0cedb_percent": 36.026
   },
   {
    "page": "biloxi",
@@ -561,7 +583,8 @@
    "baseline_956f245_percent": 55.314,
    "previous_571aa18_percent": 55.314,
    "previous_0f531d8_percent": 34.084,
-   "previous_ec5c697_percent": 34.078
+   "previous_ec5c697_percent": 34.078,
+   "previous_fa0cedb_percent": 34.078
   },
   {
    "page": "biloxi",
@@ -584,7 +607,8 @@
    "baseline_956f245_percent": 54.554,
    "previous_571aa18_percent": 54.554,
    "previous_0f531d8_percent": 30.677,
-   "previous_ec5c697_percent": 30.674
+   "previous_ec5c697_percent": 30.674,
+   "previous_fa0cedb_percent": 30.674
   },
   {
    "page": "gulfport",
@@ -597,9 +621,9 @@
     1440,
     10383
    ],
-   "differing": 3600271,
+   "differing": 3599442,
    "total": 14951520,
-   "percent": 24.08,
+   "percent": 24.074,
    "unmatched_tail_px": 100800,
    "ref_overflow_px": 0,
    "gen_overflow_px": 0,
@@ -607,7 +631,8 @@
    "baseline_956f245_percent": 23.461,
    "previous_571aa18_percent": 23.461,
    "previous_0f531d8_percent": 30.986,
-   "previous_ec5c697_percent": 24.08
+   "previous_ec5c697_percent": 24.08,
+   "previous_fa0cedb_percent": 24.08
   },
   {
    "page": "gulfport",
@@ -618,19 +643,20 @@
    ],
    "gen_size": [
     818,
-    11888
+    11808
    ],
-   "differing": 3095876,
-   "total": 9724384,
-   "percent": 31.836,
-   "unmatched_tail_px": 49898,
+   "differing": 1926134,
+   "total": 9674486,
+   "percent": 19.909,
+   "unmatched_tail_px": 15542,
    "ref_overflow_px": 50,
    "gen_overflow_px": 50,
    "evidence": "evidence/gulfport-768.jpg",
    "baseline_956f245_percent": 31.527,
    "previous_571aa18_percent": 31.527,
    "previous_0f531d8_percent": 28.551,
-   "previous_ec5c697_percent": 31.836
+   "previous_ec5c697_percent": 31.836,
+   "previous_fa0cedb_percent": 31.836
   },
   {
    "page": "gulfport",
@@ -653,7 +679,8 @@
    "baseline_956f245_percent": 38.492,
    "previous_571aa18_percent": 38.492,
    "previous_0f531d8_percent": 41.587,
-   "previous_ec5c697_percent": 31.496
+   "previous_ec5c697_percent": 31.496,
+   "previous_fa0cedb_percent": 31.496
   },
   {
    "page": "gulfport",
@@ -676,7 +703,8 @@
    "baseline_956f245_percent": 40.834,
    "previous_571aa18_percent": 40.834,
    "previous_0f531d8_percent": 39.782,
-   "previous_ec5c697_percent": 27.96
+   "previous_ec5c697_percent": 27.96,
+   "previous_fa0cedb_percent": 27.96
   },
   {
    "page": "jackson",
@@ -689,9 +717,9 @@
     1440,
     10447
    ],
-   "differing": 3023113,
+   "differing": 3022284,
    "total": 15071040,
-   "percent": 20.059,
+   "percent": 20.054,
    "unmatched_tail_px": 27360,
    "ref_overflow_px": 0,
    "gen_overflow_px": 0,
@@ -699,7 +727,8 @@
    "baseline_956f245_percent": 28.995,
    "previous_571aa18_percent": 28.995,
    "previous_0f531d8_percent": 28.995,
-   "previous_ec5c697_percent": 20.059
+   "previous_ec5c697_percent": 20.059,
+   "previous_fa0cedb_percent": 20.059
   },
   {
    "page": "jackson",
@@ -722,7 +751,8 @@
    "baseline_956f245_percent": 30.364,
    "previous_571aa18_percent": 30.364,
    "previous_0f531d8_percent": 30.364,
-   "previous_ec5c697_percent": 23.948
+   "previous_ec5c697_percent": 23.948,
+   "previous_fa0cedb_percent": 23.948
   },
   {
    "page": "jackson",
@@ -745,7 +775,8 @@
    "baseline_956f245_percent": 40.704,
    "previous_571aa18_percent": 40.704,
    "previous_0f531d8_percent": 40.704,
-   "previous_ec5c697_percent": 34.487
+   "previous_ec5c697_percent": 34.487,
+   "previous_fa0cedb_percent": 34.487
   },
   {
    "page": "jackson",
@@ -768,7 +799,8 @@
    "baseline_956f245_percent": 40.368,
    "previous_571aa18_percent": 40.368,
    "previous_0f531d8_percent": 40.043,
-   "previous_ec5c697_percent": 34.327
+   "previous_ec5c697_percent": 34.327,
+   "previous_fa0cedb_percent": 34.327
   },
   {
    "page": "wedding",
@@ -781,9 +813,9 @@
     1440,
     10050
    ],
-   "differing": 4207636,
+   "differing": 4204476,
    "total": 14587200,
-   "percent": 28.845,
+   "percent": 28.823,
    "unmatched_tail_px": 115200,
    "ref_overflow_px": 0,
    "gen_overflow_px": 0,
@@ -791,7 +823,8 @@
    "baseline_956f245_percent": 35.959,
    "previous_571aa18_percent": 37.577,
    "previous_0f531d8_percent": 37.577,
-   "previous_ec5c697_percent": 28.845
+   "previous_ec5c697_percent": 28.845,
+   "previous_fa0cedb_percent": 28.845
   },
   {
    "page": "wedding",
@@ -814,7 +847,8 @@
    "baseline_956f245_percent": 54.169,
    "previous_571aa18_percent": 33.437,
    "previous_0f531d8_percent": 33.437,
-   "previous_ec5c697_percent": 21.515
+   "previous_ec5c697_percent": 21.515,
+   "previous_fa0cedb_percent": 21.515
   },
   {
    "page": "wedding",
@@ -825,19 +859,20 @@
    ],
    "gen_size": [
     390,
-    12548
+    12553
    ],
-   "differing": 1896550,
+   "differing": 1834825,
    "total": 4938570,
-   "percent": 38.403,
-   "unmatched_tail_px": 44850,
+   "percent": 37.153,
+   "unmatched_tail_px": 42900,
    "ref_overflow_px": 0,
    "gen_overflow_px": 0,
    "evidence": "evidence/wedding-390.jpg",
    "baseline_956f245_percent": 44.908,
    "previous_571aa18_percent": 46.262,
    "previous_0f531d8_percent": 46.262,
-   "previous_ec5c697_percent": 38.403
+   "previous_ec5c697_percent": 38.403,
+   "previous_fa0cedb_percent": 38.403
   },
   {
    "page": "wedding",
@@ -848,19 +883,20 @@
    ],
    "gen_size": [
     320,
-    13823
+    13836
    ],
-   "differing": 1489817,
+   "differing": 1405477,
    "total": 4430720,
-   "percent": 33.625,
-   "unmatched_tail_px": 7360,
+   "percent": 31.721,
+   "unmatched_tail_px": 3200,
    "ref_overflow_px": 0,
    "gen_overflow_px": 0,
    "evidence": "evidence/wedding-320.jpg",
    "baseline_956f245_percent": 48.586,
    "previous_571aa18_percent": 49.059,
    "previous_0f531d8_percent": 49.059,
-   "previous_ec5c697_percent": 33.625
+   "previous_ec5c697_percent": 33.625,
+   "previous_fa0cedb_percent": 33.625
   },
   {
    "page": "corporate",
@@ -871,19 +907,20 @@
    ],
    "gen_size": [
     1440,
-    10249
+    10245
    ],
-   "differing": 4549733,
+   "differing": 4622956,
    "total": 14909760,
-   "percent": 30.515,
-   "unmatched_tail_px": 151200,
+   "percent": 31.006,
+   "unmatched_tail_px": 156960,
    "ref_overflow_px": 0,
    "gen_overflow_px": 0,
    "evidence": "evidence/corporate-1440.jpg",
    "baseline_956f245_percent": 34.369,
    "previous_571aa18_percent": 35.638,
    "previous_0f531d8_percent": 35.638,
-   "previous_ec5c697_percent": 30.515
+   "previous_ec5c697_percent": 30.515,
+   "previous_fa0cedb_percent": 30.515
   },
   {
    "page": "corporate",
@@ -906,7 +943,8 @@
    "baseline_956f245_percent": 57.979,
    "previous_571aa18_percent": 32.873,
    "previous_0f531d8_percent": 32.873,
-   "previous_ec5c697_percent": 24.36
+   "previous_ec5c697_percent": 24.36,
+   "previous_fa0cedb_percent": 24.36
   },
   {
    "page": "corporate",
@@ -917,19 +955,20 @@
    ],
    "gen_size": [
     390,
-    13250
+    13255
    ],
-   "differing": 1997086,
+   "differing": 1936234,
    "total": 5210790,
-   "percent": 38.326,
-   "unmatched_tail_px": 43290,
+   "percent": 37.158,
+   "unmatched_tail_px": 41340,
    "ref_overflow_px": 0,
    "gen_overflow_px": 0,
    "evidence": "evidence/corporate-390.jpg",
    "baseline_956f245_percent": 35.842,
    "previous_571aa18_percent": 36.603,
    "previous_0f531d8_percent": 36.603,
-   "previous_ec5c697_percent": 38.326
+   "previous_ec5c697_percent": 38.326,
+   "previous_fa0cedb_percent": 38.326
   },
   {
    "page": "corporate",
@@ -940,19 +979,20 @@
    ],
    "gen_size": [
     320,
-    14632
+    14645
    ],
-   "differing": 1759914,
+   "differing": 1665676,
    "total": 4720640,
-   "percent": 37.281,
-   "unmatched_tail_px": 38400,
+   "percent": 35.285,
+   "unmatched_tail_px": 34240,
    "ref_overflow_px": 0,
    "gen_overflow_px": 0,
    "evidence": "evidence/corporate-320.jpg",
    "baseline_956f245_percent": 39.902,
    "previous_571aa18_percent": 39.18,
    "previous_0f531d8_percent": 39.18,
-   "previous_ec5c697_percent": 37.281
+   "previous_ec5c697_percent": 37.281,
+   "previous_fa0cedb_percent": 37.281
   },
   {
    "page": "party",
@@ -965,9 +1005,9 @@
     1440,
     10062
    ],
-   "differing": 3721585,
+   "differing": 3718294,
    "total": 14489280,
-   "percent": 25.685,
+   "percent": 25.662,
    "unmatched_tail_px": 118080,
    "ref_overflow_px": 0,
    "gen_overflow_px": 0,
@@ -975,7 +1015,8 @@
    "baseline_956f245_percent": 36.92,
    "previous_571aa18_percent": 38.465,
    "previous_0f531d8_percent": 38.465,
-   "previous_ec5c697_percent": 25.685
+   "previous_ec5c697_percent": 25.685,
+   "previous_fa0cedb_percent": 25.685
   },
   {
    "page": "party",
@@ -998,7 +1039,8 @@
    "baseline_956f245_percent": 49.621,
    "previous_571aa18_percent": 36.645,
    "previous_0f531d8_percent": 36.645,
-   "previous_ec5c697_percent": 32.376
+   "previous_ec5c697_percent": 32.376,
+   "previous_fa0cedb_percent": 32.376
   },
   {
    "page": "party",
@@ -1009,19 +1051,20 @@
    ],
    "gen_size": [
     390,
-    12697
+    12701
    ],
-   "differing": 1967469,
-   "total": 4951830,
-   "percent": 39.732,
-   "unmatched_tail_px": 76050,
+   "differing": 1907667,
+   "total": 4953390,
+   "percent": 38.512,
+   "unmatched_tail_px": 77610,
    "ref_overflow_px": 0,
    "gen_overflow_px": 0,
    "evidence": "evidence/party-390.jpg",
    "baseline_956f245_percent": 43.222,
    "previous_571aa18_percent": 45.059,
    "previous_0f531d8_percent": 45.059,
-   "previous_ec5c697_percent": 39.732
+   "previous_ec5c697_percent": 39.732,
+   "previous_fa0cedb_percent": 39.732
   },
   {
    "page": "party",
@@ -1032,19 +1075,20 @@
    ],
    "gen_size": [
     320,
-    13946
+    13959
    ],
-   "differing": 1688774,
-   "total": 4462720,
-   "percent": 37.842,
-   "unmatched_tail_px": 74240,
+   "differing": 1656528,
+   "total": 4466880,
+   "percent": 37.085,
+   "unmatched_tail_px": 78400,
    "ref_overflow_px": 0,
    "gen_overflow_px": 0,
    "evidence": "evidence/party-320.jpg",
    "baseline_956f245_percent": 42.441,
    "previous_571aa18_percent": 44.985,
    "previous_0f531d8_percent": 44.985,
-   "previous_ec5c697_percent": 37.842
+   "previous_ec5c697_percent": 37.842,
+   "previous_fa0cedb_percent": 37.842
   },
   {
    "page": "magicmirror",
@@ -1055,19 +1099,20 @@
    ],
    "gen_size": [
     1440,
-    10374
+    10025
    ],
-   "differing": 4237500,
-   "total": 14938560,
-   "percent": 28.366,
-   "unmatched_tail_px": 64800,
+   "differing": 5694237,
+   "total": 14873760,
+   "percent": 38.284,
+   "unmatched_tail_px": 437760,
    "ref_overflow_px": 0,
    "gen_overflow_px": 0,
    "evidence": "evidence/magicmirror-1440.jpg",
    "baseline_956f245_percent": 36.769,
    "previous_571aa18_percent": 36.766,
    "previous_0f531d8_percent": 36.766,
-   "previous_ec5c697_percent": 28.366
+   "previous_ec5c697_percent": 28.366,
+   "previous_fa0cedb_percent": 28.366
   },
   {
    "page": "magicmirror",
@@ -1078,19 +1123,20 @@
    ],
    "gen_size": [
     818,
-    12835
+    12691
    ],
-   "differing": 2690829,
-   "total": 10499030,
-   "percent": 25.629,
-   "unmatched_tail_px": 37628,
+   "differing": 2556152,
+   "total": 10461402,
+   "percent": 24.434,
+   "unmatched_tail_px": 80164,
    "ref_overflow_px": 50,
    "gen_overflow_px": 50,
    "evidence": "evidence/magicmirror-768.jpg",
    "baseline_956f245_percent": 50.118,
    "previous_571aa18_percent": 25.657,
    "previous_0f531d8_percent": 25.657,
-   "previous_ec5c697_percent": 25.629
+   "previous_ec5c697_percent": 25.629,
+   "previous_fa0cedb_percent": 25.629
   },
   {
    "page": "magicmirror",
@@ -1101,19 +1147,20 @@
    ],
    "gen_size": [
     390,
-    13140
+    12613
    ],
-   "differing": 2371972,
-   "total": 5124600,
-   "percent": 46.286,
-   "unmatched_tail_px": 190320,
+   "differing": 1442082,
+   "total": 4934280,
+   "percent": 29.226,
+   "unmatched_tail_px": 15210,
    "ref_overflow_px": 0,
    "gen_overflow_px": 0,
    "evidence": "evidence/magicmirror-390.jpg",
    "baseline_956f245_percent": 67.443,
    "previous_571aa18_percent": 46.278,
    "previous_0f531d8_percent": 46.278,
-   "previous_ec5c697_percent": 46.286
+   "previous_ec5c697_percent": 46.286,
+   "previous_fa0cedb_percent": 46.286
   },
   {
    "page": "magicmirror",
@@ -1124,19 +1171,20 @@
    ],
    "gen_size": [
     320,
-    14459
+    13893
    ],
-   "differing": 2229580,
-   "total": 4626880,
-   "percent": 48.188,
-   "unmatched_tail_px": 179840,
+   "differing": 1096265,
+   "total": 4447040,
+   "percent": 24.652,
+   "unmatched_tail_px": 1280,
    "ref_overflow_px": 0,
    "gen_overflow_px": 0,
    "evidence": "evidence/magicmirror-320.jpg",
    "baseline_956f245_percent": 64.951,
    "previous_571aa18_percent": 48.2,
    "previous_0f531d8_percent": 48.2,
-   "previous_ec5c697_percent": 48.188
+   "previous_ec5c697_percent": 48.188,
+   "previous_fa0cedb_percent": 48.188
   },
   {
    "page": "availability",
@@ -1159,7 +1207,8 @@
    "baseline_956f245_percent": 32.076,
    "previous_571aa18_percent": 32.076,
    "previous_0f531d8_percent": 32.076,
-   "previous_ec5c697_percent": 32.076
+   "previous_ec5c697_percent": 32.076,
+   "previous_fa0cedb_percent": 32.076
   },
   {
    "page": "availability",
@@ -1182,7 +1231,8 @@
    "baseline_956f245_percent": 28.153,
    "previous_571aa18_percent": 28.153,
    "previous_0f531d8_percent": 28.153,
-   "previous_ec5c697_percent": 28.151
+   "previous_ec5c697_percent": 28.151,
+   "previous_fa0cedb_percent": 28.151
   },
   {
    "page": "availability",
@@ -1205,7 +1255,8 @@
    "baseline_956f245_percent": 15.982,
    "previous_571aa18_percent": 15.982,
    "previous_0f531d8_percent": 15.982,
-   "previous_ec5c697_percent": 15.968
+   "previous_ec5c697_percent": 15.968,
+   "previous_fa0cedb_percent": 15.968
   },
   {
    "page": "availability",
@@ -1228,7 +1279,8 @@
    "baseline_956f245_percent": 23.006,
    "previous_571aa18_percent": 23.006,
    "previous_0f531d8_percent": 23.006,
-   "previous_ec5c697_percent": 22.984
+   "previous_ec5c697_percent": 22.984,
+   "previous_fa0cedb_percent": 22.984
   },
   {
    "page": "gallery",
@@ -1251,7 +1303,8 @@
    "baseline_956f245_percent": 1.217,
    "previous_571aa18_percent": 1.217,
    "previous_0f531d8_percent": 1.217,
-   "previous_ec5c697_percent": 1.113
+   "previous_ec5c697_percent": 1.113,
+   "previous_fa0cedb_percent": 1.113
   },
   {
    "page": "gallery",
@@ -1264,9 +1317,9 @@
     818,
     2211
    ],
-   "differing": 63914,
+   "differing": 62436,
    "total": 1811052,
-   "percent": 3.529,
+   "percent": 3.447,
    "unmatched_tail_px": 2454,
    "ref_overflow_px": 50,
    "gen_overflow_px": 50,
@@ -1274,7 +1327,8 @@
    "baseline_956f245_percent": 51.191,
    "previous_571aa18_percent": 3.769,
    "previous_0f531d8_percent": 3.769,
-   "previous_ec5c697_percent": 3.529
+   "previous_ec5c697_percent": 3.529,
+   "previous_fa0cedb_percent": 3.529
   },
   {
    "page": "gallery",
@@ -1287,9 +1341,9 @@
     390,
     11424
    ],
-   "differing": 420645,
+   "differing": 415538,
    "total": 4458090,
-   "percent": 9.436,
+   "percent": 9.321,
    "unmatched_tail_px": 2730,
    "ref_overflow_px": 0,
    "gen_overflow_px": 0,
@@ -1297,7 +1351,8 @@
    "baseline_956f245_percent": 77.451,
    "previous_571aa18_percent": 9.514,
    "previous_0f531d8_percent": 9.514,
-   "previous_ec5c697_percent": 9.436
+   "previous_ec5c697_percent": 9.436,
+   "previous_fa0cedb_percent": 9.436
   },
   {
    "page": "gallery",
@@ -1320,7 +1375,8 @@
    "baseline_956f245_percent": 75.025,
    "previous_571aa18_percent": 2.429,
    "previous_0f531d8_percent": 2.429,
-   "previous_ec5c697_percent": 2.288
+   "previous_ec5c697_percent": 2.288,
+   "previous_fa0cedb_percent": 2.288
   },
   {
    "page": "backdrops",
@@ -1343,7 +1399,8 @@
    "baseline_956f245_percent": 14.449,
    "previous_571aa18_percent": 14.449,
    "previous_0f531d8_percent": 14.449,
-   "previous_ec5c697_percent": 13.828
+   "previous_ec5c697_percent": 13.828,
+   "previous_fa0cedb_percent": 13.828
   },
   {
    "page": "backdrops",
@@ -1366,7 +1423,8 @@
    "baseline_956f245_percent": 25.734,
    "previous_571aa18_percent": 25.734,
    "previous_0f531d8_percent": 25.734,
-   "previous_ec5c697_percent": 24.899
+   "previous_ec5c697_percent": 24.899,
+   "previous_fa0cedb_percent": 24.899
   },
   {
    "page": "backdrops",
@@ -1389,7 +1447,8 @@
    "baseline_956f245_percent": 27.895,
    "previous_571aa18_percent": 27.895,
    "previous_0f531d8_percent": 27.895,
-   "previous_ec5c697_percent": 1.739
+   "previous_ec5c697_percent": 1.739,
+   "previous_fa0cedb_percent": 1.739
   },
   {
    "page": "backdrops",
@@ -1412,7 +1471,8 @@
    "baseline_956f245_percent": 51.369,
    "previous_571aa18_percent": 51.369,
    "previous_0f531d8_percent": 51.369,
-   "previous_ec5c697_percent": 1.776
+   "previous_ec5c697_percent": 1.776,
+   "previous_fa0cedb_percent": 1.776
   },
   {
    "page": "privacy",
@@ -1435,7 +1495,8 @@
    "baseline_956f245_percent": 14.493,
    "previous_571aa18_percent": 14.493,
    "previous_0f531d8_percent": 14.493,
-   "previous_ec5c697_percent": 14.492
+   "previous_ec5c697_percent": 14.492,
+   "previous_fa0cedb_percent": 14.492
   },
   {
    "page": "privacy",
@@ -1458,7 +1519,8 @@
    "baseline_956f245_percent": 27.77,
    "previous_571aa18_percent": 27.77,
    "previous_0f531d8_percent": 27.77,
-   "previous_ec5c697_percent": 27.77
+   "previous_ec5c697_percent": 27.77,
+   "previous_fa0cedb_percent": 27.77
   },
   {
    "page": "privacy",
@@ -1481,7 +1543,8 @@
    "baseline_956f245_percent": 21.802,
    "previous_571aa18_percent": 21.802,
    "previous_0f531d8_percent": 21.802,
-   "previous_ec5c697_percent": 21.802
+   "previous_ec5c697_percent": 21.802,
+   "previous_fa0cedb_percent": 21.802
   },
   {
    "page": "privacy",
@@ -1504,7 +1567,8 @@
    "baseline_956f245_percent": 23.461,
    "previous_571aa18_percent": 23.461,
    "previous_0f531d8_percent": 23.461,
-   "previous_ec5c697_percent": 23.461
+   "previous_ec5c697_percent": 23.461,
+   "previous_fa0cedb_percent": 23.461
   },
   {
    "page": "terms",
@@ -1527,7 +1591,8 @@
    "baseline_956f245_percent": 14.143,
    "previous_571aa18_percent": 14.143,
    "previous_0f531d8_percent": 14.143,
-   "previous_ec5c697_percent": 14.141
+   "previous_ec5c697_percent": 14.141,
+   "previous_fa0cedb_percent": 14.141
   },
   {
    "page": "terms",
@@ -1550,7 +1615,8 @@
    "baseline_956f245_percent": 28.677,
    "previous_571aa18_percent": 28.677,
    "previous_0f531d8_percent": 28.677,
-   "previous_ec5c697_percent": 28.677
+   "previous_ec5c697_percent": 28.677,
+   "previous_fa0cedb_percent": 28.677
   },
   {
    "page": "terms",
@@ -1573,7 +1639,8 @@
    "baseline_956f245_percent": 23.059,
    "previous_571aa18_percent": 23.059,
    "previous_0f531d8_percent": 23.059,
-   "previous_ec5c697_percent": 23.059
+   "previous_ec5c697_percent": 23.059,
+   "previous_fa0cedb_percent": 23.059
   },
   {
    "page": "terms",
@@ -1596,7 +1663,8 @@
    "baseline_956f245_percent": 20.874,
    "previous_571aa18_percent": 20.874,
    "previous_0f531d8_percent": 20.874,
-   "previous_ec5c697_percent": 20.874
+   "previous_ec5c697_percent": 20.874,
+   "previous_fa0cedb_percent": 20.874
   },
   {
    "page": "tos",
@@ -1619,7 +1687,8 @@
    "baseline_956f245_percent": 16.635,
    "previous_571aa18_percent": 16.635,
    "previous_0f531d8_percent": 16.635,
-   "previous_ec5c697_percent": 16.633
+   "previous_ec5c697_percent": 16.633,
+   "previous_fa0cedb_percent": 16.633
   },
   {
    "page": "tos",
@@ -1642,7 +1711,8 @@
    "baseline_956f245_percent": 26.75,
    "previous_571aa18_percent": 26.75,
    "previous_0f531d8_percent": 26.75,
-   "previous_ec5c697_percent": 26.75
+   "previous_ec5c697_percent": 26.75,
+   "previous_fa0cedb_percent": 26.75
   },
   {
    "page": "tos",
@@ -1665,7 +1735,8 @@
    "baseline_956f245_percent": 25.549,
    "previous_571aa18_percent": 25.549,
    "previous_0f531d8_percent": 25.549,
-   "previous_ec5c697_percent": 25.549
+   "previous_ec5c697_percent": 25.549,
+   "previous_fa0cedb_percent": 25.549
   },
   {
    "page": "tos",
@@ -1688,7 +1759,8 @@
    "baseline_956f245_percent": 26.201,
    "previous_571aa18_percent": 26.201,
    "previous_0f531d8_percent": 26.201,
-   "previous_ec5c697_percent": 26.201
+   "previous_ec5c697_percent": 26.201,
+   "previous_fa0cedb_percent": 26.201
   }
  ]
 }
