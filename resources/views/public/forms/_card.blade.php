@@ -8,14 +8,15 @@
     $title = $page['title'] ?? null;
 @endphp
 <div class="pf-card" data-role="public-form-card">
-    <h1 class="pf-title">{{ $name }}</h1>
+    @php($hideHeader = ! empty($embed) && $embed->hideHeader)
+    @unless ($hideHeader)<h1 class="pf-title">{{ $name }}</h1>@endunless
     {{-- Presentation only. $version is the version PINNED by the token: the
          questions shown here are exactly the ones the answers will be validated
          against, even if the owner has published a newer version since. --}}
     @if ($pageCount > 1)
         <p class="pf-step" data-role="public-form-step">Step {{ $pageNumber }} of {{ $pageCount }}@if($title) — {{ $title }}@endif</p>
     @endif
-    @if ($pageNumber === 1 && $version->intro)<p class="pf-intro">{!! nl2br(e($version->intro)) !!}</p>@endif
+    @if (! $hideHeader && $pageNumber === 1 && $version->intro)<p class="pf-intro">{!! nl2br(e($version->intro)) !!}</p>@endif
 
     @if (! $preview && $errors->any())
         <div class="pf-error" role="alert" data-role="public-form-errors">
@@ -26,7 +27,7 @@
     @if ($preview)
         <form onsubmit="return false" data-role="public-form" novalidate>
     @else
-        <form method="post" action="{{ route('public.forms.submit', [$context->deployment->uid]) }}" data-role="public-form">
+        <form method="post" action="{{ route('public.forms.submit', ['deploymentUid' => $context->deployment->uid] + (! empty($embed) ? ['embed' => 1] : [])) }}" data-role="public-form">
             @csrf
             <input type="hidden" name="{{ $tokenField }}" value="{{ $token }}">
             @if ($pageCount > 1)
