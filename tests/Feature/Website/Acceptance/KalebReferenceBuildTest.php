@@ -414,8 +414,8 @@ final class KalebReferenceBuildTest extends TestCase
         // Reopen the finished setup for editing (a new session on the same answers).
         $this->get(route('customer.workspaces.businesses.website.edit-setup', [$this->workspace->uid, $this->business->uid]));
         $before = $this->wizardSession()->answers[\App\Library\Website\Setup\PageContent::ANSWER_KEY];
-        $this->assertCount(3, $before['area:perkins']['photos']);
-        $this->assertSame($before['area:perkins']['photos'], $strip['strip_images'], 'the strip keeps the owner\'s order');
+        $this->assertCount(3, $before['area:perkins-ok']['photos']);
+        $this->assertSame($before['area:perkins-ok']['photos'], $strip['strip_images'], 'the strip keeps the owner\'s order');
         foreach (['service_area_cities', 'event_types', 'booth_services'] as $step) {
             $html = $this->get($this->url('step', $step))->assertOk()->getContent();
             $this->assertStringContainsString('data-page-panel', $html, "{$step} shows the page-content panel");

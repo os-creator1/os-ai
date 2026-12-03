@@ -508,6 +508,20 @@ final class PhotoBoothBlueprint
             }
         }
 
+        // A booth's own wording replaces the heading and description of the booth's about section (the section that carries its service uid).
+        foreach ($sections as $index => $section) {
+            if (($section['type'] ?? null) === 'image_text' && ! empty($section['data']['service_uid'])) {
+                if (isset($c['booth_heading'])) {
+                    $sections[$index]['data']['heading'] = Str::limit($c['booth_heading'], 120, '');
+                }
+                if (isset($c['booth_body'])) {
+                    $sections[$index]['data']['body'] = Str::limit($c['booth_body'], 1200, '');
+                }
+
+                break;
+            }
+        }
+
         $added = [];
         if (isset($c['intro_body'])) {
             $added[] = ['type' => 'text', 'data' => array_filter(['heading' => isset($c['intro_heading']) ? Str::limit(str_replace('*', '', $c['intro_heading']), 120, '') : null, 'body' => Str::limit($c['intro_body'], 5000, '')])];

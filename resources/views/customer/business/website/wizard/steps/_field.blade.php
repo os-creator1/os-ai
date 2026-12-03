@@ -159,7 +159,7 @@
                 // is), so a saved selection can never vanish from the panel — or be dropped by the next save.
                 $chosenUids = $wantsAreaDetails ? collect($answers[\App\Library\Website\Setup\ServiceAreaDetails::ANSWER_KEY] ?? [])->flatMap(fn ($d) => (array) ($d['photos'] ?? []))->unique()->values()->all() : [];
                 if ($wantsPageContent) {
-                    $chosenUids = collect($answers[\App\Library\Website\Setup\PageContent::ANSWER_KEY] ?? [])->flatMap(fn ($d) => array_merge((array) ($d['photos'] ?? []), array_filter([$d['hero_photo'] ?? null, $d['cta_photo'] ?? null])))->merge($chosenUids)->unique()->values()->all();
+                    $chosenUids = collect(\App\Library\Website\Setup\PageContent::photoUids($answers[\App\Library\Website\Setup\PageContent::ANSWER_KEY] ?? []))->merge($chosenUids)->unique()->values()->all();
                 }
                 $galleryQuery = ($wantsAreaDetails || $wantsPageContent) ? $website->assets()->where('purpose', \App\Enums\Website\WebsiteAssetPurpose::Gallery->value) : null;
                 $galleryTotal = $galleryQuery ? (clone $galleryQuery)->count() : 0;
@@ -186,7 +186,7 @@
             @php
                 $wantsPageContent = (bool) ($step['page_content'] ?? false);
                 $pageKind = ($step['item_kind'] ?? '') === 'event' ? 'event' : 'booth';
-                $pageChosen = collect($answers[\App\Library\Website\Setup\PageContent::ANSWER_KEY] ?? [])->flatMap(fn ($d) => array_merge((array) ($d['photos'] ?? []), array_filter([$d['hero_photo'] ?? null, $d['cta_photo'] ?? null])))->unique()->values()->all();
+                $pageChosen = \App\Library\Website\Setup\PageContent::photoUids($answers[\App\Library\Website\Setup\PageContent::ANSWER_KEY] ?? []);
                 $pagePhotos = $wantsPageContent
                     ? $website->assets()->where('purpose', \App\Enums\Website\WebsiteAssetPurpose::Gallery->value)->orderBy('sort_order')->orderBy('id')->get()
                         ->values()->filter(fn ($asset, $i) => $i < 40 || in_array($asset->uid, $pageChosen, true))

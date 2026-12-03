@@ -106,11 +106,35 @@ final class PageContent
         return $out;
     }
 
-    /** The answer key of a page's content: `event:weddings`, `area:petal`, `booth:magic-mirror`. */
+    /**
+     * The answer key of a page's content: `event:weddings`, `area:petal-ms`, `booth:magic-mirror`. A service area keeps its region ("Petal, MS"
+     * and "Petal, MS" differ from "Portland, OR" and "Portland, ME"), exactly as the planner and the page address tell them apart.
+     */
     public static function key(string $kind, string $name): string
     {
-        // A service area is named the way the owner wrote it ("Petal, MS"); its page is about the place, so "Petal".
-        return $kind . ':' . Str::slug($kind === 'area' ? trim(Str::before($name, ',')) : $name);
+        return $kind . ':' . Str::slug(trim($name));
+    }
+
+    /** Every photo a page's saved content refers to (strip, hero, call to action, feature-row and phone photos), once each, in order. */
+    public static function photoUids(mixed $saved): array
+    {
+        $uids = [];
+        foreach ((array) $saved as $content) {
+            foreach (self::fields() as $key => $field) {
+                $value = is_array($content) ? ($content[$key] ?? null) : null;
+                if ($field['type'] === 'photo' && is_string($value) && $value !== '') {
+                    $uids[] = $value;
+                } elseif ($field['type'] === 'photos') {
+                    foreach ((array) $value as $uid) {
+                        if (is_string($uid) && $uid !== '') {
+                            $uids[] = $uid;
+                        }
+                    }
+                }
+            }
+        }
+
+        return array_values(array_unique($uids));
     }
 
     /**

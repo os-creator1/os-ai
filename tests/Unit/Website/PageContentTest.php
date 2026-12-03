@@ -19,16 +19,16 @@ final class PageContentTest extends TestCase
         $rows = [json_encode(['headline' => 'x', 'hero_headline' => 'Petal page', 'photos' => [$uid]]), json_encode(['hero_headline' => 'Laurel page'])];
 
         $byName = PageContent::fromSubmission('area', ['Petal, MS', 'Laurel, MS'], $rows, [$uid]);
-        $this->assertSame(['area:petal', 'area:laurel'], array_keys($byName), 'A service area is keyed by the place, without the region.');
-        $this->assertSame('Petal page', $byName['area:petal']['hero_headline']);
-        $this->assertSame([$uid], $byName['area:petal']['photos']);
+        $this->assertSame(['area:petal-ms', 'area:laurel-ms'], array_keys($byName), 'A service area is keyed by the whole place, region included.');
+        $this->assertSame('Petal page', $byName['area:petal-ms']['hero_headline']);
+        $this->assertSame([$uid], $byName['area:petal-ms']['photos']);
 
         $reordered = PageContent::fromSubmission('area', ['Laurel, MS', 'Petal, MS'], array_reverse($rows), [$uid]);
-        $this->assertSame($byName['area:petal'], $reordered['area:petal'], 'Moving a row moves its content with it.');
+        $this->assertSame($byName['area:petal-ms'], $reordered['area:petal-ms'], 'Moving a row moves its content with it.');
 
         $this->assertSame([], PageContent::fromSubmission('area', ['Petal, MS'], [''], [$uid]), 'A row with no content stores nothing.');
-        $this->assertSame('Petal page', PageContent::for($byName, 'area', 'Petal')['hero_headline']);
-        $this->assertSame([], PageContent::for($byName, 'area', 'Biloxi'));
+        $this->assertSame('Petal page', PageContent::for($byName, 'area', 'Petal, MS')['hero_headline']);
+        $this->assertSame([], PageContent::for($byName, 'area', 'Biloxi, MS'));
     }
 
     public function test_only_the_websites_own_photos_are_kept_and_too_many_or_too_long_is_refused_not_cut(): void
@@ -152,5 +152,21 @@ final class PageContentTest extends TestCase
         $this->assertArrayHasKey('hero_text', PageContent::normalize(['hero_text' => str_repeat('a', 240)], []));
         $this->expectException(InvalidAnswerException::class);
         PageContent::normalize(['hero_text' => str_repeat('a', 241)], []);
+    }
+
+    public function test_two_places_with_the_same_city_name_keep_their_own_content_and_every_saved_photo_stays_selectable(): void
+    {
+        $a = '44444444-4444-4444-4444-444444444444';
+        $b = '55555555-5555-5555-5555-555555555555';
+        $rows = [json_encode(['hero_headline' => 'Oregon page', 'row_photo_1' => $a]), json_encode(['hero_headline' => 'Maine page', 'row_mobile_2' => $b, 'photos' => [$a]])];
+
+        $saved = PageContent::fromSubmission('area', ['Portland, OR', 'Portland, ME'], $rows, [$a, $b]);
+
+        $this->assertSame(['area:portland-or', 'area:portland-me'], array_keys($saved));
+        $this->assertSame('Oregon page', PageContent::for($saved, 'area', 'Portland, OR')['hero_headline']);
+        $this->assertSame('Maine page', PageContent::for($saved, 'area', 'Portland, ME')['hero_headline']);
+
+        // The photo picker keeps every photo a saved page refers to, including feature-row and phone photos, however far down the gallery they sit.
+        $this->assertSame([$a, $b], PageContent::photoUids($saved));
     }
 }

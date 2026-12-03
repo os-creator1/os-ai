@@ -95,7 +95,7 @@ final class ServiceAreaDetails
             $saved = $stored[Str::slug($name)] ?? null;
             $saved = is_array($saved) ? $saved : [];
             // The owner wrote content for this very page: it is flagged so the page plan treats it as a distinct page of their own.
-            if (PageContent::for($pageContent, 'area', trim(Str::before($name, ','))) !== []) {
+            if (PageContent::for($pageContent, 'area', $name) !== []) {
                 $saved[LocalAreaUsefulness::PAGE] = true;
             }
             $entry = $saved !== [] ? LocalAreaUsefulness::normalize(['name' => $name, 'details' => $saved]) : null;
