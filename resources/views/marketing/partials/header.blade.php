@@ -5,9 +5,10 @@
         'how-it-works' => [$mg->navLabel('how-it-works', 'How it works'), $mg->url('how-it-works')],
         'customers' => [$mg->navLabel('customers', 'Customers'), $mg->url('customers')],
         'pricing' => [$mg->navLabel('pricing', 'Pricing'), $mg->url('pricing')],
+        'free-tools' => [$mg->navLabel('free-tools', 'Free tools'), $mg->url('free-tools')],
         'resources' => [$mg->navLabel('resources', 'Resources'), $mg->url('home').'#faq'],
     ];
-    $nav = array_filter($nav, fn ($key) => $mg->pageVisible($key), ARRAY_FILTER_USE_KEY);
+    $nav = array_filter($nav, fn ($key) => $key === 'free-tools' ? $mg->hasFreeTools() : $mg->pageVisible($key), ARRAY_FILTER_USE_KEY);
     $showGetStarted = $active !== 'pricing';
 @endphp
 <header class="mg-header">

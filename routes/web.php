@@ -31,6 +31,11 @@
 
         // The public MotionGrove marketing homepage (see routes/marketing.php). A signed-in customer,
         // an uninstalled instance and a host outside marketing.hosts keep the behaviour below unchanged.
+        // The root of a photo booth domain (marketing.landing.photobooth_hosts) is the outreach landing page.
+        if (\App\Library\FreeTools\Context::isLandingHost(request())) {
+            return app(\App\Http\Controllers\Public\PhotoBoothLandingController::class)->show(request());
+        }
+
         if (app(\App\Library\Marketing\MarketingSite::class)->servesRequest(request())) {
             return app(\App\Http\Controllers\Public\MarketingController::class)->home(request());
         }

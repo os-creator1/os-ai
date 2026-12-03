@@ -253,7 +253,7 @@ final class AnalyticsRecorder
         // Our own pages are not a "source": the platform and marketing hosts, and the measured website's OWN domains (a customer
         // domain's beacon is sent to the platform host, so the request host alone cannot tell on-site navigation apart).
         $own = array_filter([strtolower((string) $request->getHost()), strtolower((string) parse_url((string) config('app.url'), PHP_URL_HOST))]);
-        $own = array_merge($own, array_map('strtolower', (array) config('marketing.hosts', [])));
+        $own = array_merge($own, array_map('strtolower', (array) config('marketing.hosts', [])), array_map('strtolower', (array) config('marketing.landing.photobooth_hosts', [])));
 
         if ($property->owner_type === WebsiteAnalyticsProperty::OWNER_WEBSITE && $property->website_id !== null) {
             $own = array_merge($own, \App\Models\WebsiteDomain::query()->where('website_id', $property->website_id)->pluck('domain')->map(fn ($d) => strtolower((string) $d))->all());

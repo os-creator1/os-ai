@@ -16,6 +16,10 @@
  * query string), the referring HOST and an opaque campaign value are sent: no phone number, e-mail, name or IP is read.
  *
  * Attribution carried across routes/tabs by URL parameters on links to the booking calendar: mgp (site key), mgv, mgs, mgc.
+ *
+ * A photo booth domain's link to the platform's /book-demo carries NONE of those: only `mgt`, an opaque single-use token the
+ * server minted for this visit (short-lived, scoped to /book-demo). The booking page redeems it once, only if it may collect
+ * itself, and continues the visit under its own origin's storage. No visitor id, visit id or personal data is in any URL.
  */
 (function () {
     'use strict';
@@ -163,8 +167,117 @@
     }
 
     // ---- links to the booking calendar carry the anonymous context to another route or tab
+    var handoffToken = null; // minted for THIS page view once collection is allowed; null means links stay undecorated
+    var handoffAt = 0;       // when it was minted: the server keeps a token 30 minutes, so it is renewed well before that
+    var HANDOFF_RENEW_MS = 15 * 60 * 1000;
+
+    // The visit this document is in is still live (not past the idle limit). Reading it never counts as visitor activity.
+    function sessionLive() {
+        var at = parseInt(store('session', SESSION_AT_KEY) || '0', 10);
+        return HEX32.test(store('session', SESSION_KEY) || '') && (Date.now() - at) <= IDLE_MS;
+    }
+
+    function decorateHandoff(a, href) {
+        var h = config.handoff;
+        if (!h || !h.dest || ctaKey(href) !== ctaKey(h.dest)) { return false; }
+        // A token belongs to the visit it was minted for: once that visit has gone idle the link must not carry it, so a
+        // click hours later starts a new visit instead of being credited to the old one.
+        if (handoffToken && !sessionLive()) { handoffToken = null; }
+        var url;
+        try { url = new URL(href, window.location.href); } catch (e) { return true; }
+        if (handoffToken) { url.searchParams.set('mgt', handoffToken); } else { url.searchParams.delete('mgt'); }
+        if (url.toString() !== a.href) { a.setAttribute('href', url.toString()); }
+        return true;
+    }
+
+    // Ask the server for the opaque token (a text/plain simple request, like the beacons). Failure leaves links as they are.
+    // `passive`: a background renewal is not visitor activity. It never starts or extends a visit (so an untouched page still
+    // lets its visit expire) and it simply stops once the visit has gone idle.
+    function mintHandoff(passive) {
+        var h = config.handoff;
+        if (config.mode !== 'platform' || !h || !h.issue || !h.dest) { return Promise.resolve(); }
+        if (passive && !sessionLive()) { return Promise.resolve(); }
+        try { if (new URL(h.dest, window.location.href).origin === window.location.origin) { return Promise.resolve(); } } catch (e) { return Promise.resolve(); }
+        var body = JSON.stringify({ k: config.key, v: visitorId(), s: passive ? store('session', SESSION_KEY) : sessionId(), c: campaign(), d: h.scope });
+        try {
+            return fetch(h.issue, { method: 'POST', body: body, headers: { 'Content-Type': 'text/plain' }, mode: 'cors', credentials: 'omit' })
+                .then(function (r) { return r.ok && r.status !== 204 ? r.json() : null; })
+                .then(function (j) {
+                    if (j && typeof j.t === 'string' && /^[A-Za-z0-9]{40}$/.test(j.t)) { handoffToken = j.t; handoffAt = Date.now(); decorateAll(); }
+                })
+                .catch(function () {});
+        } catch (e) { return Promise.resolve(); /* no token: the booking still works, just unattributed */ }
+    }
+
+    // A token is single use and short lived, so a link used once (another tab, then again) or left on a long-open page must not
+    // keep the old one: mint a fresh token after every use, and before the current one is old enough to expire.
+    function renewHandoff(force, passive) {
+        if (!config.handoff || !config.handoff.issue || !started) { return; }
+        if (force || !handoffToken || Date.now() - handoffAt > HANDOFF_RENEW_MS) { mintHandoff(passive); }
+    }
+
+    function onHandoffUse(event) {
+        var a = event.target && event.target.closest ? event.target.closest('a[href]') : null;
+        var h = config.handoff;
+        if (!a || !h || !h.dest || ctaKey(a.getAttribute('href') || '') !== ctaKey(h.dest)) { return; }
+        if (handoffToken) {
+            // The click proceeds with the token already on the link; the next use gets a new one as soon as it arrives.
+            window.setTimeout(function () { renewHandoff(true); }, 0);
+            return;
+        }
+        // No token for the CURRENT visit (an idle visitor returned, so this click began a new visit, or the first token is still
+        // on its way). Wait briefly for one before leaving so the booking can be tied to this visit; never block for long.
+        // A modified click or another target is left alone and just renews for the next use.
+        if (event.defaultPrevented || event.button > 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || (a.target && a.target !== '_self')) {
+            window.setTimeout(function () { renewHandoff(true); }, 0);
+            return;
+        }
+        event.preventDefault();
+        var left = false;
+        function leave() {
+            if (left) { return; }
+            left = true;
+            decorate(a);
+            window.location.assign(a.href);
+        }
+        var timer = window.setTimeout(leave, 1200);
+        mintHandoff(false).then(function () { window.clearTimeout(timer); leave(); });
+    }
+
+    // The booking page: redeem the token (once) so this origin continues the visit the link came from.
+    function redeemHandoff(done) {
+        var token = param('mgt', /^[A-Za-z0-9]{40}$/);
+        var h = config.handoff;
+        if (!token || !h || !h.redeem) { done(); return; }
+        function finish() {
+            try {
+                var clean = new URL(window.location.href);
+                clean.searchParams.delete('mgt');
+                window.history.replaceState(null, '', clean.pathname + clean.search + clean.hash);
+                params = clean.searchParams;
+            } catch (e) { /* leave the URL */ }
+            done();
+        }
+        try {
+            fetch(h.redeem, { method: 'POST', body: JSON.stringify({ k: config.key, t: token, d: h.scope }), headers: { 'Content-Type': 'text/plain' }, credentials: 'omit' })
+                .then(function (r) { return r.ok && r.status !== 204 ? r.json() : null; })
+                .then(function (j) {
+                    if (j && HEX32.test(j.v || '') && HEX32.test(j.s || '')) {
+                        store('local', VISITOR_KEY, j.v);
+                        store('session', SESSION_KEY, j.s);
+                        store('session', SESSION_AT_KEY, String(Date.now()));
+                        store('session', HANDOFF_KEY, j.s);
+                        store('session', CAMPAIGN_KEY, j.c && /^c[a-z0-9]{9}$/.test(j.c) ? j.c : '');
+                    }
+                    finish();
+                })
+                .catch(finish);
+        } catch (e) { finish(); }
+    }
+
     function decorate(a) {
         var href = a.getAttribute('href');
+        if (href && decorateHandoff(a, href)) { return; }
         if (!href || !BOOK_PATH.test(href)) { return; }
         var url;
         try { url = new URL(href, window.location.href); } catch (e) { return; }
@@ -300,6 +413,7 @@
         if (started) { return; }
         started = true;
         send('pageview');
+        mintHandoff();
         decorateAll();
         document.addEventListener('mousedown', onLinkIntent, true);
         document.addEventListener('touchstart', onLinkIntent, true);
@@ -307,6 +421,9 @@
         document.addEventListener('keydown', onLinkIntent, true);
         document.addEventListener('submit', onSubmit, true);
         document.addEventListener('click', onCtaClick, true);
+        document.addEventListener('click', onHandoffUse, true);
+        window.setInterval(function () { if (document.visibilityState === 'visible') { renewHandoff(false, true); } }, 60 * 1000);
+        document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { renewHandoff(false, true); } });
         watchCalendar();
         watchForm();
     }
@@ -345,10 +462,13 @@
     }
 
     function init() {
-        if (allowed()) { whenVisible(begin); return; }
+        // Redeeming the handoff token is collection like any other: only when allowed, so a visitor who declined (or sent
+        // Global Privacy Control, which stops this script above) is never linked to the visit on the other domain.
+        function start() { whenVisible(function () { redeemHandoff(begin); }); }
+        if (allowed()) { start(); return; }
         if (consent() === 'denied') { return; }
         // Consent required and not yet given: wait. The tracking loader shows the bar when it is on the page; otherwise we do.
-        window.addEventListener('mg:consent', function (e) { if (e.detail === 'granted') { whenVisible(begin); } });
+        window.addEventListener('mg:consent', function (e) { if (e.detail === 'granted') { start(); } });
         if (config.own_banner && consent() === null) { banner(); }
     }
 
