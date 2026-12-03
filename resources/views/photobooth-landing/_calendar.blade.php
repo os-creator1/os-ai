@@ -5,6 +5,8 @@
     Receives: $calendar (the AgencySiteBookingService::embed() payload).
 --}}
 @include('public.booking._scheduler-styles')
+{{-- The scheduler's step CSS (.js .pb-app[data-step=...]) only hides the other steps when <html> carries .js, as on /book/{uuid} and the marketing layout. --}}
+<script>document.documentElement.classList.add('js');</script>
 <section class="wrap" id="book" aria-labelledby="book-h" style="padding-top:8px;padding-bottom:72px">
     <div class="cal-card">
         <div class="cal-head">

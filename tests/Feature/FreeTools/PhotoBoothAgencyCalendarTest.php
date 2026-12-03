@@ -75,6 +75,9 @@ class PhotoBoothAgencyCalendarTest extends TestCase
         // Contact questions live in the details step that only opens after a time is chosen; no questionnaire precedes the dates.
         $this->assertLessThan(strpos($html, 'id="pb-form"'), strpos($html, 'id="pb-days"'));
 
+        // The scheduler's step CSS needs <html class="js"> (set before the scheduler markup), or every step shows at once.
+        $this->assertLessThan(strpos($html, 'id="pb-app"'), strpos($html, "classList.add('js')"));
+
         // Rendered once: no duplicate ids across the desktop and mobile layouts.
         preg_match_all('/\bid="([^"]+)"/', $html, $ids);
         $this->assertSame(array_unique($ids[1]), $ids[1]);
