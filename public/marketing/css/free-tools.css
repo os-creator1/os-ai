@@ -157,7 +157,7 @@
 .lp .ta{width:100%;min-height:52px;border-radius:12px;border:1.5px solid #E1DAD4;padding:13px 14px;font-family:inherit;font-size:15.5px;line-height:1.45;color:#181413;box-sizing:border-box;background:#FFFFFF;resize:vertical}
 .lp .ta:focus{outline:none;border-color:#B4514A;box-shadow:0 0 0 3px #F3DCD8}
 .lp .lbl2{font-size:15px;font-weight:700;color:#181413}
-.lp .btnx{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:56px;padding:0 24px;border-radius:14px;border:0;background:#B4514A;color:#FFFFFF;font-family:inherit;font-size:17px;font-weight:700;cursor:pointer;width:100%}
+.lp .btnx{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:56px;padding:0 24px;border-radius:14px;border:0;background:#B4514A;color:#FFFFFF;font-family:inherit;font-size:17px;font-weight:700;cursor:pointer;width:100%;box-sizing:border-box}
 .lp .btnx.off{background:#D8B5B1;cursor:not-allowed}
 .lp .btnl{border:0;background:transparent;font-family:inherit;font-size:15px;font-weight:700;color:#8F3B35;cursor:pointer;min-height:44px;padding:0 4px;text-decoration:underline;text-underline-offset:3px}
 .lp .res{background:#FFFFFF;border:1px solid #E9E2DC;border-radius:26px;overflow:hidden;box-shadow:0 18px 50px rgba(24,20,19,.08)}

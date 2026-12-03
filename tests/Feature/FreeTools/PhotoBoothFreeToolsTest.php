@@ -466,4 +466,11 @@ class PhotoBoothFreeToolsTest extends TestCase
             $this->assertDoesNotMatchRegularExpression('/\b(score|ranking|rank #|audit complete|we found)\b/i', $text);
         }
     }
+
+    public function test_the_full_width_result_buttons_size_their_padding_inside_the_card(): void
+    {
+        // An <a class="btnx"> is content-box by default, so width:100% plus padding spilled out of its card (a <button> does not).
+        $css = file_get_contents(public_path('marketing/css/free-tools.css'));
+        $this->assertSame(1, preg_match('/\.lp \.btnx\{[^}]*width:100%[^}]*box-sizing:border-box[^}]*\}/', $css));
+    }
 }
