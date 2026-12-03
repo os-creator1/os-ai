@@ -139,10 +139,12 @@ class InboundWebhookAttributionResolver
      * carry a valid Ed25519 signature from the public key THIS agency stored for
      * the channel — the platform key never vouches for it, and this agency's key
      * never vouches for managed traffic. Attribution then needs the event's
-     * Messaging profile AND destination number to be this channel's own; the
-     * Business is the channel's Workspace's own Business, never anything in the
-     * payload. An event for anyone else's number, profile or message id changes
-     * nothing.
+     * Messaging profile AND destination number to be this channel's own — or, for
+     * an agency that points ONE shared Messaging profile at this one URL, those of
+     * exactly one other eligible Telnyx channel of the SAME Workspace (see
+     * sharedProfileChannelsFor); the Business is that Workspace's own Business,
+     * never anything in the payload. An event for anyone else's number, profile or
+     * message id changes nothing.
      */
     public function handleAgencyByo(Request $request, AgencyProspectingChannel $channel): JsonResponse
     {
@@ -216,17 +218,91 @@ class InboundWebhookAttributionResolver
         $workspace = Workspace::query()->find((int) $channel->workspace_id);
         $business = $workspace !== null ? AgencyOutreachBusinessResolver::forWorkspace($workspace) : null;
 
-        if ($credentials === null || $own === null || $destination !== $own || $business === null) {
+        if ($credentials === null || $business === null) {
             $this->rejections->record(WebhookRejectionReason::UnknownMapping, MessagingProvider::Telnyx, $rawBody, $profileId, $destination);
 
             return response()->json(['status' => 'unattributed'], 200);
         }
 
-        if (! $this->persistInboundFor((int) $business->id, null, MessagingTransportMode::Byo, $channel, $event, $destination)) {
+        // Direct match: the number the event is for is the number of the channel whose URL authenticated it.
+        // Otherwise the agency may have pointed ONE Messaging profile at this one URL while sending from several
+        // numbers, so the event is for a sibling channel — resolved below, or not at all.
+        $target = $channel;
+
+        if ($own === null || $destination !== $own) {
+            $siblings = $this->sharedProfileChannelsFor($channel, $destination, $profileId);
+
+            if ($siblings->count() !== 1) {
+                // None eligible (unknown, disconnected, other profile/account, a managed number) is unattributed;
+                // so is more than one, because guessing whose reply it is would put it in the wrong thread.
+                $this->rejections->record(
+                    $siblings->count() > 1 ? WebhookRejectionReason::ConflictingMapping : WebhookRejectionReason::UnknownMapping,
+                    MessagingProvider::Telnyx,
+                    $rawBody,
+                    $profileId,
+                    $destination,
+                );
+
+                return response()->json(['status' => 'unattributed'], 200);
+            }
+
+            $target = $siblings->first();
+        }
+
+        if (! $this->persistInboundFor((int) $business->id, null, MessagingTransportMode::Byo, $target, $event, $destination)) {
             return response()->json(['status' => 'duplicate'], 200);
         }
 
         return response()->json(['status' => 'accepted'], 200);
+    }
+
+    /**
+     * The OTHER Telnyx channels of the authenticated channel's own Workspace that this message.received could be for.
+     * Nothing in the payload picks the tenant: the Workspace is the authenticated channel's, and a channel is
+     * eligible only when ALL of these hold, so the caller can demand exactly one:
+     *
+     *  - it is not the receiving channel (that is the direct-match path) and is not disconnected;
+     *  - its own saved number, normalized, is the event's destination;
+     *  - its own saved Messaging profile is the verified event's profile;
+     *  - where it stores a webhook key, that key is the one that just verified the event (a different key is a
+     *    different Telnyx account, however the profile ids read);
+     *  - the destination is not a number bought through the platform (a managed number belongs to its Business's
+     *    managed identity and is never claimed by an agency's own account).
+     *
+     * @return \Illuminate\Support\Collection<int, AgencyProspectingChannel>
+     */
+    private function sharedProfileChannelsFor(AgencyProspectingChannel $channel, string $destination, string $profileId): \Illuminate\Support\Collection
+    {
+        if (\App\Models\BusinessMessagingNumber::query()->where('phone_number', $destination)->exists()) {
+            return collect();
+        }
+
+        $verifiedKey = trim((string) $channel->webhook_public_key);
+
+        return AgencyProspectingChannel::query()
+            ->where('workspace_id', (int) $channel->workspace_id)
+            ->where('provider', \App\Models\SendingServer::TYPE_TELNYX)
+            ->where('status', '!=', AgencyProspectingChannel::STATUS_DISCONNECTED)
+            ->where('id', '!=', (int) $channel->id)
+            ->with('sendingServer')
+            ->orderBy('id')
+            ->get()
+            ->filter(function (AgencyProspectingChannel $candidate) use ($destination, $profileId, $verifiedKey): bool {
+                if (E164Normalizer::normalize((string) $candidate->sender_number) !== $destination) {
+                    return false;
+                }
+
+                $credentials = AgencyByoSender::credentials($candidate);
+
+                if ($credentials === null || $credentials['profile_id'] !== $profileId) {
+                    return false;
+                }
+
+                $candidateKey = trim((string) $candidate->webhook_public_key);
+
+                return $candidateKey === '' || $candidateKey === $verifiedKey;
+            })
+            ->values();
     }
 
     private function handleMessageReceived(InboundWebhookEvent $event, string $rawBody): JsonResponse
