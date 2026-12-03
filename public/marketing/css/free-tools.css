@@ -224,3 +224,14 @@
 .lp .cal-card .pb-stage{flex-wrap:wrap}
 .lp .cal-card .pb-times{flex:1 1 200px}
 @media (max-width:720px){.lp .cal-card{padding:20px 16px;border-radius:20px}.lp .cal-head h2{font-size:24px}}
+
+/* Landing page customer stories: the main site's testimonials, story 1 featured on top. */
+.lp .st-feature{max-width:880px;margin:0 auto 24px}
+.lp .st-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
+.lp .st figcaption{margin-top:10px;font-size:15px;color:#4A4340;line-height:1.5}
+.lp .st-vid{position:relative;aspect-ratio:16/9;border-radius:16px;overflow:hidden;background:#181413}
+.lp .st-vid.st-short{aspect-ratio:9/16;max-height:420px}
+.lp .st-vid img,.lp .st-vid iframe{position:absolute;inset:0;width:100%;height:100%;border:0;object-fit:cover}
+.lp .st-play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:56px;height:56px;border-radius:50%;border:0;background:#B4514A;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;padding-left:3px}
+.lp .st-big .st-play{width:80px;height:80px}
+.lp .st-fallback{position:absolute;left:10px;bottom:8px;font-size:12px;color:#fff;background:rgba(0,0,0,.45);padding:3px 8px;border-radius:6px;text-decoration:none}

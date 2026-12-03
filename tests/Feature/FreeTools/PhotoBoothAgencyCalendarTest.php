@@ -131,4 +131,34 @@ class PhotoBoothAgencyCalendarTest extends TestCase
 
         $this->assertStringNotContainsString('data-role="public-scheduler"', $html);
     }
+
+    public function test_the_landing_page_uses_the_main_sites_testimonials_with_testimonial_one_featured_on_top(): void
+    {
+        config(['marketing.testimonials' => [
+            ['id' => 'story-1', 'youtubeId' => 'QBjC92lyUBc', 'format' => 'standard', 'order' => 1, 'featured' => true, 'visible' => true],
+            ['id' => 'story-2', 'youtubeId' => 'KytVA5-R2DM', 'format' => 'standard', 'order' => 2, 'featured' => false, 'visible' => true],
+            ['id' => 'story-3', 'youtubeId' => 'l7L4vXSwYMk', 'format' => 'standard', 'order' => 3, 'featured' => false, 'visible' => false],
+        ]]);
+
+        $html = $this->get(self::PB.'/')->assertOk()->getContent();
+
+        $this->assertStringContainsString('What our customers say', $html);
+        // Testimonial 1 comes first and is the big one; testimonial 2 follows; a hidden one never shows.
+        $one = strpos($html, 'QBjC92lyUBc');
+        $this->assertNotFalse($one);
+        $this->assertStringContainsString('st st-big', substr($html, $one - 400, 400));
+        $this->assertLessThan(strpos($html, 'KytVA5-R2DM'), $one);
+        $this->assertStringNotContainsString('l7L4vXSwYMk', $html);
+        // No invented names: the neutral label only.
+        $this->assertStringContainsString('Client story 1', $html);
+    }
+
+    public function test_no_testimonial_section_is_rendered_when_there_are_no_real_testimonials(): void
+    {
+        config(['marketing.testimonials' => []]);
+
+        $html = $this->get(self::PB.'/')->assertOk()->getContent();
+
+        $this->assertStringNotContainsString('What our customers say', $html);
+    }
 }

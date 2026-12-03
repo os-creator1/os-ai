@@ -69,6 +69,7 @@ class PhotoBoothLandingController extends Controller
 
         return response()->view('photobooth-landing.show', [
             'hero' => $hero,
+            'testimonials' => $this->site->testimonials(),
             'calendar' => $calendar['embed'] ?? null,
             'cta' => $calendar !== null
                 ? ['nav' => '#book', 'hero' => '#book', 'final' => '#book']
