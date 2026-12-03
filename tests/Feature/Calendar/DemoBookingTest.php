@@ -137,7 +137,7 @@ class DemoBookingTest extends TestCase
             ->assertSee('Let’s talk about your business.')
             ->assertSee('name="first_name"', false)->assertSee('name="business_name"', false)->assertSee('name="industry"', false)
             ->assertSee('name="help_with[]"', false)->assertSee('name="message"', false)
-            ->assertSee('Continue to choose a time')
+            ->assertSee('Pick a time that suits you.')->assertDontSee('Continue to choose a time')
             ->assertSee('name="demo_hp"', false)->assertSee('data-sitekey="site-key-public"', false)
             ->assertSee('challenges.cloudflare.com/turnstile/v0/api.js', false)
             ->assertSee('data-role="public-scheduler"', false)

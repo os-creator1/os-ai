@@ -1,7 +1,7 @@
 {{--
     The real MotionGrove public scheduler (same engine, endpoints and script as /book/{uuid}), dressed for the
-    Book a Demo card. The visitor's contact answers were collected in step 1 and are appended to the booking
-    write by book-demo.js, so this form only asks for the time and the bot check.
+    Book a Demo card. The date and time come first; the questionnaire is asked in the confirm step, in this same form,
+    so the booking write carries the answers and the server validates them together with the time and the bot check.
 --}}
 <section class="pb-app" id="pb-app" data-role="public-scheduler" data-step="date"
          data-config="{{ json_encode($config, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) }}">
@@ -47,6 +47,12 @@
             <input type="hidden" name="date" value="">
             <input type="hidden" name="visitor_timezone" value="{{ $timezone }}">
             <input type="hidden" name="form_version" value="{{ $formVersion }}">
+            @if (count($formFields) > 0)
+            <div class="mgd-fields" style="display:flex;flex-direction:column;gap:18px;margin-bottom:18px">
+                <h4 style="margin:0;font-size:18px;font-weight:700">Tell us a little about you</h4>
+                @include('marketing.book-demo._fields', ['fields' => $formFields])
+            </div>
+            @endif
             {{-- The booking's own essentials, asked only for what the questionnaire does not already collect. --}}
             @if (! empty($attendeeNeeds['first_name']))
             <label class="f" for="attendee-first-name" data-attendee="first_name" style="margin-bottom:14px">First name<input id="attendee-first-name" type="text" name="attendee_first_name" autocomplete="given-name" maxlength="120" required><span class="f-err" data-err="attendee_first_name" role="alert" hidden></span></label>
@@ -60,6 +66,7 @@
             @if ($demo['turnstileSiteKey'])<div id="mgd-turnstile" data-sitekey="{{ $demo['turnstileSiteKey'] }}" style="margin:6px 0 14px"></div>@endif
             <p class="pb-err" data-err="turnstile" hidden></p>
             <p class="pb-err" data-err="time" hidden></p>
+            @if (count($formFields) > 0)<p style="margin:0 0 14px;font-size:12.5px;color:#6B625E;line-height:1.5">We’ll only use your details to arrange this call.@if ($mg->link('privacy')) See our <a href="{{ $mg->link('privacy') }}" style="text-decoration:underline">Privacy Policy</a>.@endif</p>@endif
             <button type="submit" class="pb-btn" id="pb-submit">Confirm booking</button>
         </form>
     </div>
