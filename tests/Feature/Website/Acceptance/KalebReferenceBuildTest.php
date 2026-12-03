@@ -291,6 +291,13 @@ final class KalebReferenceBuildTest extends TestCase
             'The generated Gallery must preserve the reference photo sequence.'
         );
 
+        // A destination page's "Areas we serve" list is bound to the generated place pages exactly like the home page's (full place identities).
+        $areasOf = fn ($page) => collect($page->sections)->first(fn ($sec) => ($sec['data']['ref'] ?? null) === 'areas')['data']['items'] ?? null;
+        $homeAreas = $areasOf($website->pages()->where('is_home', true)->firstOrFail());
+        $petalAreas = $areasOf($website->pages()->where('slug', 'serving-petal-ms')->firstOrFail());
+        $this->assertNotEmpty($homeAreas);
+        $this->assertSame($homeAreas, $petalAreas, 'a destination page lists and links the places exactly as the home page does');
+
         // Each city's own availability paragraph survives submission, save and generation verbatim (the full text, not cut at any limit).
         foreach (KalebReferenceInputs::all()['page_content'] as $key => $content) {
             if (! str_starts_with($key, 'area:') || empty($content['availability_body'])) {

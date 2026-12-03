@@ -86,6 +86,8 @@ final class PhotoBoothBlueprint
         // What the plan decided about neighbouring pages: the events that have a page (their home cards link to it) and the
         // packages page (an event page points on to it).
         $facts['event_page_uids'] = collect($plan)->where('page_type', 'event_detail')->map(fn ($page) => (string) ($page['entity']['service_uid'] ?? ''))->filter()->values()->all();
+        // The owner's places as full identities (Portland, OR and Portland, ME stay two), for the content lookups that must not guess between them.
+        $facts['area_places'] = \App\Library\Website\GuidedGeneration\MediaBindingService::hubPlaces($business->primaryLocation()->first(), PHP_INT_MAX);
         $facts['packages_slug'] = collect($plan)->firstWhere('page_type', 'packages')['slug'] ?? null;
         $pages = [];
 
@@ -221,7 +223,7 @@ final class PhotoBoothBlueprint
             default => [null, ''],
         };
 
-        return $kind === null || trim($name) === '' ? [] : \App\Library\Website\Setup\PageContent::for($f['page_content'] ?? [], $kind, $name, $kind === 'area' ? (array) ($f['areas'] ?? []) : null);
+        return $kind === null || trim($name) === '' ? [] : \App\Library\Website\Setup\PageContent::for($f['page_content'] ?? [], $kind, $name, $kind === 'area' ? (array) ($f['area_places'] ?? []) : null);
     }
 
     /**

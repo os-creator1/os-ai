@@ -451,6 +451,19 @@ final class MediaBindingService
 
         foreach ($pages as $index => $page) {
             if (empty($page['is_home'])) {
+                // A destination page copies the home page's "Areas we serve" list: its items carry bare city names, so they are bound to the
+                // full place identities (and the generated pages) exactly as on the home page.
+                $sections = (array) ($page['sections'] ?? []);
+                $fillAt = collect($sections)->search(fn ($section) => ! empty($section['data']['fill_areas']));
+                if ($fillAt !== false) {
+                    $suffix = trim((string) ($sections[$fillAt]['data']['name_suffix'] ?? ''));
+                    $sections[$fillAt]['data']['items'] = array_map(
+                        fn (array $item) => ['name' => \Illuminate\Support\Str::limit(trim($item['name'] . ($suffix !== '' ? ' ' . $suffix : '')), 120, '')] + $item,
+                        $this->areaHubItems(array_slice($places->all(), 0, self::HUB_LIMIT), $pages),
+                    );
+                    $pages[$index]['sections'] = $sections;
+                }
+
                 continue;
             }
 
@@ -467,11 +480,11 @@ final class MediaBindingService
                 );
                 $pages[$index]['sections'] = $sections;
 
-                return $pages;
+                continue;
             }
 
             if (collect($sections)->contains(fn ($section) => str_contains(mb_strtolower(\App\Library\Website\Design\WebsiteDesign::stripAccentMarkers((string) ($section['data']['heading'] ?? ''))), 'areas we serve'))) {
-                return $pages;
+                continue;
             }
 
             $hub = ['type' => 'services', 'data' => [
@@ -482,8 +495,6 @@ final class MediaBindingService
             $at = collect($sections)->search(fn ($section) => in_array($section['type'] ?? null, ['cta', 'contact_details'], true));
             array_splice($sections, $at === false ? count($sections) : $at, 0, [$hub]);
             $pages[$index]['sections'] = $sections;
-
-            return $pages;
         }
 
         return $pages;
