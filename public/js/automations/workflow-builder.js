@@ -4721,7 +4721,7 @@ function summarize(node, catalogs) {
         incomplete: true
       };
     case _constants_js__WEBPACK_IMPORTED_MODULE_0__.NODE_TYPES.SEND_EMAIL:
-      return config.subject && String(config.subject).trim() !== '' && config.body && String(config.body).trim() !== '' ? {
+      return config.subject && String(config.subject).trim() !== '' && (config.body && String(config.body).trim() !== '' || config.email_json && String(config.email_json).trim() !== '') ? {
         summary: "\u201C".concat(excerpt(config.subject), "\u201D"),
         incomplete: false
       } : {

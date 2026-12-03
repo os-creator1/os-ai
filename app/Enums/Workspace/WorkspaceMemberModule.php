@@ -103,7 +103,7 @@ enum WorkspaceMemberModule: string
             ],
             self::Conversations => ['customer.workspaces.businesses.conversations.', 'customer.chatbox.'],
             self::Calendar => ['customer.workspaces.businesses.calendar.'],
-            self::Automations => ['customer.workspaces.businesses.automations.', 'customer.automations.'],
+            self::Automations => ['customer.workspaces.businesses.automations.', 'customer.automations.', 'customer.workspaces.businesses.newsletters.'],
             self::Website => ['customer.workspaces.businesses.website.', 'customer.website.'],
             self::Seo => [
                 'customer.workspaces.businesses.seo.',

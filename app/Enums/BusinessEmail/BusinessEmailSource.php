@@ -11,4 +11,5 @@ enum BusinessEmailSource: string
 {
     case Manual = 'manual';
     case Automation = 'automation';
+    case Newsletter = 'newsletter';
 }

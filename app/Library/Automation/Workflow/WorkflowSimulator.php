@@ -373,7 +373,9 @@ class WorkflowSimulator
     {
         $fields = match ($type) {
             WorkflowNodeType::SendSms => ['Text' => $config['body'] ?? null],
-            WorkflowNodeType::SendEmail => ['Subject' => $config['subject'] ?? null, 'Message' => $config['body'] ?? null],
+            WorkflowNodeType::SendEmail => ['Subject' => $config['subject'] ?? null, 'Message' => ($rich = \App\Library\Newsletters\EmailContent::fromStepConfig($config)) !== null
+                ? \App\Library\Newsletters\ModeConverter::toSimple($rich['content'])['content']['body']
+                : ($config['body'] ?? null)],
             WorkflowNodeType::InternalNotification => ['Message' => $config['message'] ?? null],
             default => [],
         };

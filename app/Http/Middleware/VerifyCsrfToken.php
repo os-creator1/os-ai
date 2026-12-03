@@ -25,6 +25,8 @@
             '/callback/razorpay/*',
             '/callback/paytech/*',
             'inbound/*',
+            // RFC 8058 one-click unsubscribe POSTs come from mail clients, with no session or token; the signed token is the credential.
+            'email/unsubscribe/*',
             '/payment/*',
             'dlr/*',
             'webhooks/prospecting/*',

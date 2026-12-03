@@ -6,6 +6,7 @@ use App\DTO\BusinessEmail\BusinessEmailOutbound;
 use App\DTO\BusinessEmail\BusinessEmailSendRequest;
 use App\Enums\BusinessEmail\BusinessEmailFailureCategory;
 use App\Enums\BusinessEmail\BusinessEmailMessageStatus;
+use App\Enums\BusinessEmail\BusinessEmailSource;
 use App\Enums\Business\BusinessLocationLifecycleState;
 use App\Exceptions\BusinessEmail\BusinessEmailProviderException;
 use App\Exceptions\BusinessEmail\BusinessEmailSendRefusedException;
@@ -74,6 +75,16 @@ final class BusinessEmailSender
 
         [$subject, $body] = $this->validatedContent($request);
 
+        // Reply-To and List-Unsubscribe exist for Newsletters only, and only as a valid
+        // address / https URL. Every other source still has no way to set them.
+        if ($request->replyTo !== null || $request->listUnsubscribeUrl !== null) {
+            if ($request->source !== BusinessEmailSource::Newsletter
+                || ($request->replyTo !== null && self::validReplyTo($request->replyTo) === false)
+                || ($request->listUnsubscribeUrl !== null && preg_match('#^https?://[^\s<>"\']{4,480}$#i', $request->listUnsubscribeUrl) !== 1)) {
+                throw new BusinessEmailSendRefusedException(BusinessEmailFailureCategory::MessageInvalid);
+            }
+        }
+
         // A replay is answered from the recorded row, so it still works after
         // the account was disconnected. It must describe the SAME logical
         // request that created the row: a key is never reusable with
@@ -105,7 +116,7 @@ final class BusinessEmailSender
             throw new BusinessEmailSendRefusedException(BusinessEmailFailureCategory::RecipientInvalid);
         }
 
-        $this->assertWithinSendLimits($business, $contact, $to);
+        $this->assertWithinSendLimits($business, $contact, $to, $request);
 
         $message = $this->createQueued($request, $contact, $operationKey, $account, $location, $to, $subject, $body, $reply);
 
@@ -124,6 +135,11 @@ final class BusinessEmailSender
         return $message->wasRecentlyCreated
             ? $this->attempt($message, $request)
             : $this->continueExisting($message, $request);
+    }
+
+    private static function validReplyTo(string $address): bool
+    {
+        return BusinessEmailContactResolver::normalize($address) !== null;
     }
 
     /**
@@ -304,13 +320,24 @@ final class BusinessEmailSender
      * bad workflow (or an impatient user) cannot turn into thousands of
      * emails. A soft bound under concurrency, by design.
      */
-    private function assertWithinSendLimits(Business $business, ?Contacts $contact, string $to): void
+    private function assertWithinSendLimits(Business $business, ?Contacts $contact, string $to, BusinessEmailSendRequest $request): void
     {
         $since = now()->subHour();
 
+        // Newsletters have their own, larger hourly bound and neither count toward nor are
+        // blocked by the one-to-one bound, so an issue cannot starve ordinary email.
+        if ($request->source === BusinessEmailSource::Newsletter) {
+            if (BusinessEmailMessage::query()->where('business_id', $business->id)->where('direction', 'outbound')->where('source', BusinessEmailSource::Newsletter->value)->where('created_at', '>=', $since)->count()
+                >= (int) config('business_email.send.newsletter_per_business_per_hour', 5000)) {
+                throw new BusinessEmailSendRefusedException(BusinessEmailFailureCategory::SendLimitExceeded);
+            }
+
+            return;
+        }
+
         $perBusiness = (int) config('business_email.send.per_business_per_hour', 200);
 
-        if (BusinessEmailMessage::query()->where('business_id', $business->id)->where('direction', 'outbound')->where('created_at', '>=', $since)->count() >= $perBusiness) {
+        if (BusinessEmailMessage::query()->where('business_id', $business->id)->where('direction', 'outbound')->where('source', '!=', BusinessEmailSource::Newsletter->value)->where('created_at', '>=', $since)->count() >= $perBusiness) {
             throw new BusinessEmailSendRefusedException(BusinessEmailFailureCategory::SendLimitExceeded);
         }
 
@@ -320,6 +347,7 @@ final class BusinessEmailSender
             ->where('business_id', $business->id)
             ->when($contact !== null, fn ($q) => $q->where('contact_id', $contact->id), fn ($q) => $q->where('to_email', $to))
             ->where('direction', 'outbound')
+            ->where('source', '!=', BusinessEmailSource::Newsletter->value)
             ->where('created_at', '>=', $since)
             ->count() >= $perContact) {
             throw new BusinessEmailSendRefusedException(BusinessEmailFailureCategory::SendLimitExceeded);
@@ -376,6 +404,8 @@ final class BusinessEmailSender
                 'subject' => $subject,
                 'body_text' => $body,
                 'body_html' => $request->bodyHtml,
+                'reply_to' => $request->replyTo,
+                'list_unsubscribe_url' => $request->listUnsubscribeUrl,
                 'provider_thread_id' => $reply?->provider_thread_id,
                 'in_reply_to' => $reply?->internet_message_id,
                 'references_header' => $reply === null ? null : $this->referencesFor($reply),
@@ -503,6 +533,8 @@ final class BusinessEmailSender
                 threadId: $message->provider_thread_id,
                 replyToProviderMessageId: $this->repliedProviderMessageId($message),
                 bodyHtml: $provider->capabilities()->htmlSend && trim((string) $message->body_html) !== '' ? (string) $message->body_html : null,
+                replyTo: $message->reply_to,
+                listUnsubscribeUrl: $message->list_unsubscribe_url,
             ));
         } catch (BusinessEmailProviderException $exception) {
             $this->finalizeFailure(

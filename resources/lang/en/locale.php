@@ -940,6 +940,7 @@
             'Theme Customizer'    => 'Theme Customizer',
             /*Version 3.6*/
             'Automations'         => 'Automations',
+            'Newsletters'         => 'Newsletters',
             /*Version 3.7*/
             'Analyze'             => 'Analyze',
             /*Version 3.8*/

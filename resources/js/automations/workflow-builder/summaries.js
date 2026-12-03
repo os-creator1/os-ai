@@ -183,7 +183,7 @@ export function summarize(node, catalogs) {
                 : { summary: 'Write what your team should be told', incomplete: true }
 
         case NODE_TYPES.SEND_EMAIL:
-            return config.subject && String(config.subject).trim() !== '' && config.body && String(config.body).trim() !== ''
+            return config.subject && String(config.subject).trim() !== '' && ((config.body && String(config.body).trim() !== '') || (config.email_json && String(config.email_json).trim() !== ''))
                 ? { summary: `“${excerpt(config.subject)}”`, incomplete: false }
                 : { summary: 'Write the email subject and message', incomplete: true }
 

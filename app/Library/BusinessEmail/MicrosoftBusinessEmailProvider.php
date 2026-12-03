@@ -180,7 +180,7 @@ final class MicrosoftBusinessEmailProvider implements BusinessEmailProvider, Inb
                 'subject' => $email->subject,
                 'body' => $this->bodyPayload($email),
                 'toRecipients' => [['emailAddress' => ['address' => $email->toEmail]]],
-            ]);
+            ] + ($email->replyTo !== null && trim($email->replyTo) !== '' ? ['replyTo' => [['emailAddress' => ['address' => $email->replyTo]]]] : []));
         } catch (ConnectionException $exception) {
             throw BusinessEmailProviderErrorMapper::fromTransport($exception, requestSent: false);
         }

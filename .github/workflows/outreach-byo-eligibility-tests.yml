@@ -7,7 +7,11 @@ on:
       - 'app/Library/AgencyOutreach/OutreachEligibility.php'
       - 'app/Jobs/Outreach/OutreachInitialSendJob.php'
       - 'app/Http/Middleware/VerifyCsrfToken.php'
+      - 'app/Library/Messaging/InboundWebhookAttributionResolver.php'
+      - 'app/Http/Controllers/Prospecting/AgencyByoTelnyxWebhookController.php'
       - 'tests/Feature/AgencyOutreach/AgencyByoTelnyxMessagingTest.php'
+      - 'tests/Feature/AgencyOutreach/AgencyByoSharedProfileInboundTest.php'
+      - 'tests/Feature/AgencyOutreach/Concerns/BuildsAgencyByoChannels.php'
       - '.github/workflows/outreach-byo-eligibility-tests.yml'
 
 permissions:
@@ -60,5 +64,5 @@ jobs:
           tools: composer:v2
       - name: Install dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
-      - name: Verify BYO Telnyx eligibility and send pipeline
-        run: php artisan test tests/Feature/AgencyOutreach/AgencyByoTelnyxMessagingTest.php tests/Feature/AgencyOutreach/OutreachSafetyTest.php --stop-on-failure
+      - name: Verify BYO Telnyx eligibility, send pipeline and shared-profile inbound routing
+        run: php artisan test tests/Feature/AgencyOutreach/AgencyByoTelnyxMessagingTest.php tests/Feature/AgencyOutreach/AgencyByoSharedProfileInboundTest.php tests/Feature/AgencyOutreach/OutreachSafetyTest.php --stop-on-failure
