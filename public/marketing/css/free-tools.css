@@ -235,3 +235,6 @@
 .lp .st-big .st-play{width:76px;height:76px}
 .lp .st-label{position:absolute;left:12px;right:12px;bottom:10px;color:#fff;font-size:13px;font-weight:700;display:flex;justify-content:space-between;gap:8px}
 .lp .st-label a{color:#fff;font-weight:600;text-decoration:underline}
+/* Day circles must shrink with the card on narrow phones (the scheduler's 44px minimum otherwise pushes the 7th column out of it). */
+.lp .cal-card .pb-grid{grid-template-columns:repeat(7,minmax(0,1fr))}
+.lp .cal-card .pb-day{min-height:0;width:100%;max-width:44px;justify-self:center}
