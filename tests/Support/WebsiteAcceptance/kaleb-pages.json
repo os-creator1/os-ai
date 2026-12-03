@@ -325,7 +325,10 @@
    ]
   },
   "booth:Magiv Mirror Photo Booth": {
+   "availability_size": "compact",
    "hero_eyebrow": "Magic Mirror Photo Booth",
+   "badge_space": "none",
+   "features_scope": "only",
    "hero_headline": "Premium Magic Mirror Photo Booth Experiences in Petal",
    "hero_text": "Elevate your event with our premium photo booth experience. Check availability for your\ndate!",
    "hero_photo": "548baaf5-d2b5-402e-b416-af5b0dbaf2cc-r1200.webp",
@@ -336,7 +339,7 @@
    "booth_heading": "Magic Mirror Photo Booth",
    "booth_body": "Our Memory Booth in Petal and surrounding Mississippi areas combines the fun energy of our Classic Photo Booth with the elegance of our Glam Photo Booth to create the ultimate interactive photo experience for any event. Paired with a custom premium guestbook, optional neon signs, and luxury hedge walls, it’s designed to capture unforgettable moments, personalized memories, and high-energy guest interactions throughout weddings, corporate events, parties, and celebrations.",
    "availability_heading": "Reserve Your Photo Booth Today",
-   "availability_body": "",
+   "availability_body": "Popular event dates book quickly. Check availability for your preferred photo booth event date today.",
    "photos": [
     "044ab058-7513-4a0a-a689-0a9902eba759-r1200.webp",
     "f65dff67-6ef3-4603-b77e-e40773240e50-r1200.webp",
@@ -344,7 +347,7 @@
     "714e48f3-ed4f-43ef-b09e-b46becc9acdc-r1200.webp"
    ],
    "features_heading": "All Of Our Photo Booth Packages Include The Following Features",
-   "features_rows": "Magic Mirror Photo booth Backdrops and\n\nStanchions\n\nMagic Mirror Photo Booth Photos\nOur photo booth experiences are built with professional DSLR cameras, studio-quality lighting, and premium photography equipment designed to capture sharp, high-quality photos throughout weddings, corporate events, private parties, and celebrations of all kinds.\n\nMagic Mirror Photo Booth Props\nWe offer premium-quality and fun props designed to bring out the energetic side of your guests! Choose from several exciting prop packages featuring stylish acrylic signs, trendy glasses, fun headpieces, and interactive accessories that keep the photo booth experience entertaining and memorable for every type of event.\n\nCustom Magic Mirror Photo Booth Prints\nWe can bring almost any photo booth vision to life! Choose from our design gallery or share your ideas with us, and our in-house graphic designer will create a fully custom print template designed to perfectly match your event theme, branding, and style.",
+   "features_rows": "Magic Mirror Photo booth Backdrops and Stanchions\nWe can create the perfect entrance experience to match your vision! Choose from our selection of elegant stanchions and backdrops or share your theme, and we’ll help design a red-carpet setup that complements your style beautifully. Add sophistication, and a touch of luxury to your event.\n\nMagic Mirror Photo Booth Photos\nOur photo booth experiences are built with professional DSLR cameras, studio-quality lighting, and premium photography equipment designed to capture sharp, high-quality photos throughout weddings, corporate events, private parties, and celebrations of all kinds.\n\nMagic Mirror Photo Booth Props\nWe offer premium-quality and fun props designed to bring out the energetic side of your guests! Choose from several exciting prop packages featuring stylish acrylic signs, trendy glasses, fun headpieces, and interactive accessories that keep the photo booth experience entertaining and memorable for every type of event.\n\nCustom Magic Mirror Photo Booth Prints\nWe can bring almost any photo booth vision to life! Choose from our design gallery or share your ideas with us, and our in-house graphic designer will create a fully custom print template designed to perfectly match your event theme, branding, and style.",
    "faq_heading": "Magic Mirror Photo Booth Event FAQs",
    "faqs": "",
    "cta_heading": "Secure My Photo Booth!",
