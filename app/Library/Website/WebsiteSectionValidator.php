@@ -165,6 +165,7 @@ final class WebsiteSectionValidator
             WebsiteSectionType::Cta => [
                 'heading' => 'required|string|max:120',
                 'body' => 'nullable|string|max:1500',
+                'body_size' => 'nullable|in:compact',
                 // Optional photo tile (Greenbelt's "popular dates" strip) and the small icon above a heading (Luxury Photo Booth bands).
                 'image' => 'nullable|string',
                 'icon' => 'nullable|string',

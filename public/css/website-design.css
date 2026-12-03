@@ -2324,7 +2324,7 @@ figure img.wd-row-photo-phone, .wd-reference-kaleb .wd-ref-feature-rows figure i
     .wd-reference-kaleb:has(main .wd-hero-inner-page):has(.wd-ref-dest-service-detail) .wd-hero-is-split .wd-hero-title { margin-top: 6px; }
     .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-availability .website-cta > p { margin-top: -2.8px; padding: 0 4px 30px; }
     .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-band.wd-ref-availability { padding-bottom: calc(59.3px + 12px); }
-    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-feature-rows .wd-features-intro { padding: 0 35px 32.8px; }
+    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-feature-rows .wd-features-intro { padding: 0 calc(6.43vw + 10.4px) 32.8px; }
     .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-feature-rows figure:first-child img { margin-bottom: 31px; }
     .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-feature-rows figure:nth-child(2) img { margin-bottom: 12px; }
     .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-feature-rows figure:nth-child(3) img { margin-bottom: 21px; }
@@ -2432,4 +2432,16 @@ figure img.wd-row-photo-phone, .wd-reference-kaleb .wd-ref-feature-rows figure i
 }
 @media (max-width: 340px) {
     .wd-reference-kaleb .wd-band.wd-band-gallery:not(.wd-ref-badges) { padding-top: 5.1px; }
+}
+
+/* Compact availability text (an owner choice; measured on the reference Ocean Springs page): smaller type, 10px under the heading, 55px above the photos. */
+.wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-availability .website-cta > p.wd-cta-body-compact { width: auto; margin: 10px auto 0; padding: 0; font: 400 21px/25.2px var(--wd-font-body); }
+@media (min-width: 1200px) {
+    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-availability .website-cta > p.wd-cta-body-compact { width: 1040px; max-width: none; }
+}
+@media (max-width: 767px) {
+    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-availability .website-cta > p.wd-cta-body-compact { margin: 10px 0 0; padding: 0; font: 400 18px/21.6px var(--wd-font-body); }
+}
+@media (max-width: 767px) {
+    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-band.wd-ref-availability:has(.wd-cta-body-compact) { padding-bottom: 59.3px; }
 }

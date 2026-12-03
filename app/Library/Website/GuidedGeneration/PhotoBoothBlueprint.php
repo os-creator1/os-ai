@@ -379,6 +379,9 @@ final class PhotoBoothBlueprint
                     $availability[$to] = Str::limit($c[$from], $to === 'heading' ? 120 : 1500, '');
                 }
             }
+            if (($c['availability_size'] ?? null) === 'compact') {
+                $availability['body_size'] = 'compact';
+            }
             if (! empty($c['photos'])) {
                 $availability['strip_images'] = array_slice(array_values($c['photos']), 0, 4);
             }

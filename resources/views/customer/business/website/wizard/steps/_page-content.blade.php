@@ -46,6 +46,14 @@
                         @else
                             <p class="text-caption mb-0">Upload your event photos in the Gallery step, then come back here (Edit on the final Review screen) to choose them.</p>
                         @endif
+                    @elseif ($field['type'] === 'choice')
+                        <label class="form-label small mb-1" for="{{ $inputId }}">{{ $field['label'] }}</label>
+                        <select class="form-select form-select-sm" id="{{ $inputId }}" data-page-field="{{ $fieldKey }}">
+                            <option value="">Standard</option>
+                            @foreach ($field['options'] as $optionValue => $optionLabel)
+                                <option value="{{ $optionValue }}" @selected($value === $optionValue)>{{ $optionLabel }}</option>
+                            @endforeach
+                        </select>
                     @elseif ($field['type'] === 'photo')
                         <label class="form-label small mb-1" for="{{ $inputId }}">{{ $field['label'] }}</label>
                         <select class="form-select form-select-sm" id="{{ $inputId }}" data-page-field="{{ $fieldKey }}">

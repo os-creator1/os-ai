@@ -24,7 +24,7 @@ final class PageContent
     public const MAX_STRIP_PHOTOS = 4;
 
     /**
-     * Every field, grouped the way the wizard shows them. `type`: text (one line), textarea, markup (paragraph/heading/list text),
+     * Every field, grouped the way the wizard shows them. `type`: choice (one of `options`; blank = the default), text (one line), textarea, markup (paragraph/heading/list text),
      * photo (one gallery photo), photos (several, in the owner's order). The `example` is a grey placeholder only — never saved.
      *
      * @return array<string, array{label: string, fields: array<string, array{label: string, type: string, max: int, help?: string, example?: string}>}>
@@ -49,6 +49,7 @@ final class PageContent
             'photos' => ['label' => 'Photos', 'fields' => [
                 'availability_heading' => ['label' => 'Heading above the photo strip', 'type' => 'text', 'max' => 120],
                 'availability_body' => ['label' => 'Text above the photo strip', 'type' => 'textarea', 'max' => 1200],
+                'availability_size' => ['label' => 'Size of that text', 'type' => 'choice', 'max' => 0, 'options' => ['compact' => 'Compact'], 'help' => 'Standard (the default) sets the text large; Compact sets it smaller, which suits a longer paragraph.'],
                 'photos' => ['label' => 'Photo strip (in order)', 'type' => 'photos', 'max' => self::MAX_STRIP_PHOTOS],
             ]],
             'features' => ['label' => 'Feature rows', 'fields' => [
@@ -156,6 +157,14 @@ final class PageContent
             if ($field['type'] === 'photo') {
                 $value = is_string($value) && isset($owned[$value]) ? $value : null;
                 if ($value !== null) {
+                    $out[$key] = $value;
+                }
+
+                continue;
+            }
+
+            if ($field['type'] === 'choice') {
+                if (is_string($value) && array_key_exists($value, $field['options'] ?? [])) {
                     $out[$key] = $value;
                 }
 

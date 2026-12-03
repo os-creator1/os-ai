@@ -42,7 +42,7 @@
         {{-- The owner's paragraphs (separated by a blank line) are separate paragraphs; a body without one renders exactly as before. --}}
         @foreach (preg_split('/\R{2,}/u', trim((string) $data['body'])) ?: [] as $paragraph)
             @if (trim($paragraph) !== '')
-                <p>{{ trim($paragraph) }}</p>
+                <p @if (($data['body_size'] ?? null) === 'compact') class="wd-cta-body-compact" @endif>{{ trim($paragraph) }}</p>
             @endif
         @endforeach
     @endif

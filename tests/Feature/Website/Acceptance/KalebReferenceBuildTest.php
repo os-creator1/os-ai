@@ -291,6 +291,17 @@ final class KalebReferenceBuildTest extends TestCase
             'The generated Gallery must preserve the reference photo sequence.'
         );
 
+        // Each city's own availability paragraph survives submission, save and generation verbatim (the full text, not cut at any limit).
+        foreach (KalebReferenceInputs::all()['page_content'] as $key => $content) {
+            if (! str_starts_with($key, 'area:') || empty($content['availability_body'])) {
+                continue;
+            }
+            $page = $website->pages()->where('title', 'like', '%' . trim(explode(',', explode(':', $key, 2)[1])[0]) . '%')->get()->first(fn ($p) => str_starts_with((string) $p->slug, 'serving-'));
+            $this->assertNotNull($page, "{$key} has its page");
+            $strip = collect($page->sections)->first(fn ($sec) => ($sec['data']['ref'] ?? null) === 'availability');
+            $this->assertSame($content['availability_body'], $strip['data']['body'] ?? null, "{$key}: the availability paragraph is published exactly as written");
+        }
+
         // Each Gallery tile offers the owner's own renditions beside the stored original (768w, 900w and the original 1200w), the original staying the fallback.
         $tiles = substr_count($published['gallery'], ' 768w, ');
         $this->assertGreaterThanOrEqual(37, $tiles, 'every Gallery photo carries its supplied renditions');
