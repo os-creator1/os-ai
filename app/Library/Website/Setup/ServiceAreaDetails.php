@@ -91,7 +91,7 @@ final class ServiceAreaDetails
     {
         $stored = is_array($stored) ? $stored : [];
 
-        return array_map(function (string $name) use ($stored, $pageContent) {
+        return array_map(function (string $name) use ($stored, $pageContent, $names) {
             $saved = $stored[Str::slug($name)] ?? null;
             $saved = is_array($saved) ? $saved : [];
             // The owner wrote content for this very page: it is flagged so the page plan treats it as a distinct page of their own.
