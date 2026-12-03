@@ -1,26 +1,18 @@
 {{--
-    Customer stories: the SAME approved list as the main website (MarketingSite::testimonials(), config marketing.testimonials),
-    in the same order. The featured story (testimonial 1) is the large one at the top. Click-to-load: a thumbnail and a real
-    button until the visitor clicks, then a youtube-nocookie iframe; "Watch on YouTube" works without JavaScript.
-    Rendered once, below both layouts. Receives: $testimonials (MarketingSite::testimonials()).
+    Customer stories: the SAME approved list as the main website (MarketingSite::testimonials(), config marketing.testimonials), in the
+    same order, so testimonial 1 is first. This is the design's "All N owner videos" section (#videos), rendered once below both layouts.
+    The phone layout's hero card (_testimonial-hero) shows testimonial 1 and links here. Receives: $testimonials.
 --}}
-@php
-    $featured = $testimonials['featured'];
-    $others = array_values(array_filter($testimonials['all'], fn ($s) => ! $s['placeholder'] && ($featured === null || $s['id'] !== $featured['id'])));
-@endphp
-@if ($featured !== null && ! $featured['placeholder'])
-<section class="wrap" id="stories" aria-labelledby="stories-h" style="padding-top:56px;padding-bottom:24px">
-    <h2 id="stories-h" style="margin:0 0 20px;font-size:30px;font-weight:800;letter-spacing:-.02em">What our customers say</h2>
-    <div class="st-feature">
-        @include('photobooth-landing._story', ['s' => $featured, 'big' => true])
-    </div>
-    @if (count($others) > 0)
+@php($stories = array_values(array_filter($testimonials['all'], fn ($s) => ! $s['placeholder'])))
+@if (count($stories) > 0)
+<section class="wrap" id="videos" aria-labelledby="h2v" style="padding-top:40px;padding-bottom:24px;display:flex;flex-direction:column;gap:18px">
+    <span class="eyebrow">Testimonials</span>
+    <h2 id="h2v" class="mh">All {{ count($stories) }} owner videos</h2>
     <div class="st-grid">
-        @foreach ($others as $s)
+        @foreach ($stories as $s)
             @include('photobooth-landing._story', ['s' => $s, 'big' => false])
         @endforeach
     </div>
-    @endif
 </section>
 <script>
 (function () {

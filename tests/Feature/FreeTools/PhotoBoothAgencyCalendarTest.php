@@ -142,12 +142,16 @@ class PhotoBoothAgencyCalendarTest extends TestCase
 
         $html = $this->get(self::PB.'/')->assertOk()->getContent();
 
-        $this->assertStringContainsString('What our customers say', $html);
-        // Testimonial 1 comes first and is the big one; testimonial 2 follows; a hidden one never shows.
-        $one = strpos($html, 'QBjC92lyUBc');
-        $this->assertNotFalse($one);
-        $this->assertStringContainsString('st st-big', substr($html, $one - 400, 400));
-        $this->assertLessThan(strpos($html, 'KytVA5-R2DM'), $one);
+        $this->assertStringContainsString('All 2 owner videos', $html);
+        $this->assertStringContainsString('From booth owners', $html);
+        $this->assertStringContainsString('See More Testimonials', $html);
+        // Testimonial 1 is the phone hero card's video AND the first of the full list; testimonial 2 follows; a hidden one never shows.
+        $hero = strpos($html, 'From booth owners');
+        $this->assertNotFalse($hero);
+        $this->assertStringContainsString('st st-big', substr($html, $hero, 900));
+        $this->assertStringContainsString('QBjC92lyUBc', substr($html, $hero, 1200));
+        $list = strpos($html, 'All 2 owner videos');
+        $this->assertLessThan(strpos($html, 'KytVA5-R2DM', $list), strpos($html, 'QBjC92lyUBc', $list));
         $this->assertStringNotContainsString('l7L4vXSwYMk', $html);
         // No invented names: the neutral label only.
         $this->assertStringContainsString('Client story 1', $html);
@@ -159,6 +163,7 @@ class PhotoBoothAgencyCalendarTest extends TestCase
 
         $html = $this->get(self::PB.'/')->assertOk()->getContent();
 
-        $this->assertStringNotContainsString('What our customers say', $html);
+        $this->assertStringNotContainsString('owner videos', $html);
+        $this->assertStringNotContainsString('From booth owners', $html);
     }
 }
