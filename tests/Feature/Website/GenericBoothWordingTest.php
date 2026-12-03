@@ -45,4 +45,27 @@ class GenericBoothWordingTest extends TestCase
 
         $this->assertSame('Saved before regions were kept', $contentFor->invoke($blueprint, ['page_content' => $legacy, 'area_places' => ['Portland, OR', 'Salem, OR']], 'location', ['entity' => ['area' => 'Portland, OR']])['hero_headline'], 'an unambiguous city still gets it');
     }
+
+    public function test_a_long_owner_document_continues_in_further_text_sections_without_losing_a_block(): void
+    {
+        $blueprint = app(PhotoBoothBlueprint::class);
+        $bands = new \ReflectionMethod($blueprint, 'textBands');
+        $bands->setAccessible(true);
+
+        // 201 headings, each followed by a short paragraph: 402 blocks, which no single text section may hold.
+        $markup = implode("\n\n", array_map(fn ($n) => "## Section {$n}\n\nText {$n}.", range(1, 201)));
+        $blocks = \App\Library\Website\Setup\PageContent::blocks($markup);
+        $this->assertCount(402, $blocks);
+
+        $out = $bands->invoke($blueprint, $blocks, 'Terms', 'legal', 'icon-uid');
+
+        $this->assertSame([400, 2], array_map(fn ($b) => count($b['data']['blocks']), $out));
+        $this->assertSame($blocks, array_merge(...array_map(fn ($b) => $b['data']['blocks'], $out)), 'every block, in order');
+        $this->assertSame('Terms', $out[0]['data']['heading']);
+        $this->assertArrayNotHasKey('heading', $out[1]['data'], 'the continuation repeats no heading');
+        $this->assertArrayNotHasKey('icon', $out[1]['data']);
+        foreach ($out as $band) {
+            $this->assertSame(\App\Library\Website\Setup\PageContent::plain($band['data']['blocks']), $band['data']['body'], 'each section\'s plain text matches its blocks');
+        }
+    }
 }

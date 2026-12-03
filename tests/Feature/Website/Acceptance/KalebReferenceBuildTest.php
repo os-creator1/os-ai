@@ -386,7 +386,7 @@ final class KalebReferenceBuildTest extends TestCase
                 // Row 1 has its own desktop photo and a different phone photo; row 2 only a phone photo (desktop keeps its original).
                 'row_photo_1' => 'rt-a.jpg', 'row_mobile_1' => 'rt-b.jpg', 'row_mobile_2' => 'rt-c.jpg',
             ],
-            'event:Birthday Rental' => ['hero_headline' => 'Birthday Booths'],
+            'event:Birthday Rental' => ['hero_headline' => 'Birthday Booths', 'booth_heading' => 'The Birthday Booth'],
             'booth:Harbor Light Mirror' => ['hero_headline' => 'The Mirror Booth'],
         ];
         $in['legal'] = ['privacy' => ['title' => 'Our Privacy', 'body' => "Intro text.\n\n## 1. Data\n\n- Name\n- [Mail us](mailto:hello@harborlight.example)"]];
@@ -422,6 +422,8 @@ final class KalebReferenceBuildTest extends TestCase
         $this->assertSame(['Few dates left', 'Book Perkins Now', 'See you soon'], [$closing['eyebrow'], $closing['heading'], $closing['note']]);
         $this->assertNotEmpty($closing['image']);
         $this->assertSame('Birthday Booths', $find($pageTitled('Birthday Rental')->sections, 'hero')['heading']);
+        $birthdayBooths = $find($pageTitled('Birthday Rental')->sections, 'services', 'booths');
+        $this->assertSame('The Birthday Booth', $birthdayBooths['items'][0]['name'] ?? null, 'an event page\'s booth wording edits the first booth card (the event\'s own service uid is not a booth)');
         $this->assertSame('Our Privacy', $pageOf('privacy-policy')->title);
         $this->assertSame('The Mirror Booth', $find($pageTitled('Harbor Light Mirror')->sections, 'hero')['heading']);
         $order = fn (array $sections) => array_values(array_filter(array_map(fn ($s) => $s['data']['ref'] ?? null, $sections)));

@@ -245,21 +245,43 @@ final class PhotoBoothBlueprint
         $hero = $this->hero($title, null);
         $hero['data']['ref'] = 'page-legal';
 
-        return array_values(array_filter([
-            $hero,
-            $blocks === [] ? null : ['type' => 'text', 'data' => [
-                'body' => Str::limit($this->plainText($blocks), 12000, ''),
-                'blocks' => $blocks,
-                'ref' => 'legal',
-            ]],
-            $this->contactDetails($f['business']),
-        ]));
+        return array_values(array_filter(array_merge(
+            [$hero],
+            $blocks === [] ? [] : $this->textBands($blocks, null, 'legal'),
+            [$this->contactDetails($f['business'])],
+        )));
     }
 
     /** The plain-text equivalent of structured blocks (kept beside them for search and fallbacks). */
     private function plainText(array $blocks): string
     {
         return \App\Library\Website\Setup\PageContent::plain($blocks);
+    }
+
+    /**
+     * The owner's blocks as text sections. A text section holds at most 400 blocks, so a longer document continues in the next section (same
+     * band, no heading or icon repeated) and nothing the owner wrote is dropped.
+     *
+     * @param  array<int, array<string, mixed>>  $blocks
+     * @return array<int, array<string, mixed>>
+     */
+    private function textBands(array $blocks, ?string $heading, string $ref, ?string $icon = null, ?string $fallbackBody = null): array
+    {
+        $bands = [];
+        $chunks = $blocks === [] ? [[]] : array_chunk($blocks, 400);
+
+        foreach ($chunks as $i => $chunk) {
+            $plain = $chunk === [] ? (string) $fallbackBody : $this->plainText($chunk);
+            $bands[] = ['type' => 'text', 'data' => array_filter([
+                'heading' => $i === 0 ? $heading : null,
+                'body' => Str::limit($plain, 12000, ''),
+                'blocks' => $chunk,
+                'icon' => $i === 0 ? $icon : null,
+                'ref' => $ref,
+            ], fn ($v) => $v !== null && $v !== [] && $v !== '')];
+        }
+
+        return $bands;
     }
 
     /**
@@ -279,13 +301,7 @@ final class PhotoBoothBlueprint
                 continue;
             }
 
-            $bands[] = ['type' => 'text', 'data' => array_filter([
-                'heading' => $heading,
-                'body' => Str::limit($plain !== '' ? $plain : (string) $heading, 12000, ''),
-                'blocks' => $section['blocks'],
-                'icon' => $icon,
-                'ref' => $ref,
-            ], fn ($v) => $v !== null && $v !== [] && $v !== '')];
+            $bands = array_merge($bands, $this->textBands($section['blocks'], $heading, $ref, $icon, $plain === '' ? (string) $heading : null));
         }
 
         return $bands;
@@ -363,7 +379,7 @@ final class PhotoBoothBlueprint
                 $booths['intro'] = Str::limit($c['experience_intro'], 800, '');
             }
             // A booth's own page edits that booth's card (matched by its service uid); on any other page the card shown first is edited.
-            $at = self::boothCardIndex((array) ($booths['items'] ?? []), (string) ($page['entity']['service_uid'] ?? ''));
+            $at = self::boothCardIndex((array) ($booths['items'] ?? []), $type === 'service_detail' ? (string) ($page['entity']['service_uid'] ?? '') : '');
             if ($at !== null) {
                 if (isset($c['booth_heading'])) {
                     $booths['items'][$at]['name'] = Str::limit($c['booth_heading'], 120, '');
