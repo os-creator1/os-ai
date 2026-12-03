@@ -192,6 +192,10 @@ class PhotoBoothBookingHandoffTest extends TestCase
         $this->assertStringContainsString('function renewHandoff', $js);
         $this->assertStringContainsString('HANDOFF_RENEW_MS = 15 * 60 * 1000', $js);
         $this->assertStringContainsString("document.addEventListener('click', onHandoffUse, true)", $js);
+        // Background renewal is passive (never extends the visit) and a token is dropped once its visit has gone idle.
+        $this->assertStringContainsString('function mintHandoff(passive)', $js);
+        $this->assertStringContainsString('if (passive && !sessionLive()) { return; }', $js);
+        $this->assertStringContainsString('if (handoffToken && !sessionLive()) { handoffToken = null; }', $js);
         $start = strpos($js, 'function decorateHandoff');
         $block = substr($js, $start, strpos($js, 'function mintHandoff') - $start);
         $this->assertStringNotContainsString('mgv', $block);

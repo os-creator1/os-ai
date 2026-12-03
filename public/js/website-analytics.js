@@ -171,22 +171,34 @@
     var handoffAt = 0;       // when it was minted: the server keeps a token 30 minutes, so it is renewed well before that
     var HANDOFF_RENEW_MS = 15 * 60 * 1000;
 
+    // The visit this document is in is still live (not past the idle limit). Reading it never counts as visitor activity.
+    function sessionLive() {
+        var at = parseInt(store('session', SESSION_AT_KEY) || '0', 10);
+        return HEX32.test(store('session', SESSION_KEY) || '') && (Date.now() - at) <= IDLE_MS;
+    }
+
     function decorateHandoff(a, href) {
         var h = config.handoff;
-        if (!handoffToken || !h || !h.dest || ctaKey(href) !== ctaKey(h.dest)) { return false; }
+        if (!h || !h.dest || ctaKey(href) !== ctaKey(h.dest)) { return false; }
+        // A token belongs to the visit it was minted for: once that visit has gone idle the link must not carry it, so a
+        // click hours later starts a new visit instead of being credited to the old one.
+        if (handoffToken && !sessionLive()) { handoffToken = null; }
         var url;
         try { url = new URL(href, window.location.href); } catch (e) { return true; }
-        url.searchParams.set('mgt', handoffToken);
-        a.setAttribute('href', url.toString());
+        if (handoffToken) { url.searchParams.set('mgt', handoffToken); } else { url.searchParams.delete('mgt'); }
+        if (url.toString() !== a.href) { a.setAttribute('href', url.toString()); }
         return true;
     }
 
     // Ask the server for the opaque token (a text/plain simple request, like the beacons). Failure leaves links as they are.
-    function mintHandoff() {
+    // `passive`: a background renewal is not visitor activity. It never starts or extends a visit (so an untouched page still
+    // lets its visit expire) and it simply stops once the visit has gone idle.
+    function mintHandoff(passive) {
         var h = config.handoff;
         if (config.mode !== 'platform' || !h || !h.issue || !h.dest) { return; }
+        if (passive && !sessionLive()) { return; }
         try { if (new URL(h.dest, window.location.href).origin === window.location.origin) { return; } } catch (e) { return; }
-        var body = JSON.stringify({ k: config.key, v: visitorId(), s: sessionId(), c: campaign(), d: h.scope });
+        var body = JSON.stringify({ k: config.key, v: visitorId(), s: passive ? store('session', SESSION_KEY) : sessionId(), c: campaign(), d: h.scope });
         try {
             fetch(h.issue, { method: 'POST', body: body, headers: { 'Content-Type': 'text/plain' }, mode: 'cors', credentials: 'omit' })
                 .then(function (r) { return r.ok && r.status !== 204 ? r.json() : null; })
@@ -199,9 +211,9 @@
 
     // A token is single use and short lived, so a link used once (another tab, then again) or left on a long-open page must not
     // keep the old one: mint a fresh token after every use, and before the current one is old enough to expire.
-    function renewHandoff(force) {
+    function renewHandoff(force, passive) {
         if (!config.handoff || !config.handoff.issue || !started) { return; }
-        if (force || !handoffToken || Date.now() - handoffAt > HANDOFF_RENEW_MS) { mintHandoff(); }
+        if (force || !handoffToken || Date.now() - handoffAt > HANDOFF_RENEW_MS) { mintHandoff(passive); }
     }
 
     function onHandoffUse(event) {
@@ -390,8 +402,8 @@
         document.addEventListener('submit', onSubmit, true);
         document.addEventListener('click', onCtaClick, true);
         document.addEventListener('click', onHandoffUse, true);
-        window.setInterval(function () { if (document.visibilityState === 'visible') { renewHandoff(false); } }, 60 * 1000);
-        document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { renewHandoff(false); } });
+        window.setInterval(function () { if (document.visibilityState === 'visible') { renewHandoff(false, true); } }, 60 * 1000);
+        document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { renewHandoff(false, true); } });
         watchCalendar();
         watchForm();
     }
