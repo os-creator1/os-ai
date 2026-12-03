@@ -156,8 +156,10 @@ final class KalebReferenceInputs
                     $files[] = $content[$key];
                 }
             }
-            foreach ((array) ($content['photos'] ?? []) as $file) {
-                $files[] = $file;
+            foreach (['photos', 'booth_photos'] as $listKey) {
+                foreach ((array) ($content[$listKey] ?? []) as $file) {
+                    $files[] = $file;
+                }
             }
         }
 

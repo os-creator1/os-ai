@@ -211,8 +211,10 @@ final class KalebReferenceBuildTest extends TestCase
                         $c[$photo] = $uids[$c[$photo]];
                     }
                 }
-                if (isset($c['photos'])) {
-                    $c['photos'] = array_map(fn ($file) => $uids[$file], $c['photos']);
+                foreach (['photos', 'booth_photos'] as $listKey) {
+                    if (isset($c[$listKey])) {
+                        $c[$listKey] = array_map(fn ($file) => $uids[$file], $c[$listKey]);
+                    }
                 }
 
                 return json_encode($c, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);

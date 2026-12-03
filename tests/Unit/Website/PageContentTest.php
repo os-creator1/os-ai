@@ -185,4 +185,19 @@ final class PageContentTest extends TestCase
         $this->assertSame('Current', PageContent::for($both, 'area', 'Petal, MS', ['Petal, MS'])['hero_headline']);
         $this->assertSame([], PageContent::for($legacy, 'area', 'Petal, MS'));
     }
+
+    public function test_the_spacing_choices_only_accept_their_listed_options_and_booth_photos_only_owned_ones(): void
+    {
+        $uid = '22222222-2222-2222-2222-222222222222';
+        $kept = PageContent::normalize(['badge_space' => 'half', 'features_scope' => 'only', 'faq_link' => 'hide', 'booth_photos' => [$uid, 'not-owned']], [$uid]);
+        $this->assertSame('half', $kept['badge_space']);
+        $this->assertSame('only', $kept['features_scope']);
+        $this->assertSame('hide', $kept['faq_link']);
+        $this->assertSame([$uid], $kept['booth_photos'], 'A booth photo must be one of the owner\'s own website photos.');
+
+        $dropped = PageContent::normalize(['badge_space' => 'huge', 'features_scope' => 'all', 'faq_link' => 'x'], [$uid]);
+        $this->assertArrayNotHasKey('badge_space', $dropped);
+        $this->assertArrayNotHasKey('features_scope', $dropped);
+        $this->assertArrayNotHasKey('faq_link', $dropped);
+    }
 }

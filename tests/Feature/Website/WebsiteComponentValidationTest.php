@@ -360,4 +360,14 @@ class WebsiteComponentValidationTest extends TestCase
 
         $this->assertSame(['text', 'hero', 'faq'], $types);
     }
+
+    public function test_the_section_validator_accepts_space_above_and_hide_more_and_rejects_other_values(): void
+    {
+        $validator = $this->validator();
+        $ok = $validator->validate([['type' => 'faq', 'data' => ['hide_more' => true, 'items' => [['question' => 'Q?', 'answer' => 'A.']]]]], []);
+        $this->assertTrue($ok[0]['data']['hide_more']);
+
+        $this->expectException(\Illuminate\Validation\ValidationException::class);
+        $validator->validate([['type' => 'trust_strip', 'data' => ['space_above' => 'wide', 'facts' => [['label' => 'a', 'value' => 'b']]]]], []);
+    }
 }

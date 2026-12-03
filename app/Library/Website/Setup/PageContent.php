@@ -45,6 +45,12 @@ final class PageContent
                 'experience_intro' => ['label' => 'Text under that heading', 'type' => 'textarea', 'max' => 600],
                 'booth_heading' => ['label' => 'Booth title on this page', 'type' => 'text', 'max' => 120],
                 'booth_body' => ['label' => 'Booth description on this page', 'type' => 'textarea', 'max' => 1200],
+                'booth_photos' => ['label' => 'Booth photos on this page (in order)', 'type' => 'photos', 'max' => 3, 'help' => 'The first is the booth\'s main photo here; the next ones are shown under it.'],
+            ]],
+            'layout' => ['label' => 'Spacing', 'fields' => [
+                'features_scope' => ['label' => 'Feature rows shown', 'type' => 'choice', 'max' => 0, 'options' => ['only' => 'Only the rows written below'], 'help' => 'Standard (the default) shows your wording on the first rows and keeps the remaining home page rows after them.'],
+                'faq_link' => ['label' => 'Link to all questions', 'type' => 'choice', 'max' => 0, 'options' => ['hide' => 'Hide the link'], 'help' => 'Standard (the default) shows a link to the full questions page under this page\'s questions.'],
+                'badge_space' => ['label' => 'Space above the award logos', 'type' => 'choice', 'max' => 0, 'options' => ['half' => 'Reduced', 'none' => 'None'], 'help' => 'Standard (the default) leaves a wide gap under the top banner; Reduced halves it and None removes it.'],
             ]],
             'photos' => ['label' => 'Photos', 'fields' => [
                 'availability_heading' => ['label' => 'Heading above the photo strip', 'type' => 'text', 'max' => 120],

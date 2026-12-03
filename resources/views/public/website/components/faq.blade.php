@@ -22,7 +22,7 @@
             </details>
         @endforeach
     </div>
-    @if ($faqItems !== [] && $faqPage !== null && ($faqPage['uid'] ?? null) !== $faqPageUid)
+    @if ($faqItems !== [] && empty($data['hide_more']) && $faqPage !== null && ($faqPage['uid'] ?? null) !== $faqPageUid)
         <p class="website-faq-more"><a href="{{ $faqPage['url'] }}">All questions &amp; answers &rarr;</a></p>
     @endif
 </section>

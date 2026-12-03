@@ -387,8 +387,17 @@ final class PhotoBoothBlueprint
                 if (isset($c['booth_body'])) {
                     $booths['items'][$at]['description'] = Str::limit($c['booth_body'], 1200, '');
                 }
+                // The owner's own photos for this page's booth card (website photos only): the first replaces the main one, the rest stack under it.
+                $boothPhotos = array_values(array_intersect((array) ($c['booth_photos'] ?? []), $f['gallery']));
+                if ($boothPhotos !== []) {
+                    $booths['items'][$at]['image'] = $boothPhotos[0];
+                    $booths['items'][$at]['extra_images'] = array_slice($boothPhotos, 1, 2);
+                }
             }
             unset($booths);
+        }
+        if (isset($byRef['badges']) && in_array($c['badge_space'] ?? null, ['half', 'none'], true)) {
+            $byRef['badges']['data']['space_above'] = $c['badge_space'];
         }
         if (isset($byRef['availability'])) {
             $availability = &$byRef['availability']['data'];
@@ -415,7 +424,11 @@ final class PhotoBoothBlueprint
             if (isset($c['features_intro'])) {
                 $rows['data']['intro'] = Str::limit($c['features_intro'], 1500, '');
             }
-            foreach (\App\Library\Website\Setup\PageContent::rows((string) ($c['features_rows'] ?? '')) as $i => $row) {
+            $written = \App\Library\Website\Setup\PageContent::rows((string) ($c['features_rows'] ?? ''));
+            if (($c['features_scope'] ?? null) === 'only' && $written !== []) {
+                $rows['data']['items'] = array_slice((array) $rows['data']['items'], 0, count($written));
+            }
+            foreach ($written as $i => $row) {
                 if (isset($rows['data']['items'][$i])) {
                     $rows['data']['items'][$i]['name'] = Str::limit($row['heading'], 160, '');
                     if ($row['body'] !== '') {
@@ -463,6 +476,9 @@ final class PhotoBoothBlueprint
             $faq = ['type' => 'faq', 'data' => ['heading' => Str::limit($c['faq_heading'] ?? 'Frequently asked questions', 120, ''), 'items' => array_slice($faqItems, 0, 20), 'open_first' => true, 'ref' => 'faq']];
         } elseif ($faq !== null && isset($c['faq_heading'])) {
             $faq['data']['heading'] = Str::limit($c['faq_heading'], 120, '');
+        }
+        if ($faq !== null && ($c['faq_link'] ?? null) === 'hide') {
+            $faq['data']['hide_more'] = true;
         }
 
         // The reference's destination pages show the review cards without the "Reviews" heading band, and the event list with its button.

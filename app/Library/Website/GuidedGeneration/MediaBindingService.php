@@ -1084,7 +1084,7 @@ final class MediaBindingService
                         $extras = $service === null ? [] : $service->images->reject(fn ($image) => $image->id === $coverId)->take(1)
                             ->map(fn (BusinessServiceImage $image) => $this->mirroredServiceAsset($website, $image)->uid)->values()->all();
 
-                        if ($extras !== [] && ! empty($section['data']['editorial'])) {
+                        if ($extras !== [] && ! empty($section['data']['editorial']) && empty($item['extra_images'])) {
                             $pages[$index]['sections'][$sectionIndex]['data']['items'][$itemIndex]['extra_images'] = $extras;
                         }
                     }

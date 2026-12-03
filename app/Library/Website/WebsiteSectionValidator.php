@@ -158,6 +158,7 @@ final class WebsiteSectionValidator
             WebsiteSectionType::Faq => [
                 'heading' => 'nullable|string|max:120',
                 'open_first' => 'nullable|boolean',
+                'hide_more' => 'nullable|boolean',
                 'items' => 'required|array|max:20',
                 'items.*.question' => 'required|string|max:200',
                 'items.*.answer' => 'required|string|max:1000',
@@ -269,6 +270,7 @@ final class WebsiteSectionValidator
 
         // Reference-design presentation hooks (all optional, bounded vocabularies; escaped on output).
         $rules['ref'] = 'nullable|string|regex:/^[a-z0-9-]{1,32}$/';
+        $rules['space_above'] = 'nullable|in:half,none';
         if ($type === WebsiteSectionType::TrustStrip && ($data['ref'] ?? null) === 'marquee') {
             // The event-category ticker lists the owner's real event types; the plain facts strip stays capped at four.
             $rules['facts'] = 'required|array|min:1|max:12';

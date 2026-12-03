@@ -2445,3 +2445,62 @@ figure img.wd-row-photo-phone, .wd-reference-kaleb .wd-ref-feature-rows figure i
 @media (max-width: 767px) {
     .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-band.wd-ref-availability:has(.wd-cta-body-compact) { padding-bottom: 59.3px; }
 }
+
+/* Backdrops page on phones (measured on the reference at 390, 360 and 320px): its header logo is larger than the other inner pages' (180 / 171 / 158px wide), the
+   header keeps 10px below the logo, the title block starts 15px under it, and a photo is 286px wide but never wider than the viewport less 40px. */
+@media (max-width: 480px) {
+    .wd-reference-kaleb:has(main .wd-ref-page-backdrops) .wd-header { --wd-kaleb-logo-w: calc(48.61px + 34.03vw); padding-bottom: 10px; }
+    .wd-reference-kaleb:has(main .wd-ref-page-backdrops) .wd-header .wd-logo img { max-width: none; }
+    .wd-reference-kaleb .wd-ref-page-backdrops .wd-hero.wd-hero-compact.wd-hero-inner-page { padding-top: 15px; }
+    .wd-reference-kaleb .wd-ref-backdrop-grid .website-backdrops-grid { grid-template-columns: min(100%, 100vw - 40px); }
+    .wd-reference-kaleb .wd-ref-backdrop-grid figure img { width: auto; max-width: 100%; height: auto; aspect-ratio: auto; object-fit: fill; display: block; margin-inline: auto; }
+    .wd-reference-kaleb .wd-ref-backdrop-grid .website-backdrops-grid figure:nth-child(3n+1):not(:first-child) { margin-top: 20px; }
+    .wd-reference-kaleb .wd-band.wd-ref-backdrop-grid { padding-bottom: 34.2px; }
+}
+@media (min-width: 360px) and (max-width: 389px) { .wd-reference-kaleb:has(main .wd-ref-page-backdrops) .wd-header { --wd-kaleb-logo-w: calc(60.34px + 30.77vw); } }
+@media (min-width: 390px) and (max-width: 480px) { .wd-reference-kaleb:has(main .wd-ref-page-backdrops) .wd-header { --wd-kaleb-logo-w: calc(70.75px + 28.1vw); } }
+@media (max-width: 340px) { .wd-reference-kaleb .wd-band.wd-ref-page-backdrops .wd-hero-compact .wd-hero-grid.website-container { padding-bottom: 15.015px; } }
+
+/* The reference sets its sub-headings in solid black (the generic hero sub-heading is 94% opaque, which lightens the ink). */
+.wd-reference-kaleb .wd-hero-sub { opacity: 1; }
+
+/* Owner-chosen space above the award logos on a destination page (the reference's pages differ: 80px under the banner by default, 40px or none on others). */
+.wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-band.wd-ref-badges.wd-space-half { margin-top: 40px; }
+@media (min-width: 1200px) {
+    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-band.wd-ref-badges.wd-space-none { margin: 0 0 80px; }
+}
+@media (max-width: 1199px) {
+    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-band.wd-ref-badges.wd-space-none { margin-top: 0; }
+}
+
+/* The reference's desktop menu shows its Locations / Events labels without a chevron. */
+.wd-reference-kaleb .wd-dd-label::after { display: none; }
+
+/* Event pages on desktop (measured at 1440px on the reference): a larger logo in a 125px header, the Events menu before Locations, and a left-aligned two-line script title. */
+@media (min-width: 1260px) {
+    .wd-reference-kaleb:has(main .wd-ref-dest-event) .wd-header, .wd-reference-kaleb:has(main .wd-ref-dest-event) .wd-header-inner { height: 125px; }
+    .wd-reference-kaleb:has(main .wd-ref-dest-event) .wd-header .wd-logo { flex: 0 0 110px; width: 110px; }
+    .wd-reference-kaleb:has(main .wd-ref-dest-event) .wd-header .wd-logo img { width: 110px; height: 65px; }
+    .wd-reference-kaleb:has(main .wd-ref-dest-event) .wd-nav-list > .wd-nav-item:nth-child(3) { order: 2; }
+    .wd-reference-kaleb:has(main .wd-ref-dest-event) .wd-nav-list > .wd-nav-item:nth-child(4) { order: 1; }
+    .wd-reference-kaleb:has(main .wd-ref-dest-event) .wd-nav-list > .wd-nav-item:nth-child(5) { order: 3; }
+    .wd-reference-kaleb:has(main .wd-ref-dest-event) .wd-header .wd-nav { margin-left: 26px; }
+    .wd-reference-kaleb .wd-ref-dest-event .wd-hero.wd-hero-inner-page { min-height: 463px; padding: 7px 0 30px; box-sizing: border-box; display: grid; align-content: center; }
+    .wd-reference-kaleb:has(main .wd-ref-dest-event) .wd-hero-tagline { padding-top: 45px; top: 0; margin: 0; font: 700 90px/63px "Corinthia", var(--wd-font-script); text-align: left; margin-bottom: -32px; }
+}
+
+/* Event and booth intro band on desktop (measured on the reference at 1440px): the script word on its own line and the owner's paragraphs a blank line apart. */
+@media (min-width: 1200px) {
+    .wd-reference-kaleb:is(:has(.wd-ref-dest-event), :has(.wd-ref-dest-service-detail)) .wd-ref-intro .website-cta h2 .wd-accent-word { display: block; }
+    .wd-reference-kaleb .wd-ref-intro .website-cta p + p { margin-top: 29.3px; }
+}
+
+/* Event and booth pages on desktop (measured at 1440px on the reference): the booth card shows its photos as a stack of 375x250 pictures in a 565px column beside a 565px text column. */
+@media (min-width: 1260px) {
+    .wd-reference-kaleb:has(main .wd-hero-inner-page):is(:has(.wd-ref-dest-event), :has(.wd-ref-dest-service-detail)) .wd-ref-booths .wd-card { grid-template-columns: 565px 565px; column-gap: 0; margin: 0 0 0 154px; padding: 35px 0 0; }
+    .wd-reference-kaleb:has(main .wd-hero-inner-page):is(:has(.wd-ref-dest-event), :has(.wd-ref-dest-service-detail)) .wd-ref-booths .wd-card-media { width: 565px; }
+    .wd-reference-kaleb:has(main .wd-hero-inner-page):is(:has(.wd-ref-dest-event), :has(.wd-ref-dest-service-detail)) .wd-ref-booths .wd-card-media img { width: 375px; height: 250px; margin: 10px 95px; object-fit: cover; display: block; }
+    .wd-reference-kaleb:has(main .wd-hero-inner-page):is(:has(.wd-ref-dest-event), :has(.wd-ref-dest-service-detail)) .wd-ref-booths .wd-card-body { width: 565px; padding-top: 17px; }
+    .wd-reference-kaleb:has(main .wd-hero-inner-page):is(:has(.wd-ref-dest-event), :has(.wd-ref-dest-service-detail)) .wd-ref-booths .wd-card-media-stack { padding-top: 25px; gap: 0; }
+    .wd-reference-kaleb:has(main .wd-hero-inner-page):is(:has(.wd-ref-dest-event), :has(.wd-ref-dest-service-detail)) .wd-band.wd-ref-booths { margin-top: -26px; }
+}
