@@ -64,6 +64,7 @@
             // (or, on the main host, their booking), which a numeric `throttle:N,1` would share by domain + IP.
             RateLimiter::for('free-tools-check', fn (Request $request) => Limit::perMinute(60)->by('free-tools-check|' . $request->getHost() . '|' . $request->ip()));
             RateLimiter::for('free-tools-review', fn (Request $request) => Limit::perMinute(10)->by('free-tools-review|' . $request->getHost() . '|' . $request->ip()));
+            RateLimiter::for('analytics-handoff', fn (Request $request) => Limit::perMinute(60)->by('analytics-handoff|' . $request->ip()));
             RateLimiter::for('analytics-collect', fn (Request $request) => Limit::perMinute(240)->by('analytics-collect|' . $request->ip()));
             RateLimiter::for('public-document-sign', fn (Request $request) => $this->documentLimits($request, 'sign', 10, 60, 60));
             RateLimiter::for('public-document-pay', fn (Request $request) => $this->documentLimits($request, 'pay', 10, 60, 60));

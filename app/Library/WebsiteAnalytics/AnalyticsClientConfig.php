@@ -88,6 +88,8 @@ final class AnalyticsClientConfig
                 'demo' => array_values(array_filter([$site->bookDemoUrl()])),
                 'signup' => array_values(array_unique(array_filter($signup))),
             ],
+            // The booking page redeems the opaque handoff token a photo booth domain put on its link (AnalyticsHandoff).
+            'handoff' => ['redeem' => $this->endpoint('/analytics/handoff/redeem'), 'scope' => AnalyticsHandoff::SCOPE_BOOK_DEMO],
         ];
     }
 
@@ -108,6 +110,12 @@ final class AnalyticsClientConfig
 
         return $this->payload($property->public_key, false, false, null, 'platform') + [
             'ctas' => ['demo' => $bookingUrl === null ? [] : [$bookingUrl], 'signup' => []],
+            // The booking page is on the platform origin. Its link carries an opaque, short-lived token (never the visitor
+            // or visit id) so the confirmed booking can be tied to this visit; the script mints it only once it may collect.
+            'handoff' => $bookingUrl === null ? null : [
+                'issue' => $this->endpoint('/analytics/handoff'), 'dest' => $bookingUrl, 'scope' => AnalyticsHandoff::SCOPE_BOOK_DEMO,
+                'redeem' => $this->endpoint('/analytics/handoff/redeem'),
+            ],
         ];
     }
 
@@ -142,9 +150,8 @@ final class AnalyticsClientConfig
     }
 
     /** Same-origin on the platform host; absolute for a customer's own domain (which accepts no POST of its own). */
-    private function endpoint(): string
+    private function endpoint(string $path = '/analytics/collect'): string
     {
-        $path = '/analytics/collect';
         $platform = strtolower((string) parse_url((string) config('app.url'), PHP_URL_HOST));
         $hosts = array_map('strtolower', (array) config('marketing.hosts', []));
         $host = strtolower((string) request()->getHost());

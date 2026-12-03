@@ -460,6 +460,11 @@
     // (see VerifyCsrfToken) because it is called from a customer's own domain; it trusts nothing but an opaque property key.
     Route::post('analytics/collect', 'Public\WebsiteAnalyticsCollectController@collect')
         ->middleware('throttle:analytics-collect')->name('public.analytics.collect');
+    // The opaque, single-use, destination-scoped visit handoff to /book-demo from a photo booth domain (AnalyticsHandoff).
+    Route::post('analytics/handoff', 'Public\WebsiteAnalyticsHandoffController@issue')
+        ->middleware('throttle:analytics-handoff')->name('public.analytics.handoff.issue');
+    Route::post('analytics/handoff/redeem', 'Public\WebsiteAnalyticsHandoffController@redeem')
+        ->middleware('throttle:analytics-handoff')->name('public.analytics.handoff.redeem');
 
     Route::prefix('sites')->group(function () {
         Route::get('{website:public_id}', 'Public\WebsiteController@home')->whereUuid('website')->middleware('attribution.capture')->name('public.website.home')
