@@ -49,4 +49,7 @@
             @endif
         </details>
     @endif
+    @if (! empty($pageHiddenName))
+        @include('customer.business.website.wizard.steps._page-content', ['pageSaved' => $pageSaved ?? [], 'pagePhotos' => $galleryPhotos ?? [], 'pageHiddenName' => $pageHiddenName . '[]'])
+    @endif
 </div>

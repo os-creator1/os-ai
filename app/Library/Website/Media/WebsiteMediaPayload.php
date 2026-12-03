@@ -35,6 +35,7 @@ final class WebsiteMediaPayload
             'height' => $asset->height !== null ? (int) $asset->height : null,
             'alt_text' => $asset->alt_text,
             'variants' => ResponsiveImage::variantsFor($asset->path),
+            'renditions' => ResponsiveImage::renditionsFor($asset->path),
         ];
     }
 

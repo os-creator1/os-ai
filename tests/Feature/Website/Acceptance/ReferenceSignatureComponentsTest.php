@@ -77,7 +77,7 @@ final class ReferenceSignatureComponentsTest extends TestCase
     }
 
     /** @return array{0: Website, 1: array<int, array<string, mixed>>} */
-    private function generate(string $templateKey, int $photos = 6, int $badges = 0, array $setup = [], ?string $announcement = null): array
+    private function generate(string $templateKey, int $photos = 6, int $badges = 0, array $setup = [], ?string $announcement = null, array $copy = [], int $icons = 0): array
     {
         $this->tenant(['name' => 'Signature Fixture'], ['city' => 'Boise', 'region' => 'ID']);
         // Event types carry the owner's own event photographs (as in the guided-path fixture), so the event cards are realistic.
@@ -90,9 +90,13 @@ final class ReferenceSignatureComponentsTest extends TestCase
         if ($badges > 0) {
             $this->badgeUids = $this->uploadGallery($badges, 'award_badge', false);
         }
+        $this->iconUids = $icons > 0 ? $this->uploadGallery($icons, 'section_icon', false) : [];
         $this->galleryUids = $gallery;
         if ($announcement !== null) {
             $this->continueStep('announcement_text', ['value' => $announcement])->assertOk();
+        }
+        foreach ($copy as $step => $value) {
+            $this->continueStep($step, ['value' => $value])->assertOk();
         }
         Website::where('business_id', $this->business->id)->update(['template_key' => $templateKey]);
         $this->post($this->url('generate'), ['answers_revision' => $this->wizardSession()->answers_revision])->assertRedirect();
@@ -106,6 +110,9 @@ final class ReferenceSignatureComponentsTest extends TestCase
 
     /** @var array<int, string> */
     private array $galleryUids = [];
+
+    /** @var array<int, string> */
+    private array $iconUids = [];
 
     private function homeHtml(Website $website): string
     {
@@ -198,6 +205,163 @@ final class ReferenceSignatureComponentsTest extends TestCase
     public static function referenceTemplates(): array
     {
         return ['booths' => ['photo_booth_reference_booths'], 'greenbelt' => ['photo_booth_reference_greenbelt']];
+    }
+
+    public function test_kaleb_booths_section_carries_the_owners_eyebrow_intro_label_and_marked_script_word_and_no_second_areas_list(): void
+    {
+        [$website, $sections] = $this->generate('photo_booth_reference_kaleb', 6, 0, [], null, [
+            'services_heading' => 'Our Photo Booth *Experience*',
+            'services_eyebrow' => 'EXPLORE OUR PACKAGE',
+            'services_intro' => 'An owner written introduction to the booths.',
+            'booth_label' => 'PACKAGE',
+        ]);
+
+        $booths = $this->section($sections, 'booths');
+        $this->assertSame('Our Photo Booth *Experience*', $booths['data']['heading']);
+        $this->assertSame('EXPLORE OUR PACKAGE', $booths['data']['eyebrow']);
+        $this->assertSame('An owner written introduction to the booths.', $booths['data']['intro']);
+        $this->assertSame('PACKAGE', $booths['data']['item_label']);
+
+        $html = $this->homeHtml($website);
+        $this->assertStringContainsString('<p class="wd-section-eyebrow">EXPLORE OUR PACKAGE</p>', $html);
+        $this->assertStringContainsString('Our Photo Booth <span class="wd-accent-word">Experience</span>', $html, 'only the marked word is set in the script face');
+        $this->assertStringContainsString('<p class="wd-item-label">PACKAGE</p>', $html);
+        $this->assertStringNotContainsString('*Experience*', $html, 'markers never print');
+
+        // The default "Areas we *serve*" list is still recognised as the areas list: no second, generated one is added.
+        $this->assertSame(1, substr_count(strtolower(strip_tags($html)), 'areas we serve'));
+    }
+
+    public function test_the_script_word_markers_and_new_wording_are_kaleb_only_and_never_print_in_other_designs(): void
+    {
+        [$website, $sections] = $this->generate('photo_booth_reference_booths', 6, 0, [], null, [
+            'services_heading' => 'Our Booths *Line-up*', 'services_eyebrow' => 'SHOULD NOT APPEAR', 'booth_label' => 'NOR THIS',
+        ]);
+
+        $booths = $this->section($sections, 'booths');
+        $this->assertArrayNotHasKey('eyebrow', $booths['data'], 'the eyebrow/label wording belongs to the Luxury Photo Booth design only');
+        $this->assertArrayNotHasKey('item_label', $booths['data']);
+        $html = $this->homeHtml($website);
+        $this->assertStringContainsString('Our Booths Line-up', $html, 'another design shows the heading plain');
+        $this->assertStringNotContainsString('*Line-up*', $html);
+        $this->assertStringNotContainsString('SHOULD NOT APPEAR', $html);
+    }
+
+    public function test_kaleb_intro_shows_the_owners_first_section_icon_above_its_heading_and_icons_never_enter_the_photo_pools(): void
+    {
+        [$website, $sections] = $this->generate('photo_booth_reference_kaleb', 6, 0, [], null, ['intro_heading' => 'We Make Every Event *Extraordinary!*'], 2);
+
+        $intro = $this->section($sections, 'intro');
+        $this->assertSame('cta', $intro['type']);
+        $this->assertSame($this->iconUids[0], $intro['data']['icon'], 'the first uploaded icon is the introduction\'s mark');
+        $this->assertSame('We Make Every Event *Extraordinary!*', $intro['data']['heading']);
+
+        // Icons are never a hero, a booth/event photo, a gallery photo or a badge.
+        $pooled = collect($sections)->flatMap(fn ($s) => array_merge(
+            [$s['data']['background_image'] ?? null, $s['data']['image'] ?? null, $s['data']['image_secondary'] ?? null],
+            collect($s['data']['items'] ?? [])->pluck('image')->all(),
+        ))->filter()->all();
+        $this->assertSame([], array_values(array_intersect($pooled, $this->iconUids)));
+
+        $html = $this->homeHtml($website);
+        $this->assertStringContainsString('class="wd-cta-icon"', $html);
+        $this->assertStringContainsString('We Make Every Event <span class="wd-accent-word">Extraordinary!</span>', $html);
+    }
+
+    public function test_kaleb_without_icons_has_no_icon_and_a_long_story_is_kept_whole_up_to_eight_hundred_characters(): void
+    {
+        $about = str_repeat('A sentence that is exactly fifty characters long. ', 12);   // 600 characters
+        [$website, $sections] = $this->generate('photo_booth_reference_kaleb', 6, 0, ['about_story' => fn () => $this->continueStep('about_story', ['value' => trim($about)])]);
+
+        $intro = $this->section($sections, 'intro');
+        $this->assertArrayNotHasKey('icon', $intro['data']);
+        $this->assertSame(trim($about), $intro['data']['body'], 'the whole story, not a 300-character cut');
+        $this->assertStringNotContainsString('wd-cta-icon', $this->homeHtml($website));
+    }
+
+    public function test_the_page_editor_loads_the_stored_section_data_whole_so_a_save_cannot_drop_unedited_fields(): void
+    {
+        [$website] = $this->generate('photo_booth_reference_kaleb', 6, 0, [], null, ['services_eyebrow' => 'EXPLORE OUR PACKAGE', 'booth_label' => 'PACKAGE', 'services_heading' => 'Our Photo Booth *Experience*']);
+        $home = $website->pages()->where('is_home', true)->firstOrFail();
+
+        $this->app->usePublicPath(base_path('public'));   // the editor layout reads the real asset manifest
+        $html = $this->get(route('customer.workspaces.businesses.website.pages.edit', [$this->workspace->uid, $this->business->uid, $home->uid]))->assertOk()->getContent();
+        // The editor receives the stored data (including fields it has no control for) and starts every save from it.
+        $this->assertStringContainsString('EXPLORE OUR PACKAGE', $html);
+        $this->assertStringContainsString('item_label', $html);
+        $this->assertStringContainsString('wrap._orig = data;', $html);
+        $this->assertStringContainsString('JSON.parse(JSON.stringify(block._orig || {}))', $html);
+    }
+
+    public function test_kaleb_home_below_the_booths_is_built_from_the_owners_answers_and_is_kaleb_only(): void
+    {
+        $copy = [
+            'availability_heading' => 'Check Availability For Your Event Date!', 'availability_body' => 'Owner availability line.',
+            'features_heading' => 'All Of Our Package Include The Following Features',
+            'feature_links' => "Floral wall | PREVIEW OUR COLLECTION → | backdrops\nNo such row | IGNORED | gallery\nBad | target | elsewhere",
+            'reviews_heading' => '*Reviews*', 'reviews_intro' => 'Owner reviews introduction.',
+            'events_heading' => '*Event Types*', 'events_link_marker' => '👆', 'areas_heading' => '*Areas We Serve*', 'area_link_suffix' => 'Photo Booth Rental', 'areas_button' => 'View Past Events',
+            'faq_heading' => 'FAQs', 'closing_eyebrow' => 'Spots are filling up fast!', 'closing_heading' => 'Secure My Booth!', 'closing_note' => "Let's party!",
+            'footer_taglines' => 'Smile., Socialize., SenD.', 'footer_service_line' => 'Serving the owner region', 'footer_copyright' => '© The owner copyright line.',
+        ];
+        [$website, $sections] = $this->generate('photo_booth_reference_kaleb', 6, 0, ['testimonials' => fn () => $this->continueStep('testimonials', ['items' => [['quote' => 'Fixture review one.', 'author_name' => 'A. Person', 'author_title' => 'Wedding']]])], null, $copy, 3);
+        $this->assertSame(['intro', 'booths', 'availability', 'feature-rows', 'reviews', 'events', 'areas', 'faq', 'closing'], array_values(array_filter(array_map(fn ($sec) => $sec['data']['ref'] ?? null, $sections))), 'the reference order below the hero');
+
+        $availability = $this->section($sections, 'availability');
+        $this->assertSame('Check Availability For Your Event Date!', $availability['data']['heading']);
+        $this->assertSame($this->iconUids[1], $availability['data']['icon']);
+        $this->assertCount(4, $availability['data']['strip_images']);
+        $this->assertNotContains($this->galleryUids[0], $availability['data']['strip_images'], 'the hero/cover photo is never repeated in the strip');
+        $this->assertSame(array_values(array_unique($availability['data']['strip_images'])), $availability['data']['strip_images'], 'no photo twice');
+
+        $rows = $this->section($sections, 'feature-rows');
+        $this->assertSame('backdrops', $rows['data']['items'][0]['link_to'], 'only a row the owner named gets a link');
+        $this->assertArrayNotHasKey('link_to', $rows['data']['items'][1] ?? []);
+        $this->assertSame('Owner reviews introduction.', $this->section($sections, 'reviews')['data']['intro']);
+        $this->assertSame($this->iconUids[2], $this->section($sections, 'reviews')['data']['badge_image']);
+        $this->assertTrue($this->section($sections, 'faq')['data']['open_first']);
+        $this->assertSame('Spots are filling up fast!', $this->section($sections, 'closing')['data']['eyebrow']);
+        $this->assertSame("Let's party!", $this->section($sections, 'closing')['data']['note']);
+
+        $html = $this->homeHtml($website);
+        $this->assertStringContainsString('class="wd-cta-strip"', $html);
+        $this->assertStringContainsString('PREVIEW OUR COLLECTION →', $html);
+        $this->assertStringContainsString('class="wd-link-list"', $html);
+        $this->assertSame(1, preg_match_all('/<details class="website-faq-item"\s+open\s*>/', $html), 'only the first answer starts open');
+        $this->assertStringContainsString('<span class="wd-btn-note">Let&#039;s party!</span>', $html);
+        $this->assertStringContainsString('class="wd-footer-taglines"', $html);
+        $this->assertStringContainsString('Serving the owner region', $html);
+        $this->assertStringContainsString('© The owner copyright line.', $html);
+
+        // Another design never receives any of this wording or these sections.
+        [$other, $otherSections] = $this->generate('photo_booth_reference_booths', 6, 0, [], null, $copy, 3);
+        $this->assertNull($this->section($otherSections, 'availability'));
+        $otherHtml = $this->homeHtml($other);
+        foreach (['Owner availability line.', 'Spots are filling up fast!', 'Serving the owner region', 'wd-footer-taglines', 'wd-cta-strip'] as $needle) {
+            $this->assertStringNotContainsString($needle, $otherHtml);
+        }
+    }
+
+    public function test_the_luxury_menu_lists_the_browsable_pages_with_the_owners_labels_and_other_designs_keep_theirs(): void
+    {
+        [$website] = $this->generate('photo_booth_reference_kaleb', 6, 0, [], null, ['menu_labels' => "Mirror Photo Booth | Magic Mirror Photo Booth\ngallery | The Event Gallery"]);
+        $html = $this->homeHtml($website);
+        $nav = substr($html, (int) strpos($html, 'data-wd-nav'), 4000);
+        $nav = substr($nav, 0, (int) strpos($nav, '</nav>'));
+        $this->assertStringContainsString('The Event Gallery', $nav, 'the owner relabelled the gallery entry');
+        $this->assertStringContainsString('Backdrop Collection', $nav, 'plain default for the other fixed destination');
+        $this->assertStringContainsString('Magic Mirror Photo Booth', $nav, 'a booth page is matched by its title');
+        $this->assertStringNotContainsString('>Home<', $nav);
+        $this->assertStringNotContainsString('>Contact<', $nav);
+        $gallery = $website->pages()->where('slug', 'gallery')->firstOrFail();
+        $galleryHtml = $this->get(route('customer.workspaces.businesses.website.preview', [$this->workspace->uid, $this->business->uid, $gallery->uid]))->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('/<a class="wd-logo" href="[^"]+"/', $galleryHtml, 'the logo still links home without a Home entry');
+
+        [$other] = $this->generate('photo_booth_reference_booths', 6, 0, [], null, ['menu_labels' => 'gallery | Should Not Apply']);
+        $otherHtml = $this->homeHtml($other);
+        $otherNav = substr($otherHtml, (int) strpos($otherHtml, 'data-wd-nav'), 4000);
+        $this->assertStringContainsString('>Home<', $otherNav);
+        $this->assertStringNotContainsString('Should Not Apply', $otherHtml);
     }
 
     public function test_kaleb_without_badge_images_has_no_awards_strip_and_invents_nothing(): void

@@ -190,14 +190,14 @@ class PhotoboothWebsiteSetupQuestionnaireV3Seeder extends Seeder
             self::step('logo', 'Logo', 'image', false, 'website_look', 'logo', screen: 'basics'),
 
             self::step('base_location', 'Where are you based?', 'location', true, 'business_location', null, sharedFact: true, helpText: 'Your main city. We use it to suggest the areas you serve next.'),
-            self::step('service_area_cities', 'Where do you provide your services?', 'string_list', true, 'business_location', null, sharedFact: true, suggest: true, areaPages: false, areaDetails: true, helpText: 'One place per row — a city or area customers hire you in. Put your most important areas first. Optional: open "Add local details" on a place to add venues you have worked at, how serving it works, or event photos from there — that is what lets it earn its own page.'),
+            self::step('service_area_cities', 'Where do you provide your services?', 'string_list', true, 'business_location', null, sharedFact: true, suggest: true, areaPages: false, areaDetails: true, helpText: 'One place per row — a city or area customers hire you in. Put your most important areas first. Optional: open "Add local details" on a place to add venues you have worked at, how serving it works, or event photos from there — that is what lets it earn its own page.', pageContent: true),
 
             self::step('booth_services', 'What photo booth experiences do you offer?', 'repeatable_group', true, 'business_service', null,
                 helpText: 'Choose each experience you offer. Every one needs a real photo of that booth before your website can be published — you can add it now or later.',
-                presets: self::boothPresets(), rowFields: ['name', 'description', 'cover', 'extra_images', 'features', 'price', 'visible'], itemKind: 'service'),
+                presets: self::boothPresets(), rowFields: ['name', 'description', 'cover', 'extra_images', 'features', 'price', 'visible'], itemKind: 'service', pageContent: true),
             self::step('event_types', 'What types of events do you serve?', 'repeatable_group', true, 'business_service', null,
                 helpText: 'Tap the events you serve. We write the wording for you — change it any time.',
-                presets: self::eventPresets(), rowFields: ['name', 'description', 'cover', 'visible'], itemKind: 'event'),
+                presets: self::eventPresets(), rowFields: ['name', 'description', 'cover', 'visible'], itemKind: 'event', pageContent: true),
 
             self::step('pricing_strategy', 'How do you price your photo booth services?', 'select', true, 'answers', null,
                 helpText: 'This decides how prices appear across your website. We never show a price you haven\'t entered.',
@@ -217,7 +217,7 @@ class PhotoboothWebsiteSetupQuestionnaireV3Seeder extends Seeder
 
             self::step('gallery', 'Show off your best event photos', 'photo_upload', false, 'gallery', null,
                 helpText: 'Upload real photos from your events, then choose which one is your homepage cover. Your homepage needs at least one real photo before it can be published. If you have award or press badge images you are allowed to show, upload them here too and choose "Award or press badge": the Luxury Photo Booth design shows them as a badge strip, and they never appear in your photo gallery. Never upload an award you have not received.',
-                categories: array_merge($backdropCategories, [['value' => 'award_badge', 'label' => 'Award or press badge']])),
+                categories: array_merge($backdropCategories, [['value' => 'award_badge', 'label' => 'Award or press badge'], ['value' => 'section_icon', 'label' => 'Small icon above a section heading'], ['value' => 'closing_background', 'label' => 'Closing band background photo'], ['value' => 'tile_wide', 'label' => 'Gallery page: wide tile (16:9)'], ['value' => 'tile_square', 'label' => 'Gallery page: square tile']])),
             self::step('photo_rights', 'Confirm your photos', 'multi_select', true, 'answers', null,
                 helpText: 'We never create photos of your equipment or past events for you — your website only shows photos you provide.',
                 options: ['confirmed' => 'I have the right to use every photo I upload, and each photo accurately shows the booth, backdrop or event it is attached to.']),
@@ -229,14 +229,35 @@ class PhotoboothWebsiteSetupQuestionnaireV3Seeder extends Seeder
             self::step('about_story', 'Tell visitors about your business', 'textarea', true, 'answers', null, defaults: 'about', helpText: 'We wrote a short description from your confirmed details. Keep it, edit it, or try another.'),
             // Reference-design copy. Every field is optional: left blank, the deterministic default for the chosen
             // design is used. Stored under `answers` and read by PhotoBoothBlueprint::copy() — nothing is invented.
-            self::step('hero_headline', 'Your homepage headline', 'text', false, 'answers', null, helpText: 'For example: "Luxury Wedding, Corporate & Party Photo Booth Rentals". Up to 120 characters.'),
-            self::step('announcement_text', 'Announcement bar text', 'text', false, 'answers', null, helpText: 'The short line shown above your header on every page, such as "Now booking for 2026 and 2027". Leave blank for none. Up to 160 characters.'),
-            self::step('hero_eyebrow', 'Small line above the homepage headline', 'text', false, 'answers', null, helpText: 'Optional short line shown just above your homepage headline. Up to 80 characters.'),
-            self::step('hero_subtitle', 'Supporting text under the headline', 'text', false, 'answers', null, helpText: 'One or two sentences. Up to 240 characters.'),
+            self::step('hero_headline', 'Your homepage headline', 'text', false, 'answers', null, helpText: 'For example: "Luxury Wedding, Corporate & Party Photo Booth Rentals". Up to 120 characters.', maxLength: 120),
+            self::step('announcement_text', 'Announcement bar text', 'text', false, 'answers', null, helpText: 'The short line shown above your header on every page, such as "Now booking for 2026 and 2027". Leave blank for none. Up to 160 characters.', maxLength: 160),
+            self::step('hero_eyebrow', 'Small line above the homepage headline', 'text', false, 'answers', null, helpText: 'Optional short line shown just above your homepage headline. Up to 80 characters.', maxLength: 80),
+            self::step('hero_subtitle', 'Supporting text under the headline', 'text', false, 'answers', null, helpText: 'One or two sentences. Up to 240 characters.', maxLength: 240),
             self::step('hero_focus', 'Where should the hero photo be centred?', 'select', false, 'answers', null, helpText: 'Pick the part of your homepage cover photo that must stay visible when it is cropped on phones and wide screens.',
                 options: ['center' => 'Centre', 'top' => 'Top', 'bottom' => 'Bottom', 'left' => 'Left', 'right' => 'Right']),
             self::step('intro_heading', 'Introduction heading', 'text', false, 'answers', null, helpText: 'Optional. Used by the introduction band of the Luxury Photo Booth, Event Spotlight and Party Editorial designs; the other designs have no separate introduction, so it is not shown there. Blank uses the design\'s default wording.'),
-            self::step('services_heading', 'Booths section heading', 'text', false, 'answers', null, helpText: 'Optional. Blank uses the design\'s default wording.'),
+            self::step('services_heading', 'Booths section heading', 'text', false, 'answers', null, helpText: 'Optional. Blank uses the design\'s default wording. To set words in the Luxury Photo Booth design\'s script face, put *asterisks* around them, for example "Our photo booth *experience*".'),
+            self::step('services_eyebrow', 'Small line above the booths heading', 'text', false, 'answers', null, helpText: 'Optional. Shown by the Luxury Photo Booth design, for example "Explore our package". Up to 80 characters.', maxLength: 80),
+            self::step('services_intro', 'Introduction under the booths heading', 'textarea', false, 'answers', null, helpText: 'Optional. One short paragraph introducing your booths. Up to 400 characters.', maxLength: 400),
+            self::step('booth_label', 'Small label above a booth name', 'text', false, 'answers', null, helpText: 'Optional. Shown by the Luxury Photo Booth design above the booth\'s name, for example "Package". Up to 40 characters.', maxLength: 40),
+            self::step('availability_heading', 'Availability band heading', 'text', false, 'answers', null, helpText: 'Optional. Shown by the Luxury Photo Booth design above your event photos, for example "Check availability for your event date!". Up to 120 characters.', maxLength: 120),
+            self::step('availability_body', 'Availability band text', 'textarea', false, 'answers', null, helpText: 'Optional. One short line under the availability heading. Up to 300 characters.', maxLength: 300),
+            self::step('feature_links', 'Links on your feature rows', 'textarea', false, 'answers', null, helpText: 'Optional, for the Luxury Photo Booth design. Your backdrops are shown as feature rows; add one line per row you want a link on, written "Row name | Link text | gallery, backdrops or availability" (add "| button" for a button instead of a link).'),
+            self::step('reviews_intro', 'Introduction above your reviews', 'textarea', false, 'answers', null, helpText: 'Optional. One or two sentences shown under the reviews heading. Up to 300 characters.', maxLength: 300),
+            self::step('area_link_suffix', 'Words after each place name in the areas list', 'text', false, 'answers', null, helpText: 'Optional, for the Luxury Photo Booth design. For example "Photo Booth Rental" makes "Petal Photo Booth Rental". Up to 60 characters.', maxLength: 60),
+            self::step('areas_button', 'Button under the areas list', 'text', false, 'answers', null, helpText: 'Optional label for a button to your gallery, for example "View past events". Up to 40 characters.', maxLength: 40),
+            self::step('events_link_marker', 'Small symbol before each event link', 'text', false, 'answers', null, helpText: 'Optional, for the Luxury Photo Booth design: a short symbol or emoji shown before each event type link. Up to 8 characters.', maxLength: 8),
+            self::step('menu_labels', 'Menu wording', 'textarea', false, 'answers', null, helpText: 'Optional, for the Luxury Photo Booth design. One line per menu entry, written "page kind or page title | Menu label" — kinds are gallery, backdrops, locations and events; a booth\'s page is matched by its title.'),
+            self::step('closing_eyebrow', 'Small line above the closing heading', 'text', false, 'answers', null, helpText: 'Optional, for the Luxury Photo Booth design, for example "Spots are filling up fast!". Up to 80 characters.', maxLength: 80),
+            self::step('closing_note', 'Small line under the closing button', 'text', false, 'answers', null, helpText: 'Optional, for the Luxury Photo Booth design, for example "Let\'s party!". Up to 60 characters.', maxLength: 60),
+            self::step('gallery_page_heading', 'Gallery page heading', 'text', false, 'answers', null, helpText: 'Optional, for the Luxury Photo Booth design: the title at the top of your Gallery page. Up to 120 characters.', maxLength: 120),
+            self::step('gallery_page_text', 'Gallery page text', 'textarea', false, 'answers', null, helpText: 'Optional. The line under the Gallery page title. Up to 240 characters.', maxLength: 240),
+            self::step('backdrops_page_heading', 'Backdrops page heading', 'text', false, 'answers', null, helpText: 'Optional, for the Luxury Photo Booth design: the title at the top of your Backdrops page. Up to 120 characters.', maxLength: 120),
+            self::step('backdrops_page_text', 'Backdrops page text', 'textarea', false, 'answers', null, helpText: 'Optional. One or two lines under the Backdrops page title; a new line starts a new paragraph. Up to 240 characters.', maxLength: 240),
+            self::step('badge_links', 'Links on your award and press logos', 'textarea', false, 'answers', null, helpText: 'Optional, for the Luxury Photo Booth design. One line per logo you want linked, written "position | https://address" — for example "3 | https://example.com/our-feature" links the third logo. Only https addresses are used.'),
+            self::step('footer_taglines', 'Short words in your footer', 'text', false, 'answers', null, helpText: 'Optional, for the Luxury Photo Booth design: up to three short words separated by commas, for example "Smile., Socialize., Send." Up to 90 characters.', maxLength: 90),
+            self::step('footer_service_line', 'Service area line in your footer', 'text', false, 'answers', null, helpText: 'Optional, for example "Serving Mississippi, West Alabama and East Louisiana". Up to 160 characters.', maxLength: 160),
+            self::step('footer_copyright', 'Copyright line', 'text', false, 'answers', null, helpText: 'Optional. Blank shows the year and your business name. Up to 160 characters.', maxLength: 160),
             self::step('features_heading', 'Features / inclusions heading', 'text', false, 'answers', null, helpText: 'Optional. Blank uses the design\'s default wording.'),
             self::step('events_heading', 'Event types heading', 'text', false, 'answers', null, helpText: 'Optional. Blank uses the design\'s default wording.'),
             self::step('packages_heading', 'Packages heading', 'text', false, 'answers', null, helpText: 'Optional. Blank uses the design\'s default wording.'),
@@ -263,6 +284,15 @@ class PhotoboothWebsiteSetupQuestionnaireV3Seeder extends Seeder
                 'message' => 'Message / additional details',
             ]),
             self::step('faq_items', 'What questions should your website answer?', 'repeatable_group', false, 'faq', null, defaults: 'faq', helpText: 'We filled in the common questions using your confirmed details. Edit, remove or add your own.'),
+
+            // The owner's own legal documents (all optional). Each becomes its own page, linked from the footer, with the owner's title and
+            // the document exactly as written: paragraphs, "#" headings, "- " lists and [label](https://address) links are kept.
+            self::step('legal_privacy_title', 'Privacy policy page title', 'text', false, 'answers', null, helpText: 'Paste your own privacy policy. We never write legal text for you. Leave both boxes blank for no page.'),
+            self::step('legal_privacy_body', 'Privacy policy text', 'textarea', false, 'answers', null, helpText: 'Paragraphs are kept as you type them. Start a line with # for a heading, - for a list item, and write links as [label](https://address).', maxLength: 12000),
+            self::step('legal_terms_title', 'Terms and conditions page title', 'text', false, 'answers', null, helpText: 'Paste your own terms and conditions. Leave both boxes blank for no page.'),
+            self::step('legal_terms_body', 'Terms and conditions text', 'textarea', false, 'answers', null, helpText: 'Paragraphs are kept as you type them. Start a line with # for a heading, - for a list item, and write links as [label](https://address).', maxLength: 12000),
+            self::step('legal_service_title', 'Terms of service page title', 'text', false, 'answers', null, helpText: 'Paste your own terms of service. Leave both boxes blank for no page.'),
+            self::step('legal_service_body', 'Terms of service text', 'textarea', false, 'answers', null, helpText: 'Paragraphs are kept as you type them. Start a line with # for a heading, - for a list item, and write links as [label](https://address).', maxLength: 12000),
         ];
     }
 
@@ -292,6 +322,8 @@ class PhotoboothWebsiteSetupQuestionnaireV3Seeder extends Seeder
         ?string $defaults = null,
         ?array $templateHint = null,
         bool $ownerConfirms = false,
+        bool $pageContent = false,
+        ?int $maxLength = null,
     ): array {
         $step = [
             'key' => $key,
@@ -342,6 +374,14 @@ class PhotoboothWebsiteSetupQuestionnaireV3Seeder extends Seeder
 
         if ($ownerConfirms) {
             $step['owner_confirms'] = true;
+        }
+
+        if ($pageContent) {
+            $step['page_content'] = true;
+        }
+
+        if ($maxLength !== null) {
+            $step['max_length'] = $maxLength;
         }
 
         return $step;

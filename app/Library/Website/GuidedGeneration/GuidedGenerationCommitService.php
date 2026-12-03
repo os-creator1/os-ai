@@ -147,7 +147,11 @@ final class GuidedGenerationCommitService
 
     private function run(Business $business, Website $website, WebsiteTemplate $template, int $actorUserId, string $callerIdempotencyKey, string $mode, ?string $fenceToken, ?array $customSection = null, ?array $customerFaq = null, ?array $catalogItemUids = null, ?array $serviceAreas = null, ?array $blueprint = null): WebsiteGuidedGenerationAttempt
     {
-        $plan = $this->pageStrategy->buildPlan($business, $template, $website, $customSection, $catalogItemUids, $serviceAreas);
+        $ownerAnswers = (array) ($blueprint['answers'] ?? []);
+        $plan = $this->pageStrategy->withOwnerPages([
+            'content' => (array) ($ownerAnswers[\App\Library\Website\Setup\PageContent::ANSWER_KEY] ?? []),
+            'legal' => \App\Library\Website\Setup\WizardPresentationAnswers::legalFrom($ownerAnswers),
+        ])->buildPlan($business, $template, $website, $customSection, $catalogItemUids, $serviceAreas);
         $aiPlan = WebsitePageStrategy::withoutAiUnfillableSections($plan);
         $facts = $this->client->canonicalFacts($business);
         $materialBase = $this->materialIdempotencyBase($template, $mode, $plan, $facts, $callerIdempotencyKey, $blueprint);
@@ -700,7 +704,7 @@ final class GuidedGenerationCommitService
     private function homeCoveredPlaces(Business $business, array $pages): array
     {
         $home = collect($pages)->firstWhere('is_home', true);
-        $hasHub = collect((array) ($home['sections'] ?? []))->contains(fn ($section) => str_contains(mb_strtolower((string) ($section['data']['heading'] ?? '')), 'areas we serve'));
+        $hasHub = collect((array) ($home['sections'] ?? []))->contains(fn ($section) => str_contains(mb_strtolower(\App\Library\Website\Design\WebsiteDesign::stripAccentMarkers((string) ($section['data']['heading'] ?? ''))), 'areas we serve'));
 
         if (! $hasHub) {
             return [];

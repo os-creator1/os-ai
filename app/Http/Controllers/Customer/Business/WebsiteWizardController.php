@@ -22,6 +22,7 @@ use App\Library\Website\Setup\WebsiteCreationStage;
 use App\Library\Website\Setup\WebsiteCreationStateResolver;
 use App\Library\Business\BusinessImageStore;
 use App\Library\Website\Gallery\ImageAltText;
+use App\Library\Website\Setup\PageContent;
 use App\Library\Website\Setup\ServiceAreaDetails;
 use App\Library\Website\Setup\ServiceAreaList;
 use App\Library\Website\Setup\WebsiteReviewSourceStatus;
@@ -774,6 +775,38 @@ class WebsiteWizardController extends CustomerBaseController
                     $galleryUids,
                 );
             }
+
+            // The optional page content of each event type, area or booth also travels with its row, and is stored beside the
+            // lists as one companion answer (`_page_content`, keyed event:/area:/booth: + the row's slug). This step replaces only
+            // ITS OWN kind of keys, so the other lists' content is never lost; a submission that carries no page payload at all
+            // (an older form) leaves what was saved untouched.
+            if ($screenStep['page_content'] ?? false) {
+                $isAreaList = ($screenStep['input_type'] ?? '') === 'string_list';
+                $kind = $isAreaList ? 'area' : (($screenStep['item_kind'] ?? '') === 'event' ? 'event' : 'booth');
+                $carries = $isAreaList ? $stepRequest->has('page_details') : $stepRequest->has('items');
+
+                if ($carries) {
+                    $uids = $response->website->assets()
+                        ->where('purpose', \App\Enums\Website\WebsiteAssetPurpose::Gallery->value)
+                        ->pluck('uid')->all();
+
+                    if ($isAreaList) {
+                        $names = (array) $stepRequest->input('value', []);
+                        $payloads = (array) $stepRequest->input('page_details', []);
+                    } else {
+                        $items = array_values(array_filter((array) $stepRequest->input('items', []), fn ($item) => is_array($item) && trim((string) ($item['name'] ?? '')) !== ''));
+                        $names = array_map(fn ($item) => (string) ($item['name'] ?? ''), $items);
+                        $payloads = array_map(fn ($item) => $item['page_content'] ?? null, $items);
+                    }
+
+                    $kept = array_filter(
+                        (array) ($values[PageContent::ANSWER_KEY] ?? ($response->answers[PageContent::ANSWER_KEY] ?? [])),
+                        fn ($key) => ! str_starts_with((string) $key, $kind . ':'),
+                        ARRAY_FILTER_USE_KEY,
+                    );
+                    $values[PageContent::ANSWER_KEY] = $kept + PageContent::fromSubmission($kind, $names, $payloads, $uids);
+                }
+            }
         }
 
         return $values;
@@ -1320,7 +1353,7 @@ class WebsiteWizardController extends CustomerBaseController
 
         $request->validate([
             'photos' => 'required|array|max:20',
-            'photos.*' => 'required|image|mimes:jpeg,jpg,png,webp|max:8192',
+            'photos.*' => 'required|image|mimes:' . ($request->input('category_tag') === WebsiteGalleryManager::BADGE_CATEGORY ? 'jpeg,jpg,png,webp,gif' : 'jpeg,jpg,png,webp') . '|max:8192',
         ]);
 
         // Independent-review correction round 4 (item 6) — the same
@@ -1405,7 +1438,7 @@ class WebsiteWizardController extends CustomerBaseController
         $asset = WebsiteAsset::where('website_id', $website->id)->where('uid', $assetUid)->where('purpose', WebsiteAssetPurpose::Gallery->value)->first();
         abort_unless($asset !== null, 404);
 
-        $request->validate(['title' => 'nullable|string|max:160', 'category_tag' => 'nullable|string|max:80', 'alt_text' => 'nullable|string|max:160']);
+        $request->validate(['title' => 'nullable|string|max:160', 'category_tag' => 'nullable|string|max:80', 'alt_text' => 'nullable|string|max:160', 'rendition' => 'nullable|file|mimes:webp|max:8192']);
 
         // A niche that defines a category vocabulary for its gallery step
         // accepts only those keys — never free text.
@@ -1426,10 +1459,15 @@ class WebsiteWizardController extends CustomerBaseController
                 if ($request->boolean('is_cover')) {
                     $this->gallery->setCover($website, $asset);
                 }
+
+                // An optional ready-made rendition (WebP, same picture) offered to browsers beside the original.
+                if ($request->hasFile('rendition')) {
+                    $this->gallery->attachRendition($website, $asset, $request->file('rendition'));
+                }
             });
-        } catch (GenerationInProgressException $e) {
+        } catch (InvalidWebsiteAssetException|GenerationInProgressException $e) {
             if ($request->expectsJson()) {
-                return $this->jsonError($e->getMessage(), 409);
+                return $this->jsonError($e->getMessage(), $e instanceof GenerationInProgressException ? 409 : 422);
             }
 
             return redirect()->route('customer.workspaces.businesses.website.setup.step', [$workspaceUid, $businessUid, $stepKey])->with([

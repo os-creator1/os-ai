@@ -296,15 +296,15 @@ class WebsiteTemplateSeeder extends Seeder
             'pages' => [
                 ['page_type' => 'home', 'is_home' => true, 'allowed_section_types' => ['hero', 'services', 'image_text', 'testimonials', 'faq', 'cta', 'contact_details', 'gallery'], 'default_section_order' => ['hero', 'services', 'image_text', 'testimonials', 'faq', 'cta', 'contact_details']],
                 ['page_type' => 'services_overview', 'is_home' => false, 'allowed_section_types' => ['hero', 'services', 'cta', 'contact_details'], 'default_section_order' => ['hero', 'services', 'contact_details']],
-                ['page_type' => 'service_detail', 'is_home' => false, 'allowed_section_types' => ['hero', 'text', 'image_text', 'services', 'testimonials', 'faq', 'cta', 'contact_details'], 'default_section_order' => ['hero', 'text', 'image_text', 'faq', 'cta', 'contact_details']],
+                ['page_type' => 'service_detail', 'is_home' => false, 'allowed_section_types' => ['hero', 'text', 'image_text', 'services', 'testimonials', 'faq', 'cta', 'contact_details', 'gallery', 'backdrops'], 'default_section_order' => ['hero', 'text', 'image_text', 'faq', 'cta', 'contact_details']],
                 // An event type the owner described (weddings, corporate events, parties): the occasion someone is hiring for.
-                ['page_type' => 'event_detail', 'is_home' => false, 'allowed_section_types' => ['hero', 'text', 'image_text', 'services', 'testimonials', 'faq', 'cta', 'contact_details'], 'default_section_order' => ['hero', 'text', 'services', 'testimonials', 'faq', 'cta', 'contact_details']],
+                ['page_type' => 'event_detail', 'is_home' => false, 'allowed_section_types' => ['hero', 'text', 'image_text', 'services', 'testimonials', 'faq', 'cta', 'contact_details', 'gallery', 'backdrops'], 'default_section_order' => ['hero', 'text', 'services', 'testimonials', 'faq', 'cta', 'contact_details']],
                 ['page_type' => 'packages', 'is_home' => false, 'allowed_section_types' => ['hero', 'services', 'cta', 'contact_details'], 'default_section_order' => ['hero', 'services', 'contact_details']],
                 ['page_type' => 'about', 'is_home' => false, 'allowed_section_types' => ['hero', 'text', 'testimonials', 'contact_details'], 'default_section_order' => ['hero', 'text', 'testimonials', 'contact_details']],
                 ['page_type' => 'faq', 'is_home' => false, 'allowed_section_types' => ['hero', 'faq', 'contact_details'], 'default_section_order' => ['hero', 'faq', 'contact_details']],
                 ['page_type' => 'gallery', 'is_home' => false, 'allowed_section_types' => ['hero', 'gallery', 'cta', 'contact_details'], 'default_section_order' => ['hero', 'gallery', 'contact_details']],
                 ['page_type' => 'contact', 'is_home' => false, 'allowed_section_types' => ['hero', 'contact_details', 'form'], 'default_section_order' => ['hero', 'contact_details', 'form']],
-                ['page_type' => 'location', 'is_home' => false, 'allowed_section_types' => ['hero', 'text', 'services', 'faq', 'cta', 'contact_details'], 'default_section_order' => ['hero', 'text', 'services', 'faq', 'contact_details']],
+                ['page_type' => 'location', 'is_home' => false, 'allowed_section_types' => ['hero', 'text', 'services', 'faq', 'cta', 'contact_details', 'gallery', 'backdrops'], 'default_section_order' => ['hero', 'text', 'services', 'faq', 'contact_details']],
                 // Website Builder redesign — only planned when the Business
                 // has at least one real BusinessBackdrop (WebsitePageStrategy::
                 // backdropsEligible()); the 'backdrops' section itself is
@@ -315,6 +315,9 @@ class WebsiteTemplateSeeder extends Seeder
                 // content itself is applied server-side from that answer,
                 // never written by the main guided-generation AI call.
                 ['page_type' => 'custom_section', 'is_home' => false, 'allowed_section_types' => ['hero', 'custom_section', 'cta', 'contact_details'], 'default_section_order' => ['hero', 'custom_section', 'contact_details']],
+                // An owner-written legal document (privacy policy, terms): a title, then the document exactly as the owner wrote it. Only
+                // planned when the owner supplied the document; the platform never writes legal text.
+                ['page_type' => 'legal', 'is_home' => false, 'allowed_section_types' => ['hero', 'text', 'contact_details'], 'default_section_order' => ['hero', 'text', 'contact_details']],
             ],
         ];
     }

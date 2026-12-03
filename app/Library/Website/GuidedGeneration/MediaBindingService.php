@@ -110,6 +110,12 @@ final class MediaBindingService
                 continue;
             }
 
+            // A page composed with its own areas list (the Luxury Photo Booth destination page) already links every place; it gets no
+            // second, generated "also serving" strip or services list.
+            if (collect($page['sections'] ?? [])->contains(fn ($section) => ($section['data']['ref'] ?? null) === 'areas')) {
+                continue;
+            }
+
             // A place page leads on to the real service pages (up to three, as linked cards), so a visitor and a crawler
             // both reach "what do you do here" from "where do you work". Planned pages only; nothing is invented.
             $serviceItems = array_map(
@@ -221,7 +227,7 @@ final class MediaBindingService
         $hasPhone = trim((string) ($website->business?->phone ?? '')) !== '';
 
         foreach ($pages as $index => $page) {
-            if (! in_array($page['page_type'] ?? null, ['service_detail', 'event_detail'], true)) {
+            if (! in_array($page['page_type'] ?? null, ['service_detail', 'event_detail'], true) || $this->composedByDesign($page)) {
                 continue;
             }
 
@@ -265,7 +271,7 @@ final class MediaBindingService
         }
 
         foreach ($pages as $index => $page) {
-            if (! in_array($page['page_type'] ?? null, ['service_detail', 'event_detail'], true)) {
+            if (! in_array($page['page_type'] ?? null, ['service_detail', 'event_detail'], true) || $this->composedByDesign($page)) {
                 continue;
             }
 
@@ -300,6 +306,15 @@ final class MediaBindingService
         }
 
         return $pages;
+    }
+
+    /**
+     * A page the design composed itself (the Luxury Photo Booth destination page carries its own introduction, availability band, areas
+     * list and closing call to action): it gets no generated inquiry panel or second closing band stacked on top.
+     */
+    private function composedByDesign(array $page): bool
+    {
+        return collect($page['sections'] ?? [])->contains(fn ($section) => in_array($section['data']['ref'] ?? null, ['areas', 'closing'], true));
     }
 
     /**
@@ -392,7 +407,7 @@ final class MediaBindingService
             }
 
             foreach ($pages as $index => $page) {
-                if (($page['page_type'] ?? null) !== $group['type'] || empty($page['slug']) || ! $group['eligible']($page)) {
+                if (($page['page_type'] ?? null) !== $group['type'] || empty($page['slug']) || ! $group['eligible']($page) || $this->composedByDesign($page)) {
                     continue;
                 }
 
@@ -436,13 +451,40 @@ final class MediaBindingService
 
         foreach ($pages as $index => $page) {
             if (empty($page['is_home'])) {
+                // A destination page copies the home page's "Areas we serve" list: its items carry bare city names, so they are bound to the
+                // full place identities (and the generated pages) exactly as on the home page.
+                $sections = (array) ($page['sections'] ?? []);
+                $fillAt = collect($sections)->search(fn ($section) => ! empty($section['data']['fill_areas']));
+                if ($fillAt !== false) {
+                    $suffix = trim((string) ($sections[$fillAt]['data']['name_suffix'] ?? ''));
+                    $sections[$fillAt]['data']['items'] = array_map(
+                        fn (array $item) => ['name' => \Illuminate\Support\Str::limit(trim($item['name'] . ($suffix !== '' ? ' ' . $suffix : '')), 120, '')] + $item,
+                        $this->areaHubItems(array_slice($places->all(), 0, self::HUB_LIMIT), $pages),
+                    );
+                    $pages[$index]['sections'] = $sections;
+                }
+
                 continue;
             }
 
             $sections = (array) ($page['sections'] ?? []);
 
-            if (collect($sections)->contains(fn ($section) => str_contains(mb_strtolower((string) ($section['data']['heading'] ?? '')), 'areas we serve'))) {
-                return $pages;
+            // A section the generator marked `fill_areas` (Luxury Photo Booth link list) takes its items from the confirmed places that have
+            // (or lack) pages of their own, keeping the owner's wording after each place name.
+            $fillAt = collect($sections)->search(fn ($section) => ! empty($section['data']['fill_areas']));
+            if ($fillAt !== false) {
+                $suffix = trim((string) ($sections[$fillAt]['data']['name_suffix'] ?? ''));
+                $sections[$fillAt]['data']['items'] = array_map(
+                    fn (array $item) => ['name' => \Illuminate\Support\Str::limit(trim($item['name'] . ($suffix !== '' ? ' ' . $suffix : '')), 120, '')] + $item,
+                    $this->areaHubItems(array_slice($places->all(), 0, self::HUB_LIMIT), $pages),
+                );
+                $pages[$index]['sections'] = $sections;
+
+                continue;
+            }
+
+            if (collect($sections)->contains(fn ($section) => str_contains(mb_strtolower(\App\Library\Website\Design\WebsiteDesign::stripAccentMarkers((string) ($section['data']['heading'] ?? ''))), 'areas we serve'))) {
+                continue;
             }
 
             $hub = ['type' => 'services', 'data' => [
@@ -453,8 +495,6 @@ final class MediaBindingService
             $at = collect($sections)->search(fn ($section) => in_array($section['type'] ?? null, ['cta', 'contact_details'], true));
             array_splice($sections, $at === false ? count($sections) : $at, 0, [$hub]);
             $pages[$index]['sections'] = $sections;
-
-            return $pages;
         }
 
         return $pages;
@@ -560,9 +600,9 @@ final class MediaBindingService
         // for one narrow, already-bound purpose each — see
         // bindCustomSection()/mirrorPackageImages()). Ordered by the
         // owner's own gallery `sort_order`, not insertion id.
-        // An image the owner categorised as an award/press badge belongs to the badge strip only: never the hero, a photo slot or the Gallery.
+        // An image the owner categorised as an award/press badge (or a small section icon) belongs to that strip/mark only: never the hero, a photo slot or the Gallery.
         $assets = $website->assets()->where('purpose', WebsiteAssetPurpose::Gallery->value)
-            ->where(fn ($query) => $query->whereNull('category_tag')->orWhere('category_tag', '!=', 'award_badge'))
+            ->where(fn ($query) => $query->whereNull('category_tag')->orWhereNotIn('category_tag', ['award_badge', 'section_icon', 'closing_background']))
             ->orderBy('sort_order')->orderBy('id')->get();
         $warnings = $formWarnings;
 
@@ -570,7 +610,7 @@ final class MediaBindingService
             $warnings[] = 'No uploaded photos are available yet — every page was generated without any photography.';
             $pages = $this->stripUnfillableImageTextSections($pages, $warnings);
 
-            return ['pages' => $this->fillGalleryFromAssets($pages, $assets->all(), $warnings), 'warnings' => $warnings];
+            return ['pages' => $this->fillGalleryFromAssets($website, $pages, $assets->all(), $warnings), 'warnings' => $warnings];
         }
 
         // Independent-review correction round 2 — the owner's selected
@@ -661,7 +701,7 @@ final class MediaBindingService
         // ever leaves a slot genuinely unfillable.
         $pages = $this->stripUnfillableImageTextSections($pages, $warnings);
 
-        return ['pages' => $this->fillGalleryFromAssets($pages, $assets->all(), $warnings), 'warnings' => $warnings];
+        return ['pages' => $this->fillGalleryFromAssets($website, $pages, $assets->all(), $warnings), 'warnings' => $warnings];
     }
 
     /**
@@ -1044,7 +1084,7 @@ final class MediaBindingService
                         $extras = $service === null ? [] : $service->images->reject(fn ($image) => $image->id === $coverId)->take(1)
                             ->map(fn (BusinessServiceImage $image) => $this->mirroredServiceAsset($website, $image)->uid)->values()->all();
 
-                        if ($extras !== [] && ! empty($section['data']['editorial'])) {
+                        if ($extras !== [] && ! empty($section['data']['editorial']) && empty($item['extra_images'])) {
                             $pages[$index]['sections'][$sectionIndex]['data']['items'][$itemIndex]['extra_images'] = $extras;
                         }
                     }
@@ -1143,7 +1183,39 @@ final class MediaBindingService
      *
      * @param  array<int, \App\Models\WebsiteAsset>  $assets
      */
-    private function fillGalleryFromAssets(array $pages, array $assets, array &$warnings): array
+    private function galleryPageLimit(Website $website): int
+    {
+        return \App\Library\Website\Gallery\WebsiteGalleryManager::maxGalleryFor($website);
+    }
+
+    /** Every asset uid a page's sections already show (hero, strips, icons, cards ...), so the Gallery page can list the rest. */
+    private function usedAssetUids(array $pages): array
+    {
+        $used = [];
+        $walk = function ($node, string $key = '') use (&$walk, &$used) {
+            if (is_array($node)) {
+                foreach ($node as $k => $v) {
+                    $walk($v, is_string($k) ? $k : $key);
+                }
+
+                return;
+            }
+            if (is_string($node) && in_array($key, ['background_image', 'strip_images', 'image', 'icon', 'badge_image', 'image_secondary', 'extra_images', 'images', 'mobile_image'], true)
+                && preg_match('/^[0-9a-f-]{36}$/i', $node) === 1) {
+                $used[$node] = true;
+            }
+        };
+
+        foreach ($pages as $page) {
+            if (($page['page_type'] ?? null) !== 'gallery') {
+                $walk($page['sections'] ?? []);
+            }
+        }
+
+        return array_keys($used);
+    }
+
+    private function fillGalleryFromAssets(Website $website, array $pages, array $assets, array &$warnings): array
     {
         foreach ($pages as $index => $page) {
             if (($page['page_type'] ?? null) !== 'gallery') {
@@ -1156,7 +1228,12 @@ final class MediaBindingService
                 continue;
             }
 
-            $items = array_map(fn ($asset) => ['image' => $asset->uid], array_slice($assets, 0, 24));
+            // The Luxury Photo Booth Gallery lists the owner's event photos: the ones no other page already shows (cover, strips, page photos).
+            $pool = (string) $website->template_key === 'photo_booth_reference_kaleb'
+                ? array_values(array_filter($assets, fn ($asset) => ! in_array($asset->uid, $this->usedAssetUids($pages), true)))
+                : $assets;
+            $pool = $pool === [] ? $assets : $pool;
+            $items = array_map(fn ($asset) => array_filter(['image' => $asset->uid, 'shape' => (string) $website->template_key !== 'photo_booth_reference_kaleb' ? null : match ((string) $asset->category_tag) { 'tile_wide' => 'wide', 'tile_square' => 'square', default => null }]), array_slice($pool, 0, max(24, $this->galleryPageLimit($website))));
             $pages[$index]['sections'] = $this->withContentSection($page['sections'] ?? [], ['type' => 'gallery', 'data' => ['heading' => 'Photos', 'items' => $items]]);
         }
 

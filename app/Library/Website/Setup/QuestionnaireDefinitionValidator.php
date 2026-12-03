@@ -22,7 +22,7 @@ use DomainException;
  */
 final class QuestionnaireDefinitionValidator
 {
-    public const MAX_STEPS = 60;
+    public const MAX_STEPS = 72;
 
     public const MAX_HELP_TEXT = 500;
 
@@ -354,7 +354,7 @@ final class QuestionnaireDefinitionValidator
      */
     private function validateStepFlags(string $key, array $step, string $inputType, string $targetModule): void
     {
-        foreach (['suggest', 'shared_fact', 'area_pages', 'area_details', 'complete_list', 'owner_confirms'] as $flag) {
+        foreach (['suggest', 'shared_fact', 'area_pages', 'area_details', 'page_content', 'complete_list', 'owner_confirms'] as $flag) {
             if (! array_key_exists($flag, $step)) {
                 continue;
             }
@@ -401,6 +401,15 @@ final class QuestionnaireDefinitionValidator
 
         if (array_key_exists('area_details', $step) && ! ($inputType === 'string_list' && $targetModule === 'business_location')) {
             throw new DomainException("Step '{$key}' sets area_details, which only a business_location string_list supports.");
+        }
+
+        if (array_key_exists('max_length', $step) && (! is_int($step['max_length']) || $step['max_length'] < 1 || ! in_array($inputType, ['textarea', 'text'], true)
+            || $step['max_length'] > ($inputType === 'text' ? QuestionnaireAnswerValidator::MAX_TEXT : QuestionnaireAnswerValidator::MAX_DOCUMENT))) {
+            throw new DomainException("Step '{$key}' has an invalid max_length (a whole number up to " . QuestionnaireAnswerValidator::MAX_DOCUMENT . ' on a textarea step, up to ' . QuestionnaireAnswerValidator::MAX_TEXT . ' on a text step).');
+        }
+
+        if (array_key_exists('page_content', $step) && ! (($inputType === 'string_list' && $targetModule === 'business_location') || ($inputType === 'repeatable_group' && $targetModule === 'business_service'))) {
+            throw new DomainException("Step '{$key}' sets page_content, which only a service-area list or a booth / event card list supports.");
         }
 
         if (($step['shared_fact'] ?? false) && ! in_array($targetModule, ['business', 'business_location'], true)) {

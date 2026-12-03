@@ -64,7 +64,7 @@ final class WebsiteNavigationBuilder
      * @param  array<int, array{uid: string, title: string, is_home: bool, slug?: ?string, url: string, role?: ?string}>  $pages
      * @return array{primary: array<int, array<string, mixed>>, footer: array<string, array<int, array{title: string, url: string}>>, has_pages: bool}
      */
-    public function build(array $pages, ?string $currentUid = null): array
+    public function build(array $pages, ?string $currentUid = null, bool $luxury = false, array $menuLabels = []): array
     {
         $home = null;
         $overview = null;
@@ -112,6 +112,53 @@ final class WebsiteNavigationBuilder
         $children = fn (array $list): array => array_map($child, array_slice($list, 0, self::MAX_DROPDOWN_CHILDREN));
 
         $primary = [];
+
+        if ($luxury) {
+            // Luxury Photo Booth menu: the pages a visitor browses, no Home/About/Contact entries (the logo goes home, the button books).
+            // Labels are the owner's (`menu_labels`: "kind or page title | Label"), with plain defaults for the two fixed destinations.
+            $label = fn (string $key, array $page, string $default) => $menuLabels[mb_strtolower($key)] ?? $menuLabels[mb_strtolower((string) $page['title'])] ?? $default;
+            $labelled = fn (array $page, string $key, string $default) => array_merge($item($page), ['title' => $label($key, $page, $default)]);
+            // A dropdown entry (a place or an event) reads the way the owner labelled it, else as its page is titled.
+            $children = fn (array $list): array => array_map(
+                fn (array $page) => array_merge($item($page), ['title' => $menuLabels[mb_strtolower((string) $page['title'])] ?? $page['title']]),
+                array_slice($list, 0, self::MAX_DROPDOWN_CHILDREN),
+            );
+
+            if ($gallery !== null) {
+                $primary[] = $labelled($gallery, 'gallery', 'Event Gallery');
+            }
+            if ($backdrops !== null) {
+                $primary[] = $labelled($backdrops, 'backdrops', 'Backdrop Collection');
+            }
+            if ($areas !== []) {
+                $primary[] = ['title' => $menuLabels['locations'] ?? 'Locations', 'url' => null, 'current' => false, 'children' => $children($areas)];
+            }
+            if ($events !== []) {
+                $primary[] = ['title' => $menuLabels['events'] ?? 'Events', 'url' => null, 'current' => false, 'children' => $children($events)];
+            }
+            foreach ($services as $servicePage) {
+                $primary[] = $labelled($servicePage, (string) $servicePage['title'], (string) $servicePage['title']);
+            }
+
+            // The blog keeps its entry once it has a published article (its own behaviour, unchanged).
+            if ($blog !== null) {
+                $primary[] = $item($blog);
+            }
+
+            foreach ($primary as &$entry) {
+                $entry['current'] = $entry['current'] || (bool) array_filter($entry['children'], fn ($c) => $c['current']);
+            }
+            unset($entry);
+
+            $link = fn (array $page): array => ['title' => $page['title'], 'url' => $page['url']];
+            $exploreLux = array_values(array_map($link, array_filter([$home, $gallery, $backdrops], fn ($p) => $p !== null)));
+
+            return [
+                'primary' => $primary,
+                'footer' => ['explore' => $exploreLux, 'services' => [], 'areas' => []],
+                'has_pages' => count($pages) > 1,
+            ];
+        }
 
         if ($home !== null) {
             $primary[] = $item($home);

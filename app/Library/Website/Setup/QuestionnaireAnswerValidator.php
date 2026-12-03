@@ -25,6 +25,9 @@ final class QuestionnaireAnswerValidator
 
     public const MAX_TEXTAREA = 5000;
 
+    /** The most a step may allow through its own `max_length` (an owner-pasted document such as a privacy policy). */
+    public const MAX_DOCUMENT = 12000;
+
     public const MAX_REPEATABLE_ITEMS = 30;
 
     public const MAX_ITEM_NAME = 160;
@@ -70,9 +73,10 @@ final class QuestionnaireAnswerValidator
         }
 
         match ($inputType) {
-            'text', 'tel' => $this->validateText($value, self::MAX_TEXT),
+            // A step may allow fewer characters than the general limit (never more) through its own `max_length`.
+            'text', 'tel' => $this->validateText($value, max(1, min(self::MAX_TEXT, (int) ($step['max_length'] ?? self::MAX_TEXT)))),
             'email' => $draft ? $this->validateText($value, self::MAX_TEXT) : $this->validateEmail($value, $required),
-            'textarea' => $this->validateText($value, self::MAX_TEXTAREA),
+            'textarea' => $this->validateText($value, max(1, min(self::MAX_DOCUMENT, (int) ($step['max_length'] ?? self::MAX_TEXTAREA)))),
             'select' => $this->validateSelect($step, $value),
             'multi_select' => $this->validateMultiSelect($step, $value),
             'boolean' => $this->validateBoolean($value),

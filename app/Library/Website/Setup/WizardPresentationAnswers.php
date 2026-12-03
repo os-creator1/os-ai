@@ -209,6 +209,56 @@ final class WizardPresentationAnswers
     }
 
     /**
+     * The owner-written pages beyond the lists: the per-page content (`_page_content`) and the legal documents, as
+     * ['content' => map, 'legal' => key => ['title' => string, 'body' => string]] (only documents with a title or a body).
+     *
+     * @return array{content: array<string, array<string, mixed>>, legal: array<string, array{title: string, body: string}>}
+     */
+    public static function ownerPages(?QuestionnaireResponse $response): array
+    {
+        if ($response === null) {
+            return ['content' => [], 'legal' => []];
+        }
+
+        $content = $response->answer(PageContent::ANSWER_KEY);
+        $answers = [];
+        foreach (array_keys(self::LEGAL_PAGES) as $key) {
+            $answers['legal_' . $key . '_title'] = $response->answer('legal_' . $key . '_title');
+            $answers['legal_' . $key . '_body'] = $response->answer('legal_' . $key . '_body');
+        }
+
+        return ['content' => is_array($content) ? $content : [], 'legal' => self::legalFrom($answers)];
+    }
+
+    /** The legal documents, keyed by kind: the page's address and the title used when the owner gave none. */
+    public const LEGAL_PAGES = [
+        'privacy' => ['slug' => 'privacy-policy', 'title' => 'Privacy Policy'],
+        'terms' => ['slug' => 'terms-and-conditions', 'title' => 'Terms & Conditions'],
+        'service' => ['slug' => 'terms-of-service', 'title' => 'Terms of Service'],
+    ];
+
+    /**
+     * @param  array<string, mixed>  $answers  the answers keyed legal_<kind>_title / legal_<kind>_body
+     * @return array<string, array{title: string, body: string}>
+     */
+    public static function legalFrom(array $answers): array
+    {
+        $out = [];
+
+        foreach (self::LEGAL_PAGES as $key => $page) {
+            $title = trim((string) preg_replace('/\s+/u', ' ', (string) ($answers['legal_' . $key . '_title'] ?? '')));
+            $body = trim(str_replace(["\r\n", "\r"], "\n", (string) ($answers['legal_' . $key . '_body'] ?? '')));
+
+            // A page needs the owner's document. A title alone is not a page.
+            if ($body !== '') {
+                $out[$key] = ['title' => mb_substr($title !== '' ? $title : $page['title'], 0, 120), 'body' => $body];
+            }
+        }
+
+        return $out;
+    }
+
+    /**
      * The owner's service areas, in the order they entered them (that order
      * is their priority), when the questionnaire collects them as a list.
      * Null for a questionnaire that does not (v1's free-text answer): no
@@ -236,7 +286,7 @@ final class WizardPresentationAnswers
         // with what the owner confirmed), and LocalAreaUsefulness decides which of them earn a page of their own.
         if (($step['area_details'] ?? false) === true) {
             return is_array($answer) && $answer !== []
-                ? ServiceAreaDetails::entries(ServiceAreaList::normalize($answer), $response->answer(ServiceAreaDetails::ANSWER_KEY))
+                ? ServiceAreaDetails::entries(ServiceAreaList::normalize($answer), $response->answer(ServiceAreaDetails::ANSWER_KEY), $response->answer(PageContent::ANSWER_KEY))
                 : null;
         }
 

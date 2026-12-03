@@ -222,6 +222,43 @@ class WebsiteResponsiveImageTest extends TestCase
         $this->assertStringContainsString('alt=""', $decorative);
     }
 
+    public function test_an_already_optimised_webp_is_delivered_as_supplied_only_when_the_template_asks_for_it(): void
+    {
+        $asset = [
+            'url' => 'https://x.test/images/o.webp', 'alt_text' => 'Supplied', 'width' => 1200, 'height' => 800,
+            'variants' => [['h' => 320, 'w' => 480, 'url' => 'https://x.test/v/o-480x320.webp'], ['h' => 853, 'w' => 1280, 'url' => 'https://x.test/v/o-1280x853.webp']],
+        ];
+        $jpeg = ['url' => 'https://x.test/images/o.jpg'] + $asset;
+
+        try {
+            ResponsiveImage::preserveSupplied(false);
+            $default = (string) ResponsiveImage::tag($asset, '100vw');
+            $this->assertStringContainsString('srcset=', $default, 'By default every template gets the derivatives.');
+
+            ResponsiveImage::preserveSupplied(true);
+            $kept = (string) ResponsiveImage::tag($asset, '100vw');
+            $this->assertStringContainsString('src="https://x.test/images/o.webp"', $kept, 'The stored WebP is delivered byte for byte, not re-derived.');
+            $this->assertStringNotContainsString('srcset', $kept);
+            $this->assertStringContainsString('width="1200" height="800"', $kept, 'Intrinsic dimensions stay explicit.');
+
+            $stillDerived = (string) ResponsiveImage::tag($jpeg, '100vw');
+            $this->assertStringContainsString('srcset=', $stillDerived, 'Only WebP renditions are preserved; a JPEG still gets derivatives.');
+        } finally {
+            ResponsiveImage::preserveSupplied(false);
+        }
+    }
+
+    public function test_only_the_kaleb_template_asks_for_supplied_renditions(): void
+    {
+        foreach (array_merge(WebsiteDesigns::all(), WebsiteDesigns::optInDesigns()) as $templateKey => $design) {
+            $this->assertSame(
+                $templateKey === 'photo_booth_reference_kaleb',
+                (bool) ($design->variants['preserve_renditions'] ?? false),
+                $templateKey . ' must not opt in to supplied renditions unless it is the Kaleb reference template.'
+            );
+        }
+    }
+
     public function test_an_asset_without_variants_renders_its_original_safely(): void
     {
         $tag = (string) ResponsiveImage::tag(['url' => 'https://x.test/images/old.jpg', 'alt_text' => 'Old', 'width' => 1200, 'height' => 800], '100vw');
