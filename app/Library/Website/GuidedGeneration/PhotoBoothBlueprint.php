@@ -554,6 +554,14 @@ final class PhotoBoothBlueprint
                 if (isset($c['booth_body'])) {
                     $sections[$index]['data']['body'] = Str::limit($c['booth_body'], 1200, '');
                 }
+                // The owner's own photos for this booth (website photos only): the first replaces the section's photo, the second its secondary one.
+                $boothPhotos = array_values(array_intersect((array) ($c['booth_photos'] ?? []), (array) ($f['gallery'] ?? [])));
+                if ($boothPhotos !== []) {
+                    $sections[$index]['data']['image'] = $boothPhotos[0];
+                    if (isset($boothPhotos[1])) {
+                        $sections[$index]['data']['image_secondary'] = $boothPhotos[1];
+                    }
+                }
 
                 break;
             }

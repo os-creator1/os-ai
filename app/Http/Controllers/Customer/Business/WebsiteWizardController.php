@@ -1465,9 +1465,9 @@ class WebsiteWizardController extends CustomerBaseController
                     $this->gallery->attachRendition($website, $asset, $request->file('rendition'));
                 }
             });
-        } catch (GenerationInProgressException $e) {
+        } catch (InvalidWebsiteAssetException|GenerationInProgressException $e) {
             if ($request->expectsJson()) {
-                return $this->jsonError($e->getMessage(), 409);
+                return $this->jsonError($e->getMessage(), $e instanceof GenerationInProgressException ? 409 : 422);
             }
 
             return redirect()->route('customer.workspaces.businesses.website.setup.step', [$workspaceUid, $businessUid, $stepKey])->with([

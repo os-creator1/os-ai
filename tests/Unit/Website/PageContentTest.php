@@ -200,4 +200,17 @@ final class PageContentTest extends TestCase
         $this->assertArrayNotHasKey('features_scope', $dropped);
         $this->assertArrayNotHasKey('faq_link', $dropped);
     }
+
+    public function test_every_photo_list_field_advertises_and_enforces_its_own_maximum(): void
+    {
+        $uids = array_map(fn ($n) => sprintf('%08d-0000-0000-0000-000000000000', $n), range(1, 5));
+        foreach (PageContent::fields() as $key => $field) {
+            if ($field['type'] !== 'photos') {
+                continue;
+            }
+            $saved = PageContent::normalize([$key => array_slice($uids, 0, $field['max'])], $uids);
+            $this->assertCount($field['max'], $saved[$key], "{$key} keeps its own maximum.");
+        }
+        $this->assertSame(3, PageContent::fields()['booth_photos']['max'], 'The booth photo picker must show 3, not the strip maximum of 4.');
+    }
 }

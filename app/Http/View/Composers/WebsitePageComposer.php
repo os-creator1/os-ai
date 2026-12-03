@@ -94,7 +94,7 @@ final class WebsitePageComposer
             'legalPages' => collect(\App\Library\Website\Setup\WizardPresentationAnswers::LEGAL_PAGES)
                 ->map(fn ($legal) => collect($pages)->first(fn ($candidate) => ($candidate['slug'] ?? null) === $legal['slug'] && ! empty($candidate['url'])))
                 ->filter()
-                ->map(fn ($candidate) => ['title' => (string) ($candidate['title'] ?? ''), 'url' => (string) $candidate['url']])
+                ->map(fn ($candidate, $kind) => ['kind' => (string) $kind, 'title' => (string) ($candidate['title'] ?? ''), 'url' => (string) $candidate['url']])
                 ->values()->all(),
             'brandStyle' => BrandColors::themeStyle($theme),
             'paletteClasses' => BrandColors::paletteClasses($theme),

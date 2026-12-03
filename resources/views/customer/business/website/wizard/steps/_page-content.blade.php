@@ -27,12 +27,13 @@
             @foreach ($group['fields'] as $fieldKey => $field)
                 @php
                     $value = $pageSaved[$fieldKey] ?? ($field['type'] === 'photos' ? [] : '');
+                    $fieldMax = (int) ($field['max'] ?? $stripMax);
                     $inputId = 'pc-' . $groupKey . '-' . $fieldKey . '-' . \Illuminate\Support\Str::random(6);
                 @endphp
                 <div class="mb-2">
                     @if ($field['type'] === 'photos')
                         <div class="small mb-1" id="{{ $inputId }}-label">{{ $field['label'] }}
-                            <span class="ms-2 fw-bold" data-page-photo-count role="status" data-max="{{ $stripMax }}">{{ count((array) $value) }} of {{ $stripMax }} photos selected</span></div>
+                            <span class="ms-2 fw-bold" data-page-photo-count role="status" data-max="{{ $fieldMax }}">{{ count((array) $value) }} of {{ $fieldMax }} photos selected</span></div>
                         @if ($pagePhotos !== [])
                             <div class="d-flex flex-wrap gap-2" role="group" aria-labelledby="{{ $inputId }}-label" data-page-photos="{{ $fieldKey }}">
                                 @foreach ($pagePhotos as $photo)
