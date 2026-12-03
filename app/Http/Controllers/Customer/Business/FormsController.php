@@ -8,6 +8,7 @@ use App\Http\Controllers\Customer\Business\Concerns\AuthorizesFormsRequests;
 use App\Library\Forms\Builder\FormBuilderState;
 use App\Library\Forms\Builder\FormStarterTemplates;
 use App\Library\Forms\Embed\EmbedAppearance;
+use App\Library\Forms\Embed\EmbedConfirmation;
 use App\Library\Forms\Exceptions\FormRuleException;
 use App\Library\Forms\FormDefinitionNormalizer;
 use App\Library\Forms\FormManager;
@@ -234,6 +235,32 @@ class FormsController extends Controller
         }
 
         return $this->backToEdit($workspaceUid, $businessUid, $form)->with('flash_success', 'Embedded appearance saved. Your embedded form uses it right away.');
+    }
+
+    /** Save what the embedded confirmation shows besides the thank-you message. */
+    public function setEmbedConfirmation(Request $request, string $workspaceUid, string $businessUid, string $formUid, string $locationUid): RedirectResponse
+    {
+        [, $business, $location] = $this->formsLocationScope($workspaceUid, $businessUid, $locationUid);
+        $form = $this->formOrAbort($business, $formUid);
+
+        $data = $request->validate([
+            'summary' => ['nullable', 'array', 'max:'.EmbedConfirmation::MAX_SUMMARY],
+            'summary.*' => ['nullable', 'string', 'max:64'],
+            'steps' => ['nullable', 'array', 'max:'.EmbedConfirmation::MAX_STEPS],
+            'steps.*.title' => ['nullable', 'string', 'max:80'],
+            'steps.*.text' => ['nullable', 'string', 'max:240'],
+            'actions' => ['nullable', 'array'],
+            'actions.*.label' => ['nullable', 'string', 'max:40'],
+            'actions.*.url' => ['nullable', 'string', 'max:2048'],
+        ]);
+
+        try {
+            $this->forms->changeEmbedConfirmation($business, $form, $location, $data);
+        } catch (FormRuleException $exception) {
+            return $this->refused($exception);
+        }
+
+        return $this->backToEdit($workspaceUid, $businessUid, $form)->with('flash_success', 'Embedded confirmation saved.');
     }
 
     /**

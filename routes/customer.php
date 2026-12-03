@@ -2199,6 +2199,7 @@
             Route::post('/{formUid}/locations/{locationUid}', 'Business\FormsController@setLocation')->name('locations.set');
             Route::post('/{formUid}/locations/{locationUid}/embed-origins', 'Business\FormsController@setEmbedOrigin')->middleware('throttle:30,1')->name('locations.embed-origins');
             Route::post('/{formUid}/locations/{locationUid}/embed-appearance', 'Business\FormsController@setEmbedAppearance')->middleware('throttle:30,1')->name('locations.embed-appearance');
+            Route::post('/{formUid}/locations/{locationUid}/embed-confirmation', 'Business\FormsController@setEmbedConfirmation')->middleware('throttle:30,1')->name('locations.embed-confirmation');
 
             // Visual builder: autosave + preview are JSON; Notifications and
             // Analytics are read-only tabs. Submissions is the existing list

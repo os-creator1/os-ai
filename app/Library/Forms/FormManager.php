@@ -6,6 +6,7 @@ use App\Enums\Business\BusinessLocationLifecycleState;
 use App\Enums\Forms\FormDeploymentSource;
 use App\Enums\Forms\FormLifecycleState;
 use App\Library\Forms\Embed\EmbedAppearance;
+use App\Library\Forms\Embed\EmbedConfirmation;
 use App\Library\Forms\Embed\ExternalOrigin;
 use App\Library\Forms\Exceptions\FormRuleException;
 use App\Library\Forms\Exceptions\FormStaleVersionException;
@@ -340,6 +341,48 @@ final class FormManager
             }
 
             $deployment->forceFill(['embed_appearance' => EmbedAppearance::from($input)->toArray()])->save();
+
+            return $deployment;
+        });
+    }
+
+    /**
+     * Save the extra confirmation content (answer rows, next steps, action buttons) shown inside an embed. Same
+     * locking and ownership proof as changeEmbedAppearance(). Summary keys must be INPUT fields of the form's current
+     * version, so an owner cannot select something the form does not collect.
+     *
+     * @param  array<string, mixed>  $input  summary (field keys), steps, actions
+     */
+    public function changeEmbedConfirmation(Business $business, Form $form, BusinessLocation $location, array $input): FormDeployment
+    {
+        return DB::transaction(function () use ($business, $form, $location, $input): FormDeployment {
+            $locked = $this->lock($business, $form);
+
+            $deployment = FormDeployment::query()
+                ->where('form_id', $locked->id)
+                ->where('business_location_id', $location->id)
+                ->where('source', FormDeploymentSource::DirectLink->value)
+                ->where('is_enabled', true)
+                ->lockForUpdate()
+                ->first();
+
+            if ($deployment === null || ! BusinessLocation::query()->whereKey($location->id)->where('business_id', $locked->business_id)->exists()) {
+                throw new FormRuleException('Offer this form at the location before choosing what its confirmation shows.');
+            }
+
+            $inputKeys = collect($locked->currentVersion()->inputFields())->pluck('key')->all();
+            $input['summary'] = array_values(array_filter((array) ($input['summary'] ?? []), fn ($key) => in_array($key, $inputKeys, true)));
+
+            foreach (['primary', 'secondary'] as $slot) {
+                $action = (array) ($input['actions'][$slot] ?? []);
+                $url = trim((string) ($action['url'] ?? ''));
+
+                if ($url !== '' && EmbedConfirmation::destination($url) === null) {
+                    throw new FormRuleException('A button needs an https:// address, or a mailto:, tel: or sms: link.');
+                }
+            }
+
+            $deployment->forceFill(['embed_confirmation' => EmbedConfirmation::from($input)->toArray()])->save();
 
             return $deployment;
         });

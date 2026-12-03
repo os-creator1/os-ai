@@ -13,6 +13,8 @@
                 $url = $on ? route('public.forms.show', [$deployment->uid]) : null;
                 $embedCode = $on ? \App\Library\Forms\Embed\FormEmbedSnippet::html((string) $deployment->uid, (string) ($form->name ?? 'Form')) : null;
                 $look = $on ? \App\Library\Forms\Embed\EmbedAppearance::from($deployment->embed_appearance) : null;
+                $conf = $on ? \App\Library\Forms\Embed\EmbedConfirmation::from($deployment->embed_confirmation) : null;
+                $answerFields = $on ? ($form->currentVersion()?->inputFields() ?? []) : [];
             @endphp
             <div class="mgf-loc" data-location="{{ $location->uid }}">
                 <div class="mgf-loc-head">
@@ -87,6 +89,44 @@
                             <label style="display:block;margin:6px 0"><input type="hidden" name="hide_header" value="0"><input type="checkbox" name="hide_header" value="1" @checked($look->hideHeader)> Hide the form title and description (my page already has a heading)</label>
                             <p class="mb-2" style="font-size:12px;opacity:.75">Applies to the embedded form only; the form's own link is unchanged. If your page sets a dark colour scheme, a transparent form may show a solid backdrop &mdash; pick the matching background colour instead. Appearance changes apply to code you have already pasted that includes <code>?embed=1</code>; code copied before this update needs to be copied again once.</p>
                             <button type="submit" class="mgf-btn is-sm is-outline" data-role="forms-embed-appearance-save">Save appearance</button>
+                        </form>
+                        @php $confirmationRoute = route('customer.workspaces.businesses.forms.locations.embed-confirmation', array_merge($formScope, [$location->uid])); @endphp
+                        <form method="POST" action="{{ $confirmationRoute }}" class="fb-nav-form mgf-embed-confirmation" data-role="forms-embed-confirmation" style="margin:10px 0">
+                            @csrf
+                            <b>After someone submits (embedded form only)</b>
+                            <p class="mb-1" style="font-size:12px;opacity:.75">The thank-you message from the form is always shown. Everything below is optional: leave a part empty and it does not appear.</p>
+                            <fieldset style="border:0;margin:8px 0;padding:0">
+                                <legend style="font-size:13px;font-weight:600">Show these answers back, in this order</legend>
+                                @for ($slot = 0; $slot < \App\Library\Forms\Embed\EmbedConfirmation::MAX_SUMMARY; $slot++)
+                                    <select name="summary[]" class="form-control" style="margin:2px 0;max-width:340px" aria-label="Answer row {{ $slot + 1 }}">
+                                        <option value="">{{ $slot === 0 ? 'None' : '(empty)' }}</option>
+                                        @foreach ($answerFields as $field)
+                                            <option value="{{ $field['key'] }}" @selected(($conf->summary[$slot] ?? null) === $field['key'])>{{ $field['label'] }}</option>
+                                        @endforeach
+                                    </select>
+                                @endfor
+                                <span class="d-block" style="font-size:12px;opacity:.75">Only the fields you pick are shown, with the answer the visitor just gave. Empty answers are skipped.</span>
+                            </fieldset>
+                            <fieldset style="border:0;margin:8px 0;padding:0">
+                                <legend style="font-size:13px;font-weight:600">What happens next</legend>
+                                @for ($n = 0; $n < \App\Library\Forms\Embed\EmbedConfirmation::MAX_STEPS; $n++)
+                                    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:3px 0">
+                                        <input type="text" name="steps[{{ $n }}][title]" class="form-control" style="flex:1;min-width:180px" maxlength="80" placeholder="Step {{ $n + 1 }} title" aria-label="Step {{ $n + 1 }} title" value="{{ $conf->steps[$n]['title'] ?? '' }}">
+                                        <input type="text" name="steps[{{ $n }}][text]" class="form-control" style="flex:2;min-width:220px" maxlength="240" placeholder="Step {{ $n + 1 }} detail (for example your response time)" aria-label="Step {{ $n + 1 }} detail" value="{{ $conf->steps[$n]['text'] ?? '' }}">
+                                    </div>
+                                @endfor
+                            </fieldset>
+                            <fieldset style="border:0;margin:8px 0;padding:0">
+                                <legend style="font-size:13px;font-weight:600">Buttons</legend>
+                                @foreach (['primary' => 'Main button', 'secondary' => 'Second button'] as $slot => $slotLabel)
+                                    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:3px 0">
+                                        <input type="text" name="actions[{{ $slot }}][label]" class="form-control" style="flex:1;min-width:160px" maxlength="40" placeholder="{{ $slotLabel }} label" aria-label="{{ $slotLabel }} label" value="{{ $conf->actions[$slot]['label'] }}">
+                                        <input type="text" name="actions[{{ $slot }}][url]" class="form-control" style="flex:2;min-width:220px" maxlength="2048" placeholder="https://…, mailto:…, tel:… or sms:…" aria-label="{{ $slotLabel }} destination" value="{{ $conf->actions[$slot]['url'] }}">
+                                    </div>
+                                @endforeach
+                                <span class="d-block" style="font-size:12px;opacity:.75">A button appears only when it has both a label and a destination.</span>
+                            </fieldset>
+                            <button type="submit" class="mgf-btn is-sm is-outline" data-role="forms-embed-confirmation-save">Save confirmation</button>
                         </form>
                         <button type="button" class="mgf-btn is-outline" data-copy="{{ $embedCode }}" data-role="forms-embed-copy">@include('customer.business.forms._icon', ['n' => 'code']) Copy embed code</button>
                         <input type="text" class="sr-only" readonly value="{{ $embedCode }}" data-role="forms-embed-code" aria-label="Embed code for {{ $location->name ?: 'this location' }}" tabindex="-1">

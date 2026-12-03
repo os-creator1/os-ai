@@ -8,6 +8,7 @@ use App\Enums\GoogleAds\LeadAttributionSubjectType;
 use App\Http\Controllers\Controller;
 use App\Library\GoogleAds\Attribution\LeadAttributionRecorder;
 use App\Library\Forms\Embed\EmbedAppearance;
+use App\Library\Forms\Embed\EmbedConfirmation;
 use App\Library\Forms\Exceptions\FormUnavailableException;
 use App\Library\Forms\FormDeploymentContext;
 use App\Library\Forms\FormDeploymentResolver;
@@ -17,6 +18,7 @@ use App\Library\Forms\FormSubmissionService;
 use App\Models\FormSubmission;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Illuminate\Http\Response;
 use Illuminate\Validation\ValidationException;
@@ -121,10 +123,19 @@ class PublicFormController extends Controller
             );
         }
 
-        return redirect()->route('public.forms.thanks', ['deploymentUid' => $deploymentUid, 's' => $result->submission->uid] + $this->embedQuery($request));
+        if ($request->query('embed') === '1') {
+            // The embedded confirmation echoes this visitor's own answers, so its address is a short-lived signed one (the
+            // same 15 minutes as the conversion announcement). A refresh keeps working; a guessed, edited, expired or
+            // shared-later address shows no answers. Relative, so it verifies behind any proxy or custom domain.
+            return redirect()->to(URL::temporarySignedRoute(
+                'public.forms.thanks', now()->addMinutes(15), ['deploymentUid' => $deploymentUid, 's' => $result->submission->uid, 'embed' => 1], false,
+            ));
+        }
+
+        return redirect()->route('public.forms.thanks', ['deploymentUid' => $deploymentUid, 's' => $result->submission->uid]);
     }
 
-    public function thanks(Request $request, string $deploymentUid): View
+    public function thanks(Request $request, string $deploymentUid): Response
     {
         $context = $this->resolveOrNotFound($deploymentUid);
 
@@ -142,15 +153,38 @@ class PublicFormController extends Controller
             && $context->deployment->source === FormDeploymentSource::Website->value
             && $submission->created_at !== null && $submission->created_at->gt(now()->subMinutes(15));
 
-        return view('public.forms.thanks', [
-            'embed' => $this->embedFor($request, $context),
+        $embed = $this->embedFor($request, $context);
+        $version = $submission?->version ?? $context->version;
+        $extras = null;
+
+        // Answers are shown only for THIS deployment's own submission AND an unexpired signature minted for this visitor's
+        // redirect. Anything else (a bare ?s=, a forged or other-deployment id, an old link) gets the compact message.
+        if ($embed !== null && $submission !== null && $request->hasValidRelativeSignature()) {
+            $config = EmbedConfirmation::from($context->deployment->embed_confirmation);
+            $extras = [
+                'name' => EmbedConfirmation::firstName($version, $submission),
+                'rows' => $config->rows($version, $submission),
+                'steps' => $config->steps,
+                'actions' => $config->visibleActions(),
+            ];
+        } elseif ($embed !== null) {
+            $config = EmbedConfirmation::from($context->deployment->embed_confirmation);
+            $extras = ['name' => null, 'rows' => [], 'steps' => $config->steps, 'actions' => $config->visibleActions()];
+        }
+
+        $response = response()->view('public.forms.thanks', [
+            'embed' => $embed,
+            'extras' => $extras,
             'context' => $context,
-            'version' => $submission?->version ?? $context->version,
+            'version' => $version,
             'announce' => $announce ? [
                 'submission_uid' => (string) $submission->uid,
                 'deployment_uid' => (string) $context->deployment->uid,
             ] : null,
         ]);
+
+        // A page that may echo one visitor's answers is never stored by a shared cache.
+        return $extras !== null && $extras['rows'] !== [] ? $response->header('Cache-Control', 'no-store, private') : $response;
     }
 
     /**

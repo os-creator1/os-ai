@@ -15,3 +15,13 @@ Setup: the parent pages were `https://toronto.test:8443` (near-black `#0b0b0b`) 
 
 `compare-desktop.png` / `compare-mobile.png`: the Toronto and solid confirmations beside the submitted HTML export (reference).
 The export's summary rows, "What happens next" steps and buttons are mockup content with no configured source, so they are not rendered.
+
+## Full confirmation (summary rows, next steps, buttons)
+
+Fixture: a local Toronto-style form (accent `#D9B47A`) with the export's own wording configured on the deployment. Fields: Name, Email, Event date, Venue, Event, Phone, consent. Summary rows: Event date, Venue, Event. Three steps. Buttons: "Browse our booths" (https) and "Text us a question" (sms:).
+
+- `full-confirmation-desktop.png` / `full-confirmation-mobile.png`: the embed (transparent, near-black host) beside the submitted export, at 1440px and 390px. The embed is 620px wide on desktop and 342px on mobile (the export card's width).
+- Measured heights (iframe = content = scroll height, no inner or horizontal scroll): reference answers 717px desktop / 889px mobile. The long answers case (a 3-line venue and a 2-line button label) is 792px desktop / 1007px mobile, shown in `long-wrap-mobile.png`.
+- A refresh keeps the visitor's own answers and the same height.
+
+The earlier `compare-*.png` show the compact confirmation (thank-you message only), the state for owners who configure nothing extra.
