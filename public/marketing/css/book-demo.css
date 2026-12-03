@@ -38,3 +38,6 @@
 .mg-book-demo .mgd-card .pb-summary{border-radius:16px}
 .mg-book-demo .mgd-card .pb-stage{flex-wrap:wrap}
 .mg-book-demo .mgd-card .pb-times{flex:1 1 200px}
+/* Day circles must shrink with the card on narrow phones. */
+.mg-book-demo .mgd-card .pb-grid{grid-template-columns:repeat(7,minmax(0,1fr))}
+.mg-book-demo .mgd-card .pb-day{min-height:0;width:100%;max-width:44px;justify-self:center}
