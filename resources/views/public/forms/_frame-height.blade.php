@@ -8,11 +8,14 @@
         var origins = @json($frameOrigins);
         var deployment = @json((string) $context->deployment->uid);
         function report() {
-            var height = Math.ceil(Math.max(document.documentElement.scrollHeight, document.body.scrollHeight));
+            // The body's own height, not the document's: documentElement.scrollHeight never drops below the frame's current height,
+            // so a frame that has grown (validation errors) could never shrink to a short confirmation.
+            var height = Math.ceil(document.body.getBoundingClientRect().height);
             origins.forEach(function (origin) {
                 window.parent.postMessage({type: 'motiongrove:form_height', version: 1, deployment_uid: deployment, height: height}, origin);
             });
         }
+        report();
         window.addEventListener('load', report);
         if (window.ResizeObserver) { new ResizeObserver(report).observe(document.body); }
     }());

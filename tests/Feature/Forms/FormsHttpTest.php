@@ -103,6 +103,7 @@ class FormsHttpTest extends TestCase
             'deactivate' => ['POST', $this->formsRoute('deactivate', $w, $b, [$this->form->uid]), []],
             'locations.set' => ['POST', $this->formsRoute('locations.set', $w, $b, [$this->form->uid, $this->downtown->uid]), ['enabled' => 1]],
             'locations.embed-origins' => ['POST', $this->formsRoute('locations.embed-origins', $w, $b, [$this->form->uid, $this->downtown->uid]), ['action' => 'add', 'website_url' => 'https://www.example.com']],
+            'locations.embed-appearance' => ['POST', $this->formsRoute('locations.embed-appearance', $w, $b, [$this->form->uid, $this->downtown->uid]), ['mode' => 'transparent', 'text' => 'dark', 'controls' => 'light']],
             'builder.save' => ['POST', $this->formsRoute('builder.save', $w, $b, [$this->form->uid]), $this->builderDocument(['base_version' => (int) $this->form->current_version])],
             'builder.preview' => ['POST', $this->formsRoute('builder.preview', $w, $b, [$this->form->uid]), $this->builderDocument()],
             'notifications' => ['GET', $this->formsRoute('notifications', $w, $b, [$this->form->uid]), []],

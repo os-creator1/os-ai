@@ -11,7 +11,8 @@
                 $deployment = $deployments->get($location->id);
                 $on = $deployment !== null && $deployment->is_enabled;
                 $url = $on ? route('public.forms.show', [$deployment->uid]) : null;
-                $embedCode = $url ? '<iframe src="'.$url.'" title="'.e($form->name ?? 'Form').'" width="100%" height="720" style="border:0" loading="lazy"></iframe>' : null;
+                $embedCode = $on ? \App\Library\Forms\Embed\FormEmbedSnippet::html((string) $deployment->uid, (string) ($form->name ?? 'Form')) : null;
+                $look = $on ? \App\Library\Forms\Embed\EmbedAppearance::from($deployment->embed_appearance) : null;
             @endphp
             <div class="mgf-loc" data-location="{{ $location->uid }}">
                 <div class="mgf-loc-head">
@@ -62,6 +63,31 @@
                                 <p class="mb-2" style="font-size:12px" data-role="forms-embed-origins-empty">No websites saved yet &mdash; the form will only display on MotionGrove until you save one.</p>
                             @endif
                         </div>
+                        @php $appearanceRoute = route('customer.workspaces.businesses.forms.locations.embed-appearance', array_merge($formScope, [$location->uid])); @endphp
+                        <form method="POST" action="{{ $appearanceRoute }}" class="fb-nav-form mgf-embed-appearance" data-role="forms-embed-appearance" style="margin:10px 0">
+                            @csrf
+                            <b>How it looks on your website</b>
+                            <fieldset style="border:0;margin:6px 0;padding:0">
+                                <legend class="sr-only">Background</legend>
+                                @foreach (['current' => 'Current appearance (card on its own page colour)', 'transparent' => 'Transparent background (your page shows through)', 'solid' => 'A specific background colour'] as $value => $label)
+                                    <label style="display:block;margin:2px 0"><input type="radio" name="mode" value="{{ $value }}" @checked($look->mode === $value)> {{ $label }}</label>
+                                @endforeach
+                                <label style="display:block;margin:6px 0 0">Background colour <input type="color" name="background" value="{{ $look->background }}" aria-label="Background colour (used with a specific background colour)"></label>
+                            </fieldset>
+                            <div style="display:flex;gap:16px;flex-wrap:wrap;margin:6px 0">
+                                <label>Text <select name="text" class="form-control" style="display:inline-block;width:auto">
+                                    <option value="dark" @selected($look->text === 'dark')>Dark text (for light backgrounds)</option>
+                                    <option value="light" @selected($look->text === 'light')>Light text (for dark backgrounds)</option>
+                                </select></label>
+                                <label>Fields and controls <select name="controls" class="form-control" style="display:inline-block;width:auto">
+                                    <option value="light" @selected($look->controls === 'light')>Light fields</option>
+                                    <option value="dark" @selected($look->controls === 'dark')>Dark fields</option>
+                                </select></label>
+                            </div>
+                            <label style="display:block;margin:6px 0"><input type="hidden" name="hide_header" value="0"><input type="checkbox" name="hide_header" value="1" @checked($look->hideHeader)> Hide the form title and description (my page already has a heading)</label>
+                            <p class="mb-2" style="font-size:12px;opacity:.75">Applies to the embedded form only; the form's own link is unchanged. If your page sets a dark colour scheme, a transparent form may show a solid backdrop &mdash; pick the matching background colour instead. Appearance changes apply to code you have already pasted that includes <code>?embed=1</code>; code copied before this update needs to be copied again once.</p>
+                            <button type="submit" class="mgf-btn is-sm is-outline" data-role="forms-embed-appearance-save">Save appearance</button>
+                        </form>
                         <button type="button" class="mgf-btn is-outline" data-copy="{{ $embedCode }}" data-role="forms-embed-copy">@include('customer.business.forms._icon', ['n' => 'code']) Copy embed code</button>
                         <input type="text" class="sr-only" readonly value="{{ $embedCode }}" data-role="forms-embed-code" aria-label="Embed code for {{ $location->name ?: 'this location' }}" tabindex="-1">
                     </div>

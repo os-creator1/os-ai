@@ -6,7 +6,11 @@
     <meta name="robots" content="noindex">
     <title>{{ $context->form->name }}</title>
     @include('public.forms._style', ['design' => $version->style()])
-    <style>body{margin:0;background:var(--pf-bg)}</style>
+    @if (! empty($embed))
+        @include('public.forms._embed-style', ['embed' => $embed, 'design' => $version->style()])
+    @else
+        <style>body{margin:0;background:var(--pf-bg)}</style>
+    @endif
 </head>
 <body class="pf-scope">
 <main class="pf-shell">

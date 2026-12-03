@@ -7,6 +7,7 @@ use App\Enums\GoogleAds\LeadAttributionEntrySurface;
 use App\Enums\GoogleAds\LeadAttributionSubjectType;
 use App\Http\Controllers\Controller;
 use App\Library\GoogleAds\Attribution\LeadAttributionRecorder;
+use App\Library\Forms\Embed\EmbedAppearance;
 use App\Library\Forms\Exceptions\FormUnavailableException;
 use App\Library\Forms\FormDeploymentContext;
 use App\Library\Forms\FormDeploymentResolver;
@@ -90,7 +91,7 @@ class PublicFormController extends Controller
         $this->resolveOrNotFound($deploymentUid);
 
         if (trim((string) $request->input(FormSubmissionService::HONEYPOT_FIELD)) !== '') {
-            return redirect()->route('public.forms.thanks', [$deploymentUid]);
+            return redirect()->route('public.forms.thanks', ['deploymentUid' => $deploymentUid] + $this->embedQuery($request));
         }
 
         try {
@@ -103,8 +104,8 @@ class PublicFormController extends Controller
 
         if (! $result->isFinal()) {
             return redirect()->route('public.forms.page', [
-                $deploymentUid, (string) $request->input(FormSubmissionService::TOKEN_FIELD), $result->nextPage,
-            ]);
+                'deploymentUid' => $deploymentUid, 'token' => (string) $request->input(FormSubmissionService::TOKEN_FIELD), 'pageKey' => $result->nextPage,
+            ] + $this->embedQuery($request));
         }
 
         // Google Ads contract §10 — after commit, never able to fail the submission.
@@ -120,7 +121,7 @@ class PublicFormController extends Controller
             );
         }
 
-        return redirect()->route('public.forms.thanks', ['deploymentUid' => $deploymentUid, 's' => $result->submission->uid]);
+        return redirect()->route('public.forms.thanks', ['deploymentUid' => $deploymentUid, 's' => $result->submission->uid] + $this->embedQuery($request));
     }
 
     public function thanks(Request $request, string $deploymentUid): View
@@ -142,6 +143,7 @@ class PublicFormController extends Controller
             && $submission->created_at !== null && $submission->created_at->gt(now()->subMinutes(15));
 
         return view('public.forms.thanks', [
+            'embed' => $this->embedFor($request, $context),
             'context' => $context,
             'version' => $submission?->version ?? $context->version,
             'announce' => $announce ? [
@@ -160,7 +162,10 @@ class PublicFormController extends Controller
         $index = $version->pageIndex($pageKey) ?? abort(404);
         $pages = $version->pages();
 
+        $embed = $this->embedFor(request(), $context);
+
         return view('public.forms.show', [
+            'embed' => $embed,
             'context' => $context,
             'version' => $version,
             'token' => $token,
@@ -175,7 +180,7 @@ class PublicFormController extends Controller
             'fields' => $version->fieldsOnPage($pageKey),
             'answers' => $answers,
             'backUrl' => $index > 0
-                ? route('public.forms.page', [$context->deployment->uid, $token, $pages[$index - 1]['key']])
+                ? route('public.forms.page', ['deploymentUid' => $context->deployment->uid, 'token' => $token, 'pageKey' => $pages[$index - 1]['key']] + $this->embedQuery(request()))
                 : null,
         ]);
     }
@@ -212,6 +217,22 @@ class PublicFormController extends Controller
         $view = $this->renderPage($context, (string) $token, $pageKey, $answers)->withErrors($e->errors());
 
         return response($view->render(), 422);
+    }
+
+    /**
+     * The saved embedded appearance, but ONLY for a frame the owner's snippet marked `?embed=1`. Standalone links and
+     * snippets copied before this feature carry no marker and keep the current look. The appearance is read from the
+     * authoritative deployment, never from the request, so a visitor cannot restyle a form by editing the URL.
+     */
+    private function embedFor(Request $request, FormDeploymentContext $context): ?EmbedAppearance
+    {
+        return $request->query('embed') === '1' ? EmbedAppearance::from($context->deployment->embed_appearance) : null;
+    }
+
+    /** @return array<string, int> the marker that keeps an embedded flow embedded across redirects */
+    private function embedQuery(Request $request): array
+    {
+        return $request->query('embed') === '1' ? ['embed' => 1] : [];
     }
 
     private function resolveOrNotFound(string $deploymentUid): FormDeploymentContext

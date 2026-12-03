@@ -22,6 +22,7 @@ use Illuminate\Support\Str;
  * @property string $source
  * @property bool $is_enabled
  * @property ?array<int, string> $external_origins
+ * @property ?array<string, mixed> $embed_appearance
  */
 class FormDeployment extends Model
 {
@@ -33,11 +34,13 @@ class FormDeployment extends Model
         'source',
         'is_enabled',
         'external_origins',
+        'embed_appearance',
     ];
 
     protected $casts = [
         'is_enabled' => 'boolean',
         'external_origins' => 'array',
+        'embed_appearance' => 'array',
     ];
 
     public function generateUid(): void

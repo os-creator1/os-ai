@@ -5,6 +5,7 @@ namespace App\Library\Forms;
 use App\Enums\Business\BusinessLocationLifecycleState;
 use App\Enums\Forms\FormDeploymentSource;
 use App\Enums\Forms\FormLifecycleState;
+use App\Library\Forms\Embed\EmbedAppearance;
 use App\Library\Forms\Embed\ExternalOrigin;
 use App\Library\Forms\Exceptions\FormRuleException;
 use App\Library\Forms\Exceptions\FormStaleVersionException;
@@ -311,6 +312,36 @@ final class FormManager
             $deployment->forceFill(['external_origins' => $origins->unique()->sort()->values()->all()])->save();
 
             return [$deployment, $origin];
+        });
+    }
+
+    /**
+     * Save how this deployment looks when embedded on an external website. The input is reduced to the closed
+     * EmbedAppearance value (never free CSS); the deployment is re-derived under lock from the form's own Business and
+     * Location, exactly like changeExternalOrigin().
+     *
+     * @param  array<string, mixed>  $input  mode, background, text, controls, hide_header
+     */
+    public function changeEmbedAppearance(Business $business, Form $form, BusinessLocation $location, array $input): FormDeployment
+    {
+        return DB::transaction(function () use ($business, $form, $location, $input): FormDeployment {
+            $locked = $this->lock($business, $form);
+
+            $deployment = FormDeployment::query()
+                ->where('form_id', $locked->id)
+                ->where('business_location_id', $location->id)
+                ->where('source', FormDeploymentSource::DirectLink->value)
+                ->where('is_enabled', true)
+                ->lockForUpdate()
+                ->first();
+
+            if ($deployment === null || ! BusinessLocation::query()->whereKey($location->id)->where('business_id', $locked->business_id)->exists()) {
+                throw new FormRuleException('Offer this form at the location before choosing how it looks when embedded.');
+            }
+
+            $deployment->forceFill(['embed_appearance' => EmbedAppearance::from($input)->toArray()])->save();
+
+            return $deployment;
         });
     }
 
