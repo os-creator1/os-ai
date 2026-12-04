@@ -126,5 +126,12 @@ h2{font-size:31px;line-height:1.12}
 .lp .st-label{position:absolute;left:12px;right:12px;bottom:10px;color:#fff;font-size:13px;font-weight:700;display:flex;justify-content:space-between;gap:8px}
 .lp .st-label a{color:#fff;font-weight:600;text-decoration:underline}
 /* Day circles must shrink with the card on narrow phones (the scheduler's 44px minimum otherwise pushes the 7th column out of it). */
-.chip{display:inline-flex;align-items:center;border-radius:999px;padding:0 10px;font-weight:700}
 [hidden]{display:none!important}
+
+.lp .st-grid{display:grid;grid-template-columns:1fr;gap:18px}
+@media (min-width:720px){.lp .st-grid{grid-template-columns:repeat(3,1fr)}}
+/* Testimonial section: the same rules the photo booth landing page uses (free-tools.css), so it renders identically. */
+.lp .chip{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:0 13px;border-radius:18px;background:#FFFFFF;border:1px solid #E6DFD9;font-size:14.5px;font-weight:600;color:#181413}
+.lp .cta2{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:54px;padding:0 22px;border-radius:14px;background:#FFFFFF;color:#181413;border:1.5px solid #181413;font-size:17px;font-weight:700;text-decoration:none;box-sizing:border-box;width:100%}
+.lp .cta2:hover{background:#181413;color:#FFFFFF}
+.lp .mh{font-size:26px;line-height:1.12;letter-spacing:-.02em;font-weight:800;color:#181413;margin:0}

@@ -282,28 +282,39 @@ class FreeWebsitePreviewTest extends TestCase
 
     // ---- the story --------------------------------------------------------------------------
 
-    public function test_no_story_block_appears_while_no_approved_photo_booth_story_exists(): void
+    public function test_testimonial_one_sits_between_the_hero_and_what_you_get_with_a_button_to_the_rest(): void
     {
         $html = $this->get(self::PB.'/website')->assertOk()->getContent();
-        $this->assertStringNotContainsString('id="story"', $html);
-        $this->assertStringNotContainsString('youtube', $html);
+        $hero = strpos($html, 'FOR PHOTO BOOTH OWNERS');
+        $story = strpos($html, 'From booth owners');
+        $get = strpos($html, 'What you get');
+        $this->assertTrue($hero < $story && $story < $get, 'testimonial 1 is between the hero and "What you get"');
+        // Testimonial 1 (the main site's featured story) is the one at the top, and there is a button to all of them.
+        $this->assertStringContainsString('youtube-nocookie.com/embed/QBjC92lyUBc', html_entity_decode($html));
+        $this->assertStringContainsString('See More Testimonials', $html);
+        $this->assertStringContainsString('id="videos"', $html);
+        // The origin qualification travels with the stories, and nothing says they received the free-website offer.
+        $this->assertStringContainsString('none is evidence of results produced by the MotionGrove software', $html);
+        $this->assertDoesNotMatchRegularExpression('/received the free|got a free website|free website for/i', strip_tags($html));
+        preg_match_all('/\bid="([^"]+)"/', $html, $ids);
+        $this->assertSame(array_unique($ids[1]), $ids[1]);
     }
 
-    public function test_one_approved_named_photo_booth_story_is_shown_with_its_origin_and_disclaimer(): void
+    public function test_with_no_approved_stories_the_testimonial_blocks_are_omitted(): void
+    {
+        config(['marketing.testimonials' => []]);
+        $html = $this->get(self::PB.'/website')->assertOk()->getContent();
+        $this->assertStringNotContainsString('From booth owners', $html);
+        $this->assertStringNotContainsString('id="videos"', $html);
+        $this->assertStringNotContainsString('See More Testimonials', $html);
+    }
+
+    public function test_a_named_jazmin_media_story_keeps_its_origin_tag_and_disclaimer(): void
     {
         config(['marketing.testimonials' => [
-            ['id' => 'a', 'youtubeId' => 'QBjC92lyUBc', 'format' => 'standard', 'customerName' => null, 'businessName' => null, 'category' => null, 'location' => null, 'quote' => null, 'context' => null, 'featured' => true, 'order' => 1, 'visible' => true],
-            ['id' => 'b', 'youtubeId' => 'KytVA5-R2DM', 'format' => 'standard', 'customerName' => 'Dana Reyes', 'businessName' => 'Sparkle Photo Booth', 'category' => 'Photo booth rentals', 'location' => 'Austin, TX', 'quote' => null, 'context' => 'jazmin_media', 'featured' => false, 'order' => 2, 'visible' => true],
-            ['id' => 'c', 'youtubeId' => 'l7L4vXSwYMk', 'format' => 'standard', 'customerName' => 'Lee Park', 'businessName' => 'Park Photo Booth', 'category' => 'Photo booth', 'location' => null, 'quote' => null, 'context' => 'motiongrove', 'featured' => false, 'order' => 3, 'visible' => true],
+            ['id' => 'b', 'youtubeId' => 'KytVA5-R2DM', 'format' => 'standard', 'customerName' => 'Dana Reyes', 'businessName' => 'Sparkle Photo Booth', 'category' => 'Photo booth rentals', 'location' => 'Austin, TX', 'quote' => null, 'context' => 'jazmin_media', 'featured' => true, 'order' => 1, 'visible' => true],
         ]]);
-        $html = $this->get(self::PB.'/website')->assertOk()->assertSee('Dana Reyes')->assertSee('Sparkle Photo Booth')->assertSee('Jazmin Media client')->getContent();
-        $this->assertSame(1, substr_count($html, 'data-story="'));
-        $this->assertStringNotContainsString('Park Photo Booth', $html);
-        $this->assertStringContainsString((string) config('marketing.copy.jazmin_disclaimer_home', 'Jazmin'), $html);
-        // It never claims this person received the free-website offer.
-        $this->assertDoesNotMatchRegularExpression('/received the free|got a free website|free website for/i', strip_tags($html));
-        $this->assertStringContainsString('Request my free preview', $html);
-        $this->assertLessThan(strpos($html, 'Request my free preview'), strpos($html, 'Sparkle Photo Booth'), 'the story comes before the form');
+        $this->get(self::PB.'/website')->assertOk()->assertSee('Dana Reyes')->assertSee('Sparkle Photo Booth')->assertSee('Jazmin Media client')->assertSee('not results produced by the MotionGrove software');
     }
 
     // ---- the three lower tools --------------------------------------------------------------
