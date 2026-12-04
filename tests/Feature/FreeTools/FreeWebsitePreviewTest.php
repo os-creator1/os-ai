@@ -292,6 +292,8 @@ class FreeWebsitePreviewTest extends TestCase
         // Testimonial 1 (the main site's featured story) is the one at the top, and there is a button to all of them.
         $this->assertStringContainsString('youtube-nocookie.com/embed/QBjC92lyUBc', html_entity_decode($html));
         $this->assertStringContainsString('See More Testimonials', $html);
+        // The free tools sit above the full list of testimonials at the bottom, as on the photo booth landing page.
+        $this->assertLessThan(strpos($html, 'id="videos"'), strpos($html, 'Already have a website you like?'));
         $this->assertStringContainsString('id="videos"', $html);
         // The origin qualification travels with the stories, and nothing says they received the free-website offer.
         $this->assertStringContainsString('none is evidence of results produced by the MotionGrove software', $html);

@@ -113,16 +113,16 @@
 <section class="wrap" style="padding-bottom:64px" aria-labelledby="faq"><div class="faq"><h3 id="faq" style="font-size:21px">What's the catch?</h3><p style="font-size:16.5px;line-height:1.6;color:#4A4340">We also offer optional help with local SEO and inquiry follow-up. You can use the free website without buying either. Hosting is included for the first year, and renewing after that is your choice.</p></div>
 <div style="display:flex;justify-content:center;margin-top:28px"><a class="gbtn" href="#request" data-cta="final">Get my free website preview{!! $arrow !!}</a></div></section>
 
-@if (! empty($testimonials))
-@include('photobooth-landing._testimonials', ['testimonials' => $testimonials, 'testimonialCopy' => $testimonialCopy])
-@endif
-
 <section class="wrap" style="padding-bottom:56px" aria-labelledby="already"><div style="max-width:760px;margin:0 auto;border-top:1px solid #E6DFD9;padding-top:36px;display:flex;flex-direction:column;gap:12px">
 <h3 id="already" style="font-size:22px">Already have a website you like?</h3>
 <p style="font-size:16.5px;line-height:1.5;color:#4A4340">Find out what's getting in the way of more photo booth bookings.</p>
 <a href="{{ $tools['booking-check'] }}" data-tool="booking-check" style="display:flex;align-items:center;gap:14px;padding:16px 18px;border-radius:16px;background:#FFFFFF;border:1px solid #E9E2DC;text-decoration:none;color:#181413"><span style="width:44px;height:44px;border-radius:12px;background:#F6E7E4;display:flex;align-items:center;justify-content:center;flex:none"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="#8F3B35" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><circle cx="12" cy="12" r="8.500"/><path d="M15.500 8.500l-2 5-5 2 2-5z"/></svg></span><span style="flex:1;display:flex;flex-direction:column;gap:2px"><b style="font-size:17px;color:#8F3B35">Take the free 2-minute booking check</b><span style="font-size:14.5px;color:#6B625E">Get your result and one change to try. No call needed.</span></span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#8F3B35" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
 <div class="tlinks" style="display:flex;gap:28px;flex-wrap:wrap;font-size:15px;padding:4px 2px"><span><a href="{{ $tools['local-search-review'] }}" data-tool="local-search-review" style="font-weight:700">Request a local SEO review</a><span style="color:#6B625E"> — Matt checks one event type in one city.</span></span><span><a href="{{ $tools['google-ads-review'] }}" data-tool="google-ads-review" style="font-weight:700">Request a Google Ads review</a><span style="color:#6B625E"> — for owners already running ads.</span></span></div>
 </div></section>
+@if (! empty($testimonials))
+@include('photobooth-landing._testimonials', ['testimonials' => $testimonials, 'testimonialCopy' => $testimonialCopy])
+@endif
+
 </main>
 <footer class="wrap foot"><span style="display:flex;align-items:center;gap:14px">@include('free-website._logo', ['dark' => false])<span>© {{ now()->year }} MotionGrove</span></span><span><a href="{{ $mainSite }}/privacy-policy">Privacy</a><a href="{{ $mainSite }}/terms-of-service">Terms</a></span></footer>
 </div>
