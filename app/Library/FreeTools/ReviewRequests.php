@@ -52,7 +52,18 @@ final class ReviewRequests
                 'page' => ['required', 'string', 'max:300'],
             ],
         ],
+        FreeToolRequest::TYPE_WEBSITE_PREVIEW => [
+            // Not reachable through the review routes (their slug list does not include it): the free website preview page owns it.
+            'slug' => 'free-website-preview', 'label' => 'Free website preview', 'tag' => 'FREE_WEBSITE_PREVIEW',
+            'rules' => [],
+        ],
     ];
+
+    /** The event types the free website preview form offers, in the order it shows them. */
+    public const WEBSITE_EVENTS = ['Weddings', 'Corporate events', 'Private parties', 'Other'];
+
+    /** A second request from the same email inside this window is the same request (a retry), not a new lead. */
+    private const RETRY_WINDOW_MINUTES = 30;
 
     public const HONEYPOT = 'review_hp';
 
@@ -61,7 +72,7 @@ final class ReviewRequests
     public static function typeForSlug(string $slug): ?string
     {
         foreach (self::TYPES as $type => $config) {
-            if ($config['slug'] === $slug) {
+            if ($type !== FreeToolRequest::TYPE_WEBSITE_PREVIEW && $config['slug'] === $slug) {
                 return $type;
             }
         }
@@ -154,6 +165,152 @@ final class ReviewRequests
         return ['request' => $request];
     }
 
+    /**
+     * Saves one free website preview request, once per form session.
+     *
+     * The same destination, Contact and CRM copy as the two reviews. $key identifies the visitor's form session, so a double
+     * tap, a network retry or "Edit my details" and send again are ONE request (updated in place); the same email inside
+     * RETRY_WINDOW_MINUTES with a new key is also the same request. Nothing is saved unless the whole transaction commits.
+     *
+     * @param  array<string, mixed>  $input  business, email, site (optional), events (optional list)
+     * @param  array<string, mixed>  $source  where it came from (tags, page, host)
+     * @return array{errors: array<string, list<string>>}|array{request: FreeToolRequest, created: bool}
+     */
+    public function submitWebsitePreview(array $input, array $source, string $key): array
+    {
+        $validator = Validator::make($input, [
+            'name' => ['required', 'string', 'max:120'],
+            'email' => ['required', 'email:rfc', 'max:190'],
+            'site' => ['nullable', 'string', 'max:300'],
+            'events' => ['nullable', 'array', 'max:4'],
+            'events.*' => ['string', 'in:'.implode(',', self::WEBSITE_EVENTS)],
+        ], [
+            'name.required' => 'Please add your business name.',
+            'email.required' => 'Please add your email address.',
+            'email.email' => 'That email doesn’t look right. Please check it.',
+        ], ['name' => 'business name']);
+        $validator->after(function ($validator) use ($input): void {
+            $site = trim((string) ($input['site'] ?? ''));
+            if ($site !== '' && ! $validator->errors()->has('site') && self::website($site) === null && preg_match('/\A@?[A-Za-z0-9._]{1,30}\z/', $site) !== 1) {
+                $validator->errors()->add('site', 'Enter your website address or your Instagram @name.');
+            }
+        });
+        if ($validator->fails()) {
+            return ['errors' => $validator->errors()->toArray()];
+        }
+
+        $data = $validator->validated();
+        $name = trim(preg_replace('/\s+/', ' ', (string) $data['name']) ?? '');
+        $email = mb_strtolower((string) $data['email']);
+        $site = trim((string) ($data['site'] ?? ''));
+        $events = array_values(array_intersect(self::WEBSITE_EVENTS, (array) ($data['events'] ?? [])));
+        $details = array_filter([
+            'site' => $site === '' ? null : (self::website($site) ?? ('@'.ltrim($site, '@'))),
+            'events' => $events === [] ? null : implode(', ', $events),
+        ], fn ($v) => $v !== null);
+
+        $destination = $this->destination();
+        if ($destination === null) {
+            throw new ReviewIntakeUnavailable('The internal account for free review requests is not available.');
+        }
+        [$location, $business] = $destination;
+        $config = self::TYPES[FreeToolRequest::TYPE_WEBSITE_PREVIEW];
+
+        try {
+            [$request, $created] = DB::transaction(function () use ($key, $config, $location, $business, $name, $email, $details, $source, $data): array {
+                $existing = FreeToolRequest::query()->where('business_id', $business->id)->where('review_type', FreeToolRequest::TYPE_WEBSITE_PREVIEW)
+                    ->where(function ($q) use ($key, $email) {
+                        $q->where('submission_key', $key)->orWhere(fn ($q) => $q->where('email', $email)
+                            ->where('created_at', '>=', now()->subMinutes(self::RETRY_WINDOW_MINUTES)));
+                    })->orderByRaw('submission_key = ? desc', [$key])->orderByDesc('id')->lockForUpdate()->first();
+
+                $contactId = $this->contacts->resolve($location, $business, [
+                    'first_name' => $name, 'last_name' => '', 'business_name' => $name, 'email' => $email,
+                    'website' => isset($details['site']) && str_starts_with($details['site'], 'http') ? $details['site'] : null,
+                ]);
+
+                if ($existing !== null) {
+                    // A retry or an edit: the saved request is updated, never duplicated, and what the visitor already chose is kept.
+                    $existing->update(['name' => $name, 'email' => $email, 'details' => $details, 'contact_id' => $contactId]);
+                    $this->mirror($business, $location, $contactId, $config, $existing);
+
+                    return [$existing, false];
+                }
+
+                $request = FreeToolRequest::query()->create([
+                    'uid' => (string) Str::uuid(), 'submission_key' => $key, 'review_type' => FreeToolRequest::TYPE_WEBSITE_PREVIEW,
+                    'business_id' => (int) $business->id, 'business_location_id' => (int) $location->id, 'contact_id' => $contactId,
+                    'name' => $name, 'email' => $email, 'details' => $details, 'source' => $source, 'status' => 'received',
+                ]);
+                $this->mirror($business, $location, $contactId, $config, $request);
+
+                return [$request, true];
+            });
+        } catch (\Illuminate\Database\UniqueConstraintViolationException) {
+            // Two taps landed at the same instant: the other one saved it. Return that request.
+            $request = FreeToolRequest::query()->where('submission_key', $key)->firstOrFail();
+
+            return ['request' => $request, 'created' => false];
+        }
+
+        if ($created) {
+            $this->notifyOwner($business, $request, 'New free website preview request');
+        }
+
+        return ['request' => $request, 'created' => $created];
+    }
+
+    /**
+     * Records what the visitor chose after the request was saved: 'calendar' (they opened the booking calendar; this is not a
+     * booking, which exists only as an appointment on the Contact) or 'email' (they asked for the preview by email).
+     */
+    public function recordWebsitePreviewChoice(string $uid, string $choice): ?FreeToolRequest
+    {
+        $request = FreeToolRequest::query()->where('uid', $uid)->where('review_type', FreeToolRequest::TYPE_WEBSITE_PREVIEW)->first();
+        $destination = $request ? $this->destination() : null;
+        if ($request === null || $destination === null || (int) $request->business_id !== (int) $destination[1]->id) {
+            return null;
+        }
+        [$location, $business] = $destination;
+        $firstEmail = false;
+
+        DB::transaction(function () use ($request, $choice, $location, $business, &$firstEmail): void {
+            $request = FreeToolRequest::query()->whereKey($request->id)->lockForUpdate()->firstOrFail();
+            if ($choice === 'email') {
+                $firstEmail = $request->email_requested_at === null;
+                $request->email_requested_at ??= now();
+                $request->status = 'email_requested';
+            } else {
+                $request->calendar_opened_at ??= now();
+                $request->status = 'calendar_opened';
+            }
+            $request->save();
+            if ($request->contact_id) {
+                $this->mirror($business, $location, (int) $request->contact_id, self::TYPES[FreeToolRequest::TYPE_WEBSITE_PREVIEW], $request);
+            }
+        });
+
+        $request = $request->fresh();
+        if ($firstEmail) {
+            $this->notifyOwner($business, $request, 'Free website preview: email requested');
+        }
+
+        return $request;
+    }
+
+    private function notifyOwner(Business $business, FreeToolRequest $request, string $subject): void
+    {
+        // After commit and never able to lose the request: the owner's heads-up is best effort.
+        try {
+            $owner = $business->customer?->user;
+            if ($owner !== null) {
+                Notification::send($owner, new FreeToolReviewRequested($request, self::TYPES[$request->review_type]['label'], $subject));
+            }
+        } catch (\Throwable $exception) {
+            report($exception);
+        }
+    }
+
     /** The CRM copy a person sees on the Contact: one field per review type, rewritten by the newest request. */
     private function mirror(Business $business, BusinessLocation $location, int $contactId, array $config, FreeToolRequest $request): void
     {
@@ -169,6 +326,14 @@ final class ReviewRequests
 
         $contact = Contacts::query()->where('business_id', $business->id)->where('location_id', $location->id)->findOrFail($contactId);
         $parts = [$request->created_at?->toDateString() ?? now()->toDateString()];
+        if ($request->review_type === FreeToolRequest::TYPE_WEBSITE_PREVIEW) {
+            // The choice leads: the CRM value is short, and this is what Matt acts on.
+            $parts[] = match (true) {
+                $request->email_requested_at !== null && ($request->calendar_opened_at === null || $request->status === 'email_requested') => 'EMAIL THE PREVIEW (asked '.$request->email_requested_at->toDateString().')',
+                $request->calendar_opened_at !== null => 'calendar opened, NOT booked yet',
+                default => 'no choice yet: follow up',
+            };
+        }
         foreach ($request->details as $key => $value) {
             $parts[] = $key.': '.$value;
         }
@@ -177,7 +342,7 @@ final class ReviewRequests
 
         ContactsCustomField::updateOrCreate(
             ['contact_id' => $contact->id, 'field_id' => $field->id],
-            ['value' => mb_substr(implode(' · ', $parts), 0, 1000)]
+            ['value' => mb_substr(implode(' · ', $parts), 0, 191)]
         );
     }
 

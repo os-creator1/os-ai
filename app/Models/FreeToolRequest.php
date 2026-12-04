@@ -14,9 +14,13 @@ class FreeToolRequest extends Model
 
     public const TYPE_LOCAL_SEARCH = 'local_search';
 
+    public const TYPE_WEBSITE_PREVIEW = 'website_preview';
+
     protected $fillable = [
-        'uid', 'review_type', 'business_id', 'business_location_id', 'contact_id', 'name', 'email', 'details', 'source', 'status',
+        'uid', 'submission_key', 'calendar_opened_at', 'email_requested_at', 'review_type', 'business_id', 'business_location_id', 'contact_id', 'name', 'email', 'details', 'source', 'status',
     ];
 
-    protected $casts = ['details' => 'array', 'source' => 'array'];
+    protected $casts = [
+        'details' => 'array', 'source' => 'array', 'calendar_opened_at' => 'datetime', 'email_requested_at' => 'datetime',
+    ];
 }
