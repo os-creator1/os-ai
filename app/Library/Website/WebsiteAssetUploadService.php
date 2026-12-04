@@ -21,9 +21,52 @@ use Illuminate\Validation\ValidationException;
 final class WebsiteAssetUploadService
 {
     /**
+     * Attaches an owner-supplied, ready-made rendition (a WebP of the same picture at another width) to one of the website's own photos. The bytes
+     * are validated like any upload (real WebP signature, size, dimensions) and delivered exactly as uploaded; the picture's own aspect ratio is
+     * required so a rendition can never be a different photo.
+     *
      * @throws InvalidWebsiteAssetException
      */
-    public function store(Website $website, UploadedFile $file, ?string $altText = null, WebsiteAssetPurpose $purpose = WebsiteAssetPurpose::Gallery): WebsiteAsset
+    public function attachRendition(Website $website, \App\Models\WebsiteAsset $asset, UploadedFile $file): array
+    {
+        if ((int) $asset->website_id !== (int) $website->id) {
+            throw new InvalidWebsiteAssetException('That photo does not belong to this website.');
+        }
+
+        $contents = file_get_contents($file->getRealPath());
+        if ($contents === false || $contents === '') {
+            throw new InvalidWebsiteAssetException('The rendition could not be read.');
+        }
+        if (ValidWebsiteImageRule::detectExtension($contents) !== 'webp') {
+            throw new InvalidWebsiteAssetException('A rendition must be a WebP file.');
+        }
+        $dimensions = @getimagesizefromstring($contents);
+        if ($dimensions === false || $dimensions[0] > 4000 || $dimensions[1] > 4000) {
+            throw new InvalidWebsiteAssetException('The rendition is not a readable image of at most 4000x4000 pixels.');
+        }
+        [$width, $height] = $dimensions;
+        $original = @getimagesize(public_path($asset->path));
+        if ($original === false || abs(($original[0] / max(1, $original[1])) - ($width / max(1, $height))) > 0.01) {
+            throw new InvalidWebsiteAssetException('The rendition must show the same picture in the same proportions as the photo.');
+        }
+
+        // One file per width: a different height at a width already supplied is refused (an earlier published revision may still reference that file,
+        // so it is never removed); the same width and height replaces the file in place with the same picture.
+        foreach (app(\App\Library\Website\Media\ImageVariants::class)->supplied($asset->path) as $existing) {
+            if ($existing['w'] === $width && $existing['h'] !== $height) {
+                throw new InvalidWebsiteAssetException("A {$width}px rendition of this photo already exists at a different height ({$existing['h']}px).");
+            }
+        }
+
+        $path = app(\App\Library\Website\Media\ImageVariants::class)->storeSupplied($asset->path, $contents, $width, $height);
+
+        return ['w' => $width, 'h' => $height, 'path' => $path];
+    }
+
+    /**
+     * @throws InvalidWebsiteAssetException
+     */
+    public function store(Website $website, UploadedFile $file, ?string $altText = null, WebsiteAssetPurpose $purpose = WebsiteAssetPurpose::Gallery, bool $allowAnimatedGif = false): WebsiteAsset
     {
         $contents = file_get_contents($file->getRealPath());
 
@@ -33,7 +76,7 @@ final class WebsiteAssetUploadService
 
         // Re-validated here, independent of the FormRequest's own rule —
         // this service never trusts that validation already ran upstream.
-        $extension = ValidWebsiteImageRule::detectExtension($contents);
+        $extension = ValidWebsiteImageRule::detectExtension($contents, $allowAnimatedGif);
         $dimensions = @getimagesizefromstring($contents);
 
         if ($dimensions === false) {

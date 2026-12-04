@@ -7,7 +7,7 @@
 (function () {
     'use strict';
 
-    var MIN = 240;
+    var MIN = 60;
     var MAX = 6000;
 
     window.addEventListener('message', function (event) {

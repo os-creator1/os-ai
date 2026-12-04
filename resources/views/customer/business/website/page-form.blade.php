@@ -217,6 +217,10 @@
 
     var FIELD_TEMPLATES = {
         hero: [
+            @if ($website->template_key === 'photo_booth_reference_kaleb')
+            {key: 'announcement', label: 'Booking announcement', type: 'text'},
+            {key: 'eyebrow', label: 'Script line above heading', type: 'text'},
+            @endif
             {key: 'heading', label: 'Heading', type: 'text'},
             {key: 'subheading', label: 'Subheading', type: 'text'},
             {key: 'background_image', label: 'Background photo', type: 'asset'},
@@ -361,6 +365,9 @@
         wrap.className = 'card mb-3';
         wrap.dataset.type = type;
         wrap.dataset.index = idx;
+        // The section's stored data, kept whole: fields this editor does not show (script-word markers, photos, labels, design options) are carried
+        // through unchanged on save instead of being dropped when the page is rebuilt from the visible fields.
+        wrap._orig = data;
 
         var fields = FIELD_TEMPLATES[type] || [];
         var html = '<div class="card-body">';
@@ -406,6 +413,7 @@
         item = item || {};
         var row = document.createElement('div');
         row.className = 'border rounded p-2 mb-2';
+        row._orig = item;   // item keys the editor does not show (photos, links, ids) survive a save
         var html = '';
         (ITEM_TEMPLATES[type] || []).forEach(function (f) {
             if (f.type === 'asset') {
@@ -435,7 +443,7 @@
         var out = [];
         listEl.querySelectorAll(':scope > div').forEach(function (block) {
             var type = block.dataset.type;
-            var data = {};
+            var data = JSON.parse(JSON.stringify(block._orig || {}));   // start from what is stored; the editor's own fields overlay it
             block.querySelectorAll('[data-field]').forEach(function (el) {
                 var key = el.dataset.field;
                 var value = el.type === 'checkbox' ? el.checked : el.value;
@@ -445,7 +453,7 @@
             if (itemsList) {
                 var items = [];
                 itemsList.querySelectorAll(':scope > div').forEach(function (row) {
-                    var item = {};
+                    var item = JSON.parse(JSON.stringify(row._orig || {}));
                     row.querySelectorAll('[data-item-field]').forEach(function (el) {
                         item[el.dataset.itemField] = el.value;
                     });

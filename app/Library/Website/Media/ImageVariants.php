@@ -78,6 +78,43 @@ final class ImageVariants
         return array_values($variants);
     }
 
+    /**
+     * The renditions the owner supplied for an original, narrowest first: ready-made WebP files delivered exactly as uploaded, stored next to
+     * the derivatives as `<name>-r<w>x<h>.webp` (the `r` keeps them out of `existing()`, which lists only the platform's own derivatives).
+     *
+     * @return array<int, array{w: int, h: int, path: string}>
+     */
+    public function supplied(string $relativePath): array
+    {
+        $directory = public_path(dirname($relativePath) . '/v');
+        $base = pathinfo($relativePath, PATHINFO_FILENAME);
+        $found = [];
+
+        foreach (glob($directory . DIRECTORY_SEPARATOR . $base . '-r*.webp') ?: [] as $file) {
+            if (preg_match('/-r(\d+)x(\d+)\.webp$/', basename($file), $m) === 1) {
+                $found[(int) $m[1]] = ['w' => (int) $m[1], 'h' => (int) $m[2], 'path' => dirname($relativePath) . '/v/' . basename($file)];
+            }
+        }
+        ksort($found);
+
+        return array_values($found);
+    }
+
+    /** Stores a supplied rendition byte for byte beside its original; returns its relative path. */
+    public function storeSupplied(string $relativePath, string $bytes, int $width, int $height): string
+    {
+        $directory = public_path(dirname($relativePath) . '/v');
+        if (! is_dir($directory) && ! mkdir($directory, 0755, true) && ! is_dir($directory)) {
+            throw new \RuntimeException('The rendition directory could not be created.');
+        }
+        $path = dirname($relativePath) . '/v/' . pathinfo($relativePath, PATHINFO_FILENAME) . "-r{$width}x{$height}.webp";
+        if (file_put_contents(public_path($path), $bytes) === false) {
+            throw new \RuntimeException('The rendition could not be stored.');
+        }
+
+        return $path;
+    }
+
     /** Removes every derivative of an original (never the original). */
     public function delete(string $relativePath): void
     {

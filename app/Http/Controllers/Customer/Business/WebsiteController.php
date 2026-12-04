@@ -895,7 +895,7 @@ class WebsiteController extends CustomerBaseController
                 return null;
             }
             $completed = $this->latestCompletedSetupResponse($business);
-            $plan = app(\App\Library\Website\WebsitePageStrategy::class)->buildPlan($business, $template, $website, WizardPresentationAnswers::customSection($completed), WizardPresentationAnswers::catalogSelection($completed), WizardPresentationAnswers::serviceAreas($completed));
+            $plan = app(\App\Library\Website\WebsitePageStrategy::class)->withOwnerPages(WizardPresentationAnswers::ownerPages($completed))->buildPlan($business, $template, $website, WizardPresentationAnswers::customSection($completed), WizardPresentationAnswers::catalogSelection($completed), WizardPresentationAnswers::serviceAreas($completed));
             $report = app(\App\Library\Website\GuidedGeneration\DraftPageReconciler::class)->reconcile($website, $business, $plan);
 
             $summary = 'rewrite ' . count($report['rewrite']) . ', create ' . count($report['create']) . ', keep ' . count($report['preserve']) . ' untouched'

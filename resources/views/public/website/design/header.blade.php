@@ -11,7 +11,8 @@
     $announceParts = array_filter([
         $siteContact['phone'] ? 'Call ' . \App\Library\Website\Design\PhoneDisplay::format($siteContact['phone']) : null,
     ]);
-    $homeUrl = collect($nav['primary'])->firstWhere('title', 'Home')['url'] ?? null;
+    // A design without a Home menu entry (the logo is its way home) still links the logo to the site's home page.
+    $homeUrl = collect($nav['primary'])->firstWhere('title', 'Home')['url'] ?? ($nav['footer']['explore'][0]['url'] ?? null);
 @endphp
 <a class="wd-skip" href="#wd-main">Skip to content</a>
 

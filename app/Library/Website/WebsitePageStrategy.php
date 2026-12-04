@@ -156,6 +156,27 @@ final class WebsitePageStrategy
      */
     private const MIN_LOCATION_SIGNALS = 2;
 
+    /** @var array<string, array<string, mixed>> The owner's per-page content (PageContent), by `event:`/`area:`/`booth:` key. */
+    private array $ownerContent = [];
+
+    /** @var array<string, array{title: string, body: string}> The owner's legal documents, by kind. */
+    private array $ownerLegal = [];
+
+    /**
+     * A copy of this strategy that knows what the owner wrote for individual pages: an event type with its own page content is a
+     * page of the owner's making (it needs no further description), and each legal document becomes its own page.
+     *
+     * @param  array{content?: array<string, mixed>, legal?: array<string, mixed>}  $pages  see WizardPresentationAnswers::ownerPages()
+     */
+    public function withOwnerPages(array $pages): static
+    {
+        $copy = clone $this;
+        $copy->ownerContent = (array) ($pages['content'] ?? []);
+        $copy->ownerLegal = (array) ($pages['legal'] ?? []);
+
+        return $copy;
+    }
+
     /**
      * @return Collection<int, BusinessService>
      */
@@ -337,7 +358,8 @@ final class WebsitePageStrategy
         $hasFaq = $hasType('faq');
 
         // 1. The always-included pages.
-        $mandatory = 1 + (int) $hasOverview + (int) $hasPackages + (int) $hasAbout + (int) $hasContact + (int) $hasCustom;
+        $legalPages = $hasType('legal') ? $this->ownerLegal : [];
+        $mandatory = 1 + (int) $hasOverview + (int) $hasPackages + (int) $hasAbout + (int) $hasContact + (int) $hasCustom + count($legalPages);
         $slots = max(0, $budget - $mandatory);
 
         $serviceCandidates = $hasType('service_detail') ? $services->take(self::MAX_SERVICE_DETAIL_PAGES)->values() : collect();
@@ -425,6 +447,9 @@ final class WebsitePageStrategy
         $boothWords = $serviceCandidates->map(fn ($service) => EventPageUsefulness::words((string) $service->name))->all();
         foreach ($eventTypes as $event) {
             $assessment = EventPageUsefulness::assess((string) $event->name, $event->description);
+            if (! $assessment['qualifies'] && \App\Library\Website\Setup\PageContent::for($this->ownerContent, 'event', (string) $event->name) !== []) {
+                $assessment = ['qualifies' => true, 'reason' => 'You wrote this event page\'s own content, so it gets its own page.'];
+            }
             $words = EventPageUsefulness::words((string) $event->name);
             $slug = EventPageUsefulness::slug((string) $event->name);
             $competing = $words === [] ? null : $serviceCandidates->first(fn ($service, $i) => $words !== [] && array_diff($words, $boothWords[$i]) === []);
@@ -596,6 +621,12 @@ final class WebsitePageStrategy
         if ($hasCustom) {
             $plan[] = ['page_key' => 'custom_section', 'page_type' => 'custom_section', 'is_home' => false, 'slug' => WebsiteSlugRules::customSectionSlug((string) $customSection['title']), 'title' => $customSection['title'], 'allowed_section_types' => $allowed('custom_section'), 'entity' => null];
             $decide('custom_section', $customSection['title'], 'custom_section', true, 'The extra section you added.');
+        }
+
+        foreach ($legalPages as $kind => $document) {
+            $page = \App\Library\Website\Setup\WizardPresentationAnswers::LEGAL_PAGES[$kind];
+            $plan[] = ['page_key' => 'legal:' . $kind, 'page_type' => 'legal', 'is_home' => false, 'slug' => $page['slug'], 'title' => $document['title'], 'allowed_section_types' => $allowed('legal'), 'entity' => ['legal' => $kind]];
+            $decide('legal:' . $kind, $document['title'], 'legal', true, 'You supplied this document, so it is published exactly as you wrote it.');
         }
 
         foreach ($locationCandidates as $index => $location) {

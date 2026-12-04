@@ -34,7 +34,7 @@ final class SectionRole
             return $explicit;
         }
 
-        $heading = mb_strtolower(trim((string) ($data['heading'] ?? '')));
+        $heading = mb_strtolower(WebsiteDesign::stripAccentMarkers((string) ($data['heading'] ?? '')));
 
         return match (true) {
             str_contains($heading, 'events we cover'), str_contains($heading, 'occasions we') => 'events',

@@ -11,17 +11,18 @@
 @endphp
 <section class="website-section website-faq">
     @if (! empty($data['heading']))
-        <h2 class="wd-section-title">{{ ($design ?? null) && ($design->variants['accent_titles'] ?? false) ? $design->accentHeading((string) $data['heading']) : $data['heading'] }}</h2>
+        <h2 class="wd-section-title">{{ ($design ?? null) ? $design->sectionHeading((string) $data['heading']) : $data['heading'] }}</h2>
     @endif
     <div class="website-faq-list">
-        @foreach ($faqItems as $item)
-            <details class="website-faq-item">
+        @foreach ($faqItems as $faqIndex => $item)
+            {{-- A design may show the first answer open (the owner's reference does); every other answer starts closed. --}}
+            <details class="website-faq-item"{!! ! empty($data['open_first']) && $faqIndex === 0 ? ' open' : '' !!}>
                 <summary>{{ $item['question'] ?? '' }}</summary>
                 <p>{{ $item['answer'] ?? '' }}</p>
             </details>
         @endforeach
     </div>
-    @if ($faqItems !== [] && $faqPage !== null && ($faqPage['uid'] ?? null) !== $faqPageUid)
+    @if ($faqItems !== [] && empty($data['hide_more']) && $faqPage !== null && ($faqPage['uid'] ?? null) !== $faqPageUid)
         <p class="website-faq-more"><a href="{{ $faqPage['url'] }}">All questions &amp; answers &rarr;</a></p>
     @endif
 </section>

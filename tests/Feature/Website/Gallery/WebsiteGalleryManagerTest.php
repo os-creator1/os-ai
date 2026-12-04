@@ -32,6 +32,117 @@ class WebsiteGalleryManagerTest extends TestCase
         ]);
     }
 
+    public function test_the_large_gallery_limit_belongs_only_to_the_luxury_reference_template(): void
+    {
+        [, $business] = $this->entitledTenant();
+        $website = $this->createWebsite($business);
+
+        $website->template_key = 'photo_booth_reference_kaleb';
+        $this->assertSame(100, WebsiteGalleryManager::maxGalleryFor($website));
+
+        foreach (['photo_booth_reference_booths', 'photo_booth_reference_greenbelt', null, ''] as $other) {
+            $website->template_key = $other;
+            $this->assertSame(24, WebsiteGalleryManager::maxGalleryFor($website), 'Every other template keeps the 24 photo limit.');
+        }
+        $this->assertSame(24, WebsiteGalleryManager::maxGalleryFor(null));
+        $this->assertSame(24, WebsiteGalleryManager::MAX_GALLERY_ASSETS);
+    }
+
+    public function test_an_animated_gif_is_accepted_only_as_an_award_badge_and_is_stored_byte_for_byte(): void
+    {
+        [, $business] = $this->entitledTenant();
+        $website = $this->createWebsite($business);
+        $path = __DIR__ . '/fixtures/animated-badge.gif';
+        $source = file_get_contents($path);
+        $timing = function (string $gif): array {
+            preg_match_all('/\x21\xF9\x04.(..)/s', $gif, $m);
+
+            return array_map(fn (string $d) => unpack('v', $d)[1], $m[1]);
+        };
+        $this->assertSame([10, 20, 30], $timing($source), 'fixture: three frames, 100/200/300 ms');
+
+        $manager = app(WebsiteGalleryManager::class);
+        $file = fn () => new \Illuminate\Http\UploadedFile($path, 'badge.gif', 'image/gif', null, true);
+
+        $asset = $manager->uploadMany($website, [$file()], WebsiteAssetPurpose::Gallery, 'award_badge')[0];
+        $stored = file_get_contents(public_path($asset->path));
+        $this->assertSame('image/gif', $asset->mime_type);
+        $this->assertSame(hash('sha256', $source), hash('sha256', $stored), 'delivered byte for byte');
+        $this->assertSame([10, 20, 30], $timing($stored), 'every frame keeps its delay');
+
+        $this->expectException(\App\Exceptions\Website\InvalidWebsiteAssetException::class);
+        $manager->uploadMany($website, [$file()], WebsiteAssetPurpose::Gallery, null);
+    }
+
+    public function test_an_owner_supplied_rendition_is_stored_as_uploaded_for_the_same_picture_only(): void
+    {
+        [, $business] = $this->entitledTenant();
+        $website = $this->createWebsite($business);
+        $manager = app(WebsiteGalleryManager::class);
+        $tmp = sys_get_temp_dir();
+        $image = function (int $w, int $h, string $kind) use ($tmp): \Illuminate\Http\UploadedFile {
+            $im = imagecreatetruecolor($w, $h);
+            imagefill($im, 0, 0, imagecolorallocate($im, 200, 40, 40));
+            $path = tempnam($tmp, 'rend') . '.' . $kind;
+            $kind === 'webp' ? imagewebp($im, $path, 80) : imagepng($im, $path);
+
+            return new \Illuminate\Http\UploadedFile($path, 'r.' . $kind, 'image/' . $kind, null, true);
+        };
+
+        $asset = $manager->uploadMany($website, [$image(120, 80, 'png')], WebsiteAssetPurpose::Gallery)[0];
+
+        $file = $image(60, 40, 'webp');
+        $bytes = file_get_contents($file->getRealPath());
+        $stored = $manager->attachRendition($website, $asset, $file);
+        $this->assertSame(['w' => 60, 'h' => 40], ['w' => $stored['w'], 'h' => $stored['h']]);
+        $this->assertSame(hash('sha256', $bytes), hash('sha256', file_get_contents(public_path($stored['path']))), 'delivered byte for byte');
+        $this->assertSame([60], array_column(app(\App\Library\Website\Media\ImageVariants::class)->supplied($asset->path), 'w'));
+        $this->assertSame([60], array_column(\App\Library\Website\Media\ResponsiveImage::renditionsFor($asset->path), 'w'));
+        $this->assertNotContains(60, array_column(app(\App\Library\Website\Media\ImageVariants::class)->existing($asset->path), 'w'), 'a supplied rendition is never mistaken for a platform derivative');
+
+        $html = (string) \App\Library\Website\Media\ResponsiveImage::tag(['url' => 'http://x/o.png', 'width' => 120, 'height' => 80, 'renditions' => \App\Library\Website\Media\ResponsiveImage::renditionsFor($asset->path)], '100vw', ['rendition_sizes' => '(max-width: 767px) 60px, 120px']);
+        $this->assertStringContainsString(' 60w, http://x/o.png 120w', $html);
+        $this->assertStringContainsString('src="http://x/o.png"', $html, 'the original stays the fallback');
+        $plain = (string) \App\Library\Website\Media\ResponsiveImage::tag(['url' => 'http://x/o.png', 'width' => 120, 'height' => 80, 'renditions' => \App\Library\Website\Media\ResponsiveImage::renditionsFor($asset->path)], '100vw');
+        $this->assertStringNotContainsString('srcset', $plain, 'a surface that does not ask for renditions renders exactly as before');
+
+        foreach ([[$image(60, 60, 'webp'), 'proportions'], [$image(60, 40, 'png'), 'WebP']] as [$bad, $why]) {
+            try {
+                $manager->attachRendition($website, $asset, $bad);
+                $this->fail("a rendition with wrong {$why} was accepted");
+            } catch (\App\Exceptions\Website\InvalidWebsiteAssetException) {
+                $this->addToAssertionCount(1);
+            }
+        }
+
+        // One file per width, never removed: the same size replaces in place, a different height at a supplied width is refused (a published revision may reference the file).
+        $manager->attachRendition($website, $asset, $image(600, 400, 'webp'));
+        $manager->attachRendition($website, $asset, $image(600, 400, 'webp'));
+        try {
+            $manager->attachRendition($website, $asset, $image(600, 401, 'webp'));
+            $this->fail('a different height at an existing width was accepted');
+        } catch (\App\Exceptions\Website\InvalidWebsiteAssetException $e) {
+            $this->assertStringContainsString('already exists', $e->getMessage());
+        }
+        $this->assertSame([60, 600], array_column(app(\App\Library\Website\Media\ImageVariants::class)->supplied($asset->path), 'w'));
+        $this->assertCount(2, glob(public_path(dirname($asset->path) . '/v/' . pathinfo($asset->path, PATHINFO_FILENAME) . '-r*.webp')));
+
+        // The quota counts supplied renditions, and replacing a width adds only the difference.
+        $suppliedBytes = array_sum(array_map(fn ($r) => filesize(public_path($r['path'])), app(\App\Library\Website\Media\ImageVariants::class)->supplied($asset->path)));
+        $asset->forceFill(['size' => WebsiteGalleryManager::MAX_TOTAL_UPLOAD_BYTES - $suppliedBytes - 10])->save();
+        $manager->attachRendition($website, $asset, $image(60, 40, 'webp'));          // same width: a replacement, still within the limit
+        try {
+            $manager->attachRendition($website, $asset, $image(90, 60, 'webp'));      // a new width pushes the total over the limit
+            $this->fail('a rendition beyond the storage limit was accepted');
+        } catch (\App\Exceptions\Website\InvalidWebsiteAssetException $e) {
+            $this->assertStringContainsString('storage limit', $e->getMessage());
+        }
+
+        $other = $this->createWebsite($this->entitledTenant()[1]);
+        $this->expectException(\App\Exceptions\Website\InvalidWebsiteAssetException::class);
+        $manager->attachRendition($other, $asset, $image(60, 40, 'webp'));
+    }
+
     public function test_reorder_rewrites_every_assets_sort_order_to_the_given_position(): void
     {
         [, $business] = $this->entitledTenant();

@@ -213,6 +213,12 @@
         if (counter) { counter.textContent = '0 of ' + (counter.getAttribute('data-max') || '6') + ' photos selected'; }
         var hidden = row.querySelector('[data-area-details-json]');
         if (hidden) { hidden.value = ''; }
+        row.querySelectorAll('[data-page-field]').forEach(function (field) { field.value = ''; });
+        row.querySelectorAll('[data-page-photo]').forEach(function (box) { box.checked = false; box.disabled = false; box.removeAttribute('data-order'); });
+        var pageHidden = row.querySelector('[data-page-json]');
+        if (pageHidden) { pageHidden.value = ''; }
+        var pageBadge = row.querySelector('[data-page-badge]');
+        if (pageBadge) { pageBadge.classList.add('d-none'); }
         var badge = panel.querySelector('[data-area-detail-badge]');
         if (badge) { badge.classList.add('d-none'); }
         var name = areaNameInput(row);
@@ -1203,6 +1209,44 @@
             root.addEventListener(type, function (event) {
                 var panel = event.target.closest && event.target.closest('[data-area-detail-panel]');
                 if (panel) { syncAreaDetails(panel, event); }
+            }, true);
+        });
+
+        // ---- per-page content: serialise a row's optional page panel into its hidden JSON input ----
+        // Text fields keep exactly what was typed; the photo strip keeps the order the photos were ticked in.
+        var pagePhotoCounter = 0;
+        function syncPageContent(panel, event) {
+            var hidden = panel.parentElement && panel.parentElement.querySelector('[data-page-json]');
+            if (!hidden) { return; }
+            var data = {};
+            panel.querySelectorAll('[data-page-field]').forEach(function (field) {
+                var value = field.value || '';
+                if (value.trim() !== '') { data[field.getAttribute('data-page-field')] = value; }
+            });
+            panel.querySelectorAll('[data-page-photos]').forEach(function (group) {
+                var key = group.getAttribute('data-page-photos');
+                var counter = group.parentElement.querySelector('[data-page-photo-count]');
+                var max = counter ? parseInt(counter.getAttribute('data-max') || '8', 10) : 8;
+                var boxes = group.querySelectorAll('[data-page-photo]');
+                if (event && event.target && event.target.matches && event.target.matches('[data-page-photo]') && group.contains(event.target)) {
+                    if (event.target.checked) { event.target.setAttribute('data-order', String(++pagePhotoCounter + 1000)); } else { event.target.removeAttribute('data-order'); }
+                }
+                var picked = Array.prototype.filter.call(boxes, function (box) { return box.checked; });
+                if (picked.length > max && event && event.target && event.target.matches && event.target.matches('[data-page-photo]')) { event.target.checked = false; event.target.removeAttribute('data-order'); picked = picked.filter(function (box) { return box !== event.target; }); }
+                picked.sort(function (a, b) { return parseInt(a.getAttribute('data-order') || '0', 10) - parseInt(b.getAttribute('data-order') || '0', 10); });
+                Array.prototype.forEach.call(boxes, function (box) { box.disabled = !box.checked && picked.length >= max; });
+                if (counter) { counter.textContent = picked.length + ' of ' + max + ' photos selected'; }
+                if (picked.length > 0) { data[key] = picked.map(function (box) { return box.value; }); }
+            });
+            var has = Object.keys(data).length > 0;
+            hidden.value = has ? JSON.stringify(data) : '';
+            var badge = panel.querySelector('[data-page-badge]');
+            if (badge) { badge.classList.toggle('d-none', !has); }
+        }
+        ['input', 'change'].forEach(function (type) {
+            root.addEventListener(type, function (event) {
+                var panel = event.target.closest && event.target.closest('[data-page-panel]');
+                if (panel) { syncPageContent(panel, event); }
             }, true);
         });
 

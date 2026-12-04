@@ -87,13 +87,18 @@ final class ServiceAreaDetails
      * @param  array<int, string>  $names
      * @return array<int, string|array{name: string, details: array<string, mixed>}>
      */
-    public static function entries(array $names, mixed $stored): array
+    public static function entries(array $names, mixed $stored, mixed $pageContent = null): array
     {
         $stored = is_array($stored) ? $stored : [];
 
-        return array_map(function (string $name) use ($stored) {
+        return array_map(function (string $name) use ($stored, $pageContent, $names) {
             $saved = $stored[Str::slug($name)] ?? null;
-            $entry = is_array($saved) ? LocalAreaUsefulness::normalize(['name' => $name, 'details' => $saved]) : null;
+            $saved = is_array($saved) ? $saved : [];
+            // The owner wrote content for this very page: it is flagged so the page plan treats it as a distinct page of their own.
+            if (PageContent::for($pageContent, 'area', $name, $names) !== []) {
+                $saved[LocalAreaUsefulness::PAGE] = true;
+            }
+            $entry = $saved !== [] ? LocalAreaUsefulness::normalize(['name' => $name, 'details' => $saved]) : null;
 
             return $entry !== null && $entry['details'] !== [] ? $entry : $name;
         }, $names);

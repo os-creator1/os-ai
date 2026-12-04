@@ -481,7 +481,47 @@ class AgencyByoTelnyxSetupTest extends TestCase
         $this->assertFalse($hint->needed($agency['workspace']), 'A working chosen BYO sender satisfies it.');
 
         $channel->forceFill(['status' => AgencyProspectingChannel::STATUS_DISABLED])->save();
-        $this->assertTrue($hint->needed($agency['workspace']), 'A chosen but unusable BYO sender still needs attention.');
+        $this->assertFalse($hint->needed($agency['workspace']), 'A configured sender is not "not set up", even when it cannot send.');
+        $problem = $hint->problem($agency['workspace']);
+        $this->assertSame(['number', substr($channel->sender_number, -4), 'channel_disabled'], [$problem['scope'], $problem['last4'], $problem['code']]);
+    }
+
+    public function test_a_restricted_sender_is_named_by_last_four_and_separated_from_an_account_restriction(): void
+    {
+        $agency = $this->outreachAgency('Alpha', ['number' => false, 'registration' => null]);
+        $hint = app(\App\Library\AgencyOutreach\PhoneSetupHint::class);
+        $restricted = ['last_error_code' => 'sender_restricted', 'last_error_at' => now()];
+
+        $default = $this->byoChannel($agency['workspace'], ['default' => true]);
+        $other = $this->byoChannel($agency['workspace'], ['like' => $default]);
+        $default->forceFill($restricted)->save();
+
+        $this->assertFalse($hint->needed($agency['workspace']));
+        $problem = $hint->problem($agency['workspace']);
+        $this->assertSame(['number', substr($default->sender_number, -4), 'sender_restricted'], [$problem['scope'], $problem['last4'], $problem['code']]);
+
+        // Every number on the shared Telnyx account restricted: it is the account, not one number.
+        $other->forceFill($restricted)->save();
+        $this->assertSame('account', $hint->problem($agency['workspace'])['scope']);
+    }
+
+    public function test_a_default_restriction_does_not_block_a_healthy_non_default_sender(): void
+    {
+        $agency = $this->outreachAgency('Alpha', ['number' => false, 'registration' => null]);
+        $default = $this->byoChannel($agency['workspace'], ['default' => true]);
+        $healthy = $this->byoChannel($agency['workspace'], ['like' => $default]);
+        $default->forceFill(['last_error_code' => 'sender_restricted', 'last_error_at' => now()])->save();
+
+        $this->assertFalse(\App\Library\AgencyOutreach\AgencyByoSender::sendReadiness($default->fresh())['ok'], 'The genuine restriction stays enforced.');
+        $this->assertTrue(\App\Library\AgencyOutreach\AgencyByoSender::sendReadiness($healthy->fresh())['ok'], 'A different sender is judged on its own state.');
+
+        Http::swap(new \Illuminate\Http\Client\Factory());
+        Http::fake(['api.telnyx.com/v2/messages' => Http::response(['data' => ['id' => 'm1', 'to' => [['status' => 'queued']]]])]);
+
+        $result = app(\App\Library\Messaging\ByoMessageDispatcher::class)->dispatch($agency['business'], $healthy->fresh(), '12025551000', 'Hello', 'healthy-1');
+
+        $this->assertTrue($result->accepted, 'Sending from the healthy sender is not blocked by the default restriction.');
+        Http::assertSent(fn ($r) => str_contains($r->url(), '/v2/messages') && str_contains(json_encode($r->data()), substr((string) $healthy->sender_number, -4)));
     }
 
     public function test_the_older_ai_prospecting_sender_still_works_with_a_sealed_key_and_keeps_its_webhook(): void

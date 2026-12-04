@@ -54,7 +54,20 @@ final class WebsitePageComposer
 
         $related = app(\App\Library\Website\Blog\WebsiteRelatedArticles::class)->forPage($website, $page, $pages, $isPreview);
 
+        // A design that serves the owner's ready-made WebP renditions as supplied (Luxury Photo Booth) says so for this render.
+        \App\Library\Website\Media\ResponsiveImage::preserveSupplied((bool) ($design?->variants['preserve_renditions'] ?? false));
+
         $siteCta = $data['siteCtaOverride'] ?? $this->cta->resolve($business, $pages, $isPreview, $design?->templateKey);
+
+        // The Luxury Photo Booth menu labels the owner wrote ("page kind or title | Label", one per line), carried on the page's own contact_details.
+        $menuLabels = [];
+        $footerData = collect((array) ($data['sections'] ?? []))->first(fn ($section) => ($section['type'] ?? null) === 'contact_details')['data'] ?? [];
+        foreach (preg_split('/\R/u', (string) ($footerData['menu_labels'] ?? '')) ?: [] as $line) {
+            $parts = array_map('trim', explode('|', $line));
+            if (count($parts) === 2 && $parts[0] !== '' && $parts[1] !== '') {
+                $menuLabels[mb_strtolower($parts[0])] = mb_substr($parts[1], 0, 40);
+            }
+        }
 
         $logoUid = $theme['logo_asset_uid'] ?? null;
         $assets = $data['assetsByUid'] ?? [];
@@ -71,10 +84,18 @@ final class WebsitePageComposer
 
         $view->with([
             'design' => $design,
-            'nav' => $this->navigation->build($pages, $currentUid),
+            'nav' => $this->navigation->build($pages, $currentUid, (bool) ($design?->variants['accent_marked'] ?? false), $menuLabels),
             'siteCta' => $siteCta,
+            // The owner's footer wording (Luxury Photo Booth design) rides on the page's own contact_details section, like the announcement on its hero.
+            'footerCopy' => collect((array) ($data['sections'] ?? []))->first(fn ($section) => ($section['type'] ?? null) === 'contact_details')['data'] ?? [],
             'announcementText' => collect((array) ($data['sections'] ?? []))->first(fn ($section) => ($section['type'] ?? null) === 'hero')['data']['announcement'] ?? null,
             'pageUrls' => collect($pages)->filter(fn ($candidate) => ! empty($candidate['url']))->mapWithKeys(fn ($candidate) => [(! empty($candidate['is_home']) ? '' : (string) ($candidate['slug'] ?? '')) => $candidate['url']])->all(),
+            // The owner's own legal documents published as pages of this site (privacy policy, terms), in a fixed order; the footer links to them.
+            'legalPages' => collect(\App\Library\Website\Setup\WizardPresentationAnswers::LEGAL_PAGES)
+                ->map(fn ($legal) => collect($pages)->first(fn ($candidate) => ($candidate['slug'] ?? null) === $legal['slug'] && ! empty($candidate['url'])))
+                ->filter()
+                ->map(fn ($candidate, $kind) => ['kind' => (string) $kind, 'title' => (string) ($candidate['title'] ?? ''), 'url' => (string) $candidate['url']])
+                ->values()->all(),
             'brandStyle' => BrandColors::themeStyle($theme),
             'paletteClasses' => BrandColors::paletteClasses($theme),
             'hasSecondaryBrand' => BrandColors::normalize($theme['secondary_brand_color'] ?? null) !== null,

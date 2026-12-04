@@ -238,6 +238,16 @@ final class WebsiteSnapshotBuilder
     {
         $uids = [];
 
+        if ($type === WebsiteSectionType::Backdrops) {
+            foreach (($data['items'] ?? []) as $item) {
+                foreach (['image', 'mobile_image'] as $key) {
+                    if (! empty($item[$key]) && is_string($item[$key])) {
+                        $uids[] = $item[$key];
+                    }
+                }
+            }
+        }
+
         if ($type === WebsiteSectionType::CustomSection) {
             foreach (($data['images'] ?? []) as $imageUid) {
                 if (is_string($imageUid) && $imageUid !== '') {
@@ -250,6 +260,10 @@ final class WebsiteSnapshotBuilder
             $uids[] = $data['background_image'];
         }
 
+        if ($type === WebsiteSectionType::Hero && ! empty($data['icon']) && is_string($data['icon'])) {
+            $uids[] = $data['icon'];
+        }
+
         if ($type === WebsiteSectionType::ImageText && ! empty($data['image'])) {
             $uids[] = $data['image'];
         }
@@ -258,8 +272,27 @@ final class WebsiteSnapshotBuilder
             $uids[] = $data['image_secondary'];
         }
 
-        if ($type === WebsiteSectionType::Cta && ! empty($data['image']) && is_string($data['image'])) {
-            $uids[] = $data['image'];
+        if ($type === WebsiteSectionType::Text && ! empty($data['icon']) && is_string($data['icon'])) {
+            $uids[] = $data['icon'];
+        }
+
+        if ($type === WebsiteSectionType::Testimonials && ! empty($data['badge_image']) && is_string($data['badge_image'])) {
+            $uids[] = $data['badge_image'];
+        }
+
+        if ($type === WebsiteSectionType::Cta) {
+            foreach (['image', 'icon'] as $key) {
+                if (! empty($data[$key]) && is_string($data[$key])) {
+                    $uids[] = $data[$key];
+                }
+            }
+
+            // The strip of photos under a call-to-action heading (Luxury Photo Booth availability band).
+            foreach ((array) ($data['strip_images'] ?? []) as $uid) {
+                if (is_string($uid) && $uid !== '') {
+                    $uids[] = $uid;
+                }
+            }
         }
 
         if ($type === WebsiteSectionType::Video) {

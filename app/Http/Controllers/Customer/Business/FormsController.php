@@ -7,6 +7,8 @@ use App\Http\Controllers\Controller;
 use App\Http\Controllers\Customer\Business\Concerns\AuthorizesFormsRequests;
 use App\Library\Forms\Builder\FormBuilderState;
 use App\Library\Forms\Builder\FormStarterTemplates;
+use App\Library\Forms\Embed\EmbedAppearance;
+use App\Library\Forms\Embed\EmbedConfirmation;
 use App\Library\Forms\Exceptions\FormRuleException;
 use App\Library\Forms\FormDefinitionNormalizer;
 use App\Library\Forms\FormManager;
@@ -210,6 +212,55 @@ class FormsController extends Controller
                 ? $origin.' can now display this form. Copy the embed code and paste it into your website.'
                 : $origin.' can no longer display this form.'
         );
+    }
+
+    /** Save how this form looks inside the owner's external iframe (seamless appearance). */
+    public function setEmbedAppearance(Request $request, string $workspaceUid, string $businessUid, string $formUid, string $locationUid): RedirectResponse
+    {
+        [, $business, $location] = $this->formsLocationScope($workspaceUid, $businessUid, $locationUid);
+        $form = $this->formOrAbort($business, $formUid);
+
+        $data = $request->validate([
+            'mode' => ['required', 'in:'.implode(',', EmbedAppearance::MODES)],
+            'background' => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'],
+            'text' => ['required', 'in:'.implode(',', EmbedAppearance::TONES)],
+            'controls' => ['required', 'in:'.implode(',', EmbedAppearance::TONES)],
+            'hide_header' => ['nullable', 'boolean'],
+        ]);
+
+        try {
+            $this->forms->changeEmbedAppearance($business, $form, $location, $data);
+        } catch (FormRuleException $exception) {
+            return $this->refused($exception);
+        }
+
+        return $this->backToEdit($workspaceUid, $businessUid, $form)->with('flash_success', 'Embedded appearance saved. Your embedded form uses it right away.');
+    }
+
+    /** Save what the embedded confirmation shows besides the thank-you message. */
+    public function setEmbedConfirmation(Request $request, string $workspaceUid, string $businessUid, string $formUid, string $locationUid): RedirectResponse
+    {
+        [, $business, $location] = $this->formsLocationScope($workspaceUid, $businessUid, $locationUid);
+        $form = $this->formOrAbort($business, $formUid);
+
+        $data = $request->validate([
+            'summary' => ['nullable', 'array', 'max:'.EmbedConfirmation::MAX_SUMMARY],
+            'summary.*' => ['nullable', 'string', 'max:64'],
+            'steps' => ['nullable', 'array', 'max:'.EmbedConfirmation::MAX_STEPS],
+            'steps.*.title' => ['nullable', 'string', 'max:80'],
+            'steps.*.text' => ['nullable', 'string', 'max:240'],
+            'actions' => ['nullable', 'array'],
+            'actions.*.label' => ['nullable', 'string', 'max:40'],
+            'actions.*.url' => ['nullable', 'string', 'max:2048'],
+        ]);
+
+        try {
+            $this->forms->changeEmbedConfirmation($business, $form, $location, $data);
+        } catch (FormRuleException $exception) {
+            return $this->refused($exception);
+        }
+
+        return $this->backToEdit($workspaceUid, $businessUid, $form)->with('flash_success', 'Embedded confirmation saved.');
     }
 
     /**

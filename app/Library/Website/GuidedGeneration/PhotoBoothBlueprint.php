@@ -65,42 +65,48 @@ final class PhotoBoothBlueprint
      */
     private string $announcement = '';
 
+    /** @var array<string, string> The owner's footer wording (Luxury Photo Booth design), carried on every page's contact_details. */
+    private array $footerCopy = [];
+
     public function pages(Business $business, Website $website, array $plan, array $context): array
     {
         // The owner's announcement-bar text travels with every page's hero (published pages stay self-consistent).
         $this->announcement = trim((string) (($context['answers'] ?? [])['announcement_text'] ?? ''));
+        $answers = (array) ($context['answers'] ?? []);
+        $this->footerCopy = ((string) $website->template_key) === 'photo_booth_reference_kaleb'
+            ? array_filter([
+                'footer_taglines' => Str::limit(trim((string) ($answers['footer_taglines'] ?? '')), 90, ''),
+                'footer_service_line' => Str::limit(trim((string) ($answers['footer_service_line'] ?? '')), 160, ''),
+                'footer_copyright' => Str::limit(trim((string) ($answers['footer_copyright'] ?? '')), 160, ''),
+                'menu_labels' => Str::limit(trim((string) ($answers['menu_labels'] ?? '')), 600, ''),
+            ], fn ($v) => $v !== '')
+            : [];
 
         $facts = $this->facts($business, $website, $context);
         // What the plan decided about neighbouring pages: the events that have a page (their home cards link to it) and the
         // packages page (an event page points on to it).
         $facts['event_page_uids'] = collect($plan)->where('page_type', 'event_detail')->map(fn ($page) => (string) ($page['entity']['service_uid'] ?? ''))->filter()->values()->all();
+        // The owner's places as full identities (Portland, OR and Portland, ME stay two), for the content lookups that must not guess between them.
+        $facts['area_places'] = \App\Library\Website\GuidedGeneration\MediaBindingService::hubPlaces($business->primaryLocation()->first(), PHP_INT_MAX);
         $facts['packages_slug'] = collect($plan)->firstWhere('page_type', 'packages')['slug'] ?? null;
         $pages = [];
 
         foreach ($plan as $page) {
             $type = (string) ($page['page_type'] ?? '');
 
-            $sections = match ($type) {
-                'home' => $this->isReferenceTemplate($facts) ? $this->referenceHome($facts) : $this->home($facts),
-                'services_overview' => $this->servicesOverview($facts),
-                'service_detail' => $this->serviceDetail($facts, $page),
-                'event_detail' => $this->eventDetail($facts, $page),
-                'packages' => $this->packagesPage($facts),
-                'about' => $this->about($facts),
-                'faq' => $this->faqPage($facts),
-                'gallery' => [$this->hero($page['title'] ?? 'Gallery', 'A look at the booths and the events we love being part of.'), $this->closingCta($facts), $this->contactDetails($business)],
-                'contact' => $this->isReferenceTemplate($facts) && $facts['lead_form_ready']
-                    ? [$this->hero('Check Availability', "Tell us about your event and we'll follow up to confirm your date."), $this->contactDetails($business)]
-                    : [$this->hero('Contact ' . $facts['name'], 'Tell us about your event and we will get back to you.'), $this->contactDetails($business)],
-                'backdrops' => [$this->hero('Backdrops', 'Choose the look that fits your event.'), $this->closingCta($facts), $this->contactDetails($business)],
-                'custom_section' => [$this->hero((string) ($page['title'] ?? $facts['name']), null)],
-                'location' => $this->location($facts, $page),
-                default => [$this->hero((string) ($page['title'] ?? $facts['name']), null), $this->contactDetails($business)],
+            $content = $this->contentFor($facts, $type, $page);
+
+            $sections = match (true) {
+                $type === 'legal' => $this->legalPage($facts, $page),
+                $content !== [] && ($facts['template'] ?? '') === 'photo_booth_reference_kaleb' => $this->kalebDestination($facts, $page, $type, $content),
+                default => $this->sectionsForType($business, $facts, $type, $page),
             };
+            $sections = $content !== [] && ($facts['template'] ?? '') !== 'photo_booth_reference_kaleb' ? $this->applyGenericContent($sections, $content, $facts) : $sections;
 
             // The references show these pages as a plain titled page on white, not a photographic hero.
-            if ($this->isReferenceTemplate($facts) && in_array($type, ['gallery', 'backdrops', 'contact', 'faq', 'packages'], true)
+            if ($this->isReferenceTemplate($facts) && in_array($type, ['gallery', 'backdrops', 'contact', 'faq', 'packages', 'legal'], true)
                 && ($sections[0]['type'] ?? null) === 'hero') {
+                // The announcement stays in the page's data (every page carries the owner's text); the Luxury design simply does not show the bar on these pages.
                 $sections[0]['data']['compact'] = true;
             }
 
@@ -115,6 +121,483 @@ final class PhotoBoothBlueprint
         }
 
         return $pages;
+    }
+
+    /**
+     * The sections of one page type, built from the confirmed facts (no owner page content involved).
+     *
+     * @param  array<string, mixed>  $facts
+     * @param  array<string, mixed>  $page
+     * @return array<int, array<string, mixed>|null>
+     */
+    private function sectionsForType(Business $business, array $facts, string $type, array $page): array
+    {
+        $sections = match ($type) {
+            'home' => $this->isReferenceTemplate($facts) ? $this->referenceHome($facts) : $this->home($facts),
+            'services_overview' => $this->servicesOverview($facts),
+            'service_detail' => $this->serviceDetail($facts, $page),
+            'event_detail' => $this->eventDetail($facts, $page),
+            'packages' => $this->packagesPage($facts),
+            'about' => $this->about($facts),
+            'faq' => $this->faqPage($facts),
+            'gallery' => ($facts['template'] ?? '') === 'photo_booth_reference_kaleb'
+                ? [$this->plainPageHero($facts, 'gallery', (string) ($page['title'] ?? 'Gallery'), 'A look at the booths and the events we love being part of.'), $this->contactDetails($business)]
+                : [$this->hero($page['title'] ?? 'Gallery', 'A look at the booths and the events we love being part of.'), $this->closingCta($facts), $this->contactDetails($business)],
+            'contact' => $this->isReferenceTemplate($facts) && $facts['lead_form_ready']
+                ? [$this->hero('Check Availability', "Tell us about your event and we'll follow up to confirm your date."), $this->contactDetails($business)]
+                : [$this->hero('Contact ' . $facts['name'], 'Tell us about your event and we will get back to you.'), $this->contactDetails($business)],
+            'backdrops' => ($facts['template'] ?? '') === 'photo_booth_reference_kaleb'
+                ? $this->kalebBackdropsPage($business, $facts)
+                : [$this->hero('Backdrops', 'Choose the look that fits your event.'), $this->closingCta($facts), $this->contactDetails($business)],
+            'custom_section' => [$this->hero((string) ($page['title'] ?? $facts['name']), null)],
+            'location' => $this->location($facts, $page),
+            default => [$this->hero((string) ($page['title'] ?? $facts['name']), null), $this->contactDetails($business)],
+        };
+
+        return $sections;
+    }
+
+    /**
+     * The booth card a destination page's booth wording belongs to: the card whose service uid is the page's own booth, else (a page that is not
+     * a booth's own) the first card. A booth page whose booth is not among the cards edits nothing, so its words are never published beside
+     * another product's photos and link.
+     *
+     * @param  array<int, array<string, mixed>>  $items
+     */
+    private static function boothCardIndex(array $items, string $serviceUid): ?int
+    {
+        if ($items === []) {
+            return null;
+        }
+        if ($serviceUid === '') {
+            return array_key_first($items);
+        }
+        foreach ($items as $index => $item) {
+            if (($item['service_uid'] ?? null) === $serviceUid) {
+                return $index;
+            }
+        }
+
+        return null;
+    }
+
+    /** A plain titled page of the Luxury design (Gallery, Backdrops): the owner's own heading and text, no announcement bar. */
+    private function plainPageHero(array $f, string $key, string $defaultHeading, string $defaultText, bool $icon = false): array
+    {
+        $hero = $this->hero($this->copy($f, $key . '_page_heading', $defaultHeading, 120), $this->copy($f, $key . '_page_text', $defaultText, 300));
+        if ($icon && ($f['icons'][0] ?? null) !== null) {
+            $hero['data']['icon'] = $f['icons'][0];
+        }
+        $hero['data']['ref'] = 'page-' . $key;
+
+        return $hero;
+    }
+
+    /** The Backdrops page: the owner's backdrops (their "backdrop" entries) as a captioned grid. */
+    private function kalebBackdropsPage(Business $business, array $f): array
+    {
+        $items = array_values(array_filter($f['backdrops'], fn ($b) => ($b['category'] ?? '') === 'backdrop'));
+        $items = $items === [] ? $f['backdrops'] : $items;
+
+        return array_values(array_filter([
+            $this->plainPageHero($f, 'backdrops', 'Backdrops', 'Choose the look that fits your event.', true),
+            $items === [] ? null : ['type' => 'backdrops', 'data' => ['items' => array_slice($items, 0, 20), 'ref' => 'backdrop-grid']],
+            $this->contactDetails($business),
+        ]));
+    }
+
+    /**
+     * The owner's page content for this plan page (an event type, a service area or a booth), or [] when they wrote none.
+     *
+     * @param  array<string, mixed>  $f
+     * @param  array<string, mixed>  $page
+     * @return array<string, mixed>
+     */
+    private function contentFor(array $f, string $type, array $page): array
+    {
+        $entity = is_array($page['entity'] ?? null) ? $page['entity'] : [];
+        [$kind, $name] = match ($type) {
+            'event_detail' => ['event', (string) ($page['title'] ?? '')],
+            'location' => ['area', (string) ($entity['area'] ?? '')],
+            'service_detail' => ['booth', (string) ($page['title'] ?? '')],
+            default => [null, ''],
+        };
+
+        return $kind === null || trim($name) === '' ? [] : \App\Library\Website\Setup\PageContent::for($f['page_content'] ?? [], $kind, $name, $kind === 'area' ? (array) ($f['area_places'] ?? []) : null);
+    }
+
+    /**
+     * An owner-written legal document as its own plain page: their title, then the document exactly as written (paragraphs, headings,
+     * lists and links kept). Nothing is added, summarised or reworded.
+     *
+     * @param  array<string, mixed>  $f
+     * @param  array<string, mixed>  $page
+     * @return array<int, array<string, mixed>>
+     */
+    private function legalPage(array $f, array $page): array
+    {
+        $kind = (string) ($page['entity']['legal'] ?? '');
+        $document = \App\Library\Website\Setup\WizardPresentationAnswers::legalFrom((array) ($f['legal_answers'] ?? []))[$kind] ?? null;
+        $title = (string) ($page['title'] ?? 'Legal');
+        $body = (string) ($document['body'] ?? '');
+        $blocks = \App\Library\Website\Setup\PageContent::blocks($body);
+
+        $hero = $this->hero($title, null);
+        $hero['data']['ref'] = 'page-legal';
+
+        return array_values(array_filter(array_merge(
+            [$hero],
+            $blocks === [] ? [] : $this->textBands($blocks, null, 'legal'),
+            [$this->contactDetails($f['business'])],
+        )));
+    }
+
+    /** The plain-text equivalent of structured blocks (kept beside them for search and fallbacks). */
+    private function plainText(array $blocks): string
+    {
+        return \App\Library\Website\Setup\PageContent::plain($blocks);
+    }
+
+    /**
+     * The owner's blocks as text sections. A text section holds at most 400 blocks, so a longer document continues in the next section (same
+     * band, no heading or icon repeated) and nothing the owner wrote is dropped.
+     *
+     * @param  array<int, array<string, mixed>>  $blocks
+     * @return array<int, array<string, mixed>>
+     */
+    private function textBands(array $blocks, ?string $heading, string $ref, ?string $icon = null, ?string $fallbackBody = null): array
+    {
+        $bands = [];
+        $chunks = $blocks === [] ? [[]] : array_chunk($blocks, 400);
+
+        foreach ($chunks as $i => $chunk) {
+            $plain = $chunk === [] ? (string) $fallbackBody : $this->plainText($chunk);
+            $bands[] = ['type' => 'text', 'data' => array_filter([
+                'heading' => $i === 0 ? $heading : null,
+                'body' => Str::limit($plain, 12000, ''),
+                'blocks' => $chunk,
+                'icon' => $i === 0 ? $icon : null,
+                'ref' => $ref,
+            ], fn ($v) => $v !== null && $v !== [] && $v !== '')];
+        }
+
+        return $bands;
+    }
+
+    /**
+     * Content sections the owner wrote (`##` starts one) as text bands, in their order.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function contentBands(string $markup, string $ref, ?string $icon = null): array
+    {
+        $bands = [];
+
+        foreach (\App\Library\Website\Setup\PageContent::sections($markup) as $section) {
+            $plain = $this->plainText($section['blocks']);
+            $heading = $section['heading'] !== null ? Str::limit($section['heading'], 120, '') : null;
+
+            if ($plain === '' && $heading === null) {
+                continue;
+            }
+
+            $bands = array_merge($bands, $this->textBands($section['blocks'], $heading, $ref, $icon, $plain === '' ? (string) $heading : null));
+        }
+
+        return $bands;
+    }
+
+    /**
+     * The Luxury Photo Booth design's destination page (an event type, a service area or a booth): the homepage's own composition with the
+     * owner's wording for THIS page in place of the homepage's, in the order the reference shows — headline, introduction, booth, photo
+     * strip, feature rows, the owner's content sections, questions, areas, events, reviews, the closing call to action, then the
+     * owner's end-of-page sections. Every owner field is optional; anything not written keeps the homepage's wording or photo.
+     *
+     * @param  array<string, mixed>  $f
+     * @param  array<string, mixed>  $page
+     * @param  array<string, mixed>  $c  PageContent
+     * @return array<int, array<string, mixed>>
+     */
+    private function kalebDestination(array $f, array $page, string $type, array $c): array
+    {
+        $title = (string) ($page['title'] ?? '');
+        $place = $type === 'location' ? ($this->placeOf($f, $page) ?? $title) : $title;
+        $byRef = [];
+        $hero = null;
+        $badges = null;
+        $contact = null;
+
+        foreach ($this->referenceHome($f) as $section) {
+            $ref = $section['data']['ref'] ?? null;
+            match (true) {
+                $section['type'] === 'hero' => $hero = $section,
+                $section['type'] === 'contact_details' => $contact = $section,
+                $ref !== null => $byRef[$ref === 'badges' ? 'badges' : $ref] = $section,
+                default => null,
+            };
+        }
+
+        // Hero: the owner's headline (else a plain one naming the page), text, small line and photo.
+        $default = match ($type) {
+            'location' => 'Photo booth rental in ' . $place,
+            'event_detail' => (\App\Library\Website\EventPageUsefulness::label($title) ?? $title) . ' photo booth rental',
+            default => $title,
+        };
+        if ($hero !== null) {
+            // A hook for the design: the reference sizes some bands differently on its event, city and booth pages.
+            $hero['data']['ref'] = match ($type) { 'location' => 'dest-area', 'event_detail' => 'dest-event', default => 'dest-' . Str::slug((string) $type) };
+            $hero['data']['heading'] = Str::limit($c['hero_headline'] ?? $default, 120, '');
+            if (isset($c['hero_text'])) {
+                $hero['data']['subheading'] = $c['hero_text'];
+            } elseif ($type !== 'home') {
+                unset($hero['data']['subheading']);
+            }
+            if (isset($c['hero_eyebrow'])) {
+                $hero['data']['eyebrow'] = $c['hero_eyebrow'];
+            }
+            $hero['data']['background_image'] = $c['hero_photo'] ?? $f['cover_uid'] ?? ($f['gallery'][0] ?? null);
+            $hero['data'] = array_filter($hero['data'], fn ($v) => $v !== null);
+        }
+
+        // Introduction, booth, photo strip.
+        if (isset($byRef['intro'])) {
+            $intro = &$byRef['intro']['data'];
+            if (isset($c['intro_heading'])) {
+                $intro['heading'] = Str::limit($c['intro_heading'], 120, '');
+            }
+            if (isset($c['intro_body'])) {
+                $intro['body'] = Str::limit($c['intro_body'], 1500, '');
+            }
+            unset($intro);
+        }
+        if (isset($byRef['booths'])) {
+            $booths = &$byRef['booths']['data'];
+            if (isset($c['experience_heading'])) {
+                $booths['heading'] = Str::limit($c['experience_heading'], 120, '');
+            }
+            if (isset($c['experience_intro'])) {
+                $booths['intro'] = Str::limit($c['experience_intro'], 800, '');
+            }
+            // A booth's own page edits that booth's card (matched by its service uid); on any other page the card shown first is edited.
+            $at = self::boothCardIndex((array) ($booths['items'] ?? []), $type === 'service_detail' ? (string) ($page['entity']['service_uid'] ?? '') : '');
+            if ($at !== null) {
+                if (isset($c['booth_heading'])) {
+                    $booths['items'][$at]['name'] = Str::limit($c['booth_heading'], 120, '');
+                }
+                if (isset($c['booth_body'])) {
+                    $booths['items'][$at]['description'] = Str::limit($c['booth_body'], 1200, '');
+                }
+                // The owner's own photos for this page's booth card (website photos only): the first replaces the main one, the rest stack under it.
+                $boothPhotos = array_values(array_intersect((array) ($c['booth_photos'] ?? []), $f['gallery']));
+                if ($boothPhotos !== []) {
+                    $booths['items'][$at]['image'] = $boothPhotos[0];
+                    $booths['items'][$at]['extra_images'] = array_slice($boothPhotos, 1, 2);
+                }
+            }
+            unset($booths);
+        }
+        if (isset($byRef['badges']) && in_array($c['badge_space'] ?? null, ['half', 'none'], true)) {
+            $byRef['badges']['data']['space_above'] = $c['badge_space'];
+        }
+        if (isset($byRef['availability'])) {
+            $availability = &$byRef['availability']['data'];
+            foreach (['availability_heading' => 'heading', 'availability_body' => 'body'] as $from => $to) {
+                if (isset($c[$from])) {
+                    $availability[$to] = Str::limit($c[$from], $to === 'heading' ? 120 : 1500, '');
+                }
+            }
+            if (($c['availability_size'] ?? null) === 'compact') {
+                $availability['body_size'] = 'compact';
+            }
+            if (! empty($c['photos'])) {
+                $availability['strip_images'] = array_slice(array_values($c['photos']), 0, 4);
+            }
+            unset($availability);
+        }
+
+        // Feature rows: heading, introduction and the wording of each row, in order (photos and links stay the homepage's).
+        $rows = $byRef['feature-rows'] ?? null;
+        if ($rows !== null) {
+            if (isset($c['features_heading'])) {
+                $rows['data']['heading'] = Str::limit($c['features_heading'], 120, '');
+            }
+            if (isset($c['features_intro'])) {
+                $rows['data']['intro'] = Str::limit($c['features_intro'], 1500, '');
+            }
+            $written = \App\Library\Website\Setup\PageContent::rows((string) ($c['features_rows'] ?? ''));
+            if (($c['features_scope'] ?? null) === 'only' && $written !== []) {
+                $rows['data']['items'] = array_slice((array) $rows['data']['items'], 0, count($written));
+            }
+            foreach ($written as $i => $row) {
+                if (isset($rows['data']['items'][$i])) {
+                    $rows['data']['items'][$i]['name'] = Str::limit($row['heading'], 160, '');
+                    if ($row['body'] !== '') {
+                        $rows['data']['items'][$i]['description'] = Str::limit($row['body'], 800, '');
+                    }
+                }
+            }
+            // The owner's own photo for a row (and a different one for phones): a website photo, so it is business-owned and resolved
+            // like every other asset; a row without one keeps the photo the page already shows.
+            for ($n = 1; $n <= \App\Library\Website\Setup\PageContent::MAX_ROW_PHOTOS; $n++) {
+                if (! isset($rows['data']['items'][$n - 1])) {
+                    break;
+                }
+                foreach (['row_photo_' => 'image', 'row_mobile_' => 'mobile_image'] as $prefix => $target) {
+                    if (isset($c[$prefix . $n]) && in_array($c[$prefix . $n], $f['gallery'], true)) {
+                        $rows['data']['items'][$n - 1][$target] = $c[$prefix . $n];
+                    }
+                }
+            }
+        }
+
+        // The owner's content sections come after the feature rows; the last row (the private-gallery band) is its own band so
+        // they sit between the rows and it, as on the reference.
+        $icon = $f['icons'][0] ?? null;
+        $bands = $this->contentBands((string) ($c['content'] ?? ''), 'content', $icon);
+        $rowSections = [];
+        if ($rows !== null) {
+            $items = (array) $rows['data']['items'];
+            $lastIsBand = $bands !== [] && count($items) > 1 && (($items[count($items) - 1]['link_style'] ?? null) === 'button');
+            if ($lastIsBand) {
+                $head = $rows;
+                $head['data']['items'] = array_slice($items, 0, -1);
+                $tail = ['type' => 'backdrops', 'data' => ['items' => [end($items)], 'ref' => 'feature-rows-last']];
+                $rowSections = array_merge([$head], $bands, [$tail]);
+                $bands = [];
+            } else {
+                $rowSections = [$rows];
+            }
+        }
+
+        // Questions: the owner's own for this page replace the homepage's.
+        $faq = $byRef['faq'] ?? null;
+        $faqItems = \App\Library\Website\Setup\PageContent::faqs((string) ($c['faqs'] ?? ''));
+        if ($faqItems !== []) {
+            $faq = ['type' => 'faq', 'data' => ['heading' => Str::limit($c['faq_heading'] ?? 'Frequently asked questions', 120, ''), 'items' => array_slice($faqItems, 0, 20), 'open_first' => true, 'ref' => 'faq']];
+        } elseif ($faq !== null && isset($c['faq_heading'])) {
+            $faq['data']['heading'] = Str::limit($c['faq_heading'], 120, '');
+        }
+        if ($faq !== null && ($c['faq_link'] ?? null) === 'hide') {
+            $faq['data']['hide_more'] = true;
+        }
+
+        // The reference's destination pages show the review cards without the "Reviews" heading band, and the event list with its button.
+        if (isset($byRef['reviews'])) {
+            unset($byRef['reviews']['data']['heading'], $byRef['reviews']['data']['intro']);
+        }
+        if (isset($byRef['events']) && ($button = $this->copy($f, 'areas_button', '', 40)) !== '') {
+            $byRef['events']['data']['button_label'] = $button;
+        }
+
+        // Closing call to action.
+        if (isset($byRef['closing'])) {
+            $closing = &$byRef['closing']['data'];
+            foreach (['cta_eyebrow' => 'eyebrow', 'cta_heading' => 'heading', 'cta_note' => 'note'] as $from => $to) {
+                if (isset($c[$from])) {
+                    $closing[$to] = $c[$from];
+                }
+            }
+            if (isset($c['cta_photo'])) {
+                $closing['image'] = $c['cta_photo'];
+            }
+            unset($closing);
+        }
+
+        return array_values(array_filter(array_merge(
+            [$hero, $byRef['badges'] ?? null, $byRef['intro'] ?? null, $byRef['booths'] ?? null, $byRef['availability'] ?? null],
+            $rowSections,
+            $bands,
+            [$faq, $byRef['areas'] ?? null, $byRef['events'] ?? null, $byRef['reviews'] ?? null, $byRef['closing'] ?? null],
+            $this->contentBands((string) ($c['closing_content'] ?? ''), 'venues'),
+            [$contact],
+        )));
+    }
+
+    /**
+     * Owner page content for every other design: the same fields, expressed with the standard sections — the headline replaces the hero's,
+     * the introduction and content sections become text, the questions and call to action replace the generated ones.
+     *
+     * @param  array<int, array<string, mixed>|null>  $sections
+     * @param  array<string, mixed>  $c
+     * @param  array<string, mixed>  $f
+     * @return array<int, array<string, mixed>|null>
+     */
+    private function applyGenericContent(array $sections, array $c, array $f): array
+    {
+        $sections = array_values(array_filter($sections));
+        $contact = null;
+        if (($last = end($sections)) !== false && ($last['type'] ?? null) === 'contact_details') {
+            $contact = array_pop($sections);
+        }
+
+        if (($sections[0]['type'] ?? null) === 'hero') {
+            if (isset($c['hero_headline'])) {
+                $sections[0]['data']['heading'] = Str::limit($c['hero_headline'], 120, '');
+            }
+            if (isset($c['hero_text'])) {
+                $sections[0]['data']['subheading'] = Str::limit($c['hero_text'], 240, '');
+            }
+            if (isset($c['hero_eyebrow'])) {
+                $sections[0]['data']['eyebrow'] = $c['hero_eyebrow'];
+            }
+            if (isset($c['hero_photo'])) {
+                $sections[0]['data']['background_image'] = $c['hero_photo'];
+            }
+        }
+
+        // A booth's own wording replaces the heading and description of the booth's about section (the section that carries its service uid).
+        foreach ($sections as $index => $section) {
+            if (($section['type'] ?? null) === 'image_text' && ! empty($section['data']['service_uid'])) {
+                if (isset($c['booth_heading'])) {
+                    $sections[$index]['data']['heading'] = Str::limit($c['booth_heading'], 120, '');
+                }
+                if (isset($c['booth_body'])) {
+                    $sections[$index]['data']['body'] = Str::limit($c['booth_body'], 1200, '');
+                }
+                // The owner's own photos for this booth (website photos only): the first replaces the section's photo, the second its secondary one.
+                $boothPhotos = array_values(array_intersect((array) ($c['booth_photos'] ?? []), (array) ($f['gallery'] ?? [])));
+                if ($boothPhotos !== []) {
+                    $sections[$index]['data']['image'] = $boothPhotos[0];
+                    if (isset($boothPhotos[1])) {
+                        $sections[$index]['data']['image_secondary'] = $boothPhotos[1];
+                    }
+                }
+
+                break;
+            }
+        }
+
+        $added = [];
+        if (isset($c['intro_body'])) {
+            $added[] = ['type' => 'text', 'data' => array_filter(['heading' => isset($c['intro_heading']) ? Str::limit(str_replace('*', '', $c['intro_heading']), 120, '') : null, 'body' => Str::limit($c['intro_body'], 5000, '')])];
+        }
+        $added = array_merge($added, $this->contentBands((string) ($c['content'] ?? ''), 'content'));
+        if (! empty($c['photos'])) {
+            $added[] = ['type' => 'gallery', 'data' => ['heading' => isset($c['availability_heading']) ? Str::limit($c['availability_heading'], 120, '') : null, 'items' => array_map(fn (string $uid) => ['image' => $uid], array_slice($c['photos'], 0, 4))]];
+        }
+        $faqItems = \App\Library\Website\Setup\PageContent::faqs((string) ($c['faqs'] ?? ''));
+        if ($faqItems !== []) {
+            $sections = array_values(array_filter($sections, fn ($section) => ($section['type'] ?? null) !== 'faq'));
+            $added[] = ['type' => 'faq', 'data' => ['heading' => Str::limit($c['faq_heading'] ?? 'Frequently asked questions', 120, ''), 'items' => array_slice($faqItems, 0, 20)]];
+        }
+        if (isset($c['cta_heading'])) {
+            $sections = array_values(array_filter($sections, fn ($section) => ($section['type'] ?? null) !== 'cta'));
+            $added[] = ['type' => 'cta', 'data' => array_filter(['heading' => Str::limit($c['cta_heading'], 120, ''), 'eyebrow' => $c['cta_eyebrow'] ?? null, 'note' => $c['cta_note'] ?? null, 'image' => $c['cta_photo'] ?? null, 'buttons' => [$this->primaryCta($f)]])];
+        }
+        $added = array_merge($added, $this->contentBands((string) ($c['closing_content'] ?? ''), 'venues'));
+
+        // After the hero, before any closing call to action / contact block.
+        $at = 1;
+        foreach ($sections as $i => $section) {
+            if (($section['type'] ?? null) === 'cta') {
+                $at = $i;
+                break;
+            }
+            $at = $i + 1;
+        }
+        array_splice($sections, $at, 0, $added);
+
+        return array_values(array_filter(array_merge($sections, [$contact])));
     }
 
     // ------------------------------------------------------------------ pages
@@ -238,7 +721,7 @@ final class PhotoBoothBlueprint
         $intro = trim((string) $f['about']) === '' ? null : [
             'type' => 'image_text',
             'data' => [
-                'heading' => $this->copy($f, 'intro_heading', $kaleb ? 'We make every event extraordinary!' :
+                'heading' => $this->copy($f, 'intro_heading', $kaleb ? 'We make every event *extraordinary!*' :
                     ($booths ? 'Photo booth rental' . ($f['city'] === null ? '' : ' in ' . $f['city']) :
                     'Looking for a photo booth rental' . ($f['city'] === null ? '?' : ' in ' . $f['city'] . '?'))),
                 'body' => Str::limit((string) $f['about'], 3000, ''),
@@ -252,32 +735,40 @@ final class PhotoBoothBlueprint
             ] : []),
         ];
 
-        // Kaleb's intro is a centred dark band with ONE button; the CTA section holds a 300-character body, so the owner's story is
+        // Kaleb's intro is a centred dark band with ONE button; the CTA section holds an 800-character body, so a longer story is
         // shortened at a sentence boundary there (the full story stays on the About page). A first sentence longer than that keeps
-        // the full-text intro instead — never a mid-sentence cut.
+        // the full-text intro instead — never a mid-sentence cut. The owner's first small icon (when they uploaded one) sits above the heading.
         if ($kaleb && $intro !== null) {
-            $short = $this->sentenceExcerpt((string) $f['about'], 300);
+            $short = $this->sentenceExcerpt((string) $f['about'], 800);
             if ($short !== null) {
-                $intro = ['type' => 'cta', 'data' => [
+                $intro = ['type' => 'cta', 'data' => array_filter([
                     'heading' => $intro['data']['heading'],
                     'body' => $short,
+                    'icon' => $f['icons'][0] ?? null,
                     'buttons' => [$this->primaryCta($f)],
                     'ref' => 'intro',
-                ]];
+                ], fn ($v) => $v !== null)];
             }
         }
 
         $boothCards = $f['services'] === [] ? null : [
             'type' => 'services',
             'data' => [
-                'heading' => $this->copy($f, 'services_heading', $greenbelt ? 'Our photo booths' : 'Our photo booth experience'),
+                'heading' => $this->copy($f, 'services_heading', $greenbelt ? 'Our photo booths' : ($kaleb ? 'Our photo booth *experience*' : 'Our photo booth experience')),
                 'role' => 'booths',
                 'ref' => 'booths',
+                // The Luxury Photo Booth design's own wording around the booths: small line, introduction and the label above a booth name.
+                'eyebrow' => $kaleb ? $this->copy($f, 'services_eyebrow', '', 80) : null,
+                'intro' => $kaleb ? $this->copy($f, 'services_intro', '', 400) : null,
+                'item_label' => $kaleb ? $this->copy($f, 'booth_label', '', 40) : null,
                 // Kaleb's photo-led presentation: the booth's own additional photos are shown beside its main one.
                 'editorial' => $kaleb,
                 'items' => $this->serviceItems($f, array_slice($f['services'], 0, 6)),
             ],
         ];
+        if ($boothCards !== null) {
+            $boothCards['data'] = array_filter($boothCards['data'], fn ($value) => $value !== null && $value !== '');
+        }
         $featureCards = $f['advantages'] === [] ? null : [
             'type' => 'services',
             'data' => [
@@ -292,7 +783,7 @@ final class PhotoBoothBlueprint
             'type' => 'services',
             'data' => [
                 'heading' => $this->copy($f, 'events_heading', $greenbelt ? 'Rentals for every event' :
-                    ($booths ? 'What type of event are you planning?' : 'Events we cover')),
+                    ($booths ? 'What type of event are you planning?' : 'Events we *cover*')),
                 'role' => 'events',
                 'ref' => 'events',
                 'items' => array_map(
@@ -318,7 +809,7 @@ final class PhotoBoothBlueprint
         $gallery = count($f['gallery']) < self::HOME_GALLERY_MIN ? null : [
             'type' => 'gallery',
             'data' => [
-                'heading' => $this->copy($f, 'gallery_heading', $greenbelt ? 'Photo booth event gallery' : 'See some of our favorite events'),
+                'heading' => $this->copy($f, 'gallery_heading', $greenbelt ? 'Photo booth event gallery' : ($kaleb ? 'See some of our favorite *events*' : 'See some of our favorite events')),
                 'ref' => 'gallery',
                 'items' => array_map(fn (string $uid) => ['image' => $uid], array_slice($f['gallery'], 0, self::HOME_GALLERY)),
             ],
@@ -326,7 +817,7 @@ final class PhotoBoothBlueprint
         $reviews = $f['testimonials'] === [] ? null : [
             'type' => 'testimonials',
             'data' => array_filter([
-                'heading' => $this->copy($f, 'reviews_heading', 'Reviews'),
+                'heading' => $this->copy($f, 'reviews_heading', $kaleb ? '*Reviews*' : 'Reviews'),
                 'items' => array_slice($f['testimonials'], 0, 10),
                 // The Google rating badge is shown ONLY when the owner typed the real rating and count; never inferred.
                 'badge' => $this->googleBadge($f),
@@ -336,19 +827,25 @@ final class PhotoBoothBlueprint
         $places = $f['areas'] === [] ? null : [
             'type' => 'text',
             'data' => [
-                'heading' => $this->copy($f, 'areas_heading', 'Areas we serve'),
+                'heading' => $this->copy($f, 'areas_heading', $kaleb ? 'Areas we *serve*' : 'Areas we serve'),
                 'ref' => 'areas',
                 'body' => 'We serve events in ' . $this->joinList(array_slice($f['areas'], 0, 12)) . '.',
             ],
         ];
         $faq = $f['faq'] === [] ? null : [
             'type' => 'faq',
-            'data' => ['heading' => $this->copy($f, 'faq_heading', 'Frequently asked questions'), 'items' => array_slice($f['faq'], 0, self::HOME_FAQ), 'ref' => 'faq'],
+            'data' => ['heading' => $this->copy($f, 'faq_heading', $kaleb ? 'FAQs' : 'Frequently asked questions'), 'items' => array_slice($f['faq'], 0, self::HOME_FAQ), 'ref' => 'faq'],
         ];
 
-        $backdropRows = $f['backdrops'] === [] ? null : [
+        // Luxury Photo Booth: the home page's feature rows are the owner's non-"backdrop" entries (setups, extras, examples) when there are any;
+        // the Backdrops page shows the entries categorised as backdrops. Without that split every entry is both (the original behaviour).
+        $rowSource = $f['backdrops'];
+        if ($kaleb && collect($rowSource)->contains(fn ($b) => ($b['category'] ?? '') !== 'backdrop' && ($b['category'] ?? '') !== '')) {
+            $rowSource = array_values(array_filter($rowSource, fn ($b) => ($b['category'] ?? '') !== 'backdrop'));
+        }
+        $backdropRows = $rowSource === [] ? null : [
             'type' => 'backdrops',
-            'data' => ['heading' => $kaleb ? 'All of our packages include' : 'Backdrops', 'items' => array_slice($f['backdrops'], 0, self::HOME_BACKDROPS), 'ref' => 'feature-rows'],
+            'data' => ['heading' => $kaleb ? $this->copy($f, 'features_heading', 'All of our packages include') : 'Backdrops', 'items' => array_slice($rowSource, 0, self::HOME_BACKDROPS), 'ref' => 'feature-rows'],
         ];
         $different = ['type' => 'services', 'data' => ['heading' => 'What makes us different', 'ref' => 'different', 'items' => array_map(
             fn (array $item) => $item,
@@ -402,8 +899,9 @@ final class PhotoBoothBlueprint
         ];
 
         // Kaleb's awards/recognition strip: ONLY the owner's own approved badge images; none uploaded -> no strip at all.
+        $badgeLinks = $this->badgeLinks($f);
         $badges = $kaleb && $f['badges'] !== [] ? ['type' => 'gallery', 'data' => [
-            'items' => array_map(fn (string $uid) => ['image' => $uid], array_slice($f['badges'], 0, 8)),
+            'items' => array_map(fn (string $uid, int $i) => array_filter(['image' => $uid, 'link_url' => $badgeLinks[$i] ?? null]), array_slice($f['badges'], 0, 8), array_keys(array_slice($f['badges'], 0, 8))),
             'ref' => 'badges',
         ]] : null;
 
@@ -419,15 +917,72 @@ final class PhotoBoothBlueprint
             'ref' => 'strip',
         ]] : null;
 
+        // ---- Luxury Photo Booth (Kaleb) homepage below the booths: availability band, feature rows, reviews intro, link lists, FAQ, closing band ----
+        $availability = null;
+        $closingBand = null;
+        if ($kaleb) {
+            $stripPhotos = array_slice(array_values(array_filter((array) $f['gallery'], fn ($uid) => $uid !== ($f['cover_uid'] ?? null))), 0, 4);
+            $availability = ['type' => 'cta', 'data' => array_filter([
+                'heading' => $this->copy($f, 'availability_heading', 'Check availability for your event date!'),
+                'body' => $this->copy($f, 'availability_body', '', 300),
+                'icon' => $f['icons'][1] ?? null,
+                'strip_images' => $stripPhotos,
+                'buttons' => [$this->primaryCta($f)],
+                'ref' => 'availability',
+            ], fn ($v) => $v !== null && $v !== [] && $v !== '')];
+
+            $closingBand = ['type' => 'cta', 'data' => array_filter([
+                'heading' => $this->copy($f, 'closing_heading', 'Ready to book ' . $f['name'] . '?'),
+                'eyebrow' => $this->copy($f, 'closing_eyebrow', '', 80),
+                'note' => $this->copy($f, 'closing_note', '', 60),
+                'image' => $f['closing_background'] ?? null,
+                'buttons' => [$this->primaryCta($f)],
+                'ref' => 'closing',
+            ], fn ($v) => $v !== null && $v !== [] && $v !== '')];
+
+            if ($reviews !== null) {
+                // The owner's third small image (their review-site rating graphic) sits beside the cards; nothing is fetched or inferred.
+                $reviews['data'] = array_filter($reviews['data'] + ['intro' => $this->copy($f, 'reviews_intro', '', 300), 'badge_image' => $f['icons'][2] ?? null], fn ($v) => $v !== null && $v !== '');
+            }
+            if ($events !== null) {
+                $events['data']['link_list'] = true;
+                if (($marker = $this->copy($f, 'events_link_marker', '', 8)) !== '') {
+                    $events['data']['items'] = array_map(fn (array $item) => ['name' => Str::limit($marker . ' ' . $item['name'], 120, '')] + $item, $events['data']['items']);
+                }
+            }
+            if ($f['areas'] !== []) {
+                $suffix = $this->copy($f, 'area_link_suffix', '', 60);
+                $places = ['type' => 'services', 'data' => array_filter([
+                    'heading' => $this->copy($f, 'areas_heading', 'Areas we *serve*'),
+                    'ref' => 'areas',
+                    'link_list' => true,
+                    // The binder replaces these with the places that have pages of their own (and links), keeping the owner's wording.
+                    'fill_areas' => true,
+                    'name_suffix' => $suffix,
+                    'button_label' => $this->copy($f, 'areas_button', '', 40),
+                    'items' => array_map(fn (string $area) => ['name' => Str::limit(trim(Str::before($area, ',')) . ($suffix !== '' ? ' ' . $suffix : ''), 120, ''), 'place' => $area], array_slice($f['areas'], 0, 12)),
+                ], fn ($v) => $v !== null && $v !== '')];
+            }
+            if ($faq !== null) {
+                $faq['data']['open_first'] = true;
+            }
+            if ($backdropRows !== null) {
+                $links = $this->featureLinks($f);
+                $backdropRows['data']['items'] = array_map(function (array $item) use ($links) {
+                    return $item + ($links[mb_strtolower(trim((string) $item['name']))] ?? []);
+                }, $backdropRows['data']['items']);
+            }
+        }
+
         // Section order follows each reference homepage as captured (see docs/acceptance/.../VISUAL-COMPARISON-REPORT.md).
         $sections = match (true) {
-            $kaleb => [$hero, $badges, $intro, $boothCards, $quote, $backdropRows, $featureCards, $gallery, $reviews, $events, $places, $faq],
+            $kaleb => [$hero, $badges, $intro, $boothCards, $availability, $backdropRows, $reviews, $events, $places, $faq],
             $booths => [$hero, $intro, $addons, $boothCards, $backdropRows, $different, $events, $founder, $quote, $reviews, $places, $faq],
             default => [$hero, $intro, $strip, $events, $marquee, $reviews, $packages, $corporatePanel, $addons, $gallery, $different, $founder, $faq, $places, $venues],
         };
 
-        $closing = $this->closingCta($f);
-        if (isset($f['copy']['closing_heading'], $closing['data'])) {
+        $closing = $closingBand ?? $this->closingCta($f);
+        if ($closingBand === null && isset($f['copy']['closing_heading'], $closing['data'])) {
             $closing['data']['heading'] = $this->copy($f, 'closing_heading', (string) ($closing['data']['heading'] ?? ''));
         }
         $sections[] = $closing;
@@ -482,6 +1037,61 @@ final class PhotoBoothBlueprint
         }
 
         return $out === '' ? null : $out;
+    }
+
+    /**
+     * The owner's optional https address for each award / press logo, one per line, written "position | https://address" (a bare address links the next logo).
+     *
+     * @param  array<string, mixed>  $f
+     * @return array<int, string>
+     */
+    private function badgeLinks(array $f): array
+    {
+        $links = [];
+        $next = 0;
+
+        foreach (preg_split('/\R/u', (string) ($f['copy']['badge_links'] ?? '')) ?: [] as $line) {
+            $line = trim($line);
+
+            if (preg_match('/^(\d{1,2})\s*[|:]\s*(\S+)$/u', $line, $m) === 1) {
+                $position = ((int) $m[1]) - 1;
+                $url = \App\Library\Website\Design\WebsiteLegalLinks::clean($m[2]);
+            } else {
+                $position = $next;
+                $url = \App\Library\Website\Design\WebsiteLegalLinks::clean($line);
+            }
+
+            if ($url !== null && $position >= 0) {
+                $links[$position] = $url;
+                $next = $position + 1;
+            }
+        }
+
+        return $links;
+    }
+
+    /**
+     * The owner's optional links on the feature rows ("Row name | Link text | gallery|backdrops|availability [| button]"), keyed by lower-cased row name.
+     *
+     * @param array<string, mixed> $f
+     * @return array<string, array<string, string>>
+     */
+    private function featureLinks(array $f): array
+    {
+        $out = [];
+        foreach (preg_split('/\R/u', (string) ($f['copy']['feature_links'] ?? '')) ?: [] as $line) {
+            $parts = array_map('trim', explode('|', $line));
+            if (count($parts) < 3 || $parts[0] === '' || $parts[1] === '' || ! in_array(mb_strtolower($parts[2]), ['gallery', 'backdrops', 'availability'], true)) {
+                continue;
+            }
+            $out[mb_strtolower($parts[0])] = array_filter([
+                'link_label' => Str::limit($parts[1], 40, ''),
+                'link_to' => mb_strtolower($parts[2]),
+                'link_style' => mb_strtolower($parts[3] ?? '') === 'button' ? 'button' : 'link',
+            ]);
+        }
+
+        return $out;
     }
 
     /** "#" + the business name reduced to letters and digits, upper-cased (derived from the canonical name, never invented). */
@@ -856,7 +1466,7 @@ final class PhotoBoothBlueprint
             'show_phone' => trim((string) $business->phone) !== '',
             'show_email' => trim((string) $business->email) !== '',
             'show_address' => (bool) $showAddress,
-        ]];
+        ] + $this->footerCopy];
     }
 
     /**
@@ -986,8 +1596,12 @@ final class PhotoBoothBlueprint
         $faq = $customerFaq !== [] ? $customerFaq : array_map(fn (array $i) => ['question' => $i['question'], 'answer' => $i['answer']], $this->defaults->faq($business, $answers));
 
         // Award/press badge images (owner-categorised) are a strip of their own, never part of the photo gallery.
-        $notBadge = fn ($query) => $query->whereNull('category_tag')->orWhere('category_tag', '!=', 'award_badge');
+        $notBadge = fn ($query) => $query->whereNull('category_tag')->orWhereNotIn('category_tag', ['award_badge', 'section_icon', 'closing_background']);
         $gallery = $website->assets()->where('purpose', WebsiteAssetPurpose::Gallery->value)->where($notBadge)->orderBy('sort_order')->orderBy('id')->pluck('uid')->all();
+        // Small line-art marks the owner uploaded for the headings of the Luxury Photo Booth bands, in upload order (never part of the gallery).
+        $closingBackground = $website->assets()->where('purpose', WebsiteAssetPurpose::Gallery->value)->where('category_tag', 'closing_background')->orderBy('sort_order')->orderBy('id')->value('uid');
+        $coverUid = $website->assets()->where('purpose', WebsiteAssetPurpose::Gallery->value)->where('is_cover', true)->value('uid');
+        $icons = $website->assets()->where('purpose', WebsiteAssetPurpose::Gallery->value)->where('category_tag', 'section_icon')->orderBy('sort_order')->orderBy('id')->limit(3)->pluck('uid')->all();
         $badges = $website->assets()->where('purpose', WebsiteAssetPurpose::Gallery->value)->where('category_tag', 'award_badge')->orderBy('sort_order')->orderBy('id')->limit(8)->pluck('uid')->all();
 
         $backdrops = BusinessBackdrop::where('business_id', $business->id)->where('availability', true)->orderBy('position')->with('images')->get()
@@ -995,6 +1609,7 @@ final class PhotoBoothBlueprint
                 'name' => $b->name,
                 'description' => $b->description,
                 'availability' => true,
+                'category' => (string) $b->category,
                 'images' => $b->images->map(fn ($image) => ['url' => $image->url(), 'alt_text' => $image->alt_text])->all(),
             ])->filter(fn (array $item) => $item['images'] !== [])->values()->all();
 
@@ -1022,16 +1637,21 @@ final class PhotoBoothBlueprint
             'faq' => $faq,
             'gallery' => $gallery,
             'badges' => $badges,
+            'icons' => $icons,
+            'closing_background' => $closingBackground,
+            'cover_uid' => $coverUid,
             'backdrops' => $backdrops,
             'about' => $about,
             'package_links' => (array) ($context['package_links'] ?? []),
             'venues' => array_slice($venues, 0, 12),
             'announcement' => $this->announcement,
+            'page_content' => (array) ($answers[\App\Library\Website\Setup\PageContent::ANSWER_KEY] ?? []),
+            'legal_answers' => array_intersect_key($answers, array_flip(['legal_privacy_title', 'legal_privacy_body', 'legal_terms_title', 'legal_terms_body', 'legal_service_title', 'legal_service_body'])),
             'copy' => array_filter(
                 array_intersect_key($answers, array_flip([
                     'hero_headline', 'hero_subtitle', 'hero_focus', 'intro_heading', 'services_heading', 'features_heading',
                     'events_heading', 'packages_heading', 'gallery_heading', 'reviews_heading', 'areas_heading', 'faq_heading', 'closing_heading',
-                    'hero_eyebrow', 'founder_name', 'google_rating', 'google_review_count',
+                    'hero_eyebrow', 'founder_name', 'google_rating', 'google_review_count', 'services_eyebrow', 'services_intro', 'booth_label', 'availability_heading', 'availability_body', 'feature_links', 'reviews_intro', 'area_link_suffix', 'areas_button', 'closing_eyebrow', 'closing_note', 'footer_taglines', 'footer_service_line', 'footer_copyright', 'events_link_marker', 'badge_links', 'gallery_page_heading', 'gallery_page_text', 'backdrops_page_heading', 'backdrops_page_text',
                 ])),
                 fn ($v) => is_string($v) && trim($v) !== '',
             ),
@@ -1195,6 +1815,6 @@ final class PhotoBoothBlueprint
             return null;
         }
 
-        return Str::limit(trim($keepFeatures ? $description : \App\Library\Catalog\CatalogFeatureList::split($description)[0] ?? $description), 500, '');
+        return Str::limit(trim($keepFeatures ? $description : \App\Library\Catalog\CatalogFeatureList::split($description)[0] ?? $description), $keepFeatures ? 1200 : 500, '');
     }
 }

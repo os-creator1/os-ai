@@ -67,7 +67,7 @@ class ValidWebsiteImageRule implements ValidationRule
      *
      * @throws InvalidWebsiteAssetException
      */
-    public static function detectExtension(string $binaryContents): string
+    public static function detectExtension(string $binaryContents, bool $allowGif = false): string
     {
         $length = strlen($binaryContents);
 
@@ -91,6 +91,11 @@ class ValidWebsiteImageRule implements ValidationRule
 
         if (substr($header, 0, 4) === 'RIFF' && substr($header, 8, 4) === 'WEBP') {
             return 'webp';
+        }
+
+        // An animated GIF is accepted only where the caller opts in (an award or press badge), and is then stored byte for byte.
+        if ($allowGif && (substr($header, 0, 6) === 'GIF87a' || substr($header, 0, 6) === 'GIF89a')) {
+            return 'gif';
         }
 
         throw new InvalidWebsiteAssetException(

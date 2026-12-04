@@ -33,7 +33,7 @@ final class WebsitePlanSummary
     {
         $services = $this->virtualServices($business, $response);
 
-        $explained = $this->strategy->planWithExplanation(
+        $explained = $this->strategy->withOwnerPages(WizardPresentationAnswers::ownerPages($response))->planWithExplanation(
             $business,
             $template,
             $website,

@@ -27,6 +27,22 @@ class QuestionnaireAnswerValidatorTest extends TestCase
         (new QuestionnaireAnswerValidator())->validate($this->selectStep(), 'forged_value_not_in_options');
     }
 
+    public function test_a_step_can_allow_fewer_characters_than_the_general_limit_for_text_and_textarea(): void
+    {
+        $validator = new QuestionnaireAnswerValidator();
+
+        foreach (['text', 'textarea'] as $type) {
+            $step = ['input_type' => $type, 'required' => false, 'max_length' => 240];
+            $validator->validate($step, str_repeat('a', 240));
+            try {
+                $validator->validate($step, str_repeat('a', 241));
+                $this->fail("{$type} step accepted more than its own max_length");
+            } catch (InvalidAnswerException) {
+                $this->addToAssertionCount(1);
+            }
+        }
+    }
+
     public function test_a_declared_select_option_is_accepted(): void
     {
         (new QuestionnaireAnswerValidator())->validate($this->selectStep(), 'playful');
