@@ -142,6 +142,12 @@
     // Only a visitor whose request was saved belongs here; anyone else goes to the form.
     if (!(again && again.uid)) { location.replace(card.getAttribute('data-form-url')); return; }
     saved = again; fill(); show('choose');
+    // Land on the choice, not the top of the page. Images above it can still be loading, so settle again once the page has loaded.
+    try { history.scrollRestoration = 'manual'; } catch (e) {}
+    var toCard = function () { card.scrollIntoView({ block: 'start' }); };
+    toCard(); requestAnimationFrame(toCard);
+    var moved = false; window.addEventListener('wheel', function () { moved = true; }, { passive: true }); window.addEventListener('touchmove', function () { moved = true; }, { passive: true });
+    window.addEventListener('load', function () { if (!moved) { toCard(); } });
     // One Lead per saved request, however often this page is reloaded.
     var flag = 'mg_free_website_lead_' + again.uid, sent = false;
     try { sent = sessionStorage.getItem(flag) === '1'; } catch (e) {}
