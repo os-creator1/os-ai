@@ -2587,3 +2587,15 @@ figure img.wd-row-photo-phone, .wd-reference-kaleb .wd-ref-feature-rows figure i
 @media (max-width: 767px) {
     .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-faq .wd-section-title { margin: 0 0 32px; font: 500 35px/31.5px "Sen", var(--wd-font-head); }
 }
+
+/* Reviews on the inner pages' phones (measured on the reference Hattiesburg page at 390px; the home page's own rules are above): the band has 20px above
+   the logo row, which sits 40px lower than the band's padding, 40px between the logo and the first review and between reviews, 30px side gutters
+   (a 330px text column) and 70px under the last review. */
+@media (max-width: 767px) {
+    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-band.wd-ref-reviews { padding: 20px 0 70px; }
+    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-reviews .website-testimonials-row { margin-top: 40px; }
+    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-reviews .wd-review-image { margin: 0 0 40px; line-height: 0; }
+    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-reviews .website-testimonial-card { padding: 0 30px; margin-bottom: 40px; }
+    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-reviews .website-testimonial-card:first-child { margin-bottom: 40px; }
+    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-reviews .website-testimonial-card:last-child { margin-bottom: 0; }
+}
