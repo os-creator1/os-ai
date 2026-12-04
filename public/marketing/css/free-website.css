@@ -135,3 +135,8 @@ h2{font-size:31px;line-height:1.12}
 .lp .cta2{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:54px;padding:0 22px;border-radius:14px;background:#FFFFFF;color:#181413;border:1.5px solid #181413;font-size:17px;font-weight:700;text-decoration:none;box-sizing:border-box;width:100%}
 .lp .cta2:hover{background:#181413;color:#FFFFFF}
 .lp .mh{font-size:26px;line-height:1.12;letter-spacing:-.02em;font-weight:800;color:#181413;margin:0}
+/* Free tools box: the same rules as the photo booth landing page. */
+.lp .ft{border-radius:24px;background:#FFF6E0;border:2px solid #F0CF7A;padding:20px;display:flex;flex-direction:column;gap:12px}
+.lp .ft a.t{display:flex;align-items:center;gap:12px;padding:14px;border-radius:16px;background:#FFFFFF;text-decoration:none;color:#181413;border:1px solid #F0E2BE}
+.lp .ft a.t b{display:block;font-size:16px}
+.lp .ft a.t span.k{font-size:12.5px;font-weight:700;display:block}
