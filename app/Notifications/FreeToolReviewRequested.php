@@ -16,7 +16,7 @@ class FreeToolReviewRequested extends Notification
 {
     use Queueable;
 
-    public function __construct(private readonly FreeToolRequest $request, private readonly string $label) {}
+    public function __construct(private readonly FreeToolRequest $request, private readonly string $label, private readonly ?string $subject = null) {}
 
     /** @return array<int, string> */
     public function via(object $notifiable): array
@@ -27,9 +27,14 @@ class FreeToolReviewRequested extends Notification
     public function toMail(object $notifiable): MailMessage
     {
         $message = (new MailMessage)
-            ->subject('New free review request: '.$this->label)
+            ->subject($this->subject ?? 'New free review request: '.$this->label)
             ->line($this->label.' requested by '.$this->request->name.' <'.$this->request->email.'>.');
 
+        if ($this->request->email_requested_at) {
+            $message->line('They asked for the finished preview by email: please follow up with them.');
+        } elseif ($this->request->calendar_opened_at) {
+            $message->line('They opened the booking calendar. That is not a booking: it exists only when an appointment appears.');
+        }
         foreach ((array) $this->request->details as $key => $value) {
             $message->line(ucfirst((string) $key).': '.$value);
         }

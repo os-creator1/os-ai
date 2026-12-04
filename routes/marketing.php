@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Public\FreeToolsController;
+use App\Http\Controllers\Public\FreeWebsiteController;
 use App\Http\Controllers\Public\LegalController;
 use App\Http\Controllers\Public\MarketingController;
 use App\Http\Controllers\Public\PhotoBoothLandingController;
@@ -84,4 +85,13 @@ if (config('marketing.enabled', true)) {
     Route::post('free-tools/{slug}', [FreeToolsController::class, 'submitReview'])
         ->where('slug', 'local-search-review|google-ads-review')->middleware('throttle:free-tools-review')->name('free-tools.review.submit');
     Route::get('photobooth/bookings', [PhotoBoothLandingController::class, 'show'])->middleware('attribution.capture')->name('photobooth.bookings');
+
+    // Free website preview page (Meta campaign): /photobooth/free-website on the marketing host and /website on a photo booth
+    // host. The second answers ONLY on a landing host (LandingHostOnly), so the signed-in app's own /website is untouched.
+    Route::get('photobooth/free-website', [FreeWebsiteController::class, 'show'])->middleware('attribution.capture')->name('free-website.page');
+    // The `{landing_host}` domain parameter only gives this route its own lookup key (Laravel keeps one route per method + domain + path),
+    // so the signed-in app's own GET /website still exists; LandingHostOnly then lets this one match only on a landing host.
+    Route::domain('{landing_host}')->get('website', [FreeWebsiteController::class, 'show'])->where('landing_host', '[^/]+')->middleware('attribution.capture')->defaults('landing_host_only', true)->name('free-website.landing');
+    Route::post('free-website/request', [FreeWebsiteController::class, 'save'])->middleware('throttle:free-website')->name('free-website.save');
+    Route::post('free-website/request/{uid}/choice', [FreeWebsiteController::class, 'choose'])->middleware('throttle:free-website')->name('free-website.choose');
 }

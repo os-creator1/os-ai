@@ -1,0 +1,123 @@
+/* Free website preview page: save the request, then record what the visitor chose. No message is sent from here. */
+(function () {
+  'use strict';
+  var card = document.getElementById('request');
+  if (!card) { return; }
+  var views = {};
+  [].forEach.call(card.querySelectorAll('[data-view]'), function (el) { views[el.getAttribute('data-view')] = el; });
+  var form = views.form;
+  var tags = {};
+  try { tags = JSON.parse(card.getAttribute('data-tags') || '{}') || {}; } catch (e) {}
+  var csrf = (document.querySelector('meta[name="csrf-token"]') || {}).content || '';
+  var STORE = 'mg_free_website_request';
+  var saved = null;      // {uid, business, email, calendarUrl}
+  var events = [];
+  var busy = false;
+
+  function store(v) { try { if (v) { sessionStorage.setItem(STORE, JSON.stringify(v)); } else { sessionStorage.removeItem(STORE); } } catch (e) {} }
+  function load() { try { return JSON.parse(sessionStorage.getItem(STORE) || 'null'); } catch (e) { return null; } }
+  // One key per form session: a double tap, a retry or an edit-and-resend is the same request on the server.
+  function newKey() {
+    if (window.crypto && crypto.randomUUID) { return crypto.randomUUID(); }
+    return 'k' + Date.now().toString(36) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
+  }
+  var key = (load() || {}).key || newKey();
+
+  function show(name) {
+    Object.keys(views).forEach(function (k) { views[k].hidden = k !== name; });
+  }
+  function fill() {
+    [].forEach.call(card.querySelectorAll('[data-biz]'), function (e) { e.textContent = saved.business; });
+    [].forEach.call(card.querySelectorAll('[data-mail]'), function (e) { e.textContent = saved.email; });
+    [].forEach.call(card.querySelectorAll('[data-calendar-link]'), function (a) { if (saved.calendarUrl) { a.href = saved.calendarUrl; } else { a.hidden = true; } });
+  }
+  function post(url, body) {
+    return fetch(url, {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf, 'X-Requested-With': 'XMLHttpRequest' },
+      body: JSON.stringify(body), keepalive: true
+    }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, body: j }; }); });
+  }
+  function message(res, fallback) {
+    var e = res && res.body && res.body.errors;
+    if (e) { var k = Object.keys(e)[0]; if (k && e[k] && e[k][0]) { return e[k][0]; } }
+    return res && res.status === 419 ? 'This page expired. Please reload it and try again.' : fallback;
+  }
+
+  // Every "Get my free website preview" button goes to the same form.
+  [].forEach.call(document.querySelectorAll('[data-cta]'), function (a) {
+    a.addEventListener('click', function (ev) {
+      ev.preventDefault();
+      card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      var first = card.querySelector('[data-view]:not([hidden]) input[name="name"]');
+      setTimeout(function () { (first || card).focus({ preventScroll: true }); }, 350);
+    });
+  });
+
+  [].forEach.call(form.querySelectorAll('[data-event]'), function (b) {
+    b.addEventListener('click', function () {
+      var t = b.getAttribute('data-event'), i = events.indexOf(t);
+      if (i > -1) { events.splice(i, 1); } else { events.push(t); }
+      b.classList.toggle('on', i === -1);
+      b.setAttribute('aria-pressed', i === -1 ? 'true' : 'false');
+    });
+  });
+
+  var err = form.querySelector('[data-error]');
+  function fail(text, field) {
+    err.textContent = text; err.hidden = false;
+    [].forEach.call(form.querySelectorAll('.in2'), function (i) { i.classList.toggle('bad', field === i.name); });
+  }
+
+  form.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    if (busy) { return; }
+    err.hidden = true;
+    var f = form.elements;
+    var name = f.name.value.trim(), email = f.email.value.trim();
+    if (!name || !email) { fail('Please add your business name and email.', name ? 'email' : 'name'); return; }
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { fail('That email doesn’t look right. Please check it.', 'email'); return; }
+    busy = true;
+    var btn = form.querySelector('button[type="submit"]'); btn.disabled = true;
+    post(card.getAttribute('data-save'), {
+      key: key, name: name, email: email, site: f.site.value.trim(), events: events, tags: tags,
+      page: location.pathname, review_hp: f.review_hp.value
+    }).then(function (res) {
+      if (res.body && res.body.ok) {
+        saved = { key: key, uid: res.body.uid, business: res.body.business || name, email: res.body.email || email, calendarUrl: res.body.calendarUrl };
+        store(saved); fill(); show('choose'); card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } else {
+        // Nothing is shown as saved unless the server said so; a retry reuses the same key.
+        fail(message(res, 'We could not save your request. Please try again.'), res.body && res.body.errors && Object.keys(res.body.errors)[0]);
+      }
+    }).catch(function () {
+      fail('We could not reach the server. Please check your connection and try again.');
+    }).then(function () { busy = false; btn.disabled = false; });
+  });
+
+  function choose(choice) {
+    return post('/free-website/request/' + encodeURIComponent(saved.uid) + '/choice', { choice: choice });
+  }
+
+  // Opening the calendar is recorded as exactly that (not a booking) and never blocks the visitor from getting there.
+  [].forEach.call(card.querySelectorAll('[data-calendar-link]'), function (a) {
+    a.addEventListener('click', function () { if (saved && saved.uid) { choose('calendar').catch(function () {}); } });
+  });
+
+  card.querySelector('[data-email]').addEventListener('click', function () {
+    if (busy || !saved) { return; }
+    busy = true;
+    var btn = this, out = card.querySelector('[data-choice-error]'); btn.disabled = true; out.hidden = true;
+    choose('email').then(function (res) {
+      if (res.body && res.body.ok) { show('emailed'); } else { out.textContent = 'We could not save that choice. Please try again.'; out.hidden = false; }
+    }).catch(function () {
+      out.textContent = 'We could not reach the server. Please try again.'; out.hidden = false;
+    }).then(function () { busy = false; btn.disabled = false; });
+  });
+
+  card.querySelector('[data-back]').addEventListener('click', function () { show('form'); });
+
+  // A visitor who left without choosing comes back to the choice, with the request already saved.
+  var again = load();
+  if (again && again.uid) { saved = again; fill(); show('choose'); }
+})();

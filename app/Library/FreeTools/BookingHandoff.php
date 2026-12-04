@@ -53,20 +53,29 @@ final class BookingHandoff
         return array_filter(array_intersect_key($touch, array_flip(self::SUPPORTED)), fn ($v) => $v !== null && $v !== '');
     }
 
-    /** @param  string  $slot  which button, tool or result this is, e.g. "hero", "diag_quotes", "tool_local_search" */
-    public function url(Request $request, string $slot): ?string
+    /**
+     * @param  string  $slot  which button, tool or result this is, e.g. "hero", "diag_quotes", "tool_local_search"
+     * @param  array<string, string>|null  $fallbackTags  tags used when the visitor arrived without any UTM tag of their own
+     *                                                    (default: the outreach tags)
+     */
+    public function url(Request $request, string $slot, ?array $fallbackTags = null, array $extra = []): ?string
+    {
+        return $this->urlForTags($this->incoming($request), $slot, $fallbackTags, $extra);
+    }
+
+    /** The same destination for tags already in hand (for example the ones saved with a request). @param  array<string, string>  $incoming */
+    public function urlForTags(array $incoming, string $slot, ?array $fallbackTags = null, array $extra = []): ?string
     {
         $base = $this->baseUrl();
         if ($base === null) {
             return null;
         }
 
-        $incoming = $this->incoming($request);
-        $params = ['industry' => 'photo_booth_rentals'];
+        $params = ['industry' => 'photo_booth_rentals'] + $extra;
 
         $hasUtm = count(array_filter(array_keys($incoming), fn ($k) => str_starts_with($k, 'utm_'))) > 0;
         if (! $hasUtm) {
-            $params += ['utm_source' => 'outreach', 'utm_medium' => 'matt', 'utm_campaign' => 'photobooth_bookings'];
+            $params += $fallbackTags ?? ['utm_source' => 'outreach', 'utm_medium' => 'matt', 'utm_campaign' => 'photobooth_bookings'];
         }
         $params = $incoming + $params;
         $params['utm_content'] = isset($incoming['utm_content']) ? $incoming['utm_content'].'.'.$slot : $slot;
