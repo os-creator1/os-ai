@@ -90,5 +90,28 @@ final class SeedKalebCommandTest extends TestCase
         }
         $home = $website->pages()->where('is_home', true)->firstOrFail();
         $this->assertSame('hero', $home->sections[0]['type']);
+
+        // KALEB_DUMP=/dir writes every rendered page and its images for the visual comparison.
+        if (($dir = (string) getenv('KALEB_DUMP')) !== '') {
+            $this->dump($website->fresh(), $dir);
+        }
+    }
+
+    private function dump(Website $website, string $dir): void
+    {
+        app(\App\Library\Website\WebsiteSearchVisibility::class)->release($website);
+        app(\App\Library\Website\WebsitePublisher::class)->publish($website->fresh(), $this->platformAdminId());
+        $website->refresh();
+        @mkdir($dir, 0755, true);
+        foreach ($website->publishedRevision->snapshot['pages'] as $page) {
+            $isHome = ! empty($page['is_home']);
+            $response = $isHome ? $this->get(route('public.website.home', $website->public_id)) : $this->get(route('public.website.page', [$website->public_id, $page['slug']]));
+            $this->assertSame(200, $response->getStatusCode(), 'public page ' . ($page['slug'] ?? '(home)') . ' failed');
+            file_put_contents($dir . '/' . ($isHome ? 'home' : preg_replace('/[^a-z0-9]+/i', '-', (string) $page['slug'])) . '.html', $response->getContent());
+        }
+        exec('rm -rf ' . escapeshellarg($dir . '/images') . '; cp -r ' . escapeshellarg($this->publicRoot) . '/images ' . escapeshellarg($dir) . '/images 2>&1');
+        if (is_dir($dir . '/images/images')) {
+            exec('cp -r ' . escapeshellarg($dir . '/images/images/.') . ' ' . escapeshellarg($dir . '/images/'));
+        }
     }
 }
