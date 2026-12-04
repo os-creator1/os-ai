@@ -104,6 +104,21 @@
     a.addEventListener('click', function () { if (saved && saved.uid) { choose('calendar').catch(function () {}); } });
   });
 
+  // The calendar opens right here (the same embedded scheduler as the photo booth landing page), not on another site.
+  var book = document.getElementById('book');
+  [].forEach.call(document.querySelectorAll('[data-calendar-open]'), function (btn) {
+    btn.addEventListener('click', function () {
+      if (!book || !saved || !saved.uid) { return; }
+      book.hidden = false;
+      var email = book.querySelector('input[name="email"]');
+      if (email && !email.value) { email.value = saved.email; }
+      var biz = book.querySelector('input[name="first_name"]');
+      if (biz && !biz.value) { biz.value = saved.business; }
+      book.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      choose('calendar').catch(function () {});
+    });
+  });
+
   card.querySelector('[data-email]').addEventListener('click', function () {
     if (busy || !saved) { return; }
     busy = true;
