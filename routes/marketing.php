@@ -92,6 +92,10 @@ if (config('marketing.enabled', true)) {
     // The `{landing_host}` domain parameter only gives this route its own lookup key (Laravel keeps one route per method + domain + path),
     // so the signed-in app's own GET /website still exists; LandingHostOnly then lets this one match only on a landing host.
     Route::domain('{landing_host}')->get('website', [FreeWebsiteController::class, 'show'])->where('landing_host', '[^/]+')->middleware('attribution.capture')->defaults('landing_host_only', true)->name('free-website.landing');
+    // The page the form leads to once the request is saved: its own URL, so an ad platform can count it (e.g. a Meta custom
+    // conversion with the URL rule "contains thank-you").
+    Route::get('photobooth/free-website/thank-you', [FreeWebsiteController::class, 'thanks'])->middleware('attribution.capture')->name('free-website.thanks');
+    Route::get('website/thank-you', [FreeWebsiteController::class, 'thanks'])->middleware('attribution.capture')->name('free-website.thanks.landing');
     Route::post('free-website/request', [FreeWebsiteController::class, 'save'])->middleware('throttle:free-website')->name('free-website.save');
     Route::post('free-website/request/{uid}/choice', [FreeWebsiteController::class, 'choose'])->middleware('throttle:free-website')->name('free-website.choose');
 }

@@ -319,6 +319,36 @@ class FreeWebsitePreviewTest extends TestCase
         $this->get(self::PB.'/website')->assertOk()->assertSee('Dana Reyes')->assertSee('Sparkle Photo Booth')->assertSee('Jazmin Media client')->assertSee('not results produced by the MotionGrove software');
     }
 
+    // ---- conversion tracking ----------------------------------------------------------------
+
+    public function test_the_thank_you_address_is_its_own_page_on_both_hosts_and_the_form_leads_to_it(): void
+    {
+        $html = $this->get(self::PB.'/website?utm_source=meta&utm_content=confetti')->assertOk()->getContent();
+        $this->assertStringContainsString('data-thanks-url="'.self::PB.'/website/thank-you?utm_source=meta&amp;utm_content=confetti"', $html);
+        $this->assertStringContainsString('data-thanks="0"', $html);
+
+        $this->get(self::PB.'/website/thank-you?utm_source=meta')->assertOk()->assertHeader('X-Robots-Tag', 'noindex, nofollow')
+            ->assertSee('data-thanks="1"', false)->assertSee('data-form-url="'.self::PB.'/website?utm_source=meta"', false);
+        $this->get(self::MAIN.'/photobooth/free-website/thank-you')->assertOk()->assertSee('data-thanks-url="'.self::MAIN.'/photobooth/free-website/thank-you"', false);
+        // The thank-you address is not a way to bypass the intake being available.
+        config(['demo_booking.booking_type_uuid' => null]);
+        $this->get(self::PB.'/website/thank-you')->assertNotFound();
+    }
+
+    public function test_the_meta_pixel_is_loaded_only_when_a_valid_id_is_configured(): void
+    {
+        $this->assertStringNotContainsString('fbevents.js', $this->get(self::PB.'/website')->getContent());
+
+        config(['marketing.free_website.meta_pixel_id' => '123456789012345']);
+        $html = $this->get(self::PB.'/website')->assertOk()->getContent();
+        $this->assertStringContainsString("fbq('init','123456789012345')", $html);
+        $this->assertStringContainsString("fbq('track','PageView')", $html);
+        $this->assertStringContainsString('data-pixel="1"', $html);
+        // Lead is fired by the page's script on the thank-you page, never in the markup.
+        $this->assertStringNotContainsString("fbq('track','Lead')", $html);
+        $this->assertStringContainsString("fbq('init','123456789012345')", $this->get(self::PB.'/website/thank-you')->getContent());
+    }
+
     // ---- the three lower tools --------------------------------------------------------------
 
     public function test_the_three_lower_tools_link_to_real_pages_on_the_same_host_with_the_campaign_tags(): void

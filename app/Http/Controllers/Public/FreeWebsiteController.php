@@ -42,6 +42,17 @@ class FreeWebsiteController extends Controller
 
     public function show(Request $request): Response
     {
+        return $this->render($request, false);
+    }
+
+    /** The page after a saved request (its own URL, for conversion tracking); a visit with no saved request is sent back to the form. */
+    public function thanks(Request $request): Response
+    {
+        return $this->render($request, true);
+    }
+
+    private function render(Request $request, bool $thanks): Response
+    {
         abort_unless(Context::serves($request, $this->site), 404);
         // A form that cannot save is worse than no page.
         abort_unless($this->requests->available(), 404);
@@ -52,6 +63,11 @@ class FreeWebsiteController extends Controller
         $calendar = $this->agencyCalendar->resolve();
 
         return response()->view('free-website.show', [
+            'thanks' => $thanks,
+            'pixelId' => config('marketing.free_website.meta_pixel_id'),
+            // The same page's two addresses on THIS host: the form, and where the form leads once the request is saved.
+            'formUrl' => $this->pageUrl($request, false),
+            'thanksUrl' => $this->pageUrl($request, true),
             'tags' => $tags,
             'events' => ReviewRequests::WEBSITE_EVENTS,
             // The SAME approved stories as the main website, testimonial 1 first; origin disclaimers travel with them.
@@ -75,7 +91,7 @@ class FreeWebsiteController extends Controller
             'analytics' => $calendar !== null
                 ? $this->analytics->forAgencySite($calendar['site'], false)
                 : $this->analytics->forFreeTools($this->handoff->baseUrl()),
-            'canonical' => $request->url(),
+            'canonical' => $this->pageUrl($request, false),
         ])->header('X-Robots-Tag', 'noindex, nofollow');
     }
 
@@ -155,6 +171,16 @@ class FreeWebsiteController extends Controller
         }
 
         return $saved === null ? response()->json(['ok' => false], 404) : response()->json(['ok' => true, 'choice' => $choice]);
+    }
+
+    /** @return string the form (or thank-you) address on the host the visitor is on, keeping their campaign tags */
+    private function pageUrl(Request $request, bool $thanks): string
+    {
+        $onLanding = Context::isLandingHost($request);
+        $path = ($onLanding ? 'website' : 'photobooth/free-website').($thanks ? '/thank-you' : '');
+        $query = $this->handoff->incoming($request);
+
+        return url($path).($query === [] ? '' : '?'.http_build_query($query, '', '&', PHP_QUERY_RFC3986));
     }
 
     private function pagePath(string $page): ?string
