@@ -2588,22 +2588,22 @@ figure img.wd-row-photo-phone, .wd-reference-kaleb .wd-ref-feature-rows figure i
     .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-faq .wd-section-title { margin: 0 0 32px; font: 500 35px/31.5px "Sen", var(--wd-font-head); }
 }
 
-/* Reviews on the inner pages' phones (measured on the reference Hattiesburg page at 390px; the home page's own rules are above): the band has 20px above
+/* Reviews on the city pages' phones (measured on the reference Hattiesburg page at 390px; the home page's own rules are above): the band has 20px above
    the logo row, which sits 40px lower than the band's padding, 40px between the logo and the first review and between reviews, 30px side gutters
    (a 330px text column) and 70px under the last review. */
 @media (max-width: 767px) {
-    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-band.wd-ref-reviews { padding: 20px 0 70px; }
-    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-reviews .website-testimonials-row { margin-top: 50px; }
-    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-reviews .wd-review-image { margin: 0 0 40px; line-height: 0; }
-    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-reviews .website-testimonial-card { padding: 0 30px; margin-bottom: 40px; border: 0; }
-    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-reviews .website-testimonial-card:first-child { margin-bottom: 40px; }
-    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-reviews .website-testimonial-card:last-child { margin-bottom: 0; }
+    .wd-reference-kaleb:has(main .wd-hero-inner-page):has(.wd-ref-dest-area) .wd-band.wd-ref-reviews { padding: 20px 0 70px; }
+    .wd-reference-kaleb:has(main .wd-hero-inner-page):has(.wd-ref-dest-area) .wd-ref-reviews .website-testimonials-row { margin-top: 50px; }
+    .wd-reference-kaleb:has(main .wd-hero-inner-page):has(.wd-ref-dest-area) .wd-ref-reviews .wd-review-image { margin: 0 0 40px; line-height: 0; }
+    .wd-reference-kaleb:has(main .wd-hero-inner-page):has(.wd-ref-dest-area) .wd-ref-reviews .website-testimonial-card { padding: 0 30px; margin-bottom: 40px; border: 0; }
+    .wd-reference-kaleb:has(main .wd-hero-inner-page):has(.wd-ref-dest-area) .wd-ref-reviews .website-testimonial-card:first-child { margin-bottom: 40px; }
+    .wd-reference-kaleb:has(main .wd-hero-inner-page):has(.wd-ref-dest-area) .wd-ref-reviews .website-testimonial-card:last-child { margin-bottom: 0; }
 }
 
-/* Review text on the inner pages' phones: the reference sets it in italic "Google Sans", Roboto, Arial inside a Lato paragraph, so its lines are 21.8px apart
+/* Review text on the city pages' phones: the reference sets it in italic "Google Sans", Roboto, Arial inside a Lato paragraph, so its lines are 21.8px apart
    and it wraps a little narrower than plain Arial (8, 6 and 4 lines for the Hattiesburg reviews at 390px). */
 @media (max-width: 767px) {
-    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-reviews .wd-review-text { font: italic 400 16px/21.8px "Google Sans", Roboto, Arial, sans-serif; }
+    .wd-reference-kaleb:has(main .wd-hero-inner-page):has(.wd-ref-dest-area) .wd-ref-reviews .wd-review-text { font: italic 400 16px/21.8px "Google Sans", Roboto, Arial, sans-serif; }
 }
 
 /* Venues heading on phones (measured on the reference Hattiesburg page at 390px): the script heading's lines are 58.5px apart (four lines = 234px, not 194px)
