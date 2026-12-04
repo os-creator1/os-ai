@@ -2573,7 +2573,7 @@ figure img.wd-row-photo-phone, .wd-reference-kaleb .wd-ref-feature-rows figure i
     .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-feature-rows .wd-features-intro.wd-features-intro-large { margin: 40px 0 0; padding: 0 30px; }
     .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-feature-rows .wd-features-intro.wd-features-intro-medium ~ .website-backdrops-grid figure:first-child,
     .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-feature-rows .wd-features-intro.wd-features-intro-large ~ .website-backdrops-grid figure:first-child { margin-top: 35px; }
-    .wd-reference-kaleb:has(main .wd-hero-inner-page):has(.wd-ref-dest-area) .wd-ref-availability .website-cta > p:not(.wd-cta-body-compact) { padding-bottom: 0; }
+    .wd-reference-kaleb:has(main .wd-hero-inner-page):has(.wd-ref-dest-area) .wd-ref-availability .website-cta > p:not(.wd-cta-body-compact) { padding: 0; }
 }
 
 /* City pages on phones (measured on the reference Hattiesburg page): the dark availability band ends 60px under its button and the button is 51px high.
@@ -2609,5 +2609,5 @@ figure img.wd-row-photo-phone, .wd-reference-kaleb .wd-ref-feature-rows figure i
 /* Venues heading on phones (measured on the reference Hattiesburg page at 390px): the script heading's lines are 58.5px apart (four lines = 234px, not 194px)
    with the glyphs 4px lower in the line, and the first venue starts 20px under it. */
 @media (max-width: 767px) {
-    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-venues .wd-section-title { line-height: 58.5px; margin-bottom: 20px; position: relative; top: 4.25px; }
+    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-venues .wd-section-title { line-height: 58.5px; margin-bottom: 20px; padding: 0; position: relative; top: 4.25px; }
 }
