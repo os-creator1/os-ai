@@ -2593,7 +2593,7 @@ figure img.wd-row-photo-phone, .wd-reference-kaleb .wd-ref-feature-rows figure i
    (a 330px text column) and 70px under the last review. */
 @media (max-width: 767px) {
     .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-band.wd-ref-reviews { padding: 20px 0 70px; }
-    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-reviews .website-testimonials-row { margin-top: 40px; }
+    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-reviews .website-testimonials-row { margin-top: 50px; }
     .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-reviews .wd-review-image { margin: 0 0 40px; line-height: 0; }
     .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-reviews .website-testimonial-card { padding: 0 30px; margin-bottom: 40px; border: 0; }
     .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-reviews .website-testimonial-card:first-child { margin-bottom: 40px; }
