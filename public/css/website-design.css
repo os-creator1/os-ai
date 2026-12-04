@@ -2575,3 +2575,10 @@ figure img.wd-row-photo-phone, .wd-reference-kaleb .wd-ref-feature-rows figure i
     .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-feature-rows .wd-features-intro.wd-features-intro-large ~ .website-backdrops-grid figure:first-child { margin-top: 35px; }
     .wd-reference-kaleb:has(main .wd-hero-inner-page):has(.wd-ref-dest-area) .wd-ref-availability .website-cta > p:not(.wd-cta-body-compact) { padding-bottom: 0; }
 }
+
+/* City pages on phones (measured on the reference Hattiesburg page): the dark availability band ends 60px under its button and the button is 51px high.
+   The shared inner-page rule that adds 12px is for the event pages. */
+@media (max-width: 767px) {
+    .wd-reference-kaleb:has(main .wd-hero-inner-page):has(.wd-ref-dest-area) .wd-band.wd-ref-availability:not(:has(.wd-cta-body-compact)) { padding-bottom: 59.3px; }
+    .wd-reference-kaleb:has(main .wd-hero-inner-page):has(.wd-ref-dest-area) .wd-ref-availability .wd-btn { height: 51px; }
+}
