@@ -66,11 +66,15 @@ final class PhoneSetupHint
         // A restriction is stored per number. When every live number on this one Telnyx account is restricted,
         // it is the account, not a single number.
         if ($code === 'sender_restricted') {
-            $siblings = AgencyProspectingChannel::query()
+            // Each connected number has its own SendingServer row; numbers of one Telnyx account share its Messaging profile.
+            $profile = trim((string) $byo->sendingServer?->c1);
+            $siblings = $profile === '' ? collect([$byo]) : AgencyProspectingChannel::query()
                 ->where('workspace_id', (int) $byo->workspace_id)
-                ->where('sending_server_id', (int) $byo->sending_server_id)
+                ->where('provider', $byo->provider)
                 ->where('status', '!=', AgencyProspectingChannel::STATUS_DISCONNECTED)
-                ->get();
+                ->with('sendingServer')
+                ->get()
+                ->filter(fn ($c) => trim((string) $c->sendingServer?->c1) === $profile);
             $account = $siblings->count() > 1 && $siblings->every(fn ($c) => AgencyByoSender::restrictionActive($c));
         }
 
