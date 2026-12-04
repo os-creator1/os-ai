@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Public;
 
 use App\Http\Controllers\Controller;
+use App\Library\FreeTools\AgencyCalendar;
 use App\Library\FreeTools\BookingHandoff;
 use App\Library\FreeTools\Context;
 use App\Library\FreeTools\ReviewIntakeUnavailable;
@@ -36,6 +37,7 @@ class FreeWebsiteController extends Controller
         private readonly BookingHandoff $handoff,
         private readonly ReviewRequests $requests,
         private readonly AnalyticsClientConfig $analytics,
+        private readonly AgencyCalendar $agencyCalendar,
     ) {}
 
     public function show(Request $request): Response
@@ -46,6 +48,8 @@ class FreeWebsiteController extends Controller
 
         $ft = new Context($request, $this->handoff, Context::isLandingHost($request));
         $tags = $this->handoff->incoming($request);
+        // The same agency calendar embed as the photo booth landing page's #book; null falls back to the booking page link.
+        $calendar = $this->agencyCalendar->resolve();
 
         return response()->view('free-website.show', [
             'tags' => $tags,
@@ -65,9 +69,12 @@ class FreeWebsiteController extends Controller
                 'save' => url('free-website/request'),
             ],
             // The calendar button is offered only while the booking page exists.
+            'calendar' => $calendar['embed'] ?? null,
             'calendarAvailable' => $this->handoff->baseUrl() !== null,
             'mainSite' => rtrim((string) config('app.url'), '/'),
-            'analytics' => $this->analytics->forFreeTools($this->handoff->baseUrl()),
+            'analytics' => $calendar !== null
+                ? $this->analytics->forAgencySite($calendar['site'], false)
+                : $this->analytics->forFreeTools($this->handoff->baseUrl()),
             'canonical' => $request->url(),
         ])->header('X-Robots-Tag', 'noindex, nofollow');
     }

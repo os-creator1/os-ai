@@ -97,7 +97,8 @@
 <h2 style="font-size:32px">How would you like to see your website?</h2>
 <p style="font-size:16.5px;line-height:1.55;color:#4A4340">Pick a time and Matt will walk you through your preview. You can tell him what you'd change and ask questions as you go.</p>
 <p role="alert" data-choice-error style="color:#A3352A;font-weight:700;font-size:15px;margin:0" hidden></p>
-@if ($calendarAvailable)<a class="rbtn" data-calendar-link href="#" style="width:100%">{!! $cal !!}Pick a time to see my website</a>@endif
+@if (! empty($calendar))<button type="button" class="rbtn" data-calendar-open style="width:100%">{!! $cal !!}Pick a time to see my website</button>
+@elseif ($calendarAvailable)<a class="rbtn" data-calendar-link href="#" style="width:100%">{!! $cal !!}Pick a time to see my website</a>@endif
 <button type="button" class="obtn" data-email style="width:100%"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="#181413" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><rect x="3" y="5.500" width="18" height="13" rx="2.500"/><path d="M4 7l8 6 8-6"/></svg>Email me the preview instead</button>
 <button type="button" data-back style="align-self:center;border:0;background:transparent;font-family:inherit;font-size:14px;font-weight:600;color:#6B625E;cursor:pointer;min-height:40px;text-decoration:underline">Edit my details</button>
 </div>
@@ -106,9 +107,15 @@
 <span style="width:60px;height:60px;border-radius:30px;background:#E4F0EA;display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#1F5E4A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><rect x="3" y="5.500" width="18" height="13" rx="2.500"/><path d="M4 7l8 6 8-6"/></svg></span>
 <h2 style="font-size:30px">Done. Your preview will come by email.</h2>
 <p style="font-size:16.5px;line-height:1.55;color:#4A4340">Matt will build a preview for <b data-biz></b> and send it to <b data-mail></b>. If he needs photos or package details, he'll ask in that email. There is no set delivery time, because a person prepares it.</p>
-@if ($calendarAvailable)<a data-calendar-link href="#" style="font-size:15px;font-weight:700">Changed your mind? Pick a time instead</a>@endif
+@if (! empty($calendar))<button type="button" data-calendar-open style="align-self:flex-start;border:0;background:transparent;padding:0;font-family:inherit;cursor:pointer;font-size:15px;font-weight:700;color:#8F3B35;text-decoration:underline">Changed your mind? Pick a time instead</button>
+@elseif ($calendarAvailable)<a data-calendar-link href="#" style="font-size:15px;font-weight:700">Changed your mind? Pick a time instead</a>@endif
 </div>
 </div></div></section>
+
+@if (! empty($calendar))
+{{-- The photo booth landing page's own booking section (#book), copied as is; it opens after the request is saved. --}}
+@include('photobooth-landing._calendar', ['calendar' => $calendar, 'hidden' => true])
+@endif
 
 <section class="wrap" style="padding-bottom:64px" aria-labelledby="faq"><div class="faq"><h3 id="faq" style="font-size:21px">What's the catch?</h3><p style="font-size:16.5px;line-height:1.6;color:#4A4340">We also offer optional help with local SEO and inquiry follow-up. You can use the free website without buying either. Hosting is included for the first year, and renewing after that is your choice.</p></div>
 <div style="display:flex;justify-content:center;margin-top:28px"><a class="gbtn" href="#request" data-cta="final">Get my free website preview{!! $arrow !!}</a></div></section>

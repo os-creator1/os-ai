@@ -194,4 +194,46 @@ class PhotoBoothAgencyCalendarTest extends TestCase
             $this->assertContains(\App\Library\GoogleAds\Attribution\AttributionCookie::LAST, $names, $url);
         }
     }
+
+    // ---- the free website preview page reuses the same calendar, inline ---------------------------
+
+    /** The page is served only while the internal intake account resolves; this fixture's own business stands in for it. */
+    private function freeWebsiteIntakeIsAvailable(\App\Models\BookingType $type): void
+    {
+        config(['demo_booking.booking_type_uuid' => $type->public_booking_uuid]);
+    }
+
+    public function test_the_free_website_page_embeds_the_same_agency_calendar_closed_until_the_request_is_saved(): void
+    {
+        [, $type] = $this->boothSite();
+        $this->freeWebsiteIntakeIsAvailable($type);
+
+        $html = $this->get(self::PB.'/website')->assertOk()->getContent();
+
+        $this->assertMatchesRegularExpression('/<section[^>]*id="book"[^>]*\bhidden\b/', $html);
+        $this->assertStringContainsString('data-role="public-scheduler"', $html);
+        $this->assertStringContainsString('data-step="date"', $html);
+        preg_match('/data-config="([^"]*)"/', $html, $m);
+        $config = json_decode(html_entity_decode($m[1]), true);
+        $this->assertSame(route('public.booking.store', [$type->public_booking_uuid], false), $config['storeUrl']);
+        // The choice screen opens it in place; nothing sends the visitor to another site for a call time.
+        $this->assertStringContainsString('data-calendar-open', $html);
+        $this->assertStringNotContainsString('calendar.example', $html);
+        $this->assertStringNotContainsString('data-calendar-link', $html);
+        $this->assertLessThan(strpos($html, 'id="pb-app"'), strpos($html, "classList.add('js')"));
+        preg_match_all('/\bid="([^"]+)"/', $html, $ids);
+        $this->assertSame(array_unique($ids[1]), $ids[1]);
+    }
+
+    public function test_the_free_website_page_falls_back_to_the_booking_page_link_without_a_ready_agency_calendar(): void
+    {
+        [, $type] = $this->boothSite(false);
+        $this->freeWebsiteIntakeIsAvailable($type);
+
+        $html = $this->get(self::PB.'/website')->assertOk()->getContent();
+
+        $this->assertStringNotContainsString('id="book"', $html);
+        $this->assertStringNotContainsString('data-calendar-open', $html);
+        $this->assertStringContainsString('data-calendar-link', $html);
+    }
 }
