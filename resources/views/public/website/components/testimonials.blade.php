@@ -21,7 +21,7 @@
                 @if (($design ?? null) && ($design->variants['accent_marked'] ?? false))
                     {{-- Luxury Photo Booth: five stars, then the review and its author in one paragraph. The stars are decoration; the rating is not claimed in text. --}}
                     <p class="wd-review-star-row" aria-hidden="true">&#11088;&#11088;&#11088;&#11088;&#11088;</p>
-                    <p class="wd-review-text">{{ $item['quote'] ?? '' }} &ndash; {{ $item['author_name'] ?? '' }}</p>
+                    <p class="wd-review-text">{{ $item['quote'] ?? '' }} - {{ $item['author_name'] ?? '' }}</p>
                 @else
                 <p>&ldquo;{{ $item['quote'] ?? '' }}&rdquo;</p>
                 <footer>
