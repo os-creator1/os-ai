@@ -91,6 +91,17 @@ final class SeedKalebCommandTest extends TestCase
         $home = $website->pages()->where('is_home', true)->firstOrFail();
         $this->assertSame('hero', $home->sections[0]['type']);
 
+        // The "Check Availability" CTA opens the availability page, which embeds this business's own Check Availability form.
+        app(\App\Library\Website\WebsiteSearchVisibility::class)->release($website);
+        app(\App\Library\Website\WebsitePublisher::class)->publish($website->fresh(), $this->platformAdminId());
+        $website->refresh();
+        $deployment = \App\Models\FormDeployment::query()->where('form_id', $form->id)->firstOrFail();
+        $page = $this->get(route('public.website.page', [$website->public_id, 'photo-booth-contact']));
+        $page->assertOk();
+        $this->assertStringContainsString('/sites/' . $website->public_id . '/photo-booth-contact', $this->get(route('public.website.home', $website->public_id))->getContent(), 'the home CTA links to the availability page');
+        $this->assertMatchesRegularExpression('#<iframe[^>]*src="[^"]*/forms/' . preg_quote((string) $deployment->uid, '#') . '"#', $page->getContent(), 'the availability page embeds this business\'s Check Availability form');
+        $this->get('/forms/' . $deployment->uid)->assertOk()->assertSee('<form', false);
+
         // KALEB_DUMP=/dir writes every rendered page and its images for the visual comparison.
         if (($dir = (string) getenv('KALEB_DUMP')) !== '') {
             $this->dump($website->fresh(), $dir);
