@@ -2582,3 +2582,8 @@ figure img.wd-row-photo-phone, .wd-reference-kaleb .wd-ref-feature-rows figure i
     .wd-reference-kaleb:has(main .wd-hero-inner-page):has(.wd-ref-dest-area) .wd-band.wd-ref-availability:not(:has(.wd-cta-body-compact)) { padding-bottom: 59.3px; }
     .wd-reference-kaleb:has(main .wd-hero-inner-page):has(.wd-ref-dest-area) .wd-ref-availability .wd-btn { height: 51px; }
 }
+
+/* FAQ heading on the inner pages' phones (measured on the reference city and event pages; the home page keeps 56px): 35px/31.5px, 32px above the questions. */
+@media (max-width: 767px) {
+    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-faq .wd-section-title { margin: 0 0 32px; font: 500 35px/31.5px "Sen", var(--wd-font-head); }
+}
