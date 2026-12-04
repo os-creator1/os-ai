@@ -83,7 +83,7 @@ class FreeWebsitePreviewTest extends TestCase
                 ->assertHeader('X-Robots-Tag', 'noindex, nofollow')
                 ->assertSee('Your photo booth website.', false)
                 ->assertSee('Get my free website preview')->assertSee('Request my free preview')
-                ->assertSee('Already have a website you like?')->getContent();
+                ->assertSee('See what\'s costing you bookings.', false)->getContent();
 
             $text = strip_tags($html);
             $this->assertDoesNotMatchRegularExpression('/\$\s?\d/', $text, 'no dollar prices on this page');
@@ -292,6 +292,8 @@ class FreeWebsitePreviewTest extends TestCase
         // Testimonial 1 (the main site's featured story) is the one at the top, and there is a button to all of them.
         $this->assertStringContainsString('youtube-nocookie.com/embed/QBjC92lyUBc', html_entity_decode($html));
         $this->assertStringContainsString('See More Testimonials', $html);
+        // The free tools sit above the full list of testimonials at the bottom, as on the photo booth landing page.
+        $this->assertLessThan(strpos($html, 'id="videos"'), strpos($html, 'FREE TOOLS'));
         $this->assertStringContainsString('id="videos"', $html);
         // The origin qualification travels with the stories, and nothing says they received the free-website offer.
         $this->assertStringContainsString('none is evidence of results produced by the MotionGrove software', $html);
