@@ -50,9 +50,11 @@ class FreeWebsiteController extends Controller
         return response()->view('free-website.show', [
             'tags' => $tags,
             'events' => ReviewRequests::WEBSITE_EVENTS,
-            'story' => $this->story(),
-            'storyCopy' => [
+            // The SAME approved stories as the main website, testimonial 1 first; origin disclaimers travel with them.
+            'testimonials' => $this->site->testimonials(),
+            'testimonialCopy' => [
                 'jazmin' => (string) $this->site->get('copy.jazmin_disclaimer_home'),
+                'unspecified' => (string) $this->site->get('copy.unspecified_disclaimer'),
             ],
             'tools' => [
                 'booking-check' => $ft->url('booking-check', 'free_website'),
@@ -146,28 +148,6 @@ class FreeWebsiteController extends Controller
         }
 
         return $saved === null ? response()->json(['ok' => false], 404) : response()->json(['ok' => true, 'choice' => $choice]);
-    }
-
-    /**
-     * One relevant, approved customer story for the page, or null. Suitable means a real (non-placeholder) video from the main
-     * site's approved list that names the customer and their business, is about photo booths, and whose origin is confirmed
-     * (so the right disclaimer goes with it). The page never says the person received this free-website offer.
-     *
-     * @return array<string, mixed>|null
-     */
-    private function story(): ?array
-    {
-        foreach ($this->site->testimonials()['all'] as $s) {
-            if ($s['placeholder'] || $s['context'] === 'unspecified'
-                || blank($s['businessName']) || preg_match('/\A(Client story|Customer testimonial)\b/i', (string) $s['customerName']) === 1
-                || preg_match('/photo\s*-?booth/i', (string) $s['category'].' '.$s['businessName']) !== 1) {
-                continue;
-            }
-
-            return $s;
-        }
-
-        return null;
     }
 
     private function pagePath(string $page): ?string

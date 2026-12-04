@@ -1,6 +1,6 @@
 {{--
     The free website preview page (V2 design; one responsive layout for the 1440px and 390px boards). No prices anywhere.
-    Receives: $tags (incoming campaign tags), $events, $story (one approved customer story or null), $storyCopy, $tools, $endpoints,
+    Receives: $tags (incoming campaign tags), $events, $testimonials (the main site's approved stories), $testimonialCopy, $tools, $endpoints,
     $calendarAvailable, $mainSite, $analytics, $canonical.
 --}}
 @php
@@ -45,6 +45,12 @@
 {!! $headline !!}</div></div></div>
 </div></section>
 
+@if (! empty($testimonials) && ! empty($testimonials['featured']) && ! $testimonials['featured']['placeholder'])
+<section class="wrap" style="max-width:704px;padding-top:56px;padding-bottom:0">
+@include('photobooth-landing._testimonial-hero', ['testimonials' => $testimonials, 'testimonialCopy' => $testimonialCopy])
+</section>
+@endif
+
 <section class="sec" style="padding-top:72px;padding-bottom:56px" aria-labelledby="ex2"><div class="wrap" style="display:flex;flex-direction:column;gap:32px;align-items:center">
 <div style="text-align:center;display:flex;flex-direction:column;gap:10px;max-width:720px"><span class="eyebrow">What you get</span><h2 id="ex2">Show your packages and let customers check their date.</h2><p class="lead" style="font-size:18px">Clear package choices and a date-check form, so customers can ask without hunting through Instagram.</p></div>
 <div style="width:100%;max-width:820px"><div style="position:relative"><span class="exlab">Example website</span><div class="browser">
@@ -67,13 +73,6 @@
 <div class="st3"><span class="n">3</span><b>See it with Matt or by email, then decide whether you want to use it.</b></div>
 </div></div></section>
 
-@if ($story)
-<section class="sec" style="padding-top:64px;padding-bottom:0" aria-labelledby="story"><div class="wrap" style="max-width:640px;display:flex;flex-direction:column;gap:14px">
-<h2 id="story" style="font-size:28px;text-align:center">A photo booth owner's story</h2>
-@include('photobooth-landing._story', ['s' => $story, 'big' => false])
-@if ($story['context'] === 'jazmin_media' && $storyCopy['jazmin'] !== '')<p style="font-size:13px;line-height:1.5;color:#6B625E">{{ $storyCopy['jazmin'] }}</p>@endif
-</div></section>
-@endif
 
 <section class="sec" style="padding-top:64px;padding-bottom:40px" aria-label="Request form"><div class="wrap">
 <div class="fcard" id="request" tabindex="-1"
@@ -113,6 +112,10 @@
 
 <section class="wrap" style="padding-bottom:64px" aria-labelledby="faq"><div class="faq"><h3 id="faq" style="font-size:21px">What's the catch?</h3><p style="font-size:16.5px;line-height:1.6;color:#4A4340">We also offer optional help with local SEO and inquiry follow-up. You can use the free website without buying either. Hosting is included for the first year, and renewing after that is your choice.</p></div>
 <div style="display:flex;justify-content:center;margin-top:28px"><a class="gbtn" href="#request" data-cta="final">Get my free website preview{!! $arrow !!}</a></div></section>
+
+@if (! empty($testimonials))
+@include('photobooth-landing._testimonials', ['testimonials' => $testimonials, 'testimonialCopy' => $testimonialCopy])
+@endif
 
 <section class="wrap" style="padding-bottom:56px" aria-labelledby="already"><div style="max-width:760px;margin:0 auto;border-top:1px solid #E6DFD9;padding-top:36px;display:flex;flex-direction:column;gap:12px">
 <h3 id="already" style="font-size:22px">Already have a website you like?</h3>
