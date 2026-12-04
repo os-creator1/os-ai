@@ -9,7 +9,7 @@
         <h2 class="wd-section-title">{{ ($design ?? null) ? $design->sectionHeading((string) $data['heading']) : $data['heading'] }}</h2>
     @endif
     @if (! empty($data['intro']))
-        <p class="wd-section-intro wd-features-intro">{{ $data['intro'] }}</p>
+        <p class="wd-section-intro wd-features-intro @if (in_array($data['intro_size'] ?? null, ['small', 'medium', 'large'], true)) wd-features-intro-{{ $data['intro_size'] }} @endif">{{ $data['intro'] }}</p>
     @endif
     <div class="website-backdrops-grid @if ($design ?? null) wd-grid @endif">
         @foreach (($data['items'] ?? []) as $item)

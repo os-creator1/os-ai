@@ -2551,3 +2551,17 @@ figure img.wd-row-photo-phone, .wd-reference-kaleb .wd-ref-feature-rows figure i
 @media (max-width: 767px) {
     .wd-reference-kaleb:has(main .wd-hero-inner-page):has(.wd-ref-dest-area) .wd-ref-availability .website-cta > p:not(.wd-cta-body-compact) { font: 400 18px/21.6px var(--wd-font-body); }
 }
+
+/* Size of the feature-rows introduction (an owner choice; measured on the reference city pages): Small 16px/20.8px at every width; Medium 21px/25.2px,
+   18px/21.6px on phones; Large 30px/36px, 18px/21.6px on phones. */
+.wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-feature-rows .wd-features-intro.wd-features-intro-small { font: 400 16px/20.8px var(--wd-font-body); }
+.wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-feature-rows .wd-features-intro.wd-features-intro-medium { font: 400 21px/25.2px var(--wd-font-body); }
+.wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-feature-rows .wd-features-intro.wd-features-intro-large { font: 400 30px/36px var(--wd-font-body); }
+@media (max-width: 767px) {
+    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-feature-rows .wd-features-intro.wd-features-intro-medium,
+    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-feature-rows .wd-features-intro.wd-features-intro-large { font: 400 18px/21.6px var(--wd-font-body); }
+}
+/* City pages' standard availability text sits 10.4px under its heading on phones (the shared inner-page rule pulls it up by 2.8px for the event pages). */
+@media (max-width: 767px) {
+    .wd-reference-kaleb:has(main .wd-hero-inner-page):has(.wd-ref-dest-area) .wd-ref-availability .website-cta > p:not(.wd-cta-body-compact) { margin-top: 10.4px; }
+}

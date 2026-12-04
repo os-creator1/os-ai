@@ -424,6 +424,9 @@ final class PhotoBoothBlueprint
             if (isset($c['features_intro'])) {
                 $rows['data']['intro'] = Str::limit($c['features_intro'], 1500, '');
             }
+            if (in_array($c['features_size'] ?? null, ['small', 'medium', 'large'], true)) {
+                $rows['data']['intro_size'] = $c['features_size'];
+            }
             $written = \App\Library\Website\Setup\PageContent::rows((string) ($c['features_rows'] ?? ''));
             if (($c['features_scope'] ?? null) === 'only' && $written !== []) {
                 $rows['data']['items'] = array_slice((array) $rows['data']['items'], 0, count($written));
