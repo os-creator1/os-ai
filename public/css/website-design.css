@@ -2605,3 +2605,9 @@ figure img.wd-row-photo-phone, .wd-reference-kaleb .wd-ref-feature-rows figure i
 @media (max-width: 767px) {
     .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-reviews .wd-review-text { font: italic 400 16px/21.8px "Google Sans", Roboto, Arial, sans-serif; }
 }
+
+/* Venues heading on phones (measured on the reference Hattiesburg page at 390px): the script heading's lines are 58.5px apart (four lines = 234px, not 194px)
+   with the glyphs 4px lower in the line, and the first venue starts 20px under it. */
+@media (max-width: 767px) {
+    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-venues .wd-section-title { line-height: 58.5px; margin-bottom: 20px; position: relative; top: 4.25px; }
+}
