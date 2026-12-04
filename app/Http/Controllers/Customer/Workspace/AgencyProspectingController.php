@@ -368,7 +368,8 @@ class AgencyProspectingController extends CustomerBaseController
             'campaigns' => $campaigns,
             'summaries' => $service->summaries($workspace, $campaigns),
             'pausedForFunds' => $service->hasPausedForFunds($workspace),
-            'sendingNumber' => $readiness->info()['number'] ?? null,
+            // Per campaign: its own channel's number (older own-channel campaigns), else the workspace's effective default.
+            'campaignSenders' => $campaigns->mapWithKeys(fn ($c) => [$c->id => ($c->isManaged() ? null : $c->channel?->sender_number) ?: ($readiness->info()['number'] ?? null)])->all(),
             'defaultOpener' => \App\Library\AgencyOutreach\OutreachSequence::forWorkspace($workspace)->enabledSteps()[0]['body']
                 ?? \App\Library\AgencyOutreach\OutreachScript::forWorkspace($workspace)->get('message_1'),
         ]);

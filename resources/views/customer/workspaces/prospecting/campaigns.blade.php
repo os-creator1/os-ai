@@ -35,7 +35,6 @@
                     <button type="button" data-filter="ended" aria-pressed="false">Ended {{ $counts['ended'] }}</button>
                 </div>
                 <span class="grow"></span>
-                @if($sendingNumber)<span class="mut">All from {{ $sendingNumber }}</span>@endif
             </div>
 
             @if($campaigns->isEmpty())
@@ -51,6 +50,8 @@
                         @endphp
                         <div class="row rsp" style="grid-template-columns:{{ $cols }}" data-campaign="{{ $campaign->uid }}" data-bucket="{{ $bucket($campaign) }}">
                             <a href="{{ $show }}" class="ell" title="{{ $campaign->name }}"><b style="font-weight:600">{{ $campaign->name }}</b>@unless($campaign->isManaged())<span class="mut" style="display:block">Own channel</span>@endunless
+                                @php $from = $campaignSenders[$campaign->id] ?? null; @endphp
+                                <span class="mut" style="display:block" data-role="campaign-sender">{{ $from ? 'From ' . $from : 'No sending number' }}</span>
                                 @if($campaign->isManaged())<span class="mut" style="display:block" data-role="campaign-mode">{{ $campaign->isOpenerOnly() ? 'Opener only' : 'Automated sequence' }}</span>@endif</a>
                             <span style="display:flex;flex-direction:column;gap:4px;align-items:flex-start">
                                 <span class="pl {{ $tone($st) }}">{{ ucfirst($st) }}</span>

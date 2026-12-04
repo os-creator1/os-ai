@@ -3,9 +3,12 @@
     $ogInside = $ogInside ?? false;
     $ogActions = $ogActions ?? null; // 'campaign' | 'prospects' | null
     $needsPhoneSetup = false;
+    $senderProblem = null;
     if ($prospectingActive !== 'phone-messaging') {
         $navWorkspace = \App\Models\Workspace::query()->where('uid', $workspaceUid)->first();
-        $needsPhoneSetup = $navWorkspace !== null && app(\App\Library\AgencyOutreach\PhoneSetupHint::class)->needed($navWorkspace);
+        $phoneHint = app(\App\Library\AgencyOutreach\PhoneSetupHint::class);
+        $needsPhoneSetup = $navWorkspace !== null && $phoneHint->needed($navWorkspace);
+        $senderProblem = $navWorkspace !== null && ! $needsPhoneSetup ? $phoneHint->problem($navWorkspace) : null;
     }
     $ogTabs = [
         'overview' => ['Overview', route('customer.workspaces.prospecting.overview', $workspaceUid)],
@@ -73,6 +76,11 @@
     <div class="alertbar" data-role="outreach-phone-setup">
         <span>Texting isn't set up yet. Connect your own Telnyx account or get a number through us.</span>
         <a class="btn pri sm" href="{{ route('customer.workspaces.prospecting.phone-messaging', $workspaceUid) }}">Set up phone</a>
+    </div>
+@elseif($senderProblem)
+    <div class="alertbar" data-role="outreach-sender-problem" data-scope="{{ $senderProblem['scope'] }}">
+        <span>@if($senderProblem['scope'] === 'account')Your Telnyx account can't send right now: @else The number ending {{ $senderProblem['last4'] }} can't send right now: @endif{{ $senderProblem['message'] }}</span>
+        <a class="btn pri sm" href="{{ route('customer.workspaces.prospecting.phone-messaging', $workspaceUid) }}">Review phone</a>
     </div>
 @endif
 
