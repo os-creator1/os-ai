@@ -13,6 +13,8 @@
   var saved = null;      // {uid, business, email, calendarUrl}
   var events = [];
   var busy = false;
+  var onThanks = card.getAttribute('data-thanks') === '1';
+  function track(kind, name) { try { if (window.fbq) { window[ 'fbq' ](kind, name); } } catch (e) {} }
 
   function store(v) { try { if (v) { sessionStorage.setItem(STORE, JSON.stringify(v)); } else { sessionStorage.removeItem(STORE); } } catch (e) {} }
   function load() { try { return JSON.parse(sessionStorage.getItem(STORE) || 'null'); } catch (e) { return null; } }
@@ -85,7 +87,8 @@
     }).then(function (res) {
       if (res.body && res.body.ok) {
         saved = { key: key, uid: res.body.uid, business: res.body.business || name, email: res.body.email || email, calendarUrl: res.body.calendarUrl };
-        store(saved); fill(); show('choose'); card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        // The saved request leads to its own address (the thank-you page), so a conversion can be counted there.
+        store(saved); location.assign(card.getAttribute('data-thanks-url'));
       } else {
         // Nothing is shown as saved unless the server said so; a retry reuses the same key.
         fail(message(res, 'We could not save your request. Please try again.'), res.body && res.body.errors && Object.keys(res.body.errors)[0]);
@@ -115,6 +118,7 @@
       var biz = book.querySelector('input[name="first_name"]');
       if (biz && !biz.value) { biz.value = saved.business; }
       book.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      track('trackCustom', 'CalendarOpened');
       choose('calendar').catch(function () {});
     });
   });
@@ -124,7 +128,7 @@
     busy = true;
     var btn = this, out = card.querySelector('[data-choice-error]'); btn.disabled = true; out.hidden = true;
     choose('email').then(function (res) {
-      if (res.body && res.body.ok) { show('emailed'); } else { out.textContent = 'We could not save that choice. Please try again.'; out.hidden = false; }
+      if (res.body && res.body.ok) { track('trackCustom', 'EmailPreviewRequested'); show('emailed'); } else { out.textContent = 'We could not save that choice. Please try again.'; out.hidden = false; }
     }).catch(function () {
       out.textContent = 'We could not reach the server. Please try again.'; out.hidden = false;
     }).then(function () { busy = false; btn.disabled = false; });
@@ -134,5 +138,13 @@
 
   // A visitor who left without choosing comes back to the choice, with the request already saved.
   var again = load();
-  if (again && again.uid) { saved = again; fill(); show('choose'); }
+  if (onThanks) {
+    // Only a visitor whose request was saved belongs here; anyone else goes to the form.
+    if (!(again && again.uid)) { location.replace(card.getAttribute('data-form-url')); return; }
+    saved = again; fill(); show('choose');
+    // One Lead per saved request, however often this page is reloaded.
+    var flag = 'mg_free_website_lead_' + again.uid, sent = false;
+    try { sent = sessionStorage.getItem(flag) === '1'; } catch (e) {}
+    if (!sent) { track('track', 'Lead'); try { sessionStorage.setItem(flag, '1'); } catch (e) {} }
+  } else if (again && again.uid) { saved = again; fill(); show('choose'); }
 })();

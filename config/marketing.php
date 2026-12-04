@@ -66,6 +66,12 @@ return [
     // Call-only landing pages on the official marketing host. `official_paths` is the ONLY authority on who may publish
     // under the root domain: path => immutable workspace UID of the one Agency account that owns it (see
     // App\Library\AgencySite\OfficialDomainPaths). Not env-driven, not editable by an Agency, never taken from a request.
+    'free_website' => [
+        // Meta Pixel ID for the free website preview page (digits only; blank = no pixel is loaded). The page fires PageView on both
+        // pages and Lead on /thank-you once a request has been saved.
+        'meta_pixel_id' => preg_match('/\A\d{5,20}\z/', (string) env('FREE_WEBSITE_META_PIXEL_ID', '')) === 1 ? (string) env('FREE_WEBSITE_META_PIXEL_ID') : null,
+    ],
+
     'landing' => [
         // Extra hostnames that serve the photo booth outreach landing page at their ROOT (e.g. "motionphotobooth.com"),
         // plus the Free Tools under /free-tools. Blank = none: the page is then reachable only at /photobooth/bookings on

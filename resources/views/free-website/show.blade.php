@@ -25,6 +25,9 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800;900&amp;family=Playfair+Display:ital,wght@0,700;0,800;1,700&amp;display=swap">
     <link rel="stylesheet" href="{{ asset('marketing/css/free-website.css') }}?v={{ filemtime(public_path('marketing/css/free-website.css')) }}">
+@if (! empty($pixelId))
+    <script>!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init','{{ $pixelId }}');fbq('track','PageView');</script>
+@endif
     <style>body{margin:0;background:#F7F5F2}html{scroll-behavior:smooth;scroll-padding-top:12px}</style>
 </head>
 <body>
@@ -76,7 +79,7 @@
 
 <section class="sec" style="padding-top:64px;padding-bottom:40px" aria-label="Request form"><div class="wrap">
 <div class="fcard" id="request" tabindex="-1"
-     data-save="{{ $endpoints['save'] }}" data-tags="{{ json_encode((object) $tags) }}" data-calendar="{{ $calendarAvailable ? '1' : '0' }}">
+     data-save="{{ $endpoints['save'] }}" data-thanks="{{ $thanks ? '1' : '0' }}" data-thanks-url="{{ $thanksUrl }}" data-form-url="{{ $formUrl }}" data-pixel="{{ empty($pixelId) ? '0' : '1' }}" data-tags="{{ json_encode((object) $tags) }}" data-calendar="{{ $calendarAvailable ? '1' : '0' }}">
 
 <form data-view="form" method="post" action="{{ $endpoints['save'] }}" novalidate style="display:flex;flex-direction:column;gap:18px">
 <div style="display:flex;flex-direction:column;gap:6px"><span class="eyebrow">Free website preview</span><h2 style="font-size:32px">Tell us about your booth business</h2><p style="font-size:15.5px;color:#6B625E">Takes about a minute. No phone number or call needed.</p></div>
