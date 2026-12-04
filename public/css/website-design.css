@@ -2538,3 +2538,16 @@ figure img.wd-row-photo-phone, .wd-reference-kaleb .wd-ref-feature-rows figure i
 @media (min-width: 1200px) {
     .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-hero-ctas .wd-btn { height: 61px; min-height: 0; padding: 0 40px; line-height: 61px; margin-top: 8px; }
 }
+
+/* Standard availability text on the city pages (measured on the reference Petal, Hattiesburg, Laurel and Jackson pages): 30px/36px at tablet and
+   desktop (1040px wide at desktop), 18px/21.6px on phones. The compact choice (Ocean Springs, Biloxi, Gulfport) is a separate rule. Event and booth
+   pages keep their own 21px text. */
+@media (min-width: 768px) {
+    .wd-reference-kaleb:has(main .wd-hero-inner-page):has(.wd-ref-dest-area) .wd-ref-availability .website-cta > p:not(.wd-cta-body-compact) { font: 400 30px/36px var(--wd-font-body); }
+}
+@media (min-width: 1200px) {
+    .wd-reference-kaleb:has(main .wd-hero-inner-page):has(.wd-ref-dest-area) .wd-ref-availability .website-cta > p:not(.wd-cta-body-compact) { width: 1040px; max-width: none; }
+}
+@media (max-width: 767px) {
+    .wd-reference-kaleb:has(main .wd-hero-inner-page):has(.wd-ref-dest-area) .wd-ref-availability .website-cta > p:not(.wd-cta-body-compact) { font: 400 18px/21.6px var(--wd-font-body); }
+}
