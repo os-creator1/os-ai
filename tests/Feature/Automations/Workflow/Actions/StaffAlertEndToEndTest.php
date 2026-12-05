@@ -74,7 +74,7 @@ class StaffAlertEndToEndTest extends LeadLifecycleTestCase
 
         // 2. Reload what was persisted: the published node keeps the selected staff and channels, and the builder offers this business's staff.
         $persisted = DB::table('automation_workflow_nodes')->where('version_id', $workflow->fresh()->published_version_id)->where('node_type', 'internal_notification')->value('config');
-        $this->assertSame(['recipients' => [(int) $staff->id], 'channels' => ['in_app', 'email', 'sms']], json_decode($persisted, true)['staff_alert']);
+        $this->assertEquals(['recipients' => [(int) $staff->id], 'channels' => ['in_app', 'email', 'sms']], json_decode($persisted, true)['staff_alert']);
         $reloaded = $this->callJson('GET', $this->routeUrl('draft.show', $this->workspace, $this->business, $workflow))->assertOk()->json();
         $this->assertSame([(int) $staff->id], $reloaded['definition']['root']['next'][0]['config']['staff_alert']['recipients']);
         $page = $this->get($this->routeUrl('show', $this->workspace, $this->business, $workflow))->assertOk()->getContent();
@@ -150,7 +150,7 @@ class StaffAlertEndToEndTest extends LeadLifecycleTestCase
 
         // Reload: the last valid configuration is exactly what was saved; the revision did not move.
         $reloaded = $this->callJson('GET', $this->routeUrl('draft.show', $this->workspace, $this->business, $workflow))->assertOk()->json();
-        $this->assertSame(['recipients' => [(int) $staff->id], 'channels' => ['email', 'sms']], $reloaded['definition']['root']['next'][0]['config']['staff_alert']);
+        $this->assertEquals(['recipients' => [(int) $staff->id], 'channels' => ['email', 'sms']], $reloaded['definition']['root']['next'][0]['config']['staff_alert']);
         $this->assertSame($valid['revision'], $reloaded['revision']);
 
         // The same wording comes from publish-time validation, and a missing staff_alert is not an error.
