@@ -151,6 +151,8 @@ class WebsiteStudioController extends CustomerBaseController
         // A first build that is still queued or running owns this entry: reopening the Website (a refresh, a new tab, the
         // sidebar link) reconnects to that same build instead of showing the answers it was started from.
         if ($state->website !== null && in_array($state->stage, [WebsiteCreationStage::InProgress, WebsiteCreationStage::ReadyToGenerate], true)
+            // Only a FIRST build's frozen setup response: an edit-mode session or a rebuild must never land on the first-build screen.
+            && $state->response !== null && ! $state->response->edit_mode && $state->response->generation_started_at !== null
             && ($leaseStartedAt = $this->generationCoordinator->leaseStartedAt($state->website)) !== null) {
             return redirect()->route('customer.workspaces.businesses.website.generation.progress', [
                 $workspaceUid, $businessUid,

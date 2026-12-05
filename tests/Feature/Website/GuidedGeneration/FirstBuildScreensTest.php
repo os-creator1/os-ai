@@ -124,6 +124,19 @@ class FirstBuildScreensTest extends TestCase
         $this->assertSame($lease, $this->website()->generation_lease_token);
     }
 
+    public function test_a_setup_edit_session_with_a_running_lease_does_not_reconnect_to_the_first_build_screen(): void
+    {
+        $this->startFirstBuild();
+        $this->runQueuedJob();
+
+        // An edit-mode session (pages already exist) while some other run holds the lease must still open Studio.
+        \App\Models\QuestionnaireResponse::where('business_id', $this->business->id)->update(['status' => 'in_progress', 'edit_mode' => true, 'generation_started_at' => now()]);
+        app(\App\Library\Website\GuidedGeneration\WebsiteGenerationCoordinator::class)->beginLease($this->website());
+
+        $response = $this->get(route('customer.workspaces.businesses.website.studio.show', [$this->workspace->uid, $this->business->uid]));
+        $this->assertStringNotContainsString('/website/generation', (string) $response->headers->get('Location'));
+    }
+
     public function test_when_the_build_succeeds_the_poll_hands_off_to_the_draft_ready_screen_for_the_exact_draft(): void
     {
         $progress = $this->startFirstBuild();

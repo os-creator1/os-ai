@@ -954,7 +954,9 @@ class WebsiteController extends CustomerBaseController
             $plan = app(\App\Library\Website\Setup\WebsitePlanSummary::class)->forResponse($business, $website, $template, $response);
 
             return array_values(array_map(fn (array $page) => (string) $page['title'], $plan['included']));
-        } catch (\Throwable) {
+        } catch (\Throwable $e) {
+            report($e);
+
             return [];
         }
     }

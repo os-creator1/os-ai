@@ -54,6 +54,8 @@
                         var next = new DOMParser().parseFromString(html, 'text/html').querySelector('#generation-status [data-fb-stage]');
                         if (!next) { throw new Error('no stage'); }
                         stage.innerHTML = next.innerHTML;
+                        // Still running (a newer build started meanwhile): keep following it instead of going quiet.
+                        if (stage.querySelector('.fb-loader')) { misses = 0; return setTimeout(poll, 3000); }
                         var heading = stage.querySelector('h1');
                         if (heading) { heading.focus({ preventScroll: true }); }
                         window.scrollTo(0, 0);
