@@ -25,6 +25,9 @@ use App\Library\Merge\MergeFieldResolver;
  */
 final class EmailRenderer
 {
+    /** Preview-only: wrap each designed block in a <div data-nl-block> so the editor can outline it. Never set while sending. */
+    private bool $markBlocks = false;
+
     public function __construct(private readonly MergeFieldResolver $merge)
     {
     }
@@ -40,6 +43,25 @@ final class EmailRenderer
         ?MergeContext $context,
         ?string $unsubscribeUrl = null,
         ?string $businessName = null,
+        bool $markBlocks = false,
+    ): array {
+        $this->markBlocks = $markBlocks;
+
+        try {
+            return $this->renderContent($content, $subject, $previewText, $context, $unsubscribeUrl, $businessName);
+        } finally {
+            $this->markBlocks = false;
+        }
+    }
+
+    /** @return array{subject: string, preview_text: string, html: string, text: string} */
+    private function renderContent(
+        array $content,
+        string $subject,
+        ?string $previewText,
+        ?MergeContext $context,
+        ?string $unsubscribeUrl,
+        ?string $businessName,
     ): array {
         $content = EmailContent::normalize($content);
 
@@ -147,6 +169,18 @@ final class EmailRenderer
 
     /** @return array{html: string, text: string} */
     private function block(array $block, array $theme, ?MergeContext $context, bool $inColumn = false): array
+    {
+        $out = $this->blockHtml($block, $theme, $context, $inColumn);
+
+        if ($this->markBlocks && $out['html'] !== '' && isset($block['id'])) {
+            $out['html'] = '<div data-nl-block="' . htmlspecialchars((string) $block['id'], ENT_QUOTES) . '" data-nl-type="' . htmlspecialchars((string) $block['type'], ENT_QUOTES) . '">' . $out['html'] . '</div>';
+        }
+
+        return $out;
+    }
+
+    /** @return array{html: string, text: string} */
+    private function blockHtml(array $block, array $theme, ?MergeContext $context, bool $inColumn = false): array
     {
         $p = $block['props'];
         $align = $this->align($p['align'] ?? 'left');
