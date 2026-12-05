@@ -18,7 +18,9 @@ class StaffAlertSmsSenderController extends AdminBaseController
 
     public function save(UpdateStaffAlertSmsSenderRequest $request): RedirectResponse
     {
-        $this->sender->select((int) $request->user()->id, (int) $request->validated()['number_id']);
+        [$kind, $id] = explode(':', $request->validated()['number_id']);
+
+        $this->sender->select((int) $request->user()->id, (int) $id, $kind);
 
         return redirect()->route('admin.settings.general', ['tab' => 'email'])->with([
             'status' => 'success',

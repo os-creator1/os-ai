@@ -26,6 +26,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\ValidationException;
+use Illuminate\Support\Facades\Http;
+use Tests\Feature\AgencyOutreach\Concerns\BuildsAgencyByoChannels;
 use Tests\Feature\Automations\Concerns\CreatesAutomationFixtures;
 use Tests\Feature\Automations\Workflow\Runtime\Support\BuildsWorkflows;
 use Tests\Feature\Messaging\Concerns\CreatesMessagingFixtures;
@@ -42,6 +44,7 @@ class StaffAlertNotificationTest extends TestCase
     use CreatesAutomationFixtures;
     use CreatesMessagingFixtures;
     use BuildsWorkflows;
+    use BuildsAgencyByoChannels;
 
     // Five distinct numbers, so an assertion on From/To can only pass for the intended one.
     private const PLATFORM_PRIMARY = '+14155550101';
@@ -52,6 +55,7 @@ class StaffAlertNotificationTest extends TestCase
     private const LEAD = '+14155550401';
 
     private User $platformOwner;
+    private \App\Models\Workspace $platformWorkspace;
     private BusinessMessagingNumber $platformNumber;
     private Business $business;
     private User $staff;
@@ -72,6 +76,8 @@ class StaffAlertNotificationTest extends TestCase
         DB::table('users')->where('id', $ownerCustomer->user_id)->update(['is_admin' => true]);
         $this->platformOwner = User::findOrFail($ownerCustomer->user_id);
         $platformBusiness = $this->createBusinessWithWorkspace($ownerCustomer, $this->businessAttributes(['name' => 'Platform Co']));
+        DB::table('businesses')->where('id', $platformBusiness->id)->update(['status' => \App\Enums\Business\BusinessStatus::Active->value]);
+        $this->platformWorkspace = \App\Models\Workspace::findOrFail($platformBusiness->workspace_id);
         $identity = $this->attachIdentity($platformBusiness);
         $this->attachNumber($identity, self::PLATFORM_PRIMARY, true);
         $this->platformNumber = $this->attachNumber($identity, self::PLATFORM_SELECTED, false);
@@ -126,7 +132,7 @@ class StaffAlertNotificationTest extends TestCase
             'key' => (string) \Illuminate\Support\Str::uuid(),
             'type' => 'internal_notification',
             'config' => ['message' => 'A new lead just came in.', 'staff_alert' => $staffAlert],
-        ], $this->endStep()]);
+        ], $this->endStep()], \App\Enums\Automation\Workflow\WorkflowTriggerType::FormSubmitted);
     }
 
     private function submit(): void
@@ -196,6 +202,12 @@ class StaffAlertNotificationTest extends TestCase
         $this->assertSame(0, $this->staffUnselected->notifications()->count());
         $this->assertNull($this->delivery($this->staffUnselected, 'sms'));
         $this->assertNotContains(self::STAFF_UNSELECTED, array_map(fn ($r) => $r->toNumber, $sms));
+
+        // The lead receives neither alert: no email to them, no text to their number, nothing recorded for them.
+        $this->assertNotContains('lena.lead@example.test', $to);
+        $this->assertNotContains(self::LEAD, array_map(fn ($r) => $r->toNumber, $sms));
+        $this->assertSame(2, DB::table('automation_staff_alert_deliveries')->where('channel', 'email')->count());
+        $this->assertSame(0, DB::table('notifications')->where('notifiable_type', Contacts::class)->count());
 
         // Per recipient and channel.
         $this->assertSame('sent', $this->delivery($this->staff, 'sms')->status);
@@ -304,5 +316,102 @@ class StaffAlertNotificationTest extends TestCase
         $this->assertSame([], $registry->validateConfig(WorkflowNodeType::InternalNotification, ['message' => 'Hi', 'staff_alert' => ['recipients' => [3], 'channels' => ['sms', 'email', 'in_app']]]));
         $this->assertNotSame([], $registry->validateConfig(WorkflowNodeType::InternalNotification, ['message' => 'Hi', 'staff_alert' => ['recipients' => [], 'channels' => ['sms']]]));
         $this->assertNotSame([], $registry->validateConfig(WorkflowNodeType::InternalNotification, ['message' => 'Hi', 'staff_alert' => ['recipients' => [3], 'channels' => ['pigeon']]]));
+    }
+
+    /** A Photo Booth agency account, entirely separate from the Platform Owner and from the Growth business. */
+    private function photoBoothAgency(): \App\Models\Workspace
+    {
+        $customer = $this->createCustomer();
+        $business = $this->createBusinessWithWorkspace($customer, $this->businessAttributes(['name' => 'Photo Booth Agency']));
+        DB::table('businesses')->where('id', $business->id)->update(['status' => \App\Enums\Business\BusinessStatus::Active->value]);
+
+        return \App\Models\Workspace::findOrFail($business->workspace_id);
+    }
+
+    public function test_the_photo_booth_agency_number_is_selected_by_the_platform_owner_and_sent_through_its_existing_connection(): void
+    {
+        $this->fakeTelnyx();
+        $agency = $this->photoBoothAgency();
+        $channel = $this->byoChannel($agency, ['sender' => '18444023171', 'key' => 'photo-booth-key']);
+        $sender = app(PlatformStaffAlertSender::class);
+
+        // Not the Platform Owner: refused, nothing saved. The Growth owner and staff cannot change it either.
+        foreach ([$this->staff, User::findOrFail($this->business->customer_id)] as $notOwner) {
+            try {
+                $sender->select($notOwner->id, $channel->id, 'byo');
+                $this->fail('A non-administrator changed the platform SMS sender.');
+            } catch (AuthorizationException) {
+                $this->assertNull($sender->selectedByo());
+            }
+        }
+
+        $sender->select($this->platformOwner->id, $channel->id, 'byo');
+
+        // Saved against the owning connection and the number; no credential is copied.
+        $saved = $sender->selectedByo();
+        $this->assertSame([$channel->id, $channel->sending_server_id, '+18444023171'], [$saved['channel_id'], $saved['sending_server_id'], $saved['number']]);
+        $this->assertStringNotContainsString('photo-booth-key', (string) DB::table('app_config')->where('setting', PlatformStaffAlertSender::BYO_SETTING)->value('value'));
+        $this->assertNull($sender->selectedNumberId());
+
+        $this->publish(['recipients' => [$this->staff->id], 'channels' => ['email', 'sms']]);
+        $this->submit();
+
+        // SMS: FROM +18444023171 through the Photo Booth agency's Telnyx connection, TO the Growth staff member's phone.
+        $requests = Http::recorded(fn ($r) => str_ends_with($r->url(), '/v2/messages'))->map(fn ($pair) => $pair[0])->values()->all();
+        $this->assertCount(1, $requests);
+        $this->assertSame('+18444023171', $requests[0]['from']);
+        $this->assertSame(self::STAFF_SELECTED, $requests[0]['to']);
+        $this->assertTrue($requests[0]->hasHeader('Authorization', 'Bearer photo-booth-key'));
+        $this->assertSame(1, DB::table('business_messaging_operations')->where('agency_prospecting_channel_id', $channel->id)->count());
+        $this->assertCount(0, $this->fakeAdapter->sentRequests); // not the managed path, not the Growth business's number
+        $this->assertSame('sent', $this->delivery($this->staff, 'sms')->status);
+
+        // Email: to that staff member, from the verification-email sender.
+        $emails = $this->sentEmails();
+        $this->assertCount(1, $emails);
+        $this->assertSame('selected@staff.example.test', $emails[0]->getTo()[0]->getAddress());
+        $this->assertSame('system@motiongrove.test', $emails[0]->getFrom()[0]->getAddress());
+        $this->assertSame('MotionGrove System', $emails[0]->getFrom()[0]->getName());
+
+        // The permission is limited to staff alerts: the agency's own default sender is untouched.
+        $this->assertFalse((bool) $channel->fresh()->is_default_sender);
+
+        // Choosing a managed number afterwards clears the BYO choice: exactly one sender at a time.
+        $sender->select($this->platformOwner->id, $this->platformNumber->id);
+        $this->assertNull($sender->selectedByo());
+    }
+
+    public function test_an_unavailable_agency_number_fails_the_sms_records_it_continues_with_email_and_never_substitutes(): void
+    {
+        $this->fakeTelnyx();
+        $agency = $this->photoBoothAgency();
+        $channel = $this->byoChannel($agency, ['sender' => '18444023171']);
+        app(PlatformStaffAlertSender::class)->select($this->platformOwner->id, $channel->id, 'byo');
+
+        // The number is repointed to another number after it was chosen: the saved connection+number no longer match.
+        $channel->forceFill(['sender_number' => '18444029999'])->save();
+        $this->publish(['recipients' => [$this->staff->id], 'channels' => ['email', 'sms']]);
+
+        $this->submit();
+
+        $this->assertCount(0, Http::recorded(fn ($r) => str_ends_with($r->url(), '/v2/messages')));
+        $this->assertCount(0, $this->fakeAdapter->sentRequests);
+        $this->assertSame('platform_sms_unavailable', $this->delivery($this->staff, 'sms')->reason);
+        $this->assertSame('sent', $this->delivery($this->staff, 'email')->status);
+    }
+
+    public function test_a_chosen_agency_connection_that_is_not_ready_fails_the_sms_without_substituting_any_other_sender(): void
+    {
+        $this->fakeTelnyx();
+        $channel = $this->byoChannel($this->photoBoothAgency(), ['sender' => '18444023171', 'verified' => null]);
+        app(PlatformStaffAlertSender::class)->select($this->platformOwner->id, $channel->id, 'byo');
+        $this->publish(['recipients' => [$this->staff->id], 'channels' => ['email', 'sms']]);
+
+        $this->submit();
+
+        $this->assertCount(0, Http::recorded(fn ($r) => str_ends_with($r->url(), '/v2/messages')));
+        $this->assertCount(0, $this->fakeAdapter->sentRequests);
+        $this->assertSame('platform_sms_unavailable', $this->delivery($this->staff, 'sms')->reason);
+        $this->assertSame('sent', $this->delivery($this->staff, 'email')->status);
     }
 }

@@ -2,7 +2,9 @@
 
 namespace App\Library\Automation\Workflow\Runtime;
 
+use App\Library\Messaging\ByoMessageDispatcher;
 use App\Library\Messaging\E164Normalizer;
+use App\Library\Messaging\Exceptions\ByoSenderNotReadyException;
 use App\Library\Messaging\ManagedMessageDispatcher;
 use App\Library\Messaging\PlatformStaffAlertSender;
 use App\Models\AutomationEnrollment;
@@ -170,16 +172,18 @@ class StaffAlertDispatcher
             return 'platform_sms_unavailable';
         }
 
-        $result = app(ManagedMessageDispatcher::class)->dispatch(
-            $sender['business'],
-            $to,
-            $body,
-            sprintf('staffalert:%d:%d:%d', (int) $enrollment->getKey(), (int) $node->getKey(), (int) $user->id),
-            [],
-            '1',
-            null,
-            $sender['number'],
-        );
+        $key = sprintf('staffalert:%d:%d:%d', (int) $enrollment->getKey(), (int) $node->getKey(), (int) $user->id);
+
+        try {
+            // Both transports are the existing ones: the managed dispatcher for a managed number, the BYO dispatcher
+            // (agency Telnyx channel) for an owner-configured BYO sender.
+            $result = $sender['kind'] === 'byo'
+                ? app(ByoMessageDispatcher::class)->dispatch($sender['business'], $sender['channel'], $to, $body, $key)
+                : app(ManagedMessageDispatcher::class)->dispatch($sender['business'], $to, $body, $key, [], '1', null, $sender['number']);
+        } catch (ByoSenderNotReadyException) {
+            // The owner's BYO sender is chosen but not usable: failed and recorded, never swapped for another sender.
+            return 'platform_sms_unavailable';
+        }
 
         return $result->accepted ? null : 'sms_rejected';
     }

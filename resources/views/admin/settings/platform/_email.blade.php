@@ -59,11 +59,14 @@
 @php
     $staffAlertSender = app(\App\Library\Messaging\PlatformStaffAlertSender::class);
     $staffAlertOptions = $staffAlertSender->optionsFor((int) auth()->id());
-    $staffAlertSelected = $staffAlertSender->selectedNumberId();
+    $staffAlertByo = $staffAlertSender->byoOptions();
+    $staffAlertSelected = $staffAlertSender->selectedByoChannelId() !== null
+        ? 'byo:' . $staffAlertSender->selectedByoChannelId()
+        : ($staffAlertSender->selectedNumberId() !== null ? 'managed:' . $staffAlertSender->selectedNumberId() : null);
 @endphp
 <h6 class="text-section-heading">Staff alert SMS number</h6>
 <p class="text-caption">
-    Every business sends its Notify-your-team text alerts from this one number, chosen from your own active SMS numbers.
+    Every business sends its Notify-your-team text alerts from this one number, chosen from your active SMS numbers (MotionGrove-managed, or an agency's connected Telnyx number such as Photo Booth).
     Only you can change it. If it is missing or unavailable, the text is recorded as failed and email and in-app alerts still go out.
     Staff alert emails use the system sender above, the same one as account verification emails.
 </p>
@@ -73,7 +76,10 @@
     <select name="number_id" class="form-select" style="max-width: 320px;" required>
         <option value="">Choose a number</option>
         @foreach ($staffAlertOptions as $option)
-            <option value="{{ $option->id }}" @selected($staffAlertSelected === (int) $option->id)>{{ $option->phone_number }}</option>
+            <option value="managed:{{ $option->id }}" @selected($staffAlertSelected === 'managed:' . $option->id)>{{ $option->phone_number }}</option>
+        @endforeach
+        @foreach ($staffAlertByo as $option)
+            <option value="byo:{{ $option->id }}" @selected($staffAlertSelected === 'byo:' . $option->id)>{{ $option->sender_number }} (Telnyx connection · {{ $staffAlertSender->ownBusinessOf($option)?->name }})</option>
         @endforeach
     </select>
     <x-button type="submit" variant="outline">Save number</x-button>

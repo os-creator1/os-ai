@@ -15,6 +15,6 @@ class UpdateStaffAlertSmsSenderRequest extends FormRequest
 
     public function rules(): array
     {
-        return ['number_id' => ['required', 'integer', 'min:1']];
+        return ['number_id' => ['required', 'regex:/^(managed|byo):[1-9]\d*$/']];
     }
 }
