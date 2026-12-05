@@ -576,6 +576,22 @@ class NodeTypeRegistry
             return [sprintf('Keep the note under %d characters.', self::MAX_NOTIFICATION_LENGTH)];
         }
 
+        if (array_key_exists('staff_alert', $config)) {
+            $alert = $config['staff_alert'];
+            $recipients = is_array($alert) ? ($alert['recipients'] ?? null) : null;
+            $channels = is_array($alert) ? ($alert['channels'] ?? null) : null;
+
+            if (! is_array($recipients) || $recipients === [] || count($recipients) > 100
+                || array_filter($recipients, fn ($id): bool => ! is_int($id) || $id < 1) !== []) {
+                return ['Choose which staff to notify.'];
+            }
+
+            if (! is_array($channels) || $channels === []
+                || array_diff($channels, ['in_app', 'email', 'sms']) !== []) {
+                return ['Choose how to notify them: in-app, email or text.'];
+            }
+        }
+
         if (array_key_exists('task', $config)) {
             $task = $config['task'];
             $hours = is_array($task) ? ($task['due_in_hours'] ?? null) : null;

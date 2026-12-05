@@ -80,6 +80,7 @@ class ManagedMessageDispatcher
         array $mediaUrls = [],
         string $quantity = '1',
         ?\App\Library\Messaging\DTO\LocationSendContext $location = null,
+        ?\App\Models\BusinessMessagingNumber $selectedNumber = null,
     ): OutboundMessageResult {
         \App\Library\NicheBlueprint\Safety\BlueprintSafetyGuard::check('sms_send');
 
@@ -138,7 +139,24 @@ class ManagedMessageDispatcher
 
         // Fails closed on zero or several active primary numbers — there is
         // deliberately no "first number" fallback.
-        $number = $this->resolver->resolvePrimaryNumber($identity);
+        //
+        // A caller that has been told WHICH of the identity's numbers to speak from (the
+        // Platform Owner's staff-alert sender) passes it; it must belong to this very identity
+        // and be active, or the send is refused — never swapped for the primary.
+        if ($selectedNumber !== null) {
+            if ((int) $selectedNumber->business_messaging_identity_id !== (int) $identity->id
+                || $selectedNumber->status !== \App\Enums\Messaging\BusinessMessagingNumberStatus::Active) {
+                throw new MessagingIdentityConflictException(sprintf(
+                    'Number [%d] is not an active number of messaging identity [%d].',
+                    (int) $selectedNumber->id,
+                    (int) $identity->id,
+                ));
+            }
+
+            $number = $selectedNumber;
+        } else {
+            $number = $this->resolver->resolvePrimaryNumber($identity);
+        }
 
         // A caller that must speak for a Location (Automations) passes it, and the
         // number must be provably that Location's — checked BEFORE any operation row,

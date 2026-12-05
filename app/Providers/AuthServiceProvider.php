@@ -74,8 +74,8 @@
                     'verification_url' => $url,
                 ]);
 
-                return (new MailMessage)
-                    ->from(config('mail.from.address'), config('mail.from.name'))
+                // The system sender is shared with the Notify-your-team staff alerts (SystemMailSender).
+                return \App\Library\Mail\SystemMailSender::apply(new MailMessage)
                     ->subject($subject)
                     ->markdown('emails.auth.verify_email', ['content' => $content, 'url' => $url]);
             });

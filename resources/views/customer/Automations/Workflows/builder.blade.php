@@ -89,6 +89,7 @@
             'crmStages' => $toArrayList($crmStages ?? [], ['id', 'pipeline_id', 'name', 'archived']),
             'tags' => $toArrayList($tags ?? [], ['id', 'name', 'archived']),
             'forms' => $toArrayList($forms ?? [], ['id', 'name', 'lifecycle', 'pages']),
+            'staff' => array_values($staff ?? []),
             'customFields' => $customFields ?? [],
             'bookingTypes' => $toArrayList($bookingTypes ?? [], ['id', 'name', 'location_id', 'active']),
             'catalogItems' => $toArrayList($catalogItems ?? [], ['id', 'name', 'type', 'active']),

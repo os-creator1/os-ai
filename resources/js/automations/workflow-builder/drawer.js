@@ -209,6 +209,10 @@ export function createDrawer({ drawerEl, catalogs, dateOffsets, limits, location
         attachCounter(formEl.querySelector('[data-field="body"]'), formEl.querySelector('[data-role="wf-body-counter"]'), 1600)
         attachCounter(formEl.querySelector('[data-field="message"]'), formEl.querySelector('[data-role="wf-message-counter"]'), 255)
 
+        if (node.type === 'internal_notification') {
+            populateStaffAlert(node)
+        }
+
         // Merge tags insert at the cursor rather than being typed from memory.
         formEl.querySelectorAll('[data-insert]').forEach((chip) => {
             chip.addEventListener('click', () => {
@@ -226,6 +230,77 @@ export function createDrawer({ drawerEl, catalogs, dateOffsets, limits, location
                 target.dispatchEvent(new Event('input'))
             })
         })
+    }
+
+    // "Notify your team": pick staff of this business and the channels. Staff with no mobile / email on file are flagged,
+    // and the matching channel is not promised for them. Nothing picked keeps the original in-app behaviour.
+    function populateStaffAlert(node) {
+        const listEl = formEl.querySelector('[data-role="wf-staff-list"]')
+        const emptyEl = formEl.querySelector('[data-role="wf-staff-empty"]')
+
+        if (!listEl) {
+            return
+        }
+
+        const saved = node.config && node.config.staff_alert ? node.config.staff_alert : {}
+        const chosen = (saved.recipients || []).map(Number)
+        const staff = catalogs.staff || []
+
+        emptyEl.hidden = staff.length > 0
+        listEl.textContent = ''
+
+        staff.forEach((member) => {
+            const label = document.createElement('label')
+            label.className = 'd-flex align-items-center gap-2 mb-1'
+
+            const box = document.createElement('input')
+            box.type = 'checkbox'
+            box.value = String(member.id)
+            box.dataset.role = 'wf-staff-member'
+            box.checked = chosen.includes(Number(member.id))
+
+            const name = document.createElement('span')
+            name.textContent = member.name
+            label.append(box, name)
+
+            const missing = []
+
+            if (!member.has_mobile) {
+                missing.push('no mobile number')
+            }
+
+            if (!member.has_email) {
+                missing.push('no email address')
+            }
+
+            if (missing.length > 0) {
+                const note = document.createElement('span')
+                note.className = 'wf-help mb-0'
+                note.dataset.role = 'wf-staff-missing'
+                note.textContent = '(' + missing.join(', ') + ')'
+                label.append(note)
+            }
+
+            listEl.append(label)
+        })
+
+        const channels = saved.channels || []
+
+        formEl.querySelectorAll('[data-role="wf-staff-channel"]').forEach((box) => {
+            box.checked = channels.includes(box.value)
+        })
+    }
+
+    function readStaffAlert() {
+        const recipients = Array.from(formEl.querySelectorAll('[data-role="wf-staff-member"]:checked')).map((box) => Number(box.value))
+
+        if (recipients.length === 0) {
+            return null
+        }
+
+        const channels = Array.from(formEl.querySelectorAll('[data-role="wf-staff-channel"]:checked')).map((box) => box.value)
+
+        return { recipients, channels }
     }
 
     function populateWait(node) {
@@ -960,6 +1035,14 @@ export function createDrawer({ drawerEl, catalogs, dateOffsets, limits, location
             // A call task the node already creates (a Blueprint's "Call the lead" step) has no field here: keep it untouched.
             if (currentNode.type === 'internal_notification' && currentNode.config && currentNode.config.task) {
                 config.task = currentNode.config.task
+            }
+
+            if (currentNode.type === 'internal_notification') {
+                const staffAlert = readStaffAlert()
+
+                if (staffAlert) {
+                    config.staff_alert = staffAlert
+                }
             }
         }
 

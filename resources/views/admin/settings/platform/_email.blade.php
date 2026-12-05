@@ -53,3 +53,29 @@
 <p class="text-caption mt-3">
     <a href="{{ route('admin.email-templates.index') }}">{{ __('locale.menu.Email Templates') }} &rarr;</a>
 </p>
+
+<hr>
+
+@php
+    $staffAlertSender = app(\App\Library\Messaging\PlatformStaffAlertSender::class);
+    $staffAlertOptions = $staffAlertSender->optionsFor((int) auth()->id());
+    $staffAlertSelected = $staffAlertSender->selectedNumberId();
+@endphp
+<h6 class="text-section-heading">Staff alert SMS number</h6>
+<p class="text-caption">
+    Every business sends its Notify-your-team text alerts from this one number, chosen from your own active SMS numbers.
+    Only you can change it. If it is missing or unavailable, the text is recorded as failed and email and in-app alerts still go out.
+    Staff alert emails use the system sender above, the same one as account verification emails.
+</p>
+<form class="form form-inline d-flex gap-2 align-items-start" action="{{ route('admin.platform-owner.staff-alert-sms-sender.save') }}" method="post">
+    @csrf
+    <input type="hidden" name="tab" value="email">
+    <select name="number_id" class="form-select" style="max-width: 320px;" required>
+        <option value="">Choose a number</option>
+        @foreach ($staffAlertOptions as $option)
+            <option value="{{ $option->id }}" @selected($staffAlertSelected === (int) $option->id)>{{ $option->phone_number }}</option>
+        @endforeach
+    </select>
+    <x-button type="submit" variant="outline">Save number</x-button>
+</form>
+@error('number_id')<div class="invalid-feedback d-block text-caption">{{ $message }}</div>@enderror

@@ -1,0 +1,308 @@
+<?php
+
+namespace Tests\Feature\Automations\Workflow\Actions;
+
+use App\Enums\Automation\Workflow\WorkflowNodeType;
+use App\Enums\Messaging\ProviderErrorCategory;
+use App\Library\Automation\Workflow\Contracts\EnrollmentService;
+use App\Library\Automation\Workflow\NodeTypeRegistry;
+use App\Library\Automation\Workflow\Runtime\StaffAlertDispatcher;
+use App\Library\Automation\Workflow\Runtime\WorkflowAdvancer;
+use App\Library\CustomFields\CustomFieldDefinitionManager;
+use App\Library\CustomFields\CustomFieldValueService;
+use App\Library\Messaging\PlatformStaffAlertSender;
+use App\Models\AutomationWorkflowNode;
+use App\Models\Business;
+use App\Models\BusinessMessagingNumber;
+use App\Models\ContactGroupFields;
+use App\Models\ContactGroups;
+use App\Models\Contacts;
+use App\Models\ContactsCustomField;
+use App\Models\Customer;
+use App\Models\User;
+use App\Notifications\Auth\BrandedVerifyEmail;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Validation\ValidationException;
+use Tests\Feature\Automations\Concerns\CreatesAutomationFixtures;
+use Tests\Feature\Automations\Workflow\Runtime\Support\BuildsWorkflows;
+use Tests\Feature\Messaging\Concerns\CreatesMessagingFixtures;
+use Tests\TestCase;
+
+/**
+ * "Notify your team" staff alerts: chosen staff, per-channel delivery, the Platform Owner's SMS sender and the
+ * system mail sender shared with verification email. Everything is fake delivery: the messaging adapter is the
+ * in-memory fake and mail goes to the array transport — nothing is sent.
+ */
+class StaffAlertNotificationTest extends TestCase
+{
+    use RefreshDatabase;
+    use CreatesAutomationFixtures;
+    use CreatesMessagingFixtures;
+    use BuildsWorkflows;
+
+    // Five distinct numbers, so an assertion on From/To can only pass for the intended one.
+    private const PLATFORM_PRIMARY = '+14155550101';
+    private const PLATFORM_SELECTED = '+14155550102';
+    private const GROWTH_BUSINESS = '+14155550202';
+    private const STAFF_SELECTED = '+14155550301';
+    private const STAFF_UNSELECTED = '+14155550302';
+    private const LEAD = '+14155550401';
+
+    private User $platformOwner;
+    private BusinessMessagingNumber $platformNumber;
+    private Business $business;
+    private User $staff;
+    private User $staffNoMobile;
+    private User $staffUnselected;
+    private Contacts $lead;
+    private $workflow;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->bindFakeAdapter();
+        config(['mail.default' => 'array', 'mail.from.address' => 'system@motiongrove.test', 'mail.from.name' => 'MotionGrove System']);
+
+        // The Platform Owner: an administrator account with its own managed numbers.
+        $ownerCustomer = $this->createCustomer();
+        DB::table('users')->where('id', $ownerCustomer->user_id)->update(['is_admin' => true]);
+        $this->platformOwner = User::findOrFail($ownerCustomer->user_id);
+        $platformBusiness = $this->createBusinessWithWorkspace($ownerCustomer, $this->businessAttributes(['name' => 'Platform Co']));
+        $identity = $this->attachIdentity($platformBusiness);
+        $this->attachNumber($identity, self::PLATFORM_PRIMARY, true);
+        $this->platformNumber = $this->attachNumber($identity, self::PLATFORM_SELECTED, false);
+
+        // The Growth business has a texting number of its own, which must never be used for these alerts.
+        [, $this->business, $workspace] = $this->entitledTenant();
+        $this->business->forceFill(['name' => 'Acme Events', 'phone' => self::GROWTH_BUSINESS])->save();
+        $this->attachNumber($this->attachIdentity($this->business), self::GROWTH_BUSINESS, true);
+
+        $this->staff = $this->member($workspace, 'Selected', self::STAFF_SELECTED);
+        $this->staffNoMobile = $this->member($workspace, 'NoMobile', null);
+        $this->staffUnselected = $this->member($workspace, 'Unselected', self::STAFF_UNSELECTED);
+
+        $this->lead = $this->lead();
+    }
+
+    private function member($workspace, string $label, ?string $mobile): User
+    {
+        $customer = $this->createCustomer();
+        $user = User::findOrFail($customer->user_id);
+        $user->forceFill(['first_name' => $label, 'email' => strtolower($label) . '@staff.example.test'])->save();
+        Customer::where('user_id', $user->id)->update(['phone' => $mobile]);
+        $this->addMember($workspace, $user, \App\Enums\Workspace\WorkspaceMembershipRole::Staff);
+
+        return $user;
+    }
+
+    private function lead(): Contacts
+    {
+        $group = ContactGroups::create(['customer_id' => $this->business->customer_id, 'business_id' => $this->business->id, 'name' => 'Leads', 'status' => true]);
+        $contact = Contacts::create([
+            'customer_id' => $this->business->customer_id, 'business_id' => $this->business->id, 'group_id' => $group->id,
+            'phone' => ltrim(self::LEAD, '+'), 'status' => Contacts::STATUS_SUBSCRIBE,
+        ]);
+
+        foreach (['FIRST_NAME' => 'Lena', 'LAST_NAME' => 'Lead', 'EMAIL' => 'lena.lead@example.test'] as $tag => $value) {
+            $field = ContactGroupFields::create(['contact_group_id' => $group->id, 'tag' => $tag, 'label' => $tag, 'type' => 'text', 'visible' => true, 'required' => false]);
+            ContactsCustomField::create(['contact_id' => $contact->id, 'field_id' => $field->id, 'value' => $value]);
+        }
+
+        $values = app(CustomFieldValueService::class);
+        $definitions = app(CustomFieldDefinitionManager::class);
+        $values->set($this->business, $contact, $definitions->create($this->business, 'Event Date', 'date'), '2027-06-14');
+        $values->set($this->business, $contact, $definitions->create($this->business, 'Event Type', 'select', ['Wedding', 'Corporate']), 'Wedding');
+
+        return $contact->fresh();
+    }
+
+    private function publish(array $staffAlert): void
+    {
+        [$this->workflow] = $this->publishWorkflow($this->business, [[
+            'key' => (string) \Illuminate\Support\Str::uuid(),
+            'type' => 'internal_notification',
+            'config' => ['message' => 'A new lead just came in.', 'staff_alert' => $staffAlert],
+        ], $this->endStep()]);
+    }
+
+    private function submit(): void
+    {
+        $enrollment = app(EnrollmentService::class)->enroll($this->workflow, $this->lead, (string) $this->lead->id);
+        app(WorkflowAdvancer::class)->advance($enrollment);
+        $this->enrollment = $enrollment->fresh();
+    }
+
+    private $enrollment;
+
+    /** @return list<\Symfony\Component\Mime\Email> */
+    private function sentEmails(): array
+    {
+        return array_map(
+            fn ($sent) => $sent->getOriginalMessage(),
+            Mail::mailer('array')->getSymfonyTransport()->messages()->all(),
+        );
+    }
+
+    private function delivery(User $user, string $channel): ?object
+    {
+        return DB::table('automation_staff_alert_deliveries')->where(['user_id' => $user->id, 'channel' => $channel])->first();
+    }
+
+    public function test_acceptance_alert_goes_from_the_platform_number_and_system_mailer_to_only_the_selected_staff(): void
+    {
+        app(PlatformStaffAlertSender::class)->select($this->platformOwner->id, $this->platformNumber->id);
+        $this->publish(['recipients' => [$this->staff->id, $this->staffNoMobile->id], 'channels' => ['in_app', 'email', 'sms']]);
+
+        $this->submit();
+
+        // SMS: exactly one, from the Platform Owner's SELECTED number (not their primary, not the Growth business's) to the staff member's own mobile.
+        $sms = $this->fakeAdapter->sentRequests;
+        $this->assertCount(1, $sms);
+        $this->assertSame(self::PLATFORM_SELECTED, $sms[0]->fromNumber);
+        $this->assertSame(self::STAFF_SELECTED, $sms[0]->toNumber);
+        $this->assertNotSame(self::GROWTH_BUSINESS, $sms[0]->fromNumber);
+        $this->assertStringContainsString('Business: Acme Events', $sms[0]->body);
+        $this->assertStringContainsString('Lead: Lena Lead', $sms[0]->body);
+        $this->assertStringContainsString('Phone: ' . self::LEAD, $sms[0]->body);
+        $this->assertStringContainsString('Email: lena.lead@example.test', $sms[0]->body);
+        $this->assertStringContainsString('Event date: 14 Jun 2027', $sms[0]->body);
+        $this->assertStringContainsString('Event type: Wedding', $sms[0]->body);
+
+        // Email: from the SAME sender verification email uses, to each selected staff member's own address — and nobody else.
+        $emails = $this->sentEmails();
+        $this->assertCount(2, $emails);
+        $to = array_map(fn ($m) => $m->getTo()[0]->getAddress(), $emails);
+        sort($to);
+        $this->assertSame(['nomobile@staff.example.test', 'selected@staff.example.test'], $to);
+        $verification = (new BrandedVerifyEmail())->toMail($this->staff);
+        foreach ($emails as $email) {
+            $this->assertSame('system@motiongrove.test', $email->getFrom()[0]->getAddress());
+            $this->assertSame('MotionGrove System', $email->getFrom()[0]->getName());
+            $this->assertSame($verification->from[0], $email->getFrom()[0]->getAddress());
+            $this->assertSame($verification->from[1], $email->getFrom()[0]->getName());
+            // The lead's phone and email are in the body only.
+            $this->assertStringNotContainsString(self::LEAD, $email->getSubject());
+            $this->assertStringNotContainsString('lena.lead@example.test', $email->getSubject());
+            $this->assertStringContainsString('lena.lead@example.test', $email->getHtmlBody());
+        }
+
+        // In-app: selected staff only; the unselected member receives nothing on any channel.
+        $this->assertSame(1, $this->staff->notifications()->count());
+        $this->assertSame(1, $this->staffNoMobile->notifications()->count());
+        $this->assertSame(0, $this->staffUnselected->notifications()->count());
+        $this->assertNull($this->delivery($this->staffUnselected, 'sms'));
+        $this->assertNotContains(self::STAFF_UNSELECTED, array_map(fn ($r) => $r->toNumber, $sms));
+
+        // Per recipient and channel.
+        $this->assertSame('sent', $this->delivery($this->staff, 'sms')->status);
+        $this->assertSame('failed', $this->delivery($this->staffNoMobile, 'sms')->status);
+        $this->assertSame('missing_mobile', $this->delivery($this->staffNoMobile, 'sms')->reason);
+        $this->assertSame('sent', $this->delivery($this->staffNoMobile, 'email')->status);
+    }
+
+    public function test_a_missing_platform_number_records_the_sms_failure_and_still_delivers_email_and_in_app(): void
+    {
+        // No number was ever selected. The Growth business's own number must NOT be substituted.
+        $this->publish(['recipients' => [$this->staff->id], 'channels' => ['in_app', 'email', 'sms']]);
+
+        $this->submit();
+
+        $this->assertSame(\App\Enums\Automation\Workflow\EnrollmentStatus::Completed, $this->enrollment->status);
+        $this->assertCount(0, $this->fakeAdapter->sentRequests);
+        $this->assertSame('failed', $this->delivery($this->staff, 'sms')->status);
+        $this->assertSame('platform_sms_unavailable', $this->delivery($this->staff, 'sms')->reason);
+        $this->assertSame('sent', $this->delivery($this->staff, 'email')->status);
+        $this->assertSame('sent', $this->delivery($this->staff, 'in_app')->status);
+        $this->assertCount(1, $this->sentEmails());
+        $this->assertSame(1, $this->staff->notifications()->count());
+    }
+
+    public function test_an_unavailable_selected_number_is_treated_as_missing(): void
+    {
+        app(PlatformStaffAlertSender::class)->select($this->platformOwner->id, $this->platformNumber->id);
+        DB::table('business_messaging_numbers')->where('id', $this->platformNumber->id)->update(['status' => \App\Enums\Messaging\BusinessMessagingNumberStatus::Suspended->value]);
+        $this->publish(['recipients' => [$this->staff->id], 'channels' => ['email', 'sms']]);
+
+        $this->submit();
+
+        $this->assertCount(0, $this->fakeAdapter->sentRequests);
+        $this->assertSame('platform_sms_unavailable', $this->delivery($this->staff, 'sms')->reason);
+        $this->assertSame('sent', $this->delivery($this->staff, 'email')->status);
+    }
+
+    public function test_an_sms_retry_never_duplicates_a_delivered_email_or_in_app_alert(): void
+    {
+        app(PlatformStaffAlertSender::class)->select($this->platformOwner->id, $this->platformNumber->id);
+        $this->fakeAdapter->rejections['*'] = ProviderErrorCategory::Unknown;
+        $this->publish(['recipients' => [$this->staff->id], 'channels' => ['in_app', 'email', 'sms']]);
+
+        $this->submit();
+
+        $this->assertSame('failed', $this->delivery($this->staff, 'sms')->status);
+        $this->assertCount(1, $this->sentEmails());
+
+        // Retry the same step: the provider now accepts.
+        $this->fakeAdapter->rejections = [];
+        $node = AutomationWorkflowNode::query()->where('node_type', WorkflowNodeType::InternalNotification->value)->firstOrFail();
+        $totals = app(StaffAlertDispatcher::class)->deliver(
+            $node, $this->enrollment, $this->business, $this->lead, 'A new lead just came in.',
+            [$this->staff->id => $this->staff], [$this->staff->id], ['in_app', 'email', 'sms'],
+        );
+
+        $this->assertSame(['sent' => 1, 'failed' => 0], $totals);
+        $this->assertCount(1, $this->sentEmails());
+        $this->assertSame(1, $this->staff->notifications()->count());
+        $this->assertCount(2, $this->fakeAdapter->sentRequests); // the failed attempt and the retry — SMS only
+        $this->assertSame('sent', $this->delivery($this->staff, 'sms')->status);
+        $this->assertSame(2, (int) $this->delivery($this->staff, 'sms')->attempts);
+        $this->assertSame(1, (int) $this->delivery($this->staff, 'email')->attempts);
+    }
+
+    public function test_empty_lead_fields_are_omitted(): void
+    {
+        app(PlatformStaffAlertSender::class)->select($this->platformOwner->id, $this->platformNumber->id);
+        ContactsCustomField::query()->whereIn('contact_id', [$this->lead->id])->whereHas('field', fn ($q) => $q->where('tag', 'EMAIL'))->delete();
+        DB::table('custom_field_values')->where('contact_id', $this->lead->id)->delete();
+        $this->publish(['recipients' => [$this->staff->id], 'channels' => ['sms']]);
+
+        $this->submit();
+
+        $body = $this->fakeAdapter->sentRequests[0]->body;
+        $this->assertStringContainsString('Lead: Lena Lead', $body);
+        $this->assertStringNotContainsString('Email:', $body);
+        $this->assertStringNotContainsString('Event date:', $body);
+        $this->assertStringNotContainsString('Event type:', $body);
+    }
+
+    public function test_only_the_platform_owner_can_change_the_number_and_only_to_one_of_their_own(): void
+    {
+        $sender = app(PlatformStaffAlertSender::class);
+
+        try {
+            $sender->select($this->staff->id, $this->platformNumber->id);
+            $this->fail('A non-administrator changed the platform SMS number.');
+        } catch (AuthorizationException) {
+            $this->assertNull($sender->selectedNumberId());
+        }
+
+        // A number that belongs to a business's own identity is not the Platform Owner's.
+        $growthNumber = BusinessMessagingNumber::query()->where('phone_number', self::GROWTH_BUSINESS)->firstOrFail();
+
+        $this->expectException(ValidationException::class);
+        $sender->select($this->platformOwner->id, $growthNumber->id);
+    }
+
+    public function test_a_step_without_staff_alert_keeps_the_original_behaviour_and_validation_rejects_bad_choices(): void
+    {
+        $registry = app(NodeTypeRegistry::class);
+
+        $this->assertSame([], $registry->validateConfig(WorkflowNodeType::InternalNotification, ['message' => 'Hi']));
+        $this->assertSame([], $registry->validateConfig(WorkflowNodeType::InternalNotification, ['message' => 'Hi', 'staff_alert' => ['recipients' => [3], 'channels' => ['sms', 'email', 'in_app']]]));
+        $this->assertNotSame([], $registry->validateConfig(WorkflowNodeType::InternalNotification, ['message' => 'Hi', 'staff_alert' => ['recipients' => [], 'channels' => ['sms']]]));
+        $this->assertNotSame([], $registry->validateConfig(WorkflowNodeType::InternalNotification, ['message' => 'Hi', 'staff_alert' => ['recipients' => [3], 'channels' => ['pigeon']]]));
+    }
+}
