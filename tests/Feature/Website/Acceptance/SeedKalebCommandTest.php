@@ -82,11 +82,14 @@ final class SeedKalebCommandTest extends TestCase
         // A business that already has a generated website is refused, and --replace deletes that site before filling the wizard.
         $old = Website::create(['business_id' => $this->business->id, 'name' => 'Old site', 'status' => 'draft']);
         \App\Models\WebsitePage::create(['website_id' => $old->id, 'title' => 'Home', 'slug' => null, 'is_home' => true, 'sections' => [], 'sort_order' => 0, 'noindex' => false]);
+        $articleId = \Illuminate\Support\Facades\DB::table('website_articles')->insertGetId(['uid' => (string) \Illuminate\Support\Str::uuid(), 'business_id' => $this->business->id, 'website_id' => $old->id, 'title' => 'Old post', 'slug' => 'old-post', 'status' => 'published', 'created_at' => now(), 'updated_at' => now()]);
+        \Illuminate\Support\Facades\DB::table('website_article_slug_history')->insert(['website_article_id' => $articleId, 'website_id' => $old->id, 'slug' => 'older-post', 'created_at' => now()]);
         $this->artisan('website:seed-kaleb', ['business' => $this->business->uid, '--assets' => $assets, '--apply' => true])->assertFailed();
         $this->assertTrue(Website::whereKey($old->id)->exists(), 'without --replace the old site is untouched');
         $this->assertSame(0, \App\Models\QuestionnaireResponse::where('business_id', $this->business->id)->count());
         $this->artisan('website:seed-kaleb', ['business' => $this->business->uid, '--assets' => $assets, '--apply' => true, '--replace' => true])->assertSuccessful();
         $this->assertFalse(Website::whereKey($old->id)->exists(), '--replace deleted the old site');
+        $this->assertSame(0, \Illuminate\Support\Facades\DB::table('website_articles')->where('website_id', $old->id)->count(), 'its articles went with it');
 
         $this->post($this->url('generate'), ['answers_revision' => $this->wizardSession()->answers_revision])->assertRedirect();
         $website = Website::where('business_id', $this->business->id)->firstOrFail();
