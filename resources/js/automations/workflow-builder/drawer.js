@@ -291,13 +291,9 @@ export function createDrawer({ drawerEl, catalogs, dateOffsets, limits, location
         })
     }
 
+    // Always the picked staff and channels (possibly empty), so save() can refuse an unusable choice.
     function readStaffAlert() {
         const recipients = Array.from(formEl.querySelectorAll('[data-role="wf-staff-member"]:checked')).map((box) => Number(box.value))
-
-        if (recipients.length === 0) {
-            return null
-        }
-
         const channels = Array.from(formEl.querySelectorAll('[data-role="wf-staff-channel"]:checked')).map((box) => box.value)
 
         return { recipients, channels }
@@ -1038,10 +1034,19 @@ export function createDrawer({ drawerEl, catalogs, dateOffsets, limits, location
             }
 
             if (currentNode.type === 'internal_notification') {
-                const staffAlert = readStaffAlert()
+                const picked = readStaffAlert()
+                const hadStaffAlert = Boolean(currentNode.config && currentNode.config.staff_alert)
 
-                if (staffAlert) {
-                    config.staff_alert = staffAlert
+                // A channel is chosen (or a staff alert was already saved) but nobody is selected: refuse, and keep the
+                // last valid saved configuration instead of silently turning it into a team-wide in-app notice.
+                if (picked.recipients.length === 0 && (picked.channels.length > 0 || hadStaffAlert)) {
+                    showErrors(['Select at least one staff member.'])
+
+                    return
+                }
+
+                if (picked.recipients.length > 0) {
+                    config.staff_alert = picked
                 }
             }
         }

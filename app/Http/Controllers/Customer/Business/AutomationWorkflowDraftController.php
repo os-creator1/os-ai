@@ -90,6 +90,13 @@ class AutomationWorkflowDraftController extends CustomerBaseController
             // the JSON. (An unscoped draft is allowed; publish applies the full rule.)
             $this->locationAuthority->assertMayDraft((int) Auth::id(), $business, (array) $request->validated('definition'));
 
+            // A staff alert that selects nobody is refused, not stored: the last valid saved configuration stays as it was.
+            if (\App\Library\Automation\Workflow\NodeTypeRegistry::staffAlertWithoutRecipients((array) $request->validated('definition'))) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'definition' => [\App\Library\Automation\Workflow\NodeTypeRegistry::STAFF_ALERT_NO_RECIPIENTS],
+                ]);
+            }
+
             $saved = $this->drafts->autosave(
                 $this->drafts->ensureDraft($workflow),
                 (array) $request->validated('definition'),

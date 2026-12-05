@@ -149,12 +149,23 @@ class InternalNotificationNodeExecutor implements NodeExecutor
         }
 
         try {
-            $totals = $this->staffAlerts->deliver($node, $enrollment, $business, $contact, $message, $eligible, $selected, $channels);
+            $this->staffAlerts->deliver($node, $enrollment, $business, $contact, $message, $eligible, $selected, $channels);
+            $report = $this->staffAlerts->report($node, $enrollment, $selected, $channels);
         } catch (Throwable $exception) {
             return NodeExecutionOutcome::failed('notification_exception: ' . class_basename($exception));
         }
 
-        return NodeExecutionOutcome::succeeded(sprintf('Staff alerts: %d delivered, %d failed', $totals['sent'], $totals['failed']));
+        // From the delivery ledger, so a retry reports the whole step (what was already sent plus what it just sent):
+        //   nothing delivered  -> the step FAILS, with each channel's reason
+        //   some delivered     -> succeeded, summarised as a partial delivery naming the failed channel(s); the journey continues
+        //   everything         -> succeeded
+        if ($report['sent'] === 0 && $report['failed'] === 0) {
+            return NodeExecutionOutcome::skipped('no_notification_recipients');
+        }
+
+        return $report['sent'] === 0
+            ? NodeExecutionOutcome::failed($report['summary'])
+            : NodeExecutionOutcome::succeeded($report['summary']);
     }
 
     /**

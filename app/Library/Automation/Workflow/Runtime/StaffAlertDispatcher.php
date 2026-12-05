@@ -84,6 +84,56 @@ class StaffAlertDispatcher
         return $totals;
     }
 
+    private const LABELS = ['in_app' => 'In-app', 'email' => 'Email', 'sms' => 'SMS'];
+
+    /**
+     * What the delivery ledger says about this step run NOW (across the first attempt and any retries), for the selected
+     * staff and channels: per channel, how many were delivered and how many failed and why.
+     *
+     * @param list<int>    $selected
+     * @param list<string> $channels
+     *
+     * @return array{sent: int, failed: int, summary: string}
+     */
+    public function report(AutomationWorkflowNode $node, AutomationEnrollment $enrollment, array $selected, array $channels): array
+    {
+        $rows = DB::table(self::TABLE)
+            ->where('enrollment_id', (int) $enrollment->getKey())
+            ->where('node_id', (int) $node->getKey())
+            ->whereIn('user_id', $selected)
+            ->whereIn('channel', $channels)
+            ->get(['channel', 'status', 'reason']);
+
+        $sent = $failed = 0;
+        $parts = [];
+
+        foreach (self::CHANNELS as $channel) {
+            $mine = $rows->where('channel', $channel);
+
+            if ($mine->isEmpty()) {
+                continue;
+            }
+
+            $ok = $mine->where('status', 'sent')->count();
+            $bad = $mine->count() - $ok;
+            $sent += $ok;
+            $failed += $bad;
+
+            if ($ok > 0) {
+                $parts[] = self::LABELS[$channel] . ' ' . $ok . ' sent';
+            }
+
+            if ($bad > 0) {
+                $reasons = $mine->where('status', '!=', 'sent')->pluck('reason')->map(fn ($r) => $r ?: 'unknown')->unique()->implode(', ');
+                $parts[] = self::LABELS[$channel] . ' ' . $bad . ' failed (' . $reasons . ')';
+            }
+        }
+
+        $lead = $failed === 0 ? 'Delivered' : ($sent === 0 ? 'Delivery failed' : 'Partial delivery');
+
+        return ['sent' => $sent, 'failed' => $failed, 'summary' => $lead . ' — ' . implode('; ', $parts)];
+    }
+
     /** @return 'sent'|'failed'|null null when this channel was already delivered (or is unknowable) and is left alone */
     private function deliverChannel(string $channel, AutomationWorkflowNode $node, AutomationEnrollment $enrollment, Business $business, User $user, string $body): ?string
     {

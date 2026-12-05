@@ -419,6 +419,79 @@ class StaffAlertNotificationTest extends TestCase
         $this->assertSame('+18444029999', $sender->selectedByo()['number']);
     }
 
+    /** The persisted step run of the Notify-your-team step: [status, safe_result_summary, safe_error_summary]. */
+    private function stepRun(): array
+    {
+        $row = DB::table('automation_step_runs as r')
+            ->join('automation_workflow_nodes as n', 'n.id', '=', 'r.node_id')
+            ->where('n.node_type', WorkflowNodeType::InternalNotification->value)
+            ->orderByDesc('r.id')
+            ->first(['r.status', 'r.safe_result_summary', 'r.safe_error_summary']);
+
+        return [$row->status, $row->safe_result_summary, $row->safe_error_summary];
+    }
+
+    /** Photo Booth's +18444023171 chosen, then made unavailable (the connection is renumbered). Returns the channel. */
+    private function chosenButUnavailablePhotoBoothSender(): \App\Models\AgencyProspectingChannel
+    {
+        $this->fakeTelnyx();
+        $channel = $this->byoChannel($this->photoBoothAgency(), ['sender' => '18444023171', 'key' => 'photo-booth-key']);
+        app(PlatformStaffAlertSender::class)->select($this->platformOwner->id, $channel->id, 'byo');
+        $channel->forceFill(['sender_number' => '18444029999'])->save();
+
+        return $channel;
+    }
+
+    public function test_sms_only_with_the_photo_booth_sender_unavailable_makes_the_step_fail_with_the_reason(): void
+    {
+        $this->chosenButUnavailablePhotoBoothSender();
+        $this->publish(['recipients' => [$this->staff->id], 'channels' => ['sms']]);
+
+        $this->submit();
+
+        [$status, $result, $error] = $this->stepRun();
+        $this->assertSame('failed', $status);
+        $this->assertNull($result);
+        $this->assertStringContainsString('Delivery failed', $error);
+        $this->assertStringContainsString('SMS 1 failed (platform_sms_unavailable)', $error);
+        $this->assertCount(0, Http::recorded(fn ($r) => str_ends_with($r->url(), '/v2/messages')));
+        $this->assertCount(0, $this->fakeAdapter->sentRequests);
+    }
+
+    public function test_email_delivered_but_sms_failed_is_a_partial_delivery_naming_the_failed_channel_and_a_retry_sends_only_that_channel(): void
+    {
+        $channel = $this->chosenButUnavailablePhotoBoothSender();
+        $this->publish(['recipients' => [$this->staff->id], 'channels' => ['in_app', 'email', 'sms']]);
+
+        $this->submit();
+
+        [$status, $result] = $this->stepRun();
+        $this->assertSame('succeeded', $status); // the journey continues; the summary says what happened
+        $this->assertStringContainsString('Partial delivery', $result);
+        $this->assertStringContainsString('Email 1 sent', $result);
+        $this->assertStringContainsString('SMS 1 failed (platform_sms_unavailable)', $result);
+        $this->assertStringNotContainsString('Email 1 failed', $result);
+        $this->assertCount(1, $this->sentEmails());
+
+        // The sender becomes available again; retrying the step through the executor sends ONLY the failed SMS.
+        $channel->forceFill(['sender_number' => '18444023171'])->save();
+        $node = AutomationWorkflowNode::query()->where('node_type', WorkflowNodeType::InternalNotification->value)->firstOrFail();
+        $outcome = app(\App\Library\Automation\Workflow\Executors\InternalNotificationNodeExecutor::class)
+            ->execute($node, $this->enrollment, $this->business, $this->lead);
+
+        $this->assertSame(\App\Enums\Automation\Workflow\StepRunStatus::Succeeded, $outcome->status);
+        $this->assertStringStartsWith('Delivered', (string) $outcome->safeResultSummary);
+        $this->assertStringContainsString('SMS 1 sent', (string) $outcome->safeResultSummary);
+        $texts = Http::recorded(fn ($r) => str_ends_with($r->url(), '/v2/messages'))->map(fn ($pair) => $pair[0])->values()->all();
+        $this->assertCount(1, $texts);
+        $this->assertSame('+18444023171', $texts[0]['from']);
+        $this->assertSame(self::STAFF_SELECTED, $texts[0]['to']);
+        $this->assertCount(1, $this->sentEmails());               // not duplicated
+        $this->assertSame(1, $this->inApp($this->staff));          // not duplicated
+        $this->assertSame(['sent', 2], [$this->delivery($this->staff, 'sms')->status, (int) $this->delivery($this->staff, 'sms')->attempts]);
+        $this->assertSame(1, (int) $this->delivery($this->staff, 'email')->attempts);
+    }
+
     public function test_an_unavailable_agency_number_fails_the_sms_records_it_continues_with_email_and_never_substitutes(): void
     {
         $this->fakeTelnyx();

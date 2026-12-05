@@ -564,6 +564,34 @@ class NodeTypeRegistry
         return $errors;
     }
 
+    /** The one wording for a staff alert with nobody selected (builder, save route and publish all say it). */
+    public const STAFF_ALERT_NO_RECIPIENTS = 'Select at least one staff member.';
+
+    /**
+     * Notify-your-team steps in a draft document whose staff alert selects nobody. Autosave refuses such a document
+     * outright, so the last valid saved configuration is kept rather than overwritten.
+     */
+    public static function staffAlertWithoutRecipients(array $node): bool
+    {
+        if (($node['type'] ?? null) === 'internal_notification' && is_array($node['config'] ?? null)
+            && array_key_exists('staff_alert', $node['config'])) {
+            $alert = $node['config']['staff_alert'];
+            $recipients = is_array($alert) ? ($alert['recipients'] ?? null) : null;
+
+            if (! is_array($recipients) || $recipients === []) {
+                return true;
+            }
+        }
+
+        foreach ($node as $child) {
+            if (is_array($child) && self::staffAlertWithoutRecipients($child)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private function validateInternalNotification(array $config): array
     {
         $message = $config['message'] ?? null;
@@ -583,7 +611,7 @@ class NodeTypeRegistry
 
             if (! is_array($recipients) || $recipients === [] || count($recipients) > 100
                 || array_filter($recipients, fn ($id): bool => ! is_int($id) || $id < 1) !== []) {
-                return ['Choose which staff to notify.'];
+                return [self::STAFF_ALERT_NO_RECIPIENTS];
             }
 
             if (! is_array($channels) || $channels === []

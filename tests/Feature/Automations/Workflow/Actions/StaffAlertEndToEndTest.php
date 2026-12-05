@@ -127,6 +127,42 @@ class StaffAlertEndToEndTest extends LeadLifecycleTestCase
         $this->assertSame(['sent', 'sent', 'sent'], DB::table('automation_staff_alert_deliveries')->where('user_id', $staff->id)->orderBy('channel')->pluck('status')->sort()->values()->all());
     }
 
+    public function test_clearing_the_last_recipient_is_refused_with_a_message_and_the_last_valid_configuration_survives_a_reload(): void
+    {
+        $staff = $this->staffMember('Selected', self::STAFF_MOBILE);
+        $this->actAsOwner();
+        $this->withSession(['permissions' => collect(['access_backend', 'automations'])]);
+        $created = $this->callJson('POST', $this->routeUrl('store', $this->workspace, $this->business), ['name' => 'Alert my team', 'trigger_type' => 'form_submitted'])->assertCreated();
+        $workflow = AutomationWorkflow::query()->where('uid', $created->json('workflow.uid'))->firstOrFail();
+        $save = fn (array $definition, int $revision) => $this->callJson('PUT', $this->routeUrl('draft.autosave', $this->workspace, $this->business, $workflow), ['definition' => $definition, 'definition_revision' => $revision]);
+        $step = fn (array $config) => ['key' => 'notify-step', 'type' => 'internal_notification', 'config' => ['message' => 'New quote request.'] + $config];
+
+        $draft = $this->callJson('GET', $this->routeUrl('draft.show', $this->workspace, $this->business, $workflow))->assertOk()->json();
+        $definition = $draft['definition'];
+        $definition['root']['next'] = [$step(['staff_alert' => ['recipients' => [(int) $staff->id], 'channels' => ['email', 'sms']]]), $this->endStep()];
+        $valid = $save($definition, $draft['revision'])->assertOk()->json();
+
+        // Clear the last recipient but leave Email and SMS checked, and try to save.
+        $definition['root']['next'][0]['config']['staff_alert']['recipients'] = [];
+        $save($definition, $valid['revision'])
+            ->assertStatus(422)
+            ->assertJsonPath('errors.definition.0', 'Select at least one staff member.');
+
+        // Reload: the last valid configuration is exactly what was saved; the revision did not move.
+        $reloaded = $this->callJson('GET', $this->routeUrl('draft.show', $this->workspace, $this->business, $workflow))->assertOk()->json();
+        $this->assertSame(['recipients' => [(int) $staff->id], 'channels' => ['email', 'sms']], $reloaded['definition']['root']['next'][0]['config']['staff_alert']);
+        $this->assertSame($valid['revision'], $reloaded['revision']);
+
+        // The same wording comes from publish-time validation, and a missing staff_alert is not an error.
+        $registry = app(\App\Library\Automation\Workflow\NodeTypeRegistry::class);
+        $this->assertSame(['Select at least one staff member.'], $registry->validateConfig(\App\Enums\Automation\Workflow\WorkflowNodeType::InternalNotification, ['message' => 'Hi', 'staff_alert' => ['recipients' => [], 'channels' => ['email']]]));
+
+        // Legacy team-wide in-app notices (no staff_alert) still save and publish.
+        $definition['root']['next'][0] = $step([]);
+        $save($definition, $valid['revision'])->assertOk();
+        $this->callJson('POST', $this->routeUrl('publish', $this->workspace, $this->business, $workflow))->assertOk()->assertJsonPath('status', 'published');
+    }
+
     private function staffMember(string $label, string $mobile): User
     {
         $customer = $this->staffWithFullReach($this->workspace);
