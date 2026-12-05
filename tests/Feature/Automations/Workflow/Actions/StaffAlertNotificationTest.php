@@ -386,6 +386,39 @@ class StaffAlertNotificationTest extends TestCase
         $this->assertNull($sender->selectedByo());
     }
 
+    public function test_with_several_agency_connections_the_chosen_connection_and_number_is_used_even_when_another_is_the_default(): void
+    {
+        $this->fakeTelnyx();
+        $agency = $this->photoBoothAgency();
+        // Two eligible active connections of the same agency: a DIFFERENT Telnyx account is the agency's default sender.
+        $default = $this->byoChannel($agency, ['sender' => '18444029999', 'key' => 'default-account-key', 'default' => true]);
+        $chosen = $this->byoChannel($agency, ['sender' => '18444023171', 'key' => 'chosen-account-key', 'default' => false]);
+        $sender = app(PlatformStaffAlertSender::class);
+
+        // Both are offered; the Platform Owner explicitly picks the +18444023171 one.
+        $offered = array_map(fn ($c) => (int) $c->id, $sender->byoOptions());
+        $this->assertContains((int) $default->id, $offered);
+        $this->assertContains((int) $chosen->id, $offered);
+        $sender->select($this->platformOwner->id, $chosen->id, 'byo');
+        $this->assertSame((int) $chosen->id, $sender->selectedByo()['channel_id']);
+        $this->assertSame('+18444023171', $sender->selectedByo()['number']);
+
+        $this->publish(['recipients' => [$this->staff->id], 'channels' => ['sms']]);
+        $this->submit();
+
+        $requests = Http::recorded(fn ($r) => str_ends_with($r->url(), '/v2/messages'))->map(fn ($pair) => $pair[0])->values()->all();
+        $this->assertCount(1, $requests);
+        $this->assertSame('+18444023171', $requests[0]['from']);
+        $this->assertSame(self::STAFF_SELECTED, $requests[0]['to']);
+        $this->assertTrue($requests[0]->hasHeader('Authorization', 'Bearer chosen-account-key'));
+        $this->assertFalse($requests[0]->hasHeader('Authorization', 'Bearer default-account-key'));
+        $this->assertSame([(int) $chosen->id], DB::table('business_messaging_operations')->pluck('agency_prospecting_channel_id')->map(fn ($i) => (int) $i)->all());
+
+        // Choosing the OTHER connection explicitly switches to it; the default flag itself decides nothing.
+        $sender->select($this->platformOwner->id, $default->id, 'byo');
+        $this->assertSame('+18444029999', $sender->selectedByo()['number']);
+    }
+
     public function test_an_unavailable_agency_number_fails_the_sms_records_it_continues_with_email_and_never_substitutes(): void
     {
         $this->fakeTelnyx();
