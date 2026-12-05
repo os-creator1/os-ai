@@ -316,6 +316,5 @@ dialog.nl-dialog[open]:not(:modal) { position: absolute; left: 50%; top: 10px; t
     .nl-tools__spacer { display: none; }
     .nl-seg { max-width: 100%; flex-wrap: wrap; }
     .nl-seg > a, .nl-seg > button { padding: 0 10px; }
-    .nl-mail__body iframe { width: 375px; }
     dialog.nl-dialog:modal { margin: 16px auto auto; }
 }
