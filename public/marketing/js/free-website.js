@@ -14,6 +14,7 @@
   var events = [];
   var busy = false;
   var onThanks = card.getAttribute('data-thanks') === '1';
+  function step(n) { try { if (window.mgStep) { window.mgStep(n); } else { (window.mgPendingSteps = window.mgPendingSteps || []).push(n); } } catch (e) {} }
   function track(kind, name) { try { if (window.fbq) { window[ 'fbq' ](kind, name); } } catch (e) {} }
 
   function store(v) { try { if (v) { sessionStorage.setItem(STORE, JSON.stringify(v)); } else { sessionStorage.removeItem(STORE); } } catch (e) {} }
@@ -50,6 +51,7 @@
   [].forEach.call(document.querySelectorAll('[data-cta]'), function (a) {
     a.addEventListener('click', function (ev) {
       ev.preventDefault();
+      step('cta_' + a.getAttribute('data-cta'));
       card.scrollIntoView({ behavior: 'smooth', block: 'start' });
       var first = card.querySelector('[data-view]:not([hidden]) input[name="name"]');
       setTimeout(function () { (first || card).focus({ preventScroll: true }); }, 350);
@@ -65,9 +67,10 @@
     });
   });
 
+  form.addEventListener('focusin', function () { step('form_start'); });
   var err = form.querySelector('[data-error]');
   function fail(text, field) {
-    err.textContent = text; err.hidden = false;
+    err.textContent = text; err.hidden = false; step('form_error');
     [].forEach.call(form.querySelectorAll('.in2'), function (i) { i.classList.toggle('bad', field === i.name); });
   }
 
@@ -118,7 +121,7 @@
       var biz = book.querySelector('input[name="first_name"]');
       if (biz && !biz.value) { biz.value = saved.business; }
       book.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      track('trackCustom', 'CalendarOpened');
+      track('trackCustom', 'CalendarOpened'); step('choice_calendar');
       choose('calendar').catch(function () {});
     });
   });
@@ -128,7 +131,7 @@
     busy = true;
     var btn = this, out = card.querySelector('[data-choice-error]'); btn.disabled = true; out.hidden = true;
     choose('email').then(function (res) {
-      if (res.body && res.body.ok) { track('trackCustom', 'EmailPreviewRequested'); show('emailed'); } else { out.textContent = 'We could not save that choice. Please try again.'; out.hidden = false; }
+      if (res.body && res.body.ok) { track('trackCustom', 'EmailPreviewRequested'); step('choice_email'); show('emailed'); } else { out.textContent = 'We could not save that choice. Please try again.'; out.hidden = false; }
     }).catch(function () {
       out.textContent = 'We could not reach the server. Please try again.'; out.hidden = false;
     }).then(function () { busy = false; btn.disabled = false; });
@@ -141,7 +144,7 @@
   if (onThanks) {
     // Only a visitor whose request was saved belongs here; anyone else goes to the form.
     if (!(again && again.uid)) { location.replace(card.getAttribute('data-form-url')); return; }
-    saved = again; fill(); show('choose');
+    saved = again; fill(); show('choose'); step('form_saved');
     // Land on the choice, not the top of the page. Images above it can still be loading, so settle again once the page has loaded.
     try { history.scrollRestoration = 'manual'; } catch (e) {}
     var toCard = function () { card.scrollIntoView({ block: 'start' }); };
@@ -153,4 +156,9 @@
     try { sent = sessionStorage.getItem(flag) === '1'; } catch (e) {}
     if (!sent) { track('track', 'Lead'); try { sessionStorage.setItem(flag, '1'); } catch (e) {} }
   } else if (again && again.uid) { saved = again; fill(); show('choose'); }
+
+  // Tool links: counted when clicked, then the visitor goes on to the tool as normal.
+  [].forEach.call(document.querySelectorAll('[data-step-click]'), function (a) {
+    a.addEventListener('click', function () { step(a.getAttribute('data-step-click')); });
+  });
 })();

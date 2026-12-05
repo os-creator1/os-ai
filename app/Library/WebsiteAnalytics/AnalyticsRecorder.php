@@ -30,7 +30,23 @@ use Illuminate\Support\Str;
  */
 final class AnalyticsRecorder
 {
-    public const CLIENT_KINDS = ['pageview', 'calendar_open', 'form_open', 'form_inquiry', 'cta'];
+    public const CLIENT_KINDS = ['pageview', 'calendar_open', 'form_open', 'form_inquiry', 'cta', 'step'];
+
+    /**
+     * Page engagement steps a landing page may report (scroll depth, sections seen, active time, form and choice steps, clicks).
+     * A fixed list: the browser can only name one of these, never send free text, and each is stored once per visit as `step_<name>`
+     * (column limit 24). Label and funnel order are what the Platform Owner report shows.
+     */
+    public const STEPS = [
+        'scroll_25' => 'Scrolled 25%', 'scroll_50' => 'Scrolled 50%', 'scroll_75' => 'Scrolled 75%', 'scroll_100' => 'Reached the bottom',
+        'time_15' => '15 seconds on page', 'time_30' => '30 seconds on page', 'time_60' => '1 minute on page', 'time_120' => '2 minutes on page',
+        'sec_story' => 'Saw the testimonial', 'sec_get' => 'Saw "What you get"', 'sec_form' => 'Saw the request form',
+        'sec_tools' => 'Saw the free tools', 'sec_videos' => 'Saw all testimonials',
+        'cta_nav' => 'Clicked the top button', 'cta_hero' => 'Clicked the main button', 'cta_final' => 'Clicked the lower button',
+        'form_start' => 'Started the form', 'form_error' => 'Form showed an error', 'form_saved' => 'Request saved',
+        'choice_calendar' => 'Chose to pick a time', 'choice_email' => 'Chose the emailed preview',
+        'tool_check' => 'Opened the booking check', 'tool_local' => 'Opened the local SEO review', 'tool_ads' => 'Opened the Google Ads review',
+    ];
 
     /** A click on a "Book a demo" / sign-up button of the platform marketing site, stored as cta_demo / cta_signup. */
     public const CTA_KINDS = ['demo' => 'cta_demo', 'signup' => 'cta_signup'];
@@ -104,6 +120,15 @@ final class AnalyticsRecorder
                 }
                 $kind = $cta;
                 $dedupe = 'cta:' . $eventId;
+                break;
+            case 'step':
+                // A fixed list of page-engagement steps, once per visit each; a name outside it is refused.
+                $step = $this->str($payload['n'] ?? null, 19);
+                if ($step === null || ! array_key_exists($step, self::STEPS)) {
+                    return 'rejected';
+                }
+                $kind = 'step_' . $step;
+                $dedupe = 'st:' . $step . ':' . $session;
                 break;
             case 'calendar_open':
                 // The calendar's own booking type must belong to this property's business; once per visit.

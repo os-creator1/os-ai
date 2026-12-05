@@ -104,6 +104,39 @@ class PlatformMarketingAnalyticsTest extends TestCase
         $this->get(route('admin.platform-owner.website-analytics', ['range' => 'today']))->assertOk()->assertSee('Traffic by hour');
     }
 
+    public function test_page_steps_are_whitelisted_counted_once_per_visit_and_reported_as_a_share_of_visits(): void
+    {
+        $key = $this->configOf('/')['key'];
+        $a = $this->ids('1');
+        $b = $this->ids('2');
+        $pageA = ['k' => $key, 'v' => $a['v'], 's' => $a['s'], 'p' => '/website'];
+        $pageB = ['k' => $key, 'v' => $b['v'], 's' => $b['s'], 'p' => '/website'];
+
+        $this->beacon($pageA + ['t' => 'pageview', 'e' => str_repeat('1', 32)]);
+        $this->beacon($pageB + ['t' => 'pageview', 'e' => str_repeat('2', 32)]);
+        $this->beacon($pageA + ['t' => 'step', 'n' => 'scroll_50', 'e' => str_repeat('3', 32)]);
+        $this->beacon($pageA + ['t' => 'step', 'n' => 'scroll_50', 'e' => str_repeat('4', 32)]); // same visit, same step
+        $this->beacon($pageB + ['t' => 'step', 'n' => 'scroll_50', 'e' => str_repeat('5', 32)]);
+        $this->beacon($pageA + ['t' => 'step', 'n' => 'form_saved', 'e' => str_repeat('6', 32)]);
+        $this->beacon($pageA + ['t' => 'step', 'n' => 'anything_i_like', 'e' => str_repeat('7', 32)]); // not on the list
+        $this->beacon($pageA + ['t' => 'step', 'e' => str_repeat('8', 32)]);
+
+        $this->assertSame(2, WebsiteAnalyticsEvent::query()->where('kind', 'step_scroll_50')->count());
+        $this->assertSame(1, WebsiteAnalyticsEvent::query()->where('kind', 'step_form_saved')->count());
+        $this->assertSame(0, WebsiteAnalyticsEvent::query()->where('kind', 'like', 'step\\_anything%')->count());
+        $this->assertSame(3, WebsiteAnalyticsEvent::query()->where('kind', 'like', 'step\\_%')->count());
+        foreach (array_keys(\App\Library\WebsiteAnalytics\AnalyticsRecorder::STEPS) as $name) {
+            $this->assertLessThanOrEqual(24, strlen('step_' . $name), $name);
+        }
+
+        $this->actingAsPlatformOwner();
+        $response = $this->get(route('admin.platform-owner.website-analytics'))->assertOk();
+        $response->assertSee('data-testid="platform-steps"', false);
+        $response->assertSee('Scrolled 50%');
+        $response->assertSee('<td class="num">2</td><td class="num">100%</td>', false);
+        $response->assertSee('<td class="num">1</td><td class="num">50%</td>', false);
+    }
+
     public function test_a_configured_photo_booth_host_is_our_own_site_not_an_external_referrer(): void
     {
         config(['marketing.landing.photobooth_hosts' => ['photobooth.example.test']]);
