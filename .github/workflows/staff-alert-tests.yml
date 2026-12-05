@@ -7,6 +7,9 @@ on:
       - 'app/Library/Automation/Workflow/Runtime/StaffAlert*.php'
       - 'app/Library/Automation/Workflow/Runtime/PlatformStaffAlertSender.php'
       - 'resources/views/components/topbar-notifications.blade.php'
+      - 'resources/views/customer/business/staff-alerts/**'
+      - 'app/Http/Controllers/Customer/Business/StaffAlertController.php'
+      - 'routes/customer.php'
       - 'app/Notifications/WorkflowStaffAlertNotification.php'
       - 'app/Library/Automation/Workflow/Executors/InternalNotificationNodeExecutor.php'
       - 'app/Library/Automation/Workflow/NodeTypeRegistry.php'
@@ -79,7 +82,7 @@ jobs:
             2>&1 | tee staff-alert-test-output.txt
       - name: Reject a zero-test or short pass
         run: |
-          expected=27
+          expected=30
           count=$(grep -Eo 'Tests: +[0-9]+' staff-alert-test-output.txt | grep -Eo '[0-9]+' | tail -n 1)
           echo "Reported test count: ${count:-none} (expected $expected)"
           test -n "$count" && test "$count" -gt 0 && test "$count" -eq "$expected"

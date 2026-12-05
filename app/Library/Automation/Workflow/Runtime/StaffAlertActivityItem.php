@@ -12,6 +12,7 @@ final class StaffAlertActivityItem
         public readonly string $businessName,
         public readonly string $message,
         public readonly string $url,
+        public readonly int $businessId = 0,
         public readonly CarbonInterface $createdAt,
     ) {
     }

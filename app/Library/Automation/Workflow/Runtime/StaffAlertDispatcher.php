@@ -246,7 +246,7 @@ class StaffAlertDispatcher
 
     private function notification(string $channel, AutomationEnrollment $enrollment, Business $business, string $body): WorkflowStaffAlertNotification
     {
-        return new WorkflowStaffAlertNotification($channel, (string) $business->name, $body, (int) $business->id, (int) $enrollment->workflow_id);
+        return new WorkflowStaffAlertNotification($channel, (string) $business->name, $body, (int) $business->id, (int) $enrollment->workflow_id, $enrollment->business_location_id === null ? null : (int) $enrollment->business_location_id);
     }
 
     /** The alert text: the owner's note, the business, then only the lead facts that have a value. */

@@ -23,6 +23,7 @@ class WorkflowStaffAlertNotification extends Notification
         public readonly string $body,
         public readonly int $businessId,
         public readonly int $workflowId,
+        public readonly ?int $locationId = null,
     ) {
     }
 
@@ -53,6 +54,7 @@ class WorkflowStaffAlertNotification extends Notification
             'business_id' => $this->businessId,
             'business_name' => $this->businessName,
             'workflow_id' => $this->workflowId,
+            'business_location_id' => $this->locationId,
             'message' => $this->body,
         ];
     }

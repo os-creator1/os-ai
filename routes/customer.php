@@ -1102,6 +1102,9 @@
         Route::post('{workspaceUid}/agency-plan/resubscribe', 'Workspace\AgencyPlanController@resubscribe')
             ->middleware('throttle:30,1')->name('agency-plan.resubscribe');
 
+        // Notify your team (In-app): the complete saved alert behind the bell preview, re-authorized on every view.
+        Route::get('{workspaceUid}/businesses/{businessUid}/staff-alerts/{alertId}', 'Business\StaffAlertController@show')->name('businesses.staff-alerts.show');
+
         // RFC-003 Milestone 4 Slice 4E: Business reassignment between Workspaces.
         Route::post('{workspaceUid}/businesses/{businessUid}/reassign', 'Workspace\WorkspaceController@reassignBusiness')->name('businesses.reassign');
 

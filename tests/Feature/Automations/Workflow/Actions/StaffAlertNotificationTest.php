@@ -543,7 +543,7 @@ class StaffAlertNotificationTest extends TestCase
         $this->assertSame('Acme Events', $items[0]->businessName);
         $this->assertStringContainsString('Lead: Lena Lead', $items[0]->message);
         $this->assertSame(
-            route('customer.workspaces.businesses.contacts.index', [$this->business->workspace->uid, $this->business->uid]),
+            route('customer.workspaces.businesses.staff-alerts.show', [$this->business->workspace->uid, $this->business->uid, $items[0]->notificationId]),
             $items[0]->url,
         );
 
@@ -564,6 +564,99 @@ class StaffAlertNotificationTest extends TestCase
         // Access removed after delivery: the row stops surfacing (re-authorized on every read).
         \App\Models\WorkspaceMembership::where('user_id', $this->staffNoMobile->id)->update(['is_active' => false]);
         $this->assertCount(0, app(\App\Library\Automation\Workflow\Runtime\StaffAlertActivityReader::class)->unreadFor($this->staffNoMobile->fresh()));
+    }
+
+    private function savedAlertFor(User $user): string
+    {
+        return (string) DB::table('platform_database_notifications')->where('notifiable_id', $user->id)->value('id');
+    }
+
+    private function alertUrl(string $id): string
+    {
+        return route('customer.workspaces.businesses.staff-alerts.show', [$this->business->workspace->uid, $this->business->uid, $id]);
+    }
+
+    private function viewAs(User $user)
+    {
+        $this->actingAs($user);
+
+        return $this->withSession(['permissions' => collect(['access_backend'])]);
+    }
+
+    public function test_the_bell_preview_opens_the_complete_saved_alert_for_its_recipient_only(): void
+    {
+        $this->publish(['recipients' => [$this->staff->id], 'channels' => ['in_app']], self::LONG_NOTE);
+        $this->submit();
+        $id = $this->savedAlertFor($this->staff);
+
+        // The preview stays short...
+        $this->actingAs($this->staff);
+        $bell = \Illuminate\Support\Facades\Blade::render('<x-topbar-notifications />');
+        $this->assertStringContainsString('data-role="staff-alert"', $bell);
+        $this->assertStringContainsString($this->alertUrl($id), $bell);
+        $this->assertStringNotContainsString('Event type: Wedding', $bell);
+
+        // ...and clicking it shows everything that was saved, including the lead details past character 60.
+        $page = $this->viewAs($this->staff)->get($this->alertUrl($id));
+        $page->assertOk()->assertSee('Event type: Wedding', false)->assertSee('Event date: 14 Jun 2027', false)
+            ->assertSee('Email: lena.lead@example.test', false)->assertSee('Phone: ' . self::LEAD, false)->assertSee('Business: Acme Events', false);
+        $this->assertGreaterThan(60, mb_strpos((string) $page->getContent(), 'Event type: Wedding') - mb_strpos((string) $page->getContent(), 'Please call'));
+        $this->assertCount(0, app(\App\Library\Automation\Workflow\Runtime\StaffAlertActivityReader::class)->unreadFor($this->staff)); // opened = read
+
+        // Another member of the same business, the Platform Owner, and an outsider cannot read it with the saved link.
+        $stranger = User::findOrFail($this->createCustomer()->user_id);
+        foreach ([$this->staffUnselected, $this->platformOwner, $stranger] as $other) {
+            $this->viewAs($other)->get($this->alertUrl($id))->assertNotFound();
+        }
+    }
+
+    public function test_a_location_pinned_alert_disappears_and_its_saved_link_reveals_nothing_once_the_recipient_loses_that_location(): void
+    {
+        $location = \App\Models\BusinessLocation::create(['business_id' => $this->business->id, 'name' => 'Downtown', 'service_mode' => 'storefront', 'country_code' => 'US']);
+        $members = app(\App\Repositories\Contracts\WorkspaceMembershipLocationRepository::class);
+        foreach ([$this->staff, $this->staffNoMobile] as $user) {
+            $membership = \App\Models\WorkspaceMembership::where('user_id', $user->id)->firstOrFail();
+            $membership->forceFill(['location_access_scope' => \App\Enums\Workspace\LocationAccessScope::Selected])->save();
+            $members->assign($membership, $location);
+        }
+        $this->publish(['recipients' => [$this->staff->id, $this->staffNoMobile->id], 'channels' => ['in_app']]);
+        $enrollment = app(EnrollmentService::class)->enroll($this->workflow, $this->lead, (string) $this->lead->id);
+        DB::table('automation_enrollments')->where('id', $enrollment->getKey())->update(['business_location_id' => $location->id]);
+        app(WorkflowAdvancer::class)->advance($enrollment->fresh());
+
+        $saved = $this->savedAlertFor($this->staffNoMobile);
+        $kept = $this->savedAlertFor($this->staff);
+        $this->assertSame($location->id, (int) json_decode((string) DB::table('platform_database_notifications')->where('id', $saved)->value('data'), true)['business_location_id']);
+
+        // Business access is kept, the originating location is revoked.
+        $revoked = \App\Models\WorkspaceMembership::where('user_id', $this->staffNoMobile->id)->firstOrFail();
+        DB::table('workspace_membership_locations')->where('workspace_membership_id', $revoked->id)->delete();
+        app(\App\Library\Support\RequestScopedCache::class)->flush(); // each real request starts with an empty request cache
+        $this->assertTrue(app(\App\Library\Workspace\WorkspaceManager::class)->userCanAccessBusiness($this->staffNoMobile->id, $this->business));
+
+        $reader = app(\App\Library\Automation\Workflow\Runtime\StaffAlertActivityReader::class);
+        $this->assertCount(0, $reader->unreadFor($this->staffNoMobile));
+        $this->actingAs($this->staffNoMobile);
+        $bell = \Illuminate\Support\Facades\Blade::render('<x-topbar-notifications />');
+        $this->assertStringNotContainsString('data-role="staff-alert"', $bell);
+        $this->assertStringNotContainsString('Lead: Lena Lead', $bell);
+        $page = $this->viewAs($this->staffNoMobile)->get($this->alertUrl($saved));
+        $page->assertNotFound();
+        $this->assertStringNotContainsString('Lena', (string) $page->getContent());
+        $this->assertStringNotContainsString('lena.lead@example.test', (string) $page->getContent());
+
+        // The recipient who still has the location keeps the alert, in the bell and in full.
+        $this->assertCount(1, $reader->unreadFor($this->staff));
+        $this->viewAs($this->staff)->get($this->alertUrl($kept))->assertOk()->assertSee('Lead: Lena Lead', false);
+    }
+
+    public function test_a_business_wide_alert_needs_business_access_only(): void
+    {
+        $this->publish(['recipients' => [$this->staff->id], 'channels' => ['in_app']]);
+        $this->submit();
+
+        $this->assertNull(json_decode((string) DB::table('platform_database_notifications')->value('data'), true)['business_location_id']);
+        $this->assertCount(1, app(\App\Library\Automation\Workflow\Runtime\StaffAlertActivityReader::class)->unreadFor($this->staff));
     }
 
     public function test_an_unavailable_agency_number_fails_the_sms_records_it_continues_with_email_and_never_substitutes(): void
