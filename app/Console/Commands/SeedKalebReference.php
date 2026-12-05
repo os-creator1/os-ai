@@ -86,7 +86,7 @@ class SeedKalebReference extends Command
         }
 
         $this->http = new SeedKalebHttp($this->laravel);
-        $this->http->withoutMiddleware(\Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class);
+        $this->http->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class, \App\Http\Middleware\VerifyCsrfToken::class]);
         $customer->user->forceFill(['email_verified_at' => $customer->user->email_verified_at ?? now()])->save();
         $this->http->withSession(['permissions' => collect(['access_backend', 'website'])]);
         $this->http->actingAs($customer->user);
@@ -118,11 +118,18 @@ class SeedKalebReference extends Command
     private function verified(string $name): string
     {
         $path = $this->assets . '/' . $name;
+        $sums = [];
         foreach (file($this->assets . '/SHA256SUMS', FILE_IGNORE_NEW_LINES) as $line) {
             [$sum, $file] = array_pad(preg_split('/\s+/', trim($line), 2), 2, null);
-            if ($file === $name && $sum !== hash_file('sha256', $path)) {
-                throw new \RuntimeException("asset {$name} does not match SHA256SUMS");
+            if ($file !== null && $sum !== '') {
+                $sums[ltrim($file, '*')] = $sum;
             }
+        }
+        if (! isset($sums[$name])) {
+            throw new \RuntimeException("asset {$name} has no entry in SHA256SUMS");
+        }
+        if (! is_file($path) || $sums[$name] !== hash_file('sha256', $path)) {
+            throw new \RuntimeException("asset {$name} is missing or does not match SHA256SUMS");
         }
 
         return $path;
