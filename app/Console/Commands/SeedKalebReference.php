@@ -18,13 +18,16 @@ use Illuminate\Http\UploadedFile;
  *
  * Dry-run by default (nothing is written). `--apply` writes. It only adds or overwrites wizard answers and uploads photos for that business.
  *
- *   php artisan website:seed-kaleb <business-uid> --assets=/path/to/kaleb-assets [--apply]
+ *   php artisan website:seed-kaleb <business-uid> --assets=/path/to/kaleb-assets [--apply] [--replace]
+ *
+ * A business that already has a generated website cannot be filled in (the wizard sends it to the studio). Pass --replace to DELETE that
+ * site (its pages, revisions, assets, forms and domains cascade) in one transaction before filling the wizard; without it the command stops.
  */
 class SeedKalebReference extends Command
 {
     private SeedKalebHttp $http;
 
-    protected $signature = 'website:seed-kaleb {business : Business uid} {--assets= : Folder with the photos and SHA256SUMS} {--apply : Write (default is a dry run)}';
+    protected $signature = 'website:seed-kaleb {business : Business uid} {--assets= : Folder with the photos and SHA256SUMS} {--apply : Write (default is a dry run)} {--replace : DELETE the business\'s existing generated website first (required when it already has one)}';
 
     protected $description = 'Fill a business\'s guided website setup with the Kaleb reference inputs (dry run unless --apply).';
 
@@ -79,10 +82,26 @@ class SeedKalebReference extends Command
         }
         $this->info('All photos match SHA256SUMS.');
 
+        $existing = Website::where('business_id', $this->business->id)->first();
+        $generated = $existing !== null && ($existing->published_revision_id !== null || $existing->pages()->exists());
+        if ($generated && ! $this->option('replace')) {
+            $this->error(sprintf('This business already has a generated website (%s, %d pages). The wizard cannot fill it in. Re-run with --replace to DELETE that site first.', $existing->public_id, $existing->pages()->count()));
+
+            return self::FAILURE;
+        }
+        if ($generated) {
+            $this->warn(sprintf('--replace: %s website %s (%d pages, %d assets) %s deleted.', (string) ($existing->status->value ?? $existing->status), $existing->public_id, $existing->pages()->count(), $existing->assets()->count(), $this->option('apply') ? 'will be' : 'would be'));
+        }
+
         if (! $this->option('apply')) {
             $this->line('Dry run: nothing was written. It would enter the wizard steps (business, location, 7 cities, booth, 3 events, backdrops, about, FAQ, reviews), upload the gallery, badges, icons, logo and per-page photos, save page content for 1 booth, 3 events and 7 areas, and 3 legal documents. Add --apply to write.');
 
             return self::SUCCESS;
+        }
+
+        if ($generated) {
+            \Illuminate\Support\Facades\DB::transaction(fn () => $existing->delete());
+            $this->warn('Old website deleted.');
         }
 
         $this->http = new SeedKalebHttp($this->laravel);
@@ -92,6 +111,11 @@ class SeedKalebReference extends Command
         $this->http->actingAs($customer->user);
         if ($this->http->get($this->url('start'))->getStatusCode() >= 400) {
             $this->error('The wizard did not open for this business (is Website enabled for its workspace?).');
+
+            return self::FAILURE;
+        }
+        if (QuestionnaireResponse::where('business_id', $this->business->id)->where('status', 'in_progress')->doesntExist()) {
+            $this->error('The wizard opened but did not start a setup session for this business, so nothing was written. Stopping.');
 
             return self::FAILURE;
         }
