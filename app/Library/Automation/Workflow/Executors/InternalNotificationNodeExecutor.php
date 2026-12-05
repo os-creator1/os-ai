@@ -7,6 +7,7 @@ use App\Enums\Workspace\WorkspaceBusinessAccessScope;
 use App\Library\Automation\Workflow\Contracts\NodeExecutionOutcome;
 use App\Library\Automation\Workflow\Contracts\NodeExecutor;
 use App\Library\Automation\Workflow\Runtime\ContactMergeFields;
+use App\Library\Automation\Workflow\Runtime\StaffAlertDispatcher;
 use App\Models\AutomationEnrollment;
 use App\Models\AutomationWorkflowNode;
 use App\Library\Workspace\LocationAccessGuard;
@@ -56,6 +57,7 @@ class InternalNotificationNodeExecutor implements NodeExecutor
         private readonly WorkspaceMembershipRepository $memberships,
         private readonly WorkspaceMembershipBusinessRepository $membershipBusinesses,
         private readonly LocationAccessGuard $locations,
+        private readonly StaffAlertDispatcher $staffAlerts,
     ) {
     }
 
@@ -104,6 +106,12 @@ class InternalNotificationNodeExecutor implements NodeExecutor
             return NodeExecutionOutcome::skipped('no_notification_recipients');
         }
 
+        // Chosen staff and channels (in-app / email / SMS). A step saved without `staff_alert` — every existing
+        // workflow — keeps the behaviour below exactly as it was.
+        if (is_array($config['staff_alert'] ?? null)) {
+            return $this->notifyChosenStaff($config['staff_alert'], $node, $enrollment, $business, $contact, $message, $recipients);
+        }
+
         $workflow = $enrollment->workflow;
 
         $notification = new WorkflowInternalNotification(
@@ -125,6 +133,42 @@ class InternalNotificationNodeExecutor implements NodeExecutor
     }
 
     /**
+     * Deliver to the staff the workflow owner chose, per channel. A failed channel (say SMS, when the platform
+     * number is unavailable) is recorded per recipient and never stops the other channels or the customer's journey.
+     *
+     * @param array<string, mixed> $staffAlert
+     * @param array<int, User>     $eligible
+     */
+    private function notifyChosenStaff(array $staffAlert, AutomationWorkflowNode $node, AutomationEnrollment $enrollment, Business $business, Contacts $contact, string $message, array $eligible): NodeExecutionOutcome
+    {
+        $selected = array_values(array_filter((array) ($staffAlert['recipients'] ?? []), 'is_int'));
+        $channels = array_values(array_intersect(StaffAlertDispatcher::CHANNELS, (array) ($staffAlert['channels'] ?? [])));
+
+        if ($selected === [] || $channels === []) {
+            return NodeExecutionOutcome::skipped('notification_config_invalid');
+        }
+
+        try {
+            $this->staffAlerts->deliver($node, $enrollment, $business, $contact, $message, $eligible, $selected, $channels);
+            $report = $this->staffAlerts->report($node, $enrollment, $selected, $channels);
+        } catch (Throwable $exception) {
+            return NodeExecutionOutcome::failed('notification_exception: ' . class_basename($exception));
+        }
+
+        // From the delivery ledger, so a retry reports the whole step (what was already sent plus what it just sent):
+        //   nothing delivered  -> the step FAILS, with each channel's reason
+        //   some delivered     -> succeeded, summarised as a partial delivery naming the failed channel(s); the journey continues
+        //   everything         -> succeeded
+        if ($report['sent'] === 0 && $report['failed'] === 0) {
+            return NodeExecutionOutcome::skipped('no_notification_recipients');
+        }
+
+        return $report['sent'] === 0
+            ? NodeExecutionOutcome::failed($report['summary'])
+            : NodeExecutionOutcome::succeeded($report['summary']);
+    }
+
+    /**
      * The Business owner plus every active member who can see this Business,
      * each exactly once.
      *
@@ -136,7 +180,7 @@ class InternalNotificationNodeExecutor implements NodeExecutor
      *
      * @return array<int, User> keyed by user id, which is what makes it a set
      */
-    private function recipients(Business $business, ?int $locationId = null): array
+    public function recipients(Business $business, ?int $locationId = null): array
     {
         $recipients = [];
 

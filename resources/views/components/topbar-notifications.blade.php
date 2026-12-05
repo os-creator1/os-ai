@@ -15,7 +15,12 @@
     // What is listed is exactly what is counted: the badge, the header and the
     // hidden screen-reader count all describe the rows shown below (the most
     // recent ten authorized unread ones), never a larger hidden total.
-    $documentActivity = app(\App\Library\Documents\DocumentActivityCenterReader::class)->unreadFor(Auth::user())->take(10)->values();
+    // Payments & Contracts activity and Notify-your-team staff alerts (In-app channel): two producers, one bell.
+    $documentActivity = app(\App\Library\Documents\DocumentActivityCenterReader::class)->unreadFor(Auth::user())
+        ->map(fn ($i) => (object) ['title' => 'Payments & Contracts', 'message' => $i->message, 'url' => $i->url, 'createdAt' => $i->createdAt, 'role' => 'document-activity'])
+        ->concat(app(\App\Library\Automation\Workflow\Runtime\StaffAlertActivityReader::class)->unreadFor(Auth::user())
+            ->map(fn ($i) => (object) ['title' => $i->businessName, 'message' => $i->message, 'url' => $i->url, 'createdAt' => $i->createdAt, 'role' => 'staff-alert']))
+        ->sortByDesc('createdAt')->take(10)->values();
     $count = $documentActivity->count();
 @endphp
 <li class="nav-item dropdown dropdown-notification mg-topbar-item" data-role="topbar-notifications">
@@ -54,7 +59,7 @@
                         </div>
 
                         <div class="list-item-body flex-grow-1">
-                            <p class="media-heading"><span class="fw-bolder">Payments &amp; Contracts</span>
+                            <p class="media-heading"><span class="fw-bolder" data-role="{{ $activityItem->role }}">{{ $activityItem->title }}</span>
                             </p>
                             <small class="notification-text"> {{ str_limit($activityItem->message, 60) }}</small>
                         </div>

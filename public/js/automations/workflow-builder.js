@@ -2198,6 +2198,9 @@ function createDrawer(_ref) {
     });
     attachCounter(formEl.querySelector('[data-field="body"]'), formEl.querySelector('[data-role="wf-body-counter"]'), 1600);
     attachCounter(formEl.querySelector('[data-field="message"]'), formEl.querySelector('[data-role="wf-message-counter"]'), 255);
+    if (node.type === 'internal_notification') {
+      populateStaffAlert(node);
+    }
 
     // Merge tags insert at the cursor rather than being typed from memory.
     formEl.querySelectorAll('[data-insert]').forEach(function (chip) {
@@ -2215,6 +2218,64 @@ function createDrawer(_ref) {
         target.dispatchEvent(new Event('input'));
       });
     });
+  }
+  // "Notify your team": pick staff of this business and the channels. Staff with no mobile / email on file are flagged,
+  // and the matching channel is not promised for them. Nothing picked keeps the original in-app behaviour.
+  function populateStaffAlert(node) {
+    var listEl = formEl.querySelector('[data-role="wf-staff-list"]');
+    var emptyEl = formEl.querySelector('[data-role="wf-staff-empty"]');
+    if (!listEl) {
+      return;
+    }
+    var saved = node.config && node.config.staff_alert ? node.config.staff_alert : {};
+    var chosen = (saved.recipients || []).map(Number);
+    var staff = catalogs.staff || [];
+    emptyEl.hidden = staff.length > 0;
+    listEl.textContent = '';
+    staff.forEach(function (member) {
+      var label = document.createElement('label');
+      label.className = 'd-flex align-items-center gap-2 mb-1';
+      var box = document.createElement('input');
+      box.type = 'checkbox';
+      box.value = String(member.id);
+      box.dataset.role = 'wf-staff-member';
+      box.checked = chosen.includes(Number(member.id));
+      var name = document.createElement('span');
+      name.textContent = member.name;
+      label.append(box, name);
+      var missing = [];
+      if (!member.has_mobile) {
+        missing.push('no mobile number');
+      }
+      if (!member.has_email) {
+        missing.push('no email address');
+      }
+      if (missing.length > 0) {
+        var note = document.createElement('span');
+        note.className = 'wf-help mb-0';
+        note.dataset.role = 'wf-staff-missing';
+        note.textContent = '(' + missing.join(', ') + ')';
+        label.append(note);
+      }
+      listEl.append(label);
+    });
+    var channels = saved.channels || [];
+    formEl.querySelectorAll('[data-role="wf-staff-channel"]').forEach(function (box) {
+      box.checked = channels.includes(box.value);
+    });
+  }
+  // Always the picked staff and channels (possibly empty), so save() can refuse an unusable choice.
+  function readStaffAlert() {
+    var recipients = Array.from(formEl.querySelectorAll('[data-role="wf-staff-member"]:checked')).map(function (box) {
+      return Number(box.value);
+    });
+    var channels = Array.from(formEl.querySelectorAll('[data-role="wf-staff-channel"]:checked')).map(function (box) {
+      return box.value;
+    });
+    return {
+      recipients: recipients,
+      channels: channels
+    };
   }
   function populateWait(node) {
     var modeInputs = formEl.querySelectorAll('input[name="wf-wait-mode"]');
@@ -2925,6 +2986,19 @@ function createDrawer(_ref) {
       config = (0,_drawer_actions_js__WEBPACK_IMPORTED_MODULE_3__.readAction)(currentNode.type, formEl);
     } else {
       config = readGeneric();
+      if (currentNode.type === 'internal_notification') {
+        var picked = readStaffAlert();
+        var hadStaffAlert = Boolean(currentNode.config && currentNode.config.staff_alert);
+        // A channel is chosen (or a staff alert was already saved) but nobody is selected: refuse, and keep the
+        // last valid saved configuration instead of silently turning it into a team-wide in-app notice.
+        if (picked.recipients.length === 0 && (picked.channels.length > 0 || hadStaffAlert)) {
+          showErrors(['Select at least one staff member.']);
+          return;
+        }
+        if (picked.recipients.length > 0) {
+          config.staff_alert = picked;
+        }
+      }
     }
     var node = currentNode;
     onSave(node, config);

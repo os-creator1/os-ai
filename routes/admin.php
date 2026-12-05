@@ -728,6 +728,9 @@
         // Settings → Legal Company Information: the operator's registered identity shown on the public legal pages.
         Route::post('platform-owner/legal-company', 'LegalCompanyController@save')->name('platform-owner.legal-company.save');
 
+        // Settings → System email: the one SMS number every business's Notify-your-team staff text alerts are sent from.
+        Route::post('platform-owner/staff-alert-sms-sender', 'StaffAlertSmsSenderController@save')->name('platform-owner.staff-alert-sms-sender.save');
+
         // The one lifecycle control on the support page
         // (EntitlementManager::recoverAccess(), through PlatformOwnerAccountActions).
         // Named outside the `admin.workspaces.` family on purpose: that family

@@ -282,6 +282,8 @@ class AutomationWorkflowsController extends CustomerBaseController
                 'crmStages' => $catalog->stages(),
                 'tags' => $catalog->tags(),
                 'forms' => $catalog->forms(),
+                // "Notify your team": the staff of THIS business the owner may choose, and who has no mobile / email on file.
+                'staff' => $this->staffRoster($business),
                 // Business-wide Custom Fields for If/Else conditions (by stable key),
                 // and the canonical merge-field picker. Opportunity / Appointment
                 // groups are deferred: the builder reveals them only when the
@@ -314,6 +316,25 @@ class AutomationWorkflowsController extends CustomerBaseController
                 'locationScope' => ['businessWide' => $this->locationAuthority->coversAll($reach, array_column($catalog->locations(), 'id'))],
             ]);
         });
+    }
+
+    /**
+     * @return list<array{id: int, name: string, has_email: bool, has_mobile: bool}>
+     */
+    private function staffRoster(\App\Models\Business $business): array
+    {
+        $out = [];
+
+        foreach (app(\App\Library\Automation\Workflow\Executors\InternalNotificationNodeExecutor::class)->recipients($business) as $user) {
+            $out[] = [
+                'id' => (int) $user->id,
+                'name' => trim($user->first_name . ' ' . $user->last_name) ?: (string) $user->email,
+                'has_email' => trim((string) $user->email) !== '',
+                'has_mobile' => trim((string) ($user->customer?->phone ?? '')) !== '',
+            ];
+        }
+
+        return $out;
     }
 
     /**
