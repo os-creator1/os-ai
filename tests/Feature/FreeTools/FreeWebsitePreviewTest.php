@@ -321,6 +321,23 @@ class FreeWebsitePreviewTest extends TestCase
 
     // ---- conversion tracking ----------------------------------------------------------------
 
+    public function test_the_page_reports_engagement_steps_and_the_thank_you_page_does_not_repeat_them(): void
+    {
+        $html = $this->get(self::PB.'/website')->assertOk()->getContent();
+        $this->assertStringContainsString('marketing/js/page-steps.js', $html);
+        foreach (['form', 'get', 'tools'] as $section) {
+            $this->assertStringContainsString('data-step-section="'.$section.'"', $html);
+        }
+        foreach (['tool_check', 'tool_local', 'tool_ads'] as $click) {
+            $this->assertStringContainsString('data-step-click="'.$click.'"', $html);
+        }
+        foreach (['nav', 'hero', 'final'] as $cta) {
+            $this->assertStringContainsString('data-cta="'.$cta.'"', $html);
+            $this->assertArrayHasKey('cta_'.$cta, \App\Library\WebsiteAnalytics\AnalyticsRecorder::STEPS);
+        }
+        $this->assertStringNotContainsString('marketing/js/page-steps.js', $this->get(self::PB.'/website/thank-you')->getContent());
+    }
+
     public function test_the_thank_you_address_is_its_own_page_on_both_hosts_and_the_form_leads_to_it(): void
     {
         $html = $this->get(self::PB.'/website?utm_source=meta&utm_content=confetti')->assertOk()->getContent();

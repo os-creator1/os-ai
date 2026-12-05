@@ -47,6 +47,16 @@
                         @endif
                     </div>
                 </div>
+
+                @if ($report['steps'] ?? null)
+                    <div class="wa-card" data-testid="platform-steps">
+                        <h3>Where visitors go on the page</h3>
+                        <p class="wa-foot">Share of the {{ $fmt($report['steps']['base']) }} visits that started on a page reporting these steps. Each counts once per visit; no personal data.</p>
+                        <div class="wa-table-scroll"><table><thead><tr><th>Step</th><th class="num">Visits</th><th class="num">Share</th></tr></thead><tbody>
+                            @foreach ($report['steps']['rows'] as $row)<tr><td>{{ $row['label'] }}</td><td class="num">{{ $fmt($row['visits']) }}</td><td class="num">{{ $row['share'] === null ? '—' : $row['share'] . '%' }}</td></tr>@endforeach
+                        </tbody></table></div>
+                    </div>
+                @endif
             </div>
         @endif
     </section>

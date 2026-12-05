@@ -49,12 +49,12 @@
 </div></section>
 
 @if (! empty($testimonials) && ! empty($testimonials['featured']) && ! $testimonials['featured']['placeholder'])
-<section class="wrap" style="max-width:704px;padding-top:56px;padding-bottom:0">
+<section class="wrap" data-step-section="story" style="max-width:704px;padding-top:56px;padding-bottom:0">
 @include('photobooth-landing._testimonial-hero', ['testimonials' => $testimonials, 'testimonialCopy' => $testimonialCopy])
 </section>
 @endif
 
-<section class="sec" style="padding-top:72px;padding-bottom:56px" aria-labelledby="ex2"><div class="wrap" style="display:flex;flex-direction:column;gap:32px;align-items:center">
+<section class="sec" data-step-section="get" style="padding-top:72px;padding-bottom:56px" aria-labelledby="ex2"><div class="wrap" style="display:flex;flex-direction:column;gap:32px;align-items:center">
 <div style="text-align:center;display:flex;flex-direction:column;gap:10px;max-width:720px"><span class="eyebrow">What you get</span><h2 id="ex2">Show your packages and let customers check their date.</h2><p class="lead" style="font-size:18px">Clear package choices and a date-check form, so customers can ask without hunting through Instagram.</p></div>
 <div style="width:100%;max-width:820px"><div style="position:relative"><span class="exlab">Example website</span><div class="browser">
 {!! $bar !!}
@@ -78,7 +78,7 @@
 
 
 <section class="sec" style="padding-top:64px;padding-bottom:40px" aria-label="Request form"><div class="wrap">
-<div class="fcard" id="request" tabindex="-1"
+<div class="fcard" id="request" data-step-section="form" tabindex="-1"
      data-save="{{ $endpoints['save'] }}" data-thanks="{{ $thanks ? '1' : '0' }}" data-thanks-url="{{ $thanksUrl }}" data-form-url="{{ $formUrl }}" data-pixel="{{ empty($pixelId) ? '0' : '1' }}" data-tags="{{ json_encode((object) $tags) }}" data-calendar="{{ $calendarAvailable ? '1' : '0' }}">
 
 <form data-view="form" method="post" action="{{ $endpoints['save'] }}" novalidate style="display:flex;flex-direction:column;gap:18px">
@@ -124,19 +124,20 @@
 <div style="display:flex;justify-content:center;margin-top:28px"><a class="gbtn" href="#request" data-cta="final">Get my free website preview{!! $arrow !!}</a></div></section>
 
 <section class="wrap" style="max-width:760px;padding-bottom:56px" aria-label="Free tools">
-<div class="ft" id="free-tools"><div style="display:flex;align-items:center;gap:10px"><span style="background:#181413;color:#F3C76B;border-radius:10px;padding:6px 10px;font-size:13px;font-weight:800;letter-spacing:.06em">FREE TOOLS</span><span style="font-size:14px;font-weight:700;color:#7A4A05">No call needed</span></div>
+<div class="ft" id="free-tools" data-step-section="tools"><div style="display:flex;align-items:center;gap:10px"><span style="background:#181413;color:#F3C76B;border-radius:10px;padding:6px 10px;font-size:13px;font-weight:800;letter-spacing:.06em">FREE TOOLS</span><span style="font-size:14px;font-weight:700;color:#7A4A05">No call needed</span></div>
 <b class="mh" style="font-size:24px">See what's costing you bookings.</b>
-<a class="t" href="{{ $tools['booking-check'] }}"><span style="width:42px;height:42px;border-radius:12px;background:#F6E7E4;display:flex;align-items:center;justify-content:center;flex:none"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="#8F3B35" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><circle cx="12" cy="12" r="8.5"></circle><path d="M15.5 8.5l-2 5-5 2 2-5z"></path></svg></span><span style="flex:1"><b>Booking check</b><span class="k" style="color:#1F5E4A">Instant · 2 minutes</span></span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#8F3B35" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></a>
-<a class="t" href="{{ $tools['local-search-review'] }}"><span style="width:42px;height:42px;border-radius:12px;background:#E4EEF6;display:flex;align-items:center;justify-content:center;flex:none"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="#1F5682" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg></span><span style="flex:1"><b>Local search review</b><span class="k" style="color:#1F5682">Done by Matt</span></span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#8F3B35" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></a>
-<a class="t" href="{{ $tools['google-ads-review'] }}"><span style="width:42px;height:42px;border-radius:12px;background:#E4EEF6;display:flex;align-items:center;justify-content:center;flex:none"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="#1F5682" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M4 15V9l12-5v16L4 15z"></path><path d="M8 15.5V20"></path></svg></span><span style="flex:1"><b>Google Ads review</b><span class="k" style="color:#1F5682">If you run ads · done by Matt</span></span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#8F3B35" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></a></div>
+<a class="t" data-step-click="tool_check" href="{{ $tools['booking-check'] }}"><span style="width:42px;height:42px;border-radius:12px;background:#F6E7E4;display:flex;align-items:center;justify-content:center;flex:none"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="#8F3B35" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><circle cx="12" cy="12" r="8.5"></circle><path d="M15.5 8.5l-2 5-5 2 2-5z"></path></svg></span><span style="flex:1"><b>Booking check</b><span class="k" style="color:#1F5E4A">Instant · 2 minutes</span></span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#8F3B35" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></a>
+<a class="t" data-step-click="tool_local" href="{{ $tools['local-search-review'] }}"><span style="width:42px;height:42px;border-radius:12px;background:#E4EEF6;display:flex;align-items:center;justify-content:center;flex:none"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="#1F5682" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg></span><span style="flex:1"><b>Local search review</b><span class="k" style="color:#1F5682">Done by Matt</span></span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#8F3B35" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></a>
+<a class="t" data-step-click="tool_ads" href="{{ $tools['google-ads-review'] }}"><span style="width:42px;height:42px;border-radius:12px;background:#E4EEF6;display:flex;align-items:center;justify-content:center;flex:none"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="#1F5682" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M4 15V9l12-5v16L4 15z"></path><path d="M8 15.5V20"></path></svg></span><span style="flex:1"><b>Google Ads review</b><span class="k" style="color:#1F5682">If you run ads · done by Matt</span></span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#8F3B35" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></a></div>
 </section>
 @if (! empty($testimonials))
-@include('photobooth-landing._testimonials', ['testimonials' => $testimonials, 'testimonialCopy' => $testimonialCopy])
+<div data-step-section="videos">@include('photobooth-landing._testimonials', ['testimonials' => $testimonials, 'testimonialCopy' => $testimonialCopy])</div>
 @endif
 
 </main>
 <footer class="wrap foot"><span style="display:flex;align-items:center;gap:14px">@include('free-website._logo', ['dark' => false])<span>© {{ now()->year }} MotionGrove</span></span><span><a href="{{ $mainSite }}/privacy-policy">Privacy</a><a href="{{ $mainSite }}/terms-of-service">Terms</a></span></footer>
 </div>
+@unless ($thanks ?? false)<script src="{{ asset('marketing/js/page-steps.js') }}?v={{ filemtime(public_path('marketing/js/page-steps.js')) }}" defer></script>@endunless
 <script src="{{ asset('marketing/js/free-website.js') }}?v={{ filemtime(public_path('marketing/js/free-website.js')) }}" defer></script>
 @include('public.analytics._script', ['analytics' => $analytics ?? null])
 </body>

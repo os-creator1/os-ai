@@ -36,13 +36,14 @@ final class PlatformSiteReport
         $window = fn () => WebsiteAnalyticsEvent::query()->where('property_id', $property->id)->whereBetween('occurred_at', [$from, $to]);
 
         // Landing page = the page a visit's first page view (in this range) was on.
-        $landings = $seen = $campaigns = [];
+        $landings = $seen = $campaigns = $landingOf = [];
         foreach ($window()->where('kind', 'pageview')->orderBy('id')->cursor() as $event) {
             $session = $event->session_id ?? 'e' . $event->id;
             $visitor = $event->visitor_id ?? $session;
 
             if (! isset($seen[$session])) {
                 $seen[$session] = true;
+                $landingOf[$session] = (string) ($event->path ?? '/');
                 $path = (string) ($event->path ?? '/');
                 $landings[$path] ??= ['path' => $path, 'visits' => 0, 'visitors' => []];
                 $landings[$path]['visits']++;
@@ -65,7 +66,30 @@ final class PlatformSiteReport
 
         $clicks = $window()->whereIn('kind', array_values(AnalyticsRecorder::CTA_KINDS))->selectRaw('kind, count(*) as n')->groupBy('kind')->pluck('n', 'kind');
 
+        // Page engagement: distinct visits per step, as a share of the visits that landed on the pages reporting steps.
+        $stepSessions = [];
+        $stepPaths = [];
+        foreach ($window()->where('kind', 'like', 'step\\_%')->cursor() as $event) {
+            $session = $event->session_id ?? 'e' . $event->id;
+            $stepSessions[substr((string) $event->kind, 5)][$session] = true;
+            if (isset($landingOf[$session])) {
+                $stepPaths[$landingOf[$session]] = true;
+            }
+        }
+        $base = 0;
+        foreach ($landings as $path => $row) {
+            if (isset($stepPaths[$path])) {
+                $base += $row['visits'];
+            }
+        }
+        $steps = [];
+        foreach (AnalyticsRecorder::STEPS as $name => $label) {
+            $n = count($stepSessions[$name] ?? []);
+            $steps[] = ['name' => $name, 'label' => $label, 'visits' => $n, 'share' => $base > 0 ? min(100, (int) round($n / $base * 100)) : null];
+        }
+
         return $report + [
+            'steps' => $base > 0 ? ['base' => $base, 'rows' => $steps] : null,
             'landing_pages' => array_slice($landingRows, 0, 10),
             'utm_campaigns' => array_slice($campaignRows, 0, 12),
             'cta' => [

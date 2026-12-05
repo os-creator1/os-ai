@@ -45,6 +45,20 @@
     if (navigator.globalPrivacyControl === true || navigator.doNotTrack === '1' || window.doNotTrack === '1') { return; }
 
     var started = false;
+    var pendingSteps = [];
+
+    // Page-engagement steps (scroll depth, sections seen, time on page, form steps): a page calls
+    // window.mgAnalytics.step('name'); the server accepts only names on its fixed list, once per visit. Steps asked for
+    // before collection starts wait, and are dropped (never sent) if the visitor has not allowed collection.
+    function step(name) {
+        if (typeof name !== 'string' || !/^[a-z0-9_]{1,19}$/.test(name)) { return; }
+        if (!started) { if (pendingSteps.indexOf(name) === -1) { pendingSteps.push(name); } return; }
+        send('step', { n: name });
+    }
+    window.mgAnalytics = window.mgAnalytics || {};
+    window.mgAnalytics.step = step;
+    (window.mgPendingSteps || []).forEach(function (n) { step(n); });
+    window.mgPendingSteps = [];
     var mem = {};
 
     function store(kind, key, value) {
@@ -413,6 +427,7 @@
         if (started) { return; }
         started = true;
         send('pageview');
+        pendingSteps.splice(0).forEach(function (n) { send('step', { n: n }); });
         mintHandoff();
         decorateAll();
         document.addEventListener('mousedown', onLinkIntent, true);
