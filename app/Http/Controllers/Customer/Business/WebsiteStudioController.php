@@ -54,6 +54,7 @@ class WebsiteStudioController extends CustomerBaseController
         private readonly WebsiteCreationStateResolver $creationState,
         private readonly \App\Library\Website\WebsiteCatalogReferences $catalogReferences,
         private readonly \App\Library\Website\WebsiteHealthChecker $health,
+        private readonly \App\Library\Website\GuidedGeneration\WebsiteGenerationCoordinator $generationCoordinator,
     ) {
     }
 
@@ -147,6 +148,19 @@ class WebsiteStudioController extends CustomerBaseController
         // THE ENTRY INVARIANT (WebsiteCreationStateResolver): Studio is
         // only for a website that actually has generated pages. Every
         // earlier stage lands on its own step of the one creation journey.
+        // A first build that is still queued or running owns this entry: reopening the Website (a refresh, a new tab, the
+        // sidebar link) reconnects to that same build instead of showing the answers it was started from.
+        if ($state->website !== null && in_array($state->stage, [WebsiteCreationStage::InProgress, WebsiteCreationStage::ReadyToGenerate], true)
+            // Only a FIRST build's frozen setup response: an edit-mode session or a rebuild must never land on the first-build screen.
+            && $state->response !== null && ! $state->response->edit_mode && $state->response->generation_started_at !== null
+            && ($leaseStartedAt = $this->generationCoordinator->leaseStartedAt($state->website)) !== null) {
+            return redirect()->route('customer.workspaces.businesses.website.generation.progress', [
+                $workspaceUid, $businessUid,
+                'since' => max(0, $leaseStartedAt->getTimestamp() - 1),
+                'mode' => \App\Models\WebsiteGuidedGenerationAttempt::MODE_FULL_GENERATION,
+            ]);
+        }
+
         switch ($state->stage) {
             case WebsiteCreationStage::InProgress:
                 return redirect()->route('customer.workspaces.businesses.website.setup.step', [$workspaceUid, $businessUid, (string) $state->response->current_step_key]);

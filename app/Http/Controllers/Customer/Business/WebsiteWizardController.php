@@ -876,6 +876,16 @@ class WebsiteWizardController extends CustomerBaseController
         $definition = $this->questionnaireResolver->resolveForBusiness($business);
         $response = $definition !== null ? $this->inProgressResponse($business, $definition) : null;
 
+        // A first build that is queued or running: this is the same build the owner started, so reconnect to it.
+        if ($response !== null && ! $response->edit_mode && $response->generation_started_at !== null
+            && $response->website !== null && ($leaseStartedAt = $this->generationCoordinator->leaseStartedAt($response->website)) !== null) {
+            return redirect()->route('customer.workspaces.businesses.website.generation.progress', [
+                $workspaceUid, $businessUid,
+                'since' => max(0, $leaseStartedAt->getTimestamp() - 1),
+                'mode' => WebsiteGuidedGenerationAttempt::MODE_FULL_GENERATION,
+            ]);
+        }
+
         // A `completed` response whose website never got pages is
         // reopened into the generate/try-again step (see
         // WebsiteCreationStateResolver) rather than stranding the owner.
