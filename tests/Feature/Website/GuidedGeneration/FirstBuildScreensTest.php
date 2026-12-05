@@ -124,17 +124,32 @@ class FirstBuildScreensTest extends TestCase
         $this->assertSame($lease, $this->website()->generation_lease_token);
     }
 
-    public function test_a_setup_edit_session_with_a_running_lease_does_not_reconnect_to_the_first_build_screen(): void
+    public function test_a_real_rebuild_lease_over_a_saved_draft_keeps_the_owner_in_studio_not_on_the_first_build_screen(): void
     {
+        // A saved draft from a real first build, then a rebuild started through the real controller. The queue is faked, so the
+        // controller takes the generation lease and queues the job, which is never run: the lease stays held.
         $this->startFirstBuild();
         $this->runQueuedJob();
+        $website = $this->website();
+        $draftTitles = $website->pages()->pluck('title', 'id')->all();
+        $this->assertNotEmpty($draftTitles);
 
-        // An edit-mode session (pages already exist) while some other run holds the lease must still open Studio.
-        \App\Models\QuestionnaireResponse::where('business_id', $this->business->id)->update(['status' => 'in_progress', 'edit_mode' => true, 'generation_started_at' => now()]);
-        app(\App\Library\Website\GuidedGeneration\WebsiteGenerationCoordinator::class)->beginLease($this->website());
+        $this->post(route('customer.workspaces.businesses.website.rebuild', [$this->workspace->uid, $this->business->uid]), ['template_key' => 'photo_booth_modern', 'confirm_rebuild' => '1', 'idempotency_key' => (string) \Illuminate\Support\Str::uuid()])
+            ->assertRedirectContains('/website/generation?since=')
+            ->assertRedirectContains('mode=rebuild');
+        Queue::assertPushed(RunGuidedWebsiteGenerationJob::class, 2);
+        $this->assertNotNull($this->website()->generation_lease_token, 'The rebuild holds the lease.');
 
-        $response = $this->get(route('customer.workspaces.businesses.website.studio.show', [$this->workspace->uid, $this->business->uid]));
-        $this->assertStringNotContainsString('/website/generation', (string) $response->headers->get('Location'));
+        // Website entry while the rebuild runs: Studio itself, not a redirect to the first-build screen, and the draft is intact.
+        $studio = $this->get(route('customer.workspaces.businesses.website.studio.show', [$this->workspace->uid, $this->business->uid]));
+        $studio->assertOk()->assertDontSee('data-first-build', false);
+        $this->assertSame($draftTitles, $this->website()->pages()->pluck('title', 'id')->all());
+
+        // The existing draft is still reachable: its home page previews, and the setup review does not reconnect to a first build.
+        $homeUid = $website->pages()->where('is_home', true)->value('uid');
+        $this->get(route('customer.workspaces.businesses.website.preview', [$this->workspace->uid, $this->business->uid, $homeUid]))->assertOk();
+        $review = $this->get($this->wizardUrl($this->workspace, $this->business, 'setup.review'));
+        $this->assertStringNotContainsString('mode=full_generation', (string) $review->headers->get('Location'));
     }
 
     public function test_when_the_build_succeeds_the_poll_hands_off_to_the_draft_ready_screen_for_the_exact_draft(): void
