@@ -91,6 +91,10 @@ class SeedKalebReference extends Command
         }
         if ($generated) {
             $this->warn(sprintf('--replace: %s website %s (%d pages, %d assets) %s deleted.', (string) ($existing->status->value ?? $existing->status), $existing->public_id, $existing->pages()->count(), $existing->assets()->count(), $this->option('apply') ? 'will be' : 'would be'));
+            $articles = \Illuminate\Support\Facades\DB::table('website_articles')->where('website_id', $existing->id)->count();
+            if ($articles > 0) {
+                $this->warn(sprintf('  including %d blog article(s).', $articles));
+            }
         }
 
         if (! $this->option('apply')) {
@@ -100,7 +104,13 @@ class SeedKalebReference extends Command
         }
 
         if ($generated) {
-            \Illuminate\Support\Facades\DB::transaction(fn () => $existing->delete());
+            // The database refuses to delete a site that still has blog articles (or their retired-slug history), so those go first,
+            // all inside one transaction: either the whole old site is gone or nothing is.
+            \Illuminate\Support\Facades\DB::transaction(function () use ($existing): void {
+                \Illuminate\Support\Facades\DB::table('website_article_slug_history')->where('website_id', $existing->id)->delete();
+                \Illuminate\Support\Facades\DB::table('website_articles')->where('website_id', $existing->id)->delete();
+                $existing->delete();
+            });
             $this->warn('Old website deleted.');
         }
 
