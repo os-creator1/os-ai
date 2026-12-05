@@ -351,6 +351,14 @@
                 content.body = read(); sync(); changed();
             });
             ed.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); insertText('\n'); } });
+            // Keyboard / menu formatting (Ctrl+B, Ctrl+I, ...) would insert <b>/<i> that the stored text cannot hold: apply the stored syntax instead.
+            ed.addEventListener('beforeinput', function (e) {
+                if (!/^format/.test(e.inputType || '')) return;
+                e.preventDefault();
+                if (!editable) return;
+                if (e.inputType === 'formatBold') wrap('**', '**', 'text');
+                else if (e.inputType === 'formatItalic') wrap('_', '_', 'text');
+            });
             // Copy / cut put the stored syntax on the clipboard, so a moved chip or link keeps its token and destination.
             function clip(e, cut) {
                 var sel = window.getSelection();
