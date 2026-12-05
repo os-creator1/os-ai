@@ -15,8 +15,8 @@
     <div class="fb-nav">
         <b>{{ $siteName }}</b>
         <span>Home</span>
-        @foreach ($navTitles as $navTitle)
-            <span>{{ $navTitle }}</span>
+        @foreach (array_slice($navTitles, 0, 2) as $navTitle)
+            <span class="fb-nav-link">{{ $navTitle }}</span>
         @endforeach
         @if ($sitePhone !== '')<span class="fb-nav-cta">Call us</span>@endif
     </div>

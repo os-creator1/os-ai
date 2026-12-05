@@ -52,18 +52,18 @@
     .wb-fb .fb-bar em { font-style: normal; color: #F2C230; }
     .wb-fb .fb-nav { height: 44px; display: flex; align-items: center; gap: 14px; padding: 0 18px; border-bottom: 1px solid var(--wb-hairline); overflow: hidden; white-space: nowrap; }
     .wb-fb .fb-nav b { flex: 1; min-width: 0; font-family: Georgia, serif; font-size: 13px; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; }
-    .wb-fb .fb-nav span { font-size: 10px; font-weight: 700; text-transform: uppercase; }
+    .wb-fb .fb-nav span { flex: 0 1 auto; min-width: 0; max-width: 96px; overflow: hidden; text-overflow: ellipsis; font-size: 10px; font-weight: 700; text-transform: uppercase; }
     .wb-fb .fb-nav span:first-of-type { color: #B08A1E; }
-    .wb-fb .fb-nav .fb-nav-cta { background: #F2C230; padding: 6px 10px; font-weight: 800; }
+    .wb-fb .fb-nav .fb-nav-cta { flex: none; max-width: none; background: #F2C230; padding: 6px 10px; font-weight: 800; }
     .wb-fb .fb-hero { height: 190px; background: linear-gradient(180deg, rgba(14, 26, 51, .45), rgba(14, 26, 51, .82)), linear-gradient(120deg, #4A6A94, #1C2D4F); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 0 24px; text-align: center; overflow: hidden; }
     .wb-fb .fb-hero b { font-size: 20px; font-weight: 900; color: #fff; line-height: 1.1; text-transform: uppercase; overflow-wrap: anywhere; }
     .wb-fb .fb-hero span { font-size: 10.5px; color: #E8E3DD; }
     .wb-fb .fb-hero .fb-hero-cta { background: #F2C230; color: #0E1A33; font-size: 9px; font-weight: 800; padding: 7px 12px; text-transform: uppercase; }
     .wb-fb .fb-cards { padding: 18px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
     .wb-fb .fb-card { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-    .wb-fb .fb-card > div { height: 64px; border-radius: 8px; background: linear-gradient(135deg, #4A6A94, #1C2D4F); }
-    .wb-fb .fb-card:nth-child(2) > div { background: linear-gradient(135deg, #7A5A8C, #3B2A4F); }
-    .wb-fb .fb-card:nth-child(3) > div { background: linear-gradient(135deg, #8C5A4A, #4F2A1C); }
+    .wb-fb .fb-card > div:not(.skl) { height: 64px; border-radius: 8px; background: linear-gradient(135deg, #4A6A94, #1C2D4F); }
+    .wb-fb .fb-card:nth-child(2) > div:not(.skl) { background: linear-gradient(135deg, #7A5A8C, #3B2A4F); }
+    .wb-fb .fb-card:nth-child(3) > div:not(.skl) { background: linear-gradient(135deg, #8C5A4A, #4F2A1C); }
     .wb-fb .fb-card b { font-size: 11px; overflow-wrap: anywhere; }
     .wb-fb .fb-card span { font-size: 9.5px; color: var(--wb-muted); }
     .wb-fb .skl { border-radius: 6px; background: linear-gradient(90deg, #EEE9E4 0%, #F8F5F2 50%, #EEE9E4 100%); background-size: 200% 100%; animation: fb-shimmer 1.4s linear infinite; }
@@ -90,7 +90,7 @@
     .wb-fb .fb-stat span { font-size: 12.5px; color: var(--wb-muted); }
     .wb-fb .fb-todo { background: #fff; border: 1px solid var(--wb-border); border-radius: 16px; padding: 18px 20px; display: flex; flex-direction: column; gap: 6px; }
     .wb-fb .fb-todo > b { font-size: 16px; }
-    .wb-fb .fb-todo-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--wb-hairline); font-size: 14px; }
+    .wb-fb .fb-todo-row { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0; border-top: 1px solid var(--wb-hairline); font-size: 14px; }
     .wb-fb .fb-todo-row > i { width: 24px; height: 24px; border-radius: 50%; background: var(--wb-brand-soft); color: var(--wb-brand-ink); font-size: 12px; font-weight: 800; font-style: normal; display: flex; align-items: center; justify-content: center; flex: none; }
     .wb-fb .fb-todo-row > span { flex: 1; min-width: 0; }
     .wb-fb .fb-todo-row a { font-size: 13px; font-weight: 600; color: var(--wb-brand-ink); min-height: 44px; display: inline-flex; align-items: center; padding-left: 8px; }
@@ -113,7 +113,7 @@
         .wb-fb .fb-chrome span { margin: 0 8px; }
         .wb-fb .fb-actions .btn { flex: 1 1 100%; }
         .wb-fb .fb-ready-site { transform: none; }
-        .wb-fb .fb-todo-row { flex-wrap: wrap; }
+        .wb-fb .fb-nav .fb-nav-link { display: none; }
     }
     @media (prefers-reduced-motion: reduce) {
         .wb-fb .fb-track span, .wb-fb .fb-loader i, .wb-fb .skl { animation: none; }

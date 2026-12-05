@@ -9,6 +9,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 use Tests\Feature\Website\Concerns\CreatesWebsiteFixtures;
 use Tests\Feature\Website\Concerns\DrivesSmartWizard;
+use Tests\Feature\Website\Concerns\FakesGuidedWebsiteAi;
 use Tests\TestCase;
 
 /**
@@ -21,6 +22,7 @@ class FirstBuildScreensTest extends TestCase
     use RefreshDatabase;
     use CreatesWebsiteFixtures;
     use DrivesSmartWizard;
+    use FakesGuidedWebsiteAi;
 
     private object $workspace;
 
@@ -41,7 +43,10 @@ class FirstBuildScreensTest extends TestCase
 
         [$customer, $this->business, $this->workspace] = $this->entitledTenant();
         $this->authenticateAsCustomer($customer);
-        $this->bindDistinctAiClient();
+        // Same facts the existing generation acceptance fixtures give the quality gate: a market and a phone number.
+        (new \App\Models\BusinessLocation())->forceFill(['business_id' => $this->business->id, 'is_primary' => true, 'service_mode' => 'service_area', 'name' => 'Main', 'city' => 'Petal', 'region' => 'Mississippi', 'country_code' => 'US'])->save();
+        \Illuminate\Support\Facades\DB::table('businesses')->where('id', $this->business->id)->update(['phone' => '6015550142']);
+        $this->fakeProvider();
         $this->completeV2Setup($this->workspace, $this->business);
 
         $response = $this->post($this->wizardUrl($this->workspace, $this->business, 'setup.generate'));
@@ -55,6 +60,14 @@ class FirstBuildScreensTest extends TestCase
         Queue::assertPushed(RunGuidedWebsiteGenerationJob::class, 1);
         $job = Queue::pushed(RunGuidedWebsiteGenerationJob::class)->first();
         app()->call([$job, 'handle']);
+    }
+
+    /** Just the screen's own markup: from the stage to the "lost contact" box that follows it. */
+    private function stageOf(string $html): string
+    {
+        $start = (int) strpos($html, 'data-fb-stage');
+
+        return substr($html, $start, (int) strpos($html, 'data-fb-lost') - $start);
     }
 
     private function website(): Website
@@ -79,8 +92,10 @@ class FirstBuildScreensTest extends TestCase
             ->assertSee('fb-track', false)
             ->assertSee('data-state-now="running"', false)
             ->assertDontSee('Your website is ready')
-            ->assertDontSee('Writing…', false)
-            ->assertDontSee('%');
+            ->assertDontSee('Writing…', false);
+
+        // Indeterminate only: no percentage is ever printed in the stage, only the sliding bar.
+        $this->assertStringNotContainsString('%', strip_tags($this->stageOf($page->getContent())));
 
         // Nothing has been written yet, so the mock site is skeleton — never invented page text.
         $this->assertStringContainsString('class="skl"', $page->getContent());
@@ -127,7 +142,7 @@ class FirstBuildScreensTest extends TestCase
             ->assertSee('Your website is ready!', false)
             ->assertSee('data-attempt-uid="' . $attempt->uid . '"', false)
             ->assertSee('All ' . $website->pages()->count() . ' pages are written', false)
-            ->assertSee($home->title)
+            ->assertSee(e($home->sections[0]['data']['heading']), false)
             ->assertDontSee('data-state="running"', false);
 
         // The primary CTA opens the home page of the draft that was just saved — and that page really renders.
