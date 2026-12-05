@@ -190,8 +190,11 @@ dialog.nl-dialog[open]:not(:modal) { position: absolute; left: 50%; top: 10px; t
 .nl .nl-tb:disabled { opacity: .5; cursor: not-allowed; }
 .nl-toolbar__sep { width: 1px; height: 20px; background: var(--nl-line); margin: 0 4px; }
 .nl-toolbar__spacer { flex: 1; }
-.nl .nl-composer__body { display: block; width: 100%; min-height: 300px; padding: 18px; border: 0; border-radius: 0; resize: vertical; font-size: 15px; line-height: 1.65; color: var(--nl-ink-2); background: #fff; }
-.nl .nl-composer__body:focus { outline: 0; box-shadow: inset 0 0 0 2px var(--nl-brand-ring); }
+.nl .nl-composer__body { display: block; width: 100%; min-height: 300px; padding: 18px; font-size: 15px; line-height: 1.65; color: var(--nl-ink-2); background: #fff; white-space: pre-wrap; overflow-wrap: anywhere; outline: 0; position: relative; }
+.nl .nl-composer__body:focus { box-shadow: inset 0 0 0 2px var(--nl-brand-ring); }
+.nl .nl-composer__body[data-empty]::before { content: attr(data-placeholder); color: #9A918B; pointer-events: none; position: absolute; top: 18px; left: 18px; right: 18px; }
+.nl .nl-composer__body[contenteditable=false] { background: #FBF9F7; }
+.nl .nl-chip-name { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; margin: 0 1px; border-radius: 999px; background: #E4EEF6; color: #1F5682; font-size: 11.5px; font-weight: 600; line-height: 1; white-space: nowrap; vertical-align: baseline; user-select: all; cursor: default; }
 .nl-composer__hint { padding: 10px 14px; border-top: 1px solid var(--nl-line-2); }
 .nl-notice { font-size: 13px; color: #A3352A; }
 .nl-notice:empty { display: none; }

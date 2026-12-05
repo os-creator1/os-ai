@@ -376,6 +376,7 @@ class NewslettersController extends CustomerBaseController
             'preview_text' => ['nullable', 'string', 'max:200'],
             'contact_group_id' => ['nullable', 'integer'],
             'unsubscribe' => ['nullable', 'boolean'],
+            'mark_blocks' => ['nullable', 'boolean'],
         ]);
 
         $stub = new Newsletter(['contact_group_id' => $data['contact_group_id'] ?? null]);
@@ -392,6 +393,7 @@ class NewslettersController extends CustomerBaseController
             $context,
             ($data['unsubscribe'] ?? true) ? EmailSuppression::url((int) $business->id, 'preview@example.com') : null,
             (string) $business->name,
+            (bool) ($data['mark_blocks'] ?? false),
         );
 
         return response()->json($out);

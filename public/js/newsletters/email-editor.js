@@ -70,6 +70,7 @@
         var previewTimer = null;
         var notice = h('div', { class: NL ? 'nl-notice' : 'small text-danger mb-1', role: 'alert', 'data-role': 'ee-notice' });
         var open = {};      // newsletter layout: ids of the blocks whose form is expanded
+        var selected = null; // newsletter layout: the block outlined in the preview
         var index = {};     // newsletter layout: id -> block, for the live row labels
         var drag = null, brandPaint = null, mail = null, mailBody = null;
         var body = h('div', { 'data-role': 'ee-body' });
@@ -95,7 +96,7 @@
             fetch(opts.renderUrl, {
                 method: 'POST', credentials: 'same-origin',
                 headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': opts.csrf },
-                body: JSON.stringify(Object.assign({ content: content }, meta))
+                body: JSON.stringify(Object.assign({ content: content }, meta, NL ? { mark_blocks: true } : {}))
             }).then(function (r) { return r.json(); }).then(function (j) {
                 if (j.html) { preview.srcdoc = j.html; previewNote.textContent = ''; if (NL) mailSubject.textContent = j.subject || meta.subject || '(no subject)'; }
                 else previewNote.textContent = j.message || 'Preview unavailable.';
@@ -190,7 +191,7 @@
         function addMenu(arr, inColumn) {
             var types = Object.keys(TYPES).filter(function (t) { return !(inColumn && t === 'columns'); });
             var sel = h('select', { class: 'form-select form-select-sm ee-add', 'aria-label': 'Add block', 'data-role': 'ee-add', disabled: !editable }, [h('option', { value: '' }, '+ Add block')].concat(types.map(function (t) { return h('option', { value: t }, TYPES[t]); })));
-            sel.addEventListener('change', function () { if (!sel.value) return; var nb = defaults(sel.value); arr.push(nb); if (!inColumn) open = {}; open[nb.id] = true; build(); changed(); });
+            sel.addEventListener('change', function () { if (!sel.value) return; var nb = defaults(sel.value); arr.push(nb); if (!inColumn) open = {}; open[nb.id] = true; selected = nb.id; build(); changed(); });
             return sel;
         }
 
@@ -285,26 +286,87 @@
             }));
         }
 
-        function composerCard() {
-            var ta = h('textarea', { class: 'nl-composer__body', 'data-role': 'ee-simple-body', 'aria-label': 'Message', disabled: !editable, maxlength: 20000, placeholder: 'Hi {{contact.first_name|there}},\n\nWrite your message…' });
-            ta.value = content.body || '';
-            ta.addEventListener('input', function () { content.body = ta.value; changed(); });
-            function replaceSel(left, right, fallback) {
-                var s = ta.selectionStart, e = ta.selectionEnd, v = ta.value;
-                ta.value = v.slice(0, s) + left + (v.slice(s, e) || fallback) + right + v.slice(e);
-                ta.dispatchEvent(new Event('input')); ta.focus();
+        // The saved body stays plain text; {{contact.first_name|there}} is shown as a chip and written back byte for byte.
+        var NAME_TOKEN = /\{\{\s*contact\.first_name\s*(?:\|[^}]*)?\}\}/g;
+        var FIRST_NAME = '{{contact.first_name|there}}';
+
+        function chipEl(token) {
+            var m = /\|\s*([^}]*?)\s*\}\}$/.exec(token), fb = m && m[1] ? m[1] : '';
+            return h('span', { class: 'nl-chip-name', contenteditable: 'false', 'data-token': token, title: fb ? 'First name, or “' + fb + '” if the contact has none' : 'First name' }, 'first name');
+        }
+        function fillEditor(ed, text) {
+            ed.textContent = '';
+            var last = 0, m;
+            NAME_TOKEN.lastIndex = 0;
+            while ((m = NAME_TOKEN.exec(text))) {
+                if (m.index > last) ed.appendChild(document.createTextNode(text.slice(last, m.index)));
+                ed.appendChild(chipEl(m[0])); last = m.index + m[0].length;
             }
-            function tb(attrs, kids, fn) { return h('button', Object.assign({ type: 'button', class: 'nl-tb', disabled: !editable, onclick: fn }, attrs), kids); }
+            if (last < text.length) ed.appendChild(document.createTextNode(text.slice(last)));
+            ed.appendChild(document.createElement('br')); // keeps a trailing newline visible
+        }
+        function readNode(node, ed) {
+            var out = '';
+            [].forEach.call(node.childNodes, function (c) {
+                if (c.nodeType === 3) out += c.nodeValue;
+                else if (c.nodeType === 1) {
+                    if (c.getAttribute('data-token')) out += c.getAttribute('data-token');
+                    else if (c.nodeName === 'BR') { if (!(ed && c === ed.lastChild)) out += '\n'; }
+                    else { if (out && out.slice(-1) !== '\n') out += '\n'; out += readNode(c, null); }
+                }
+            });
+            return out;
+        }
+
+        function composerCard() {
+            var ed = h('div', { class: 'nl-composer__body', 'data-role': 'ee-simple-body', role: 'textbox', 'aria-multiline': 'true', 'aria-label': 'Message', contenteditable: editable ? 'true' : 'false', spellcheck: 'true', 'data-placeholder': 'Hi first name,\n\nWrite your message…' });
+            fillEditor(ed, content.body || '');
+            function sync() { ed.toggleAttribute('data-empty', readNode(ed, ed) === ''); }
+            function read() { return readNode(ed, ed); }
+            function range() {
+                var sel = window.getSelection();
+                if (sel.rangeCount && ed.contains(sel.anchorNode)) return sel.getRangeAt(0);
+                var r = document.createRange(); r.selectNodeContents(ed); r.setEndBefore(ed.lastChild); r.collapse(false); return r;
+            }
+            function place(r, node) {
+                r.deleteContents(); r.insertNode(node);
+                var after = document.createRange(); after.setStartAfter(node); after.collapse(true);
+                var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(after);
+                if (!ed.lastChild || ed.lastChild.nodeName !== 'BR') ed.appendChild(document.createElement('br'));
+                content.body = read(); sync(); changed();
+            }
+            function insertText(text) { ed.focus(); var r = range(); place(r, document.createTextNode(text)); }
+            function wrap(left, right, fallback) {
+                ed.focus(); var r = range(), picked = readNode(r.cloneContents(), null);
+                place(r, document.createTextNode(left + (picked || fallback) + right));
+            }
+            sync();
+            ed.addEventListener('input', function () {
+                if (!ed.lastChild || ed.lastChild.nodeName !== 'BR') ed.appendChild(document.createElement('br'));
+                content.body = read(); sync(); changed();
+            });
+            ed.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); insertText('\n'); } });
+            ed.addEventListener('paste', function (e) { e.preventDefault(); insertText((e.clipboardData || window.clipboardData).getData('text/plain').replace(/\r\n?/g, '\n')); });
+            ed.addEventListener('blur', function () {
+                // A token typed or pasted as plain text becomes a chip once you leave the field.
+                var typed = [].some.call(ed.childNodes, function (c) { return c.nodeType === 3 && /\{\{\s*contact\.first_name/.test(c.nodeValue); });
+                if (typed) fillEditor(ed, read());
+            });
+            function tb(attrs, kids, fn) {
+                var b = h('button', Object.assign({ type: 'button', class: 'nl-tb', disabled: !editable, onclick: fn }, attrs), kids);
+                b.addEventListener('mousedown', function (e) { e.preventDefault(); }); // keep the caret / selection in the message
+                return b;
+            }
             var bar = h('div', { class: 'nl-toolbar' }, [
-                tb({ 'aria-label': 'Bold', title: 'Bold' }, 'B', function () { replaceSel('**', '**', 'text'); }),
-                tb({ 'aria-label': 'Italic', title: 'Italic', style: 'font-style:italic' }, 'I', function () { replaceSel('_', '_', 'text'); }),
-                tb({ 'data-role': 'ee-link' }, [ic('link'), 'Link'], function () { var u = prompt('Link address (https://…)'); if (u) replaceSel('[', '](' + u + ')', 'text'); }),
+                tb({ 'aria-label': 'Bold', title: 'Bold' }, 'B', function () { wrap('**', '**', 'text'); }),
+                tb({ 'aria-label': 'Italic', title: 'Italic', style: 'font-style:italic' }, 'I', function () { wrap('_', '_', 'text'); }),
+                tb({ 'data-role': 'ee-link' }, [ic('link'), 'Link'], function () { var u = prompt('Link address (https://…)'); if (u) wrap('[', '](' + u + ')', 'text'); }),
                 h('span', { class: 'nl-toolbar__sep' }),
-                tb({ 'data-role': 'ee-insert-name', title: 'Insert the contact\'s first name, with “there” if it is missing' }, [ic('people'), 'Insert name'], function () { replaceSel('{{contact.first_name|there}}', '', ''); }),
+                tb({ 'data-role': 'ee-insert-name', title: 'Insert the contact\'s first name, with “there” if it is missing' }, [ic('people'), 'Insert name'], function () { ed.focus(); place(range(), chipEl(FIRST_NAME)); }),
                 h('span', { class: 'nl-toolbar__spacer' }),
                 modeSeg()
             ]);
-            return h('section', { class: 'nl-card nl-composer' }, [bar, ta, h('div', { class: 'nl-composer__hint nl-muted' }, 'No first name? It shows “there” instead.')]);
+            return h('section', { class: 'nl-card nl-composer' }, [bar, ed, h('div', { class: 'nl-composer__hint nl-muted' }, 'No first name? It shows “there” instead.')]);
         }
 
         function paletteCard() {
@@ -312,7 +374,7 @@
                 h('div', { class: 'nl-panel__head' }, [h('b', {}, 'Add a block'), modeSeg()]),
                 h('div', { class: 'nl-palette' }, PALETTE.map(function (t) {
                     return h('button', { type: 'button', class: 'nl-blk', 'data-role': 'ee-add-' + t[0], disabled: !editable, onclick: function () {
-                        var nb = defaults(t[0]); content.blocks.push(nb); open = {}; open[nb.id] = true; build(); changed();
+                        var nb = defaults(t[0]); content.blocks.push(nb); open = {}; open[nb.id] = true; selected = nb.id; build(); changed();
                     } }, [ic(TYPE_ICON[t[0]]), t[1]]);
                 }))
             ]);
@@ -321,7 +383,7 @@
         function nlRow(arr, i, b, inColumn) {
             var isOpen = !!open[b.id];
             var move = function (d) { return function () { var j = i + d; if (j < 0 || j >= arr.length) return; arr.splice(j, 0, arr.splice(i, 1)[0]); build(); changed(); }; };
-            var label = h('button', { type: 'button', class: 'nl-block__label', 'data-role': 'ee-label', 'aria-expanded': String(isOpen), title: isOpen ? 'Close this block' : 'Edit this block', onclick: function () { var was = !!open[b.id]; if (!inColumn) open = {}; open[b.id] = !was; build(); } }, rowText(b));
+            var label = h('button', { type: 'button', class: 'nl-block__label', 'data-role': 'ee-label', 'aria-expanded': String(isOpen), title: isOpen ? 'Close this block' : 'Edit this block', onclick: function () { var was = !!open[b.id]; if (!inColumn) open = {}; open[b.id] = !was; selected = !was ? b.id : null; build(); } }, rowText(b));
             var kids = [];
             var row = h('div', { class: 'nl-block' + (isOpen ? ' is-selected' : ''), 'data-type': b.type, 'data-id': b.id });
             if (editable) {
@@ -349,9 +411,9 @@
                 menu.appendChild(h('div', { class: 'nl-menu__panel' }, [
                     item('Move up', 'ee-up', 'up', move(-1), i === 0),
                     item('Move down', 'ee-down', 'down', move(1), i === arr.length - 1),
-                    item('Duplicate', 'ee-dup', 'copy', function () { var c = clone(b); if (!inColumn) open = {}; open[c.id] = true; arr.splice(i + 1, 0, c); build(); changed(); }),
+                    item('Duplicate', 'ee-dup', 'copy', function () { var c = clone(b); if (!inColumn) open = {}; open[c.id] = true; selected = c.id; arr.splice(i + 1, 0, c); build(); changed(); }),
                     inColumn ? null : item('Add space below', 'ee-space', 'spacer', function () { arr.splice(i + 1, 0, defaults('spacer')); build(); changed(); }),
-                    item('Delete', 'ee-del', 'trash', function () { arr.splice(i, 1); build(); changed(); }, false, ' is-danger')
+                    item('Delete', 'ee-del', 'trash', function () { arr.splice(i, 1); if (selected === b.id) selected = null; build(); changed(); }, false, ' is-danger')
                 ]));
                 kids.push(menu);
             }
@@ -395,6 +457,7 @@
             body.appendChild(notice);
             if (content.mode === 'designed') { body.appendChild(paletteCard()); body.appendChild(blocksCard()); body.appendChild(brandCard()); }
             else body.appendChild(composerCard());
+            markSelected();
         }
 
         function nlPreview() {
@@ -409,7 +472,7 @@
             var seg = h('div', { class: 'nl-seg', role: 'group', 'aria-label': 'Preview size' }, [['desktop', 'Desktop', 'ee-desktop'], ['mobile', 'Mobile', 'ee-mobile']].map(function (d) {
                 return h('button', { type: 'button', class: d[0] === 'desktop' ? 'is-on' : '', 'aria-pressed': String(d[0] === 'desktop'), 'data-device-btn': d[0], 'data-role': d[2], onclick: function () { setDevice(d[0]); } }, [ic(d[0]), d[1]]);
             }));
-            preview.addEventListener('load', fitPreview);
+            preview.addEventListener('load', function () { markSelected(); fitPreview(); });
             if (window.ResizeObserver) new ResizeObserver(fitPreview).observe(mail);
             return h('div', { class: 'nl-preview', 'data-role': 'ee-preview' }, [
                 h('div', { class: 'nl-preview__head' }, [h('b', {}, 'Preview'), seg]),
@@ -429,6 +492,27 @@
             var avail = mailBody.clientWidth, natural = device === 'mobile' ? 375 : 680, k = Math.min(1, avail / natural);
             preview.style.transform = k < 1 ? 'scale(' + k + ')' : '';
             mailBody.style.height = Math.ceil(ch * k) + 'px';
+        }
+
+        // Outline the selected block INSIDE the preview frame. The marker attributes exist only in preview HTML
+        // (mark_blocks), and this DOM is never read back: saved content and outgoing email never contain any of it.
+        function markSelected() {
+            var d = null;
+            try { d = preview.contentDocument; } catch (e) { d = null; }
+            if (!d || !d.body) return;
+            [].forEach.call(d.querySelectorAll('[data-nl-selected]'), function (n) { n.removeAttribute('data-nl-selected'); });
+            [].forEach.call(d.querySelectorAll('.nl-sel-tag'), function (n) { n.parentNode.removeChild(n); });
+            if (!d.getElementById('nl-sel-style')) {
+                var st = d.createElement('style'); st.id = 'nl-sel-style';
+                st.textContent = '[data-nl-selected]{outline:2px solid #B4514A;outline-offset:-2px;border-radius:6px;position:relative}.nl-sel-tag{position:absolute;top:0;right:10px;z-index:2;background:#B4514A;color:#fff;font:700 10.5px/1.4 Arial,sans-serif;padding:2px 7px;border-radius:0 0 6px 6px}';
+                d.head.appendChild(st);
+            }
+            if (!selected) return;
+            var el = d.querySelector('[data-nl-block="' + selected + '"]');
+            if (!el) return;
+            el.setAttribute('data-nl-selected', '');
+            var tag = d.createElement('span'); tag.className = 'nl-sel-tag'; tag.textContent = TYPES[el.getAttribute('data-nl-type')] || '';
+            el.appendChild(tag);
         }
 
         function nlSetDevice(d) {
@@ -479,7 +563,7 @@
                 return res;
             }).then(function (res) {
                 if (!res) return;
-                if (res.body && res.body.content) { content = res.body.content; if (content.mode === 'designed') content.theme = Object.assign({}, DEFAULT_THEME, content.theme); build(); changed(); if (opts.onModeChange) opts.onModeChange(content); }
+                if (res.body && res.body.content) { selected = null; open = {}; content = res.body.content; if (content.mode === 'designed') content.theme = Object.assign({}, DEFAULT_THEME, content.theme); build(); changed(); if (opts.onModeChange) opts.onModeChange(content); }
                 else notice.textContent = (res.body && res.body.message) || 'Could not switch modes.';
             });
         }
