@@ -126,12 +126,12 @@ class StaffAlertNotificationTest extends TestCase
         return $contact->fresh();
     }
 
-    private function publish(array $staffAlert): void
+    private function publish(array $staffAlert, string $message = 'A new lead just came in.'): void
     {
         [$this->workflow] = $this->publishWorkflow($this->business, [[
             'key' => (string) \Illuminate\Support\Str::uuid(),
             'type' => 'internal_notification',
-            'config' => ['message' => 'A new lead just came in.', 'staff_alert' => $staffAlert],
+            'config' => ['message' => $message, 'staff_alert' => $staffAlert],
         ], $this->endStep()], \App\Enums\Automation\Workflow\WorkflowTriggerType::FormSubmitted);
     }
 
@@ -490,6 +490,80 @@ class StaffAlertNotificationTest extends TestCase
         $this->assertSame(1, $this->inApp($this->staff));          // not duplicated
         $this->assertSame(['sent', 2], [$this->delivery($this->staff, 'sms')->status, (int) $this->delivery($this->staff, 'sms')->attempts]);
         $this->assertSame(1, (int) $this->delivery($this->staff, 'email')->attempts);
+    }
+
+    /** @return list<string> the measured quantity of every staff-alert transport measurement, in order */
+    private function measuredSegments(): array
+    {
+        return \App\Models\BusinessUsageMeasurement::query()
+            ->where('idempotency_key', 'like', 'staffalert:%')->orderBy('id')->pluck('quantity')
+            ->map(fn ($q) => (string) (int) $q)->all();
+    }
+
+    private const LONG_NOTE = 'Please call the lead back about the wedding quote today. The couple want a photo booth with a guest book, a backdrop and props, '
+        . 'and an extended four hour package, and need an answer before Friday.';
+
+    public function test_a_multipart_staff_alert_is_measured_by_its_final_segment_count_on_the_managed_path(): void
+    {
+        app(PlatformStaffAlertSender::class)->select($this->platformOwner->id, $this->platformNumber->id);
+        $this->publish(['recipients' => [$this->staff->id], 'channels' => ['sms']], self::LONG_NOTE);
+
+        $this->submit();
+
+        $body = $this->fakeAdapter->sentRequests[0]->body;
+        $expected = (int) (new \App\Library\SMSCounter())->count($body)->messages;
+        $this->assertGreaterThan(1, $expected);                 // the final rendered body (lead details + note) is multipart
+        $this->assertSame([(string) $expected], $this->measuredSegments());   // and that is what is measured/billed, not a hardcoded 1
+    }
+
+    public function test_a_multipart_staff_alert_is_measured_by_its_final_segment_count_on_the_byo_path(): void
+    {
+        $this->fakeTelnyx();
+        $channel = $this->byoChannel($this->photoBoothAgency(), ['sender' => '18444023171', 'key' => 'photo-booth-key']);
+        app(PlatformStaffAlertSender::class)->select($this->platformOwner->id, $channel->id, 'byo');
+        $this->publish(['recipients' => [$this->staff->id], 'channels' => ['sms']], self::LONG_NOTE);
+
+        $this->submit();
+
+        $requests = Http::recorded(fn ($r) => str_ends_with($r->url(), '/v2/messages'))->map(fn ($pair) => $pair[0])->values()->all();
+        $this->assertCount(1, $requests);
+        $expected = (int) (new \App\Library\SMSCounter())->count((string) $requests[0]['text'])->messages;
+        $this->assertGreaterThan(1, $expected);
+        $this->assertSame([(string) $expected], $this->measuredSegments());
+    }
+
+    public function test_an_in_app_staff_alert_appears_in_the_bell_of_only_the_selected_recipient_for_the_correct_business(): void
+    {
+        $this->publish(['recipients' => [$this->staff->id, $this->staffNoMobile->id], 'channels' => ['in_app']]);
+        $this->submit();
+        $reader = app(\App\Library\Automation\Workflow\Runtime\StaffAlertActivityReader::class);
+
+        $items = $reader->unreadFor($this->staff);
+        $this->assertCount(1, $items);
+        $this->assertSame('Acme Events', $items[0]->businessName);
+        $this->assertStringContainsString('Lead: Lena Lead', $items[0]->message);
+        $this->assertSame(
+            route('customer.workspaces.businesses.contacts.index', [$this->business->workspace->uid, $this->business->uid]),
+            $items[0]->url,
+        );
+
+        // Not the unselected member, not the Platform Owner, and not a user from another business even if a row exists for them.
+        $this->assertCount(0, $reader->unreadFor($this->staffUnselected));
+        $this->assertCount(0, $reader->unreadFor($this->platformOwner));
+        $stranger = User::findOrFail($this->createCustomer()->user_id);
+        \Illuminate\Support\Facades\Notification::sendNow($stranger, new \App\Notifications\WorkflowStaffAlertNotification('database', 'Acme Events', 'Lead: leaked', (int) $this->business->id, (int) $this->workflow->id));
+        $this->assertCount(0, $reader->unreadFor($stranger));
+
+        // The shared bell renders it, labelled with the business, with an unread count.
+        $this->actingAs($this->staff);
+        $html = \Illuminate\Support\Facades\Blade::render('<x-topbar-notifications />');
+        $this->assertStringContainsString('data-role="staff-alert"', $html);
+        $this->assertStringContainsString('Acme Events', $html);
+        $this->assertStringContainsString('data-count="1"', $html);
+
+        // Access removed after delivery: the row stops surfacing (re-authorized on every read).
+        \App\Models\WorkspaceMembership::where('user_id', $this->staffNoMobile->id)->update(['is_active' => false]);
+        $this->assertCount(0, app(\App\Library\Automation\Workflow\Runtime\StaffAlertActivityReader::class)->unreadFor($this->staffNoMobile->fresh()));
     }
 
     public function test_an_unavailable_agency_number_fails_the_sms_records_it_continues_with_email_and_never_substitutes(): void

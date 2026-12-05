@@ -7,6 +7,7 @@ use App\Library\Messaging\E164Normalizer;
 use App\Library\Messaging\Exceptions\ByoSenderNotReadyException;
 use App\Library\Messaging\ManagedMessageDispatcher;
 use App\Library\Messaging\PlatformStaffAlertSender;
+use App\Library\SMSCounter;
 use App\Models\AutomationEnrollment;
 use App\Models\AutomationWorkflowNode;
 use App\Models\Business;
@@ -226,12 +227,15 @@ class StaffAlertDispatcher
         // retry of a failed text needs a new key; the delivery claim guarantees one attempt per number.
         $key = sprintf('staffalert:%d:%d:%d:a%d', (int) $enrollment->getKey(), (int) $node->getKey(), (int) $user->id, $attempt);
 
+        // Segments of the FINAL rendered body (lead details and note included), counted the way campaign sends are.
+        $segments = (string) max(1, (int) (new SMSCounter())->count($body)->messages);
+
         try {
             // Both transports are the existing ones: the managed dispatcher for a managed number, the BYO dispatcher
             // (agency Telnyx channel) for an owner-configured BYO sender.
             $result = $sender['kind'] === 'byo'
-                ? app(ByoMessageDispatcher::class)->dispatch($sender['business'], $sender['channel'], $to, $body, $key)
-                : app(ManagedMessageDispatcher::class)->dispatch($sender['business'], $to, $body, $key, [], '1', null, $sender['number']);
+                ? app(ByoMessageDispatcher::class)->dispatch($sender['business'], $sender['channel'], $to, $body, $key, [], $segments)
+                : app(ManagedMessageDispatcher::class)->dispatch($sender['business'], $to, $body, $key, [], $segments, null, $sender['number']);
         } catch (ByoSenderNotReadyException) {
             // The owner's BYO sender is chosen but not usable: failed and recorded, never swapped for another sender.
             return 'platform_sms_unavailable';
