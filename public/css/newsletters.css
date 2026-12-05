@@ -101,7 +101,7 @@
 .nl-search:focus-within { border-color: var(--nl-brand); box-shadow: 0 0 0 3px var(--nl-brand-ring); }
 .nl .nl-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font-size: 14.5px; color: var(--nl-ink); height: 100%; padding: 0; }
 .nl .nl-search input::placeholder { color: #9A918B; }
-.nl-table { overflow: hidden; }
+.nl-table { overflow: visible; } /* the last row's action menu opens below the table and must not be clipped */
 .nl-row { display: grid; grid-template-columns: minmax(0,2fr) minmax(0,1.4fr) minmax(0,1.1fr) minmax(0,1.3fr) 168px; gap: 16px; align-items: center; padding: 14px 20px; border-top: 1px solid var(--nl-line-2); }
 .nl-row:first-child { border-top: 0; }
 .nl-cell { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
