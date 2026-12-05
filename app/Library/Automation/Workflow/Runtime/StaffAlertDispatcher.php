@@ -117,7 +117,7 @@ class StaffAlertDispatcher
             $reason = match ($channel) {
                 'in_app' => $this->inApp($enrollment, $business, $user, $body),
                 'email' => $this->email($enrollment, $business, $user, $body),
-                default => $this->sms($node, $enrollment, $business, $user, $body),
+                default => $this->sms($node, $enrollment, $business, $user, $body, (int) DB::table(self::TABLE)->where($key)->value('attempts')),
             };
         } catch (Throwable $exception) {
             $reason = 'exception_' . class_basename($exception);
@@ -151,7 +151,7 @@ class StaffAlertDispatcher
         return null;
     }
 
-    private function sms(AutomationWorkflowNode $node, AutomationEnrollment $enrollment, Business $business, User $user, string $body): ?string
+    private function sms(AutomationWorkflowNode $node, AutomationEnrollment $enrollment, Business $business, User $user, string $body, int $attempt): ?string
     {
         $mobile = trim((string) ($user->customer?->phone ?? ''));
 
@@ -172,7 +172,9 @@ class StaffAlertDispatcher
             return 'platform_sms_unavailable';
         }
 
-        $key = sprintf('staffalert:%d:%d:%d', (int) $enrollment->getKey(), (int) $node->getKey(), (int) $user->id);
+        // One operation key per ATTEMPT: the dispatchers replay a recorded (even rejected) result for a reused key, so a
+        // retry of a failed text needs a new key; the delivery claim guarantees one attempt per number.
+        $key = sprintf('staffalert:%d:%d:%d:a%d', (int) $enrollment->getKey(), (int) $node->getKey(), (int) $user->id, $attempt);
 
         try {
             // Both transports are the existing ones: the managed dispatcher for a managed number, the BYO dispatcher

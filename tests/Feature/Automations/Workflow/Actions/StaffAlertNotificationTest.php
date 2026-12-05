@@ -153,6 +153,11 @@ class StaffAlertNotificationTest extends TestCase
         );
     }
 
+    private function inApp(User $user): int
+    {
+        return DB::table('platform_database_notifications')->where('notifiable_id', $user->id)->count();
+    }
+
     private function delivery(User $user, string $channel): ?object
     {
         return DB::table('automation_staff_alert_deliveries')->where(['user_id' => $user->id, 'channel' => $channel])->first();
@@ -197,9 +202,9 @@ class StaffAlertNotificationTest extends TestCase
         }
 
         // In-app: selected staff only; the unselected member receives nothing on any channel.
-        $this->assertSame(1, $this->staff->notifications()->count());
-        $this->assertSame(1, $this->staffNoMobile->notifications()->count());
-        $this->assertSame(0, $this->staffUnselected->notifications()->count());
+        $this->assertSame(1, $this->inApp($this->staff));
+        $this->assertSame(1, $this->inApp($this->staffNoMobile));
+        $this->assertSame(0, $this->inApp($this->staffUnselected));
         $this->assertNull($this->delivery($this->staffUnselected, 'sms'));
         $this->assertNotContains(self::STAFF_UNSELECTED, array_map(fn ($r) => $r->toNumber, $sms));
 
@@ -207,7 +212,7 @@ class StaffAlertNotificationTest extends TestCase
         $this->assertNotContains('lena.lead@example.test', $to);
         $this->assertNotContains(self::LEAD, array_map(fn ($r) => $r->toNumber, $sms));
         $this->assertSame(2, DB::table('automation_staff_alert_deliveries')->where('channel', 'email')->count());
-        $this->assertSame(0, DB::table('notifications')->where('notifiable_type', Contacts::class)->count());
+        $this->assertSame(0, DB::table('platform_database_notifications')->where('notifiable_type', Contacts::class)->count());
 
         // Per recipient and channel.
         $this->assertSame('sent', $this->delivery($this->staff, 'sms')->status);
@@ -230,7 +235,7 @@ class StaffAlertNotificationTest extends TestCase
         $this->assertSame('sent', $this->delivery($this->staff, 'email')->status);
         $this->assertSame('sent', $this->delivery($this->staff, 'in_app')->status);
         $this->assertCount(1, $this->sentEmails());
-        $this->assertSame(1, $this->staff->notifications()->count());
+        $this->assertSame(1, $this->inApp($this->staff));
     }
 
     public function test_an_unavailable_selected_number_is_treated_as_missing(): void
@@ -267,7 +272,7 @@ class StaffAlertNotificationTest extends TestCase
 
         $this->assertSame(['sent' => 1, 'failed' => 0], $totals);
         $this->assertCount(1, $this->sentEmails());
-        $this->assertSame(1, $this->staff->notifications()->count());
+        $this->assertSame(1, $this->inApp($this->staff));
         $this->assertCount(2, $this->fakeAdapter->sentRequests); // the failed attempt and the retry — SMS only
         $this->assertSame('sent', $this->delivery($this->staff, 'sms')->status);
         $this->assertSame(2, (int) $this->delivery($this->staff, 'sms')->attempts);

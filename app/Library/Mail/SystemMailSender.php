@@ -7,7 +7,7 @@ use Illuminate\Notifications\Messages\MailMessage;
 /**
  * THE one answer to "who does MotionGrove's own system mail come from?".
  *
- * Account-verification email (AuthServiceProvider::verifyEmail) and the Notify-your-team staff
+ * Account-verification email (BrandedVerifyEmail, the live path behind User::sendEmailVerificationNotification) and the Notify-your-team staff
  * alerts both take their mailer, From address and From name from here, so a change to the
  * system mailer settings (Platform Owner -> System email, which writes `mail.default` and
  * `mail.from.*`) applies to both and the two can never drift apart.
