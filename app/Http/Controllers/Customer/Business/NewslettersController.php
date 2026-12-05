@@ -18,6 +18,7 @@ use App\Library\Newsletters\ModeConverter;
 use App\Library\Newsletters\NewsletterService;
 use App\Models\Business;
 use App\Models\BusinessEmailDesign;
+use App\Models\Contacts;
 use App\Models\Newsletter;
 use App\Models\NewsletterRecipient;
 use Illuminate\Http\JsonResponse;
@@ -116,6 +117,23 @@ class NewslettersController extends CustomerBaseController
         $rows = $query->orderByDesc('updated_at')->orderByDesc('id')->paginate(25)->withQueryString();
         $lists = collect($this->audience->lists($business))->keyBy('id');
 
+        // Per-row send results for the list (one grouped query for the whole page, never one per row).
+        $outcomes = [];
+        $finished = $rows->getCollection()->whereIn('status', ['sent', 'sending', 'failed'])->pluck('id')->all();
+
+        if ($finished !== []) {
+            foreach (NewsletterRecipient::query()->whereIn('newsletter_id', $finished)->selectRaw('newsletter_id, status, COUNT(*) as n')->groupBy('newsletter_id', 'status')->get() as $r) {
+                $outcomes[(int) $r->newsletter_id][(string) $r->status] = (int) $r->n;
+            }
+
+            foreach ($finished as $id) {
+                $outcomes[$id] = [
+                    'accepted' => (int) ($outcomes[$id][NewsletterRecipient::ACCEPTED] ?? 0),
+                    'failed' => (int) (($outcomes[$id][NewsletterRecipient::FAILED] ?? 0) + ($outcomes[$id][NewsletterRecipient::UNCONFIRMED] ?? 0)),
+                ];
+            }
+        }
+
         return view('customer.Newsletters.index', [
             'workspaceUid' => $workspaceUid,
             'businessUid' => $businessUid,
@@ -126,6 +144,11 @@ class NewslettersController extends CustomerBaseController
             'activeFilter' => $status,
             'searchTerm' => $term,
             'timezone' => $this->timezone($business),
+            'outcomes' => $outcomes,
+            'hasSender' => $this->senders->defaultFor($business) !== null,
+            'emailUrl' => url('/workspaces/' . $workspaceUid . '/businesses/' . $businessUid . '/email'),
+            'designs' => BusinessEmailDesign::query()->where('business_id', $business->id)->orderByDesc('id')->limit(50)->get(['uid', 'name', 'mode']),
+            'previous' => Newsletter::query()->where('business_id', $business->id)->orderByDesc('id')->limit(20)->get(['uid', 'name', 'status']),
         ]);
     }
 
@@ -200,6 +223,9 @@ class NewslettersController extends CustomerBaseController
                 'html' => $this->providers->for($account->provider)->capabilities()->htmlSend,
             ]],
             'timezone' => $this->timezone($business),
+            'emailUrl' => url('/workspaces/' . $workspaceUid . '/businesses/' . $businessUid . '/email'),
+            'listCounts' => Contacts::query()->where('business_id', $business->id)->selectRaw('group_id, COUNT(*) as n')->groupBy('group_id')->pluck('n', 'group_id')->map(fn ($n) => (int) $n)->all(),
+            'businessName' => (string) $business->name,
             'outcomes' => $newsletter->isEditable() ? null : $this->service->outcomes($newsletter),
             'assets' => $this->assets->library($business),
             'designs' => BusinessEmailDesign::query()->where('business_id', $business->id)->orderByDesc('id')->limit(50)->get(['uid', 'name']),

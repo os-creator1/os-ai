@@ -9,6 +9,9 @@
  *     convertUrl,         // optional POST for mode switching (Newsletters)
  *     getMeta,            // () => ({subject, preview_text, contact_group_id}) for previews
  *     onChange,           // (content) => void
+ *     layout,             // optional 'newsletter': the redesigned Newsletters editor (composer / block list / inbox preview)
+ *     previewRoot,        // newsletter layout: element the preview is mounted into
+ *     senderName,         // newsletter layout: name shown on the inbox-style preview header
  *   })
  *
  * Everything is stored as plain JSON; the server (EmailContent / EmailRenderer) is the
@@ -60,18 +63,25 @@
 
     function mount(root, opts) {
         var editable = opts.editable !== false;
+        var NL = opts.layout === 'newsletter';
         var content = opts.content && opts.content.mode ? opts.content : { mode: 'simple', body: '' };
         if (content.mode === 'designed') { content.theme = Object.assign({}, DEFAULT_THEME, content.theme || {}); content.blocks = content.blocks || []; }
         var device = 'desktop';
         var previewTimer = null;
-        var notice = h('div', { class: 'small text-danger mb-1', role: 'alert', 'data-role': 'ee-notice' });
+        var notice = h('div', { class: NL ? 'nl-notice' : 'small text-danger mb-1', role: 'alert', 'data-role': 'ee-notice' });
+        var open = {};      // newsletter layout: ids of the blocks whose form is expanded
+        var index = {};     // newsletter layout: id -> block, for the live row labels
+        var drag = null, brandPaint = null, mail = null, mailBody = null;
         var body = h('div', { 'data-role': 'ee-body' });
-        var preview = h('iframe', { class: 'ee-frame', title: 'Email preview', sandbox: '', 'data-role': 'ee-frame' });
+        // No scripts ever run in the frame. The newsletter layout adds allow-same-origin only to read the content height.
+        var preview = h('iframe', { class: NL ? '' : 'ee-frame', title: 'Email preview', sandbox: NL ? 'allow-same-origin' : '', 'data-role': 'ee-frame' });
+        var mailSubject = h('span', {}, '');
         var previewWrap = h('div', { class: 'ee-preview', 'data-role': 'ee-preview' });
         var previewNote = h('div', { class: 'small text-muted' });
 
         function changed() {
             if (opts.onChange) opts.onChange(content);
+            if (NL) refreshLabels();
             schedulePreview();
         }
 
@@ -87,13 +97,14 @@
                 headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': opts.csrf },
                 body: JSON.stringify(Object.assign({ content: content }, meta))
             }).then(function (r) { return r.json(); }).then(function (j) {
-                if (j.html) { preview.srcdoc = j.html; previewNote.textContent = ''; }
+                if (j.html) { preview.srcdoc = j.html; previewNote.textContent = ''; if (NL) mailSubject.textContent = j.subject || meta.subject || '(no subject)'; }
                 else previewNote.textContent = j.message || 'Preview unavailable.';
             }).catch(function () { previewNote.textContent = 'Preview unavailable.'; });
         }
 
         function setDevice(d) {
             device = d;
+            if (NL) { nlSetDevice(d); return; }
             // Desktop renders at a real desktop width (above the 620px stacking breakpoint) whatever the pane width.
             preview.style.width = d === 'mobile' ? '375px' : '680px';
             preview.setAttribute('data-device', d);
@@ -169,7 +180,7 @@
                 f.push(field('Height (px)', bind(p, 'height', 'input', { type: 'number', min: 4, max: 160 })));
             } else if (b.type === 'columns') {
                 f.push(h('div', { class: 'ee-cols' }, [0, 1].map(function (i) {
-                    return h('div', { class: 'ee-col', 'data-col': i }, [h('div', { class: 'ee-label' }, 'Column ' + (i + 1) + ' (stacks on mobile)'), list(b.columns[i], true)]);
+                    return h('div', { class: 'ee-col', 'data-col': i }, [h('div', { class: 'ee-label' }, 'Column ' + (i + 1) + ' (stacks on mobile)'), (NL ? nlList : list)(b.columns[i], true)]);
                 })));
             }
             if (b.type !== 'divider' && b.type !== 'spacer' && b.type !== 'columns' && !inColumn) f.push(spacing(p));
@@ -179,7 +190,7 @@
         function addMenu(arr, inColumn) {
             var types = Object.keys(TYPES).filter(function (t) { return !(inColumn && t === 'columns'); });
             var sel = h('select', { class: 'form-select form-select-sm ee-add', 'aria-label': 'Add block', 'data-role': 'ee-add', disabled: !editable }, [h('option', { value: '' }, '+ Add block')].concat(types.map(function (t) { return h('option', { value: t }, TYPES[t]); })));
-            sel.addEventListener('change', function () { if (!sel.value) return; arr.push(defaults(sel.value)); build(); changed(); });
+            sel.addEventListener('change', function () { if (!sel.value) return; var nb = defaults(sel.value); arr.push(nb); if (!inColumn) open = {}; open[nb.id] = true; build(); changed(); });
             return sel;
         }
 
@@ -204,13 +215,15 @@
             return wrap;
         }
 
-        function themeForm() {
+        function themeFields() {
             var t = content.theme;
-            return h('details', { class: 'ee-theme', 'data-role': 'ee-theme' }, [
-                h('summary', {}, 'Brand colours, font and width'),
+            return [
                 h('div', { class: 'ee-row' }, [field('Page background', color(t, 'background', DEFAULT_THEME.background)), field('Email background', color(t, 'content_background', '#ffffff')), field('Text', color(t, 'text_color', '#1f2937')), field('Headings', color(t, 'heading_color', '#111827')), field('Accent / buttons', color(t, 'accent', '#2563eb'))]),
                 h('div', { class: 'ee-row' }, [field('Font', select(t, 'font', FONTS.map(function (x) { return [x, x.split(',')[0].replace(/"/g, '')]; }))), field('Width (px)', bind(t, 'width', 'input', { type: 'number', min: 480, max: 700 }))])
-            ]);
+            ];
+        }
+        function themeForm() {
+            return h('details', { class: 'ee-theme', 'data-role': 'ee-theme' }, [h('summary', {}, 'Brand colours, font and width')].concat(themeFields()));
         }
 
         /* ---------- simple mode ---------- */
@@ -231,7 +244,213 @@
             return h('div', {}, [bar, ta, h('p', { class: 'small text-muted mb-0 mt-50' }, 'Add a fallback for missing names like {{contact.first_name|there}}.')]);
         }
 
+
+        /* ---------- newsletter layout ---------- */
+        var SVGNS = 'http://www.w3.org/2000/svg';
+        var TYPE_ICON = { text: 'lines', heading: 'heading', image: 'image', button: 'button', divider: 'divider', spacer: 'spacer', columns: 'columns' };
+        var PALETTE = [['heading', 'Heading'], ['text', 'Text'], ['image', 'Image'], ['button', 'Button'], ['columns', 'Columns'], ['divider', 'Divider']];
+
+        function ic(name) {
+            var svg = document.createElementNS(SVGNS, 'svg'), use = document.createElementNS(SVGNS, 'use');
+            svg.setAttribute('class', 'nl-i'); svg.setAttribute('aria-hidden', 'true');
+            use.setAttribute('href', '#nl-i-' + name); svg.appendChild(use);
+            return svg;
+        }
+
+        function blockSummary(b) {
+            var p = b.props || {};
+            if (b.type === 'heading') return p.text || 'No headline yet';
+            if (b.type === 'text') { var n = String(p.text || '').split(/\n+/).filter(function (x) { return x.trim(); }).length; return n + (n === 1 ? ' paragraph' : ' paragraphs'); }
+            if (b.type === 'image') return p.alt || (p.asset_uid ? 'Image chosen' : 'No image chosen');
+            if (b.type === 'button') return p.label || 'No label yet';
+            if (b.type === 'columns') { var c = (b.columns || []).reduce(function (a, col) { return a + col.length; }, 0); return c + (c === 1 ? ' block' : ' blocks'); }
+            if (b.type === 'spacer') return (p.height || 24) + 'px';
+            return '';
+        }
+        function rowText(b) { var t = blockSummary(b); return TYPES[b.type] + (t ? ' · ' + t : ''); }
+
+        function refreshLabels() {
+            [].forEach.call(body.querySelectorAll('.nl-block[data-id]'), function (row) {
+                var b = index[row.getAttribute('data-id')], l = row.querySelector('.nl-block__label');
+                if (b && l) l.textContent = rowText(b);
+            });
+            if (brandPaint) brandPaint();
+        }
+
+        function modeSeg() {
+            if (!opts.convertUrl) return null;
+            return h('div', { class: 'nl-seg', role: 'group', 'aria-label': 'Editing mode' }, [['simple', 'lines', 'Simple'], ['designed', 'columns', 'Designed']].map(function (m) {
+                var on = content.mode === m[0];
+                return h('button', { type: 'button', class: on ? 'is-on' : '', 'aria-pressed': String(on), 'data-role': 'ee-mode-' + m[0], disabled: !editable, onclick: function () { switchMode(m[0]); } }, [ic(m[1]), m[2]]);
+            }));
+        }
+
+        function composerCard() {
+            var ta = h('textarea', { class: 'nl-composer__body', 'data-role': 'ee-simple-body', 'aria-label': 'Message', disabled: !editable, maxlength: 20000, placeholder: 'Hi {{contact.first_name|there}},\n\nWrite your message…' });
+            ta.value = content.body || '';
+            ta.addEventListener('input', function () { content.body = ta.value; changed(); });
+            function replaceSel(left, right, fallback) {
+                var s = ta.selectionStart, e = ta.selectionEnd, v = ta.value;
+                ta.value = v.slice(0, s) + left + (v.slice(s, e) || fallback) + right + v.slice(e);
+                ta.dispatchEvent(new Event('input')); ta.focus();
+            }
+            function tb(attrs, kids, fn) { return h('button', Object.assign({ type: 'button', class: 'nl-tb', disabled: !editable, onclick: fn }, attrs), kids); }
+            var bar = h('div', { class: 'nl-toolbar' }, [
+                tb({ 'aria-label': 'Bold', title: 'Bold' }, 'B', function () { replaceSel('**', '**', 'text'); }),
+                tb({ 'aria-label': 'Italic', title: 'Italic', style: 'font-style:italic' }, 'I', function () { replaceSel('_', '_', 'text'); }),
+                tb({ 'data-role': 'ee-link' }, [ic('link'), 'Link'], function () { var u = prompt('Link address (https://…)'); if (u) replaceSel('[', '](' + u + ')', 'text'); }),
+                h('span', { class: 'nl-toolbar__sep' }),
+                tb({ 'data-role': 'ee-insert-name', title: 'Insert the contact\'s first name, with “there” if it is missing' }, [ic('people'), 'Insert name'], function () { replaceSel('{{contact.first_name|there}}', '', ''); }),
+                h('span', { class: 'nl-toolbar__spacer' }),
+                modeSeg()
+            ]);
+            return h('section', { class: 'nl-card nl-composer' }, [bar, ta, h('div', { class: 'nl-composer__hint nl-muted' }, 'No first name? It shows “there” instead.')]);
+        }
+
+        function paletteCard() {
+            return h('section', { class: 'nl-card nl-panel' }, [
+                h('div', { class: 'nl-panel__head' }, [h('b', {}, 'Add a block'), modeSeg()]),
+                h('div', { class: 'nl-palette' }, PALETTE.map(function (t) {
+                    return h('button', { type: 'button', class: 'nl-blk', 'data-role': 'ee-add-' + t[0], disabled: !editable, onclick: function () {
+                        var nb = defaults(t[0]); content.blocks.push(nb); open = {}; open[nb.id] = true; build(); changed();
+                    } }, [ic(TYPE_ICON[t[0]]), t[1]]);
+                }))
+            ]);
+        }
+
+        function nlRow(arr, i, b, inColumn) {
+            var isOpen = !!open[b.id];
+            var move = function (d) { return function () { var j = i + d; if (j < 0 || j >= arr.length) return; arr.splice(j, 0, arr.splice(i, 1)[0]); build(); changed(); }; };
+            var label = h('button', { type: 'button', class: 'nl-block__label', 'data-role': 'ee-label', 'aria-expanded': String(isOpen), title: isOpen ? 'Close this block' : 'Edit this block', onclick: function () { var was = !!open[b.id]; if (!inColumn) open = {}; open[b.id] = !was; build(); } }, rowText(b));
+            var kids = [];
+            var row = h('div', { class: 'nl-block' + (isOpen ? ' is-selected' : ''), 'data-type': b.type, 'data-id': b.id });
+            if (editable) {
+                var grip = h('span', { class: 'nl-block__grip', draggable: 'true', title: 'Drag to reorder', 'aria-hidden': 'true' }, [ic('grip')]);
+                grip.addEventListener('dragstart', function (e) { drag = { arr: arr }; drag.i = i; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', b.id); if (e.dataTransfer.setDragImage) e.dataTransfer.setDragImage(row, 16, 16); });
+                grip.addEventListener('dragend', function () { drag = null; });
+                row.addEventListener('dragover', function (e) { if (drag && drag.arr === arr) { e.preventDefault(); row.classList.add('is-dragover'); } });
+                row.addEventListener('dragleave', function () { row.classList.remove('is-dragover'); });
+                row.addEventListener('drop', function (e) {
+                    row.classList.remove('is-dragover');
+                    if (!drag || drag.arr !== arr) return;
+                    e.preventDefault();
+                    var from = drag.i; drag = null;
+                    if (from !== i) { arr.splice(i, 0, arr.splice(from, 1)[0]); build(); changed(); }
+                });
+                kids.push(grip);
+            }
+            kids.push(h('span', { class: 'nl-block__ic' }, [ic(TYPE_ICON[b.type])]), label);
+            if (editable) {
+                var menu = h('details', { class: 'nl-menu' });
+                var item = function (text, role, icon, fn, dis, cls) {
+                    return h('button', { type: 'button', class: 'nl-menu__item' + (cls || ''), 'data-role': role, disabled: dis === true, onclick: function () { menu.removeAttribute('open'); fn(); } }, [ic(icon), text]);
+                };
+                menu.appendChild(h('summary', { class: 'nl-ib nl-ib--bare nl-ib--sm', 'aria-label': 'Block actions', title: 'Block actions' }, [ic('dots')]));
+                menu.appendChild(h('div', { class: 'nl-menu__panel' }, [
+                    item('Move up', 'ee-up', 'up', move(-1), i === 0),
+                    item('Move down', 'ee-down', 'down', move(1), i === arr.length - 1),
+                    item('Duplicate', 'ee-dup', 'copy', function () { var c = clone(b); if (!inColumn) open = {}; open[c.id] = true; arr.splice(i + 1, 0, c); build(); changed(); }),
+                    inColumn ? null : item('Add space below', 'ee-space', 'spacer', function () { arr.splice(i + 1, 0, defaults('spacer')); build(); changed(); }),
+                    item('Delete', 'ee-del', 'trash', function () { arr.splice(i, 1); build(); changed(); }, false, ' is-danger')
+                ]));
+                kids.push(menu);
+            }
+            row.appendChild(h('div', { class: 'nl-block__row' }, kids));
+            if (isOpen) row.appendChild(h('div', { class: 'nl-block__form' }, blockForm(b, inColumn)));
+            return row;
+        }
+
+        function nlList(arr, inColumn) {
+            var wrap = h('div', { class: 'nl-blocks' + (inColumn ? ' nl-blocks--nested' : '') });
+            arr.forEach(function (b, i) { index[b.id] = b; wrap.appendChild(nlRow(arr, i, b, inColumn)); });
+            if (inColumn && editable) wrap.appendChild(addMenu(arr, true));
+            return wrap;
+        }
+
+        function blocksCard() {
+            return h('section', { class: 'nl-card nl-panel nl-panel--tight' }, [
+                h('div', { class: 'nl-panel__head' }, [h('b', {}, 'Your email'), h('span', { class: 'nl-muted' }, editable ? 'Drag to reorder' : '')]),
+                content.blocks.length ? nlList(content.blocks, false) : h('p', { class: 'nl-muted', style: 'margin:0' }, 'No blocks yet. Add one above to start your email.')
+            ]);
+        }
+
+        function brandCard() {
+            var t = content.theme;
+            var sw = h('span', { class: 'nl-brand__sw', 'aria-hidden': 'true' }, [h('i'), h('i'), h('i')]);
+            var meta = h('span', { class: 'nl-muted' });
+            var panel = h('div', { class: 'nl-brand__panel', hidden: true }, themeFields());
+            var edit = h('button', { type: 'button', class: 'nl-step__act', 'aria-expanded': 'false', 'data-role': 'ee-theme', onclick: function () {
+                var show = panel.hidden; panel.hidden = !show; edit.setAttribute('aria-expanded', String(show)); edit.textContent = show ? 'Done' : 'Edit';
+            } }, 'Edit');
+            brandPaint = function () {
+                [t.accent, t.heading_color, t.background].forEach(function (c, k) { sw.children[k].style.background = c || '#fff'; });
+                meta.textContent = String(t.font || '').split(',')[0].replace(/"/g, '') + ' · ' + t.width + 'px wide';
+            };
+            brandPaint();
+            return h('section', { class: 'nl-card nl-brand' }, [h('div', { class: 'nl-brand__row' }, [ic('palette'), h('b', {}, 'Brand'), sw, meta, edit]), panel]);
+        }
+
+        function nlBuild() {
+            body.innerHTML = ''; index = {}; brandPaint = null;
+            body.appendChild(notice);
+            if (content.mode === 'designed') { body.appendChild(paletteCard()); body.appendChild(blocksCard()); body.appendChild(brandCard()); }
+            else body.appendChild(composerCard());
+        }
+
+        function nlPreview() {
+            var who = opts.senderName || 'Your business';
+            var initials = who.split(/\s+/).filter(Boolean).slice(0, 2).map(function (w) { return w.charAt(0).toUpperCase(); }).join('') || 'M';
+            var time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+            mailBody = h('div', { class: 'nl-mail__body' }, [preview]);
+            mail = h('div', { class: 'nl-mail', 'data-device': 'desktop' }, [
+                h('div', { class: 'nl-mail__head' }, [h('span', { class: 'nl-mail__av' }, initials), h('span', { class: 'nl-mail__who' }, [h('b', {}, who), mailSubject]), h('span', { class: 'nl-muted' }, time)]),
+                mailBody
+            ]);
+            var seg = h('div', { class: 'nl-seg', role: 'group', 'aria-label': 'Preview size' }, [['desktop', 'Desktop', 'ee-desktop'], ['mobile', 'Mobile', 'ee-mobile']].map(function (d) {
+                return h('button', { type: 'button', class: d[0] === 'desktop' ? 'is-on' : '', 'aria-pressed': String(d[0] === 'desktop'), 'data-device-btn': d[0], 'data-role': d[2], onclick: function () { setDevice(d[0]); } }, [ic(d[0]), d[1]]);
+            }));
+            preview.addEventListener('load', fitPreview);
+            if (window.ResizeObserver) new ResizeObserver(fitPreview).observe(mail);
+            return h('div', { class: 'nl-preview', 'data-role': 'ee-preview' }, [
+                h('div', { class: 'nl-preview__head' }, [h('b', {}, 'Preview'), seg]),
+                h('div', { class: 'nl-canvas' }, [mail, h('div', { class: 'nl-canvas__note' }, 'This is what your subscribers receive. MotionGrove adds the unsubscribe link.')]),
+                previewNote
+            ]);
+        }
+
+        // The email is laid out at a real device width (so columns behave as they will for the reader) and scaled to fit the card.
+        function fitPreview() {
+            if (!mail) return;
+            var d = null, ch = 0;
+            try { d = preview.contentDocument; } catch (e) { d = null; }
+            if (d && d.documentElement) { preview.style.height = '0px'; ch = d.documentElement.scrollHeight; }
+            ch = ch || 480;
+            preview.style.height = ch + 'px';
+            var avail = mailBody.clientWidth, natural = device === 'mobile' ? 375 : 680, k = Math.min(1, avail / natural);
+            preview.style.transform = k < 1 ? 'scale(' + k + ')' : '';
+            mailBody.style.height = Math.ceil(ch * k) + 'px';
+        }
+
+        function nlSetDevice(d) {
+            device = d;
+            if (!mail) return;
+            mail.setAttribute('data-device', d);
+            [].forEach.call(mail.parentNode.parentNode.querySelectorAll('[data-device-btn]'), function (b) {
+                var on = b.getAttribute('data-device-btn') === d;
+                b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', String(on));
+            });
+            fitPreview();
+        }
+
+        if (NL) {
+            // One listener closes any open block menu when clicking elsewhere.
+            document.addEventListener('click', function (e) {
+                [].forEach.call(root.querySelectorAll('.nl-menu[open]'), function (m) { if (!m.contains(e.target)) m.removeAttribute('open'); });
+            });
+        }
+
         function build() {
+            if (NL) { nlBuild(); return; }
             body.innerHTML = '';
             var modeBar = h('div', { class: 'btn-group btn-group-sm mb-2', role: 'group', 'aria-label': 'Editing mode' }, ['simple', 'designed'].map(function (m) {
                 return h('button', { type: 'button', class: 'btn btn-outline-primary' + (content.mode === m ? ' active' : ''), 'data-role': 'ee-mode-' + m, disabled: !editable, onclick: function () { switchMode(m); } }, m === 'simple' ? 'Simple email' : 'Designed email');
@@ -266,8 +485,13 @@
         }
 
         root.classList.add('ee-root');
-        root.appendChild(h('div', { class: 'ee-grid' }, [h('div', { class: 'ee-edit' }, [body]), previewWrap]));
-        build(); setDevice('desktop'); renderPreview();
+        if (NL) {
+            root.appendChild(body);
+            if (opts.previewRoot) opts.previewRoot.appendChild(nlPreview());
+        } else {
+            root.appendChild(h('div', { class: 'ee-grid' }, [h('div', { class: 'ee-edit' }, [body]), previewWrap]));
+        }
+        build(); setDevice(NL && window.innerWidth < 576 ? 'mobile' : 'desktop'); renderPreview();
 
         return { requestMode: switchMode, getContent: function () { return content; }, refresh: renderPreview, setContent: function (c) { content = c; build(); renderPreview(); } };
     }
