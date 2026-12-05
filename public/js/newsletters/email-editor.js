@@ -294,13 +294,18 @@
             var m = /\|\s*([^}]*?)\s*\}\}$/.exec(token), fb = m && m[1] ? m[1] : '';
             return h('span', { class: 'nl-chip-name', contenteditable: 'false', 'data-token': token, title: fb ? 'First name, or “' + fb + '” if the contact has none' : 'First name' }, 'first name');
         }
+        // Same shape SafeEmailMarkup (the sender) turns into a link; anything else stays plain text.
+        var PART = new RegExp('(\\[([^\\[\\]\\r\\n]{1,200})\\]\\((https?:\\/\\/[^\\s()<>"\']{1,1000}|mailto:[^\\s()<>"\']{3,200})\\))|(' + NAME_TOKEN.source + ')', 'gi');
+        function linkEl(md, label, url) {
+            return h('a', { class: 'nl-link', contenteditable: 'false', 'data-md': md, href: url, title: url + ' · click to edit or remove', role: 'button' }, label);
+        }
         function fillEditor(ed, text) {
             ed.textContent = '';
             var last = 0, m;
-            NAME_TOKEN.lastIndex = 0;
-            while ((m = NAME_TOKEN.exec(text))) {
+            PART.lastIndex = 0;
+            while ((m = PART.exec(text))) {
                 if (m.index > last) ed.appendChild(document.createTextNode(text.slice(last, m.index)));
-                ed.appendChild(chipEl(m[0])); last = m.index + m[0].length;
+                ed.appendChild(m[1] ? linkEl(m[1], m[2], m[3]) : chipEl(m[4])); last = m.index + m[0].length;
             }
             if (last < text.length) ed.appendChild(document.createTextNode(text.slice(last)));
             ed.appendChild(document.createElement('br')); // keeps a trailing newline visible
@@ -310,7 +315,7 @@
             [].forEach.call(node.childNodes, function (c) {
                 if (c.nodeType === 3) out += c.nodeValue;
                 else if (c.nodeType === 1) {
-                    if (c.getAttribute('data-token')) out += c.getAttribute('data-token');
+                    if (c.getAttribute('data-token') || c.getAttribute('data-md')) out += c.getAttribute('data-token') || c.getAttribute('data-md');
                     else if (c.nodeName === 'BR') { if (!(ed && c === ed.lastChild)) out += '\n'; }
                     else { if (out && out.slice(-1) !== '\n') out += '\n'; out += readNode(c, null); }
                 }
@@ -347,9 +352,21 @@
             });
             ed.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); insertText('\n'); } });
             ed.addEventListener('paste', function (e) { e.preventDefault(); insertText((e.clipboardData || window.clipboardData).getData('text/plain').replace(/\r\n?/g, '\n')); });
+            ed.addEventListener('click', function (e) {
+                var a = e.target.closest && e.target.closest('a.nl-link'); if (!a || !editable) return;
+                e.preventDefault();
+                var label = a.textContent, url = a.getAttribute('href');
+                var nl = prompt('Link text', label); if (nl === null) return;
+                var nu = prompt('Link address (https://…). Leave empty to remove the link.', url); if (nu === null) return;
+                nl = nl.trim() || label; nu = nu.trim();
+                var md = '[' + nl + '](' + nu + ')', next;
+                if (!nu) next = document.createTextNode(nl);
+                else { PART.lastIndex = 0; var m = PART.exec(md); next = m && m[0] === md && m[1] ? linkEl(md, m[2], m[3]) : document.createTextNode(md); }
+                a.replaceWith(next); content.body = read(); sync(); changed();
+            });
             ed.addEventListener('blur', function () {
-                // A token typed or pasted as plain text becomes a chip once you leave the field.
-                var typed = [].some.call(ed.childNodes, function (c) { return c.nodeType === 3 && /\{\{\s*contact\.first_name/.test(c.nodeValue); });
+                // A token or link typed or pasted as plain text becomes a chip / styled link once you leave the field.
+                var typed = [].some.call(ed.childNodes, function (c) { if (c.nodeType !== 3) return false; PART.lastIndex = 0; return PART.test(c.nodeValue); });
                 if (typed) fillEditor(ed, read());
             });
             function tb(attrs, kids, fn) {

@@ -134,4 +134,31 @@ class NewslettersEditorPreviewTest extends TestCase
         $this->assertStringContainsString('And pal.', $other->bodyText);
         $this->assertStringContainsString('And pal.', $noList->json('text'));
     }
+
+    public function test_an_edited_link_keeps_its_label_and_destination_in_the_preview_and_the_sent_email(): void
+    {
+        [$customer, $business, $workspace, $groupId] = $this->fixture();
+        $this->authenticateAs($customer);
+
+        // Storage is unchanged plain text: the chip token and a [label](url) link side by side.
+        $body = "Hi {{contact.first_name|there}},\n\n[See our 2027 prints](https://example.com/prints-2027)\n\nThanks";
+
+        $preview = $this->postJson($this->url($workspace, $business, '/render'), ['content' => ['mode' => 'simple', 'body' => $body], 'subject' => 'S', 'contact_group_id' => $groupId])->assertOk();
+
+        $this->post($this->url($workspace, $business), ['name' => 'Note', 'mode' => 'simple']);
+        $n = Newsletter::query()->firstOrFail();
+        $this->putJson($this->url($workspace, $business, '/' . $n->uid), ['subject' => 'S', 'content' => ['mode' => 'simple', 'body' => $body], 'contact_group_id' => $groupId])->assertOk();
+        $this->assertSame($body, $n->fresh()->content['body'], 'the body is stored byte for byte');
+        $this->postJson($this->url($workspace, $business, '/' . $n->uid . '/send'), ['when' => 'now'])->assertOk();
+
+        $ann = collect($this->fakeGoogle->sent)->firstWhere('toEmail', 'ann@example.com');
+        $this->assertNotNull($ann);
+
+        foreach ([$preview->json('html'), $ann->bodyHtml] as $html) {
+            $this->assertMatchesRegularExpression('#<a [^>]*href="https://example\.com/prints-2027"[^>]*>See our 2027 prints</a>#', $html);
+            $this->assertStringContainsString('Hi Ann,', $html);
+            $this->assertStringNotContainsString('](', $html);
+        }
+        $this->assertStringContainsString('https://example.com/prints-2027', $ann->bodyText);
+    }
 }
