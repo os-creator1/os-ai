@@ -832,19 +832,49 @@ class WebsiteController extends CustomerBaseController
         ]);
     }
 
-    /** The progress screen shown right after a generation/rebuild is queued; it polls generationStatus(). */
+    /**
+     * The progress screen shown right after a generation/rebuild is queued; it polls generationStatus().
+     *
+     * A FIRST build (mode=full_generation) renders the redesigned "building" / "draft ready" / failed screen from the
+     * real outcome on the server, so a refresh or a reopened tab reconnects to the very same build. A rebuild keeps
+     * its existing plain screen.
+     */
     public function generationProgress(Request $request, string $workspaceUid, string $businessUid): View|Factory|Application
     {
         $this->authorize('website');
-        $this->resolveEntitledBusiness($workspaceUid, $businessUid);
+        [, $business] = $this->resolveEntitledBusiness($workspaceUid, $businessUid);
         $firstTime = (string) $request->query('mode') === WebsiteGuidedGenerationAttempt::MODE_FULL_GENERATION;
+        $params = [$workspaceUid, $businessUid];
 
-        return view('customer.business.website.generation-progress', [
+        $data = [
             'statusUrl' => route('customer.workspaces.businesses.website.generation.status', [$workspaceUid, $businessUid, 'since' => (int) $request->query('since', 0), 'mode' => (string) $request->query('mode', '')]),
-            'pagesUrl' => route('customer.workspaces.businesses.website.pages.index', [$workspaceUid, $businessUid]),
+            'pagesUrl' => route('customer.workspaces.businesses.website.pages.index', $params),
             // First-time wizard builds land on the preview, and a failure returns to the setup review to retry.
-            'doneUrl' => $firstTime ? route('customer.workspaces.businesses.website.preview', [$workspaceUid, $businessUid]) : route('customer.workspaces.businesses.website.pages.index', [$workspaceUid, $businessUid]),
-            'failUrl' => $firstTime ? route('customer.workspaces.businesses.website.setup.review', [$workspaceUid, $businessUid]) : route('customer.workspaces.businesses.website.pages.index', [$workspaceUid, $businessUid]),
+            'doneUrl' => $firstTime ? route('customer.workspaces.businesses.website.preview', $params) : route('customer.workspaces.businesses.website.pages.index', $params),
+            'failUrl' => $firstTime ? route('customer.workspaces.businesses.website.setup.review', $params) : route('customer.workspaces.businesses.website.pages.index', $params),
+            'firstBuild' => $firstTime,
+        ];
+
+        if (! $firstTime) {
+            return view('customer.business.website.generation-progress', $data);
+        }
+
+        $website = $this->resolveWebsite($business);
+        $outcome = $this->generationOutcome($website, $request);
+
+        return view('customer.business.website.generation-progress', $data + [
+            'state' => $outcome['state'],
+            'outcomeMessage' => $outcome['message'] ?? null,
+            'attemptUid' => $outcome['attempt_uid'] ?? '',
+            'business' => $business,
+            'website' => $website,
+            'progressUrl' => $request->fullUrl(),
+            'studioUrl' => route('customer.workspaces.businesses.website.studio.show', $params),
+            'packagesUrl' => route('customer.workspaces.businesses.website.studio.show', [$workspaceUid, $businessUid, 'packages']),
+            'domainsUrl' => route('customer.workspaces.businesses.website.domains.index', $params),
+            'plannedPages' => $outcome['state'] === 'running' ? $this->plannedPageTitles($business, $website) : [],
+            'draft' => $outcome['state'] === 'succeeded' ? app(\App\Library\Website\GuidedGeneration\FirstBuildDraftSummary::class)->forWebsite($website) : null,
+            'draftPreviewUrl' => $outcome['state'] === 'succeeded' ? $this->draftPreviewUrl($website, $params) : null,
         ]);
     }
 
@@ -858,12 +888,26 @@ class WebsiteController extends CustomerBaseController
         $this->authorize('website');
         [, $business] = $this->resolveEntitledBusiness($workspaceUid, $businessUid);
         $website = $this->resolveWebsite($business);
+
+        $outcome = $this->generationOutcome($website, $request);
+
+        return response()->json(array_filter($outcome, fn ($value) => $value !== null));
+    }
+
+    /**
+     * Shared by the progress screen and its status poll so both always agree: running while a lease is held, otherwise the
+     * newest attempt since the run began decides succeeded or failed.
+     *
+     * @return array{state: string, message?: string, attempt_uid?: string}
+     */
+    private function generationOutcome(Website $website, Request $request): array
+    {
         $since = \Illuminate\Support\Carbon::createFromTimestamp(max(0, (int) $request->query('since', 0)));
 
         try {
             $this->generationCoordinator->runExclusive($website, fn () => null);
         } catch (GenerationInProgressException) {
-            return response()->json(['state' => 'running']);
+            return ['state' => 'running'];
         }
 
         $attempt = WebsiteGuidedGenerationAttempt::where('website_id', $website->id)->where('created_at', '>=', $since)->orderByDesc('id')->first();
@@ -871,14 +915,48 @@ class WebsiteController extends CustomerBaseController
         if ($attempt !== null && $attempt->status === WebsiteGuidedGenerationAttempt::STATUS_SUCCEEDED) {
             $rebuilt = (string) $request->query('mode') === WebsiteGuidedGenerationAttempt::MODE_REBUILD && $website->published_revision_id !== null;
 
-            return response()->json(['state' => 'succeeded', 'message' => $rebuilt
+            return ['state' => 'succeeded', 'attempt_uid' => $attempt->uid, 'message' => $rebuilt
                 ? 'Draft rebuilt with AI. Your currently published site is unaffected until you review and publish this draft.'
-                : 'Draft content generated. Review and edit before publishing.']);
+                : 'Draft content generated. Review and edit before publishing.'];
         }
 
-        return response()->json(['state' => 'failed', 'message' => $attempt !== null && $attempt->failure_reason
+        return ['state' => 'failed', 'message' => $attempt !== null && $attempt->failure_reason
             ? \App\Library\Website\GuidedGeneration\GenerationFailureMessage::forCustomer($attempt->failure_reason)
-            : "We couldn't finish building your website this time. Your existing draft is unchanged — please try again."]);
+            : "We couldn't finish building your website this time. Your existing draft is unchanged — please try again."];
+    }
+
+    /** The exact draft that was just saved: its home page, by uid (the preview route renders the current draft only). */
+    private function draftPreviewUrl(Website $website, array $params): string
+    {
+        $homeUid = $website->pages()->where('is_home', true)->value('uid');
+
+        return $homeUid !== null
+            ? route('customer.workspaces.businesses.website.preview', [...$params, $homeUid])
+            : route('customer.workspaces.businesses.website.preview', $params);
+    }
+
+    /**
+     * The page titles the first build is writing, from the same plan the Review screen showed — a plain read of the
+     * owner's saved answers, no provider call. Never throws; an empty list just hides the panel.
+     *
+     * @return array<int, string>
+     */
+    private function plannedPageTitles(Business $business, Website $website): array
+    {
+        try {
+            $response = \App\Models\QuestionnaireResponse::where('business_id', $business->id)->where('website_id', $website->id)->latest('id')->first();
+            $template = WebsiteTemplate::where('key', $website->template_key)->first();
+
+            if ($response === null || $template === null) {
+                return [];
+            }
+
+            $plan = app(\App\Library\Website\Setup\WebsitePlanSummary::class)->forResponse($business, $website, $template, $response);
+
+            return array_values(array_map(fn (array $page) => (string) $page['title'], $plan['included']));
+        } catch (\Throwable) {
+            return [];
+        }
     }
 
     /**

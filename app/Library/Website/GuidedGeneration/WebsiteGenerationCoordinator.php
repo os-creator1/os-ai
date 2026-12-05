@@ -78,6 +78,23 @@ final class WebsiteGenerationCoordinator
     }
 
     /**
+     * When the Website's current generation lease started, or null when no run holds one. A plain read (no lock, no
+     * recovery): it only answers "is a build in flight?" so a reopened page can reconnect to it. An expired lease still
+     * answers true on purpose — the progress screen's own status poll is what recovers it (as a failure), so a
+     * crashed worker never leaves the owner with no screen at all.
+     */
+    public function leaseStartedAt(Website $website): ?\Illuminate\Support\Carbon
+    {
+        $fresh = Website::query()->whereKey($website->id)->first(['id', 'generation_lease_token', 'generation_lease_started_at']);
+
+        if ($fresh === null || $fresh->generation_lease_token === null) {
+            return null;
+        }
+
+        return $fresh->generation_lease_started_at ?? now();
+    }
+
+    /**
      * Independent-review correction round 5 (item 1) — THE canonical
      * mutation boundary for anything that must never interleave with a
      * generation/rebuild on this Website. Round 4's `assertNotLeased()`
