@@ -240,6 +240,7 @@ final class WebsiteSectionValidator
                 'heading' => 'nullable|string|max:120',
                 // Optional paragraph under the heading (the owner's own wording for a destination page).
                 'intro' => 'nullable|string|max:1500',
+                'intro_size' => 'nullable|in:small,medium,large',
                 'items' => 'required|array|min:1|max:20',
                 'items.*.name' => 'required|string|max:160',
                 'items.*.description' => 'nullable|string|max:800',

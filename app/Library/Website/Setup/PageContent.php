@@ -61,6 +61,7 @@ final class PageContent
             'features' => ['label' => 'Feature rows', 'fields' => [
                 'features_heading' => ['label' => 'Feature rows heading', 'type' => 'text', 'max' => 120],
                 'features_intro' => ['label' => 'Feature rows introduction', 'type' => 'textarea', 'max' => 1500],
+                'features_size' => ['label' => 'Size of that introduction', 'type' => 'choice', 'max' => 0, 'options' => ['small' => 'Small', 'medium' => 'Medium', 'large' => 'Large'], 'help' => 'Standard (the default) keeps the template\'s own size; pick Small, Medium or Large to match how this page sets its introduction.'],
                 'features_rows' => ['label' => 'Feature row wording', 'type' => 'markup', 'max' => 4000, 'help' => 'One block per row, in order: the first line is the row heading, the lines under it are its text. Separate rows with a blank line.'],
             ]],
             'row_photos' => ['label' => 'Feature row photos (optional)', 'fields' => self::rowPhotoFields()],

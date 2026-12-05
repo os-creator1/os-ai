@@ -2538,3 +2538,76 @@ figure img.wd-row-photo-phone, .wd-reference-kaleb .wd-ref-feature-rows figure i
 @media (min-width: 1200px) {
     .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-hero-ctas .wd-btn { height: 61px; min-height: 0; padding: 0 40px; line-height: 61px; margin-top: 8px; }
 }
+
+/* Standard availability text on the city pages (measured on the reference Petal, Hattiesburg, Laurel and Jackson pages): 30px/36px at tablet and
+   desktop (1040px wide at desktop), 18px/21.6px on phones. The compact choice (Ocean Springs, Biloxi, Gulfport) is a separate rule. Event and booth
+   pages keep their own 21px text. */
+@media (min-width: 768px) {
+    .wd-reference-kaleb:has(main .wd-hero-inner-page):has(.wd-ref-dest-area) .wd-ref-availability .website-cta > p:not(.wd-cta-body-compact) { font: 400 30px/36px var(--wd-font-body); }
+}
+@media (min-width: 1200px) {
+    .wd-reference-kaleb:has(main .wd-hero-inner-page):has(.wd-ref-dest-area) .wd-ref-availability .website-cta > p:not(.wd-cta-body-compact) { width: 1040px; max-width: none; }
+}
+@media (max-width: 767px) {
+    .wd-reference-kaleb:has(main .wd-hero-inner-page):has(.wd-ref-dest-area) .wd-ref-availability .website-cta > p:not(.wd-cta-body-compact) { font: 400 18px/21.6px var(--wd-font-body); }
+}
+
+/* Size of the feature-rows introduction (an owner choice; measured on the reference city pages): Small 16px/20.8px at every width; Medium 21px/25.2px,
+   18px/21.6px on phones; Large 30px/36px, 18px/21.6px on phones. */
+.wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-feature-rows .wd-features-intro.wd-features-intro-small { font: 400 16px/20.8px var(--wd-font-body); }
+.wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-feature-rows .wd-features-intro.wd-features-intro-medium { font: 400 21px/25.2px var(--wd-font-body); }
+.wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-feature-rows .wd-features-intro.wd-features-intro-large { font: 400 30px/36px var(--wd-font-body); }
+@media (max-width: 767px) {
+    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-feature-rows .wd-features-intro.wd-features-intro-medium,
+    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-feature-rows .wd-features-intro.wd-features-intro-large { font: 400 18px/21.6px var(--wd-font-body); }
+}
+/* City pages' standard availability text sits 10.4px under its heading on phones (the shared inner-page rule pulls it up by 2.8px for the event pages). */
+@media (max-width: 767px) {
+    .wd-reference-kaleb:has(main .wd-hero-inner-page):has(.wd-ref-dest-area) .wd-ref-availability .website-cta > p:not(.wd-cta-body-compact) { margin-top: 10.4px; }
+}
+
+/* Medium and Large introductions on phones (measured on the reference Hattiesburg page at 390 and 320px): 30px side gutters, 40px under the heading,
+   and the first feature row 35px below the text. */
+@media (max-width: 767px) {
+    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-feature-rows .wd-features-intro.wd-features-intro-medium,
+    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-feature-rows .wd-features-intro.wd-features-intro-large { margin: 40px 0 0; padding: 0 30px; }
+    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-feature-rows .wd-features-intro.wd-features-intro-medium ~ .website-backdrops-grid figure:first-child,
+    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-feature-rows .wd-features-intro.wd-features-intro-large ~ .website-backdrops-grid figure:first-child { margin-top: 35px; }
+    .wd-reference-kaleb:has(main .wd-hero-inner-page):has(.wd-ref-dest-area) .wd-ref-availability .website-cta > p:not(.wd-cta-body-compact) { padding: 0; }
+}
+
+/* City pages on phones (measured on the reference Hattiesburg page): the dark availability band ends 60px under its button and the button is 51px high.
+   The shared inner-page rule that adds 12px is for the event pages. */
+@media (max-width: 767px) {
+    .wd-reference-kaleb:has(main .wd-hero-inner-page):has(.wd-ref-dest-area) .wd-band.wd-ref-availability:not(:has(.wd-cta-body-compact)) { padding-bottom: 59.3px; }
+    .wd-reference-kaleb:has(main .wd-hero-inner-page):has(.wd-ref-dest-area) .wd-ref-availability .wd-btn { height: 51px; }
+}
+
+/* FAQ heading on the inner pages' phones (measured on the reference city and event pages; the home page keeps 56px): 35px/31.5px, 32px above the questions. */
+@media (max-width: 767px) {
+    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-faq .wd-section-title { margin: 0 0 32px; font: 500 35px/31.5px "Sen", var(--wd-font-head); }
+}
+
+/* Reviews on the city pages' phones (measured on the reference Hattiesburg page at 390px; the home page's own rules are above): the band has 20px above
+   the logo row, which sits 40px lower than the band's padding, 40px between the logo and the first review and between reviews, 30px side gutters
+   (a 330px text column) and 70px under the last review. */
+@media (max-width: 767px) {
+    .wd-reference-kaleb:has(main .wd-hero-inner-page):has(.wd-ref-dest-area) .wd-band.wd-ref-reviews { padding: 20px 0 70px; }
+    .wd-reference-kaleb:has(main .wd-hero-inner-page):has(.wd-ref-dest-area) .wd-ref-reviews .website-testimonials-row { margin-top: 50px; }
+    .wd-reference-kaleb:has(main .wd-hero-inner-page):has(.wd-ref-dest-area) .wd-ref-reviews .wd-review-image { margin: 0 0 40px; line-height: 0; }
+    .wd-reference-kaleb:has(main .wd-hero-inner-page):has(.wd-ref-dest-area) .wd-ref-reviews .website-testimonial-card { padding: 0 30px; margin-bottom: 40px; border: 0; }
+    .wd-reference-kaleb:has(main .wd-hero-inner-page):has(.wd-ref-dest-area) .wd-ref-reviews .website-testimonial-card:first-child { margin-bottom: 40px; }
+    .wd-reference-kaleb:has(main .wd-hero-inner-page):has(.wd-ref-dest-area) .wd-ref-reviews .website-testimonial-card:last-child { margin-bottom: 0; }
+}
+
+/* Review text on the city pages' phones: the reference sets it in italic "Google Sans", Roboto, Arial inside a Lato paragraph, so its lines are 21.8px apart
+   and it wraps a little narrower than plain Arial (8, 6 and 4 lines for the Hattiesburg reviews at 390px). */
+@media (max-width: 767px) {
+    .wd-reference-kaleb:has(main .wd-hero-inner-page):has(.wd-ref-dest-area) .wd-ref-reviews .wd-review-text { font: italic 400 16px/21.8px "Google Sans", Roboto, Arial, sans-serif; }
+}
+
+/* Venues heading on phones (measured on the reference Hattiesburg page at 390px): the script heading's lines are 58.5px apart (four lines = 234px, not 194px)
+   with the glyphs 4px lower in the line, and the first venue starts 20px under it. */
+@media (max-width: 767px) {
+    .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-venues .wd-section-title { line-height: 58.5px; margin-bottom: 20px; padding: 0; position: relative; top: 4.25px; }
+}

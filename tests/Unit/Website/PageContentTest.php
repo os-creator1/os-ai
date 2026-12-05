@@ -201,6 +201,14 @@ final class PageContentTest extends TestCase
         $this->assertArrayNotHasKey('faq_link', $dropped);
     }
 
+    public function test_the_features_introduction_size_only_accepts_its_listed_options(): void
+    {
+        foreach (['small', 'medium', 'large'] as $size) {
+            $this->assertSame($size, PageContent::normalize(['features_size' => $size], [])['features_size']);
+        }
+        $this->assertArrayNotHasKey('features_size', PageContent::normalize(['features_size' => 'huge'], []));
+    }
+
     public function test_every_photo_list_field_advertises_and_enforces_its_own_maximum(): void
     {
         $uids = array_map(fn ($n) => sprintf('%08d-0000-0000-0000-000000000000', $n), range(1, 5));

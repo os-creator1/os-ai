@@ -1,6 +1,8 @@
 {
  "pages": {
   "area:Petal": {
+   "faq_link": "hide",
+   "features_size": "small",
    "hero_eyebrow": "Your Premiere",
    "hero_headline": "Photo Booth Experiences in Petal",
    "hero_text": "Elevate your events with our premium photo booth experiences in Petal. Check availability for your\ndate!",
@@ -31,6 +33,7 @@
    "content": "## Why Petal Loves Our Photo Booth Rentals\n\nPetal is more than just another city we serve — it’s home. Being based here gives us a unique advantage because we understand the local event scene, venues, and what makes celebrations in this area special. Our Petal photo booth rentals are built to serve weddings, private parties, school functions, and company events with premium entertainment that feels polished and memorable.\n\nWhether your event is hosted at a wedding venue, private estate, church, or community event space, our photo booth setups blend seamlessly into the environment while giving guests a fun, interactive keepsake experience. Every setup includes premium backdrops, professional lighting, instant digital sharing, and custom print designs tailored to your event.\n\nFrom weddings and birthdays to company parties and school celebrations, our Petal photo booth rentals help turn important moments into lasting memories."
   },
   "area:Ocean Springs": {
+   "faq_link": "hide",
    "hero_eyebrow": "Your Premiere",
    "hero_headline": "Photo Booth Experiences in Ocean Springs",
    "hero_text": "Elevate your events with our premium photo booth experiences in Ocean Springs. Check availability for your\ndate!",
@@ -63,6 +66,8 @@
    "badge_space": "none"
   },
   "area:Hattiesburg": {
+   "faq_link": "hide",
+   "features_size": "medium",
    "hero_eyebrow": "Your Premiere",
    "hero_headline": "Photo Booth Experiences in Hattiesburg",
    "hero_text": "Elevate your events with our premium photo booth experiences in Hattiesburg. Check availability for your\ndate!",
@@ -93,6 +98,8 @@
    "content": "## Why Hattiesburg Loves Our Photo Booth Rentals\n\nHattiesburg is one of Mississippi’s most active cities for weddings, university events, and private celebrations, making it the perfect place for unforgettable photo booth experiences. From elegant wedding venues to downtown event spaces and Southern Miss celebrations, our Hattiesburg photo booth rentals are designed to match the energy and style of every event.\n\nWhether you're planning a wedding, company party, graduation event, or private celebration, our photo booth setups blend seamlessly into your venue while giving guests an interactive keepsake experience. Every setup includes premium backdrops, professional lighting, instant digital sharing, and custom print designs made specifically for your event.\n\nOur goal is simple: create an experience your guests actually remember. From weddings and corporate events to birthdays and university celebrations, our Hattiesburg photo booth rentals keep guests engaged and leave them with memories they’ll want to keep forever."
   },
   "area:Laurel": {
+   "faq_link": "hide",
+   "features_size": "small",
    "hero_eyebrow": "Your Premiere",
    "hero_headline": "Photo Booth Experiences in Laurel",
    "hero_text": "Elevate your events with our premium photo booth experiences in Laurel. Check availability for your\ndate!",
@@ -123,6 +130,8 @@
    "content": "## Why Laurel Loves Our Photo Booth Rentals\n\nLaurel is known for its Southern charm, historic venues, and unforgettable celebrations, making it one of Mississippi’s most unique places to host weddings and private events. Our Laurel photo booth rentals are designed to fit the atmosphere of elegant wedding receptions, community gatherings, and private celebrations while giving guests an experience they’ll remember.\n\nWhether your event is hosted at a historic downtown venue, a rustic wedding space, or a private estate, our photo booth setups blend seamlessly into the environment while adding premium entertainment. Every setup includes professional lighting, custom print designs, premium backdrops, and instant digital sharing to create a polished guest experience.\n\nFrom weddings and birthday parties to company events and community celebrations, our Laurel photo booth rentals help turn special moments into lasting memories."
   },
   "area:Biloxi": {
+   "faq_link": "hide",
+   "features_size": "large",
    "hero_eyebrow": "Your Premiere",
    "hero_headline": "Photo Booth Experiences in Biloxi",
    "hero_text": "Elevate your events with our premium photo booth experiences in Biloxi. Check availability for your\ndate!",
@@ -154,6 +163,8 @@
    "features_intro": "Every Biloxi event has its own style, and our most requested photo booth features help create a fully customized experience. For weddings, elegant backdrops and luxury red carpet setups are often some of the most popular choices, especially at upscale venues and waterfront receptions. Corporate events in Biloxi often choose branded overlays and instant sharing options to increase guest engagement and brand visibility. For birthday parties, reunions, and private celebrations, premium props and custom print designs remain guest favorites for creating memorable keepsakes."
   },
   "area:Gulfport": {
+   "faq_link": "hide",
+   "features_size": "small",
    "hero_eyebrow": "Your Premiere",
    "hero_headline": "Photo Booth Experiences in Gulfport",
    "hero_text": "Elevate your events with our premium photo booth experiences in Gulfport. Check availability for your\ndate!",
@@ -186,6 +197,8 @@
    "badge_space": "half"
   },
   "area:Jackson": {
+   "faq_link": "hide",
+   "features_size": "small",
    "hero_eyebrow": "Your Premiere",
    "hero_headline": "Photo Booth Experiences in Jackson",
    "hero_text": "Elevate your events with our premium photo booth experiences in Jackson. Check availability for your\ndate!",
