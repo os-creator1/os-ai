@@ -150,6 +150,14 @@ class FirstBuildScreensTest extends TestCase
         $this->assertMatchesRegularExpression('#<a class="btn btn-primary" href="' . preg_quote($preview, '#') . '"[^>]*data-testid="draft-review-cta"#', $ready->getContent());
         $this->get($preview)->assertOk();
 
+        // The two buttons, label by destination: the primary opens the new draft's home page; the secondary opens Website Studio
+        // (there is no separate full-site preview route, so it is not labelled as one).
+        $studio = route('customer.workspaces.businesses.website.studio.show', [$this->workspace->uid, $this->business->uid]);
+        $this->assertMatchesRegularExpression('#<a class="btn btn-primary" href="' . preg_quote($preview, '#') . '"[^>]*data-testid="draft-review-cta"[^>]*>\s*Review your website#', $ready->getContent());
+        $this->assertMatchesRegularExpression('#<a class="btn btn-outline-secondary" href="' . preg_quote($studio, '#') . '" data-testid="draft-studio-cta">Open Website Studio</a>#', $ready->getContent());
+        $ready->assertDontSee('Preview full site');
+        $this->get($studio)->assertOk();
+
         // The numbers are counted from the saved draft.
         $this->assertStringContainsString('<b>' . $website->pages()->count() . '</b><span>pages written</span>', $ready->getContent());
 

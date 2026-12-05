@@ -18,7 +18,7 @@
             <p class="fb-ready-lede">All {{ $draft['pages'] }} {{ \Illuminate\Support\Str::plural('page', $draft['pages']) }} {{ $draft['pages'] === 1 ? 'is' : 'are' }} written. Take a look, fix anything that isn't quite right, then publish when you're happy.</p>
             <div class="fb-actions">
                 <a class="btn btn-primary" href="{{ $draftPreviewUrl }}" data-testid="draft-review-cta" data-draft-home-uid="{{ $draft['home_page_uid'] }}">Review your website <svg class="fb-ic" viewBox="0 0 24 24" aria-hidden="true" style="width:17px;height:17px"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-                <a class="btn btn-outline-secondary" href="{{ $studioUrl }}" data-testid="draft-studio-cta">Preview full site</a>
+                <a class="btn btn-outline-secondary" href="{{ $studioUrl }}" data-testid="draft-studio-cta">Open Website Studio</a>
             </div>
             <span class="fb-lock">{!! $lock !!}Your live site doesn't change until you publish this draft.</span>
         </div>
