@@ -351,6 +351,17 @@
                 content.body = read(); sync(); changed();
             });
             ed.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); insertText('\n'); } });
+            // Copy / cut put the stored syntax on the clipboard, so a moved chip or link keeps its token and destination.
+            function clip(e, cut) {
+                var sel = window.getSelection();
+                if (!sel.rangeCount || sel.isCollapsed || !ed.contains(sel.anchorNode) || !ed.contains(sel.focusNode)) return;
+                var r = sel.getRangeAt(0);
+                e.clipboardData.setData('text/plain', readNode(r.cloneContents(), null));
+                e.preventDefault();
+                if (cut && editable) { r.deleteContents(); if (!ed.lastChild || ed.lastChild.nodeName !== 'BR') ed.appendChild(document.createElement('br')); content.body = read(); sync(); changed(); }
+            }
+            ed.addEventListener('copy', function (e) { clip(e, false); });
+            ed.addEventListener('cut', function (e) { clip(e, true); });
             ed.addEventListener('paste', function (e) { e.preventDefault(); insertText((e.clipboardData || window.clipboardData).getData('text/plain').replace(/\r\n?/g, '\n')); });
             ed.addEventListener('click', function (e) {
                 var a = e.target.closest && e.target.closest('a.nl-link'); if (!a || !editable) return;
