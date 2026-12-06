@@ -160,6 +160,15 @@ final class SeedHejanandCommandTest extends TestCase
         $this->assertSame(0, \App\Models\QuestionnaireResponse::where('business_id', $this->business->id)->count());
 
         $this->artisan('website:seed-kaleb', $args + ['--apply' => true])->assertSuccessful();
+        // Diagnostic: record any over-long meta description with its page, so a refusal names the page instead of only the rule.
+        $tooLong = [];
+        \Illuminate\Support\Facades\Validator::resolver(function ($translator, $data, $rules, $messages, $attributes) use (&$tooLong) {
+            if (isset($data['meta_description']) && mb_strlen((string) $data['meta_description']) > 160) {
+                $tooLong[] = ($data['slug'] ?? '(home)') . ' (' . mb_strlen((string) $data['meta_description']) . '): ' . $data['meta_description'];
+            }
+
+            return new \Illuminate\Validation\Validator($translator, $data, $rules, $messages, $attributes);
+        });
         $generate = $this->post($this->url('generate'), ['answers_revision' => $this->wizardSession()->answers_revision]);
         $generate->assertRedirect();
 
@@ -169,7 +178,7 @@ final class SeedHejanandCommandTest extends TestCase
         $this->assertSame(
             \App\Models\WebsiteGuidedGenerationAttempt::STATUS_SUCCEEDED,
             $attempt?->status,
-            'Generate did not succeed: status=' . ($attempt?->status ?? 'no attempt') . ' reason=' . ($attempt?->failure_reason ?? '-') . ' redirect=' . $generate->headers->get('Location') . ' flash=' . json_encode(session('message'))
+            'Generate did not succeed: status=' . ($attempt?->status ?? 'no attempt') . ' reason=' . ($attempt?->failure_reason ?? '-') . ' redirect=' . $generate->headers->get('Location') . ' flash=' . json_encode(session('message')) . ' tooLong=' . json_encode($tooLong, JSON_UNESCAPED_UNICODE)
         );
         $this->assertSame('photo_booth_reference_kaleb', $website->template_key);
 
