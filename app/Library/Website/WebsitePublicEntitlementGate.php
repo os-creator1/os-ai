@@ -39,6 +39,17 @@ final class WebsitePublicEntitlementGate
             return false;
         }
 
+        return $this->businessMayServe($website);
+    }
+
+    /** Whether this site's draft may be shown at its public preview address: everything `allows()` checks except that it is published. */
+    public function allowsPreview(Website $website): bool
+    {
+        return $this->businessMayServe($website);
+    }
+
+    private function businessMayServe(Website $website): bool
+    {
         $business = $website->business;
 
         if ($business === null || $business->status !== BusinessStatus::Active) {

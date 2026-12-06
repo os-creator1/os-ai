@@ -21,6 +21,13 @@
         </x-alert>
     @endif
 
+    @if ($website->previewUrl() !== null)
+        <x-alert variant="accent" class="mb-3">
+            Preview link (anyone with it can open the current draft, no login):
+            <a href="{{ $website->previewUrl() }}" target="_blank" rel="noopener">{{ $website->previewUrl() }}</a>
+        </x-alert>
+    @endif
+
     @if (! empty($mediaWarnings))
         <x-alert variant="warning" class="mb-3">
             <strong>Missing media checklist:</strong>
