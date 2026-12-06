@@ -132,6 +132,11 @@ jobs:
         run: |
           php artisan test tests/Feature/Website/Acceptance/KalebReferenceBuildTest.php --filter='another_business|page_content_survives' --log-junit /tmp/other-business.xml
           php -r '$x = simplexml_load_file("/tmp/other-business.xml"); $n = count($x->xpath("//testcase")); $s = count($x->xpath("//testcase/skipped")); fwrite(STDOUT, "Discovered other-business and page-content round-trip tests: $n (skipped: $s)\n"); if ($n !== 2 || $s !== 0) exit(1);'
+      - name: Run the Hejanand (The Photo Dump Co.) seed inputs and refusal guard, enforce discovery (full build skipped until the owner's photos exist)
+        shell: bash
+        run: |
+          php artisan test tests/Feature/Website/Acceptance/SeedHejanandCommandTest.php --log-junit /tmp/hejanand-seed.xml
+          php -r '$x = simplexml_load_file("/tmp/hejanand-seed.xml"); $n = count($x->xpath("//testcase")); $s = count($x->xpath("//testcase/skipped")); fwrite(STDOUT, "Discovered Hejanand seed tests: $n (skipped: $s)\n"); if ($n !== 4 || $s !== 1) exit(1);'
       - name: Run guided generation and affected page-budget regressions
         run: >-
           php artisan test

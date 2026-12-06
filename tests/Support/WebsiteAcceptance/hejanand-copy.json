@@ -1,0 +1,70 @@
+{
+    "business": {},
+    "copy": {
+        "announcement_text": "NOW BOOKING - DM US YOUR EVENT DATE TO CHECK AVAILABILITY",
+        "hero_eyebrow": "Photo Booth Rentals + Fun Props",
+        "hero_headline": "Good vibes. Great pics. Lasting memories.",
+        "hero_subtitle": "Photo booth rentals for weddings, birthdays, quinceañeras, baby showers and more in Sacramento, CA and surrounding areas.",
+        "intro_heading": "Your next photo dump *starts here!*",
+        "services_heading": "Packages & *Pricing*",
+        "services_eyebrow": "FIND YOUR PACKAGE",
+        "services_intro": "Find the photo experience that fits your celebration. Every package comes with an iPad photo booth, unlimited digital photos, digital sharing, fun props and custom overlays.",
+        "booth_label": "PACKAGE",
+        "availability_heading": "Check Availability For Your Event Date!",
+        "availability_body": "Send us your event date, location and event type and we'll check what's open and send you a custom quote.",
+        "features_heading": "Backdrops & Props For Every Occasion",
+        "events_heading": "*Event Types*",
+        "areas_heading": "*Areas We Serve*",
+        "reviews_heading": "",
+        "closing_eyebrow": "Capture • Celebrate • Create Memories",
+        "closing_heading": "Let's make your next event unforgettable!",
+        "closing_note": "You bring the people, we'll capture the memories!",
+        "footer_service_line": "Serving Sacramento, CA and surrounding areas",
+        "faq_heading": "Good To Know"
+    },
+    "about": "The Photo Dump Co. is a photo booth rental company serving Sacramento, CA and surrounding areas. We bring the photo booth, backdrop and props to your event, and your guests can take as many photos as they want and share them right away. From sweet family moments to silly poses with friends, every picture tells a story, and we love being part of it. Planning a birthday, wedding, quinceañera, baby shower or special celebration? You bring the people, we'll capture the memories.",
+    "booths": {
+        "basic": {
+            "name": "Basic Package",
+            "description": "$250 - 4-hour rental.\n\nIncludes a classic backdrop (white or black), an iPad photo booth, unlimited digital photos, digital sharing, fun props and custom overlays. A $50 deposit secures your date; the remaining $200 balance is due on the day of your event.",
+            "cover": "",
+            "extras": []
+        },
+        "deluxe": {
+            "name": "Deluxe Package",
+            "description": "$350 - 4-hour rental.\n\nIncludes a shimmer backdrop (gold or hot pink), an iPad photo booth, unlimited digital photos, digital sharing, fun props and custom overlays. A $50 deposit secures your date; the remaining $300 balance is due on the day of your event.",
+            "cover": "",
+            "extras": []
+        },
+        "premium": {
+            "name": "Premium Package",
+            "description": "$550 - 8-hour rental (top tier).\n\nIncludes your choice of any backdrop, an iPad photo booth, unlimited digital photos, digital sharing, fun props, custom overlays and your choice of LED sign. A $50 deposit secures your date; the remaining $500 balance is due on the day of your event.",
+            "cover": "",
+            "extras": []
+        }
+    },
+    "events": {
+        "weddings": {"name": "Weddings", "description": "Pick your favorite backdrop, strike a pose and make memories worth keeping at your wedding. We bring the photo booth, backdrop and props to your event.", "preset": "weddings"},
+        "birthdays": {"name": "Birthdays", "description": "Choose a backdrop, add an LED sign such as Happy 18th Birthday, and let the pictures do the talking at your birthday celebration.", "preset": "private_parties"},
+        "quinceaneras": {"name": "Quinceañeras", "description": "Pair one of our backdrops with an LED neon sign such as Mis Quince for your quinceañera.", "preset": "private_parties"},
+        "baby-showers": {"name": "Baby Showers", "description": "Add an LED sign such as Oh Baby to one of our backdrops for your baby shower.", "preset": "private_parties"},
+        "bridal-showers": {"name": "Bridal Showers", "description": "Fun props, stylish backdrops and unlimited digital photos for your bridal shower.", "preset": "private_parties"},
+        "corporate-events": {"name": "Corporate Events", "description": "A photo booth, backdrop and props brought to your corporate event in Sacramento, CA and surrounding areas.", "preset": "corporate"}
+    },
+    "faq": [
+        {"question": "WHAT'S INCLUDED IN A RENTAL?", "answer": "Every package includes an iPad photo booth, unlimited digital photos, digital sharing, fun props and custom overlays. Backdrops are included too: classic white or black on Basic, a shimmer backdrop in gold or hot pink on Deluxe, and your choice of any backdrop on Premium, which also includes your choice of LED sign."},
+        {"question": "HOW LONG ARE THE RENTALS?", "answer": "We offer 4-hour and 8-hour packages. Basic and Deluxe are 4-hour rentals; Premium is an 8-hour rental."},
+        {"question": "HOW DO I BOOK?", "answer": "Send us a message with your event details (date, location and event type). We'll confirm our availability and send you a custom quote. To secure your date, review and sign your rental agreement and submit your deposit. A signed agreement is required."},
+        {"question": "HOW MUCH IS THE DEPOSIT?", "answer": "A $50 deposit is required upon signing the rental agreement to secure your date. Deposits are applied toward the total rental price, and the remaining balance is due on the day of your event."},
+        {"question": "HOW CAN I PAY?", "answer": "We accept Cash App, Zelle or cash."},
+        {"question": "WHAT IF I NEED TO CANCEL OR RESCHEDULE?", "answer": "If your event is 14 days or fewer away, the deposit is non-refundable. Rescheduling is subject to availability."},
+        {"question": "DO YOU PROVIDE PRINTS?", "answer": "No. Our service is digital photos only, with no physical prints. Your guests can take as many digital photos as they want and share them right away."},
+        {"question": "ARE PROPS INCLUDED?", "answer": "Yes, props are included in every package."},
+        {"question": "WHERE DO YOU SERVE?", "answer": "Sacramento, CA and surrounding areas."},
+        {"question": "CAN I ADD AN LED NEON SIGN?", "answer": "Yes. Pick your favorite sign, such as Oh Baby, Happy 18th Birthday or Mis Quince, and pair it with one of our backdrops. A choice of LED sign is included with the Premium Package."}
+    ],
+    "gallery": [],
+    "badges": [],
+    "closing_background": null,
+    "logo": null
+}
