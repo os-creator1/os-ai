@@ -130,6 +130,9 @@ final class SeedHejanandCommandTest extends TestCase
         $this->assertSame(['Basic Package', 'Deluxe Package', 'Premium Package'], array_column($in['booths'], 'name'));
         $this->assertSame(['Weddings', 'Corporate Events', 'Birthdays', 'Quinceañeras'], array_column($in['events'], 'name'));
         $this->assertSame([], HejanandReferenceInputs::missingCopy());
+        foreach ($in['events'] as $e) {
+            $this->assertLessThanOrEqual(160, mb_strlen($e['description']), "event '{$e['name']}' description feeds a meta description (max 160)");
+        }
         $this->assertEmpty($in['logo'], 'no logo file was supplied');
         $this->assertCount(9, $in['backdrop_catalog']);
         $blob = (string) json_encode($in);

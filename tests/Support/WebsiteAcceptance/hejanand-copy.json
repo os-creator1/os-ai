@@ -54,7 +54,7 @@
     "events": {
         "weddings": {
             "name": "Weddings",
-            "description": "Our focus: pick your favorite backdrop, strike a pose and make memories worth keeping at your wedding. We bring the photo booth, backdrop and props to your event.",
+            "description": "Our focus: choose your favorite backdrop, strike a pose and make memories worth keeping at your wedding. We bring the booth, backdrop and props.",
             "preset": "weddings"
         },
         "corporate-events": {
