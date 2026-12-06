@@ -213,6 +213,9 @@
 
         'url'            => env('APP_URL', 'http://localhost'),
         'asset_url'      => env('ASSET_URL', ''),
+
+        // The host that serves every generated website that has no real domain yet, at /preview{code} (no login). Blank turns the address off.
+        'website_preview_host' => strtolower(trim((string) env('WEBSITE_PREVIEW_HOST', 'motiongrovebooth.com'))),
         'terms_of_use'   => env('TERMS_OF_USE', ''),
         'privacy_policy' => env('PRIVACY_POLICY', ''),
 

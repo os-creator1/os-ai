@@ -470,6 +470,10 @@
     Route::post('analytics/handoff/redeem', 'Public\WebsiteAnalyticsHandoffController@redeem')
         ->middleware('throttle:analytics-handoff')->name('public.analytics.handoff.redeem');
 
+    // A generated site that has no real domain yet, by its short numeric code: /preview48213, /preview48213/gallery (see WebsitePreviewController).
+    Route::get('preview{code}', 'Public\WebsitePreviewController@show')->where('code', '[0-9]{5,12}')->middleware('throttle:120,1')->name('public.website.preview');
+    Route::get('preview{code}/{slug}', 'Public\WebsitePreviewController@show')->where('code', '[0-9]{5,12}')->where('slug', '[A-Za-z0-9._~-]+')->middleware('throttle:120,1')->name('public.website.preview.page');
+
     Route::prefix('sites')->group(function () {
         Route::get('{website:public_id}', 'Public\WebsiteController@home')->whereUuid('website')->middleware('attribution.capture')->name('public.website.home')
             ->missing(fn () => abort(404));
