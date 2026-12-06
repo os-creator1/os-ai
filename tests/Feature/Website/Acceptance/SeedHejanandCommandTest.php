@@ -198,6 +198,8 @@ final class SeedHejanandCommandTest extends TestCase
         $home = $website->pages()->where('is_home', true)->firstOrFail();
         $this->assertSame('hero', $home->sections[0]['type']);
 
+        // The owner stated no phone: Generate writes the setup placeholder back to the account, so take it off before publishing (the snapshot reads the account at publish).
+        \App\Models\Business::whereKey($this->business->id)->update(['phone' => null]);
         app(\App\Library\Website\WebsiteSearchVisibility::class)->release($website);
         app(\App\Library\Website\WebsitePublisher::class)->publish($website->fresh(), $this->platformAdminId());
         $website->refresh();
@@ -207,6 +209,7 @@ final class SeedHejanandCommandTest extends TestCase
         $homeHtml = $this->get(route('public.website.home', $website->public_id))->getContent();
         // Sacramento is the base city: it is named on the home page (a base city gets no area page of its own).
         $this->assertStringContainsString('Sacramento', $homeHtml, 'the home page names Sacramento');
+        $this->assertStringNotContainsString('555-0100', $homeHtml, 'no invented phone number reaches the site');
         $this->assertStringContainsString('/sites/' . $website->public_id . '/photo-booth-contact', $homeHtml, 'the home CTA links to the contact page');
         $contact = $this->get(route('public.website.page', [$website->public_id, 'photo-booth-contact']));
         $contact->assertOk();

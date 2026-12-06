@@ -2611,3 +2611,30 @@ figure img.wd-row-photo-phone, .wd-reference-kaleb .wd-ref-feature-rows figure i
 @media (max-width: 767px) {
     .wd-reference-kaleb:has(main .wd-hero-inner-page) .wd-ref-venues .wd-section-title { line-height: 58.5px; margin-bottom: 20px; padding: 0; position: relative; top: 4.25px; }
 }
+
+/* ===================================================================================================================
+   Kaleb template on a customer palette (body carries wd-pal-dark). Kaleb's own output is untouched: none of these apply
+   unless the owner picked a dark colour. They fix places where the reference's fixed colours/boxes do not suit a
+   different brand: the pale hero script, brand-coloured small text on the dark bands, the header button flush against
+   the viewport edge, and the closing button whose second line outgrew its fixed height.
+   =================================================================================================================== */
+.wd-reference-kaleb.wd-pal-dark .wd-hero-tagline { color: var(--wd-accent-text); }
+.wd-reference-kaleb.wd-pal-dark .wd-link-list a, .wd-reference-kaleb.wd-pal-dark .wd-link-list span,
+.wd-reference-kaleb.wd-pal-dark .wd-ref-events .wd-card h3, .wd-reference-kaleb.wd-pal-dark .wd-ref-events .wd-card a { color: var(--wd-accent-glow); }
+.wd-reference-kaleb.wd-pal-dark .wd-ref-closing .wd-btn { height: auto; min-height: 71px; padding-top: 10px; padding-bottom: 10px; }
+@media (min-width: 1200px) {
+    .wd-reference-kaleb.wd-pal-dark .wd-header-inner { padding-right: 40px; }
+}
+@media (min-width: 768px) and (max-width: 1199px) {
+    /* The reference parks the CTA with a fixed offset that runs past the viewport edge on tablets; keep it inside. */
+    .wd-reference-kaleb.wd-pal-dark .wd-nav-list > .wd-nav-cta { left: auto; right: 16px; }
+    .wd-reference-kaleb.wd-pal-dark .wd-header-inner::after { display: none; }
+    .wd-reference-kaleb.wd-pal-dark .wd-footer-luxury-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+/* A long email address in the footer's narrower tablet column wraps instead of pushing the page wider. */
+.wd-reference-kaleb.wd-pal-dark .wd-footer-luxury .wd-footer-contact { min-width: 0; }
+.wd-reference-kaleb.wd-pal-dark .wd-footer-luxury .wd-footer-contact li { overflow-wrap: anywhere; }
+/* The reference's tan FAQ rules and cramped closing-button label, on a customer palette: neutral rules, label kept off the pill's edge. */
+.wd-reference-kaleb.wd-pal-dark .wd-ref-faq .website-faq-item { border-top-color: rgba(0, 0, 0, 0.18); }
+.wd-reference-kaleb.wd-pal-dark .wd-ref-closing .wd-btn { padding-left: 22px; padding-right: 22px; }
+.wd-reference-kaleb.wd-pal-dark .wd-ref-closing .website-cta-buttons { align-items: center; }
