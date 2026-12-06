@@ -18,7 +18,8 @@ namespace Tests\Support\WebsiteAcceptance;
  *   testimonials                         ← none (no reviews on the account)
  *   primary_cta = quote_request ("DM us your event date and we'll check availability... send you a custom quote" = the Check Availability form)
  *
- * Until the photo files are supplied, {@see missingCopy()} lists them and the seed command refuses `--apply`.
+ * PHOTOS: cropped from the owner's own posted graphics (booth, backdrops, neon signs); guest-face photos are deliberately NOT used until the owner confirms.
+ * The logo is optional in the wizard and was not supplied as a file yet. Until the booth/backdrop photos are in place {@see missingCopy()} lists them and the seed command refuses `--apply`.
  */
 final class HejanandReferenceInputs
 {
@@ -58,8 +59,8 @@ final class HejanandReferenceInputs
             'gallery' => (array) ($copy['gallery'] ?? []),
             'badges' => (array) ($copy['badges'] ?? []),
             'icons' => [],
-            'features' => [],
-            'backdrop_catalog' => [],
+            'features' => (array) ($copy['features'] ?? []),
+            'backdrop_catalog' => (array) ($copy['backdrop_catalog'] ?? []),
             'closing_background' => $copy['closing_background'] ?? null,
             'logo' => $copy['logo'] ?? null,
             'page_content' => self::pageContent(),
@@ -187,9 +188,6 @@ final class HejanandReferenceInputs
         }
         if ($in['gallery'] === []) {
             $missing[] = 'gallery photos (the hero is the first)';
-        }
-        if (empty($in['logo'])) {
-            $missing[] = 'logo file';
         }
         foreach (self::THEME as $key => $hex) {
             if (\App\Library\Website\Design\BrandColors::normalize($hex) === null) {

@@ -3,12 +3,10 @@
 Business UID `6af1d3226a6dc` (account name "Hejanand", owner Vytautas Urbelis). Everything below that is marked **read** was read from the
 screenshots of the owner's own Instagram (@thephotodumpco) and is already in the fixture. Answer by replying with only the lines you want changed.
 
-## 1. Photos and logo (the only thing blocking the build)
-The screenshots are too small and too low quality to publish. Please send, as original files (not screenshots if you can):
-- the logo (the round "The Photo Dump Co." mark, ideally a PNG with the background)
-- 5+ photos of the booth and the backdrops (hot pink shimmer, white flowers, gold, silver, black, pink fringe) and 3 package photos (one each for Basic, Deluxe, Premium)
-- event photos only if the people in them agreed to be on a website, and confirm: **"I own these photos and they may be used on the website."**
-Close-up screenshots are fine as a fallback; I will say if one is too soft.
+## 1. Photos and logo
+**Received and used:** the booth photo with the hot pink shimmer wall, six backdrops (hot pink shimmer, white flowers, gold, silver, black, pink) and three neon signs (Oh Baby, Happy 18th Birthday, Mis Quince), cropped from your posted graphics. They are small (about 360-960 px wide), so the hero will look soft: send the original files when you can.
+**Still needed (optional):** the logo as a file (PNG), and a "yes" that guest-face photos (the photo-strip and gallery shots) may be shown; they are NOT used until you say so.
+Please confirm: **"I own these photos and they may be used on the website."**
 
 ## 2. Please confirm what I read
 | Item | What I read | Confirm / correct |
