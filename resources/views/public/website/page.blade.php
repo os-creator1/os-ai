@@ -124,8 +124,8 @@
     @if (! empty($theme))
         <style>
             :root {
-                --website-primary: {{ $theme['primary_color'] ?? '#1a56db' }};
-                --website-secondary: {{ $theme['secondary_color'] ?? '#111827' }};
+                --website-primary: {{ \App\Library\Website\Design\BrandColors::normalize($theme['brand_color'] ?? null) ?? ($theme['primary_color'] ?? '#1a56db') }};
+                --website-secondary: {{ \App\Library\Website\Design\BrandColors::normalize($theme['secondary_brand_color'] ?? null) ?? ($theme['secondary_color'] ?? '#111827') }};
                 --website-content-width: {{ $theme['content_width'] ?? '960px' }};
             }
         </style>
