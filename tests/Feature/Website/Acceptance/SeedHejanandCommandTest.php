@@ -128,7 +128,7 @@ final class SeedHejanandCommandTest extends TestCase
         $this->assertSame([], $in['testimonials'], 'the account has no reviews');
         $this->assertSame([], $in['legal'], 'no rental agreement text was supplied');
         $this->assertSame(['Basic Package', 'Deluxe Package', 'Premium Package'], array_column($in['booths'], 'name'));
-        $this->assertSame(['Weddings', 'Corporate Events', 'Birthdays', 'Quinceañeras', 'Baby Showers', 'Bridal Showers'], array_column($in['events'], 'name'));
+        $this->assertSame(['Weddings', 'Corporate Events', 'Birthdays', 'Quinceañeras'], array_column($in['events'], 'name'));
         $this->assertSame([], HejanandReferenceInputs::missingCopy());
         $this->assertEmpty($in['logo'], 'no logo file was supplied');
         $this->assertCount(9, $in['backdrop_catalog']);

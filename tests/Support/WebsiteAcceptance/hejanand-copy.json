@@ -71,16 +71,6 @@
             "name": "Quinceañeras",
             "description": "Pair one of our backdrops with an LED neon sign such as Mis Quince for your quinceañera.",
             "preset": "private_parties"
-        },
-        "baby-showers": {
-            "name": "Baby Showers",
-            "description": "Add an LED sign such as Oh Baby to one of our backdrops for your baby shower.",
-            "preset": "private_parties"
-        },
-        "bridal-showers": {
-            "name": "Bridal Showers",
-            "description": "Fun props, stylish backdrops and unlimited digital photos for your bridal shower.",
-            "preset": "private_parties"
         }
     },
     "faq": [

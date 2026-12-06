@@ -13,7 +13,8 @@ namespace Tests\Support\WebsiteAcceptance;
  *
  * Mapping (wizard answer ← Instagram):
  *   booth_services (a service page each) ← the three packages: Basic ($250, 4 h), Deluxe ($350, 4 h), Premium ($550, 8 h)
- *   event_types                          ← the "Backdrops & Props for every occasion" list: Birthdays, Quinceañeras, Weddings, Baby Showers, Bridal Showers, Corporate Events
+ *   event_types                          ← Weddings and Corporate Events (the owner's focus), Birthdays, Quinceañeras. The platform allows 4 event pages (WebsitePageStrategy::MAX_EVENT_PAGES),
+ *                                           so Baby Showers and Bridal Showers are named in the about text and FAQ instead
  *   service_area_cities                  ← Sacramento, CA ("& surrounding areas" is said in the footer line; no other city is named)
  *   testimonials                         ← none (no reviews on the account)
  *   primary_cta = quote_request ("DM us your event date and we'll check availability... send you a custom quote" = the Check Availability form)
