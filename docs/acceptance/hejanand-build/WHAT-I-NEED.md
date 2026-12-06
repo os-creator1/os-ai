@@ -1,0 +1,39 @@
+# Hejanand / The Photo Dump Co. - what is still needed
+
+Business UID `6af1d3226a6dc` (account name "Hejanand", owner Vytautas Urbelis). Everything below that is marked **read** was read from the
+screenshots of the owner's own Instagram (@thephotodumpco) and is already in the fixture. Answer by replying with only the lines you want changed.
+
+## 1. Photos and logo
+**Received and used:** the booth photo with the hot pink shimmer wall, six backdrops (hot pink shimmer, white flowers, gold, silver, black, pink) and three neon signs (Oh Baby, Happy 18th Birthday, Mis Quince), cropped from your posted graphics. They are small (about 360-960 px wide), so the hero will look soft: send the original files when you can.
+**Still needed (optional):** the logo as a file (PNG), and a "yes" that guest-face photos (the photo-strip and gallery shots) may be shown; they are NOT used until you say so.
+Please confirm: **"I own these photos and they may be used on the website."**
+
+## 2. Please confirm what I read
+| Item | What I read | Confirm / correct |
+|---|---|---|
+| Name shown on the site | The Photo Dump Co. (account name is Hejanand, I did not rename the account) | |
+| Focus | Weddings and corporate events first; birthdays, quinceañeras, baby showers, bridal showers also offered (confirmed) | done |
+| What it sells | Photo booth rentals + fun props, iPad photo booth, LED ring light | |
+| Packages | Basic $250 (4 h, white or black backdrop); Deluxe $350 (4 h, gold or hot pink shimmer); Premium $550 (8 h, any backdrop, choice of LED sign). All: unlimited digital photos, digital sharing, props, custom overlays. $50 deposit each | |
+| Package names | $350 is Deluxe, $550 is Premium (confirmed) | done |
+| Show prices on the site | Yes (you post them publicly) | yes / no |
+| Location | Sacramento, CA and surrounding areas (no other city named) | add cities? |
+| How to book | DM @thephotodumpco with date, location, event type; availability check and custom quote; sign agreement and pay deposit | |
+| Cancellation | Confirmed: if you cancel, the deposit is not refunded; rescheduling subject to availability | done |
+| Payment | Cash App, Zelle, cash; balance due on the day | |
+
+## 3. Not on Instagram, left empty (send or say "none")
+- phone to show (email thephotodumpco@gmail.com is used)
+- link to book (a booking URL), or "DM only"
+- street address or service radius, if you want it shown
+- real reviews (only if you give them to me, with the person's name as they want it shown)
+- FAQ answers beyond the ones already written from your posts
+- the rental agreement / terms and a privacy policy text (I will not write legal text for you)
+- years in business, awards, press: leave empty unless you give them
+
+## 4. Colours
+I read black-cherry `#1B0A12` + hot pink `#E0107A` + blush `#FCEEF2` from your artwork. Tell me if your brand colours are different.
+
+## 5. You do on production afterwards (see the PR description for the exact commands)
+1. Create the "Check Availability" Forms deployment for this business.
+2. Upload the photo pack to the server, dry run, `--apply`, click Generate, connect a domain.
