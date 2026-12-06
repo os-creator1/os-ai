@@ -1,0 +1,24 @@
+{
+    "business": {},
+    "copy": {
+        "hero_eyebrow": "",
+        "hero_headline": "",
+        "hero_subtitle": "",
+        "intro_heading": "",
+        "services_heading": "",
+        "services_intro": "",
+        "availability_heading": "",
+        "availability_body": "",
+        "closing_eyebrow": "",
+        "closing_heading": "",
+        "faq_heading": ""
+    },
+    "about": "",
+    "booths": {},
+    "events": {},
+    "faq": [],
+    "gallery": [],
+    "badges": [],
+    "closing_background": null,
+    "logo": null
+}
