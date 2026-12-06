@@ -119,6 +119,24 @@ class AgencyCalendarCloneBookingTypesTest extends TestCase
         $this->assertSame($copy->public_booking_uuid, AgencySiteManager::values($site->fresh())['x.booking_type_uid']);
     }
 
+    public function test_same_named_sources_and_a_long_name_are_handled_without_guessing(): void
+    {
+        [$agency, $booth, , $demo] = $this->fixture();
+        $demo->update(['name' => $booth->name]);
+        $before = BookingType::query()->count();
+
+        $this->artisan('agency-calendar:clone-booking-types', ['workspace_uid' => $agency->uid, '--apply' => true])->assertFailed();
+        $this->assertSame($before, BookingType::query()->count(), 'two sources with one name are refused before any write');
+
+        $demo->update(['name' => 'Demo call']);
+        $booth->update(['name' => str_repeat('x', 120)]);
+        $this->artisan('agency-calendar:clone-booking-types', ['workspace_uid' => $agency->uid, '--apply' => true])->assertSuccessful();
+        $copy = BookingType::query()->where('name', 'like', '%(website)')->where('id', '!=', $demo->id)->get()->first(fn ($t) => str_starts_with($t->name, 'xxx'));
+        $this->assertNotNull($copy, 'the full suffix survives on a 120-character name');
+        $this->assertLessThanOrEqual(120, mb_strlen($copy->name));
+        $this->assertNotSame($booth->id, $copy->id);
+    }
+
     public function test_an_unknown_source_or_empty_suffix_changes_nothing(): void
     {
         [$agency] = $this->fixture();

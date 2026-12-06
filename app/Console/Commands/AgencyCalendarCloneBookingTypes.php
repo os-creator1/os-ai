@@ -112,6 +112,11 @@ class AgencyCalendarCloneBookingTypes extends Command
 
             return self::FAILURE;
         }
+        if (mb_strlen($suffix) > 40) {
+            $this->error('The --suffix may be at most 40 characters. Nothing was changed.');
+
+            return self::FAILURE;
+        }
         $apply = (bool) $this->option('apply');
 
         // Resolve and validate EVERY source before anything is written.
@@ -126,8 +131,23 @@ class AgencyCalendarCloneBookingTypes extends Command
 
             // A source that is already one of this command's copies (a rerun after the draft was repointed) is kept as is.
             $alreadyCopy = (int) $source->business_location_id === (int) $location->id && str_ends_with((string) $source->name, ' '.$suffix);
-            $name = mb_substr(trim($source->name.' '.$suffix), 0, 120);
+            // Shorten the SOURCE part so the full suffix always survives (the name column holds 120 characters).
+            $name = mb_substr(trim((string) $source->name), 0, 120 - mb_strlen(' '.$suffix)).' '.$suffix;
             $existing = $alreadyCopy ? $source : BookingType::query()->where('business_location_id', $location->id)->where('name', $name)->first();
+
+            // A display name is not an identity: refuse anything ambiguous instead of guessing.
+            if (! $alreadyCopy && $existing !== null && (int) $existing->duration_minutes !== (int) $source->duration_minutes) {
+                $this->error("An agency booking type named \"{$name}\" already exists with a different duration, so it cannot be treated as the copy of {$uuid}. Rename it or use a different --suffix. Nothing was changed.");
+
+                return self::FAILURE;
+            }
+            foreach ($plan as $other) {
+                if ($other['name'] === $name && $other['uuid'] !== $uuid) {
+                    $this->error("Two different sources would both be copied as \"{$name}\". Use --source for one at a time or a different --suffix. Nothing was changed.");
+
+                    return self::FAILURE;
+                }
+            }
 
             $plan[] = ['labels' => $label, 'uuid' => $uuid, 'source' => $source, 'name' => $name, 'copy' => $existing, 'already' => $alreadyCopy];
         }
