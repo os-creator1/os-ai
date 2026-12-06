@@ -1000,10 +1000,10 @@ body.wd h1, body.wd h2, body.wd h3, body.wd h4 { font-family: var(--wd-font-head
     --wd-accent-ink: var(--wd-btn-label);
     --wd-accent-text: #8a6700;
     /* Original colours of the reference, scoped to this template (decided by the owner): gold script #fac815, white button labels, tagline #cbd5e0. */
-    --wd-script-ink: #fac815;
+    --wd-script-ink: var(--wd-accent);
     --wd-btn-label: #ffffff;
     --wd-eyebrow-ink: #cbd5e0;
-    --wd-announce-bg: #fac815;
+    --wd-announce-bg: var(--wd-accent);
     --wd-announce-ink: #000000;
     --wd-header-line: transparent;
     --wd-btn-radius: 75px;
@@ -1011,7 +1011,7 @@ body.wd h1, body.wd h2, body.wd h3, body.wd h4 { font-family: var(--wd-font-head
 }
 .wd-reference-kaleb .wd-btn { font: 400 1rem/1.2 var(--wd-font-body); letter-spacing: 0; padding: 15px 40px; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.25); }
 .wd-reference-kaleb .wd-btn-lg { padding: 20px 40px; }
-.wd-reference-kaleb .wd-announce { background: #fac815; color: #000; }
+.wd-reference-kaleb .wd-announce { background: var(--wd-accent); color: #000; }
 .wd-reference-kaleb .wd-announce p { margin: 0; font: 700 0.8rem/1 var(--wd-font-body); letter-spacing: 0.04em; text-transform: uppercase; text-align: center; color: #000; }
 .wd-reference-kaleb .wd-accent-word { font-family: var(--wd-font-script); font-weight: 400; -webkit-text-stroke: 0.045em currentColor; paint-order: stroke fill; font-style: normal; color: var(--wd-script-ink); font-size: 1.5em; line-height: 0.8; padding-left: 0.1em; }
 .wd-reference-kaleb .wd-hero-title .wd-accent-word { font: inherit; color: inherit; padding: 0; }
@@ -1065,20 +1065,20 @@ body.wd h1, body.wd h2, body.wd h3, body.wd h4 { font-family: var(--wd-font-head
     color: var(--wd-t-ink);
 }
 .wd-reference-kaleb .wd-review-badge { text-align: center; font: 700 1.1rem var(--wd-font-body); margin: 0 0 1.5rem; }
-.wd-reference-kaleb .wd-review-stars { color: #fac815; letter-spacing: 0.1em; }
+.wd-reference-kaleb .wd-review-stars { color: var(--wd-accent); letter-spacing: 0.1em; }
 .wd-reference-kaleb .wd-ref-events, .wd-reference-kaleb .wd-ref-areas { background: #232323; color: #fff; }
 .wd-reference-kaleb .wd-ref-events .wd-section-title, .wd-reference-kaleb .wd-ref-areas .wd-section-title { color: #fff; }
 .wd-reference-kaleb .wd-ref-events .wd-card { background: transparent; border: 0; box-shadow: none; padding: 0; text-align: center; }
-.wd-reference-kaleb .wd-ref-events .wd-card h3, .wd-reference-kaleb .wd-ref-events .wd-card a { color: #fac815; font-family: var(--wd-font-body); font-size: 1rem; font-weight: 400; text-decoration: underline; }
+.wd-reference-kaleb .wd-ref-events .wd-card h3, .wd-reference-kaleb .wd-ref-events .wd-card a { color: var(--wd-accent); font-family: var(--wd-font-body); font-size: 1rem; font-weight: 400; text-decoration: underline; }
 .wd-reference-kaleb .wd-ref-events .wd-card p { color: #fff; }
 .wd-reference-kaleb .wd-ref-areas p, .wd-reference-kaleb .wd-ref-areas .website-text-body p { text-align: center; color: #fff; }
 .wd-reference-kaleb .wd-ref-faq summary { font: 400 0.8rem/1.4 var(--wd-font-head); text-transform: uppercase; letter-spacing: 0.04em; }
 .wd-reference-kaleb .wd-ref-faq { background: #fff; }
 .wd-reference-kaleb .wd-ref-faq details { border-bottom: 1px solid #e3e3e3; }
 .wd-reference-kaleb .wd-band-cta { background: #232323; color: #fff; text-align: center; }
-.wd-reference-kaleb .wd-band-cta .wd-btn-primary { background: #fac815; border-color: #fac815; color: var(--wd-btn-label); }
+.wd-reference-kaleb .wd-band-cta .wd-btn-primary { background: var(--wd-accent); border-color: var(--wd-accent); color: var(--wd-btn-label); }
 /* on dark bands the bright reference yellow has ample contrast */
-.wd-reference-kaleb .wd-tone-dark .wd-accent-word, .wd-reference-kaleb .wd-ref-intro .wd-accent-word, .wd-reference-kaleb .wd-band-cta .wd-accent-word, .wd-reference-kaleb .wd-ref-events .wd-accent-word, .wd-reference-kaleb .wd-ref-areas .wd-accent-word { color: #fac815; }
+.wd-reference-kaleb .wd-tone-dark .wd-accent-word, .wd-reference-kaleb .wd-ref-intro .wd-accent-word, .wd-reference-kaleb .wd-band-cta .wd-accent-word, .wd-reference-kaleb .wd-ref-events .wd-accent-word, .wd-reference-kaleb .wd-ref-areas .wd-accent-word { color: var(--wd-accent); }
 .wd-reference-kaleb .wd-ref-quote h2 { font-size: clamp(1.8rem, 3.4vw, 2.8rem); }
 .wd-reference-kaleb .wd-band-cta h2 { color: #fff; font-size: clamp(2rem, 4vw, 3.4rem); }
 .wd-reference-kaleb .wd-ref-intro.wd-band-cta { background: #232323; }
@@ -1280,7 +1280,7 @@ body.wd h1, body.wd h2, body.wd h3, body.wd h4 { font-family: var(--wd-font-head
 /* Shared reference behaviours measured on all three sites: no breadcrumb trail; Kaleb's footer is white with a yellow rule and
    its gallery a dense borderless mosaic. */
 .wd-reference-kaleb .website-breadcrumbs, .wd-reference-booths .website-breadcrumbs, .wd-reference-greenbelt .website-breadcrumbs { display: none; }
-.wd-reference-kaleb .wd-footer { background: #ffffff; color: #000; border-top: 4px solid #fac815; }
+.wd-reference-kaleb .wd-footer { background: #ffffff; color: #000; border-top: 4px solid var(--wd-accent); }
 .wd-reference-kaleb .wd-footer a:not(.wd-btn), .wd-reference-kaleb .wd-footer .wd-wordmark, .wd-reference-kaleb .wd-footer-heading { color: #000; }
 .wd-reference-kaleb .website-gallery-grid { grid-template-columns: repeat(5, 1fr); gap: 4px; }
 .wd-reference-kaleb .website-gallery-item img { border-radius: 0; aspect-ratio: 3 / 4; }
@@ -1551,7 +1551,7 @@ body.wd h1, body.wd h2, body.wd h3, body.wd h4 { font-family: var(--wd-font-head
     .wd-reference-kaleb .wd-cta-icon { margin: 0; }
     .wd-reference-kaleb .wd-cta-icon img { margin: 0 auto; }
     .wd-reference-kaleb .wd-ref-intro .website-cta h2 { max-width: none; margin: 20px 0 10.7px; font: 900 61px/79.3px var(--wd-font-head); color: #fff; text-align: center; }
-    .wd-reference-kaleb .wd-ref-intro .website-cta h2 .wd-accent-word { font: 900 100px/100px "Corinthia", var(--wd-font-script); -webkit-text-stroke: 0; padding: 0; color: #fac815; position: relative; top: -9px; }
+    .wd-reference-kaleb .wd-ref-intro .website-cta h2 .wd-accent-word { font: 900 100px/100px "Corinthia", var(--wd-font-script); -webkit-text-stroke: 0; padding: 0; color: var(--wd-accent); position: relative; top: -9px; }
     .wd-reference-kaleb .wd-ref-intro .website-cta p { max-width: none; margin: 0; font: 400 21px/29.4px var(--wd-font-body); color: #fff; }
     .wd-reference-kaleb .wd-ref-intro .website-cta-buttons { margin: 66px 0 0; display: flex; justify-content: center; }
     .wd-reference-kaleb .website-cta .wd-btn-lg { padding: 15px 40px; line-height: 27px; }
@@ -1580,7 +1580,7 @@ body.wd h1, body.wd h2, body.wd h3, body.wd h4 { font-family: var(--wd-font-head
     .wd-reference-kaleb .wd-ref-events .wd-section-title .wd-accent-word, .wd-reference-kaleb .wd-ref-areas .wd-section-title .wd-accent-word { font: inherit; color: inherit; padding: 0; }
     .wd-reference-kaleb .wd-link-list { list-style: none; margin: 20px 0 0; padding: 0; text-align: center; }
     .wd-reference-kaleb .wd-link-list li { margin: 0; font: 400 17px/25.5px var(--wd-font-body); }
-    .wd-reference-kaleb .wd-link-list a, .wd-reference-kaleb .wd-link-list span { color: #fac815; text-decoration: none; }
+    .wd-reference-kaleb .wd-link-list a, .wd-reference-kaleb .wd-link-list span { color: var(--wd-accent); text-decoration: none; }
     .wd-reference-kaleb .wd-link-list-cta { margin: 18px 0 0; text-align: center; }
     .wd-reference-kaleb .wd-link-list-cta .wd-btn { width: 256px; }
 
@@ -1593,7 +1593,7 @@ body.wd h1, body.wd h2, body.wd h3, body.wd h4 { font-family: var(--wd-font-head
     .wd-reference-kaleb .wd-ref-faq .website-faq-list .website-faq-item > summary { position: relative; padding: 15px 0 15px 45px; font: 500 16.6px/25px "Montserrat", sans-serif; letter-spacing: 0; text-transform: none; color: #111827; list-style: none; cursor: pointer; }
     .wd-reference-kaleb .wd-ref-faq .website-faq-item summary::-webkit-details-marker { display: none; }
     .wd-reference-kaleb .wd-ref-faq .website-faq-item summary::before { content: ""; position: absolute; left: 14px; top: 50%; width: 8px; height: 8px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: translateY(-75%) rotate(45deg); }
-    .wd-reference-kaleb .wd-ref-faq .website-faq-list .website-faq-item[open] > summary { font-family: "Times New Roman", Times, serif; color: #fac815; }
+    .wd-reference-kaleb .wd-ref-faq .website-faq-list .website-faq-item[open] > summary { font-family: "Times New Roman", Times, serif; color: var(--wd-accent); }
     .wd-reference-kaleb .wd-ref-faq .website-faq-item[open] summary::before { transform: translateY(-25%) rotate(-135deg); }
     .wd-reference-kaleb .wd-ref-faq .website-faq-item p { width: 642px; margin: 0 0 12px 15px; padding: 0; font: 300 15px/22.5px var(--wd-font-body); color: #000; }
     .wd-reference-kaleb .wd-ref-faq .wd-container { position: relative; }
@@ -1670,7 +1670,7 @@ body.wd h1, body.wd h2, body.wd h3, body.wd h4 { font-family: var(--wd-font-head
 .wd-reference-kaleb .wd-footer-luxury .wd-footer-legal-links { display: flex; gap: 2.5rem; }
 .wd-reference-kaleb .wd-footer-luxury .wd-footer-legal-links a { font: 400 14px/18px "Montserrat", sans-serif; color: #818181; text-decoration: none; }
 @media (min-width: 1200px) {
-    .wd-reference-kaleb .wd-footer.wd-footer-luxury { padding: 95px 0 48.33px; border-top: 5px solid #fac815; }
+    .wd-reference-kaleb .wd-footer.wd-footer-luxury { padding: 95px 0 48.33px; border-top: 5px solid var(--wd-accent); }
     .wd-reference-kaleb .wd-footer-luxury-grid { grid-template-columns: 380px 250px 380px; column-gap: 75px; width: 1160px; text-align: center; }
 }
 
@@ -1752,7 +1752,7 @@ body.wd h1, body.wd h2, body.wd h3, body.wd h4 { font-family: var(--wd-font-head
     .wd-reference-kaleb .wd-ref-intro .website-cta { max-width: none; padding: 0 30px; text-align: center; }
     .wd-reference-kaleb .wd-ref-intro .wd-cta-icon img { display: block; width: 120px; height: 98.95px; margin: 0 auto; }
     .wd-reference-kaleb .wd-ref-intro .website-cta h2 { max-width: none; margin: 18.4px -20px 21px; font: 900 35px/45.5px var(--wd-font-head); color: #fff; text-align: center; }
-    .wd-reference-kaleb .wd-ref-intro .website-cta h2 .wd-accent-word { display: block; font: 900 54px/54px "Corinthia", var(--wd-font-script); letter-spacing: 0; top: 0; padding: 0; color: #fac815; }
+    .wd-reference-kaleb .wd-ref-intro .website-cta h2 .wd-accent-word { display: block; font: 900 54px/54px "Corinthia", var(--wd-font-script); letter-spacing: 0; top: 0; padding: 0; color: var(--wd-accent); }
     .wd-reference-kaleb .wd-ref-intro .website-cta p { max-width: none; margin: 0; font: 400 16px/22.4px var(--wd-font-body); color: #fff; }
     .wd-reference-kaleb .wd-ref-intro .website-cta-buttons { display: none; }
 
@@ -1840,7 +1840,7 @@ body.wd h1, body.wd h2, body.wd h3, body.wd h4 { font-family: var(--wd-font-head
     .wd-reference-kaleb .wd-ref-faq .website-faq-item summary::-webkit-details-marker { display: none; }
     .wd-reference-kaleb .wd-ref-faq .website-faq-item summary::before { content: ""; position: absolute; left: 14px; top: 50%; width: 8px; height: 8px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: translateY(-75%) rotate(45deg); }
     .wd-reference-kaleb .wd-ref-faq .website-faq-item summary::after { content: none; }
-    .wd-reference-kaleb .wd-ref-faq .website-faq-list .website-faq-item[open] > summary { font-family: "Times New Roman", Times, serif; color: #fac815; }
+    .wd-reference-kaleb .wd-ref-faq .website-faq-list .website-faq-item[open] > summary { font-family: "Times New Roman", Times, serif; color: var(--wd-accent); }
     .wd-reference-kaleb .wd-ref-faq .website-faq-item[open] summary::before { transform: translateY(-25%) rotate(-135deg); }
     .wd-reference-kaleb .wd-ref-faq .website-faq-item p { width: auto; margin: 13.8px 15px 20.3px 15px; padding: 0; font: 300 12px/18px var(--wd-font-body); color: #000; }
     .wd-reference-kaleb .wd-ref-faq .website-faq-more { position: absolute; left: 0; right: 0; bottom: -44px; margin: 0; text-align: center; font: 700 13px/21px var(--wd-font-body); letter-spacing: 0.06em; text-transform: uppercase; }
@@ -1858,7 +1858,7 @@ body.wd h1, body.wd h2, body.wd h3, body.wd h4 { font-family: var(--wd-font-head
     .wd-reference-kaleb .wd-ref-closing .wd-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 255.53px; height: 71px; padding: 0; border-radius: 75px; }
     .wd-reference-kaleb .wd-btn-note { display: block; margin-top: 2px; font: 600 12px/15px ui-sans-serif, system-ui, sans-serif; text-transform: uppercase; }
 
-    .wd-reference-kaleb .wd-footer.wd-footer-luxury { padding: 45.2px 0 25px; border-top: 5px solid #fac815; }
+    .wd-reference-kaleb .wd-footer.wd-footer-luxury { padding: 45.2px 0 25px; border-top: 5px solid var(--wd-accent); }
     .wd-reference-kaleb .wd-footer-luxury-grid { gap: 0; width: auto; padding: 0 10px; }
     .wd-reference-kaleb .wd-footer-luxury .wd-logo-footer { margin-top: 29.8px; }
     .wd-reference-kaleb .wd-footer-luxury .wd-logo-img { width: 170px; height: 100.59px; max-width: none; max-height: none; }
@@ -2137,7 +2137,7 @@ body.wd h1, body.wd h2, body.wd h3, body.wd h4 { font-family: var(--wd-font-head
     .wd-reference-kaleb .wd-ref-intro .website-cta { max-width: none; margin: 0; padding: 30px 65px 0; text-align: center; }
     .wd-reference-kaleb .wd-ref-intro .wd-cta-icon img { display: block; width: 120px; height: 98.95px; margin: 0 auto; }
     .wd-reference-kaleb .wd-ref-intro .website-cta h2 { max-width: none; margin: 20px 0 10.7px; font: 900 61px/79.3px var(--wd-font-head); color: #fff; text-align: center; }
-    .wd-reference-kaleb .wd-ref-intro .website-cta h2 .wd-accent-word { font: 900 100px/100px "Corinthia", var(--wd-font-script); letter-spacing: 0; padding: 0; color: #fac815; position: relative; top: -9px; }
+    .wd-reference-kaleb .wd-ref-intro .website-cta h2 .wd-accent-word { font: 900 100px/100px "Corinthia", var(--wd-font-script); letter-spacing: 0; padding: 0; color: var(--wd-accent); position: relative; top: -9px; }
     .wd-reference-kaleb .wd-ref-intro .website-cta p { max-width: none; margin: 0; font: 400 21px/29.4px var(--wd-font-body); color: #fff; }
     .wd-reference-kaleb .wd-ref-intro .website-cta-buttons { margin: 69.7px 0 0; display: flex; justify-content: center; }
     .wd-reference-kaleb .wd-btn { width: 255.5px; height: 51px; padding: 0; border: 0; display: inline-flex; align-items: center; justify-content: center; font: 900 16px/27px var(--wd-font-body); letter-spacing: 0; text-transform: uppercase; box-shadow: none; }
@@ -2226,7 +2226,7 @@ body.wd h1, body.wd h2, body.wd h3, body.wd h4 { font-family: var(--wd-font-head
     .wd-reference-kaleb .wd-ref-closing .website-cta-buttons { margin: 11px 0 0; display: flex; justify-content: center; }
     .wd-reference-kaleb .wd-ref-closing .wd-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 257px; height: 71px; padding: 0 40px; }
     .wd-reference-kaleb .wd-btn-note { display: block; margin-top: 2px; font: 600 12px/15px ui-sans-serif, system-ui, sans-serif; text-transform: uppercase; }
-    .wd-reference-kaleb .wd-footer.wd-footer-luxury { padding: 95px 0 32px; border-top: 5px solid #fac815; }
+    .wd-reference-kaleb .wd-footer.wd-footer-luxury { padding: 95px 0 32px; border-top: 5px solid var(--wd-accent); }
     .wd-reference-kaleb .wd-footer-luxury-grid { display: grid; grid-template-columns: 251px 246px 246px; column-gap: 20px; width: auto; padding: 0 5px; align-items: center; justify-content: space-between; }
     .wd-reference-kaleb .wd-footer-luxury .wd-logo-img { width: 226px; height: 133.7px; max-width: none; max-height: none; }
     .wd-reference-kaleb .wd-footer-luxury .wd-footer-contact li { margin: 0 0 10px; }
