@@ -83,9 +83,21 @@ class AgencyCalendarCloneBookingTypes extends Command
         $demo = config('demo_booking.booking_type_uuid');
 
         $explicit = array_values(array_filter((array) $this->option('source'), 'is_string'));
+        // One entry per distinct type, carrying EVERY site that uses it (both sites may share one type).
+        $labelsFor = function (string $uuid) use ($selected, $demo): array {
+            $found = [];
+            if (strtolower($uuid) === strtolower((string) $selected)) {
+                $found[] = 'photobooth';
+            }
+            if (strtolower($uuid) === strtolower((string) $demo)) {
+                $found[] = 'getmotiongrove';
+            }
+
+            return $found ?: ['other'];
+        };
         $labels = [];
         foreach ($explicit !== [] ? $explicit : array_filter([$selected, $demo]) as $uuid) {
-            $labels[strtolower((string) $uuid)] = $uuid === $selected ? 'photobooth' : ($uuid === $demo ? 'getmotiongrove' : 'other');
+            $labels[strtolower((string) $uuid)] = $labelsFor((string) $uuid);
         }
 
         if ($labels === []) {
@@ -117,7 +129,7 @@ class AgencyCalendarCloneBookingTypes extends Command
             $name = mb_substr(trim($source->name.' '.$suffix), 0, 120);
             $existing = $alreadyCopy ? $source : BookingType::query()->where('business_location_id', $location->id)->where('name', $name)->first();
 
-            $plan[] = ['label' => $label, 'uuid' => $uuid, 'source' => $source, 'name' => $name, 'copy' => $existing, 'already' => $alreadyCopy];
+            $plan[] = ['labels' => $label, 'uuid' => $uuid, 'source' => $source, 'name' => $name, 'copy' => $existing, 'already' => $alreadyCopy];
         }
 
         $rows = [];
@@ -136,8 +148,10 @@ class AgencyCalendarCloneBookingTypes extends Command
                 }
 
                 $status = $item['already'] ? 'already an agency copy' : ($copy === null ? 'will be created' : ($apply ? 'copy ready' : 'copy exists'));
-                $rows[] = [$item['label'], $item['source']->name, $item['uuid'], $status, $copy?->public_booking_uuid ?? '(new)'];
-                $mapping[$item['label']] = $copy?->public_booking_uuid;
+                $rows[] = [implode(', ', $item['labels']), $item['source']->name, $item['uuid'], $status, $copy?->public_booking_uuid ?? '(new)'];
+                foreach ($item['labels'] as $usedBy) {
+                    $mapping[$usedBy] = $copy?->public_booking_uuid;
+                }
             }
 
             $photobooth = $mapping['photobooth'] ?? null;

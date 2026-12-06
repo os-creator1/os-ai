@@ -104,6 +104,21 @@ class AgencyCalendarCloneBookingTypesTest extends TestCase
         $this->assertSame($booth->public_booking_uuid, AgencySiteManager::values($site->fresh())['x.booking_type_uid']);
     }
 
+    public function test_one_type_shared_by_both_sites_is_copied_once_and_connects_both(): void
+    {
+        [$agency, $booth, $site] = $this->fixture();
+        config(['demo_booking.booking_type_uuid' => $booth->public_booking_uuid]);
+        $before = BookingType::query()->count();
+
+        $this->artisan('agency-calendar:clone-booking-types', ['workspace_uid' => $agency->uid, '--apply' => true])
+            ->expectsOutputToContain('DEMO_BOOKING_TYPE_UUID=')
+            ->assertSuccessful();
+
+        $this->assertSame($before + 1, BookingType::query()->count(), 'a shared type is copied once');
+        $copy = BookingType::query()->where('name', 'Booth call (website)')->firstOrFail();
+        $this->assertSame($copy->public_booking_uuid, AgencySiteManager::values($site->fresh())['x.booking_type_uid']);
+    }
+
     public function test_an_unknown_source_or_empty_suffix_changes_nothing(): void
     {
         [$agency] = $this->fixture();
