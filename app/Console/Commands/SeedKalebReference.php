@@ -13,12 +13,12 @@ use Illuminate\Foundation\Testing\Concerns\MakesHttpRequests;
 use Illuminate\Http\UploadedFile;
 
 /**
- * Fills the guided Photo Booth setup of ONE existing business with the Kaleb reference inputs (the same answers, photos and per-page content
- * the acceptance test enters), by driving the real wizard routes in-process as the business's owner. It does NOT click Generate.
+ * Fills the guided Photo Booth setup of ONE existing business with a reference's inputs (default Kaleb; `--inputs=ModernMoments` for another;
+ * the same answers, photos, per-page content and colours the acceptance test enters), by driving the real wizard routes in-process as the business's owner. It does NOT click Generate.
  *
  * Dry-run by default (nothing is written). `--apply` writes. It only adds or overwrites wizard answers and uploads photos for that business.
  *
- *   php artisan website:seed-kaleb <business-uid> --assets=/path/to/kaleb-assets [--apply] [--replace]
+ *   php artisan website:seed-kaleb <business-uid> --assets=/path/to/assets [--inputs=Kaleb|ModernMoments] [--apply] [--replace]
  *
  * A business that already has a generated website cannot be filled in (the wizard sends it to the studio). Pass --replace to DELETE that
  * site (its pages, revisions, assets, forms and domains cascade) in one transaction before filling the wizard; without it the command stops.
@@ -27,7 +27,7 @@ class SeedKalebReference extends Command
 {
     private SeedKalebHttp $http;
 
-    protected $signature = 'website:seed-kaleb {business : Business uid} {--assets= : Folder with the photos and SHA256SUMS} {--apply : Write (default is a dry run)} {--replace : DELETE the business\'s existing generated website first (required when it already has one)}';
+    protected $signature = 'website:seed-kaleb {business : Business uid} {--assets= : Folder with the photos and SHA256SUMS} {--inputs=Kaleb : Which inputs to enter: the <Name> of tests/Support/WebsiteAcceptance/<Name>ReferenceInputs.php (Kaleb, ModernMoments)} {--apply : Write (default is a dry run)} {--replace : DELETE the business\'s existing generated website first (required when it already has one)}';
 
     protected $description = 'Fill a business\'s guided website setup with the Kaleb reference inputs (dry run unless --apply).';
 
@@ -43,16 +43,31 @@ class SeedKalebReference extends Command
     /** @var array<string, string> */
     private array $pagePhotoUids = [];
 
+    /** @var class-string the inputs class being entered (resolved from --inputs) */
+    private string $inputs = \Tests\Support\WebsiteAcceptance\KalebReferenceInputs::class;
+
     public function handle(): int
     {
         $this->app = $this->laravel;
-        $inputsFile = base_path('tests/Support/WebsiteAcceptance/KalebReferenceInputs.php');
+        $name = (string) $this->option('inputs');
+        if (! preg_match('/^[A-Za-z][A-Za-z0-9]*$/', $name)) {
+            $this->error('--inputs must be a plain name such as Kaleb or ModernMoments.');
+
+            return self::FAILURE;
+        }
+        $inputsFile = base_path('tests/Support/WebsiteAcceptance/' . $name . 'ReferenceInputs.php');
         if (! is_file($inputsFile)) {
-            $this->error('tests/Support/WebsiteAcceptance/KalebReferenceInputs.php is missing from this checkout.');
+            $this->error('tests/Support/WebsiteAcceptance/' . $name . 'ReferenceInputs.php is missing from this checkout.');
 
             return self::FAILURE;
         }
         require_once $inputsFile;
+        $this->inputs = '\\Tests\\Support\\WebsiteAcceptance\\' . $name . 'ReferenceInputs';
+        if (! method_exists($this->inputs, 'all')) {
+            $this->error($this->inputs . ' has no all() method.');
+
+            return self::FAILURE;
+        }
 
         $this->assets = rtrim((string) $this->option('assets'), '/');
         if ($this->assets === '' || ! is_file($this->assets . '/SHA256SUMS')) {
@@ -64,7 +79,11 @@ class SeedKalebReference extends Command
         $this->business = Business::query()->where('uid', $this->argument('business'))->firstOrFail();
         $this->workspaceUid = (string) $this->business->workspace()->firstOrFail()->uid;
         $customer = $this->business->customer()->firstOrFail();
-        $in = \Tests\Support\WebsiteAcceptance\KalebReferenceInputs::all();
+        $in = ($this->inputs)::all();
+        $theme = $this->theme($in);
+        if ($theme === null) {
+            return self::FAILURE;
+        }
 
         $files = $this->allFiles($in);
         $missing = array_values(array_filter($files, fn (string $f) => ! is_file($this->assets . '/' . $f)));
@@ -97,8 +116,27 @@ class SeedKalebReference extends Command
             }
         }
 
+        // An inputs class may declare what it is still missing (copy or photos not captured yet): never write a half-empty site.
+        $missingCopy = method_exists($this->inputs, 'missingCopy') ? ($this->inputs)::missingCopy() : [];
+        if ($missingCopy !== []) {
+            $this->warn('These inputs are not complete yet:');
+            foreach ($missingCopy as $line) {
+                $this->warn('  - ' . $line);
+            }
+            if ($this->option('apply')) {
+                $this->error('Refusing to --apply incomplete inputs.');
+
+                return self::FAILURE;
+            }
+        }
+
         if (! $this->option('apply')) {
-            $this->line('Dry run: nothing was written. It would enter the wizard steps (business, location, 7 cities, booth, 3 events, backdrops, about, FAQ, reviews), upload the gallery, badges, icons, logo and per-page photos, save page content for 1 booth, 3 events and 7 areas, and 3 legal documents. Add --apply to write.');
+            $this->line(sprintf(
+                'Dry run: nothing was written. It would enter the wizard steps (business, location, %d cities, %d booth service(s), %d event type(s), %s about, FAQ, reviews), upload %d gallery photos, %d badges, %d icons, the logo and the per-page photos, save page content for %d page(s) and %d legal document(s)%s. Add --apply to write.',
+                count($in['cities']), count($this->booths($in)), count($in['events']), ! empty($in['features']) || ! empty($in['backdrop_catalog']) ? 'backdrops,' : 'no backdrops,',
+                count($in['gallery']), count($in['badges'] ?? []), count($in['icons'] ?? []), count($in['page_content'] ?? []), count($in['legal'] ?? []),
+                $theme === [] ? '' : ', and set the colours ' . json_encode($theme)
+            ));
 
             return self::SUCCESS;
         }
@@ -139,14 +177,17 @@ class SeedKalebReference extends Command
     /** @return array<int, string> */
     private function allFiles(array $in): array
     {
-        $b = $in['booth'];
-        $files = array_merge([$b['cover']], $b['extras'], $in['gallery'], $in['badges'], $in['icons'], [$in['closing_background'], $in['logo']]);
-        foreach (array_merge($in['features'], $in['backdrop_catalog'] ?? []) as $f) {
+        $files = array_merge($in['gallery'], $in['badges'] ?? [], $in['icons'] ?? [], array_filter([$in['closing_background'] ?? null, $in['logo'] ?? null]));
+        foreach ($this->booths($in) as $b) {
+            $files = array_merge($files, [$b['cover']], $b['extras'] ?? []);
+        }
+        foreach (array_merge($in['features'] ?? [], $in['backdrop_catalog'] ?? []) as $f) {
             $files[] = $f['photo'];
         }
-        $files = array_merge($files, \Tests\Support\WebsiteAcceptance\KalebReferenceInputs::pagePhotoFiles($in['page_content'] ?? []), $in['gallery_page'] ?? []);
+        $files = array_merge($files, $this->pagePhotoFiles($in['page_content'] ?? []), $in['gallery_page'] ?? []);
 
-        return array_values(array_unique($files));
+        // A blank file name is an unsupplied photo, not a file to look for: missingCopy() reports it; the folder check must not.
+        return array_values(array_unique(array_filter($files, fn ($f) => is_string($f) && $f !== '')));
     }
 
     private function verified(string $name): string
@@ -239,33 +280,43 @@ class SeedKalebReference extends Command
 
     private function build(array $in): void
     {
-        $b = $in['booth'];
         $this->line('Entering the setup answers');
-        $boothRow = ['key' => 'k-mirror', 'name' => $b['name'], 'description' => $b['description'], 'preset' => 'mirror', 'visible' => '1',
-            'image_path' => $this->photo($b['cover']), 'extra_image_paths' => array_map(fn ($n) => $this->photo($n), $b['extras'])];
-        $eventRows = array_map(
-            fn ($name, $i) => ['key' => 'e-' . $i, 'name' => $name, 'description' => '', 'preset' => ['weddings', 'corporate', 'private_parties'][$i], 'visible' => '1'],
-            $in['events'], array_keys($in['events']));
+        $boothRows = [];
+        foreach ($this->booths($in) as $i => $b) {
+            $boothRows[] = ['key' => $b['key'] ?? ($i === 0 ? 'k-mirror' : 'k-' . $i), 'name' => $b['name'], 'description' => $b['description'], 'preset' => $b['preset'] ?? 'mirror', 'visible' => '1',
+                'image_path' => $this->photo($b['cover']), 'extra_image_paths' => array_map(fn ($n) => $this->photo($n), $b['extras'] ?? [])];
+        }
+        // An event is a plain name (Kaleb: the preset follows its position) or ['name', 'description', 'preset'].
+        $defaultPresets = ['weddings', 'corporate', 'private_parties'];
+        $eventRows = array_map(function ($event, $i) use ($defaultPresets) {
+            $event = is_array($event) ? $event : ['name' => $event];
 
+            return ['key' => 'e-' . $i, 'name' => $event['name'], 'description' => $event['description'] ?? '', 'preset' => $event['preset'] ?? ($defaultPresets[$i] ?? 'private_parties'), 'visible' => '1'];
+        }, $in['events'], array_keys($in['events']));
+        $hasBackdrops = ! empty($in['features']) || ! empty($in['backdrop_catalog']);
+
+        // Phone and email are required by the wizard. When the inputs state none, the business's own account values (which the wizard itself prefills) are used; nothing is invented.
         $this->jpost($this->url('autosave', 'business_name'), [
             'answers_revision' => $this->session()->answers_revision,
             '__present' => ['business_name', 'phone', 'email', 'logo'],
-            's' => collect(['business_name' => $in['business']['name'], 'phone' => $in['business']['phone'], 'email' => $in['business']['email']])->map(fn ($v) => ['value' => $v])->all(),
+            's' => collect(['business_name' => $in['business']['name'], 'phone' => $in['business']['phone'] ?? $this->business->phone, 'email' => $in['business']['email'] ?? $this->business->email])->filter(fn ($v) => $v !== null && $v !== '')->map(fn ($v) => ['value' => $v])->all(),
         ]);
         $this->step('base_location', ['value' => $in['location']]);
         $this->step('service_area_cities', ['value' => $in['cities']]);
-        $this->step('booth_services', ['items' => [$boothRow]]);
+        $this->step('booth_services', ['items' => $boothRows]);
         $this->step('event_types', ['items' => $eventRows]);
-        $this->step('pricing_strategy', ['value' => 'custom_quote']);
+        $this->step('pricing_strategy', ['value' => $in['pricing_strategy'] ?? 'custom_quote']);
         $this->step('photo_rights', ['value' => ['confirmed']]);
-        $this->step('brand_personality', ['value' => 'elegant']);
-        $this->step('primary_cta', ['value' => 'quote_request']);
-        $this->step('contact_form_fields', ['value' => ['name', 'phone', 'email', 'event_date', 'event_type', 'event_location', 'message']]);
-        $this->step('offers_backdrops', ['value' => '1']);
-        $this->step('backdrops', ['items' => array_merge(
-            array_map(fn ($f, $i) => ['key' => 'b' . $i, 'name' => $f['name'], 'description' => $f['description'], 'category' => empty($in['backdrop_catalog']) ? 'backdrop' : 'package_example', 'image_path' => $this->photo($f['photo']), 'availability' => '1'], $in['features'], array_keys($in['features'])),
-            array_map(fn ($f, $i) => ['key' => 'c' . $i, 'name' => $f['name'], 'description' => $f['description'], 'category' => 'backdrop', 'alt_text' => $f['alt'], 'image_path' => $this->photo($f['photo']), 'availability' => '1'], $in['backdrop_catalog'] ?? [], array_keys($in['backdrop_catalog'] ?? []))
-        )]);
+        $this->step('brand_personality', ['value' => $in['brand_personality'] ?? 'elegant']);
+        $this->step('primary_cta', ['value' => $in['primary_cta'] ?? 'quote_request']);
+        $this->step('contact_form_fields', ['value' => $in['contact_form_fields'] ?? ['name', 'phone', 'email', 'event_date', 'event_type', 'event_location', 'message']]);
+        $this->step('offers_backdrops', ['value' => $hasBackdrops ? '1' : '0']);
+        if ($hasBackdrops) {
+            $this->step('backdrops', ['items' => array_merge(
+                array_map(fn ($f, $i) => ['key' => 'b' . $i, 'name' => $f['name'], 'description' => $f['description'], 'category' => empty($in['backdrop_catalog']) ? 'backdrop' : 'package_example', 'image_path' => $this->photo($f['photo']), 'availability' => '1'], $in['features'] ?? [], array_keys($in['features'] ?? [])),
+                array_map(fn ($f, $i) => ['key' => 'c' . $i, 'name' => $f['name'], 'description' => $f['description'], 'category' => 'backdrop', 'alt_text' => $f['alt'], 'image_path' => $this->photo($f['photo']), 'availability' => '1'], $in['backdrop_catalog'] ?? [], array_keys($in['backdrop_catalog'] ?? []))
+            )]);
+        }
         $this->step('about_story', ['value' => $in['about']]);
         $this->step('advantages', ['value' => []]);
         $this->step('testimonials', ['items' => $in['testimonials']]);
@@ -273,27 +324,93 @@ class SeedKalebReference extends Command
 
         // The Luxury design must be the website's design before the large gallery is uploaded (its higher photo limit).
         Website::where('business_id', $this->business->id)->update(['template_key' => 'photo_booth_reference_kaleb']);
+        $this->applyTheme($this->theme($in) ?? []);
         $this->line('Uploading gallery, badges, icons, logo');
         $this->gallery($in['gallery'], null, true);
-        $this->gallery($in['badges'], 'award_badge');
-        $this->gallery($in['icons'], 'section_icon');
-        $this->gallery([$in['closing_background']], 'closing_background');
-        $this->jpost($this->url('logo.upload'), ['logo' => $this->file($in['logo']), 'logo_alt' => $in['business']['name']]);
+        if (! empty($in['badges'])) {
+            $this->gallery($in['badges'], 'award_badge');
+        }
+        if (! empty($in['icons'])) {
+            $this->gallery($in['icons'], 'section_icon');
+        }
+        if (! empty($in['closing_background'])) {
+            $this->gallery([$in['closing_background']], 'closing_background');
+        }
+        if (! empty($in['logo'])) {
+            $this->jpost($this->url('logo.upload'), ['logo' => $this->file($in['logo']), 'logo_alt' => $in['business']['name']]);
+        }
         foreach ($in['copy'] as $stepKey => $value) {
+            if (is_string($value) && trim($value) === '') {
+                continue; // a line the inputs leave blank keeps the wizard's own default
+            }
             $this->step($stepKey, ['value' => $value]);
         }
 
-        $this->pageContent($in, $boothRow, $eventRows);
+        $this->pageContent($in, $boothRows, $eventRows);
         Website::where('business_id', $this->business->id)->update(['template_key' => 'photo_booth_reference_kaleb']);
+        $this->applyTheme($this->theme($in) ?? []);
     }
 
-    private function pageContent(array $in, array $boothRow, array $eventRows): void
+    /** @return array<int, array<string, mixed>> the booth services: `booths` (a list), or the single Kaleb `booth` */
+    private function booths(array $in): array
+    {
+        return array_values($in['booths'] ?? [$in['booth']]);
+    }
+
+    /** @return array<int, string> every photo file the page content refers to, once each */
+    private function pagePhotoFiles(array $pages): array
+    {
+        return ($this->inputs)::pagePhotoFiles($pages);
+    }
+
+    /**
+     * The colours the inputs ask for (`theme`: brand_color, secondary_brand_color and any BrandColors::PALETTE_KEYS), validated the way the
+     * Look screen validates them. Returns null (after printing why) when one is not a plain hex colour; [] when the inputs set none.
+     *
+     * @return array<string, string>|null
+     */
+    private function theme(array $in): ?array
+    {
+        $out = [];
+        $allowed = array_merge(['brand_color', 'secondary_brand_color'], \App\Library\Website\Design\BrandColors::PALETTE_KEYS);
+        foreach ((array) ($in['theme'] ?? []) as $key => $value) {
+            $hex = in_array($key, $allowed, true) ? \App\Library\Website\Design\BrandColors::normalize((string) $value) : null;
+            if ($hex === null) {
+                $this->error("theme.{$key} is not a known colour key or not a plain #rrggbb value.");
+
+                return null;
+            }
+            $out[$key] = $hex;
+        }
+
+        return $out;
+    }
+
+    /** Writes the theme tokens onto the business's website through the same service the Look screen uses (Generate keeps them). */
+    private function applyTheme(array $theme): void
+    {
+        if ($theme === []) {
+            return;
+        }
+        $website = Website::where('business_id', $this->business->id)->firstOrFail();
+        $look = app(\App\Library\Website\Design\WebsiteLookService::class);
+        foreach ($theme as $key => $hex) {
+            match ($key) {
+                'brand_color' => $look->setBrandColor($website, $hex),
+                'secondary_brand_color' => $look->setSecondaryColor($website, $hex),
+                default => $look->setPaletteColor($website, $key, $hex),
+            };
+        }
+        $this->line('  theme ' . json_encode($theme));
+    }
+
+    private function pageContent(array $in, array $boothRows, array $eventRows): void
     {
         $pages = $in['page_content'] ?? [];
         if ($pages !== []) {
             $this->line('Uploading per-page photos and saving page content');
-            $files = array_values(array_unique(array_merge(\Tests\Support\WebsiteAcceptance\KalebReferenceInputs::pagePhotoFiles($pages), $in['gallery_page'] ?? [])));
-            $shapes = \Tests\Support\WebsiteAcceptance\KalebReferenceInputs::galleryPageShapes();
+            $files = array_values(array_unique(array_merge($this->pagePhotoFiles($pages), $in['gallery_page'] ?? [])));
+            $shapes = method_exists($this->inputs, 'galleryPageShapes') ? ($this->inputs)::galleryPageShapes() : [];
             $uids = [];
             foreach ($files as $file) {
                 $uids[$file] = $this->gallery([$file], isset($shapes[$file]) ? 'tile_' . $shapes[$file] : null)[0];
@@ -323,7 +440,7 @@ class SeedKalebReference extends Command
 
                 return json_encode($c, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
             };
-            $this->step('booth_services', ['items' => [$boothRow + ['page_content' => $json('booth:' . $boothRow['name'])]]]);
+            $this->step('booth_services', ['items' => array_map(fn (array $row) => $row + ['page_content' => $json('booth:' . $row['name'])], $boothRows)]);
             $this->step('event_types', ['items' => array_map(fn (array $row) => $row + ['page_content' => $json('event:' . $row['name'])], $eventRows)]);
             $this->step('service_area_cities', [
                 'value' => $in['cities'],

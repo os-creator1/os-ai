@@ -1,0 +1,5878 @@
+{
+ "source": "https://modernmomentsstudios.com (public pages, read 2026-12-06, desktop 1440)",
+ "note": "Text blocks in reading order per page: y=top offset px, tag, text, href. Raw capture, not yet mapped to wizard fields. The 17 pages: home, brand, exp, branded, ai, robotic, glam, v360, self, weddings, portfolio, about, invest, faq, contact, privacy, terms.",
+ "pages": {
+  "home": [
+   {
+    "y": 2249,
+    "tag": "A",
+    "t": "MODERN MOMENTS",
+    "href": "/"
+   },
+   {
+    "y": 2264,
+    "tag": "A",
+    "t": "HOME",
+    "href": "/"
+   },
+   {
+    "y": 2264,
+    "tag": "A",
+    "t": "BRAND ACTIVATIONS",
+    "href": "/brand-activations"
+   },
+   {
+    "y": 2264,
+    "tag": "A",
+    "t": "EXPERIENCES",
+    "href": "/experiences"
+   },
+   {
+    "y": 2252,
+    "tag": "BUTTON",
+    "t": "⌄"
+   },
+   {
+    "y": 2264,
+    "tag": "A",
+    "t": "WEDDINGS & SOCIAL",
+    "href": "/weddings"
+   },
+   {
+    "y": 2264,
+    "tag": "A",
+    "t": "OUR WORK",
+    "href": "/portfolio"
+   },
+   {
+    "y": 2264,
+    "tag": "A",
+    "t": "ABOUT",
+    "href": "/about"
+   },
+   {
+    "y": 2248,
+    "tag": "A",
+    "t": "REQUEST A PROPOSAL →",
+    "href": "/contact?journey=corporate"
+   },
+   {
+    "y": 160,
+    "tag": "P",
+    "t": "ORLANDO, FLORIDA | CORPORATE EVENTS & BRAND ACTIVATIONS"
+   },
+   {
+    "y": 216,
+    "tag": "H1",
+    "t": "INTERACTIVE PHOTO, VIDEO & AI EXPERIENCES THAT BRING YOUR EVENT TO LIFE."
+   },
+   {
+    "y": 592,
+    "tag": "P",
+    "t": "MODERN MOMENTS creates premium branded photo experiences, interactive activations and personalized keepsakes for corporate events, conferences, trade shows and unforgettable celebrations."
+   },
+   {
+    "y": 676,
+    "tag": "P",
+    "t": "Based in Orlando. Serving Central Florida and select projects beyond."
+   },
+   {
+    "y": 722,
+    "tag": "A",
+    "t": "REQUEST A CUSTOM PROPOSAL →",
+    "href": "/contact?journey=corporate"
+   },
+   {
+    "y": 722,
+    "tag": "A",
+    "t": "EXPLORE WEDDINGS & CELEBRATIONS →",
+    "href": "/weddings"
+   },
+   {
+    "y": 798,
+    "tag": "P",
+    "t": "Experiences that connect. Moments that last."
+   },
+   {
+    "y": 971,
+    "tag": "P",
+    "t": "THREE WAYS TO MAKE AN IMPRESSION"
+   },
+   {
+    "y": 1005,
+    "tag": "H2",
+    "t": "MADE FOR YOUR BRAND. REMEMBERED BY YOUR GUESTS."
+   },
+   {
+    "y": 1170,
+    "tag": "P",
+    "t": "Start with the experience. Shape it around your audience, your setting and what you want the event to achieve."
+   },
+   {
+    "y": 1622,
+    "tag": "P",
+    "t": "01"
+   },
+   {
+    "y": 1656,
+    "tag": "H3",
+    "t": "BRANDED PHOTO EXPERIENCES"
+   },
+   {
+    "y": 1753,
+    "tag": "P",
+    "t": "Professional DSLR portraits, personalized prints and digital sharing. Your brand, thoughtfully presented at every touchpoint."
+   },
+   {
+    "y": 1856,
+    "tag": "A",
+    "t": "EXPLORE THE EXPERIENCE →",
+    "href": "/experiences/branded-photo"
+   },
+   {
+    "y": 1622,
+    "tag": "P",
+    "t": "02"
+   },
+   {
+    "y": 1656,
+    "tag": "H3",
+    "t": "AI & INTERACTIVE BRAND ACTIVATIONS"
+   },
+   {
+    "y": 1753,
+    "tag": "P",
+    "t": "Turn a creative concept into a guest experience with themed AI portraits, custom-branded content and optional permission-based lead capture."
+   },
+   {
+    "y": 1622,
+    "tag": "P",
+    "t": "03"
+   },
+   {
+    "y": 1656,
+    "tag": "H3",
+    "t": "ROBOTIC PORTRAIT EXPERIENCES"
+   },
+   {
+    "y": 1753,
+    "tag": "P",
+    "t": "Give guests a reason to stop and watch. Draw Me Bot creates a personalized illustrated portrait and a distinctive keepsake to take away."
+   },
+   {
+    "y": 1953,
+    "tag": "P",
+    "t": "More ways to make it yours: Glam portraits, 360 video, self-service experiences and custom backdrops and upgrades."
+   },
+   {
+    "y": 2183,
+    "tag": "P",
+    "t": "WHY MODERN MOMENTS"
+   },
+   {
+    "y": 2217,
+    "tag": "H2",
+    "t": "YOUR OBJECTIVE. OUR ATTENTION TO EVERY DETAIL."
+   },
+   {
+    "y": 2208,
+    "tag": "H3",
+    "t": "DESIGNED AROUND YOUR GOALS"
+   },
+   {
+    "y": 2251,
+    "tag": "P",
+    "t": "An experience selected for your audience, event format and desired guest interaction."
+   },
+   {
+    "y": 2347,
+    "tag": "H3",
+    "t": "A CONSIDERED BRAND PRESENCE"
+   },
+   {
+    "y": 2390,
+    "tag": "P",
+    "t": "Custom graphics, keepsakes and presentation that feel part of your event."
+   },
+   {
+    "y": 2463,
+    "tag": "H3",
+    "t": "PROFESSIONAL EXECUTION"
+   },
+   {
+    "y": 2506,
+    "tag": "P",
+    "t": "Thoughtful planning, setup and support matched to your venue, schedule and scope."
+   },
+   {
+    "y": 2577,
+    "tag": "A",
+    "t": "EXPLORE BRAND ACTIVATIONS →",
+    "href": "/brand-activations"
+   },
+   {
+    "y": 2805,
+    "tag": "P",
+    "t": "THE EXPERIENCE, UP CLOSE"
+   },
+   {
+    "y": 2839,
+    "tag": "H2",
+    "t": "FROM THE FIRST INTERACTION TO THE TAKE-HOME MOMENT."
+   },
+   {
+    "y": 3145,
+    "tag": "P",
+    "t": "Explore our experience photography, personalized outputs and guest interactions."
+   },
+   {
+    "y": 3201,
+    "tag": "A",
+    "t": "EXPLORE OUR WORK →",
+    "href": "/portfolio"
+   },
+   {
+    "y": 3430,
+    "tag": "P",
+    "t": "BUILT FOR THE OCCASION"
+   },
+   {
+    "y": 3447,
+    "tag": "H2",
+    "t": "A REASON TO ENGAGE. A MOMENT TO REMEMBER."
+   },
+   {
+    "y": 3653,
+    "tag": "H3",
+    "t": "CONFERENCES"
+   },
+   {
+    "y": 3699,
+    "tag": "P",
+    "t": "Welcome attendees with personalized content and shared experiences."
+   },
+   {
+    "y": 3653,
+    "tag": "H3",
+    "t": "BRAND ACTIVATIONS"
+   },
+   {
+    "y": 3699,
+    "tag": "P",
+    "t": "Bring a campaign into the room with custom-branded interactions."
+   },
+   {
+    "y": 3653,
+    "tag": "H3",
+    "t": "TRADE SHOWS"
+   },
+   {
+    "y": 3699,
+    "tag": "P",
+    "t": "Give visitors a reason to pause, participate and start a conversation."
+   },
+   {
+    "y": 3653,
+    "tag": "H3",
+    "t": "CORPORATE CELEBRATIONS"
+   },
+   {
+    "y": 3699,
+    "tag": "P",
+    "t": "Celebrate your people with portraits, entertainment and keepsakes."
+   },
+   {
+    "y": 3897,
+    "tag": "P",
+    "t": "WEDDINGS & SOCIAL CELEBRATIONS"
+   },
+   {
+    "y": 3931,
+    "tag": "H2",
+    "t": "FOR YOUR KIND OF UNFORGETTABLE."
+   },
+   {
+    "y": 4096,
+    "tag": "P",
+    "t": "Beautiful portraits, personalized keepsakes and moments your favorite people share. Explore experiences for weddings and milestone celebrations."
+   },
+   {
+    "y": 4175,
+    "tag": "A",
+    "t": "EXPLORE WEDDINGS & CELEBRATIONS →",
+    "href": "/weddings"
+   },
+   {
+    "y": 4382,
+    "tag": "P",
+    "t": "FROM YOUR BRIEF TO THE EVENT"
+   },
+   {
+    "y": 4416,
+    "tag": "H2",
+    "t": "BRING THE IDEA. WE’LL SHAPE THE EXPERIENCE."
+   },
+   {
+    "y": 4622,
+    "tag": "SPAN",
+    "t": "01"
+   },
+   {
+    "y": 4662,
+    "tag": "H3",
+    "t": "TELL US WHAT MATTERS"
+   },
+   {
+    "y": 4709,
+    "tag": "P",
+    "t": "Share your event date, location, audience and goals."
+   },
+   {
+    "y": 4622,
+    "tag": "SPAN",
+    "t": "02"
+   },
+   {
+    "y": 4662,
+    "tag": "H3",
+    "t": "REVIEW YOUR PROPOSAL"
+   },
+   {
+    "y": 4709,
+    "tag": "P",
+    "t": "We tailor the experience, branding and production to your brief."
+   },
+   {
+    "y": 4622,
+    "tag": "SPAN",
+    "t": "03"
+   },
+   {
+    "y": 4662,
+    "tag": "H3",
+    "t": "MAKE IT HAPPEN"
+   },
+   {
+    "y": 4709,
+    "tag": "P",
+    "t": "Confirm the details and reserve your date with an agreement and retainer."
+   },
+   {
+    "y": 5015,
+    "tag": "P",
+    "t": "ORLANDO. CENTRAL FLORIDA. SELECT PROJECTS NATIONWIDE."
+   },
+   {
+    "y": 5049,
+    "tag": "H2",
+    "t": "LET’S BRING YOUR EVENT TO LIFE."
+   },
+   {
+    "y": 5302,
+    "tag": "P",
+    "t": "Tell us what you’re planning. We’ll help find the right experience."
+   },
+   {
+    "y": 5340,
+    "tag": "A",
+    "t": "REQUEST A CUSTOM PROPOSAL →",
+    "href": "/contact?journey=corporate"
+   },
+   {
+    "y": 5422,
+    "tag": "P",
+    "t": "Experiences that connect. Moments that last."
+   },
+   {
+    "y": 5663,
+    "tag": "A",
+    "t": "MODERN MOMENTS",
+    "href": "/"
+   },
+   {
+    "y": 5778,
+    "tag": "P",
+    "t": "ORLANDO BASED. AVAILABLE NATIONWIDE."
+   },
+   {
+    "y": 5663,
+    "tag": "A",
+    "t": "EXPERIENCES",
+    "href": "/experiences"
+   },
+   {
+    "y": 5695,
+    "tag": "A",
+    "t": "BRAND ACTIVATIONS",
+    "href": "/brand-activations"
+   },
+   {
+    "y": 5727,
+    "tag": "A",
+    "t": "WEDDINGS & SOCIAL",
+    "href": "/weddings"
+   },
+   {
+    "y": 5759,
+    "tag": "A",
+    "t": "OUR WORK",
+    "href": "/portfolio"
+   },
+   {
+    "y": 5791,
+    "tag": "A",
+    "t": "ABOUT",
+    "href": "/about"
+   },
+   {
+    "y": 5823,
+    "tag": "A",
+    "t": "INVESTMENT",
+    "href": "/investment"
+   },
+   {
+    "y": 5855,
+    "tag": "A",
+    "t": "FAQS",
+    "href": "/faq"
+   },
+   {
+    "y": 5887,
+    "tag": "A",
+    "t": "CONTACT",
+    "href": "/contact"
+   },
+   {
+    "y": 5663,
+    "tag": "A",
+    "t": "INFO@MODERNMOMENTSSTUDIOS.COM",
+    "href": "mailto:info@modernmomentsstudios.com"
+   },
+   {
+    "y": 5695,
+    "tag": "A",
+    "t": "INSTAGRAM",
+    "href": "https://www.instagram.com/modernmomentsstudios/"
+   },
+   {
+    "y": 5727,
+    "tag": "A",
+    "t": "TIKTOK",
+    "href": "https://www.tiktok.com/@modernmomentsstudios?lang=en"
+   },
+   {
+    "y": 5983,
+    "tag": "SPAN",
+    "t": "© 2026 MODERN MOMENTS. ALL RIGHTS RESERVED."
+   },
+   {
+    "y": 5983,
+    "tag": "A",
+    "t": "PRIVACY",
+    "href": "/privacy"
+   },
+   {
+    "y": 5983,
+    "tag": "A",
+    "t": "TERMS",
+    "href": "/terms"
+   }
+  ],
+  "brand": [
+   {
+    "y": 1955,
+    "tag": "A",
+    "t": "MODERN MOMENTS",
+    "href": "/"
+   },
+   {
+    "y": 1970,
+    "tag": "A",
+    "t": "HOME",
+    "href": "/"
+   },
+   {
+    "y": 1970,
+    "tag": "A",
+    "t": "BRAND ACTIVATIONS",
+    "href": "/brand-activations"
+   },
+   {
+    "y": 1970,
+    "tag": "A",
+    "t": "EXPERIENCES",
+    "href": "/experiences"
+   },
+   {
+    "y": 1958,
+    "tag": "BUTTON",
+    "t": "⌄"
+   },
+   {
+    "y": 1970,
+    "tag": "A",
+    "t": "WEDDINGS & SOCIAL",
+    "href": "/weddings"
+   },
+   {
+    "y": 1970,
+    "tag": "A",
+    "t": "OUR WORK",
+    "href": "/portfolio"
+   },
+   {
+    "y": 1970,
+    "tag": "A",
+    "t": "ABOUT",
+    "href": "/about"
+   },
+   {
+    "y": 1954,
+    "tag": "A",
+    "t": "REQUEST A PROPOSAL →",
+    "href": "/contact?journey=corporate"
+   },
+   {
+    "y": 218,
+    "tag": "P",
+    "t": "BRAND ACTIVATIONS"
+   },
+   {
+    "y": 238,
+    "tag": "H1",
+    "t": "GIVE THEM SOMETHING TO STEP INTO."
+   },
+   {
+    "y": 623,
+    "tag": "P",
+    "t": "Branded photo activations, AI-powered experiences, and interactive event installations for corporate events, conferences, trade shows, and product launches. Based in Orlando and available for select events nationwide."
+   },
+   {
+    "y": 752,
+    "tag": "A",
+    "t": "EXPLORE ACTIVATIONS →",
+    "href": "#activation-capabilities"
+   },
+   {
+    "y": 1008,
+    "tag": "H2",
+    "t": "BUILT AROUND THE GOAL."
+   },
+   {
+    "y": 1026,
+    "tag": "P",
+    "t": "Start with your objective: guest engagement, brand awareness, personalized content or permission-based lead capture. We shape the experience around your audience, campaign and venue."
+   },
+   {
+    "y": 1128,
+    "tag": "P",
+    "t": "For planners, agencies, hotels and conference teams, we bring custom branding, personalized keepsakes and professional event execution together in one tailored proposal."
+   },
+   {
+    "y": 1229,
+    "tag": "A",
+    "t": "REQUEST A CUSTOM PROPOSAL →",
+    "href": "/contact?journey=corporate"
+   },
+   {
+    "y": 1544,
+    "tag": "P",
+    "t": "BUILT FOR IMPACT"
+   },
+   {
+    "y": 1578,
+    "tag": "H2",
+    "t": "Designed to do more than look good."
+   },
+   {
+    "y": 1545,
+    "tag": "LI",
+    "t": "01 DRIVE PARTICIPATION"
+   },
+   {
+    "y": 1638,
+    "tag": "LI",
+    "t": "02 OFFER OPT-IN LEAD CAPTURE"
+   },
+   {
+    "y": 1731,
+    "tag": "LI",
+    "t": "03 CREATE SHAREABLE CONTENT"
+   },
+   {
+    "y": 1824,
+    "tag": "LI",
+    "t": "04 EXTEND BRAND REACH"
+   },
+   {
+    "y": 1917,
+    "tag": "LI",
+    "t": "05 DELIVER BRANDED KEEPSAKES"
+   },
+   {
+    "y": 2010,
+    "tag": "LI",
+    "t": "06 PERSONALIZE GUEST INTERACTIONS"
+   },
+   {
+    "y": 2496,
+    "tag": "P",
+    "t": "01"
+   },
+   {
+    "y": 2530,
+    "tag": "H2",
+    "t": "BRANDED PHOTO + VIDEO."
+   },
+   {
+    "y": 2722,
+    "tag": "P",
+    "t": "Give guests an easy way into the brand while building a stream of content designed to be seen, saved and shared."
+   },
+   {
+    "y": 2809,
+    "tag": "LI",
+    "t": "BRANDED PHOTO EXPERIENCES"
+   },
+   {
+    "y": 2809,
+    "tag": "LI",
+    "t": "BRANDED VIDEO"
+   },
+   {
+    "y": 2854,
+    "tag": "LI",
+    "t": "GIF + BOOMERANG"
+   },
+   {
+    "y": 2854,
+    "tag": "LI",
+    "t": "SLOW MOTION"
+   },
+   {
+    "y": 2854,
+    "tag": "LI",
+    "t": "ROAMING CAPTURE"
+   },
+   {
+    "y": 2899,
+    "tag": "LI",
+    "t": "DIGITAL OUTPUTS"
+   },
+   {
+    "y": 3365,
+    "tag": "P",
+    "t": "02"
+   },
+   {
+    "y": 3399,
+    "tag": "H2",
+    "t": "AI + INTERACTIVE."
+   },
+   {
+    "y": 3535,
+    "tag": "P",
+    "t": "Make the interaction itself the draw with responsive technology, transformations and guest moments that feel made for the room."
+   },
+   {
+    "y": 3622,
+    "tag": "LI",
+    "t": "AI-POWERED ACTIVATIONS"
+   },
+   {
+    "y": 3622,
+    "tag": "LI",
+    "t": "AI TRANSFORMATIONS"
+   },
+   {
+    "y": 3622,
+    "tag": "LI",
+    "t": "ROBOTIC PORTRAITS"
+   },
+   {
+    "y": 3666,
+    "tag": "LI",
+    "t": "INTERACTIVE TECHNOLOGY"
+   },
+   {
+    "y": 3666,
+    "tag": "LI",
+    "t": "CUSTOM GUEST INTERACTIONS"
+   },
+   {
+    "y": 4113,
+    "tag": "P",
+    "t": "03"
+   },
+   {
+    "y": 4147,
+    "tag": "H2",
+    "t": "LEAD CAPTURE + DIGITAL ENGAGEMENT."
+   },
+   {
+    "y": 4394,
+    "tag": "P",
+    "t": "Connect a physical moment to a thoughtful digital journey, with options to capture permissioned information and keep the conversation moving."
+   },
+   {
+    "y": 4509,
+    "tag": "LI",
+    "t": "LEAD + DATA CAPTURE"
+   },
+   {
+    "y": 4509,
+    "tag": "LI",
+    "t": "SURVEYS + OPT-INS"
+   },
+   {
+    "y": 4509,
+    "tag": "LI",
+    "t": "QR EXPERIENCES"
+   },
+   {
+    "y": 4554,
+    "tag": "LI",
+    "t": "EMAIL + SMS SHARING"
+   },
+   {
+    "y": 4554,
+    "tag": "LI",
+    "t": "CUSTOM GALLERIES"
+   },
+   {
+    "y": 4554,
+    "tag": "LI",
+    "t": "MICROSITES"
+   },
+   {
+    "y": 4983,
+    "tag": "P",
+    "t": "04"
+   },
+   {
+    "y": 5017,
+    "tag": "H2",
+    "t": "CUSTOM ENVIRONMENTS + FABRICATION."
+   },
+   {
+    "y": 5189,
+    "tag": "P",
+    "t": "Build a setting that looks intentional from every angle, with physical details that turn an interaction into an installation."
+   },
+   {
+    "y": 5276,
+    "tag": "LI",
+    "t": "CUSTOM BACKDROPS"
+   },
+   {
+    "y": 5276,
+    "tag": "LI",
+    "t": "BRANDED ENVIRONMENTS"
+   },
+   {
+    "y": 5276,
+    "tag": "LI",
+    "t": "EXPERIENTIAL INSTALLATIONS"
+   },
+   {
+    "y": 5320,
+    "tag": "LI",
+    "t": "CUSTOM PROPS"
+   },
+   {
+    "y": 5320,
+    "tag": "LI",
+    "t": "SIGNAGE"
+   },
+   {
+    "y": 5320,
+    "tag": "LI",
+    "t": "FABRICATION COORDINATION"
+   },
+   {
+    "y": 5749,
+    "tag": "P",
+    "t": "05"
+   },
+   {
+    "y": 5783,
+    "tag": "H2",
+    "t": "MULTI-STATION + LARGE-SCALE ACTIVATIONS."
+   },
+   {
+    "y": 6030,
+    "tag": "P",
+    "t": "Keep bigger crowds moving with coordinated stations and a program designed around how people actually enter, gather and participate."
+   },
+   {
+    "y": 6145,
+    "tag": "LI",
+    "t": "MULTI-STATION ACTIVATIONS"
+   },
+   {
+    "y": 6145,
+    "tag": "LI",
+    "t": "SPORTS + FAN ENGAGEMENT"
+   },
+   {
+    "y": 6190,
+    "tag": "LI",
+    "t": "TRADE SHOWS"
+   },
+   {
+    "y": 6190,
+    "tag": "LI",
+    "t": "CONFERENCES"
+   },
+   {
+    "y": 6190,
+    "tag": "LI",
+    "t": "PRODUCT LAUNCHES"
+   },
+   {
+    "y": 6609,
+    "tag": "P",
+    "t": "06"
+   },
+   {
+    "y": 6643,
+    "tag": "H2",
+    "t": "EXTENDED + MULTI-DAY PROGRAMS."
+   },
+   {
+    "y": 6834,
+    "tag": "P",
+    "t": "Carry a consistent experience across a multi-day schedule, traveling campaign or repeated brand touchpoint."
+   },
+   {
+    "y": 6921,
+    "tag": "LI",
+    "t": "MULTI-DAY ACTIVATIONS"
+   },
+   {
+    "y": 6921,
+    "tag": "LI",
+    "t": "CONFERENCE PROGRAMS"
+   },
+   {
+    "y": 6921,
+    "tag": "LI",
+    "t": "TRAVELING CAMPAIGNS"
+   },
+   {
+    "y": 6966,
+    "tag": "LI",
+    "t": "REPEATED TOUCHPOINTS"
+   },
+   {
+    "y": 6966,
+    "tag": "LI",
+    "t": "EXTENDED SUPPORT"
+   },
+   {
+    "y": 7442,
+    "tag": "P",
+    "t": "BUILT TO SCALE"
+   },
+   {
+    "y": 7476,
+    "tag": "H2",
+    "t": "One experience. Or the whole room."
+   },
+   {
+    "y": 7891,
+    "tag": "P",
+    "t": "From a single branded touchpoint to a multi-station activation, we design around your audience, footprint, schedule and campaign goals."
+   },
+   {
+    "y": 7983,
+    "tag": "A",
+    "t": "TELL US WHAT YOU'RE BUILDING →",
+    "href": "/contact?journey=corporate"
+   },
+   {
+    "y": 8337,
+    "tag": "P",
+    "t": "ACTIVATION FRAMEWORK"
+   },
+   {
+    "y": 8438,
+    "tag": "SPAN",
+    "t": "01"
+   },
+   {
+    "y": 8473,
+    "tag": "H2",
+    "t": "THE OBJECTIVE"
+   },
+   {
+    "y": 8589,
+    "tag": "P",
+    "t": "Start with the outcome the event needs to move, from participation to qualified conversations."
+   },
+   {
+    "y": 8438,
+    "tag": "SPAN",
+    "t": "02"
+   },
+   {
+    "y": 8473,
+    "tag": "H2",
+    "t": "THE EXPERIENCE"
+   },
+   {
+    "y": 8589,
+    "tag": "P",
+    "t": "Shape the environment, interaction and content around the people in the room."
+   },
+   {
+    "y": 8438,
+    "tag": "SPAN",
+    "t": "03"
+   },
+   {
+    "y": 8473,
+    "tag": "H2",
+    "t": "THE RESULT"
+   },
+   {
+    "y": 8589,
+    "tag": "P",
+    "t": "Leave guests with a branded moment that travels beyond the event itself."
+   },
+   {
+    "y": 8983,
+    "tag": "P",
+    "t": "BRING US THE BRIEF."
+   },
+   {
+    "y": 9017,
+    "tag": "H2",
+    "t": "LET'S MAKE IT MATTER."
+   },
+   {
+    "y": 9270,
+    "tag": "P",
+    "t": "Investment reflects your experience, event duration, branding, staffing and production requirements. Share your brief for a personalized proposal."
+   },
+   {
+    "y": 9308,
+    "tag": "A",
+    "t": "START YOUR ACTIVATION →",
+    "href": "/contact?journey=corporate"
+   },
+   {
+    "y": 9583,
+    "tag": "A",
+    "t": "MODERN MOMENTS",
+    "href": "/"
+   },
+   {
+    "y": 9698,
+    "tag": "P",
+    "t": "ORLANDO BASED. AVAILABLE NATIONWIDE."
+   },
+   {
+    "y": 9583,
+    "tag": "A",
+    "t": "EXPERIENCES",
+    "href": "/experiences"
+   },
+   {
+    "y": 9615,
+    "tag": "A",
+    "t": "BRAND ACTIVATIONS",
+    "href": "/brand-activations"
+   },
+   {
+    "y": 9647,
+    "tag": "A",
+    "t": "WEDDINGS & SOCIAL",
+    "href": "/weddings"
+   },
+   {
+    "y": 9679,
+    "tag": "A",
+    "t": "OUR WORK",
+    "href": "/portfolio"
+   },
+   {
+    "y": 9711,
+    "tag": "A",
+    "t": "ABOUT",
+    "href": "/about"
+   },
+   {
+    "y": 9743,
+    "tag": "A",
+    "t": "INVESTMENT",
+    "href": "/investment"
+   },
+   {
+    "y": 9775,
+    "tag": "A",
+    "t": "FAQS",
+    "href": "/faq"
+   },
+   {
+    "y": 9807,
+    "tag": "A",
+    "t": "CONTACT",
+    "href": "/contact"
+   },
+   {
+    "y": 9583,
+    "tag": "A",
+    "t": "INFO@MODERNMOMENTSSTUDIOS.COM",
+    "href": "mailto:info@modernmomentsstudios.com"
+   },
+   {
+    "y": 9615,
+    "tag": "A",
+    "t": "INSTAGRAM",
+    "href": "https://www.instagram.com/modernmomentsstudios/"
+   },
+   {
+    "y": 9647,
+    "tag": "A",
+    "t": "TIKTOK",
+    "href": "https://www.tiktok.com/@modernmomentsstudios?lang=en"
+   },
+   {
+    "y": 9903,
+    "tag": "SPAN",
+    "t": "© 2026 MODERN MOMENTS. ALL RIGHTS RESERVED."
+   },
+   {
+    "y": 9903,
+    "tag": "A",
+    "t": "PRIVACY",
+    "href": "/privacy"
+   },
+   {
+    "y": 9903,
+    "tag": "A",
+    "t": "TERMS",
+    "href": "/terms"
+   }
+  ],
+  "exp": [
+   {
+    "y": 1450,
+    "tag": "A",
+    "t": "MODERN MOMENTS",
+    "href": "/"
+   },
+   {
+    "y": 1465,
+    "tag": "A",
+    "t": "HOME",
+    "href": "/"
+   },
+   {
+    "y": 1465,
+    "tag": "A",
+    "t": "BRAND ACTIVATIONS",
+    "href": "/brand-activations"
+   },
+   {
+    "y": 1465,
+    "tag": "A",
+    "t": "EXPERIENCES",
+    "href": "/experiences"
+   },
+   {
+    "y": 1453,
+    "tag": "BUTTON",
+    "t": "⌄"
+   },
+   {
+    "y": 1465,
+    "tag": "A",
+    "t": "WEDDINGS & SOCIAL",
+    "href": "/weddings"
+   },
+   {
+    "y": 1465,
+    "tag": "A",
+    "t": "OUR WORK",
+    "href": "/portfolio"
+   },
+   {
+    "y": 1465,
+    "tag": "A",
+    "t": "ABOUT",
+    "href": "/about"
+   },
+   {
+    "y": 1449,
+    "tag": "A",
+    "t": "REQUEST A PROPOSAL →",
+    "href": "/contact?journey=corporate"
+   },
+   {
+    "y": 218,
+    "tag": "P",
+    "t": "SIX WAYS TO MAKE IT MEMORABLE"
+   },
+   {
+    "y": 238,
+    "tag": "H1",
+    "t": "EXPERIENCES WITH IMPACT."
+   },
+   {
+    "y": 502,
+    "tag": "P",
+    "t": "Explore premium photo, AI, and interactive experiences designed to elevate guest engagement. Modern Moments offers branded photo activations, elegant portrait experiences, personalized keepsakes, and creative event technology for corporate gatherings, weddings, and private celebrations."
+   },
+   {
+    "y": 733,
+    "tag": "SPAN",
+    "t": "01"
+   },
+   {
+    "y": 733,
+    "tag": "H2",
+    "t": "SIGNATURE PHOTO EXPERIENCE"
+   },
+   {
+    "y": 733,
+    "tag": "P",
+    "t": "Premium DSLR photography, polished lighting, custom graphics and instant sharing built into one guest-led moment."
+   },
+   {
+    "y": 779,
+    "tag": "P",
+    "t": "Corporate events, weddings, galas, conferences and celebrations."
+   },
+   {
+    "y": 821,
+    "tag": "A",
+    "t": "EXPLORE THIS EXPERIENCE →",
+    "href": "/experiences/branded-photo"
+   },
+   {
+    "y": 1262,
+    "tag": "SPAN",
+    "t": "02"
+   },
+   {
+    "y": 1262,
+    "tag": "H2",
+    "t": "GLAM PORTRAIT EXPERIENCE"
+   },
+   {
+    "y": 1262,
+    "tag": "P",
+    "t": "A black-and-white beauty experience with professional lighting and refined skin-smoothing effects."
+   },
+   {
+    "y": 1309,
+    "tag": "P",
+    "t": "Weddings, galas, luxury events and VIP experiences."
+   },
+   {
+    "y": 1350,
+    "tag": "A",
+    "t": "EXPLORE THIS EXPERIENCE →",
+    "href": "/experiences/glam-portraits"
+   },
+   {
+    "y": 1756,
+    "tag": "SPAN",
+    "t": "03"
+   },
+   {
+    "y": 1756,
+    "tag": "H2",
+    "t": "AI EXPERIENCES"
+   },
+   {
+    "y": 1756,
+    "tag": "P",
+    "t": "A custom themed transformation built around the event, campaign or brand."
+   },
+   {
+    "y": 1803,
+    "tag": "P",
+    "t": "Brand activations, conferences, trade shows and product launches."
+   },
+   {
+    "y": 1844,
+    "tag": "A",
+    "t": "EXPLORE THIS EXPERIENCE →",
+    "href": "/experiences/ai-brand-activations"
+   },
+   {
+    "y": 2076,
+    "tag": "SPAN",
+    "t": "04"
+   },
+   {
+    "y": 2076,
+    "tag": "H2",
+    "t": "ROBOTIC PORTRAIT EXPERIENCES"
+   },
+   {
+    "y": 2076,
+    "tag": "P",
+    "t": "A guest portrait becomes a one-of-a-kind illustration drawn live by robotic technology, creating an interactive moment and a physical branded keepsake."
+   },
+   {
+    "y": 2146,
+    "tag": "P",
+    "t": "Trade shows, technology events, corporate events and VIP experiences."
+   },
+   {
+    "y": 2187,
+    "tag": "A",
+    "t": "EXPLORE THIS EXPERIENCE →",
+    "href": "/experiences/robotic-portraits"
+   },
+   {
+    "y": 2457,
+    "tag": "SPAN",
+    "t": "05"
+   },
+   {
+    "y": 2457,
+    "tag": "H2",
+    "t": "360 VIDEO EXPERIENCE"
+   },
+   {
+    "y": 2457,
+    "tag": "P",
+    "t": "Dynamic video content with custom branding, music, overlays and event graphics."
+   },
+   {
+    "y": 2504,
+    "tag": "P",
+    "t": "Celebrations, launches, social campaigns and branded events."
+   },
+   {
+    "y": 2545,
+    "tag": "A",
+    "t": "EXPLORE THIS EXPERIENCE →",
+    "href": "/experiences/360-video"
+   },
+   {
+    "y": 2914,
+    "tag": "SPAN",
+    "t": "06"
+   },
+   {
+    "y": 2914,
+    "tag": "H2",
+    "t": "SELF-SERVICE EXPERIENCE"
+   },
+   {
+    "y": 2914,
+    "tag": "P",
+    "t": "A streamlined unattended digital experience designed for extended events, employee activations and multi-day environments."
+   },
+   {
+    "y": 2984,
+    "tag": "P",
+    "t": "Employee activations, conferences and extended programs."
+   },
+   {
+    "y": 3025,
+    "tag": "A",
+    "t": "EXPLORE THIS EXPERIENCE →",
+    "href": "/experiences/self-service"
+   },
+   {
+    "y": 3656,
+    "tag": "P",
+    "t": "BEYOND THE MENU"
+   },
+   {
+    "y": 3690,
+    "tag": "H2",
+    "t": "Built around the idea. Not the equipment."
+   },
+   {
+    "y": 4105,
+    "tag": "P",
+    "t": "Need something beyond the experiences you see here? We combine technology, branded environments, custom fabrication, guest engagement and content capture into activations designed around your campaign, audience and objective."
+   },
+   {
+    "y": 4228,
+    "tag": "A",
+    "t": "LET'S BUILD SOMETHING →",
+    "href": "/contact"
+   },
+   {
+    "y": 4568,
+    "tag": "P",
+    "t": "CUSTOMIZE THE EXPERIENCE"
+   },
+   {
+    "y": 4602,
+    "tag": "H2",
+    "t": "DETAILS THAT CHANGE THE ROOM."
+   },
+   {
+    "y": 4568,
+    "tag": "P",
+    "t": "Layer the room with details that make the guest experience feel considered from every angle."
+   },
+   {
+    "y": 4659,
+    "tag": "H3",
+    "t": "ENVIRONMENT"
+   },
+   {
+    "y": 4708,
+    "tag": "LI",
+    "t": "PREMIUM BACKDROPS"
+   },
+   {
+    "y": 4742,
+    "tag": "LI",
+    "t": "STEP AND REPEAT WALLS"
+   },
+   {
+    "y": 4776,
+    "tag": "LI",
+    "t": "HEDGE AND GREENERY WALLS"
+   },
+   {
+    "y": 4708,
+    "tag": "LI",
+    "t": "FLORAL WALLS"
+   },
+   {
+    "y": 4742,
+    "tag": "LI",
+    "t": "SEQUIN AND SHIMMER BACKDROPS"
+   },
+   {
+    "y": 4795,
+    "tag": "LI",
+    "t": "RED CARPET AND STANCHIONS"
+   },
+   {
+    "y": 4659,
+    "tag": "H3",
+    "t": "BRANDING + CONTENT"
+   },
+   {
+    "y": 4708,
+    "tag": "LI",
+    "t": "CUSTOM SIGNAGE"
+   },
+   {
+    "y": 4742,
+    "tag": "LI",
+    "t": "BRANDED PROPS"
+   },
+   {
+    "y": 4708,
+    "tag": "LI",
+    "t": "CUSTOM SCREENS, TEMPLATES AND ANIMATIONS"
+   },
+   {
+    "y": 4780,
+    "tag": "LI",
+    "t": "QR, EMAIL AND SMS SHARING"
+   },
+   {
+    "y": 4878,
+    "tag": "H3",
+    "t": "ENGAGEMENT + DATA"
+   },
+   {
+    "y": 4926,
+    "tag": "LI",
+    "t": "SURVEYS"
+   },
+   {
+    "y": 4960,
+    "tag": "LI",
+    "t": "DATA CAPTURE"
+   },
+   {
+    "y": 4926,
+    "tag": "LI",
+    "t": "LEAD CAPTURE"
+   },
+   {
+    "y": 4960,
+    "tag": "LI",
+    "t": "GUEST JOURNEYS"
+   },
+   {
+    "y": 4878,
+    "tag": "H3",
+    "t": "PRODUCTION"
+   },
+   {
+    "y": 4926,
+    "tag": "LI",
+    "t": "ADDITIONAL EVENT HOURS"
+   },
+   {
+    "y": 4960,
+    "tag": "LI",
+    "t": "ADDITIONAL ATTENDANTS"
+   },
+   {
+    "y": 4994,
+    "tag": "LI",
+    "t": "ADDITIONAL STATIONS"
+   },
+   {
+    "y": 4926,
+    "tag": "LI",
+    "t": "IDLE HOURS"
+   },
+   {
+    "y": 4960,
+    "tag": "LI",
+    "t": "CUSTOM FABRICATION"
+   },
+   {
+    "y": 4994,
+    "tag": "LI",
+    "t": "TRAVEL AND MULTI-DAY SUPPORT"
+   },
+   {
+    "y": 5291,
+    "tag": "P",
+    "t": "BACKDROP LIBRARY"
+   },
+   {
+    "y": 5299,
+    "tag": "SPAN",
+    "t": "01"
+   },
+   {
+    "y": 5370,
+    "tag": "H2",
+    "t": "SIGNATURE"
+   },
+   {
+    "y": 5435,
+    "tag": "P",
+    "t": "Clean white, matte black, neutral and ivory, gray."
+   },
+   {
+    "y": 5299,
+    "tag": "SPAN",
+    "t": "02"
+   },
+   {
+    "y": 5370,
+    "tag": "H2",
+    "t": "PREMIUM"
+   },
+   {
+    "y": 5435,
+    "tag": "P",
+    "t": "Champagne, gold, black and gold, sequin and shimmer, hedge and greenery, floral, geometric, textured and architectural styles."
+   },
+   {
+    "y": 5299,
+    "tag": "SPAN",
+    "t": "03"
+   },
+   {
+    "y": 5370,
+    "tag": "H2",
+    "t": "CUSTOM"
+   },
+   {
+    "y": 5435,
+    "tag": "P",
+    "t": "Branded scenic walls, custom logos, campaign graphics and immersive environments."
+   },
+   {
+    "y": 5816,
+    "tag": "P",
+    "t": "FIND WHAT FITS YOUR EVENT"
+   },
+   {
+    "y": 5850,
+    "tag": "H2",
+    "t": "START WITH THE EXPERIENCE."
+   },
+   {
+    "y": 6103,
+    "tag": "A",
+    "t": "REQUEST A CUSTOM PROPOSAL →",
+    "href": "/contact?journey=corporate"
+   },
+   {
+    "y": 6378,
+    "tag": "A",
+    "t": "MODERN MOMENTS",
+    "href": "/"
+   },
+   {
+    "y": 6493,
+    "tag": "P",
+    "t": "ORLANDO BASED. AVAILABLE NATIONWIDE."
+   },
+   {
+    "y": 6378,
+    "tag": "A",
+    "t": "EXPERIENCES",
+    "href": "/experiences"
+   },
+   {
+    "y": 6410,
+    "tag": "A",
+    "t": "BRAND ACTIVATIONS",
+    "href": "/brand-activations"
+   },
+   {
+    "y": 6442,
+    "tag": "A",
+    "t": "WEDDINGS & SOCIAL",
+    "href": "/weddings"
+   },
+   {
+    "y": 6474,
+    "tag": "A",
+    "t": "OUR WORK",
+    "href": "/portfolio"
+   },
+   {
+    "y": 6506,
+    "tag": "A",
+    "t": "ABOUT",
+    "href": "/about"
+   },
+   {
+    "y": 6538,
+    "tag": "A",
+    "t": "INVESTMENT",
+    "href": "/investment"
+   },
+   {
+    "y": 6570,
+    "tag": "A",
+    "t": "FAQS",
+    "href": "/faq"
+   },
+   {
+    "y": 6602,
+    "tag": "A",
+    "t": "CONTACT",
+    "href": "/contact"
+   },
+   {
+    "y": 6378,
+    "tag": "A",
+    "t": "INFO@MODERNMOMENTSSTUDIOS.COM",
+    "href": "mailto:info@modernmomentsstudios.com"
+   },
+   {
+    "y": 6410,
+    "tag": "A",
+    "t": "INSTAGRAM",
+    "href": "https://www.instagram.com/modernmomentsstudios/"
+   },
+   {
+    "y": 6442,
+    "tag": "A",
+    "t": "TIKTOK",
+    "href": "https://www.tiktok.com/@modernmomentsstudios?lang=en"
+   },
+   {
+    "y": 6698,
+    "tag": "SPAN",
+    "t": "© 2026 MODERN MOMENTS. ALL RIGHTS RESERVED."
+   },
+   {
+    "y": 6698,
+    "tag": "A",
+    "t": "PRIVACY",
+    "href": "/privacy"
+   },
+   {
+    "y": 6698,
+    "tag": "A",
+    "t": "TERMS",
+    "href": "/terms"
+   }
+  ],
+  "branded": [
+   {
+    "y": 1895,
+    "tag": "A",
+    "t": "MODERN MOMENTS",
+    "href": "/"
+   },
+   {
+    "y": 1910,
+    "tag": "A",
+    "t": "HOME",
+    "href": "/"
+   },
+   {
+    "y": 1910,
+    "tag": "A",
+    "t": "BRAND ACTIVATIONS",
+    "href": "/brand-activations"
+   },
+   {
+    "y": 1910,
+    "tag": "A",
+    "t": "EXPERIENCES",
+    "href": "/experiences"
+   },
+   {
+    "y": 1898,
+    "tag": "BUTTON",
+    "t": "⌄"
+   },
+   {
+    "y": 1910,
+    "tag": "A",
+    "t": "WEDDINGS & SOCIAL",
+    "href": "/weddings"
+   },
+   {
+    "y": 1910,
+    "tag": "A",
+    "t": "OUR WORK",
+    "href": "/portfolio"
+   },
+   {
+    "y": 1910,
+    "tag": "A",
+    "t": "ABOUT",
+    "href": "/about"
+   },
+   {
+    "y": 1894,
+    "tag": "A",
+    "t": "REQUEST A PROPOSAL →",
+    "href": "/contact?journey=corporate"
+   },
+   {
+    "y": 172,
+    "tag": "A",
+    "t": "← All experiences",
+    "href": "/experiences"
+   },
+   {
+    "y": 221,
+    "tag": "P",
+    "t": "ORLANDO, FLORIDA | SERVING CENTRAL FLORIDA"
+   },
+   {
+    "y": 252,
+    "tag": "H1",
+    "t": "BRANDED PHOTO EXPERIENCES"
+   },
+   {
+    "y": 447,
+    "tag": "P",
+    "t": "Professional DSLR photography, polished lighting and personalized content bring guests into your event story. Our Signature Photo Experience combines a welcoming interaction with branded photographs guests can keep and share."
+   },
+   {
+    "y": 559,
+    "tag": "A",
+    "t": "REQUEST A CUSTOM PROPOSAL →",
+    "href": "/contact?journey=corporate&experience=branded-photo"
+   },
+   {
+    "y": 774,
+    "tag": "P",
+    "t": "THE GUEST EXPERIENCE"
+   },
+   {
+    "y": 842,
+    "tag": "H2",
+    "t": "YOUR BRAND. THEIR MOMENT."
+   },
+   {
+    "y": 775,
+    "tag": "LI",
+    "t": "Give guests an approachable reason to participate and connect."
+   },
+   {
+    "y": 848,
+    "tag": "LI",
+    "t": "Carry campaign graphics into printed and digital keepsakes."
+   },
+   {
+    "y": 920,
+    "tag": "LI",
+    "t": "Create polished portraits with professional lighting and a considered presentation."
+   },
+   {
+    "y": 1216,
+    "tag": "P",
+    "t": "MAKE IT YOURS"
+   },
+   {
+    "y": 1291,
+    "tag": "H2",
+    "t": "BUILT AROUND YOUR EVENT."
+   },
+   {
+    "y": 1402,
+    "tag": "P",
+    "t": "We tailor the creative details and delivery to your audience, venue and objectives. Your proposal confirms the selected options, production requirements and investment."
+   },
+   {
+    "y": 1192,
+    "tag": "H3",
+    "t": "BRANDING & CUSTOMIZATION"
+   },
+   {
+    "y": 1238,
+    "tag": "LI",
+    "t": "Branded photo templates and welcome screens"
+   },
+   {
+    "y": 1266,
+    "tag": "LI",
+    "t": "Print layouts and digital-sharing presentation"
+   },
+   {
+    "y": 1295,
+    "tag": "LI",
+    "t": "Backdrops, props and signage aligned with your event"
+   },
+   {
+    "y": 1351,
+    "tag": "H3",
+    "t": "EVENT APPLICATIONS"
+   },
+   {
+    "y": 1397,
+    "tag": "LI",
+    "t": "Conferences and trade shows"
+   },
+   {
+    "y": 1426,
+    "tag": "LI",
+    "t": "Brand and product launches"
+   },
+   {
+    "y": 1454,
+    "tag": "LI",
+    "t": "Corporate celebrations and sponsor lounges"
+   },
+   {
+    "y": 1511,
+    "tag": "H3",
+    "t": "UPGRADES TO DISCUSS"
+   },
+   {
+    "y": 1557,
+    "tag": "LI",
+    "t": "Personalized trading-card and print concepts"
+   },
+   {
+    "y": 1585,
+    "tag": "LI",
+    "t": "Custom-branded backdrops"
+   },
+   {
+    "y": 1614,
+    "tag": "LI",
+    "t": "Additional stations, attendants or event hours"
+   },
+   {
+    "y": 2211,
+    "tag": "P",
+    "t": "PLAN WITH CONFIDENCE"
+   },
+   {
+    "y": 2278,
+    "tag": "H2",
+    "t": "YOUR QUESTIONS, ANSWERED."
+   },
+   {
+    "y": 2239,
+    "tag": "SPAN",
+    "t": "01"
+   },
+   {
+    "y": 2313,
+    "tag": "SPAN",
+    "t": "02"
+   },
+   {
+    "y": 2386,
+    "tag": "SPAN",
+    "t": "03"
+   },
+   {
+    "y": 2622,
+    "tag": "P",
+    "t": "AN EXPERIENCE WITH YOUR OBJECTIVES IN MIND"
+   },
+   {
+    "y": 2689,
+    "tag": "H2",
+    "t": "TELL US WHAT YOU HAVE IN MIND."
+   },
+   {
+    "y": 2860,
+    "tag": "P",
+    "t": "Share your event date, location and goals. We will recommend the right setup and prepare a custom proposal based on your experience, duration, branding and production needs."
+   },
+   {
+    "y": 2938,
+    "tag": "A",
+    "t": "REQUEST A CUSTOM PROPOSAL →",
+    "href": "/contact?journey=corporate&experience=branded-photo"
+   },
+   {
+    "y": 3020,
+    "tag": "A",
+    "t": "Planning a wedding or social celebration? Explore Weddings & Social →",
+    "href": "/weddings"
+   },
+   {
+    "y": 3249,
+    "tag": "H2",
+    "t": "EXPLORE MORE EXPERIENCES"
+   },
+   {
+    "y": 3315,
+    "tag": "A",
+    "t": "AI & INTERACTIVE BRAND ACTIVATIONS →",
+    "href": "/experiences/ai-brand-activations"
+   },
+   {
+    "y": 3315,
+    "tag": "A",
+    "t": "ROBOTIC PORTRAIT EXPERIENCES →",
+    "href": "/experiences/robotic-portraits"
+   },
+   {
+    "y": 3380,
+    "tag": "A",
+    "t": "GLAM PORTRAIT EXPERIENCES →",
+    "href": "/experiences/glam-portraits"
+   },
+   {
+    "y": 3380,
+    "tag": "A",
+    "t": "360 VIDEO EXPERIENCES →",
+    "href": "/experiences/360-video"
+   },
+   {
+    "y": 3446,
+    "tag": "A",
+    "t": "SELF-SERVICE PHOTO EXPERIENCES →",
+    "href": "/experiences/self-service"
+   },
+   {
+    "y": 3658,
+    "tag": "A",
+    "t": "MODERN MOMENTS",
+    "href": "/"
+   },
+   {
+    "y": 3774,
+    "tag": "P",
+    "t": "ORLANDO BASED. AVAILABLE NATIONWIDE."
+   },
+   {
+    "y": 3658,
+    "tag": "A",
+    "t": "EXPERIENCES",
+    "href": "/experiences"
+   },
+   {
+    "y": 3690,
+    "tag": "A",
+    "t": "BRAND ACTIVATIONS",
+    "href": "/brand-activations"
+   },
+   {
+    "y": 3722,
+    "tag": "A",
+    "t": "WEDDINGS & SOCIAL",
+    "href": "/weddings"
+   },
+   {
+    "y": 3754,
+    "tag": "A",
+    "t": "OUR WORK",
+    "href": "/portfolio"
+   },
+   {
+    "y": 3786,
+    "tag": "A",
+    "t": "ABOUT",
+    "href": "/about"
+   },
+   {
+    "y": 3818,
+    "tag": "A",
+    "t": "INVESTMENT",
+    "href": "/investment"
+   },
+   {
+    "y": 3850,
+    "tag": "A",
+    "t": "FAQS",
+    "href": "/faq"
+   },
+   {
+    "y": 3882,
+    "tag": "A",
+    "t": "CONTACT",
+    "href": "/contact"
+   },
+   {
+    "y": 3658,
+    "tag": "A",
+    "t": "INFO@MODERNMOMENTSSTUDIOS.COM",
+    "href": "mailto:info@modernmomentsstudios.com"
+   },
+   {
+    "y": 3690,
+    "tag": "A",
+    "t": "INSTAGRAM",
+    "href": "https://www.instagram.com/modernmomentsstudios/"
+   },
+   {
+    "y": 3722,
+    "tag": "A",
+    "t": "TIKTOK",
+    "href": "https://www.tiktok.com/@modernmomentsstudios?lang=en"
+   },
+   {
+    "y": 3979,
+    "tag": "SPAN",
+    "t": "© 2026 MODERN MOMENTS. ALL RIGHTS RESERVED."
+   },
+   {
+    "y": 3979,
+    "tag": "A",
+    "t": "PRIVACY",
+    "href": "/privacy"
+   },
+   {
+    "y": 3979,
+    "tag": "A",
+    "t": "TERMS",
+    "href": "/terms"
+   }
+  ],
+  "ai": [
+   {
+    "y": 1895,
+    "tag": "A",
+    "t": "MODERN MOMENTS",
+    "href": "/"
+   },
+   {
+    "y": 1910,
+    "tag": "A",
+    "t": "HOME",
+    "href": "/"
+   },
+   {
+    "y": 1910,
+    "tag": "A",
+    "t": "BRAND ACTIVATIONS",
+    "href": "/brand-activations"
+   },
+   {
+    "y": 1910,
+    "tag": "A",
+    "t": "EXPERIENCES",
+    "href": "/experiences"
+   },
+   {
+    "y": 1898,
+    "tag": "BUTTON",
+    "t": "⌄"
+   },
+   {
+    "y": 1910,
+    "tag": "A",
+    "t": "WEDDINGS & SOCIAL",
+    "href": "/weddings"
+   },
+   {
+    "y": 1910,
+    "tag": "A",
+    "t": "OUR WORK",
+    "href": "/portfolio"
+   },
+   {
+    "y": 1910,
+    "tag": "A",
+    "t": "ABOUT",
+    "href": "/about"
+   },
+   {
+    "y": 1894,
+    "tag": "A",
+    "t": "REQUEST A PROPOSAL →",
+    "href": "/contact?journey=corporate"
+   },
+   {
+    "y": 172,
+    "tag": "A",
+    "t": "← All experiences",
+    "href": "/experiences"
+   },
+   {
+    "y": 221,
+    "tag": "P",
+    "t": "ORLANDO, FLORIDA | SERVING CENTRAL FLORIDA"
+   },
+   {
+    "y": 252,
+    "tag": "H1",
+    "t": "AI & INTERACTIVE BRAND ACTIVATIONS"
+   },
+   {
+    "y": 447,
+    "tag": "P",
+    "t": "Transform a guest portrait into creative, themed content inspired by your event or campaign. AI photo experiences put guests inside the idea, with a personalized result that gives them something to talk about and share."
+   },
+   {
+    "y": 559,
+    "tag": "A",
+    "t": "REQUEST A CUSTOM PROPOSAL →",
+    "href": "/contact?journey=corporate&experience=ai-brand-activations"
+   },
+   {
+    "y": 774,
+    "tag": "P",
+    "t": "THE GUEST EXPERIENCE"
+   },
+   {
+    "y": 842,
+    "tag": "H2",
+    "t": "TURN CURIOSITY INTO PARTICIPATION."
+   },
+   {
+    "y": 775,
+    "tag": "LI",
+    "t": "Create an interactive focal point that invites guests to take part."
+   },
+   {
+    "y": 848,
+    "tag": "LI",
+    "t": "Connect your event theme to a personalized guest portrait."
+   },
+   {
+    "y": 920,
+    "tag": "LI",
+    "t": "Combine creative content with optional permission-based engagement journeys."
+   },
+   {
+    "y": 1216,
+    "tag": "P",
+    "t": "MAKE IT YOURS"
+   },
+   {
+    "y": 1291,
+    "tag": "H2",
+    "t": "BUILT AROUND YOUR EVENT."
+   },
+   {
+    "y": 1402,
+    "tag": "P",
+    "t": "We tailor the creative details and delivery to your audience, venue and objectives. Your proposal confirms the selected options, production requirements and investment."
+   },
+   {
+    "y": 1192,
+    "tag": "H3",
+    "t": "BRANDING & CUSTOMIZATION"
+   },
+   {
+    "y": 1238,
+    "tag": "LI",
+    "t": "Themed portrait concepts and visual direction"
+   },
+   {
+    "y": 1266,
+    "tag": "LI",
+    "t": "Branded screens, overlays and digital outputs"
+   },
+   {
+    "y": 1295,
+    "tag": "LI",
+    "t": "Optional opt-in questions and sharing journeys"
+   },
+   {
+    "y": 1351,
+    "tag": "H3",
+    "t": "EVENT APPLICATIONS"
+   },
+   {
+    "y": 1397,
+    "tag": "LI",
+    "t": "Brand activations and product launches"
+   },
+   {
+    "y": 1426,
+    "tag": "LI",
+    "t": "Conferences and trade show exhibits"
+   },
+   {
+    "y": 1454,
+    "tag": "LI",
+    "t": "Technology events and sponsor experiences"
+   },
+   {
+    "y": 1511,
+    "tag": "H3",
+    "t": "UPGRADES TO DISCUSS"
+   },
+   {
+    "y": 1557,
+    "tag": "LI",
+    "t": "Custom scenic backdrops and branded environments"
+   },
+   {
+    "y": 1585,
+    "tag": "LI",
+    "t": "Selected print and keepsake formats"
+   },
+   {
+    "y": 1614,
+    "tag": "LI",
+    "t": "Multi-station or multi-day programs"
+   },
+   {
+    "y": 2211,
+    "tag": "P",
+    "t": "PLAN WITH CONFIDENCE"
+   },
+   {
+    "y": 2278,
+    "tag": "H2",
+    "t": "YOUR QUESTIONS, ANSWERED."
+   },
+   {
+    "y": 2239,
+    "tag": "SPAN",
+    "t": "01"
+   },
+   {
+    "y": 2313,
+    "tag": "SPAN",
+    "t": "02"
+   },
+   {
+    "y": 2386,
+    "tag": "SPAN",
+    "t": "03"
+   },
+   {
+    "y": 2622,
+    "tag": "P",
+    "t": "AN EXPERIENCE WITH YOUR OBJECTIVES IN MIND"
+   },
+   {
+    "y": 2689,
+    "tag": "H2",
+    "t": "TELL US WHAT YOU HAVE IN MIND."
+   },
+   {
+    "y": 2860,
+    "tag": "P",
+    "t": "Share your event date, location and goals. We will recommend the right setup and prepare a custom proposal based on your experience, duration, branding and production needs."
+   },
+   {
+    "y": 2938,
+    "tag": "A",
+    "t": "REQUEST A CUSTOM PROPOSAL →",
+    "href": "/contact?journey=corporate&experience=ai-brand-activations"
+   },
+   {
+    "y": 3020,
+    "tag": "A",
+    "t": "Planning a wedding or social celebration? Explore Weddings & Social →",
+    "href": "/weddings"
+   },
+   {
+    "y": 3249,
+    "tag": "H2",
+    "t": "EXPLORE MORE EXPERIENCES"
+   },
+   {
+    "y": 3315,
+    "tag": "A",
+    "t": "BRANDED PHOTO EXPERIENCES →",
+    "href": "/experiences/branded-photo"
+   },
+   {
+    "y": 3315,
+    "tag": "A",
+    "t": "ROBOTIC PORTRAIT EXPERIENCES →",
+    "href": "/experiences/robotic-portraits"
+   },
+   {
+    "y": 3380,
+    "tag": "A",
+    "t": "GLAM PORTRAIT EXPERIENCES →",
+    "href": "/experiences/glam-portraits"
+   },
+   {
+    "y": 3380,
+    "tag": "A",
+    "t": "360 VIDEO EXPERIENCES →",
+    "href": "/experiences/360-video"
+   },
+   {
+    "y": 3446,
+    "tag": "A",
+    "t": "SELF-SERVICE PHOTO EXPERIENCES →",
+    "href": "/experiences/self-service"
+   },
+   {
+    "y": 3658,
+    "tag": "A",
+    "t": "MODERN MOMENTS",
+    "href": "/"
+   },
+   {
+    "y": 3774,
+    "tag": "P",
+    "t": "ORLANDO BASED. AVAILABLE NATIONWIDE."
+   },
+   {
+    "y": 3658,
+    "tag": "A",
+    "t": "EXPERIENCES",
+    "href": "/experiences"
+   },
+   {
+    "y": 3690,
+    "tag": "A",
+    "t": "BRAND ACTIVATIONS",
+    "href": "/brand-activations"
+   },
+   {
+    "y": 3722,
+    "tag": "A",
+    "t": "WEDDINGS & SOCIAL",
+    "href": "/weddings"
+   },
+   {
+    "y": 3754,
+    "tag": "A",
+    "t": "OUR WORK",
+    "href": "/portfolio"
+   },
+   {
+    "y": 3786,
+    "tag": "A",
+    "t": "ABOUT",
+    "href": "/about"
+   },
+   {
+    "y": 3818,
+    "tag": "A",
+    "t": "INVESTMENT",
+    "href": "/investment"
+   },
+   {
+    "y": 3850,
+    "tag": "A",
+    "t": "FAQS",
+    "href": "/faq"
+   },
+   {
+    "y": 3882,
+    "tag": "A",
+    "t": "CONTACT",
+    "href": "/contact"
+   },
+   {
+    "y": 3658,
+    "tag": "A",
+    "t": "INFO@MODERNMOMENTSSTUDIOS.COM",
+    "href": "mailto:info@modernmomentsstudios.com"
+   },
+   {
+    "y": 3690,
+    "tag": "A",
+    "t": "INSTAGRAM",
+    "href": "https://www.instagram.com/modernmomentsstudios/"
+   },
+   {
+    "y": 3722,
+    "tag": "A",
+    "t": "TIKTOK",
+    "href": "https://www.tiktok.com/@modernmomentsstudios?lang=en"
+   },
+   {
+    "y": 3979,
+    "tag": "SPAN",
+    "t": "© 2026 MODERN MOMENTS. ALL RIGHTS RESERVED."
+   },
+   {
+    "y": 3979,
+    "tag": "A",
+    "t": "PRIVACY",
+    "href": "/privacy"
+   },
+   {
+    "y": 3979,
+    "tag": "A",
+    "t": "TERMS",
+    "href": "/terms"
+   }
+  ],
+  "robotic": [
+   {
+    "y": 1869,
+    "tag": "A",
+    "t": "MODERN MOMENTS",
+    "href": "/"
+   },
+   {
+    "y": 1884,
+    "tag": "A",
+    "t": "HOME",
+    "href": "/"
+   },
+   {
+    "y": 1884,
+    "tag": "A",
+    "t": "BRAND ACTIVATIONS",
+    "href": "/brand-activations"
+   },
+   {
+    "y": 1884,
+    "tag": "A",
+    "t": "EXPERIENCES",
+    "href": "/experiences"
+   },
+   {
+    "y": 1872,
+    "tag": "BUTTON",
+    "t": "⌄"
+   },
+   {
+    "y": 1884,
+    "tag": "A",
+    "t": "WEDDINGS & SOCIAL",
+    "href": "/weddings"
+   },
+   {
+    "y": 1884,
+    "tag": "A",
+    "t": "OUR WORK",
+    "href": "/portfolio"
+   },
+   {
+    "y": 1884,
+    "tag": "A",
+    "t": "ABOUT",
+    "href": "/about"
+   },
+   {
+    "y": 1868,
+    "tag": "A",
+    "t": "REQUEST A PROPOSAL →",
+    "href": "/contact?journey=corporate"
+   },
+   {
+    "y": 172,
+    "tag": "A",
+    "t": "← All experiences",
+    "href": "/experiences"
+   },
+   {
+    "y": 221,
+    "tag": "P",
+    "t": "ORLANDO, FLORIDA | SERVING CENTRAL FLORIDA"
+   },
+   {
+    "y": 252,
+    "tag": "H1",
+    "t": "ROBOTIC PORTRAIT EXPERIENCES"
+   },
+   {
+    "y": 447,
+    "tag": "P",
+    "t": "Our Draw Me Bot experience turns a guest portrait into an illustration drawn live by robotic technology. Guests can watch the drawing take shape and leave with a distinctive physical keepsake."
+   },
+   {
+    "y": 559,
+    "tag": "A",
+    "t": "REQUEST A CUSTOM PROPOSAL →",
+    "href": "/contact?journey=corporate&experience=robotic-portraits"
+   },
+   {
+    "y": 774,
+    "tag": "P",
+    "t": "THE GUEST EXPERIENCE"
+   },
+   {
+    "y": 842,
+    "tag": "H2",
+    "t": "A PORTRAIT WORTH WATCHING."
+   },
+   {
+    "y": 775,
+    "tag": "LI",
+    "t": "Make the creative process part of the entertainment."
+   },
+   {
+    "y": 848,
+    "tag": "LI",
+    "t": "Offer a personalized physical portrait guests can take home."
+   },
+   {
+    "y": 920,
+    "tag": "LI",
+    "t": "Bring a distinctive technology-led interaction to your event space."
+   },
+   {
+    "y": 1210,
+    "tag": "P",
+    "t": "MAKE IT YOURS"
+   },
+   {
+    "y": 1285,
+    "tag": "H2",
+    "t": "BUILT AROUND YOUR EVENT."
+   },
+   {
+    "y": 1396,
+    "tag": "P",
+    "t": "We tailor the creative details and delivery to your audience, venue and objectives. Your proposal confirms the selected options, production requirements and investment."
+   },
+   {
+    "y": 1186,
+    "tag": "H3",
+    "t": "BRANDING & CUSTOMIZATION"
+   },
+   {
+    "y": 1231,
+    "tag": "LI",
+    "t": "Branded portrait-paper layouts"
+   },
+   {
+    "y": 1260,
+    "tag": "LI",
+    "t": "Event signage and guest-facing presentation"
+   },
+   {
+    "y": 1288,
+    "tag": "LI",
+    "t": "Station styling coordinated with your environment"
+   },
+   {
+    "y": 1345,
+    "tag": "H3",
+    "t": "EVENT APPLICATIONS"
+   },
+   {
+    "y": 1391,
+    "tag": "LI",
+    "t": "Trade shows and technology events"
+   },
+   {
+    "y": 1419,
+    "tag": "LI",
+    "t": "Corporate receptions and conferences"
+   },
+   {
+    "y": 1448,
+    "tag": "LI",
+    "t": "VIP lounges and sponsor activations"
+   },
+   {
+    "y": 1504,
+    "tag": "H3",
+    "t": "UPGRADES TO DISCUSS"
+   },
+   {
+    "y": 1550,
+    "tag": "LI",
+    "t": "Custom-branded surroundings"
+   },
+   {
+    "y": 1579,
+    "tag": "LI",
+    "t": "Additional stations and operating hours"
+   },
+   {
+    "y": 1607,
+    "tag": "LI",
+    "t": "A combined photo and robotic-portrait experience"
+   },
+   {
+    "y": 2204,
+    "tag": "P",
+    "t": "PLAN WITH CONFIDENCE"
+   },
+   {
+    "y": 2272,
+    "tag": "H2",
+    "t": "YOUR QUESTIONS, ANSWERED."
+   },
+   {
+    "y": 2233,
+    "tag": "SPAN",
+    "t": "01"
+   },
+   {
+    "y": 2306,
+    "tag": "SPAN",
+    "t": "02"
+   },
+   {
+    "y": 2379,
+    "tag": "SPAN",
+    "t": "03"
+   },
+   {
+    "y": 2616,
+    "tag": "P",
+    "t": "AN EXPERIENCE WITH YOUR OBJECTIVES IN MIND"
+   },
+   {
+    "y": 2683,
+    "tag": "H2",
+    "t": "TELL US WHAT YOU HAVE IN MIND."
+   },
+   {
+    "y": 2854,
+    "tag": "P",
+    "t": "Share your event date, location and goals. We will recommend the right setup and prepare a custom proposal based on your experience, duration, branding and production needs."
+   },
+   {
+    "y": 2932,
+    "tag": "A",
+    "t": "REQUEST A CUSTOM PROPOSAL →",
+    "href": "/contact?journey=corporate&experience=robotic-portraits"
+   },
+   {
+    "y": 3014,
+    "tag": "A",
+    "t": "Planning a wedding or social celebration? Explore Weddings & Social →",
+    "href": "/weddings"
+   },
+   {
+    "y": 3242,
+    "tag": "H2",
+    "t": "EXPLORE MORE EXPERIENCES"
+   },
+   {
+    "y": 3308,
+    "tag": "A",
+    "t": "BRANDED PHOTO EXPERIENCES →",
+    "href": "/experiences/branded-photo"
+   },
+   {
+    "y": 3308,
+    "tag": "A",
+    "t": "AI & INTERACTIVE BRAND ACTIVATIONS →",
+    "href": "/experiences/ai-brand-activations"
+   },
+   {
+    "y": 3374,
+    "tag": "A",
+    "t": "GLAM PORTRAIT EXPERIENCES →",
+    "href": "/experiences/glam-portraits"
+   },
+   {
+    "y": 3374,
+    "tag": "A",
+    "t": "360 VIDEO EXPERIENCES →",
+    "href": "/experiences/360-video"
+   },
+   {
+    "y": 3440,
+    "tag": "A",
+    "t": "SELF-SERVICE PHOTO EXPERIENCES →",
+    "href": "/experiences/self-service"
+   },
+   {
+    "y": 3652,
+    "tag": "A",
+    "t": "MODERN MOMENTS",
+    "href": "/"
+   },
+   {
+    "y": 3767,
+    "tag": "P",
+    "t": "ORLANDO BASED. AVAILABLE NATIONWIDE."
+   },
+   {
+    "y": 3652,
+    "tag": "A",
+    "t": "EXPERIENCES",
+    "href": "/experiences"
+   },
+   {
+    "y": 3684,
+    "tag": "A",
+    "t": "BRAND ACTIVATIONS",
+    "href": "/brand-activations"
+   },
+   {
+    "y": 3716,
+    "tag": "A",
+    "t": "WEDDINGS & SOCIAL",
+    "href": "/weddings"
+   },
+   {
+    "y": 3748,
+    "tag": "A",
+    "t": "OUR WORK",
+    "href": "/portfolio"
+   },
+   {
+    "y": 3780,
+    "tag": "A",
+    "t": "ABOUT",
+    "href": "/about"
+   },
+   {
+    "y": 3812,
+    "tag": "A",
+    "t": "INVESTMENT",
+    "href": "/investment"
+   },
+   {
+    "y": 3844,
+    "tag": "A",
+    "t": "FAQS",
+    "href": "/faq"
+   },
+   {
+    "y": 3876,
+    "tag": "A",
+    "t": "CONTACT",
+    "href": "/contact"
+   },
+   {
+    "y": 3652,
+    "tag": "A",
+    "t": "INFO@MODERNMOMENTSSTUDIOS.COM",
+    "href": "mailto:info@modernmomentsstudios.com"
+   },
+   {
+    "y": 3684,
+    "tag": "A",
+    "t": "INSTAGRAM",
+    "href": "https://www.instagram.com/modernmomentsstudios/"
+   },
+   {
+    "y": 3716,
+    "tag": "A",
+    "t": "TIKTOK",
+    "href": "https://www.tiktok.com/@modernmomentsstudios?lang=en"
+   },
+   {
+    "y": 3972,
+    "tag": "SPAN",
+    "t": "© 2026 MODERN MOMENTS. ALL RIGHTS RESERVED."
+   },
+   {
+    "y": 3972,
+    "tag": "A",
+    "t": "PRIVACY",
+    "href": "/privacy"
+   },
+   {
+    "y": 3972,
+    "tag": "A",
+    "t": "TERMS",
+    "href": "/terms"
+   }
+  ],
+  "glam": [
+   {
+    "y": 1078,
+    "tag": "A",
+    "t": "MODERN MOMENTS",
+    "href": "/"
+   },
+   {
+    "y": 1093,
+    "tag": "A",
+    "t": "HOME",
+    "href": "/"
+   },
+   {
+    "y": 1093,
+    "tag": "A",
+    "t": "BRAND ACTIVATIONS",
+    "href": "/brand-activations"
+   },
+   {
+    "y": 1093,
+    "tag": "A",
+    "t": "EXPERIENCES",
+    "href": "/experiences"
+   },
+   {
+    "y": 1081,
+    "tag": "BUTTON",
+    "t": "⌄"
+   },
+   {
+    "y": 1093,
+    "tag": "A",
+    "t": "WEDDINGS & SOCIAL",
+    "href": "/weddings"
+   },
+   {
+    "y": 1093,
+    "tag": "A",
+    "t": "OUR WORK",
+    "href": "/portfolio"
+   },
+   {
+    "y": 1093,
+    "tag": "A",
+    "t": "ABOUT",
+    "href": "/about"
+   },
+   {
+    "y": 1077,
+    "tag": "A",
+    "t": "REQUEST A PROPOSAL →",
+    "href": "/contact?journey=corporate"
+   },
+   {
+    "y": 172,
+    "tag": "A",
+    "t": "← All experiences",
+    "href": "/experiences"
+   },
+   {
+    "y": 221,
+    "tag": "P",
+    "t": "ORLANDO, FLORIDA | SERVING CENTRAL FLORIDA"
+   },
+   {
+    "y": 252,
+    "tag": "H1",
+    "t": "GLAM PORTRAIT EXPERIENCES"
+   },
+   {
+    "y": 447,
+    "tag": "P",
+    "t": "A black-and-white beauty experience with professional lighting and refined skin-smoothing effects. Glam portraits bring a clean, editorial finish to guest photographs while keeping the interaction easy and inviting."
+   },
+   {
+    "y": 559,
+    "tag": "A",
+    "t": "REQUEST A CUSTOM PROPOSAL →",
+    "href": "/contact?journey=corporate&experience=glam-portraits"
+   },
+   {
+    "y": 774,
+    "tag": "P",
+    "t": "THE GUEST EXPERIENCE"
+   },
+   {
+    "y": 842,
+    "tag": "H2",
+    "t": "PORTRAITS WITH PRESENCE."
+   },
+   {
+    "y": 775,
+    "tag": "LI",
+    "t": "Give guests a polished portrait they will want to keep."
+   },
+   {
+    "y": 848,
+    "tag": "LI",
+    "t": "Complement an elegant event design with a restrained visual style."
+   },
+   {
+    "y": 920,
+    "tag": "LI",
+    "t": "Create a shared photo moment for couples, colleagues and friends."
+   },
+   {
+    "y": 1189,
+    "tag": "P",
+    "t": "MAKE IT YOURS"
+   },
+   {
+    "y": 1264,
+    "tag": "H2",
+    "t": "BUILT AROUND YOUR EVENT."
+   },
+   {
+    "y": 1375,
+    "tag": "P",
+    "t": "We tailor the creative details and delivery to your audience, venue and objectives. Your proposal confirms the selected options, production requirements and investment."
+   },
+   {
+    "y": 1165,
+    "tag": "H3",
+    "t": "BRANDING & CUSTOMIZATION"
+   },
+   {
+    "y": 1211,
+    "tag": "LI",
+    "t": "Custom photo templates and welcome screen"
+   },
+   {
+    "y": 1239,
+    "tag": "LI",
+    "t": "Event branding and print design"
+   },
+   {
+    "y": 1268,
+    "tag": "LI",
+    "t": "Backdrop and presentation choices"
+   },
+   {
+    "y": 1324,
+    "tag": "H3",
+    "t": "EVENT APPLICATIONS"
+   },
+   {
+    "y": 1370,
+    "tag": "LI",
+    "t": "Galas and awards celebrations"
+   },
+   {
+    "y": 1399,
+    "tag": "LI",
+    "t": "Corporate and VIP receptions"
+   },
+   {
+    "y": 1427,
+    "tag": "LI",
+    "t": "Weddings and social celebrations"
+   },
+   {
+    "y": 1484,
+    "tag": "H3",
+    "t": "UPGRADES TO DISCUSS"
+   },
+   {
+    "y": 1529,
+    "tag": "LI",
+    "t": "Selected print formats"
+   },
+   {
+    "y": 1558,
+    "tag": "LI",
+    "t": "Premium and custom backdrops"
+   },
+   {
+    "y": 1586,
+    "tag": "LI",
+    "t": "Additional event hours"
+   },
+   {
+    "y": 2184,
+    "tag": "P",
+    "t": "PLAN WITH CONFIDENCE"
+   },
+   {
+    "y": 2251,
+    "tag": "H2",
+    "t": "YOUR QUESTIONS, ANSWERED."
+   },
+   {
+    "y": 2212,
+    "tag": "SPAN",
+    "t": "01"
+   },
+   {
+    "y": 2285,
+    "tag": "SPAN",
+    "t": "02"
+   },
+   {
+    "y": 2359,
+    "tag": "SPAN",
+    "t": "03"
+   },
+   {
+    "y": 2595,
+    "tag": "P",
+    "t": "AN EXPERIENCE WITH YOUR OBJECTIVES IN MIND"
+   },
+   {
+    "y": 2662,
+    "tag": "H2",
+    "t": "TELL US WHAT YOU HAVE IN MIND."
+   },
+   {
+    "y": 2833,
+    "tag": "P",
+    "t": "Share your event date, location and goals. We will recommend the right setup and prepare a custom proposal based on your experience, duration, branding and production needs."
+   },
+   {
+    "y": 2911,
+    "tag": "A",
+    "t": "REQUEST A CUSTOM PROPOSAL →",
+    "href": "/contact?journey=corporate&experience=glam-portraits"
+   },
+   {
+    "y": 2993,
+    "tag": "A",
+    "t": "Planning a wedding or social celebration? Explore Weddings & Social →",
+    "href": "/weddings"
+   },
+   {
+    "y": 3222,
+    "tag": "H2",
+    "t": "EXPLORE MORE EXPERIENCES"
+   },
+   {
+    "y": 3288,
+    "tag": "A",
+    "t": "BRANDED PHOTO EXPERIENCES →",
+    "href": "/experiences/branded-photo"
+   },
+   {
+    "y": 3288,
+    "tag": "A",
+    "t": "AI & INTERACTIVE BRAND ACTIVATIONS →",
+    "href": "/experiences/ai-brand-activations"
+   },
+   {
+    "y": 3353,
+    "tag": "A",
+    "t": "ROBOTIC PORTRAIT EXPERIENCES →",
+    "href": "/experiences/robotic-portraits"
+   },
+   {
+    "y": 3353,
+    "tag": "A",
+    "t": "360 VIDEO EXPERIENCES →",
+    "href": "/experiences/360-video"
+   },
+   {
+    "y": 3419,
+    "tag": "A",
+    "t": "SELF-SERVICE PHOTO EXPERIENCES →",
+    "href": "/experiences/self-service"
+   },
+   {
+    "y": 3631,
+    "tag": "A",
+    "t": "MODERN MOMENTS",
+    "href": "/"
+   },
+   {
+    "y": 3746,
+    "tag": "P",
+    "t": "ORLANDO BASED. AVAILABLE NATIONWIDE."
+   },
+   {
+    "y": 3631,
+    "tag": "A",
+    "t": "EXPERIENCES",
+    "href": "/experiences"
+   },
+   {
+    "y": 3663,
+    "tag": "A",
+    "t": "BRAND ACTIVATIONS",
+    "href": "/brand-activations"
+   },
+   {
+    "y": 3695,
+    "tag": "A",
+    "t": "WEDDINGS & SOCIAL",
+    "href": "/weddings"
+   },
+   {
+    "y": 3727,
+    "tag": "A",
+    "t": "OUR WORK",
+    "href": "/portfolio"
+   },
+   {
+    "y": 3759,
+    "tag": "A",
+    "t": "ABOUT",
+    "href": "/about"
+   },
+   {
+    "y": 3791,
+    "tag": "A",
+    "t": "INVESTMENT",
+    "href": "/investment"
+   },
+   {
+    "y": 3823,
+    "tag": "A",
+    "t": "FAQS",
+    "href": "/faq"
+   },
+   {
+    "y": 3855,
+    "tag": "A",
+    "t": "CONTACT",
+    "href": "/contact"
+   },
+   {
+    "y": 3631,
+    "tag": "A",
+    "t": "INFO@MODERNMOMENTSSTUDIOS.COM",
+    "href": "mailto:info@modernmomentsstudios.com"
+   },
+   {
+    "y": 3663,
+    "tag": "A",
+    "t": "INSTAGRAM",
+    "href": "https://www.instagram.com/modernmomentsstudios/"
+   },
+   {
+    "y": 3695,
+    "tag": "A",
+    "t": "TIKTOK",
+    "href": "https://www.tiktok.com/@modernmomentsstudios?lang=en"
+   },
+   {
+    "y": 3952,
+    "tag": "SPAN",
+    "t": "© 2026 MODERN MOMENTS. ALL RIGHTS RESERVED."
+   },
+   {
+    "y": 3952,
+    "tag": "A",
+    "t": "PRIVACY",
+    "href": "/privacy"
+   },
+   {
+    "y": 3952,
+    "tag": "A",
+    "t": "TERMS",
+    "href": "/terms"
+   }
+  ],
+  "v360": [
+   {
+    "y": 1164,
+    "tag": "A",
+    "t": "MODERN MOMENTS",
+    "href": "/"
+   },
+   {
+    "y": 1179,
+    "tag": "A",
+    "t": "HOME",
+    "href": "/"
+   },
+   {
+    "y": 1179,
+    "tag": "A",
+    "t": "BRAND ACTIVATIONS",
+    "href": "/brand-activations"
+   },
+   {
+    "y": 1179,
+    "tag": "A",
+    "t": "EXPERIENCES",
+    "href": "/experiences"
+   },
+   {
+    "y": 1167,
+    "tag": "BUTTON",
+    "t": "⌄"
+   },
+   {
+    "y": 1179,
+    "tag": "A",
+    "t": "WEDDINGS & SOCIAL",
+    "href": "/weddings"
+   },
+   {
+    "y": 1179,
+    "tag": "A",
+    "t": "OUR WORK",
+    "href": "/portfolio"
+   },
+   {
+    "y": 1179,
+    "tag": "A",
+    "t": "ABOUT",
+    "href": "/about"
+   },
+   {
+    "y": 1163,
+    "tag": "A",
+    "t": "REQUEST A PROPOSAL →",
+    "href": "/contact?journey=corporate"
+   },
+   {
+    "y": 172,
+    "tag": "A",
+    "t": "← All experiences",
+    "href": "/experiences"
+   },
+   {
+    "y": 221,
+    "tag": "P",
+    "t": "ORLANDO, FLORIDA | SERVING CENTRAL FLORIDA"
+   },
+   {
+    "y": 252,
+    "tag": "H1",
+    "t": "360 VIDEO EXPERIENCES"
+   },
+   {
+    "y": 447,
+    "tag": "P",
+    "t": "Guests step onto a platform for a dynamic video moment captured by a rotating camera. Custom branding, music and event graphics turn the result into content that feels part of your celebration or campaign."
+   },
+   {
+    "y": 559,
+    "tag": "A",
+    "t": "REQUEST A CUSTOM PROPOSAL →",
+    "href": "/contact?journey=corporate&experience=360-video"
+   },
+   {
+    "y": 774,
+    "tag": "P",
+    "t": "THE GUEST EXPERIENCE"
+   },
+   {
+    "y": 842,
+    "tag": "H2",
+    "t": "PUT THE MOMENT IN MOTION."
+   },
+   {
+    "y": 775,
+    "tag": "LI",
+    "t": "Bring an energetic interactive moment to the event."
+   },
+   {
+    "y": 848,
+    "tag": "LI",
+    "t": "Give guests short-form video content to enjoy and share."
+   },
+   {
+    "y": 920,
+    "tag": "LI",
+    "t": "Connect the video presentation to your event identity."
+   },
+   {
+    "y": 1189,
+    "tag": "P",
+    "t": "MAKE IT YOURS"
+   },
+   {
+    "y": 1264,
+    "tag": "H2",
+    "t": "BUILT AROUND YOUR EVENT."
+   },
+   {
+    "y": 1375,
+    "tag": "P",
+    "t": "We tailor the creative details and delivery to your audience, venue and objectives. Your proposal confirms the selected options, production requirements and investment."
+   },
+   {
+    "y": 1165,
+    "tag": "H3",
+    "t": "BRANDING & CUSTOMIZATION"
+   },
+   {
+    "y": 1211,
+    "tag": "LI",
+    "t": "Branded video overlays and event graphics"
+   },
+   {
+    "y": 1239,
+    "tag": "LI",
+    "t": "Music and video styling"
+   },
+   {
+    "y": 1268,
+    "tag": "LI",
+    "t": "Surrounding backdrop and station presentation"
+   },
+   {
+    "y": 1324,
+    "tag": "H3",
+    "t": "EVENT APPLICATIONS"
+   },
+   {
+    "y": 1370,
+    "tag": "LI",
+    "t": "Corporate celebrations and award nights"
+   },
+   {
+    "y": 1399,
+    "tag": "LI",
+    "t": "Product launches and branded events"
+   },
+   {
+    "y": 1427,
+    "tag": "LI",
+    "t": "Weddings and social celebrations"
+   },
+   {
+    "y": 1484,
+    "tag": "H3",
+    "t": "UPGRADES TO DISCUSS"
+   },
+   {
+    "y": 1529,
+    "tag": "LI",
+    "t": "Branded backdrops and signage"
+   },
+   {
+    "y": 1558,
+    "tag": "LI",
+    "t": "Additional operating hours"
+   },
+   {
+    "y": 1586,
+    "tag": "LI",
+    "t": "A coordinated photo and video experience"
+   },
+   {
+    "y": 2184,
+    "tag": "P",
+    "t": "PLAN WITH CONFIDENCE"
+   },
+   {
+    "y": 2251,
+    "tag": "H2",
+    "t": "YOUR QUESTIONS, ANSWERED."
+   },
+   {
+    "y": 2212,
+    "tag": "SPAN",
+    "t": "01"
+   },
+   {
+    "y": 2285,
+    "tag": "SPAN",
+    "t": "02"
+   },
+   {
+    "y": 2359,
+    "tag": "SPAN",
+    "t": "03"
+   },
+   {
+    "y": 2595,
+    "tag": "P",
+    "t": "AN EXPERIENCE WITH YOUR OBJECTIVES IN MIND"
+   },
+   {
+    "y": 2662,
+    "tag": "H2",
+    "t": "TELL US WHAT YOU HAVE IN MIND."
+   },
+   {
+    "y": 2833,
+    "tag": "P",
+    "t": "Share your event date, location and goals. We will recommend the right setup and prepare a custom proposal based on your experience, duration, branding and production needs."
+   },
+   {
+    "y": 2911,
+    "tag": "A",
+    "t": "REQUEST A CUSTOM PROPOSAL →",
+    "href": "/contact?journey=corporate&experience=360-video"
+   },
+   {
+    "y": 2993,
+    "tag": "A",
+    "t": "Planning a wedding or social celebration? Explore Weddings & Social →",
+    "href": "/weddings"
+   },
+   {
+    "y": 3222,
+    "tag": "H2",
+    "t": "EXPLORE MORE EXPERIENCES"
+   },
+   {
+    "y": 3288,
+    "tag": "A",
+    "t": "BRANDED PHOTO EXPERIENCES →",
+    "href": "/experiences/branded-photo"
+   },
+   {
+    "y": 3288,
+    "tag": "A",
+    "t": "AI & INTERACTIVE BRAND ACTIVATIONS →",
+    "href": "/experiences/ai-brand-activations"
+   },
+   {
+    "y": 3353,
+    "tag": "A",
+    "t": "ROBOTIC PORTRAIT EXPERIENCES →",
+    "href": "/experiences/robotic-portraits"
+   },
+   {
+    "y": 3353,
+    "tag": "A",
+    "t": "GLAM PORTRAIT EXPERIENCES →",
+    "href": "/experiences/glam-portraits"
+   },
+   {
+    "y": 3419,
+    "tag": "A",
+    "t": "SELF-SERVICE PHOTO EXPERIENCES →",
+    "href": "/experiences/self-service"
+   },
+   {
+    "y": 3631,
+    "tag": "A",
+    "t": "MODERN MOMENTS",
+    "href": "/"
+   },
+   {
+    "y": 3746,
+    "tag": "P",
+    "t": "ORLANDO BASED. AVAILABLE NATIONWIDE."
+   },
+   {
+    "y": 3631,
+    "tag": "A",
+    "t": "EXPERIENCES",
+    "href": "/experiences"
+   },
+   {
+    "y": 3663,
+    "tag": "A",
+    "t": "BRAND ACTIVATIONS",
+    "href": "/brand-activations"
+   },
+   {
+    "y": 3695,
+    "tag": "A",
+    "t": "WEDDINGS & SOCIAL",
+    "href": "/weddings"
+   },
+   {
+    "y": 3727,
+    "tag": "A",
+    "t": "OUR WORK",
+    "href": "/portfolio"
+   },
+   {
+    "y": 3759,
+    "tag": "A",
+    "t": "ABOUT",
+    "href": "/about"
+   },
+   {
+    "y": 3791,
+    "tag": "A",
+    "t": "INVESTMENT",
+    "href": "/investment"
+   },
+   {
+    "y": 3823,
+    "tag": "A",
+    "t": "FAQS",
+    "href": "/faq"
+   },
+   {
+    "y": 3855,
+    "tag": "A",
+    "t": "CONTACT",
+    "href": "/contact"
+   },
+   {
+    "y": 3631,
+    "tag": "A",
+    "t": "INFO@MODERNMOMENTSSTUDIOS.COM",
+    "href": "mailto:info@modernmomentsstudios.com"
+   },
+   {
+    "y": 3663,
+    "tag": "A",
+    "t": "INSTAGRAM",
+    "href": "https://www.instagram.com/modernmomentsstudios/"
+   },
+   {
+    "y": 3695,
+    "tag": "A",
+    "t": "TIKTOK",
+    "href": "https://www.tiktok.com/@modernmomentsstudios?lang=en"
+   },
+   {
+    "y": 3952,
+    "tag": "SPAN",
+    "t": "© 2026 MODERN MOMENTS. ALL RIGHTS RESERVED."
+   },
+   {
+    "y": 3952,
+    "tag": "A",
+    "t": "PRIVACY",
+    "href": "/privacy"
+   },
+   {
+    "y": 3952,
+    "tag": "A",
+    "t": "TERMS",
+    "href": "/terms"
+   }
+  ],
+  "self": [
+   {
+    "y": 2068,
+    "tag": "A",
+    "t": "MODERN MOMENTS",
+    "href": "/"
+   },
+   {
+    "y": 2083,
+    "tag": "A",
+    "t": "HOME",
+    "href": "/"
+   },
+   {
+    "y": 2083,
+    "tag": "A",
+    "t": "BRAND ACTIVATIONS",
+    "href": "/brand-activations"
+   },
+   {
+    "y": 2083,
+    "tag": "A",
+    "t": "EXPERIENCES",
+    "href": "/experiences"
+   },
+   {
+    "y": 2071,
+    "tag": "BUTTON",
+    "t": "⌄"
+   },
+   {
+    "y": 2083,
+    "tag": "A",
+    "t": "WEDDINGS & SOCIAL",
+    "href": "/weddings"
+   },
+   {
+    "y": 2083,
+    "tag": "A",
+    "t": "OUR WORK",
+    "href": "/portfolio"
+   },
+   {
+    "y": 2083,
+    "tag": "A",
+    "t": "ABOUT",
+    "href": "/about"
+   },
+   {
+    "y": 2067,
+    "tag": "A",
+    "t": "REQUEST A PROPOSAL →",
+    "href": "/contact?journey=corporate"
+   },
+   {
+    "y": 172,
+    "tag": "A",
+    "t": "← All experiences",
+    "href": "/experiences"
+   },
+   {
+    "y": 221,
+    "tag": "P",
+    "t": "ORLANDO, FLORIDA | SERVING CENTRAL FLORIDA"
+   },
+   {
+    "y": 252,
+    "tag": "H1",
+    "t": "SELF-SERVICE PHOTO EXPERIENCES"
+   },
+   {
+    "y": 447,
+    "tag": "P",
+    "t": "A streamlined, unattended digital photo experience for extended events and multi-day environments. Guests interact with the station at their own pace, with a setup planned around your space, schedule and event identity."
+   },
+   {
+    "y": 559,
+    "tag": "A",
+    "t": "REQUEST A CUSTOM PROPOSAL →",
+    "href": "/contact?journey=corporate&experience=self-service"
+   },
+   {
+    "y": 774,
+    "tag": "P",
+    "t": "THE GUEST EXPERIENCE"
+   },
+   {
+    "y": 842,
+    "tag": "H2",
+    "t": "MORE TIME FOR SPONTANEOUS MOMENTS."
+   },
+   {
+    "y": 775,
+    "tag": "LI",
+    "t": "Make photo participation available across a longer event schedule."
+   },
+   {
+    "y": 848,
+    "tag": "LI",
+    "t": "Give guests a straightforward digital interaction."
+   },
+   {
+    "y": 920,
+    "tag": "LI",
+    "t": "Maintain a consistent branded touchpoint for employees or attendees."
+   },
+   {
+    "y": 1210,
+    "tag": "P",
+    "t": "MAKE IT YOURS"
+   },
+   {
+    "y": 1285,
+    "tag": "H2",
+    "t": "BUILT AROUND YOUR EVENT."
+   },
+   {
+    "y": 1396,
+    "tag": "P",
+    "t": "We tailor the creative details and delivery to your audience, venue and objectives. Your proposal confirms the selected options, production requirements and investment."
+   },
+   {
+    "y": 1186,
+    "tag": "H3",
+    "t": "BRANDING & CUSTOMIZATION"
+   },
+   {
+    "y": 1231,
+    "tag": "LI",
+    "t": "Branded welcome screens and photo templates"
+   },
+   {
+    "y": 1260,
+    "tag": "LI",
+    "t": "Digital-sharing presentation"
+   },
+   {
+    "y": 1288,
+    "tag": "LI",
+    "t": "Backdrop and station placement"
+   },
+   {
+    "y": 1345,
+    "tag": "H3",
+    "t": "EVENT APPLICATIONS"
+   },
+   {
+    "y": 1391,
+    "tag": "LI",
+    "t": "Employee engagement programs"
+   },
+   {
+    "y": 1419,
+    "tag": "LI",
+    "t": "Conferences and extended events"
+   },
+   {
+    "y": 1448,
+    "tag": "LI",
+    "t": "Multi-day corporate environments"
+   },
+   {
+    "y": 1504,
+    "tag": "H3",
+    "t": "UPGRADES TO DISCUSS"
+   },
+   {
+    "y": 1550,
+    "tag": "LI",
+    "t": "Premium or custom-branded backdrops"
+   },
+   {
+    "y": 1579,
+    "tag": "LI",
+    "t": "Extended and multi-day arrangements"
+   },
+   {
+    "y": 1607,
+    "tag": "LI",
+    "t": "Additional stations where appropriate"
+   },
+   {
+    "y": 2204,
+    "tag": "P",
+    "t": "PLAN WITH CONFIDENCE"
+   },
+   {
+    "y": 2272,
+    "tag": "H2",
+    "t": "YOUR QUESTIONS, ANSWERED."
+   },
+   {
+    "y": 2233,
+    "tag": "SPAN",
+    "t": "01"
+   },
+   {
+    "y": 2306,
+    "tag": "SPAN",
+    "t": "02"
+   },
+   {
+    "y": 2379,
+    "tag": "SPAN",
+    "t": "03"
+   },
+   {
+    "y": 2616,
+    "tag": "P",
+    "t": "AN EXPERIENCE WITH YOUR OBJECTIVES IN MIND"
+   },
+   {
+    "y": 2683,
+    "tag": "H2",
+    "t": "TELL US WHAT YOU HAVE IN MIND."
+   },
+   {
+    "y": 2854,
+    "tag": "P",
+    "t": "Share your event date, location and goals. We will recommend the right setup and prepare a custom proposal based on your experience, duration, branding and production needs."
+   },
+   {
+    "y": 2932,
+    "tag": "A",
+    "t": "REQUEST A CUSTOM PROPOSAL →",
+    "href": "/contact?journey=corporate&experience=self-service"
+   },
+   {
+    "y": 3014,
+    "tag": "A",
+    "t": "Planning a wedding or social celebration? Explore Weddings & Social →",
+    "href": "/weddings"
+   },
+   {
+    "y": 3242,
+    "tag": "H2",
+    "t": "EXPLORE MORE EXPERIENCES"
+   },
+   {
+    "y": 3308,
+    "tag": "A",
+    "t": "BRANDED PHOTO EXPERIENCES →",
+    "href": "/experiences/branded-photo"
+   },
+   {
+    "y": 3308,
+    "tag": "A",
+    "t": "AI & INTERACTIVE BRAND ACTIVATIONS →",
+    "href": "/experiences/ai-brand-activations"
+   },
+   {
+    "y": 3374,
+    "tag": "A",
+    "t": "ROBOTIC PORTRAIT EXPERIENCES →",
+    "href": "/experiences/robotic-portraits"
+   },
+   {
+    "y": 3374,
+    "tag": "A",
+    "t": "GLAM PORTRAIT EXPERIENCES →",
+    "href": "/experiences/glam-portraits"
+   },
+   {
+    "y": 3440,
+    "tag": "A",
+    "t": "360 VIDEO EXPERIENCES →",
+    "href": "/experiences/360-video"
+   },
+   {
+    "y": 3652,
+    "tag": "A",
+    "t": "MODERN MOMENTS",
+    "href": "/"
+   },
+   {
+    "y": 3767,
+    "tag": "P",
+    "t": "ORLANDO BASED. AVAILABLE NATIONWIDE."
+   },
+   {
+    "y": 3652,
+    "tag": "A",
+    "t": "EXPERIENCES",
+    "href": "/experiences"
+   },
+   {
+    "y": 3684,
+    "tag": "A",
+    "t": "BRAND ACTIVATIONS",
+    "href": "/brand-activations"
+   },
+   {
+    "y": 3716,
+    "tag": "A",
+    "t": "WEDDINGS & SOCIAL",
+    "href": "/weddings"
+   },
+   {
+    "y": 3748,
+    "tag": "A",
+    "t": "OUR WORK",
+    "href": "/portfolio"
+   },
+   {
+    "y": 3780,
+    "tag": "A",
+    "t": "ABOUT",
+    "href": "/about"
+   },
+   {
+    "y": 3812,
+    "tag": "A",
+    "t": "INVESTMENT",
+    "href": "/investment"
+   },
+   {
+    "y": 3844,
+    "tag": "A",
+    "t": "FAQS",
+    "href": "/faq"
+   },
+   {
+    "y": 3876,
+    "tag": "A",
+    "t": "CONTACT",
+    "href": "/contact"
+   },
+   {
+    "y": 3652,
+    "tag": "A",
+    "t": "INFO@MODERNMOMENTSSTUDIOS.COM",
+    "href": "mailto:info@modernmomentsstudios.com"
+   },
+   {
+    "y": 3684,
+    "tag": "A",
+    "t": "INSTAGRAM",
+    "href": "https://www.instagram.com/modernmomentsstudios/"
+   },
+   {
+    "y": 3716,
+    "tag": "A",
+    "t": "TIKTOK",
+    "href": "https://www.tiktok.com/@modernmomentsstudios?lang=en"
+   },
+   {
+    "y": 3972,
+    "tag": "SPAN",
+    "t": "© 2026 MODERN MOMENTS. ALL RIGHTS RESERVED."
+   },
+   {
+    "y": 3972,
+    "tag": "A",
+    "t": "PRIVACY",
+    "href": "/privacy"
+   },
+   {
+    "y": 3972,
+    "tag": "A",
+    "t": "TERMS",
+    "href": "/terms"
+   }
+  ],
+  "weddings": [
+   {
+    "y": 1294,
+    "tag": "A",
+    "t": "MODERN MOMENTS",
+    "href": "/"
+   },
+   {
+    "y": 1309,
+    "tag": "A",
+    "t": "HOME",
+    "href": "/"
+   },
+   {
+    "y": 1309,
+    "tag": "A",
+    "t": "BRAND ACTIVATIONS",
+    "href": "/brand-activations"
+   },
+   {
+    "y": 1309,
+    "tag": "A",
+    "t": "EXPERIENCES",
+    "href": "/experiences"
+   },
+   {
+    "y": 1297,
+    "tag": "BUTTON",
+    "t": "⌄"
+   },
+   {
+    "y": 1309,
+    "tag": "A",
+    "t": "WEDDINGS & SOCIAL",
+    "href": "/weddings"
+   },
+   {
+    "y": 1309,
+    "tag": "A",
+    "t": "OUR WORK",
+    "href": "/portfolio"
+   },
+   {
+    "y": 1309,
+    "tag": "A",
+    "t": "ABOUT",
+    "href": "/about"
+   },
+   {
+    "y": 1293,
+    "tag": "A",
+    "t": "REQUEST A PROPOSAL →",
+    "href": "/contact?journey=wedding"
+   },
+   {
+    "y": 218,
+    "tag": "P",
+    "t": "EVENTS + CELEBRATIONS"
+   },
+   {
+    "y": 238,
+    "tag": "H1",
+    "t": "MADE TO FEEL AS GOOD AS THEY LOOK."
+   },
+   {
+    "y": 623,
+    "tag": "P",
+    "t": "Luxury photo booth experiences for weddings, birthdays, private parties and milestone celebrations, designed to become part of the celebration."
+   },
+   {
+    "y": 726,
+    "tag": "A",
+    "t": "EXPLORE EVENTS →",
+    "href": "#wedding-experiences"
+   },
+   {
+    "y": 972,
+    "tag": "P",
+    "t": "THE EXPERIENCE"
+   },
+   {
+    "y": 1006,
+    "tag": "H2",
+    "t": "BEAUTIFUL IN EVERY FRAME."
+   },
+   {
+    "y": 1199,
+    "tag": "P",
+    "t": "From polished portrait experiences and glam black-and-white captures to personalized prints, premium backdrops and instant sharing, every detail is shaped to complement the celebration."
+   },
+   {
+    "y": 1326,
+    "tag": "A",
+    "t": "EXPLORE EXPERIENCES →",
+    "href": "/experiences"
+   },
+   {
+    "y": 1991,
+    "tag": "H2",
+    "t": "YOUR CELEBRATION. YOUR EXPERIENCE."
+   },
+   {
+    "y": 2009,
+    "tag": "P",
+    "t": "Choose a package starting point for your wedding, birthday or milestone celebration. Personalize the backdrop, photo design and keepsakes to fit your style."
+   },
+   {
+    "y": 2111,
+    "tag": "P",
+    "t": "Your proposal confirms the selected experience, inclusions, service duration and available upgrades."
+   },
+   {
+    "y": 2579,
+    "tag": "P",
+    "t": "3 HOURS"
+   },
+   {
+    "y": 2613,
+    "tag": "H2",
+    "t": "SIGNATURE"
+   },
+   {
+    "y": 2677,
+    "tag": "P",
+    "t": "A polished premium experience for events that want more than a basic photo booth."
+   },
+   {
+    "y": 2767,
+    "tag": "P",
+    "t": "$1,500"
+   },
+   {
+    "y": 2832,
+    "tag": "P",
+    "t": "STARTING INVESTMENT"
+   },
+   {
+    "y": 2880,
+    "tag": "LI",
+    "t": "DIGITAL PHOTOS"
+   },
+   {
+    "y": 2917,
+    "tag": "LI",
+    "t": "ONLINE GALLERY"
+   },
+   {
+    "y": 2954,
+    "tag": "LI",
+    "t": "CUSTOM SCREEN"
+   },
+   {
+    "y": 2992,
+    "tag": "LI",
+    "t": "PREMIUM BACKDROP"
+   },
+   {
+    "y": 3029,
+    "tag": "LI",
+    "t": "PRINTS"
+   },
+   {
+    "y": 3066,
+    "tag": "LI",
+    "t": "PROPS"
+   },
+   {
+    "y": 3103,
+    "tag": "LI",
+    "t": "ATTENDANT ON SITE"
+   },
+   {
+    "y": 3140,
+    "tag": "LI",
+    "t": "BRANDED TEMPLATES"
+   },
+   {
+    "y": 3177,
+    "tag": "LI",
+    "t": "SETUP & BREAKDOWN"
+   },
+   {
+    "y": 3227,
+    "tag": "A",
+    "t": "CHECK YOUR DATE →",
+    "href": "/contact?journey=wedding"
+   },
+   {
+    "y": 2579,
+    "tag": "P",
+    "t": "4 HOURS"
+   },
+   {
+    "y": 2613,
+    "tag": "H2",
+    "t": "PREMIER"
+   },
+   {
+    "y": 2677,
+    "tag": "P",
+    "t": "Designed for clients looking for a more elevated and customized guest experience."
+   },
+   {
+    "y": 2767,
+    "tag": "P",
+    "t": "$2,250"
+   },
+   {
+    "y": 2880,
+    "tag": "LI",
+    "t": "PREMIUM PRINT EXPERIENCE"
+   },
+   {
+    "y": 2917,
+    "tag": "LI",
+    "t": "UPGRADED BACKDROPS"
+   },
+   {
+    "y": 2954,
+    "tag": "LI",
+    "t": "CUSTOM START SCREEN"
+   },
+   {
+    "y": 2992,
+    "tag": "LI",
+    "t": "ENHANCED EVENT BRANDING"
+   },
+   {
+    "y": 3029,
+    "tag": "LI",
+    "t": "PREMIUM OR GLAM PHOTO"
+   },
+   {
+    "y": 3066,
+    "tag": "LI",
+    "t": "CUSTOM BACKDROP ALLOWANCE"
+   },
+   {
+    "y": 2579,
+    "tag": "P",
+    "t": "5 HOURS"
+   },
+   {
+    "y": 2613,
+    "tag": "H2",
+    "t": "ICONIC"
+   },
+   {
+    "y": 2677,
+    "tag": "P",
+    "t": "An elevated full-experience package for events where the activation itself should become part of the entertainment."
+   },
+   {
+    "y": 2790,
+    "tag": "P",
+    "t": "$3,000"
+   },
+   {
+    "y": 2855,
+    "tag": "P",
+    "t": "STARTING INVESTMENT"
+   },
+   {
+    "y": 2903,
+    "tag": "LI",
+    "t": "ADVANCED EVENT BRANDING"
+   },
+   {
+    "y": 2940,
+    "tag": "LI",
+    "t": "CUSTOM GUEST EXPERIENCE"
+   },
+   {
+    "y": 2978,
+    "tag": "LI",
+    "t": "PREMIUM PRINT DESIGN"
+   },
+   {
+    "y": 3015,
+    "tag": "LI",
+    "t": "ADDITIONAL DIGITAL CUSTOMIZATION"
+   },
+   {
+    "y": 3052,
+    "tag": "LI",
+    "t": "PRIORITY EXPERIENCE CONSULTATION"
+   },
+   {
+    "y": 3089,
+    "tag": "LI",
+    "t": "ENHANCED INSTALLATION STYLING"
+   },
+   {
+    "y": 3532,
+    "tag": "H2",
+    "t": "MAKE IT PERSONAL."
+   },
+   {
+    "y": 3550,
+    "tag": "P",
+    "t": "Explore glam portraits, custom print designs, premium backdrops and additional service hours. Available upgrades depend on your chosen experience."
+   },
+   {
+    "y": 3652,
+    "tag": "P",
+    "t": "A signed agreement and 50% booking retainer secure your date. The remaining balance is due seven days before the event."
+   },
+   {
+    "y": 3725,
+    "tag": "A",
+    "t": "PLAN YOUR CELEBRATION →",
+    "href": "/contact?journey=wedding"
+   },
+   {
+    "y": 4069,
+    "tag": "P",
+    "t": "YOUR CELEBRATION, YOUR WAY"
+   },
+   {
+    "y": 4103,
+    "tag": "H2",
+    "t": "BRING YOUR PEOPLE CLOSER."
+   },
+   {
+    "y": 4356,
+    "tag": "A",
+    "t": "CHECK AVAILABILITY →",
+    "href": "/contact?journey=wedding"
+   },
+   {
+    "y": 4630,
+    "tag": "A",
+    "t": "MODERN MOMENTS",
+    "href": "/"
+   },
+   {
+    "y": 4746,
+    "tag": "P",
+    "t": "ORLANDO BASED. AVAILABLE NATIONWIDE."
+   },
+   {
+    "y": 4630,
+    "tag": "A",
+    "t": "EXPERIENCES",
+    "href": "/experiences"
+   },
+   {
+    "y": 4662,
+    "tag": "A",
+    "t": "BRAND ACTIVATIONS",
+    "href": "/brand-activations"
+   },
+   {
+    "y": 4694,
+    "tag": "A",
+    "t": "WEDDINGS & SOCIAL",
+    "href": "/weddings"
+   },
+   {
+    "y": 4726,
+    "tag": "A",
+    "t": "OUR WORK",
+    "href": "/portfolio"
+   },
+   {
+    "y": 4758,
+    "tag": "A",
+    "t": "ABOUT",
+    "href": "/about"
+   },
+   {
+    "y": 4790,
+    "tag": "A",
+    "t": "INVESTMENT",
+    "href": "/investment"
+   },
+   {
+    "y": 4822,
+    "tag": "A",
+    "t": "FAQS",
+    "href": "/faq"
+   },
+   {
+    "y": 4854,
+    "tag": "A",
+    "t": "CONTACT",
+    "href": "/contact"
+   },
+   {
+    "y": 4630,
+    "tag": "A",
+    "t": "INFO@MODERNMOMENTSSTUDIOS.COM",
+    "href": "mailto:info@modernmomentsstudios.com"
+   },
+   {
+    "y": 4662,
+    "tag": "A",
+    "t": "INSTAGRAM",
+    "href": "https://www.instagram.com/modernmomentsstudios/"
+   },
+   {
+    "y": 4694,
+    "tag": "A",
+    "t": "TIKTOK",
+    "href": "https://www.tiktok.com/@modernmomentsstudios?lang=en"
+   },
+   {
+    "y": 4951,
+    "tag": "SPAN",
+    "t": "© 2026 MODERN MOMENTS. ALL RIGHTS RESERVED."
+   },
+   {
+    "y": 4951,
+    "tag": "A",
+    "t": "PRIVACY",
+    "href": "/privacy"
+   },
+   {
+    "y": 4951,
+    "tag": "A",
+    "t": "TERMS",
+    "href": "/terms"
+   }
+  ],
+  "portfolio": [
+   {
+    "y": 1137,
+    "tag": "A",
+    "t": "MODERN MOMENTS",
+    "href": "/"
+   },
+   {
+    "y": 1152,
+    "tag": "A",
+    "t": "HOME",
+    "href": "/"
+   },
+   {
+    "y": 1152,
+    "tag": "A",
+    "t": "BRAND ACTIVATIONS",
+    "href": "/brand-activations"
+   },
+   {
+    "y": 1152,
+    "tag": "A",
+    "t": "EXPERIENCES",
+    "href": "/experiences"
+   },
+   {
+    "y": 1140,
+    "tag": "BUTTON",
+    "t": "⌄"
+   },
+   {
+    "y": 1152,
+    "tag": "A",
+    "t": "WEDDINGS & SOCIAL",
+    "href": "/weddings"
+   },
+   {
+    "y": 1152,
+    "tag": "A",
+    "t": "OUR WORK",
+    "href": "/portfolio"
+   },
+   {
+    "y": 1152,
+    "tag": "A",
+    "t": "ABOUT",
+    "href": "/about"
+   },
+   {
+    "y": 1136,
+    "tag": "A",
+    "t": "REQUEST A PROPOSAL →",
+    "href": "/contact?journey=corporate"
+   },
+   {
+    "y": 196,
+    "tag": "P",
+    "t": "OUR WORK / EXPERIENCE INSPIRATION"
+   },
+   {
+    "y": 233,
+    "tag": "H1",
+    "t": "MADE TO BE IN THE ROOM."
+   },
+   {
+    "y": 486,
+    "tag": "P",
+    "t": "Explore photo and event experience inspiration, from polished portrait moments and branded keepsakes to energetic guest interactions and celebration settings."
+   },
+   {
+    "y": 1846,
+    "tag": "H2",
+    "t": "MADE PERSONAL."
+   },
+   {
+    "y": 1864,
+    "tag": "P",
+    "t": "From custom photo keepsakes to illustrated portraits, explore the details guests can take home. Branding, formats and finishes are tailored to each proposal."
+   },
+   {
+    "y": 2362,
+    "tag": "A",
+    "t": "REQUEST A CUSTOM PROPOSAL →",
+    "href": "/contact?journey=corporate"
+   },
+   {
+    "y": 2606,
+    "tag": "A",
+    "t": "MODERN MOMENTS",
+    "href": "/"
+   },
+   {
+    "y": 2721,
+    "tag": "P",
+    "t": "ORLANDO BASED. AVAILABLE NATIONWIDE."
+   },
+   {
+    "y": 2606,
+    "tag": "A",
+    "t": "EXPERIENCES",
+    "href": "/experiences"
+   },
+   {
+    "y": 2638,
+    "tag": "A",
+    "t": "BRAND ACTIVATIONS",
+    "href": "/brand-activations"
+   },
+   {
+    "y": 2670,
+    "tag": "A",
+    "t": "WEDDINGS & SOCIAL",
+    "href": "/weddings"
+   },
+   {
+    "y": 2702,
+    "tag": "A",
+    "t": "OUR WORK",
+    "href": "/portfolio"
+   },
+   {
+    "y": 2734,
+    "tag": "A",
+    "t": "ABOUT",
+    "href": "/about"
+   },
+   {
+    "y": 2766,
+    "tag": "A",
+    "t": "INVESTMENT",
+    "href": "/investment"
+   },
+   {
+    "y": 2798,
+    "tag": "A",
+    "t": "FAQS",
+    "href": "/faq"
+   },
+   {
+    "y": 2830,
+    "tag": "A",
+    "t": "CONTACT",
+    "href": "/contact"
+   },
+   {
+    "y": 2606,
+    "tag": "A",
+    "t": "INFO@MODERNMOMENTSSTUDIOS.COM",
+    "href": "mailto:info@modernmomentsstudios.com"
+   },
+   {
+    "y": 2638,
+    "tag": "A",
+    "t": "INSTAGRAM",
+    "href": "https://www.instagram.com/modernmomentsstudios/"
+   },
+   {
+    "y": 2670,
+    "tag": "A",
+    "t": "TIKTOK",
+    "href": "https://www.tiktok.com/@modernmomentsstudios?lang=en"
+   },
+   {
+    "y": 2926,
+    "tag": "SPAN",
+    "t": "© 2026 MODERN MOMENTS. ALL RIGHTS RESERVED."
+   },
+   {
+    "y": 2926,
+    "tag": "A",
+    "t": "PRIVACY",
+    "href": "/privacy"
+   },
+   {
+    "y": 2926,
+    "tag": "A",
+    "t": "TERMS",
+    "href": "/terms"
+   }
+  ],
+  "about": [
+   {
+    "y": 811,
+    "tag": "A",
+    "t": "MODERN MOMENTS",
+    "href": "/"
+   },
+   {
+    "y": 826,
+    "tag": "A",
+    "t": "HOME",
+    "href": "/"
+   },
+   {
+    "y": 826,
+    "tag": "A",
+    "t": "BRAND ACTIVATIONS",
+    "href": "/brand-activations"
+   },
+   {
+    "y": 826,
+    "tag": "A",
+    "t": "EXPERIENCES",
+    "href": "/experiences"
+   },
+   {
+    "y": 814,
+    "tag": "BUTTON",
+    "t": "⌄"
+   },
+   {
+    "y": 826,
+    "tag": "A",
+    "t": "WEDDINGS & SOCIAL",
+    "href": "/weddings"
+   },
+   {
+    "y": 826,
+    "tag": "A",
+    "t": "OUR WORK",
+    "href": "/portfolio"
+   },
+   {
+    "y": 826,
+    "tag": "A",
+    "t": "ABOUT",
+    "href": "/about"
+   },
+   {
+    "y": 810,
+    "tag": "A",
+    "t": "REQUEST A PROPOSAL →",
+    "href": "/contact?journey=corporate"
+   },
+   {
+    "y": 218,
+    "tag": "P",
+    "t": "EXPERIENCES THAT CONNECT. MOMENTS THAT LAST."
+   },
+   {
+    "y": 238,
+    "tag": "H1",
+    "t": "MADE FOR THE MOMENT."
+   },
+   {
+    "y": 502,
+    "tag": "P",
+    "t": "Modern Moments is an Orlando-based experiential event company creating interactive photo, video, AI and branded experiences that turn audiences into participants."
+   },
+   {
+    "y": 1497,
+    "tag": "P",
+    "t": "JOEL MORALES FOUNDER, MODERN MOMENTS"
+   },
+   {
+    "y": 766,
+    "tag": "P",
+    "t": "MEET THE COMPANY"
+   },
+   {
+    "y": 800,
+    "tag": "H2",
+    "t": "INTENTIONAL FROM THE FIRST FRAME."
+   },
+   {
+    "y": 1109,
+    "tag": "P",
+    "t": "Modern Moments was founded on a simple belief: the best events aren't just attended. They're experienced."
+   },
+   {
+    "y": 1185,
+    "tag": "P",
+    "t": "We create sophisticated photo and video experiences, AI-powered interactions, robotic portraits, branded activations and custom installations for corporate events, conferences, weddings and social celebrations."
+   },
+   {
+    "y": 1308,
+    "tag": "P",
+    "t": "Every experience combines thoughtful design, modern technology and hospitality-driven service, creating moments people want to engage with, capture and share."
+   },
+   {
+    "y": 1393,
+    "tag": "A",
+    "t": "TELL US ABOUT YOUR EVENT →",
+    "href": "/contact"
+   },
+   {
+    "y": 1624,
+    "tag": "A",
+    "t": "MODERN MOMENTS",
+    "href": "/"
+   },
+   {
+    "y": 1740,
+    "tag": "P",
+    "t": "ORLANDO BASED. AVAILABLE NATIONWIDE."
+   },
+   {
+    "y": 1624,
+    "tag": "A",
+    "t": "EXPERIENCES",
+    "href": "/experiences"
+   },
+   {
+    "y": 1656,
+    "tag": "A",
+    "t": "BRAND ACTIVATIONS",
+    "href": "/brand-activations"
+   },
+   {
+    "y": 1688,
+    "tag": "A",
+    "t": "WEDDINGS & SOCIAL",
+    "href": "/weddings"
+   },
+   {
+    "y": 1720,
+    "tag": "A",
+    "t": "OUR WORK",
+    "href": "/portfolio"
+   },
+   {
+    "y": 1752,
+    "tag": "A",
+    "t": "ABOUT",
+    "href": "/about"
+   },
+   {
+    "y": 1784,
+    "tag": "A",
+    "t": "INVESTMENT",
+    "href": "/investment"
+   },
+   {
+    "y": 1816,
+    "tag": "A",
+    "t": "FAQS",
+    "href": "/faq"
+   },
+   {
+    "y": 1848,
+    "tag": "A",
+    "t": "CONTACT",
+    "href": "/contact"
+   },
+   {
+    "y": 1624,
+    "tag": "A",
+    "t": "INFO@MODERNMOMENTSSTUDIOS.COM",
+    "href": "mailto:info@modernmomentsstudios.com"
+   },
+   {
+    "y": 1656,
+    "tag": "A",
+    "t": "INSTAGRAM",
+    "href": "https://www.instagram.com/modernmomentsstudios/"
+   },
+   {
+    "y": 1688,
+    "tag": "A",
+    "t": "TIKTOK",
+    "href": "https://www.tiktok.com/@modernmomentsstudios?lang=en"
+   },
+   {
+    "y": 1945,
+    "tag": "SPAN",
+    "t": "© 2026 MODERN MOMENTS. ALL RIGHTS RESERVED."
+   },
+   {
+    "y": 1945,
+    "tag": "A",
+    "t": "PRIVACY",
+    "href": "/privacy"
+   },
+   {
+    "y": 1945,
+    "tag": "A",
+    "t": "TERMS",
+    "href": "/terms"
+   }
+  ],
+  "invest": [
+   {
+    "y": 1778,
+    "tag": "A",
+    "t": "MODERN MOMENTS",
+    "href": "/"
+   },
+   {
+    "y": 1793,
+    "tag": "A",
+    "t": "HOME",
+    "href": "/"
+   },
+   {
+    "y": 1793,
+    "tag": "A",
+    "t": "BRAND ACTIVATIONS",
+    "href": "/brand-activations"
+   },
+   {
+    "y": 1793,
+    "tag": "A",
+    "t": "EXPERIENCES",
+    "href": "/experiences"
+   },
+   {
+    "y": 1781,
+    "tag": "BUTTON",
+    "t": "⌄"
+   },
+   {
+    "y": 1793,
+    "tag": "A",
+    "t": "WEDDINGS & SOCIAL",
+    "href": "/weddings"
+   },
+   {
+    "y": 1793,
+    "tag": "A",
+    "t": "OUR WORK",
+    "href": "/portfolio"
+   },
+   {
+    "y": 1793,
+    "tag": "A",
+    "t": "ABOUT",
+    "href": "/about"
+   },
+   {
+    "y": 1777,
+    "tag": "A",
+    "t": "REQUEST A PROPOSAL →",
+    "href": "/contact?journey=corporate"
+   },
+   {
+    "y": 218,
+    "tag": "P",
+    "t": "CORPORATE EXPERIENCES + CELEBRATIONS"
+   },
+   {
+    "y": 238,
+    "tag": "H1",
+    "t": "INVESTMENT WITH PURPOSE."
+   },
+   {
+    "y": 502,
+    "tag": "P",
+    "t": "From a branded guest experience to a celebration filled with keepsakes, start with the experience you want to create."
+   },
+   {
+    "y": 754,
+    "tag": "H2",
+    "t": "CORPORATE EVENTS. CUSTOM PROPOSALS."
+   },
+   {
+    "y": 772,
+    "tag": "P",
+    "t": "Your audience, objectives and brand shape the experience. Corporate activations are quoted individually, with investment based on the experience, event duration, guest volume, branding, staffing, production and customization."
+   },
+   {
+    "y": 902,
+    "tag": "P",
+    "t": "Tell us about your event in Orlando, Central Florida or beyond. We’ll recommend the right approach and outline your deliverables in a personalized proposal."
+   },
+   {
+    "y": 1003,
+    "tag": "A",
+    "t": "REQUEST A CUSTOM PROPOSAL →",
+    "href": "/contact?journey=corporate"
+   },
+   {
+    "y": 1352,
+    "tag": "H2",
+    "t": "WEDDINGS + SOCIAL CELEBRATIONS."
+   },
+   {
+    "y": 1370,
+    "tag": "P",
+    "t": "Explore our package starting investments below. Each offers a different service duration and level of customization. Your proposal confirms the selected experience, inclusions and any upgrades."
+   },
+   {
+    "y": 1500,
+    "tag": "A",
+    "t": "EXPLORE WEDDINGS & CELEBRATIONS →",
+    "href": "/weddings"
+   },
+   {
+    "y": 1855,
+    "tag": "P",
+    "t": "3 HOURS"
+   },
+   {
+    "y": 1889,
+    "tag": "H2",
+    "t": "SIGNATURE"
+   },
+   {
+    "y": 1953,
+    "tag": "P",
+    "t": "A polished premium experience for events that want more than a basic photo booth."
+   },
+   {
+    "y": 2042,
+    "tag": "P",
+    "t": "$1,500"
+   },
+   {
+    "y": 2108,
+    "tag": "P",
+    "t": "STARTING INVESTMENT"
+   },
+   {
+    "y": 2156,
+    "tag": "LI",
+    "t": "DIGITAL PHOTOS"
+   },
+   {
+    "y": 2193,
+    "tag": "LI",
+    "t": "ONLINE GALLERY"
+   },
+   {
+    "y": 2230,
+    "tag": "LI",
+    "t": "CUSTOM SCREEN"
+   },
+   {
+    "y": 2267,
+    "tag": "LI",
+    "t": "PREMIUM BACKDROP"
+   },
+   {
+    "y": 2305,
+    "tag": "LI",
+    "t": "PRINTS"
+   },
+   {
+    "y": 2342,
+    "tag": "LI",
+    "t": "PROPS"
+   },
+   {
+    "y": 2379,
+    "tag": "LI",
+    "t": "ATTENDANT ON SITE"
+   },
+   {
+    "y": 2416,
+    "tag": "LI",
+    "t": "BRANDED TEMPLATES"
+   },
+   {
+    "y": 2453,
+    "tag": "LI",
+    "t": "SETUP & BREAKDOWN"
+   },
+   {
+    "y": 2503,
+    "tag": "A",
+    "t": "INQUIRE ABOUT SIGNATURE →",
+    "href": "/contact?journey=wedding"
+   },
+   {
+    "y": 1855,
+    "tag": "P",
+    "t": "4 HOURS"
+   },
+   {
+    "y": 1889,
+    "tag": "H2",
+    "t": "PREMIER"
+   },
+   {
+    "y": 1953,
+    "tag": "P",
+    "t": "Designed for clients looking for a more elevated and customized guest experience."
+   },
+   {
+    "y": 2042,
+    "tag": "P",
+    "t": "$2,250"
+   },
+   {
+    "y": 2156,
+    "tag": "LI",
+    "t": "PREMIUM PRINT EXPERIENCE"
+   },
+   {
+    "y": 2193,
+    "tag": "LI",
+    "t": "UPGRADED BACKDROPS"
+   },
+   {
+    "y": 2230,
+    "tag": "LI",
+    "t": "CUSTOM START SCREEN"
+   },
+   {
+    "y": 2267,
+    "tag": "LI",
+    "t": "ENHANCED EVENT BRANDING"
+   },
+   {
+    "y": 2305,
+    "tag": "LI",
+    "t": "PREMIUM OR GLAM PHOTO"
+   },
+   {
+    "y": 2342,
+    "tag": "LI",
+    "t": "CUSTOM BACKDROP ALLOWANCE"
+   },
+   {
+    "y": 2503,
+    "tag": "A",
+    "t": "INQUIRE ABOUT PREMIER →",
+    "href": "/contact?journey=wedding"
+   },
+   {
+    "y": 1855,
+    "tag": "P",
+    "t": "5 HOURS"
+   },
+   {
+    "y": 1889,
+    "tag": "H2",
+    "t": "ICONIC"
+   },
+   {
+    "y": 1953,
+    "tag": "P",
+    "t": "An elevated full-experience package for events where the activation itself should become part of the entertainment."
+   },
+   {
+    "y": 2066,
+    "tag": "P",
+    "t": "$3,000"
+   },
+   {
+    "y": 2131,
+    "tag": "P",
+    "t": "STARTING INVESTMENT"
+   },
+   {
+    "y": 2179,
+    "tag": "LI",
+    "t": "ADVANCED EVENT BRANDING"
+   },
+   {
+    "y": 2216,
+    "tag": "LI",
+    "t": "CUSTOM GUEST EXPERIENCE"
+   },
+   {
+    "y": 2253,
+    "tag": "LI",
+    "t": "PREMIUM PRINT DESIGN"
+   },
+   {
+    "y": 2291,
+    "tag": "LI",
+    "t": "ADDITIONAL DIGITAL CUSTOMIZATION"
+   },
+   {
+    "y": 2328,
+    "tag": "LI",
+    "t": "PRIORITY EXPERIENCE CONSULTATION"
+   },
+   {
+    "y": 2365,
+    "tag": "LI",
+    "t": "ENHANCED INSTALLATION STYLING"
+   },
+   {
+    "y": 2503,
+    "tag": "A",
+    "t": "INQUIRE ABOUT ICONIC →",
+    "href": "/contact?journey=wedding"
+   },
+   {
+    "y": 2808,
+    "tag": "H2",
+    "t": "RESERVE YOUR EXPERIENCE."
+   },
+   {
+    "y": 2826,
+    "tag": "P",
+    "t": "A signed agreement and 50% booking retainer secure your date. The remaining balance is due seven days before the event."
+   },
+   {
+    "y": 2900,
+    "tag": "A",
+    "t": "CHECK YOUR DATE →",
+    "href": "/contact?journey=wedding"
+   },
+   {
+    "y": 3251,
+    "tag": "A",
+    "t": "MODERN MOMENTS",
+    "href": "/"
+   },
+   {
+    "y": 3367,
+    "tag": "P",
+    "t": "ORLANDO BASED. AVAILABLE NATIONWIDE."
+   },
+   {
+    "y": 3251,
+    "tag": "A",
+    "t": "EXPERIENCES",
+    "href": "/experiences"
+   },
+   {
+    "y": 3283,
+    "tag": "A",
+    "t": "BRAND ACTIVATIONS",
+    "href": "/brand-activations"
+   },
+   {
+    "y": 3315,
+    "tag": "A",
+    "t": "WEDDINGS & SOCIAL",
+    "href": "/weddings"
+   },
+   {
+    "y": 3347,
+    "tag": "A",
+    "t": "OUR WORK",
+    "href": "/portfolio"
+   },
+   {
+    "y": 3379,
+    "tag": "A",
+    "t": "ABOUT",
+    "href": "/about"
+   },
+   {
+    "y": 3411,
+    "tag": "A",
+    "t": "INVESTMENT",
+    "href": "/investment"
+   },
+   {
+    "y": 3443,
+    "tag": "A",
+    "t": "FAQS",
+    "href": "/faq"
+   },
+   {
+    "y": 3475,
+    "tag": "A",
+    "t": "CONTACT",
+    "href": "/contact"
+   },
+   {
+    "y": 3251,
+    "tag": "A",
+    "t": "INFO@MODERNMOMENTSSTUDIOS.COM",
+    "href": "mailto:info@modernmomentsstudios.com"
+   },
+   {
+    "y": 3283,
+    "tag": "A",
+    "t": "INSTAGRAM",
+    "href": "https://www.instagram.com/modernmomentsstudios/"
+   },
+   {
+    "y": 3315,
+    "tag": "A",
+    "t": "TIKTOK",
+    "href": "https://www.tiktok.com/@modernmomentsstudios?lang=en"
+   },
+   {
+    "y": 3572,
+    "tag": "SPAN",
+    "t": "© 2026 MODERN MOMENTS. ALL RIGHTS RESERVED."
+   },
+   {
+    "y": 3572,
+    "tag": "A",
+    "t": "PRIVACY",
+    "href": "/privacy"
+   },
+   {
+    "y": 3572,
+    "tag": "A",
+    "t": "TERMS",
+    "href": "/terms"
+   }
+  ],
+  "faq": [
+   {
+    "y": 965,
+    "tag": "A",
+    "t": "MODERN MOMENTS",
+    "href": "/"
+   },
+   {
+    "y": 980,
+    "tag": "A",
+    "t": "HOME",
+    "href": "/"
+   },
+   {
+    "y": 980,
+    "tag": "A",
+    "t": "BRAND ACTIVATIONS",
+    "href": "/brand-activations"
+   },
+   {
+    "y": 980,
+    "tag": "A",
+    "t": "EXPERIENCES",
+    "href": "/experiences"
+   },
+   {
+    "y": 968,
+    "tag": "BUTTON",
+    "t": "⌄"
+   },
+   {
+    "y": 980,
+    "tag": "A",
+    "t": "WEDDINGS & SOCIAL",
+    "href": "/weddings"
+   },
+   {
+    "y": 980,
+    "tag": "A",
+    "t": "OUR WORK",
+    "href": "/portfolio"
+   },
+   {
+    "y": 980,
+    "tag": "A",
+    "t": "ABOUT",
+    "href": "/about"
+   },
+   {
+    "y": 964,
+    "tag": "A",
+    "t": "REQUEST A PROPOSAL →",
+    "href": "/contact?journey=corporate"
+   },
+   {
+    "y": 218,
+    "tag": "P",
+    "t": "CLEAR FROM THE START"
+   },
+   {
+    "y": 238,
+    "tag": "H1",
+    "t": "QUESTIONS, ANSWERED."
+   },
+   {
+    "y": 502,
+    "tag": "P",
+    "t": "Everything you need to know before choosing an experience for your event."
+   },
+   {
+    "y": 767,
+    "tag": "SPAN",
+    "t": "01"
+   },
+   {
+    "y": 836,
+    "tag": "SPAN",
+    "t": "02"
+   },
+   {
+    "y": 905,
+    "tag": "SPAN",
+    "t": "03"
+   },
+   {
+    "y": 974,
+    "tag": "SPAN",
+    "t": "04"
+   },
+   {
+    "y": 1043,
+    "tag": "SPAN",
+    "t": "05"
+   },
+   {
+    "y": 1112,
+    "tag": "SPAN",
+    "t": "06"
+   },
+   {
+    "y": 1181,
+    "tag": "SPAN",
+    "t": "07"
+   },
+   {
+    "y": 1250,
+    "tag": "SPAN",
+    "t": "08"
+   },
+   {
+    "y": 1319,
+    "tag": "SPAN",
+    "t": "09"
+   },
+   {
+    "y": 1388,
+    "tag": "SPAN",
+    "t": "10"
+   },
+   {
+    "y": 1457,
+    "tag": "SPAN",
+    "t": "11"
+   },
+   {
+    "y": 1526,
+    "tag": "SPAN",
+    "t": "12"
+   },
+   {
+    "y": 1595,
+    "tag": "SPAN",
+    "t": "13"
+   },
+   {
+    "y": 1664,
+    "tag": "SPAN",
+    "t": "14"
+   },
+   {
+    "y": 1882,
+    "tag": "A",
+    "t": "MODERN MOMENTS",
+    "href": "/"
+   },
+   {
+    "y": 1997,
+    "tag": "P",
+    "t": "ORLANDO BASED. AVAILABLE NATIONWIDE."
+   },
+   {
+    "y": 1882,
+    "tag": "A",
+    "t": "EXPERIENCES",
+    "href": "/experiences"
+   },
+   {
+    "y": 1914,
+    "tag": "A",
+    "t": "BRAND ACTIVATIONS",
+    "href": "/brand-activations"
+   },
+   {
+    "y": 1946,
+    "tag": "A",
+    "t": "WEDDINGS & SOCIAL",
+    "href": "/weddings"
+   },
+   {
+    "y": 1978,
+    "tag": "A",
+    "t": "OUR WORK",
+    "href": "/portfolio"
+   },
+   {
+    "y": 2010,
+    "tag": "A",
+    "t": "ABOUT",
+    "href": "/about"
+   },
+   {
+    "y": 2042,
+    "tag": "A",
+    "t": "INVESTMENT",
+    "href": "/investment"
+   },
+   {
+    "y": 2074,
+    "tag": "A",
+    "t": "FAQS",
+    "href": "/faq"
+   },
+   {
+    "y": 2106,
+    "tag": "A",
+    "t": "CONTACT",
+    "href": "/contact"
+   },
+   {
+    "y": 1882,
+    "tag": "A",
+    "t": "INFO@MODERNMOMENTSSTUDIOS.COM",
+    "href": "mailto:info@modernmomentsstudios.com"
+   },
+   {
+    "y": 1914,
+    "tag": "A",
+    "t": "INSTAGRAM",
+    "href": "https://www.instagram.com/modernmomentsstudios/"
+   },
+   {
+    "y": 1946,
+    "tag": "A",
+    "t": "TIKTOK",
+    "href": "https://www.tiktok.com/@modernmomentsstudios?lang=en"
+   },
+   {
+    "y": 2202,
+    "tag": "SPAN",
+    "t": "© 2026 MODERN MOMENTS. ALL RIGHTS RESERVED."
+   },
+   {
+    "y": 2202,
+    "tag": "A",
+    "t": "PRIVACY",
+    "href": "/privacy"
+   },
+   {
+    "y": 2202,
+    "tag": "A",
+    "t": "TERMS",
+    "href": "/terms"
+   }
+  ],
+  "contact": [
+   {
+    "y": 1127,
+    "tag": "A",
+    "t": "MODERN MOMENTS",
+    "href": "/"
+   },
+   {
+    "y": 1142,
+    "tag": "A",
+    "t": "HOME",
+    "href": "/"
+   },
+   {
+    "y": 1142,
+    "tag": "A",
+    "t": "BRAND ACTIVATIONS",
+    "href": "/brand-activations"
+   },
+   {
+    "y": 1142,
+    "tag": "A",
+    "t": "EXPERIENCES",
+    "href": "/experiences"
+   },
+   {
+    "y": 1130,
+    "tag": "BUTTON",
+    "t": "⌄"
+   },
+   {
+    "y": 1142,
+    "tag": "A",
+    "t": "WEDDINGS & SOCIAL",
+    "href": "/weddings"
+   },
+   {
+    "y": 1142,
+    "tag": "A",
+    "t": "OUR WORK",
+    "href": "/portfolio"
+   },
+   {
+    "y": 1142,
+    "tag": "A",
+    "t": "ABOUT",
+    "href": "/about"
+   },
+   {
+    "y": 1126,
+    "tag": "A",
+    "t": "REQUEST A PROPOSAL →",
+    "href": "#inquiry"
+   },
+   {
+    "y": 176,
+    "tag": "P",
+    "t": "MAKE IT A MOMENT"
+   },
+   {
+    "y": 213,
+    "tag": "H1",
+    "t": "LET'S BUILD THE RIGHT EXPERIENCE."
+   },
+   {
+    "y": 520,
+    "tag": "P",
+    "t": "Share your date, location, audience, estimated guest count and vision. Tell us what you’re planning, and what you want the experience to accomplish."
+   },
+   {
+    "y": 643,
+    "tag": "P",
+    "t": "info@modernmomentsstudios.com"
+   },
+   {
+    "y": 686,
+    "tag": "P",
+    "t": "REQUEST YOUR CUSTOM PROPOSAL →"
+   },
+   {
+    "y": 176,
+    "tag": "A",
+    "t": "CORPORATE & BRAND ACTIVATIONS →",
+    "href": "/contact?journey=corporate#inquiry"
+   },
+   {
+    "y": 176,
+    "tag": "A",
+    "t": "WEDDINGS & CELEBRATIONS →",
+    "href": "/contact?journey=wedding#inquiry"
+   },
+   {
+    "y": 242,
+    "tag": "P",
+    "t": "Share what you know. Your date, location and preferred experience help us shape the right proposal."
+   },
+   {
+    "y": 383,
+    "tag": "H2",
+    "t": "CORPORATE EVENTS & BRAND ACTIVATIONS"
+   },
+   {
+    "y": 488,
+    "tag": "P",
+    "t": "Share your event details through our proposal portal."
+   },
+   {
+    "y": 526,
+    "tag": "P",
+    "t": "OPEN THE FORM IN A NEW TAB →"
+   },
+   {
+    "y": 564,
+    "tag": "P",
+    "t": "Loading your inquiry form…"
+   },
+   {
+    "y": 2591,
+    "tag": "A",
+    "t": "MODERN MOMENTS",
+    "href": "/"
+   },
+   {
+    "y": 2707,
+    "tag": "P",
+    "t": "ORLANDO BASED. AVAILABLE NATIONWIDE."
+   },
+   {
+    "y": 2591,
+    "tag": "A",
+    "t": "EXPERIENCES",
+    "href": "/experiences"
+   },
+   {
+    "y": 2623,
+    "tag": "A",
+    "t": "BRAND ACTIVATIONS",
+    "href": "/brand-activations"
+   },
+   {
+    "y": 2655,
+    "tag": "A",
+    "t": "WEDDINGS & SOCIAL",
+    "href": "/weddings"
+   },
+   {
+    "y": 2687,
+    "tag": "A",
+    "t": "OUR WORK",
+    "href": "/portfolio"
+   },
+   {
+    "y": 2719,
+    "tag": "A",
+    "t": "ABOUT",
+    "href": "/about"
+   },
+   {
+    "y": 2751,
+    "tag": "A",
+    "t": "INVESTMENT",
+    "href": "/investment"
+   },
+   {
+    "y": 2783,
+    "tag": "A",
+    "t": "FAQS",
+    "href": "/faq"
+   },
+   {
+    "y": 2815,
+    "tag": "A",
+    "t": "CONTACT",
+    "href": "/contact"
+   },
+   {
+    "y": 2591,
+    "tag": "A",
+    "t": "INFO@MODERNMOMENTSSTUDIOS.COM",
+    "href": "mailto:info@modernmomentsstudios.com"
+   },
+   {
+    "y": 2623,
+    "tag": "A",
+    "t": "INSTAGRAM",
+    "href": "https://www.instagram.com/modernmomentsstudios/"
+   },
+   {
+    "y": 2655,
+    "tag": "A",
+    "t": "TIKTOK",
+    "href": "https://www.tiktok.com/@modernmomentsstudios?lang=en"
+   },
+   {
+    "y": 2912,
+    "tag": "SPAN",
+    "t": "© 2026 MODERN MOMENTS. ALL RIGHTS RESERVED."
+   },
+   {
+    "y": 2912,
+    "tag": "A",
+    "t": "PRIVACY",
+    "href": "/privacy"
+   },
+   {
+    "y": 2912,
+    "tag": "A",
+    "t": "TERMS",
+    "href": "/terms"
+   }
+  ],
+  "privacy": [
+   {
+    "y": 519,
+    "tag": "A",
+    "t": "MODERN MOMENTS",
+    "href": "/"
+   },
+   {
+    "y": 534,
+    "tag": "A",
+    "t": "HOME",
+    "href": "/"
+   },
+   {
+    "y": 534,
+    "tag": "A",
+    "t": "BRAND ACTIVATIONS",
+    "href": "/brand-activations"
+   },
+   {
+    "y": 534,
+    "tag": "A",
+    "t": "EXPERIENCES",
+    "href": "/experiences"
+   },
+   {
+    "y": 522,
+    "tag": "BUTTON",
+    "t": "⌄"
+   },
+   {
+    "y": 534,
+    "tag": "A",
+    "t": "WEDDINGS & SOCIAL",
+    "href": "/weddings"
+   },
+   {
+    "y": 534,
+    "tag": "A",
+    "t": "OUR WORK",
+    "href": "/portfolio"
+   },
+   {
+    "y": 534,
+    "tag": "A",
+    "t": "ABOUT",
+    "href": "/about"
+   },
+   {
+    "y": 518,
+    "tag": "A",
+    "t": "REQUEST A PROPOSAL →",
+    "href": "/contact?journey=corporate"
+   },
+   {
+    "y": 196,
+    "tag": "P",
+    "t": "MODERN MOMENTS"
+   },
+   {
+    "y": 230,
+    "tag": "H1",
+    "t": "PRIVACY."
+   },
+   {
+    "y": 357,
+    "tag": "P",
+    "t": "Modern Moments respects your privacy. This page explains the information collected when you use this website and how it is used."
+   },
+   {
+    "y": 451,
+    "tag": "H2",
+    "t": "INFORMATION YOU SHARE"
+   },
+   {
+    "y": 522,
+    "tag": "P",
+    "t": "When you submit an inquiry, the information you provide, including your name, email address, phone number and event details, is used to respond to your request and help plan your experience."
+   },
+   {
+    "y": 640,
+    "tag": "H2",
+    "t": "HOW INFORMATION IS USED"
+   },
+   {
+    "y": 711,
+    "tag": "P",
+    "t": "Information is used to communicate about your inquiry, prepare proposals and provide requested services. Modern Moments does not sell personal information."
+   },
+   {
+    "y": 806,
+    "tag": "H2",
+    "t": "CONTACT"
+   },
+   {
+    "y": 877,
+    "tag": "P",
+    "t": "For privacy questions, email info@modernmomentsstudios.com."
+   },
+   {
+    "y": 1075,
+    "tag": "A",
+    "t": "MODERN MOMENTS",
+    "href": "/"
+   },
+   {
+    "y": 1190,
+    "tag": "P",
+    "t": "ORLANDO BASED. AVAILABLE NATIONWIDE."
+   },
+   {
+    "y": 1075,
+    "tag": "A",
+    "t": "EXPERIENCES",
+    "href": "/experiences"
+   },
+   {
+    "y": 1107,
+    "tag": "A",
+    "t": "BRAND ACTIVATIONS",
+    "href": "/brand-activations"
+   },
+   {
+    "y": 1139,
+    "tag": "A",
+    "t": "WEDDINGS & SOCIAL",
+    "href": "/weddings"
+   },
+   {
+    "y": 1171,
+    "tag": "A",
+    "t": "OUR WORK",
+    "href": "/portfolio"
+   },
+   {
+    "y": 1203,
+    "tag": "A",
+    "t": "ABOUT",
+    "href": "/about"
+   },
+   {
+    "y": 1235,
+    "tag": "A",
+    "t": "INVESTMENT",
+    "href": "/investment"
+   },
+   {
+    "y": 1267,
+    "tag": "A",
+    "t": "FAQS",
+    "href": "/faq"
+   },
+   {
+    "y": 1299,
+    "tag": "A",
+    "t": "CONTACT",
+    "href": "/contact"
+   },
+   {
+    "y": 1075,
+    "tag": "A",
+    "t": "INFO@MODERNMOMENTSSTUDIOS.COM",
+    "href": "mailto:info@modernmomentsstudios.com"
+   },
+   {
+    "y": 1107,
+    "tag": "A",
+    "t": "INSTAGRAM",
+    "href": "https://www.instagram.com/modernmomentsstudios/"
+   },
+   {
+    "y": 1139,
+    "tag": "A",
+    "t": "TIKTOK",
+    "href": "https://www.tiktok.com/@modernmomentsstudios?lang=en"
+   },
+   {
+    "y": 1395,
+    "tag": "SPAN",
+    "t": "© 2026 MODERN MOMENTS. ALL RIGHTS RESERVED."
+   },
+   {
+    "y": 1395,
+    "tag": "A",
+    "t": "PRIVACY",
+    "href": "/privacy"
+   },
+   {
+    "y": 1395,
+    "tag": "A",
+    "t": "TERMS",
+    "href": "/terms"
+   }
+  ],
+  "terms": [
+   {
+    "y": 518,
+    "tag": "A",
+    "t": "MODERN MOMENTS",
+    "href": "/"
+   },
+   {
+    "y": 533,
+    "tag": "A",
+    "t": "HOME",
+    "href": "/"
+   },
+   {
+    "y": 533,
+    "tag": "A",
+    "t": "BRAND ACTIVATIONS",
+    "href": "/brand-activations"
+   },
+   {
+    "y": 533,
+    "tag": "A",
+    "t": "EXPERIENCES",
+    "href": "/experiences"
+   },
+   {
+    "y": 521,
+    "tag": "BUTTON",
+    "t": "⌄"
+   },
+   {
+    "y": 533,
+    "tag": "A",
+    "t": "WEDDINGS & SOCIAL",
+    "href": "/weddings"
+   },
+   {
+    "y": 533,
+    "tag": "A",
+    "t": "OUR WORK",
+    "href": "/portfolio"
+   },
+   {
+    "y": 533,
+    "tag": "A",
+    "t": "ABOUT",
+    "href": "/about"
+   },
+   {
+    "y": 517,
+    "tag": "A",
+    "t": "REQUEST A PROPOSAL →",
+    "href": "/contact?journey=corporate"
+   },
+   {
+    "y": 196,
+    "tag": "P",
+    "t": "MODERN MOMENTS"
+   },
+   {
+    "y": 230,
+    "tag": "H1",
+    "t": "TERMS."
+   },
+   {
+    "y": 357,
+    "tag": "P",
+    "t": "By using this website, you agree to use it for lawful purposes and to provide accurate information when contacting Modern Moments."
+   },
+   {
+    "y": 451,
+    "tag": "H2",
+    "t": "PROPOSALS AND BOOKINGS"
+   },
+   {
+    "y": 522,
+    "tag": "P",
+    "t": "Availability, scope, pricing and production requirements are confirmed in a written proposal and agreement. A signed agreement and 50% retainer are required to secure an event date. The remaining balance is due seven days before the event unless otherwise specified in the agreement."
+   },
+   {
+    "y": 663,
+    "tag": "H2",
+    "t": "WEBSITE CONTENT"
+   },
+   {
+    "y": 734,
+    "tag": "P",
+    "t": "Website content is provided for general information and may change as experiences, availability and production requirements evolve."
+   },
+   {
+    "y": 829,
+    "tag": "H2",
+    "t": "CONTACT"
+   },
+   {
+    "y": 900,
+    "tag": "P",
+    "t": "Questions about these terms can be sent to info@modernmomentsstudios.com."
+   },
+   {
+    "y": 1098,
+    "tag": "A",
+    "t": "MODERN MOMENTS",
+    "href": "/"
+   },
+   {
+    "y": 1213,
+    "tag": "P",
+    "t": "ORLANDO BASED. AVAILABLE NATIONWIDE."
+   },
+   {
+    "y": 1098,
+    "tag": "A",
+    "t": "EXPERIENCES",
+    "href": "/experiences"
+   },
+   {
+    "y": 1130,
+    "tag": "A",
+    "t": "BRAND ACTIVATIONS",
+    "href": "/brand-activations"
+   },
+   {
+    "y": 1162,
+    "tag": "A",
+    "t": "WEDDINGS & SOCIAL",
+    "href": "/weddings"
+   },
+   {
+    "y": 1194,
+    "tag": "A",
+    "t": "OUR WORK",
+    "href": "/portfolio"
+   },
+   {
+    "y": 1226,
+    "tag": "A",
+    "t": "ABOUT",
+    "href": "/about"
+   },
+   {
+    "y": 1258,
+    "tag": "A",
+    "t": "INVESTMENT",
+    "href": "/investment"
+   },
+   {
+    "y": 1290,
+    "tag": "A",
+    "t": "FAQS",
+    "href": "/faq"
+   },
+   {
+    "y": 1322,
+    "tag": "A",
+    "t": "CONTACT",
+    "href": "/contact"
+   },
+   {
+    "y": 1098,
+    "tag": "A",
+    "t": "INFO@MODERNMOMENTSSTUDIOS.COM",
+    "href": "mailto:info@modernmomentsstudios.com"
+   },
+   {
+    "y": 1130,
+    "tag": "A",
+    "t": "INSTAGRAM",
+    "href": "https://www.instagram.com/modernmomentsstudios/"
+   },
+   {
+    "y": 1162,
+    "tag": "A",
+    "t": "TIKTOK",
+    "href": "https://www.tiktok.com/@modernmomentsstudios?lang=en"
+   },
+   {
+    "y": 1419,
+    "tag": "SPAN",
+    "t": "© 2026 MODERN MOMENTS. ALL RIGHTS RESERVED."
+   },
+   {
+    "y": 1419,
+    "tag": "A",
+    "t": "PRIVACY",
+    "href": "/privacy"
+   },
+   {
+    "y": 1419,
+    "tag": "A",
+    "t": "TERMS",
+    "href": "/terms"
+   }
+  ]
+ },
+ "photos": {
+  "https://theocdn.com/site-assets/d41a3b88-8cfa-46b5-aaeb-a06ff8c44da2/logo/modern-moments-gold-emblem-a698a92d392fba50eb59.webp": "modern-moments-gold-emblem-a698a92d392fba50eb59.webp",
+  "https://theocdn.com/site-assets/d41a3b88-8cfa-46b5-aaeb-a06ff8c44da2/about/founder-4e7ffe88d617cb76eda7.webp": "founder-4e7ffe88d617cb76eda7.webp",
+  "https://theocdn.com/site-assets/d41a3b88-8cfa-46b5-aaeb-a06ff8c44da2/logo/modern-moments-logo-d47d2beb2c319652.webp": "modern-moments-logo-d47d2beb2c319652.webp",
+  "https://theosite.nyc3.cdn.digitaloceanspaces.com/Powered_By_Button_Yellow.webp": "Powered_By_Button_Yellow.webp",
+  "https://theocdn.com/site-assets/d41a3b88-8cfa-46b5-aaeb-a06ff8c44da2/library/img_1767-64af427a08bd79d1d2e8.jpg": "img_1767-64af427a08bd79d1d2e8.jpg",
+  "https://theocdn.com/site-assets/d41a3b88-8cfa-46b5-aaeb-a06ff8c44da2/library/img_1772-f765e41f9d07f86552fa.jpg": "img_1772-f765e41f9d07f86552fa.jpg",
+  "https://theocdn.com/site-assets/d41a3b88-8cfa-46b5-aaeb-a06ff8c44da2/library/img_1768-e0d91095cddc3b08a6ac.jpg": "img_1768-e0d91095cddc3b08a6ac.jpg",
+  "https://theocdn.com/site-assets/d41a3b88-8cfa-46b5-aaeb-a06ff8c44da2/experiences/signature-c4a6bd5353efcf5e493c.webp": "signature-c4a6bd5353efcf5e493c.webp",
+  "https://theocdn.com/site-assets/d41a3b88-8cfa-46b5-aaeb-a06ff8c44da2/hero/hero-e5c025d4c5d6dc2bca63.webp": "hero-e5c025d4c5d6dc2bca63.webp",
+  "https://theocdn.com/site-assets/d41a3b88-8cfa-46b5-aaeb-a06ff8c44da2/gallery/gallery-a-666f8267a76469467e27.webp": "gallery-a-666f8267a76469467e27.webp",
+  "https://theocdn.com/site-assets/d41a3b88-8cfa-46b5-aaeb-a06ff8c44da2/experiences/backdrop-7a7ca9bfa2b9c04cb3dc.webp": "backdrop-7a7ca9bfa2b9c04cb3dc.webp",
+  "https://theocdn.com/site-assets/d41a3b88-8cfa-46b5-aaeb-a06ff8c44da2/experiences/roaming-ba40b12bc20a2ca1b65b.webp": "roaming-ba40b12bc20a2ca1b65b.webp",
+  "https://theocdn.com/site-assets/d41a3b88-8cfa-46b5-aaeb-a06ff8c44da2/experiences/360-7dc0271dffdd54b8849e.webp": "360-7dc0271dffdd54b8849e.webp",
+  "https://theocdn.com/site-assets/d41a3b88-8cfa-46b5-aaeb-a06ff8c44da2/library/img_1782-a2081fe50317772674ce.jpg": "img_1782-a2081fe50317772674ce.jpg",
+  "https://theocdn.com/site-assets/d41a3b88-8cfa-46b5-aaeb-a06ff8c44da2/library/img_1783-057e53a867e64689d423.webp": "img_1783-057e53a867e64689d423.webp",
+  "https://theocdn.com/site-assets/d41a3b88-8cfa-46b5-aaeb-a06ff8c44da2/library/img_1769-381d22d6f0a7aad0905b.jpg": "img_1769-381d22d6f0a7aad0905b.jpg",
+  "https://theocdn.com/site-assets/d41a3b88-8cfa-46b5-aaeb-a06ff8c44da2/library/img_1773-eec90102b91288b2268e.jpg": "img_1773-eec90102b91288b2268e.jpg",
+  "https://theocdn.com/site-assets/d41a3b88-8cfa-46b5-aaeb-a06ff8c44da2/library/img_1782-320-e7f14e88a96c5e5eae51.webp": "img_1782-320-e7f14e88a96c5e5eae51.webp",
+  "https://theocdn.com/site-assets/d41a3b88-8cfa-46b5-aaeb-a06ff8c44da2/library/img_1769-320-1a79bfbf237bbf7c53df.webp": "img_1769-320-1a79bfbf237bbf7c53df.webp",
+  "https://theocdn.com/site-assets/d41a3b88-8cfa-46b5-aaeb-a06ff8c44da2/library/img_1773-320-45610d80678e3175cc1e.webp": "img_1773-320-45610d80678e3175cc1e.webp",
+  "https://theocdn.com/site-assets/d41a3b88-8cfa-46b5-aaeb-a06ff8c44da2/library/img_1786-320-6f5dad48822cfcdd61e8.webp": "img_1786-320-6f5dad48822cfcdd61e8.webp",
+  "https://theocdn.com/site-assets/d41a3b88-8cfa-46b5-aaeb-a06ff8c44da2/library/img_1784-320-9439f9d7a5b90498448c.webp": "img_1784-320-9439f9d7a5b90498448c.webp",
+  "https://theocdn.com/site-assets/d41a3b88-8cfa-46b5-aaeb-a06ff8c44da2/library/img_1778-1-5a287de1e68d40f712c6.webp": "img_1778-1-5a287de1e68d40f712c6.webp",
+  "https://theocdn.com/site-assets/d41a3b88-8cfa-46b5-aaeb-a06ff8c44da2/library/img_1767-320-b8b76dc732f588a72251.webp": "img_1767-320-b8b76dc732f588a72251.webp",
+  "https://theocdn.com/site-assets/d41a3b88-8cfa-46b5-aaeb-a06ff8c44da2/library/img_1772-320-da506b5f8bfa24cd5395.webp": "img_1772-320-da506b5f8bfa24cd5395.webp",
+  "https://theocdn.com/site-assets/d41a3b88-8cfa-46b5-aaeb-a06ff8c44da2/library/img_1768-320-b21fcdc1411d51cc58e4.webp": "img_1768-320-b21fcdc1411d51cc58e4.webp",
+  "https://theocdn.com/site-assets/d41a3b88-8cfa-46b5-aaeb-a06ff8c44da2/library/img_1768-1-320-b21fcdc1411d51cc58e4.webp": "img_1768-1-320-b21fcdc1411d51cc58e4.webp",
+  "https://theocdn.com/site-assets/d41a3b88-8cfa-46b5-aaeb-a06ff8c44da2/library/img_1777-1-320-d4e43d53c67e5e0ee966.webp": "img_1777-1-320-d4e43d53c67e5e0ee966.webp",
+  "https://theocdn.com/site-assets/d41a3b88-8cfa-46b5-aaeb-a06ff8c44da2/library/img_1775-320-5aba3caa9bbb3a61b1f2.webp": "img_1775-320-5aba3caa9bbb3a61b1f2.webp",
+  "https://theocdn.com/site-assets/d41a3b88-8cfa-46b5-aaeb-a06ff8c44da2/library/img_1774-320-9a8dd59a4bcfe28b7be8.webp": "img_1774-320-9a8dd59a4bcfe28b7be8.webp",
+  "https://theocdn.com/site-assets/d41a3b88-8cfa-46b5-aaeb-a06ff8c44da2/library/img_1779-320-3045be5d4a0218697f42.webp": "img_1779-320-3045be5d4a0218697f42.webp",
+  "https://theocdn.com/site-assets/d41a3b88-8cfa-46b5-aaeb-a06ff8c44da2/library/img_1780-320-a102785718100c64fe75.webp": "img_1780-320-a102785718100c64fe75.webp",
+  "https://theocdn.com/site-assets/d41a3b88-8cfa-46b5-aaeb-a06ff8c44da2/library/img_1786-88a8908c0c431a8ca2a1.jpg": "img_1786-88a8908c0c431a8ca2a1.jpg",
+  "https://theocdn.com/site-assets/d41a3b88-8cfa-46b5-aaeb-a06ff8c44da2/library/img_1784-de76103fa128570c45f9.jpg": "img_1784-de76103fa128570c45f9.jpg",
+  "https://theocdn.com/site-assets/d41a3b88-8cfa-46b5-aaeb-a06ff8c44da2/library/img_1768-1-e0d91095cddc3b08a6ac.jpg": "img_1768-1-e0d91095cddc3b08a6ac.jpg",
+  "https://theocdn.com/site-assets/d41a3b88-8cfa-46b5-aaeb-a06ff8c44da2/weddings/wedding-main-a9b53b181dbdfa3c269e.webp": "wedding-main-a9b53b181dbdfa3c269e.webp",
+  "https://theocdn.com/site-assets/d41a3b88-8cfa-46b5-aaeb-a06ff8c44da2/gallery/gallery-b-04a70b328e7aa6cf1805.webp": "gallery-b-04a70b328e7aa6cf1805.webp",
+  "https://theocdn.com/site-assets/d41a3b88-8cfa-46b5-aaeb-a06ff8c44da2/gallery/gallery-c-436ed5128c5c08829ecd.webp": "gallery-c-436ed5128c5c08829ecd.webp",
+  "https://theocdn.com/site-assets/d41a3b88-8cfa-46b5-aaeb-a06ff8c44da2/gallery/gallery-d-24680d8ddc9915376ee8.webp": "gallery-d-24680d8ddc9915376ee8.webp",
+  "https://theocdn.com/site-assets/d41a3b88-8cfa-46b5-aaeb-a06ff8c44da2/gallery/gallery-e-6a8b668d123d457a38a8.webp": "gallery-e-6a8b668d123d457a38a8.webp",
+  "https://theocdn.com/site-assets/d41a3b88-8cfa-46b5-aaeb-a06ff8c44da2/gallery/gallery-f-c4b3d8e6485f5415477d.webp": "gallery-f-c4b3d8e6485f5415477d.webp",
+  "https://theocdn.com/site-assets/d41a3b88-8cfa-46b5-aaeb-a06ff8c44da2/library/img_1777-1-8ccbf270fe403257a9a1.jpg": "img_1777-1-8ccbf270fe403257a9a1.jpg",
+  "https://theocdn.com/site-assets/d41a3b88-8cfa-46b5-aaeb-a06ff8c44da2/library/img_1779-23b390a140d8041ec430.jpg": "img_1779-23b390a140d8041ec430.jpg",
+  "https://theocdn.com/site-assets/d41a3b88-8cfa-46b5-aaeb-a06ff8c44da2/library/img_1780-8adfe3f83c24497190a0.jpg": "img_1780-8adfe3f83c24497190a0.jpg",
+  "https://theocdn.com/site-assets/d41a3b88-8cfa-46b5-aaeb-a06ff8c44da2/library/img_1775-aae3886d3b5574e04b76.jpg": "img_1775-aae3886d3b5574e04b76.jpg",
+  "https://theocdn.com/site-assets/d41a3b88-8cfa-46b5-aaeb-a06ff8c44da2/library/img_1774-588e138d7223d5654da1.jpg": "img_1774-588e138d7223d5654da1.jpg",
+  "https://theocdn.com/site-assets/d41a3b88-8cfa-46b5-aaeb-a06ff8c44da2/weddings/wedding-portrait-a2ab0a343a5693a27909.webp": "wedding-portrait-a2ab0a343a5693a27909.webp",
+  "https://theocdn.com/site-assets/d41a3b88-8cfa-46b5-aaeb-a06ff8c44da2/weddings/wedding-detail-1d8deb025b0d30b302a2.webp": "wedding-detail-1d8deb025b0d30b302a2.webp",
+  "https://theocdn.com/site-assets/d41a3b88-8cfa-46b5-aaeb-a06ff8c44da2/experiences/glam-f2c39dd49971c9e0a412.webp": "glam-f2c39dd49971c9e0a412.webp"
+ }
+}
