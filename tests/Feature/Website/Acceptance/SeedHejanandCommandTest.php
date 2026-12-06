@@ -157,9 +157,17 @@ final class SeedHejanandCommandTest extends TestCase
         $this->assertSame(0, \App\Models\QuestionnaireResponse::where('business_id', $this->business->id)->count());
 
         $this->artisan('website:seed-kaleb', $args + ['--apply' => true])->assertSuccessful();
-        $this->post($this->url('generate'), ['answers_revision' => $this->wizardSession()->answers_revision])->assertRedirect();
+        $generate = $this->post($this->url('generate'), ['answers_revision' => $this->wizardSession()->answers_revision]);
+        $generate->assertRedirect();
 
         $website = Website::where('business_id', $this->business->id)->firstOrFail();
+        // On the sync queue the attempt is finished by now: say why when it did not succeed (instead of failing later on a missing page).
+        $attempt = \App\Models\WebsiteGuidedGenerationAttempt::where('website_id', $website->id)->orderByDesc('id')->first();
+        $this->assertSame(
+            \App\Models\WebsiteGuidedGenerationAttempt::STATUS_SUCCEEDED,
+            $attempt?->status,
+            'Generate did not succeed: status=' . ($attempt?->status ?? 'no attempt') . ' reason=' . ($attempt?->failure_reason ?? '-') . ' redirect=' . $generate->headers->get('Location') . ' flash=' . json_encode(session('message'))
+        );
         $this->assertSame('photo_booth_reference_kaleb', $website->template_key);
 
         // The customer's colours survive Generate (it keeps the owner's theme tokens on top of the template's).
