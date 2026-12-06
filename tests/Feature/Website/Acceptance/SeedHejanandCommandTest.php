@@ -171,7 +171,7 @@ final class SeedHejanandCommandTest extends TestCase
         $pages = $website->pages()->get(['slug', 'title']);
         $has = fn (string $name) => $pages->contains(fn ($p) => str_contains((string) $p->slug, Str::slug($name)) || stripos((string) $p->title, $name) !== false);
         foreach (array_merge(array_column($in['booths'], 'name'), array_column($in['events'], 'name')) as $name) {
-            $this->assertTrue($has($name), "a page exists for {$name}");
+            $this->assertTrue($has($name), "a page exists for {$name}; pages are: " . $pages->map(fn ($p) => $p->slug . ' | ' . $p->title)->implode('; '));
         }
         $this->assertTrue($has('Sacramento'), 'the Sacramento area page exists');
         $home = $website->pages()->where('is_home', true)->firstOrFail();
