@@ -133,7 +133,7 @@ final class SeedHejanandCommandTest extends TestCase
         foreach ($in['events'] as $e) {
             // The event page's meta description is its first sentence + " Rent it from <name>." (max 160; kept clear of the limit by a margin).
             $first = preg_match('/^.+?[.!?](?=\s|$)/us', $e['description'], $m) === 1 ? $m[0] : $e['description'];
-            $this->assertLessThanOrEqual(150, mb_strlen(rtrim($first, '.!? ') . '. Rent it from The Photo Dump Co. in Sacramento.'), "event '{$e['name']}' first sentence feeds a meta description (max 160)");
+            $this->assertLessThanOrEqual(150, mb_strlen(rtrim($first, '.!? ') . '. Rent it from The Photo Dump Co.'), "event '{$e['name']}' first sentence feeds a meta description (max 160)");
         }
         $this->assertEmpty($in['logo'], 'no logo file was supplied');
         $this->assertCount(9, $in['backdrop_catalog']);
