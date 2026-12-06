@@ -195,7 +195,6 @@ final class SeedHejanandCommandTest extends TestCase
         foreach (array_merge(array_column($in['booths'], 'name'), array_column($in['events'], 'name')) as $name) {
             $this->assertTrue($has($name), "a page exists for {$name}; pages are: " . $pages->map(fn ($p) => $p->slug . ' | ' . $p->title)->implode('; '));
         }
-        $this->assertTrue($has('Sacramento'), 'the Sacramento area page exists');
         $home = $website->pages()->where('is_home', true)->firstOrFail();
         $this->assertSame('hero', $home->sections[0]['type']);
 
@@ -206,6 +205,8 @@ final class SeedHejanandCommandTest extends TestCase
         // The "Check Availability" CTA opens the contact page, which embeds this business's own form.
         $deployment = \App\Models\FormDeployment::query()->where('form_id', $form->id)->firstOrFail();
         $homeHtml = $this->get(route('public.website.home', $website->public_id))->getContent();
+        // Sacramento is the base city: it is named on the home page (a base city gets no area page of its own).
+        $this->assertStringContainsString('Sacramento', $homeHtml, 'the home page names Sacramento');
         $this->assertStringContainsString('/sites/' . $website->public_id . '/photo-booth-contact', $homeHtml, 'the home CTA links to the contact page');
         $contact = $this->get(route('public.website.page', [$website->public_id, 'photo-booth-contact']));
         $contact->assertOk();
