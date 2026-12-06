@@ -1,10 +1,12 @@
 {
-    "business": {},
+    "business": {
+        "email": "thephotodumpco@gmail.com"
+    },
     "copy": {
         "announcement_text": "NOW BOOKING - DM US YOUR EVENT DATE TO CHECK AVAILABILITY",
         "hero_eyebrow": "Photo Booth Rentals + Fun Props",
         "hero_headline": "Good vibes. Great pics. Lasting memories.",
-        "hero_subtitle": "Photo booth rentals for weddings, birthdays, quinceañeras, baby showers and more in Sacramento, CA and surrounding areas.",
+        "hero_subtitle": "Photo booth rentals for weddings and corporate events, plus birthdays, quinceañeras, baby showers and more, in Sacramento, CA and surrounding areas.",
         "intro_heading": "Your next photo dump *starts here!*",
         "services_heading": "Packages & *Pricing*",
         "services_eyebrow": "FIND YOUR PACKAGE",
@@ -24,7 +26,7 @@
         "backdrops_page_heading": "Backdrops & Props For Every Occasion",
         "backdrops_page_text": "Choose your favorite backdrop, strike a pose and make memories worth keeping! Pair it with an LED neon sign for that extra glow."
     },
-    "about": "The Photo Dump Co. is a photo booth rental company serving Sacramento, CA and surrounding areas. We bring the photo booth, backdrop and props to your event, and your guests can take as many photos as they want and share them right away. From sweet family moments to silly poses with friends, every picture tells a story, and we love being part of it. Planning a birthday, wedding, quinceañera, baby shower or special celebration? You bring the people, we'll capture the memories.",
+    "about": "The Photo Dump Co. is a photo booth rental company serving Sacramento, CA and surrounding areas. We bring the photo booth, backdrop and props to your event, and your guests can take as many photos as they want and share them right away. From sweet family moments to silly poses with friends, every picture tells a story, and we love being part of it. Weddings and corporate events are our focus, and we also love birthdays, quinceañeras, baby showers and other special celebrations. You bring the people, we'll capture the memories.",
     "booths": {
         "basic": {
             "name": "Basic Package",
@@ -52,8 +54,13 @@
     "events": {
         "weddings": {
             "name": "Weddings",
-            "description": "Pick your favorite backdrop, strike a pose and make memories worth keeping at your wedding. We bring the photo booth, backdrop and props to your event.",
+            "description": "Our focus: pick your favorite backdrop, strike a pose and make memories worth keeping at your wedding. We bring the photo booth, backdrop and props to your event.",
             "preset": "weddings"
+        },
+        "corporate-events": {
+            "name": "Corporate Events",
+            "description": "Our focus: a photo booth, backdrop and props brought to your corporate event in Sacramento, CA and surrounding areas.",
+            "preset": "corporate"
         },
         "birthdays": {
             "name": "Birthdays",
@@ -74,11 +81,6 @@
             "name": "Bridal Showers",
             "description": "Fun props, stylish backdrops and unlimited digital photos for your bridal shower.",
             "preset": "private_parties"
-        },
-        "corporate-events": {
-            "name": "Corporate Events",
-            "description": "A photo booth, backdrop and props brought to your corporate event in Sacramento, CA and surrounding areas.",
-            "preset": "corporate"
         }
     },
     "faq": [
@@ -104,7 +106,7 @@
         },
         {
             "question": "WHAT IF I NEED TO CANCEL OR RESCHEDULE?",
-            "answer": "If your event is 14 days or fewer away, the deposit is non-refundable. Rescheduling is subject to availability."
+            "answer": "If you cancel, the deposit is not refunded. Rescheduling is subject to availability."
         },
         {
             "question": "DO YOU PROVIDE PRINTS?",
@@ -113,6 +115,10 @@
         {
             "question": "ARE PROPS INCLUDED?",
             "answer": "Yes, props are included in every package."
+        },
+        {
+            "question": "WHAT KINDS OF EVENTS DO YOU DO?",
+            "answer": "Weddings and corporate events are our focus, and we also do birthdays, quinceañeras, baby showers, bridal showers and more."
         },
         {
             "question": "WHERE DO YOU SERVE?",

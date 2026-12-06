@@ -123,17 +123,18 @@ final class SeedHejanandCommandTest extends TestCase
     {
         $in = HejanandReferenceInputs::all();
         $this->assertSame('6af1d3226a6dc', HejanandReferenceInputs::BUSINESS_UID);
-        $this->assertSame(['name' => 'The Photo Dump Co.'], $in['business'], 'no phone or email was stated');
+        $this->assertSame(['name' => 'The Photo Dump Co.', 'email' => 'thephotodumpco@gmail.com'], $in['business'], 'only the email was stated; no phone');
         $this->assertSame(['Sacramento, CA'], $in['cities']);
         $this->assertSame([], $in['testimonials'], 'the account has no reviews');
         $this->assertSame([], $in['legal'], 'no rental agreement text was supplied');
         $this->assertSame(['Basic Package', 'Deluxe Package', 'Premium Package'], array_column($in['booths'], 'name'));
-        $this->assertSame(['Weddings', 'Birthdays', 'Quinceañeras', 'Baby Showers', 'Bridal Showers', 'Corporate Events'], array_column($in['events'], 'name'));
+        $this->assertSame(['Weddings', 'Corporate Events', 'Birthdays', 'Quinceañeras', 'Baby Showers', 'Bridal Showers'], array_column($in['events'], 'name'));
         $this->assertSame([], HejanandReferenceInputs::missingCopy());
         $this->assertEmpty($in['logo'], 'no logo file was supplied');
         $this->assertCount(9, $in['backdrop_catalog']);
-        $blob = json_encode($in);
-        $this->assertDoesNotMatchRegularExpression('/@[a-z0-9-]+\.(com|net|org)|\(\d{3}\)|\d{3}-\d{3}-\d{4}/i', (string) $blob, 'no invented email or phone');
+        $blob = (string) json_encode($in);
+        $this->assertDoesNotMatchRegularExpression('/\\(\\d{3}\\)|\\d{3}-\\d{3}-\\d{4}/', $blob, 'no invented phone');
+        $this->assertSame(1, preg_match_all('/[a-z0-9._-]+@[a-z0-9-]+\\.[a-z]+/i', $blob), 'the only email is the one the owner gave');
     }
 
     public function test_the_command_builds_modern_moments_on_the_kaleb_template_in_the_customers_colours(): void

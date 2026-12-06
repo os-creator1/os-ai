@@ -12,17 +12,18 @@ Please confirm: **"I own these photos and they may be used on the website."**
 | Item | What I read | Confirm / correct |
 |---|---|---|
 | Name shown on the site | The Photo Dump Co. (account name is Hejanand, I did not rename the account) | |
+| Focus | Weddings and corporate events first; birthdays, quinceañeras, baby showers, bridal showers also offered (confirmed) | done |
 | What it sells | Photo booth rentals + fun props, iPad photo booth, LED ring light | |
 | Packages | Basic $250 (4 h, white or black backdrop); Deluxe $350 (4 h, gold or hot pink shimmer); Premium $550 (8 h, any backdrop, choice of LED sign). All: unlimited digital photos, digital sharing, props, custom overlays. $50 deposit each | |
-| **Conflict** | The Payment Policy story calls the $350 package "Premium"; the Packages story calls it "Deluxe" and has Premium at $550. I used the Packages story | which is right? |
+| Package names | $350 is Deluxe, $550 is Premium (confirmed) | done |
 | Show prices on the site | Yes (you post them publicly) | yes / no |
 | Location | Sacramento, CA and surrounding areas (no other city named) | add cities? |
 | How to book | DM @thephotodumpco with date, location, event type; availability check and custom quote; sign agreement and pay deposit | |
-| Cancellation | 14 days or fewer before the event: deposit non-refundable. More than 14 days: your story says "deposit policy to be confirmed", so I left it out | write the rule |
+| Cancellation | Confirmed: if you cancel, the deposit is not refunded; rescheduling subject to availability | done |
 | Payment | Cash App, Zelle, cash; balance due on the day | |
 
 ## 3. Not on Instagram, left empty (send or say "none")
-- phone and email to show
+- phone to show (email thephotodumpco@gmail.com is used)
 - link to book (a booking URL), or "DM only"
 - street address or service radius, if you want it shown
 - real reviews (only if you give them to me, with the person's name as they want it shown)
