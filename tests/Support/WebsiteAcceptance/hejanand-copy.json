@@ -64,7 +64,7 @@
         },
         "birthdays": {
             "name": "Birthdays",
-            "description": "Choose a backdrop, add an LED sign such as Happy 18th Birthday, and let the pictures do the talking at your birthday celebration.",
+            "description": "Choose a backdrop and add an LED sign such as Happy 18th Birthday for your birthday celebration.",
             "preset": "private_parties"
         },
         "quinceaneras": {
