@@ -1,6 +1,258 @@
 {
-    "pages": {},
-    "legal": {},
-    "gallery_page": [],
+    "pages": {
+        "booth:Branded Photo Experiences": {
+            "hero_eyebrow": "Orlando, Florida | Serving Central Florida",
+            "hero_headline": "Branded Photo Experiences",
+            "hero_text": "Professional DSLR photography, polished lighting and personalized content bring guests into your event story. Our Signature Photo Experience combines a welcoming interaction with branded photographs guests can keep and share.",
+            "hero_photo": "signature-c4a6bd5353efcf5e493c.webp",
+            "experience_heading": "Your brand. Their moment.",
+            "experience_intro": "Give guests an approachable reason to participate and connect. Carry campaign graphics into printed and digital keepsakes. Create polished portraits with professional lighting and a considered presentation.",
+            "features_scope": "only",
+            "features_heading": "Built around your event.",
+            "features_intro": "We tailor the creative details and delivery to your audience, venue and objectives. Your proposal confirms the selected options, production requirements and investment.",
+            "features_rows": "Branding & Customization\nBranded photo templates and welcome screens\nPrint layouts and digital-sharing presentation\nBackdrops, props and signage aligned with your event",
+            "photos": [
+                "gallery-a-666f8267a76469467e27.webp",
+                "gallery-b-04a70b328e7aa6cf1805.webp",
+                "gallery-c-436ed5128c5c08829ecd.webp",
+                "gallery-d-24680d8ddc9915376ee8.webp"
+            ],
+            "booth_photos": [
+                "signature-c4a6bd5353efcf5e493c.webp"
+            ],
+            "booth_heading": "Branded Photo Experiences",
+            "cta_eyebrow": "An experience with your objectives in mind",
+            "cta_heading": "Tell us what you have in mind.",
+            "badge_space": "none",
+            "faq_link": "hide"
+        },
+        "booth:AI & Interactive Brand Activations": {
+            "hero_eyebrow": "Orlando, Florida | Serving Central Florida",
+            "hero_headline": "AI & Interactive Brand Activations",
+            "hero_text": "Transform a guest portrait into creative, themed content inspired by your event or campaign. AI photo experiences put guests inside the idea, with a personalized result that gives them something to talk about and share.",
+            "hero_photo": "img_1767-64af427a08bd79d1d2e8.jpg",
+            "experience_heading": "Turn curiosity into participation.",
+            "experience_intro": "Create an interactive focal point that invites guests to take part. Connect your event theme to a personalized guest portrait. Combine creative content with optional permission-based engagement journeys.",
+            "features_scope": "only",
+            "features_heading": "Built around your event.",
+            "features_intro": "We tailor the creative details and delivery to your audience, venue and objectives. Your proposal confirms the selected options, production requirements and investment.",
+            "features_rows": "Branding & Customization\nThemed portrait concepts and visual direction\nBranded screens, overlays and digital outputs\nOptional opt-in questions and sharing journeys",
+            "photos": [
+                "gallery-a-666f8267a76469467e27.webp",
+                "gallery-b-04a70b328e7aa6cf1805.webp",
+                "gallery-c-436ed5128c5c08829ecd.webp",
+                "gallery-d-24680d8ddc9915376ee8.webp"
+            ],
+            "booth_photos": [
+                "img_1767-64af427a08bd79d1d2e8.jpg"
+            ],
+            "booth_heading": "AI & Interactive Brand Activations",
+            "cta_eyebrow": "An experience with your objectives in mind",
+            "cta_heading": "Tell us what you have in mind.",
+            "badge_space": "none",
+            "faq_link": "hide"
+        },
+        "booth:Robotic Portrait Experiences": {
+            "hero_eyebrow": "Orlando, Florida | Serving Central Florida",
+            "hero_headline": "Robotic Portrait Experiences",
+            "hero_text": "Our Draw Me Bot experience turns a guest portrait into an illustration drawn live by robotic technology. Guests can watch the drawing take shape and leave with a distinctive physical keepsake.",
+            "hero_photo": "img_1772-f765e41f9d07f86552fa.jpg",
+            "experience_heading": "A portrait worth watching.",
+            "experience_intro": "Make the creative process part of the entertainment. Offer a personalized physical portrait guests can take home. Bring a distinctive technology-led interaction to your event space.",
+            "features_scope": "only",
+            "features_heading": "Built around your event.",
+            "features_intro": "We tailor the creative details and delivery to your audience, venue and objectives. Your proposal confirms the selected options, production requirements and investment.",
+            "features_rows": "Branding & Customization\nBranded portrait-paper layouts\nEvent signage and guest-facing presentation\nStation styling coordinated with your environment",
+            "photos": [
+                "gallery-a-666f8267a76469467e27.webp",
+                "gallery-b-04a70b328e7aa6cf1805.webp",
+                "gallery-c-436ed5128c5c08829ecd.webp",
+                "gallery-d-24680d8ddc9915376ee8.webp"
+            ],
+            "booth_photos": [
+                "img_1772-f765e41f9d07f86552fa.jpg"
+            ],
+            "booth_heading": "Robotic Portrait Experiences",
+            "cta_eyebrow": "An experience with your objectives in mind",
+            "cta_heading": "Tell us what you have in mind.",
+            "badge_space": "none",
+            "faq_link": "hide"
+        },
+        "booth:Glam Portrait Experiences": {
+            "hero_eyebrow": "Orlando, Florida | Serving Central Florida",
+            "hero_headline": "Glam Portrait Experiences",
+            "hero_text": "A black-and-white beauty experience with professional lighting and refined skin-smoothing effects. Glam portraits bring a clean, editorial finish to guest photographs while keeping the interaction easy and inviting.",
+            "hero_photo": "glam-f2c39dd49971c9e0a412.webp",
+            "experience_heading": "Portraits with presence.",
+            "experience_intro": "Give guests a polished portrait they will want to keep. Complement an elegant event design with a restrained visual style. Create a shared photo moment for couples, colleagues and friends.",
+            "features_scope": "only",
+            "features_heading": "Built around your event.",
+            "features_intro": "We tailor the creative details and delivery to your audience, venue and objectives. Your proposal confirms the selected options, production requirements and investment.",
+            "features_rows": "Branding & Customization\nCustom photo templates and welcome screen\nEvent branding and print design\nBackdrop and presentation choices",
+            "photos": [
+                "gallery-a-666f8267a76469467e27.webp",
+                "gallery-b-04a70b328e7aa6cf1805.webp",
+                "gallery-c-436ed5128c5c08829ecd.webp",
+                "gallery-d-24680d8ddc9915376ee8.webp"
+            ],
+            "booth_photos": [
+                "glam-f2c39dd49971c9e0a412.webp"
+            ],
+            "booth_heading": "Glam Portrait Experiences",
+            "cta_eyebrow": "An experience with your objectives in mind",
+            "cta_heading": "Tell us what you have in mind.",
+            "badge_space": "none",
+            "faq_link": "hide"
+        },
+        "booth:360 Video Experiences": {
+            "hero_eyebrow": "Orlando, Florida | Serving Central Florida",
+            "hero_headline": "360 Video Experiences",
+            "hero_text": "Guests step onto a platform for a dynamic video moment captured by a rotating camera. Custom branding, music and event graphics turn the result into content that feels part of your celebration or campaign.",
+            "hero_photo": "360-7dc0271dffdd54b8849e.webp",
+            "experience_heading": "Put the moment in motion.",
+            "experience_intro": "Bring an energetic interactive moment to the event. Give guests short-form video content to enjoy and share. Connect the video presentation to your event identity.",
+            "features_scope": "only",
+            "features_heading": "Built around your event.",
+            "features_intro": "We tailor the creative details and delivery to your audience, venue and objectives. Your proposal confirms the selected options, production requirements and investment.",
+            "features_rows": "Branding & Customization\nBranded video overlays and event graphics\nMusic and video styling\nSurrounding backdrop and station presentation",
+            "photos": [
+                "gallery-a-666f8267a76469467e27.webp",
+                "gallery-b-04a70b328e7aa6cf1805.webp",
+                "gallery-c-436ed5128c5c08829ecd.webp",
+                "gallery-d-24680d8ddc9915376ee8.webp"
+            ],
+            "booth_photos": [
+                "360-7dc0271dffdd54b8849e.webp"
+            ],
+            "booth_heading": "360 Video Experiences",
+            "cta_eyebrow": "An experience with your objectives in mind",
+            "cta_heading": "Tell us what you have in mind.",
+            "badge_space": "none",
+            "faq_link": "hide"
+        },
+        "booth:Self-Service Photo Experiences": {
+            "hero_eyebrow": "Orlando, Florida | Serving Central Florida",
+            "hero_headline": "Self-Service Photo Experiences",
+            "hero_text": "A streamlined, unattended digital photo experience for extended events and multi-day environments. Guests interact with the station at their own pace, with a setup planned around your space, schedule and event identity.",
+            "hero_photo": "roaming-ba40b12bc20a2ca1b65b.webp",
+            "experience_heading": "More time for spontaneous moments.",
+            "experience_intro": "Make photo participation available across a longer event schedule. Give guests a straightforward digital interaction. Maintain a consistent branded touchpoint for employees or attendees.",
+            "features_scope": "only",
+            "features_heading": "Built around your event.",
+            "features_intro": "We tailor the creative details and delivery to your audience, venue and objectives. Your proposal confirms the selected options, production requirements and investment.",
+            "features_rows": "Branding & Customization\nBranded welcome screens and photo templates\nDigital-sharing presentation\nBackdrop and station placement",
+            "photos": [
+                "gallery-a-666f8267a76469467e27.webp",
+                "gallery-b-04a70b328e7aa6cf1805.webp",
+                "gallery-c-436ed5128c5c08829ecd.webp",
+                "gallery-d-24680d8ddc9915376ee8.webp"
+            ],
+            "booth_photos": [
+                "roaming-ba40b12bc20a2ca1b65b.webp"
+            ],
+            "booth_heading": "Self-Service Photo Experiences",
+            "cta_eyebrow": "An experience with your objectives in mind",
+            "cta_heading": "Tell us what you have in mind.",
+            "badge_space": "none",
+            "faq_link": "hide"
+        },
+        "event:Brand Activations": {
+            "hero_eyebrow": "Brand Activations",
+            "hero_headline": "Give them something to step into.",
+            "hero_text": "Branded photo activations, AI-powered experiences, and interactive event installations for corporate events, conferences, trade shows, and product launches. Based in Orlando and available for select events nationwide.",
+            "hero_photo": "hero-e5c025d4c5d6dc2bca63.webp",
+            "intro_heading": "Built around the goal.",
+            "intro_body": "Start with your objective: guest engagement, brand awareness, personalized content or permission-based lead capture. We shape the experience around your audience, campaign and venue.\n\nFor planners, agencies, hotels and conference teams, we bring custom branding, personalized keepsakes and professional event execution together in one tailored proposal.",
+            "experience_heading": "Designed to do more than look good.",
+            "experience_intro": "01 Drive Participation\n02 Offer Opt-In Lead Capture\n03 Create Shareable Content\n04 Extend Brand Reach\n05 Deliver Branded Keepsakes\n06 Personalize Guest Interactions",
+            "features_scope": "only",
+            "photos": [
+                "gallery-a-666f8267a76469467e27.webp",
+                "gallery-b-04a70b328e7aa6cf1805.webp",
+                "gallery-c-436ed5128c5c08829ecd.webp",
+                "gallery-d-24680d8ddc9915376ee8.webp"
+            ],
+            "badge_space": "none",
+            "faq_link": "hide",
+            "content": "## Branded photo + video.\nGive guests an easy way into the brand while building a stream of content designed to be seen, saved and shared.\n\n- Branded Photo Experiences\n- Branded Video\n- GIF + Boomerang\n- Slow Motion\n- Roaming Capture\n- Digital Outputs\n\n## AI + interactive.\nMake the interaction itself the draw with responsive technology, transformations and guest moments that feel made for the room.\n\n- AI-Powered Activations\n- AI Transformations\n- Robotic Portraits\n- Interactive Technology\n- Custom Guest Interactions\n\n## Lead capture + digital engagement.\nConnect a physical moment to a thoughtful digital journey, with options to capture permissioned information and keep the conversation moving.\n\n- Lead + Data Capture\n- Surveys + Opt-Ins\n- QR Experiences\n- Email + SMS Sharing\n- Custom Galleries\n- Microsites\n\n## Custom environments + fabrication.\nBuild a setting that looks intentional from every angle, with physical details that turn an interaction into an installation.\n\n- Custom Backdrops\n- Branded Environments\n- Experiential Installations\n- Custom Props\n- Signage\n- Fabrication Coordination\n\n## Multi-station + large-scale activations.\nKeep bigger crowds moving with coordinated stations and a program designed around how people actually enter, gather and participate.\n\n- Multi-Station Activations\n- Sports + Fan Engagement\n- Trade Shows\n- Conferences\n- Product Launches\n\n## Extended + multi-day programs.\nCarry a consistent experience across a multi-day schedule, traveling campaign or repeated brand touchpoint.\n\n- Multi-Day Activations\n- Conference Programs\n- Traveling Campaigns\n- Repeated Touchpoints\n- Extended Support\n\n## One experience. Or the whole room.\nFrom a single branded touchpoint to a multi-station activation, we design around your audience, footprint, schedule and campaign goals.\n\n## Activation framework\n### The Objective\nStart with the outcome the event needs to move, from participation to qualified conversations.\n\n### The Experience\nShape the environment, interaction and content around the people in the room.\n\n### The Result\nLeave guests with a branded moment that travels beyond the event itself.",
+            "cta_eyebrow": "Bring Us the Brief.",
+            "cta_heading": "Let's make it matter.",
+            "closing_content": "## Investment\nInvestment reflects your experience, event duration, branding, staffing and production requirements. Share your brief for a personalized proposal."
+        },
+        "event:Weddings & Social": {
+            "hero_eyebrow": "Events + Celebrations",
+            "hero_headline": "Made to feel as good as they look.",
+            "hero_text": "Luxury photo booth experiences for weddings, birthdays, private parties and milestone celebrations, designed to become part of the celebration.",
+            "hero_photo": "wedding-main-a9b53b181dbdfa3c269e.webp",
+            "intro_heading": "Beautiful in every frame.",
+            "intro_body": "From polished portrait experiences and glam black-and-white captures to personalized prints, premium backdrops and instant sharing, every detail is shaped to complement the celebration.",
+            "features_scope": "only",
+            "features_heading": "Your celebration. Your experience.",
+            "features_intro": "Choose a package starting point for your wedding, birthday or milestone celebration. Personalize the backdrop, photo design and keepsakes to fit your style.\n\nYour proposal confirms the selected experience, inclusions, service duration and available upgrades.",
+            "features_rows": "Signature (3 hours, starting investment $1,500)\nA polished premium experience for events that want more than a basic photo booth.\nDigital Photos, Online Gallery, Custom Screen, Premium Backdrop, Prints, Props, Attendant on Site, Branded Templates, Setup & Breakdown.\n\nPremier (4 hours, starting investment $2,250)\nDesigned for clients looking for a more elevated and customized guest experience.\nPremium Print Experience, Upgraded Backdrops, Custom Start Screen, Enhanced Event Branding, Premium or Glam Photo, Custom Backdrop Allowance.\n\nIconic (5 hours, starting investment $3,000)\nAn elevated full-experience package for events where the activation itself should become part of the entertainment.\nAdvanced Event Branding, Custom Guest Experience, Premium Print Design, Additional Digital Customization, Priority Experience Consultation, Enhanced Installation Styling.",
+            "photos": [
+                "wedding-main-a9b53b181dbdfa3c269e.webp",
+                "wedding-portrait-a2ab0a343a5693a27909.webp",
+                "wedding-detail-1d8deb025b0d30b302a2.webp",
+                "gallery-e-6a8b668d123d457a38a8.webp"
+            ],
+            "booth_photos": [
+                "wedding-portrait-a2ab0a343a5693a27909.webp",
+                "wedding-detail-1d8deb025b0d30b302a2.webp"
+            ],
+            "badge_space": "none",
+            "faq_link": "hide",
+            "content": "## Make it personal.\nExplore glam portraits, custom print designs, premium backdrops and additional service hours. Available upgrades depend on your chosen experience.",
+            "cta_eyebrow": "Your Celebration, your Way",
+            "cta_heading": "Bring your people closer.",
+            "closing_content": "## Reserve your date\nA signed agreement and 50% booking retainer secure your date. The remaining balance is due seven days before the event."
+        },
+        "area:Orlando": {
+            "hero_eyebrow": "Orlando, Florida",
+            "hero_headline": "Based in Orlando. Serving Central Florida.",
+            "hero_text": "Based in Orlando. Serving Central Florida and select projects beyond.",
+            "hero_photo": "hero-e5c025d4c5d6dc2bca63.webp",
+            "intro_heading": "Let’s bring your event to life.",
+            "intro_body": "Tell us what you’re planning. We’ll help find the right experience.",
+            "photos": [
+                "gallery-a-666f8267a76469467e27.webp",
+                "gallery-b-04a70b328e7aa6cf1805.webp",
+                "gallery-c-436ed5128c5c08829ecd.webp",
+                "gallery-d-24680d8ddc9915376ee8.webp"
+            ],
+            "features_scope": "only",
+            "badge_space": "none",
+            "faq_link": "hide",
+            "cta_eyebrow": "Orlando. Central Florida. Select Projects Nationwide."
+        }
+    },
+    "legal": {
+        "privacy": {
+            "title": "Privacy",
+            "body": "Modern Moments respects your privacy. This page explains the information collected when you use this website and how it is used.\n\n## Information You Share\n\nWhen you submit an inquiry, the information you provide, including your name, email address, phone number and event details, is used to respond to your request and help plan your experience.\n\n## How Information is Used\n\nInformation is used to communicate about your inquiry, prepare proposals and provide requested services. Modern Moments does not sell personal information.\n\n## Contact\n\nFor privacy questions, email info@modernmomentsstudios.com."
+        },
+        "terms": {
+            "title": "Terms",
+            "body": "By using this website, you agree to use it for lawful purposes and to provide accurate information when contacting Modern Moments.\n\n## Proposals and Bookings\n\nAvailability, scope, pricing and production requirements are confirmed in a written proposal and agreement. A signed agreement and 50% retainer are required to secure an event date. The remaining balance is due seven days before the event unless otherwise specified in the agreement.\n\n## Website Content\n\nWebsite content is provided for general information and may change as experiences, availability and production requirements evolve.\n\n## Contact\n\nQuestions about these terms can be sent to info@modernmomentsstudios.com."
+        }
+    },
+    "gallery_page": [
+        "img_1767-64af427a08bd79d1d2e8.jpg",
+        "img_1772-f765e41f9d07f86552fa.jpg",
+        "img_1768-e0d91095cddc3b08a6ac.jpg",
+        "img_1782-a2081fe50317772674ce.jpg",
+        "img_1783-057e53a867e64689d423.webp",
+        "img_1769-381d22d6f0a7aad0905b.jpg",
+        "img_1773-eec90102b91288b2268e.jpg",
+        "img_1778-1-5a287de1e68d40f712c6.webp",
+        "img_1786-88a8908c0c431a8ca2a1.jpg",
+        "img_1784-de76103fa128570c45f9.jpg",
+        "img_1768-1-e0d91095cddc3b08a6ac.jpg",
+        "img_1777-1-8ccbf270fe403257a9a1.jpg",
+        "img_1779-23b390a140d8041ec430.jpg",
+        "img_1780-8adfe3f83c24497190a0.jpg",
+        "img_1775-aae3886d3b5574e04b76.jpg",
+        "img_1774-588e138d7223d5654da1.jpg"
+    ],
     "gallery_page_shapes": {}
 }

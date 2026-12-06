@@ -35,6 +35,8 @@ final class ModernMomentsReferenceInputs
         'footer_bg_color' => '#06111E',
         'announce_bg_color' => '#06111E',
         'tint_color' => '#F6F4ED',
+        'text_color' => '#06111E',
+        'header_bg_color' => '#F6F4ED',
         'page_bg_color' => '#F6F4ED',
     ];
 
@@ -82,12 +84,12 @@ final class ModernMomentsReferenceInputs
     public static function experiences(): array
     {
         return [
-            'branded-photo' => ['name' => 'Branded Photo', 'preset' => 'open_air'],
-            'ai-brand-activations' => ['name' => 'AI Brand Activations', 'preset' => 'ai'],
-            'robotic-portraits' => ['name' => 'Robotic Portraits', 'preset' => 'digital'],
-            'glam-portraits' => ['name' => 'Glam Portraits', 'preset' => 'glam'],
-            '360-video' => ['name' => '360 Video', 'preset' => 'three_sixty'],
-            'self-service' => ['name' => 'Self-Service', 'preset' => 'digital'],
+            'branded-photo' => ['name' => 'Branded Photo Experiences', 'preset' => 'open_air'],
+            'ai-brand-activations' => ['name' => 'AI & Interactive Brand Activations', 'preset' => 'ai'],
+            'robotic-portraits' => ['name' => 'Robotic Portrait Experiences', 'preset' => 'digital'],
+            'glam-portraits' => ['name' => 'Glam Portrait Experiences', 'preset' => 'glam'],
+            '360-video' => ['name' => '360 Video Experiences', 'preset' => 'three_sixty'],
+            'self-service' => ['name' => 'Self-Service Photo Experiences', 'preset' => 'digital'],
         ];
     }
 

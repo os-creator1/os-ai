@@ -20,8 +20,8 @@ use Tests\TestCase;
 
 /**
  * Modern Moments Studios on the Kaleb template, through `website:seed-kaleb --inputs=ModernMoments` (the same wizard route the owner uses), with only
- * the customer's colours changed. WRITTEN, NOT RUN. The full-build test needs MODERN_MOMENTS_ASSETS=/dir (photos + SHA256SUMS, never committed) and complete
- * inputs (ModernMomentsReferenceInputs::missingCopy() === []); it is skipped otherwise. MODERN_MOMENTS_DUMP=/dir writes every rendered page for inspection.
+ * the customer's colours changed. WRITTEN, NOT RUN. The full-build test needs MODERN_MOMENTS_ASSETS=/dir (photos + SHA256SUMS, never committed) to use the real photos; without it fixture photos are used.
+ * It is skipped only while ModernMomentsReferenceInputs::missingCopy() is not empty. MODERN_MOMENTS_DUMP=/dir writes every rendered page for inspection.
  * No AI provider is ever called.
  */
 final class SeedModernMomentsCommandTest extends TestCase
@@ -108,14 +108,16 @@ final class SeedModernMomentsCommandTest extends TestCase
 
     public function test_the_command_builds_modern_moments_on_the_kaleb_template_in_the_customers_colours(): void
     {
+        $in = ModernMomentsReferenceInputs::all();
+        // The real photo pack when MODERN_MOMENTS_ASSETS points at one; otherwise authorised fixture photos under the same file names
+        // (so the whole wizard, Generate and the page checks run in CI; only the customer's real pictures are not exercised there).
         $assets = (string) getenv('MODERN_MOMENTS_ASSETS');
         if ($assets === '' || ! is_file($assets . '/SHA256SUMS')) {
-            $this->markTestSkipped('MODERN_MOMENTS_ASSETS is not set.');
+            $assets = $this->fixturePack($in);
         }
         if (ModernMomentsReferenceInputs::missingCopy() !== []) {
             $this->markTestSkipped('The inputs are incomplete: ' . implode('; ', ModernMomentsReferenceInputs::missingCopy()));
         }
-        $in = ModernMomentsReferenceInputs::all();
         $form = $this->fillTenant($in);
         $args = ['business' => $this->business->uid, '--assets' => $assets, '--inputs' => 'ModernMoments'];
 
@@ -170,6 +172,30 @@ final class SeedModernMomentsCommandTest extends TestCase
         if (($dir = (string) getenv('MODERN_MOMENTS_DUMP')) !== '') {
             $this->dump($website->fresh(), $dir);
         }
+    }
+
+    /** @return string a folder with a fixture photo for every file the inputs name, plus SHA256SUMS */
+    private function fixturePack(array $in): string
+    {
+        $dir = $this->publicRoot . '/fixture-pack';
+        mkdir($dir, 0755, true);
+        $files = [];
+        foreach (array_merge($in['gallery'], $in['gallery_page'], array_filter([$in['logo'], $in['closing_background']])) as $f) {
+            $files[] = $f;
+        }
+        foreach ($in['booths'] as $b) {
+            $files = array_merge($files, [$b['cover']], $b['extras']);
+        }
+        $files = array_merge($files, ModernMomentsReferenceInputs::pagePhotoFiles($in['page_content']));
+        $sums = [];
+        foreach (array_unique($files) as $f) {
+            $photo = \Tests\Support\WebsiteAcceptance\PhotoBoothFixture::jpeg(1600, 1067, $f, crc32($f) % 1000);
+            copy($photo->getPathname(), $dir . '/' . $f);
+            $sums[] = hash_file('sha256', $dir . '/' . $f) . '  ' . $f;
+        }
+        file_put_contents($dir . '/SHA256SUMS', implode("\n", $sums) . "\n");
+
+        return $dir;
     }
 
     private function dump(Website $website, string $dir): void

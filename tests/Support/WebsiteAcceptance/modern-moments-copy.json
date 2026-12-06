@@ -1,24 +1,116 @@
 {
-    "business": {},
-    "copy": {
-        "hero_eyebrow": "",
-        "hero_headline": "",
-        "hero_subtitle": "",
-        "intro_heading": "",
-        "services_heading": "",
-        "services_intro": "",
-        "availability_heading": "",
-        "availability_body": "",
-        "closing_eyebrow": "",
-        "closing_heading": "",
-        "faq_heading": ""
+    "business": {
+        "email": "info@modernmomentsstudios.com"
     },
-    "about": "",
-    "booths": {},
-    "events": {},
-    "faq": [],
-    "gallery": [],
+    "copy": {
+        "hero_eyebrow": "Orlando, Florida | Corporate Events & Brand Activations",
+        "hero_headline": "Interactive photo, video & AI experiences that bring your event to life.",
+        "hero_subtitle": "MODERN MOMENTS creates premium branded photo experiences, interactive activations and personalized keepsakes for corporate events, conferences, trade shows and unforgettable celebrations.",
+        "intro_heading": "Experiences that connect. Moments that last.",
+        "services_eyebrow": "Three ways to make an impression",
+        "services_heading": "Made for your brand. Remembered by your guests.",
+        "services_intro": "Start with the experience. Shape it around your audience, your setting and what you want the event to achieve.",
+        "booth_label": "Experience",
+        "availability_heading": "Your objective. Our attention to every detail.",
+        "availability_body": "Designed around your goals. An experience selected for your audience, event format and desired guest interaction. A considered brand presence. Custom graphics, keepsakes and presentation that feel part of your event. Professional execution. Thoughtful planning, setup and support matched to your venue, schedule and scope.",
+        "events_heading": "A reason to engage. A moment to remember.",
+        "areas_heading": "Orlando. Central Florida. Select projects nationwide.",
+        "area_link_suffix": "Events",
+        "areas_button": "Our Work",
+        "faq_heading": "Questions, answered.",
+        "closing_eyebrow": "Orlando. Central Florida. Select projects nationwide.",
+        "closing_heading": "Let’s bring your event to life.",
+        "footer_taglines": "Experiences that connect. Moments that last.",
+        "footer_service_line": "Orlando based. Available nationwide.",
+        "footer_copyright": "© 2026 Modern Moments. All rights reserved.",
+        "gallery_page_heading": "Made to be in the room.",
+        "gallery_page_text": "Explore photo and event experience inspiration, from polished portrait moments and branded keepsakes to energetic guest interactions and celebration settings."
+    },
+    "about": "Modern Moments is an Orlando-based experiential event company creating interactive photo, video, AI and branded experiences that turn audiences into participants.\n\nMEET THE COMPANY\n\nModern Moments was founded on a simple belief: the best events aren't just attended. They're experienced.\n\nWe create sophisticated photo and video experiences, AI-powered interactions, robotic portraits, branded activations and custom installations for corporate events, conferences, weddings and social celebrations.",
+    "booths": {
+        "branded-photo": {
+            "name": "Branded Photo Experiences",
+            "description": "Professional DSLR photography, polished lighting and personalized content bring guests into your event story. Our Signature Photo Experience combines a welcoming interaction with branded photographs guests can keep and share.",
+            "cover": "signature-c4a6bd5353efcf5e493c.webp",
+            "extras": []
+        },
+        "ai-brand-activations": {
+            "name": "AI & Interactive Brand Activations",
+            "description": "Transform a guest portrait into creative, themed content inspired by your event or campaign. AI photo experiences put guests inside the idea, with a personalized result that gives them something to talk about and share.",
+            "cover": "img_1767-64af427a08bd79d1d2e8.jpg",
+            "extras": []
+        },
+        "robotic-portraits": {
+            "name": "Robotic Portrait Experiences",
+            "description": "Our Draw Me Bot experience turns a guest portrait into an illustration drawn live by robotic technology. Guests can watch the drawing take shape and leave with a distinctive physical keepsake.",
+            "cover": "img_1772-f765e41f9d07f86552fa.jpg",
+            "extras": []
+        },
+        "glam-portraits": {
+            "name": "Glam Portrait Experiences",
+            "description": "A black-and-white beauty experience with professional lighting and refined skin-smoothing effects. Glam portraits bring a clean, editorial finish to guest photographs while keeping the interaction easy and inviting.",
+            "cover": "glam-f2c39dd49971c9e0a412.webp",
+            "extras": []
+        },
+        "360-video": {
+            "name": "360 Video Experiences",
+            "description": "Guests step onto a platform for a dynamic video moment captured by a rotating camera. Custom branding, music and event graphics turn the result into content that feels part of your celebration or campaign.",
+            "cover": "360-7dc0271dffdd54b8849e.webp",
+            "extras": []
+        },
+        "self-service": {
+            "name": "Self-Service Photo Experiences",
+            "description": "A streamlined, unattended digital photo experience for extended events and multi-day environments. Guests interact with the station at their own pace, with a setup planned around your space, schedule and event identity.",
+            "cover": "roaming-ba40b12bc20a2ca1b65b.webp",
+            "extras": []
+        }
+    },
+    "events": {
+        "brand-activations": {
+            "name": "Brand Activations",
+            "description": "Bring a campaign into the room with custom-branded interactions."
+        },
+        "weddings": {
+            "name": "Weddings & Social",
+            "description": "Beautiful portraits, personalized keepsakes and moments your favorite people share. Explore experiences for weddings and milestone celebrations."
+        }
+    },
+    "faq": [
+        {
+            "question": "Where are you based and where do you serve?",
+            "answer": "Based in Orlando. Serving Central Florida and select projects beyond. Orlando based. Available nationwide."
+        },
+        {
+            "question": "How are corporate events and brand activations priced?",
+            "answer": "Your audience, objectives and brand shape the experience. Corporate activations are quoted individually, with investment based on the experience, event duration, guest volume, branding, staffing, production and customization."
+        },
+        {
+            "question": "What do the wedding and social celebration packages start at?",
+            "answer": "Signature (3 hours) starts at $1,500, Premier (4 hours) at $2,250 and Iconic (5 hours) at $3,000. Your proposal confirms the selected experience, inclusions and any upgrades."
+        },
+        {
+            "question": "What happens after I request a proposal?",
+            "answer": "Share your event date, location, audience and goals. We tailor the experience, branding and production to your brief. Then confirm the details and reserve your date with an agreement and retainer."
+        },
+        {
+            "question": "How do I secure my date?",
+            "answer": "A signed agreement and 50% booking retainer secure your date. The remaining balance is due seven days before the event."
+        },
+        {
+            "question": "Can I personalize the backdrop, photo design and keepsakes?",
+            "answer": "Yes. Personalize the backdrop, photo design and keepsakes to fit your style. Available upgrades depend on your chosen experience."
+        }
+    ],
+    "gallery": [
+        "hero-e5c025d4c5d6dc2bca63.webp",
+        "gallery-a-666f8267a76469467e27.webp",
+        "gallery-b-04a70b328e7aa6cf1805.webp",
+        "gallery-c-436ed5128c5c08829ecd.webp",
+        "gallery-d-24680d8ddc9915376ee8.webp",
+        "gallery-e-6a8b668d123d457a38a8.webp",
+        "gallery-f-c4b3d8e6485f5415477d.webp"
+    ],
     "badges": [],
     "closing_background": null,
-    "logo": null
+    "logo": "modern-moments-logo-d47d2beb2c319652.webp"
 }
