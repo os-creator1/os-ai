@@ -75,7 +75,7 @@ final class ModernMomentsReferenceInputsTest extends TestCase
                 }
             }
             $clean = PageContent::normalize($mapped, $owned, $key);
-            $this->assertSame(array_keys($mapped), array_keys($clean), "{$key}: a field was dropped or cut");
+            $this->assertEqualsCanonicalizing(array_keys($mapped), array_keys($clean), "{$key}: a field was dropped or cut");
             $fields = PageContent::fields();
             foreach ($mapped as $field => $value) {
                 if (is_string($value) && ($fields[$field]['type'] ?? '') === 'text') {

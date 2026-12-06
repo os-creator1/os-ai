@@ -64,6 +64,8 @@ final class SeedModernMomentsCommandTest extends TestCase
     private function fillTenant(array $in)
     {
         $this->tenant(['name' => $in['business']['name']], $in['location'], false);
+        // The test account's own contact details (the wizard requires them; the inputs state none). Fake values on a reserved domain.
+        $this->business->forceFill(['phone' => '916-555-0100', 'email' => 'owner@example.test'])->save();
         $this->formsPipeline($this->business);
         $form = $this->makeForm($this->business, ['name' => 'Request a proposal'], true);
         app(FormManager::class)->update($this->business, $form, $this->leadFormInput(['create_opportunity' => true]));

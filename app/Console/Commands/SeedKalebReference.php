@@ -294,10 +294,11 @@ class SeedKalebReference extends Command
         }, $in['events'], array_keys($in['events']));
         $hasBackdrops = ! empty($in['features']) || ! empty($in['backdrop_catalog']);
 
+        // Phone and email are required by the wizard. When the inputs state none, the business's own account values (which the wizard itself prefills) are used; nothing is invented.
         $this->jpost($this->url('autosave', 'business_name'), [
             'answers_revision' => $this->session()->answers_revision,
             '__present' => ['business_name', 'phone', 'email', 'logo'],
-            's' => collect(['business_name' => $in['business']['name'], 'phone' => $in['business']['phone'] ?? null, 'email' => $in['business']['email'] ?? null])->filter(fn ($v) => $v !== null && $v !== '')->map(fn ($v) => ['value' => $v])->all(),
+            's' => collect(['business_name' => $in['business']['name'], 'phone' => $in['business']['phone'] ?? $this->business->phone, 'email' => $in['business']['email'] ?? $this->business->email])->filter(fn ($v) => $v !== null && $v !== '')->map(fn ($v) => ['value' => $v])->all(),
         ]);
         $this->step('base_location', ['value' => $in['location']]);
         $this->step('service_area_cities', ['value' => $in['cities']]);
