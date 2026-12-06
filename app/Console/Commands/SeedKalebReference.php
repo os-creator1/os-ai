@@ -186,7 +186,8 @@ class SeedKalebReference extends Command
         }
         $files = array_merge($files, $this->pagePhotoFiles($in['page_content'] ?? []), $in['gallery_page'] ?? []);
 
-        return array_values(array_unique($files));
+        // A blank file name is an unsupplied photo, not a file to look for: missingCopy() reports it; the folder check must not.
+        return array_values(array_unique(array_filter($files, fn ($f) => is_string($f) && $f !== '')));
     }
 
     private function verified(string $name): string
