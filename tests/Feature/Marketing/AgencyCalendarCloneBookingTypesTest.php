@@ -82,11 +82,26 @@ class AgencyCalendarCloneBookingTypesTest extends TestCase
         $this->assertSame('Booth call', $booth->fresh()->name, 'source untouched');
         $this->assertSame('Demo call', $demo->fresh()->name, 'source untouched');
 
-        // Second run: sources are now the copies' own... the draft points at the copy, so no further copy of a copy of the booth.
+        // Default rerun: the draft now holds the copy, so nothing new is created and the draft is unchanged.
         $count = BookingType::query()->count();
-        config(['demo_booking.booking_type_uuid' => $demo->public_booking_uuid]);
+        $this->artisan('agency-calendar:clone-booking-types', ['workspace_uid' => $agency->uid, '--apply' => true])->assertSuccessful();
+        $this->assertSame($count, BookingType::query()->count(), 'a default rerun creates nothing');
+        $this->assertSame($copy->public_booking_uuid, AgencySiteManager::values($site->fresh())['x.booking_type_uid']);
+
+        // Explicitly naming the original sources reuses the same copies.
         $this->artisan('agency-calendar:clone-booking-types', ['workspace_uid' => $agency->uid, '--source' => [$booth->public_booking_uuid, $demo->public_booking_uuid], '--apply' => true])->assertSuccessful();
         $this->assertSame($count, BookingType::query()->count(), 'existing copies are reused');
+    }
+
+    public function test_a_later_invalid_source_leaves_no_partial_copy(): void
+    {
+        [$agency, $booth, $site] = $this->fixture();
+        $before = BookingType::query()->count();
+
+        $this->artisan('agency-calendar:clone-booking-types', ['workspace_uid' => $agency->uid, '--source' => [$booth->public_booking_uuid, '00000000-0000-4000-8000-000000000000'], '--apply' => true])->assertFailed();
+
+        $this->assertSame($before, BookingType::query()->count(), 'nothing is created when a later source is invalid');
+        $this->assertSame($booth->public_booking_uuid, AgencySiteManager::values($site->fresh())['x.booking_type_uid']);
     }
 
     public function test_an_unknown_source_or_empty_suffix_changes_nothing(): void
