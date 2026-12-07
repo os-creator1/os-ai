@@ -66,4 +66,12 @@ describe('assertSecureOrigin', () => {
   it('allows local http in a development bundle only', () => {
     expect(() => assertSecureOrigin('http://192.168.1.5:8000', true)).not.toThrow();
   });
+  it('allows http for a USB-test build only when explicitly enabled and only to the phone\'s own loopback', () => {
+    expect(() => assertSecureOrigin('http://localhost:8000', false, false)).toThrow();
+    expect(() => assertSecureOrigin('http://localhost:8000', false, true)).not.toThrow();
+    expect(() => assertSecureOrigin('http://127.0.0.1:8000', false, true)).not.toThrow();
+    expect(() => assertSecureOrigin('http://192.168.1.5:8000', false, true)).toThrow();
+    expect(() => assertSecureOrigin('http://staging.example.test', false, true)).toThrow();
+    expect(() => assertSecureOrigin('http://localhost.evil.test', false, true)).toThrow();
+  });
 });

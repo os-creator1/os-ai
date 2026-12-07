@@ -79,6 +79,7 @@ class NodeTypeRegistry
             WorkflowNodeType::SendSms => $this->validateSendSms($config),
             WorkflowNodeType::UpdateContactField => $this->validateUpdateContactField($config),
             WorkflowNodeType::InternalNotification => $this->validateInternalNotification($config),
+            WorkflowNodeType::CallMeThenCallLead => $this->validateCallMeThenCallLead($config),
             WorkflowNodeType::SendEmail => $this->validateSendEmail($config),
             WorkflowNodeType::AddTag, WorkflowNodeType::RemoveTag => $this->validateTagAction($config),
             WorkflowNodeType::MoveOpportunity => $this->validateMoveOpportunity($config),
@@ -590,6 +591,23 @@ class NodeTypeRegistry
         }
 
         return false;
+    }
+
+    /** "Call me, then call the lead": one staff member and one of the business's voice numbers. Whether both are really this business's is checked at publish and again at run time. */
+    private function validateCallMeThenCallLead(array $config): array
+    {
+        $staff = $config['staff_user_id'] ?? null;
+        $from = $config['from_selector'] ?? null;
+
+        if (! is_int($staff) || $staff < 1) {
+            return ['Choose the staff member whose phone should ring.'];
+        }
+
+        if (! is_string($from) || trim($from) === '' || strlen($from) > 64) {
+            return ['Choose the business phone number the lead will be called from.'];
+        }
+
+        return [];
     }
 
     private function validateInternalNotification(array $config): array

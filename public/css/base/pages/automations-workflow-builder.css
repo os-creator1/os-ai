@@ -39,6 +39,11 @@
   --wf-tone-bg: #ede9fe;
 }
 
+.wf-tone--call_me_then_call_lead {
+  --wf-tone-fg: #047857;
+  --wf-tone-bg: #d1fae5;
+}
+
 .wf-tone--update_contact_field {
   --wf-tone-fg: #0f766e;
   --wf-tone-bg: #ccfbf1;
@@ -505,7 +510,6 @@
 
 .wf-split {
   display: grid;
-  grid-template-columns: repeat(2, -moz-max-content);
   grid-template-columns: repeat(2, max-content);
   width: -moz-max-content;
   width: max-content;
@@ -518,7 +522,7 @@
   top: 0;
   left: 50%;
   width: 2px;
-  height: 0.625rem;
+  height: 0.875rem;
   background: var(--color-border-strong, #c9c6c0);
   transform: translateX(-1px);
 }

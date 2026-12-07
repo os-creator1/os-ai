@@ -42,7 +42,7 @@ States: **F** already functional (verify only) · **V** functional, needs visual
 | 31 | Call history | I | 6 | Done (real call log) |
 | 32 | Incoming call | I | 6 | Push → incoming overlay, Answer/Decline, one-winner claim, audio attach. **Implemented + tested with a fake voice client; lock-screen ring, FCM wake and real audio awaiting device + FCM credential** |
 | 33 | In call | I | 6 | Mute, keypad, end, state/timer. **Implemented + tested with fakes; two-way audio and speaker routing awaiting device** |
-| 34 | Voicemail | I | 6 | **Not built**: the backend has no voicemail storage or provider retrieval path, so nothing can be played back. Screen says so; no fake data |
+| 34 | Voicemail | I | 6 | **Not built — incomplete, and not buildable from fixtures.** Traced against the voice integration (`app/Library/Voice/**`, `config/messaging.php` voice, Telnyx webhooks): nothing records or stores a caller's message. Inbound routing is browser / forward / browser-then-forward and an unanswered call ends as *missed*; there is no greeting playback or `record_start` command, no `call.recording.saved` webhook handler, no recording/voicemail table or object storage, no tenant retention/consent setting. Needs (1) new recording + storage infrastructure, (2) a Telnyx account/Voice-Connection with recording enabled, (3) a product decision on greeting, consent notice and retention, then tenant-scoped list/stream endpoints. Screen says so; no fake data |
 
 ## Where things live
 

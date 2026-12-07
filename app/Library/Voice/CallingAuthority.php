@@ -5,6 +5,8 @@ namespace App\Library\Voice;
 use App\Library\Workspace\BusinessRouteAccess;
 use App\Models\Business;
 use App\Models\User;
+use App\Repositories\Contracts\AccountRepository;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 
 /**
@@ -33,6 +35,13 @@ final class CallingAuthority
             if ($workspace !== null && $workspace->is_active && (int) $workspace->owner_user_id === (int) $user->id) {
                 return true;
             }
+        }
+
+        // The Gate answers from the SESSION's permission set whenever a web session exists, which belongs to whoever is signed in, not to
+        // $user. Asking about someone else (the automation builder asks about each staff member while the OWNER is signed in) must read
+        // that person's own durable grant, or the owner's permissions decide for them.
+        if (Auth::id() !== null && (int) Auth::id() !== (int) $user->id) {
+            return (int) $user->id === 1 || app(AccountRepository::class)->durablePermissions($user)->contains(self::PERMISSION);
         }
 
         return Gate::forUser($user)->allows(self::PERMISSION);

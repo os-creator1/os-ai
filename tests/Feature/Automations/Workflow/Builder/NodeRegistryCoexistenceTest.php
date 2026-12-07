@@ -37,6 +37,7 @@ class NodeRegistryCoexistenceTest extends TestCase
         'send_questionnaire',
         'create_send_proposal',
         'request_payment',
+        'call_me_then_call_lead',
         'wait',
         'if_else',
         'end',
@@ -121,6 +122,6 @@ class NodeRegistryCoexistenceTest extends TestCase
         $registry = new NodeTypeRegistry();
         $canonical = array_map(static fn (WorkflowNodeType $type) => $type->value, $registry->all());
 
-        $this->assertCount(16, $canonical, 'The launch vocabulary, the three merged-foundation actions and the six cross-domain actions — no other node type.');
+        $this->assertCount(17, $canonical, 'The launch vocabulary, the three merged-foundation actions and the six cross-domain actions and Call me, then call the lead — no other node type.');
     }
 }

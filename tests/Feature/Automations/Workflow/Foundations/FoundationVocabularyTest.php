@@ -51,7 +51,7 @@ class FoundationVocabularyTest extends TestCase
 
     private const NEW_NODES = [
         'send_email', 'add_tag', 'remove_tag',
-        'move_opportunity', 'send_booking_link', 'send_form', 'send_questionnaire', 'create_send_proposal', 'request_payment',
+        'move_opportunity', 'send_booking_link', 'send_form', 'send_questionnaire', 'create_send_proposal', 'request_payment', 'call_me_then_call_lead',
     ];
 
     // =================================================================

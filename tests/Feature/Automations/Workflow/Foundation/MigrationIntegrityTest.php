@@ -84,6 +84,10 @@ class MigrationIntegrityTest extends TestCase
 
         $this->assertTrue($this->tableExists('automation_executions'), 'Sanity: the B4 ledger should exist.');
 
+        // A later migration (automation_call_attempts) holds a foreign key into automation_enrollments; it is rolled back first, as the
+        // global down() order would, so the path-scoped rollback of the six below can drop their tables.
+        $this->artisan('migrate:rollback', ['--force' => true, '--path' => 'database/migrations/2027_02_01_100000_create_automation_call_attempts_table.php']);
+
         // T-WF-29 — roll back exactly these six.
         $this->artisan('migrate:rollback', [
             '--force' => true,

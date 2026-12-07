@@ -96,6 +96,7 @@ class MessageReceivedCoexistenceTest extends TestCase
             WorkflowNodeType::SendQuestionnaire->value => \App\Library\Automation\Workflow\Executors\SendQuestionnaireNodeExecutor::class,
             WorkflowNodeType::CreateSendProposal->value => \App\Library\Automation\Workflow\Executors\CreateSendProposalNodeExecutor::class,
             WorkflowNodeType::RequestPayment->value => \App\Library\Automation\Workflow\Executors\RequestPaymentNodeExecutor::class,
+            WorkflowNodeType::CallMeThenCallLead->value => \App\Library\Automation\Workflow\Executors\CallMeThenCallLeadNodeExecutor::class,
         ];
 
         foreach ($expected as $type => $class) {

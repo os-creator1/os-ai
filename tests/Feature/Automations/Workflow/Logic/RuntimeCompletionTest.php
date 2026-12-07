@@ -101,6 +101,7 @@ class RuntimeCompletionTest extends TestCase
             WorkflowNodeType::SendQuestionnaire->value => \App\Library\Automation\Workflow\Executors\SendQuestionnaireNodeExecutor::class,
             WorkflowNodeType::CreateSendProposal->value => \App\Library\Automation\Workflow\Executors\CreateSendProposalNodeExecutor::class,
             WorkflowNodeType::RequestPayment->value => \App\Library\Automation\Workflow\Executors\RequestPaymentNodeExecutor::class,
+            WorkflowNodeType::CallMeThenCallLead->value => \App\Library\Automation\Workflow\Executors\CallMeThenCallLeadNodeExecutor::class,
         ];
 
         foreach ($expected as $type => $class) {
@@ -178,7 +179,7 @@ class RuntimeCompletionTest extends TestCase
 
         $this->assertSame($executors, app(NodeExecutorRegistry::class));
         $this->assertSame($sources, app(TriggerSourceRegistry::class));
-        $this->assertCount(16, $executors->registeredTypes());
+        $this->assertCount(17, $executors->registeredTypes());
         $this->assertCount(19, $sources->registeredTypes());
     }
 

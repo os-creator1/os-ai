@@ -5,3 +5,14 @@ export type LiveCall = {
   contact: { uid: string; name: string | null; phone: string } | null; caller: string | null;
 };
 export type PlaceTarget = { contact_uid: string } | { conversation_uid: string };
+
+/** "Call me, then call the lead": a request for THIS person to take a call to a new lead. Nothing is dialled until they accept. */
+export type CallInvite = {
+  id: string; status: string; ui_state: 'ringing' | 'connecting' | 'calling_lead' | 'connected' | 'ended';
+  expires_at: string; outcome: string | null; outcome_text: string | null;
+  business: { uid: string; name: string };
+  lead: { contact_uid: string | null; name: string | null; first_name: string | null };
+  inquiry: { source: string; received_at: string | null };
+  from_number: string | null; call_id: string | null; manual_callback: boolean;
+};
+export type AcceptedInvite = { invite: CallInvite; call: LiveCall };

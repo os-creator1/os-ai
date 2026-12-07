@@ -26,6 +26,9 @@ enum WorkflowNodeType: string
     case UpdateContactField = 'update_contact_field';
     case InternalNotification = 'internal_notification';
 
+    /** "Call me, then call the lead": rings one staff member's mobile app, and only after they accept and their audio connects dials the lead. */
+    case CallMeThenCallLead = 'call_me_then_call_lead';
+
     /*
      * Merged-foundation actions. Each calls its owning domain's canonical seam
      * (BusinessEmailSender, TagManager); none talks to a provider or writes a
@@ -63,7 +66,7 @@ enum WorkflowNodeType: string
             // CrmOpportunityService::moveToStage reports a deal already in the target
             // stage as "nothing changed" — a second run writes and emits nothing.
             self::MoveOpportunity => NodeSideEffectClass::IdempotentDatabase,
-            self::SendSms, self::InternalNotification, self::SendEmail => NodeSideEffectClass::External,
+            self::SendSms, self::InternalNotification, self::SendEmail, self::CallMeThenCallLead => NodeSideEffectClass::External,
             // Every one of these reaches a person (a message, a document, a payment
             // request) or mints a record that does: never re-run by recovery.
             self::SendBookingLink, self::SendForm, self::SendQuestionnaire,
@@ -109,6 +112,7 @@ enum WorkflowNodeType: string
             self::SendSms => 'Send a text message',
             self::UpdateContactField => 'Update a contact field',
             self::InternalNotification => 'Notify the team',
+            self::CallMeThenCallLead => 'Call me, then call the lead',
             self::SendEmail => 'Send an email',
             self::AddTag => 'Add a tag',
             self::RemoveTag => 'Remove a tag',
