@@ -62,7 +62,7 @@ class FreeWebsitePreviewTest extends TestCase
     {
         return array_replace([
             'key' => 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',
-            'name' => 'Northside Photo Booth', 'email' => 'Owner@Northside.test', 'phone' => '(555) 123-4567',
+            'contact_name' => 'Pat Northside', 'name' => 'Northside Photo Booth', 'email' => 'Owner@Northside.test', 'phone' => '(555) 123-4567',
             'tags' => ['utm_source' => 'meta', 'utm_medium' => 'paid_social', 'utm_campaign' => 'free_website', 'utm_content' => 'gold_fringe', 'fbclid' => 'ignored-not-a-tag'],
             'page' => '/website',
         ], $over);
@@ -127,7 +127,7 @@ class FreeWebsitePreviewTest extends TestCase
         $this->assertSame($res->json('uid'), $row->uid);
         $this->assertSame((int) $this->business->id, (int) $row->business_id);
         $this->assertSame('owner@northside.test', $row->email);
-        $this->assertEqualsCanonicalizing(['phone' => '(555) 123-4567'], $row->details);
+        $this->assertEqualsCanonicalizing(['contact' => 'Pat Northside', 'phone' => '(555) 123-4567', 'business' => 'Northside Photo Booth'], $row->details);
         $this->assertSame('free_website', $row->source['entry']);
         $this->assertSame('photobooth.test', $row->source['host']);
         $this->assertSame('gold_fringe', $row->source['utm_content']);
@@ -181,7 +181,7 @@ class FreeWebsitePreviewTest extends TestCase
 
     public function test_invalid_input_saves_nothing_and_never_reports_success(): void
     {
-        $this->save(['name' => ''])->assertStatus(422)->assertJsonPath('ok', false)->assertJsonPath('errors.name.0', 'Please add your business name.');
+        $this->save(['contact_name' => ''])->assertStatus(422)->assertJsonPath('ok', false)->assertJsonPath('errors.contact_name.0', 'Please add your name.');
         $this->save(['email' => 'nope'])->assertStatus(422)->assertJsonPath('errors.email.0', 'That email doesn’t look right. Please check it.');
         $this->save(['phone' => ''])->assertStatus(422)->assertJsonPath('errors.phone.0', 'Please add a phone number we can reach you on.');
         $this->save(['phone' => 'abc'])->assertStatus(422)->assertJsonPath('errors.phone.0', 'That phone number doesn’t look right. Please check it.');
@@ -191,6 +191,16 @@ class FreeWebsitePreviewTest extends TestCase
         $this->assertSame(0, FreeToolRequest::query()->count());
         $this->assertSame(0, Contacts::query()->count());
         Notification::assertNothingSent();
+    }
+
+    public function test_the_business_name_is_optional_and_the_request_falls_back_to_the_person(): void
+    {
+        $res = $this->save(['name' => ''])->assertOk()->assertJsonPath('business', 'Pat Northside')->assertJsonPath('contact', 'Pat Northside');
+        $row = FreeToolRequest::query()->sole();
+        $this->assertSame('Pat Northside', $row->name);
+        $this->assertArrayNotHasKey('business', $row->details);
+        $this->assertNotEmpty($res->json('uid'));
+        $this->assertNotNull($row->contact_id);
     }
 
     public function test_when_the_internal_account_is_unavailable_the_visitor_is_told_and_nothing_is_saved(): void

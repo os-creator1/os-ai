@@ -172,23 +172,24 @@ final class ReviewRequests
      * tap, a network retry or "Edit my details" and send again are ONE request (updated in place); the same email inside
      * RETRY_WINDOW_MINUTES with a new key is also the same request. Nothing is saved unless the whole transaction commits.
      *
-     * @param  array<string, mixed>  $input  business, email, phone (required)
+     * @param  array<string, mixed>  $input  contact_name, email, phone (required), name = business (optional)
      * @param  array<string, mixed>  $source  where it came from (tags, page, host)
      * @return array{errors: array<string, list<string>>}|array{request: FreeToolRequest, created: bool}
      */
     public function submitWebsitePreview(array $input, array $source, string $key): array
     {
         $validator = Validator::make($input, [
-            'name' => ['required', 'string', 'max:120'],
+            'contact_name' => ['required', 'string', 'max:120'],
+            'name' => ['nullable', 'string', 'max:120'],
             'email' => ['required', 'email:rfc', 'max:190'],
             'phone' => ['required', 'string', 'max:30', 'regex:/\A[0-9+().\s-]+\z/'],
         ], [
-            'name.required' => 'Please add your business name.',
+            'contact_name.required' => 'Please add your name.',
             'email.required' => 'Please add your email address.',
             'email.email' => 'That email doesn’t look right. Please check it.',
             'phone.required' => 'Please add a phone number we can reach you on.',
             'phone.regex' => 'That phone number doesn’t look right. Please check it.',
-        ], ['name' => 'business name']);
+        ], ['name' => 'business name', 'contact_name' => 'name']);
         $validator->after(function ($validator) use ($input): void {
             if (! $validator->errors()->has('phone') && strlen((string) preg_replace('/\D/', '', (string) ($input['phone'] ?? ''))) < 7) {
                 $validator->errors()->add('phone', 'That phone number doesn’t look right. Please check it.');
@@ -199,10 +200,14 @@ final class ReviewRequests
         }
 
         $data = $validator->validated();
-        $name = trim(preg_replace('/\s+/', ' ', (string) $data['name']) ?? '');
+        $person = trim(preg_replace('/\s+/', ' ', (string) $data['contact_name']) ?? '');
+        $company = trim(preg_replace('/\s+/', ' ', (string) ($data['name'] ?? '')) ?? '');
+        // The request is shown under the business when given, otherwise under the person.
+        $name = $company !== '' ? $company : $person;
+        [$first, $last] = array_pad(explode(' ', $person, 2), 2, '');
         $email = mb_strtolower((string) $data['email']);
         $phone = trim((string) $data['phone']);
-        $details = ['phone' => $phone];
+        $details = array_filter(['contact' => $person, 'phone' => $phone, 'business' => $company === '' ? null : $company], fn ($v) => $v !== null);
 
         $destination = $this->destination();
         if ($destination === null) {
@@ -212,7 +217,7 @@ final class ReviewRequests
         $config = self::TYPES[FreeToolRequest::TYPE_WEBSITE_PREVIEW];
 
         try {
-            [$request, $created] = DB::transaction(function () use ($key, $config, $location, $business, $name, $email, $phone, $details, $source): array {
+            [$request, $created] = DB::transaction(function () use ($key, $config, $location, $business, $name, $first, $last, $company, $email, $phone, $details, $source): array {
                 $existing = FreeToolRequest::query()->where('business_id', $business->id)->where('review_type', FreeToolRequest::TYPE_WEBSITE_PREVIEW)
                     ->where(function ($q) use ($key, $email) {
                         $q->where('submission_key', $key)->orWhere(fn ($q) => $q->where('email', $email)
@@ -220,7 +225,7 @@ final class ReviewRequests
                     })->orderByRaw('submission_key = ? desc', [$key])->orderByDesc('id')->lockForUpdate()->first();
 
                 $contactId = $this->contacts->resolve($location, $business, [
-                    'first_name' => $name, 'last_name' => '', 'business_name' => $name, 'email' => $email, 'phone' => $phone,
+                    'first_name' => $first, 'last_name' => $last, 'business_name' => $company, 'email' => $email, 'phone' => $phone,
                 ]);
 
                 if ($existing !== null) {

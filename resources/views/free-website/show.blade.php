@@ -84,9 +84,10 @@
 <form data-view="form" method="post" action="{{ $endpoints['save'] }}" novalidate style="display:flex;flex-direction:column;gap:18px">
 <div style="display:flex;flex-direction:column;gap:6px"><span class="eyebrow">Free website preview</span><h2 style="font-size:32px">Tell us about your booth business</h2><p style="font-size:15.5px;color:#6B625E">Takes about a minute. Next you&rsquo;ll pick a time to see your website with Matt.</p></div>
 <div class="hp" aria-hidden="true"><label>Leave this empty <input type="text" name="review_hp" tabindex="-1" autocomplete="off"></label></div>
-<label class="fl2"><span class="l">Business name</span><input class="in2" name="name" placeholder="e.g. Northside Photo Booth" autocomplete="organization" maxlength="120" required></label>
-<label class="fl2"><span class="l">Email address</span><input class="in2" name="email" type="email" placeholder="you@yourbooth.com" autocomplete="email" maxlength="190" required></label>
-<label class="fl2"><span class="l">Phone number</span><input class="in2" name="phone" type="tel" inputmode="tel" placeholder="(555) 123-4567" autocomplete="tel" maxlength="30" required></label>
+<label class="fl2" for="fw-name"><span class="l">Your name</span><input class="in2" id="fw-name" name="contact_name" type="text" placeholder="First and last name" autocomplete="name" autocapitalize="words" enterkeyhint="next" maxlength="120" required></label>
+<label class="fl2" for="fw-email"><span class="l">Email address</span><input class="in2" id="fw-email" name="email" type="email" placeholder="you@yourbooth.com" autocomplete="email" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" maxlength="190" required></label>
+<label class="fl2" for="fw-phone"><span class="l">Phone number</span><input class="in2" id="fw-phone" name="phone" type="tel" inputmode="tel" placeholder="(555) 123-4567" autocomplete="tel" enterkeyhint="next" maxlength="30" required></label>
+<label class="fl2" for="fw-biz"><span class="l">Business name <span class="o">(optional)</span></span><input class="in2" id="fw-biz" name="name" type="text" placeholder="e.g. Northside Photo Booth" autocomplete="organization" autocapitalize="words" enterkeyhint="done" maxlength="120"></label>
 <p role="alert" data-error style="color:#A3352A;font-weight:700;font-size:15px;margin:0" hidden></p>
 <button type="submit" class="rbtn" style="width:100%">Request my free preview<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
 </form>
