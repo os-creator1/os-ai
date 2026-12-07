@@ -139,7 +139,7 @@ class FreeWebsitePreviewTest extends TestCase
         // Where Matt opens it: the Contact in the internal MotionGrove business, with the request on its record.
         $contact = Contacts::query()->findOrFail($row->contact_id);
         $this->assertSame((int) $this->business->id, (int) $contact->business_id);
-        $value = (string) ContactsCustomField::query()->where('contact_id', $contact->id)->where('value', 'like', '%Weddings%')->value('value');
+        $value = (string) ContactsCustomField::query()->where('contact_id', $contact->id)->where('value', 'like', '%123-4567%')->value('value');
         $this->assertStringContainsString('2027-02-25', $value);
         $this->assertStringContainsString('source: free_website / gold_fringe', $value);
         $this->assertStringContainsString('no choice yet: follow up', $value);
