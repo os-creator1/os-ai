@@ -238,6 +238,11 @@ final class BrowserCallOrchestrator
 
         // An automation call dials the lead only if its attempt was explicitly accepted, every gate still passes, and this is the one
         // caller that claims the dial. Anything else drops the staff leg and leaves the lead uncalled.
+        $attemptId = \App\Library\Automation\Calling\AutomationCallCoordinator::attemptIdFor($call);
+        if ($attemptId !== null && \App\Models\AutomationCallAttempt::query()->whereKey($attemptId)->whereNotNull('lead_dial_claimed_at')->exists()) {
+            return; // a duplicate agent-answer while the first caller is already placing the lead call must not fail that call
+        }
+
         if (! app(\App\Library\Automation\Calling\AutomationCallCoordinator::class)->mayDialLead($call)) {
             $this->failCall($call, 'lead_not_dialable');
             try {

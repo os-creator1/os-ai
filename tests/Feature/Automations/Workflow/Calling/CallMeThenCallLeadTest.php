@@ -227,6 +227,34 @@ class CallMeThenCallLeadTest extends LeadLifecycleTestCase
         $this->assertFalse((bool) (collect(json_decode($m[1], true))->keyBy('id')[$plain->user_id]['can_call'] ?? false));
     }
 
+    public function test_publishing_refuses_a_staff_member_who_may_not_place_calls(): void
+    {
+        $plain = $this->staffWithFullReach($this->workspace);
+        $plain->permissions = json_encode(['chat_box', 'view_contact']);
+        $plain->save();
+
+        [, $publish] = $this->publishCallWorkflow((int) $plain->user_id);
+
+        $this->assertContains($publish->status(), [409, 422]);
+        $this->assertStringContainsString('not allowed to place calls', $publish->getContent());
+    }
+
+    public function test_declining_or_expiring_cannot_overwrite_an_accept_that_already_claimed_the_attempt(): void
+    {
+        $this->publishCallWorkflow()[1]->assertOk();
+        $attempt = $this->submitLead();
+        DB::table('automation_call_attempts')->where('id', $attempt->id)->update(['status' => AutomationCallAttempt::ACCEPTING, 'expires_at' => now()->subMinute()]);
+
+        app(AutomationCallCoordinator::class)->decline($attempt->fresh(), $this->staffUser);
+        app(AutomationCallCoordinator::class)->expire($attempt->id);
+        $this->assertSame(AutomationCallAttempt::ACCEPTING, $attempt->fresh()->status, 'a claimed attempt is never ended by a stale decline or expiry');
+
+        DB::table('automation_call_attempts')->where('id', $attempt->id)->update(['updated_at' => now()->subMinutes(5)]);
+        app(AutomationCallCoordinator::class)->expire($attempt->id);
+        $this->assertSame(AutomationCallAttempt::STAFF_UNAVAILABLE, $attempt->fresh()->status, 'an accept that never placed its call gets an outcome');
+        $this->assertCount(0, $this->dials(false));
+    }
+
     // ---- the happy path ------------------------------------------------------------------------------------------------------------
 
     public function test_submission_rings_staff_with_zero_lead_dials_then_accept_and_connected_audio_dial_the_lead_exactly_once_from_the_selected_number(): void

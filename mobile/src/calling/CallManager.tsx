@@ -268,6 +268,7 @@ export function CallManager({ children, createClient, ensureMic = defaultEnsureM
   const acceptInvite = useCallback(async () => {
     const inv = inviteRef.current;
     if (!scope || !inv || inv.ui_state !== 'ringing') return;
+    if (callRef.current && callRef.current.phase !== 'ended') { setInvite({ ...inv, ui_state: 'ended', outcome_text: 'Finish your current call first. The lead was not called.' }); return; }
     const lead = { name: inv.lead.name, phone: null as string | null };
     if (line !== 'ready') { setInvite({ ...inv, ui_state: 'ended', outcome_text: 'Your phone is not connected to calling yet. Open the app and try again.' }); return; }
     if (!(await ensureMic())) { setInvite({ ...inv, ui_state: 'ended', outcome_text: 'Microphone access is off. Allow it in Settings to take calls. The lead was not called.' }); return; }

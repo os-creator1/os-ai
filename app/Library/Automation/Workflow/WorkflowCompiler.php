@@ -442,8 +442,12 @@ class WorkflowCompiler
             $choices = $callBusiness === null ? [] : array_column(app(\App\Library\Voice\CustomerCallPlacer::class)->callingChoices($callBusiness), 'id');
 
             foreach ($callSteps as $entry) {
-                if (! isset($roster[(int) ($entry['config']['staff_user_id'] ?? 0)])) {
+                $staff = $roster[(int) ($entry['config']['staff_user_id'] ?? 0)] ?? null;
+
+                if ($staff === null) {
                     $errors[$entry['key']][] = 'That staff member does not have access to this business.';
+                } elseif (! app(\App\Library\Voice\CallingAuthority::class)->mayCall($staff, $callBusiness)) {
+                    $errors[$entry['key']][] = 'That staff member is not allowed to place calls for this business.';
                 }
 
                 if (! in_array((string) ($entry['config']['from_selector'] ?? ''), $choices, true)) {

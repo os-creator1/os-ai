@@ -279,7 +279,7 @@ final class AutomationCallCoordinator
 
         // finish() is itself conditional on the attempt not being terminal, so a repeat decline is a no-op; an accepted one is never undone.
         if ($attempt->refresh()->status === AutomationCallAttempt::RINGING_STAFF) {
-            $this->finish($attempt, AutomationCallAttempt::DECLINED, 'declined');
+            $this->finish($attempt, AutomationCallAttempt::DECLINED, 'declined', null, null, AutomationCallAttempt::RINGING_STAFF);
         }
 
         return $attempt->refresh();
@@ -291,7 +291,10 @@ final class AutomationCallCoordinator
         $attempt = AutomationCallAttempt::query()->find($attemptId);
 
         if ($attempt !== null && $attempt->status === AutomationCallAttempt::RINGING_STAFF && $attempt->expires_at->lte(now())) {
-            $this->finish($attempt, AutomationCallAttempt::TIMED_OUT, 'timed_out');
+            $this->finish($attempt, AutomationCallAttempt::TIMED_OUT, 'timed_out', null, null, AutomationCallAttempt::RINGING_STAFF);
+        } elseif ($attempt !== null && $attempt->status === AutomationCallAttempt::ACCEPTING && $attempt->updated_at->lte(now()->subMinutes(2))) {
+            // accept() claimed it and then never placed the call (the process died): record an outcome instead of leaving it open.
+            $this->finish($attempt, AutomationCallAttempt::STAFF_UNAVAILABLE, 'staff_unreachable', null, null, AutomationCallAttempt::ACCEPTING);
         }
     }
 
@@ -411,9 +414,11 @@ final class AutomationCallCoordinator
     // ---- outcome ------------------------------------------------------------------------------------------------------------------
 
     /** Close the attempt once (conditional on it not being terminal), then write the workflow log and the usage measurements. */
-    public function finish(AutomationCallAttempt $attempt, string $status, string $outcome, ?string $detail = null, ?BusinessVoiceCall $call = null): void
+    public function finish(AutomationCallAttempt $attempt, string $status, string $outcome, ?string $detail = null, ?BusinessVoiceCall $call = null, ?string $onlyFrom = null): void
     {
-        $moved = AutomationCallAttempt::query()->whereKey($attempt->id)->whereNotIn('status', AutomationCallAttempt::TERMINAL)->update([
+        // $onlyFrom: decline/expiry may end an attempt only while it is still waiting for staff; a concurrent accept() that already claimed it wins.
+        $moved = AutomationCallAttempt::query()->whereKey($attempt->id)->whereNotIn('status', AutomationCallAttempt::TERMINAL)
+            ->when($onlyFrom !== null, fn ($q) => $q->where('status', $onlyFrom))->update([
             'status' => $status, 'outcome' => $outcome, 'outcome_detail' => $detail !== null ? Str::limit($detail, 191, '') : null,
             'finished_at' => now(), 'updated_at' => now(),
         ]);

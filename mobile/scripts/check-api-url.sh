@@ -20,7 +20,9 @@ esac
 
 case "$url" in
   https://*) echo "https" ;;
-  http://localhost|http://localhost:[0-9]*|http://127.0.0.1|http://127.0.0.1:[0-9]*) echo "local-http" ;;
+  http://localhost|http://127.0.0.1) echo "local-http" ;;
+  http://localhost:*|http://127.0.0.1:*)
+    port="${url##*:}"; case "$port" in ''|*[!0-9]*) fail "'$url' is not a plain loopback URL." ;; esac; echo "local-http" ;;
   http://*) fail "plain http is only accepted for the phone's own loopback (http://localhost:PORT with 'adb reverse'). Use https for '$host'." ;;
   *) fail "'$url' is not an http(s) URL." ;;
 esac
