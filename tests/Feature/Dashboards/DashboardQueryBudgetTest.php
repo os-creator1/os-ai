@@ -109,7 +109,9 @@ class DashboardQueryBudgetTest extends TestCase
     // (GrowthOpportunityEligibility, so a downgrade hides what the plan no longer includes). ONE primary-key read, flat in rows;
     // the entitlement snapshot itself is still the request's one (the 'entitlement' ceiling above stays 0).
     // 39 -> 40: one bounded workflow-enrollment completion read.
-    private const BUSINESS_HOME_DASHBOARD_OWNED = 40;
+    // 40 -> 41: SEO Backlinks' Next Step candidate, ONE existence read (flat in rows). Everything else it needs (Location
+    // reach, the record, its venue) is read only when something is actionable, which this Business never has.
+    private const BUSINESS_HOME_DASHBOARD_OWNED = 41;
 
     /**
      * Observed: three B5 methods per Business performance period, plus
@@ -195,10 +197,10 @@ class DashboardQueryBudgetTest extends TestCase
         $this->assertSame(self::BUSINESS_HOME_ANALYTICS, $cost['analytics']);
         $this->assertSame(self::BUSINESS_HOME_CONVERSATIONS, $cost['conversations']);
 
-        $this->assertLessThanOrEqual(40, $cost['dashboard'], 'Pinned Home budget: existing visits, SEO reads and one workflow-outcome read included.');
+        $this->assertLessThanOrEqual(41, $cost['dashboard'], 'Pinned Home budget: existing visits, SEO reads, one workflow-outcome read and one backlink existence read included.');
         $this->assertLessThanOrEqual(10, $cost['analytics'], 'Pinned analytics budget includes one bounded successful automated-message read.');
         $this->assertLessThanOrEqual(5, $cost['conversations'], 'Contract §16: started ×2, incoming/replied, awaiting, since-visit started.');
-        $this->assertLessThanOrEqual(54, $cost['dashboard'] + $cost['analytics'] + $cost['conversations'], 'Pinned Home total budget: 40 dashboard + 10 analytics + 4 conversations, including two new automation outcome reads.');
+        $this->assertLessThanOrEqual(55, $cost['dashboard'] + $cost['analytics'] + $cost['conversations'], 'Pinned Home total budget: 41 dashboard + 10 analytics + 4 conversations, including two new automation outcome reads.');
 
         // Within the TTL the CACHED Business performance figures cost nothing.
         // What remains is the one read deliberately never cached: Recent work

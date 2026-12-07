@@ -105,6 +105,11 @@ final class SeoBacklinkManager
     /** The one strongest item the owner can act on right now: the same record the Backlinks drawer opens. */
     public function strongest(Business $business, User $actor): ?SeoBacklinkOpportunity
     {
+        // One cheap read first: Business Home pays for the Location lookup below only when something is actionable.
+        if (! SeoBacklinkOpportunity::query()->where('business_id', $business->id)->whereIn('status', SeoBacklinkStatus::actionableValues())->whereNull('lost_at')->exists()) {
+            return null;
+        }
+
         $found = $this->visible($business, $actor)
             ->whereIn('status', SeoBacklinkStatus::actionableValues())
             ->whereNull('lost_at')
