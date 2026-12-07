@@ -40,7 +40,7 @@
 <h1 style="font-family:'Playfair Display',Georgia,serif;font-size:64px;line-height:1.02;letter-spacing:-.02em;font-weight:800">Your photo booth website. <span style="color:#E2B868;font-style:italic">On us.</span></h1>
 <p style="font-size:19px;line-height:1.55;color:rgba(247,239,227,.9)">We'll build your site with your event photos, packages, and a form where customers can check their date. The build is free, and your first 12 months of hosting are included.</p>
 <div style="display:flex;flex-direction:column;gap:12px;align-items:flex-start"><a class="gbtn" href="#request" data-cta="hero">Get my free website preview{!! $arrow !!}</a>
-<span style="font-size:15px;color:rgba(247,239,227,.75)">Send Matt your details. Then choose a live walkthrough or an emailed preview.</span></div>
+<span style="font-size:15px;color:rgba(247,239,227,.75)">Send Matt your details, then pick a time to see your preview with him.</span></div>
 </div>
 <div style="min-width:0"><div style="position:relative"><span class="exlab">Example website</span><div class="browser">
 {!! $bar !!}
@@ -82,17 +82,13 @@
      data-save="{{ $endpoints['save'] }}" data-thanks="{{ $thanks ? '1' : '0' }}" data-thanks-url="{{ $thanksUrl }}" data-form-url="{{ $formUrl }}" data-pixel="{{ empty($pixelId) ? '0' : '1' }}" data-tags="{{ json_encode((object) $tags) }}" data-calendar="{{ $calendarAvailable ? '1' : '0' }}">
 
 <form data-view="form" method="post" action="{{ $endpoints['save'] }}" novalidate style="display:flex;flex-direction:column;gap:18px">
-<div style="display:flex;flex-direction:column;gap:6px"><span class="eyebrow">Free website preview</span><h2 style="font-size:32px">Tell us about your booth business</h2><p style="font-size:15.5px;color:#6B625E">Takes about a minute. No phone number or call needed.</p></div>
+<div style="display:flex;flex-direction:column;gap:6px"><span class="eyebrow">Free website preview</span><h2 style="font-size:32px">Tell us about your booth business</h2><p style="font-size:15.5px;color:#6B625E">Takes about a minute. Next you&rsquo;ll pick a time to see your website with Matt.</p></div>
 <div class="hp" aria-hidden="true"><label>Leave this empty <input type="text" name="review_hp" tabindex="-1" autocomplete="off"></label></div>
 <label class="fl2"><span class="l">Business name</span><input class="in2" name="name" placeholder="e.g. Northside Photo Booth" autocomplete="organization" maxlength="120" required></label>
 <label class="fl2"><span class="l">Email address</span><input class="in2" name="email" type="email" placeholder="you@yourbooth.com" autocomplete="email" maxlength="190" required></label>
-<label class="fl2"><span class="l">Current website or business Instagram <span class="o">(optional)</span></span><input class="in2" name="site" placeholder="yourbooth.com or @yourbooth" maxlength="300"></label>
-<div class="fl2" role="group" aria-label="Events"><span class="l">Which events would you like more bookings for?</span><div style="display:flex;flex-wrap:wrap;gap:8px">
-@foreach ($events as $e)<button type="button" class="chipb" data-event="{{ $e }}" aria-pressed="false">{{ $e }}</button>@endforeach
-</div></div>
+<label class="fl2"><span class="l">Phone number</span><input class="in2" name="phone" type="tel" inputmode="tel" placeholder="(555) 123-4567" autocomplete="tel" maxlength="30" required></label>
 <p role="alert" data-error style="color:#A3352A;font-weight:700;font-size:15px;margin:0" hidden></p>
 <button type="submit" class="rbtn" style="width:100%">Request my free preview<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
-<p style="font-size:13.5px;color:#6B625E;text-align:center">No site or Instagram yet? That's fine. Matt will ask for photos and package details by email.</p>
 </form>
 
 <div data-view="choose" hidden style="display:flex;flex-direction:column;gap:18px">

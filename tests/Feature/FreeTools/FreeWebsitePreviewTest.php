@@ -62,8 +62,7 @@ class FreeWebsitePreviewTest extends TestCase
     {
         return array_replace([
             'key' => 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',
-            'name' => 'Northside Photo Booth', 'email' => 'Owner@Northside.test', 'site' => '@northsidebooth',
-            'events' => ['Weddings', 'Corporate events'],
+            'name' => 'Northside Photo Booth', 'email' => 'Owner@Northside.test', 'phone' => '(555) 123-4567',
             'tags' => ['utm_source' => 'meta', 'utm_medium' => 'paid_social', 'utm_campaign' => 'free_website', 'utm_content' => 'gold_fringe', 'fbclid' => 'ignored-not-a-tag'],
             'page' => '/website',
         ], $over);
@@ -128,7 +127,7 @@ class FreeWebsitePreviewTest extends TestCase
         $this->assertSame($res->json('uid'), $row->uid);
         $this->assertSame((int) $this->business->id, (int) $row->business_id);
         $this->assertSame('owner@northside.test', $row->email);
-        $this->assertEqualsCanonicalizing(['site' => '@northsidebooth', 'events' => 'Weddings, Corporate events'], $row->details);
+        $this->assertEqualsCanonicalizing(['phone' => '(555) 123-4567'], $row->details);
         $this->assertSame('free_website', $row->source['entry']);
         $this->assertSame('photobooth.test', $row->source['host']);
         $this->assertSame('gold_fringe', $row->source['utm_content']);
@@ -165,11 +164,11 @@ class FreeWebsitePreviewTest extends TestCase
     public function test_editing_the_details_and_sending_again_updates_the_same_request(): void
     {
         $this->save()->assertOk();
-        $this->save(['name' => 'Northside Booths', 'events' => ['Private parties']])->assertOk();
+        $this->save(['name' => 'Northside Booths', 'phone' => '555 987 6543'])->assertOk();
 
         $row = FreeToolRequest::query()->sole();
         $this->assertSame('Northside Booths', $row->name);
-        $this->assertSame('Private parties', $row->details['events']);
+        $this->assertSame('555 987 6543', $row->details['phone']);
     }
 
     public function test_a_different_owner_with_a_different_email_is_a_different_request(): void
@@ -184,21 +183,14 @@ class FreeWebsitePreviewTest extends TestCase
     {
         $this->save(['name' => ''])->assertStatus(422)->assertJsonPath('ok', false)->assertJsonPath('errors.name.0', 'Please add your business name.');
         $this->save(['email' => 'nope'])->assertStatus(422)->assertJsonPath('errors.email.0', 'That email doesn’t look right. Please check it.');
-        $this->save(['site' => 'not a site!!'])->assertStatus(422)->assertJsonPath('errors.site.0', 'Enter your website address or your Instagram @name.');
-        $this->save(['events' => ['Funerals']])->assertStatus(422);
+        $this->save(['phone' => ''])->assertStatus(422)->assertJsonPath('errors.phone.0', 'Please add a phone number we can reach you on.');
+        $this->save(['phone' => 'abc'])->assertStatus(422)->assertJsonPath('errors.phone.0', 'That phone number doesn’t look right. Please check it.');
+        $this->save(['phone' => '12345'])->assertStatus(422)->assertJsonPath('errors.phone.0', 'That phone number doesn’t look right. Please check it.');
         $this->save(['key' => 'short'])->assertStatus(422);
 
         $this->assertSame(0, FreeToolRequest::query()->count());
         $this->assertSame(0, Contacts::query()->count());
         Notification::assertNothingSent();
-    }
-
-    public function test_the_optional_fields_can_be_left_empty_and_a_website_is_accepted(): void
-    {
-        $this->save(['site' => '', 'events' => []])->assertOk();
-        $this->assertSame([], FreeToolRequest::query()->sole()->details);
-        $this->save(['site' => 'northside.example/booths'])->assertOk();
-        $this->assertSame('https://northside.example/booths', FreeToolRequest::query()->sole()->details['site']);
     }
 
     public function test_when_the_internal_account_is_unavailable_the_visitor_is_told_and_nothing_is_saved(): void

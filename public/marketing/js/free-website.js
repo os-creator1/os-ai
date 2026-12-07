@@ -11,7 +11,6 @@
   var csrf = (document.querySelector('meta[name="csrf-token"]') || {}).content || '';
   var STORE = 'mg_free_website_request';
   var saved = null;      // {uid, business, email, calendarUrl}
-  var events = [];
   var busy = false;
   var onThanks = card.getAttribute('data-thanks') === '1';
   function step(n) { try { if (window.mgStep) { window.mgStep(n); } else { (window.mgPendingSteps = window.mgPendingSteps || []).push(n); } } catch (e) {} }
@@ -72,15 +71,6 @@
     });
   });
 
-  [].forEach.call(form.querySelectorAll('[data-event]'), function (b) {
-    b.addEventListener('click', function () {
-      var t = b.getAttribute('data-event'), i = events.indexOf(t);
-      if (i > -1) { events.splice(i, 1); } else { events.push(t); }
-      b.classList.toggle('on', i === -1);
-      b.setAttribute('aria-pressed', i === -1 ? 'true' : 'false');
-    });
-  });
-
   form.addEventListener('focusin', function () { step('form_start'); });
   var err = form.querySelector('[data-error]');
   function fail(text, field) {
@@ -93,17 +83,18 @@
     if (busy) { return; }
     err.hidden = true;
     var f = form.elements;
-    var name = f.name.value.trim(), email = f.email.value.trim();
+    var name = f.name.value.trim(), email = f.email.value.trim(), phone = f.phone.value.trim();
     if (!name || !email) { fail('Please add your business name and email.', name ? 'email' : 'name'); return; }
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { fail('That email doesn’t look right. Please check it.', 'email'); return; }
+    if (phone.replace(/\D/g, '').length < 7 || !/^[0-9+().\s-]+$/.test(phone)) { fail('Please add a phone number we can reach you on.', 'phone'); return; }
     busy = true;
     var btn = form.querySelector('button[type="submit"]'); btn.disabled = true;
     post(card.getAttribute('data-save'), {
-      key: key, name: name, email: email, site: f.site.value.trim(), events: events, tags: tags,
+      key: key, name: name, email: email, phone: phone, tags: tags,
       page: location.pathname, review_hp: f.review_hp.value
     }).then(function (res) {
       if (res.body && res.body.ok) {
-        saved = { key: key, uid: res.body.uid, business: res.body.business || name, email: res.body.email || email, calendarUrl: res.body.calendarUrl };
+        saved = { key: key, uid: res.body.uid, business: res.body.business || name, email: res.body.email || email, phone: phone, calendarUrl: res.body.calendarUrl };
         // The saved request leads to its own address (the thank-you page), so a conversion can be counted there.
         store(saved); location.assign(card.getAttribute('data-thanks-url'));
       } else {
@@ -126,18 +117,20 @@
 
   // The calendar opens right here (the same embedded scheduler as the photo booth landing page), not on another site.
   var book = document.getElementById('book');
-  [].forEach.call(document.querySelectorAll('[data-calendar-open]'), function (btn) {
-    btn.addEventListener('click', function () {
-      if (!book || !saved || !saved.uid) { return; }
-      book.hidden = false;
-      var email = book.querySelector('input[name="email"]');
-      if (email && !email.value) { email.value = saved.email; }
-      var biz = book.querySelector('input[name="first_name"]');
-      if (biz && !biz.value) { biz.value = saved.business; }
-      book.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      track('trackCustom', 'CalendarOpened'); step('choice_calendar');
-      choose('calendar').catch(function () {});
+  function openCalendar() {
+    if (!book || !saved || !saved.uid) { return false; }
+    book.hidden = false;
+    [['email', saved.email], ['first_name', saved.business], ['phone', saved.phone]].forEach(function (p) {
+      var el = book.querySelector('input[name="' + p[0] + '"]');
+      if (el && !el.value && p[1]) { el.value = p[1]; }
     });
+    book.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    track('trackCustom', 'CalendarOpened'); step('choice_calendar');
+    choose('calendar').catch(function () {});
+    return true;
+  }
+  [].forEach.call(document.querySelectorAll('[data-calendar-open]'), function (btn) {
+    btn.addEventListener('click', openCalendar);
   });
 
   card.querySelector('[data-email]').addEventListener('click', function () {
@@ -159,16 +152,19 @@
     // Only a visitor whose request was saved belongs here; anyone else goes to the form.
     if (!(again && again.uid)) { location.replace(card.getAttribute('data-form-url')); return; }
     saved = again; fill(); show('choose'); step('form_saved');
+    // Straight to the booking calendar, as if they had already chosen "Pick a time" (same URL, so the Lead below still counts here).
+    var autoOpen = !!book;
     // Land on the choice, not the top of the page. Images above it can still be loading, so settle again once the page has loaded.
     try { history.scrollRestoration = 'manual'; } catch (e) {}
     var toCard = function () { card.scrollIntoView({ block: 'start' }); };
-    toCard(); requestAnimationFrame(toCard);
+    if (!autoOpen) { toCard(); requestAnimationFrame(toCard); }
     var moved = false; window.addEventListener('wheel', function () { moved = true; }, { passive: true }); window.addEventListener('touchmove', function () { moved = true; }, { passive: true });
-    window.addEventListener('load', function () { if (!moved) { toCard(); } });
+    window.addEventListener('load', function () { if (!moved) { if (autoOpen) { book.scrollIntoView({ block: 'start' }); } else { toCard(); } } });
     // One Lead per saved request, however often this page is reloaded.
     var flag = 'mg_free_website_lead_' + again.uid, sent = false;
     try { sent = sessionStorage.getItem(flag) === '1'; } catch (e) {}
     if (!sent) { track('track', 'Lead'); try { sessionStorage.setItem(flag, '1'); } catch (e) {} }
+    if (autoOpen && openCalendar()) { var sec = card.closest('section'); if (sec) { sec.hidden = true; } }
   } else if (again && again.uid) { saved = again; fill(); show('choose'); }
 
   // Tool links: counted when clicked, then the visitor goes on to the tool as normal.

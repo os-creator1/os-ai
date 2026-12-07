@@ -172,7 +172,7 @@ final class ReviewRequests
      * tap, a network retry or "Edit my details" and send again are ONE request (updated in place); the same email inside
      * RETRY_WINDOW_MINUTES with a new key is also the same request. Nothing is saved unless the whole transaction commits.
      *
-     * @param  array<string, mixed>  $input  business, email, site (optional), events (optional list)
+     * @param  array<string, mixed>  $input  business, email, phone (required)
      * @param  array<string, mixed>  $source  where it came from (tags, page, host)
      * @return array{errors: array<string, list<string>>}|array{request: FreeToolRequest, created: bool}
      */
@@ -181,18 +181,17 @@ final class ReviewRequests
         $validator = Validator::make($input, [
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email:rfc', 'max:190'],
-            'site' => ['nullable', 'string', 'max:300'],
-            'events' => ['nullable', 'array', 'max:4'],
-            'events.*' => ['string', 'in:'.implode(',', self::WEBSITE_EVENTS)],
+            'phone' => ['required', 'string', 'max:30', 'regex:/\A[0-9+().\s-]+\z/'],
         ], [
             'name.required' => 'Please add your business name.',
             'email.required' => 'Please add your email address.',
             'email.email' => 'That email doesn’t look right. Please check it.',
+            'phone.required' => 'Please add a phone number we can reach you on.',
+            'phone.regex' => 'That phone number doesn’t look right. Please check it.',
         ], ['name' => 'business name']);
         $validator->after(function ($validator) use ($input): void {
-            $site = trim((string) ($input['site'] ?? ''));
-            if ($site !== '' && ! $validator->errors()->has('site') && self::website($site) === null && preg_match('/\A@?[A-Za-z0-9._]{1,30}\z/', $site) !== 1) {
-                $validator->errors()->add('site', 'Enter your website address or your Instagram @name.');
+            if (! $validator->errors()->has('phone') && strlen((string) preg_replace('/\D/', '', (string) ($input['phone'] ?? ''))) < 7) {
+                $validator->errors()->add('phone', 'That phone number doesn’t look right. Please check it.');
             }
         });
         if ($validator->fails()) {
@@ -202,12 +201,8 @@ final class ReviewRequests
         $data = $validator->validated();
         $name = trim(preg_replace('/\s+/', ' ', (string) $data['name']) ?? '');
         $email = mb_strtolower((string) $data['email']);
-        $site = trim((string) ($data['site'] ?? ''));
-        $events = array_values(array_intersect(self::WEBSITE_EVENTS, (array) ($data['events'] ?? [])));
-        $details = array_filter([
-            'site' => $site === '' ? null : (self::website($site) ?? ('@'.ltrim($site, '@'))),
-            'events' => $events === [] ? null : implode(', ', $events),
-        ], fn ($v) => $v !== null);
+        $phone = trim((string) $data['phone']);
+        $details = ['phone' => $phone];
 
         $destination = $this->destination();
         if ($destination === null) {
@@ -225,8 +220,7 @@ final class ReviewRequests
                     })->orderByRaw('submission_key = ? desc', [$key])->orderByDesc('id')->lockForUpdate()->first();
 
                 $contactId = $this->contacts->resolve($location, $business, [
-                    'first_name' => $name, 'last_name' => '', 'business_name' => $name, 'email' => $email,
-                    'website' => isset($details['site']) && str_starts_with($details['site'], 'http') ? $details['site'] : null,
+                    'first_name' => $name, 'last_name' => '', 'business_name' => $name, 'email' => $email, 'phone' => $phone,
                 ]);
 
                 if ($existing !== null) {
