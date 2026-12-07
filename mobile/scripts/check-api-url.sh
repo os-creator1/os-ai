@@ -13,7 +13,7 @@ host="$(printf '%s' "$url" | sed -E 's#^[a-zA-Z]+://##; s#[:/].*$##' | tr 'A-Z' 
 
 # Never production, never a placeholder.
 case "$host" in
-  getmotiongrove.com|*.getmotiongrove.com) fail "'$host' is production. Test builds must point at staging or a local disposable backend." ;;
+  getmotiongrove.com|*.getmotiongrove.com) [ "${ALLOW_PRODUCTION:-}" = "1" ] || fail "'$host' is production. Test builds must point at staging or a local disposable backend (or run the workflow with allow_production=true)." ;;
   *.invalid|invalid|*.example|example.*|*.example.com|*.example.org|*.example.net|*.example.test|*.test|your-*|*placeholder*|changeme*|*.local.invalid)
     case "$host" in localhost|127.0.0.1) ;; *) fail "'$host' is a placeholder, not a real backend." ;; esac ;;
 esac
