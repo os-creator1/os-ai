@@ -1,0 +1,64 @@
+name: MotionGrove Mobile debug APK
+
+# Builds a DEBUG-signed Android APK for side-loading on a spare device. It never touches the Play package's release signing,
+# store upload or production. The backend the APK targets is baked in at build time:
+#   - manual run: the `api_url` input
+#   - pull request: the repository variable MOBILE_DEBUG_API_URL (falls back to a non-resolving placeholder, so a PR build
+#     can never reach production by accident).
+on:
+  workflow_dispatch:
+    inputs:
+      api_url:
+        description: 'Backend origin the debug APK talks to (e.g. an authorized staging URL)'
+        required: true
+  pull_request:
+    paths:
+      - 'mobile/**'
+      - '.github/workflows/mobile-debug-apk.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-debug-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    name: Debug APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: mobile
+    env:
+      EXPO_PUBLIC_API_URL: ${{ github.event.inputs.api_url || vars.MOBILE_DEBUG_API_URL || 'https://staging.example.invalid' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: npm ci --no-audit --no-fund
+      - name: Generate the native Android project
+        run: npx expo prebuild --platform android --no-install
+      - name: Assemble debug APK
+        working-directory: mobile/android
+        run: ./gradlew assembleDebug --no-daemon
+      - name: Name and checksum the APK
+        run: |
+          mkdir -p ../dist
+          cp android/app/build/outputs/apk/debug/app-debug.apk "../dist/motiongrove-debug-${GITHUB_SHA::8}.apk"
+          (cd ../dist && sha256sum *.apk | tee SHA256SUMS.txt)
+          echo "Backend baked in: ${EXPO_PUBLIC_API_URL}" | tee ../dist/BACKEND.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: motiongrove-debug-apk
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
