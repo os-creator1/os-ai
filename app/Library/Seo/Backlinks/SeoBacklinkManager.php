@@ -60,7 +60,7 @@ final class SeoBacklinkManager
         $base = $this->visible($business, $actor)->with(['venue', 'page', 'request.approvedBy', 'sentBy']);
 
         $ids = $this->access->accessibleLocationIds((int) $actor->id, $business);
-        $all = $base->get()->each(fn ($o) => $this->forReader($o, $ids));
+        $all = $base->get()->filter(fn ($o) => BacklinkAccess::opportunityVisible($ids, $o))->each(fn ($o) => $this->forReader($o, $ids))->values();
 
         return [
             'opportunities' => $all->filter(fn ($o) => in_array($o->status->value, [SeoBacklinkStatus::Open->value, SeoBacklinkStatus::SendFailed->value, SeoBacklinkStatus::Sending->value], true) && $o->lost_at === null)
@@ -69,16 +69,16 @@ final class SeoBacklinkManager
             'verified' => $all->filter(fn ($o) => $o->status === SeoBacklinkStatus::Verified && $o->lost_at === null)->sortByDesc('verified_at')->values(),
             'dismissed' => $all->filter(fn ($o) => in_array($o->status->value, [SeoBacklinkStatus::Dismissed->value, SeoBacklinkStatus::Blocked->value], true))->sortByDesc('updated_at')->values(),
             'venues' => SeoBacklinkVenue::query()->where('business_id', $business->id)->whereNull('suppressed_at')
-                ->where(fn ($q) => $q->whereNull('location_id')->orWhereIn('location_id', $ids === [] ? [0] : $ids))
-                ->orderBy('name')->get(['id', 'uid', 'name', 'website_url']),
+                ->orderBy('name')->get()->filter(fn ($v) => BacklinkAccess::venueVisible($ids, $v))->map(fn ($v) => $v->only(['id', 'uid', 'name', 'website_url']))->values(),
         ];
     }
 
     public function find(Business $business, User $actor, string $uid): ?SeoBacklinkOpportunity
     {
         $found = $this->visible($business, $actor)->where('uid', $uid)->with(['venue', 'page', 'request.approvedBy', 'sentBy'])->first();
+        $ids = $this->access->accessibleLocationIds((int) $actor->id, $business);
 
-        return $found === null ? null : $this->forReader($found, $this->access->accessibleLocationIds((int) $actor->id, $business));
+        return $found === null || ! BacklinkAccess::opportunityVisible($ids, $found) ? null : $this->forReader($found, $ids);
     }
 
     /**
@@ -112,9 +112,12 @@ final class SeoBacklinkManager
             ->orderByRaw("priority + CASE WHEN status = 'send_failed' THEN 15 ELSE 0 END DESC")
             ->orderBy('id')
             ->with(['venue', 'page'])
-            ->first();
+            ->limit(100)
+            ->get();
+        $ids = $this->access->accessibleLocationIds((int) $actor->id, $business);
+        $found = $found->first(fn ($o) => BacklinkAccess::opportunityVisible($ids, $o));
 
-        return $found === null ? null : $this->forReader($found, $this->access->accessibleLocationIds((int) $actor->id, $business));
+        return $found === null ? null : $this->forReader($found, $ids);
     }
 
     private function rank(SeoBacklinkOpportunity $o): int
@@ -158,6 +161,13 @@ final class SeoBacklinkManager
 
             $contactId = $this->emails->contactIdByAddress($locked, $normalized);
             $contact = $contactId === null ? $this->createContact($locked, $opportunity->location_id, $normalized, $firstName) : Contacts::query()->where('business_id', $locked->id)->find($contactId);
+
+            // A contact bound to a Location the actor cannot reach is indistinguishable from an unusable one.
+            try {
+                $this->access->assertCanReachLocation((int) $actor->id, $locked, $contact?->location_id === null ? null : (int) $contact->location_id);
+            } catch (SeoBacklinkException) {
+                $contact = null;
+            }
 
             if ($contact === null) {
                 throw SeoBacklinkException::because(SeoBacklinkException::INVALID_INPUT, 'That contact could not be used.');
@@ -292,6 +302,9 @@ final class SeoBacklinkManager
                 // A still-queued/sending one is resumed under the same key, which the sender answers from its own ledger.
                 if ($previous !== null && $previous->status === BusinessEmailMessageStatus::Failed) {
                     $attempt++;
+                } elseif ($previous !== null) {
+                    // Resuming the same logical send: the text is the one already handed to the sender, never an edited copy.
+                    [$cleanSubject, $cleanBody] = [(string) $existing->subject, (string) $existing->body];
                 }
             }
 
@@ -368,6 +381,11 @@ final class SeoBacklinkManager
             // Failed stays in Opportunities, visibly, and is retryable. Sent and unconfirmed (it may have gone) both move to
             // "Requests sent", where the owner sees who approved it and when.
             $failed = $state === SeoBacklinkRequest::STATE_FAILED;
+
+            if ($opportunity->status === SeoBacklinkStatus::Verified) {
+                return; // a later page check already verified the link; a late settle never moves it back to "sent"
+            }
+
             $opportunity->forceFill([
                 'status' => ($failed ? SeoBacklinkStatus::SendFailed : SeoBacklinkStatus::Sent)->value,
                 'sent_at' => $failed ? null : now(),

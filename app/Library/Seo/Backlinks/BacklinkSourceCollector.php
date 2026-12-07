@@ -50,7 +50,7 @@ final class BacklinkSourceCollector
 
                 SeoBacklinkVenue::query()->create([
                     'business_id' => $business->id,
-                    'location_id' => BacklinkEvidence::locationOf($venue['evidence']) ?? $venue['location_id'],
+                    'location_id' => BacklinkEvidence::locationOf($venue['evidence']),
                     'name' => $venue['name'],
                     'name_key' => $key,
                     'website_url' => $venue['website_url'],

@@ -59,7 +59,40 @@ final class BacklinkAccess
             throw SeoBacklinkException::accessDenied();
         }
 
-        $this->assertCanReachLocation($actorUserId, $business, $record->location_id === null ? null : (int) $record->location_id);
+        $reach = $this->accessibleLocationIds($actorUserId, $business);
+        $ok = $record instanceof SeoBacklinkOpportunity ? self::opportunityVisible($reach, $record) : self::venueVisible($reach, $record);
+
+        if (! $ok) {
+            throw SeoBacklinkException::accessDenied();
+        }
+    }
+
+    /**
+     * A venue with its own Location is reachable through that Location. A venue shared by several Locations has no single
+     * one, so it is reachable only by someone who reaches at least one Location it came from; a venue with no located
+     * evidence at all (owner-added) belongs to the Business as a whole.
+     *
+     * @param  list<int>  $reach
+     */
+    public static function venueVisible(array $reach, SeoBacklinkVenue $venue): bool
+    {
+        if ($venue->location_id !== null) {
+            return in_array((int) $venue->location_id, $reach, true);
+        }
+
+        $locations = BacklinkEvidence::evidenceLocations($venue);
+
+        return $locations === [] || array_intersect($locations, $reach) !== [];
+    }
+
+    /** @param list<int> $reach */
+    public static function opportunityVisible(array $reach, SeoBacklinkOpportunity $opportunity): bool
+    {
+        if ($opportunity->location_id !== null) {
+            return in_array((int) $opportunity->location_id, $reach, true);
+        }
+
+        return $opportunity->venue === null || self::venueVisible($reach, $opportunity->venue);
     }
 
     /** @return list<int> the Location ids this actor may see (records with no Location are always included by the caller) */

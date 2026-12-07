@@ -35,10 +35,37 @@ final class BacklinkEvidence
         return $labels;
     }
 
-    /** The only entries safe to bake into stored text (a draft): business-level ones, plus those of the venue's single Location. @return list<string> */
+    /**
+     * The only entries safe to bake into stored text (a draft). Stored text outlives any change of a venue's Locations, so it
+     * carries business-level history only: never an entry bound to a Location, and never the owner's own "you added" note.
+     *
+     * @return list<string>
+     */
     public static function storableLabels(SeoBacklinkVenue $venue): array
     {
-        return self::labels($venue, $venue->location_id === null ? [] : [(int) $venue->location_id]);
+        $labels = [];
+
+        foreach ((array) $venue->relationship_evidence as $entry) {
+            if (is_array($entry) && ($entry['loc'] ?? null) === null && ($entry['kind'] ?? '') !== 'owner_added' && (string) ($entry['label'] ?? '') !== '') {
+                $labels[] = (string) $entry['label'];
+            }
+        }
+
+        return $labels;
+    }
+
+    /** @return list<int> the Locations the venue's own data comes from (its Location and every located evidence entry) */
+    public static function evidenceLocations(SeoBacklinkVenue $venue): array
+    {
+        $ids = $venue->location_id === null ? [] : [(int) $venue->location_id];
+
+        foreach ((array) $venue->relationship_evidence as $entry) {
+            if (is_array($entry) && ($entry['loc'] ?? null) !== null) {
+                $ids[] = (int) $entry['loc'];
+            }
+        }
+
+        return array_values(array_unique($ids));
     }
 
     /** @return list<int> every Location this venue's data touches (own Location, evidence and its opportunities) */

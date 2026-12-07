@@ -204,10 +204,95 @@ class BacklinksLocationAccessTest extends TestCase
         $this->authenticateAs($this->staff);
         // the teammate types B's contact address: it resolves to B's stored contact, which they may not send through.
         $bContact = $this->locatedContact($this->business, $this->b, 'only-b@example.test');
+        $this->expectException(\App\Exceptions\Seo\SeoBacklinkException::class);
         app(SeoBacklinkManager::class)->setRecipient($this->staff->user, $this->business, $this->shared->uid, 'only-b@example.test', null);
+    }
+
+    public function test_a_stale_recipient_on_another_location_cannot_be_approved(): void
+    {
+        $this->authenticateAs($this->staff);
+        $bContact = $this->locatedContact($this->business, $this->b, 'stale-b@example.test');
+        $this->shared->forceFill(['recipient_email' => 'stale-b@example.test', 'recipient_contact_id' => $bContact->id, 'recipient_source' => 'contact'])->save();
 
         $this->post($this->backlinkUrl('approve', $this->business, [$this->shared->uid]), ['subject' => 'x', 'body' => 'y'])->assertNotFound();
         $this->assertSame(0, $this->fakeGoogle->callCount('send'));
         $this->assertSame(SeoBacklinkStatus::Open, $this->shared->fresh()->status);
+    }
+
+    public function test_a_venue_used_only_by_other_locations_is_not_business_wide(): void
+    {
+        $c = $this->secondLocation($this->business, 'Location C');
+        $contactB = $this->locatedContact($this->business, $this->b, 'client-b2@example.test');
+        $contactC = $this->locatedContact($this->business, $c, 'client-c@example.test');
+        $uid = (int) $this->owner->user_id;
+        $this->completedEventAt($this->b, $contactB, 'Secret Barn', $uid, '2026-07-04 15:00:00');
+        $this->completedEventAt($c, $contactC, 'Secret Barn', $uid, '2026-07-05 15:00:00');
+        app(BacklinkSourceCollector::class)->sync($this->business);
+        $secret = SeoBacklinkVenue::query()->where('name', 'Secret Barn')->firstOrFail();
+        $this->assertNull($secret->location_id);
+
+        $opportunity = SeoBacklinkOpportunity::query()->create([
+            'business_id' => $this->business->id, 'location_id' => null, 'venue_id' => $secret->id, 'page_id' => $this->shared->page_id,
+            'type' => 'unlinked_mention', 'status' => 'open', 'fingerprint' => hash('sha256', 'secret'), 'priority' => 99,
+            'evidence' => ['page_url' => 'https://secret.example/p'], 'destination_url' => 'https://' . self::OWN_HOST . '/',
+            'draft_subject' => 's', 'draft_body' => 'b',
+        ]);
+
+        $manager = app(SeoBacklinkManager::class);
+        $this->assertNull($manager->find($this->business, $this->staff->user, $opportunity->uid));
+        $this->assertNotNull($manager->find($this->business, $this->owner->user, $opportunity->uid));
+        $this->assertNotContains('Secret Barn', $manager->overview($this->business, $this->staff->user)['venues']->pluck('name')->all());
+        $this->assertNotContains($opportunity->uid, $manager->overview($this->business, $this->staff->user)['opportunities']->pluck('uid')->all());
+        $this->assertNotSame($opportunity->uid, $manager->strongest($this->business, $this->staff->user)?->uid);
+
+        $this->authenticateAs($this->staff);
+        $this->get($this->backlinkUrl('show', $this->business, [$opportunity->uid]))->assertNotFound();
+        $this->post($this->backlinkUrl('dismiss', $this->business, [$opportunity->uid]))->assertNotFound();
+
+        // a restricted teammate reaching C (one of its Locations) does see it.
+        $staffC = $this->staffRestrictedTo($this->business, [$c]);
+        $this->assertNotNull($manager->find($this->business, $staffC->user, $opportunity->uid));
+    }
+
+    public function test_a_draft_written_while_a_venue_was_single_location_never_carries_its_history_after_it_is_shared(): void
+    {
+        $contactA = $this->locatedContact($this->business, $this->a, 'client-a2@example.test');
+        $this->completedEventAt($this->a, $contactA, 'Maple Hall', (int) $this->owner->user_id, '2026-05-02 15:00:00');
+        app(BacklinkSourceCollector::class)->sync($this->business);
+        $maple = SeoBacklinkVenue::query()->where('name', 'Maple Hall')->firstOrFail();
+        $this->assertSame((int) $this->a->id, (int) $maple->location_id);
+        $maple->forceFill(['website_url' => 'https://' . self::VENUE_HOST . '/maple/', 'website_host' => self::VENUE_HOST, 'url_origin' => 'partner_contact', 'next_check_at' => now()])->save();
+        $this->venuePage('/maple/', '<html><head><title>Maple Hall</title></head><body><h1>Maple Hall</h1><a href="/maple/preferred-vendors">Preferred vendors</a></body></html>');
+        $this->venuePage('/maple/preferred-vendors', '<html><head><title>Preferred vendors</title></head><body><h1>Preferred vendors</h1><p>Harbor Lane Studios was great.</p></body></html>');
+        $this->runScan($this->business);
+        $this->runScan($this->business);
+        $opportunity = SeoBacklinkOpportunity::query()->where('venue_id', $maple->id)->firstOrFail();
+
+        $this->assertStringNotContainsString('May 2', (string) $opportunity->draft_body, "A's history is never baked into stored text.");
+
+        // B later hosts an event there: the venue becomes shared and B's staff may open the record.
+        $contactB = $this->locatedContact($this->business, $this->b, 'client-b3@example.test');
+        $this->completedEventAt($this->b, $contactB, 'Maple Hall', (int) $this->owner->user_id, '2026-09-09 15:00:00');
+        app(BacklinkSourceCollector::class)->sync($this->business);
+        $this->assertNull($opportunity->fresh()->location_id);
+
+        $staffB = $this->staffRestrictedTo($this->business, [$this->b]);
+        $seen = app(SeoBacklinkManager::class)->find($this->business, $staffB->user, $opportunity->uid);
+        $this->assertNotNull($seen);
+        $this->assertStringNotContainsString('May 2', (string) $seen->draft_body . json_encode($seen->evidence), "A's booking never reaches B's reader.");
+    }
+
+    public function test_adding_a_contact_never_reveals_or_attaches_another_locations_contact(): void
+    {
+        $this->locatedContact($this->business, $this->b, 'only-b-oracle@example.test');
+        $this->authenticateAs($this->staff);
+
+        $this->expectException(\App\Exceptions\Seo\SeoBacklinkException::class);
+        try {
+            app(SeoBacklinkManager::class)->setRecipient($this->staff->user, $this->business, $this->shared->uid, 'only-b-oracle@example.test', null);
+        } finally {
+            $this->assertNull($this->shared->fresh()->recipient_email);
+            $this->assertNull($this->shared->venue->fresh()->contact_email);
+        }
     }
 }
