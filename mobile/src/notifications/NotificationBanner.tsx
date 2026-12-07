@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { NavigationContext } from '@react-navigation/native';
 import { AppState, Linking, StyleSheet } from 'react-native';
 import Constants from 'expo-constants';
 import { useAuth } from '../auth/AuthContext';
@@ -10,6 +11,8 @@ import { registerForPush } from './registerDevice';
 /** Explains and fixes notification permission. Hidden when granted or when this device cannot receive push (simulator). */
 export function NotificationBanner() {
   const { api } = useAuth();
+  // Outside a navigator (unit tests) there is no explainer screen: fall back to asking directly.
+  const nav = useContext(NavigationContext) as { navigate: (name: 'NotificationsExplainer') => void } | undefined;
   const [perm, setPerm] = useState<PushPermission>('unavailable');
 
   const last = useRef<PushPermission>('unavailable');
@@ -51,7 +54,7 @@ export function NotificationBanner() {
       tone="promo"
       title="Get a ping for new messages"
       message="Turn on notifications so you never miss a lead."
-      action={{ label: 'Turn on', onPress: () => { void enable(); } }}
+      action={{ label: 'Turn on', onPress: () => { if (nav) nav.navigate('NotificationsExplainer'); else void enable(); } }}
       style={s.wrap}
     />
   );

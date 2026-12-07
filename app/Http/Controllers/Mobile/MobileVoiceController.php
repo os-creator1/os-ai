@@ -1,0 +1,297 @@
+<?php
+
+namespace App\Http\Controllers\Mobile;
+
+use App\Library\Contacts\ContactDirectory;
+use App\Library\Mobile\MobileBusinessAccess;
+use App\Library\Voice\BrowserCallOrchestrator;
+use App\Library\Voice\BrowserCallsUnavailableException;
+use App\Library\Voice\BrowserCredentialProvisioner;
+use App\Library\Voice\BrowserSessionToken;
+use App\Library\Voice\Byo\AgencyByoVoice;
+use App\Library\Voice\CallingAuthority;
+use App\Library\Voice\CustomerCallPlacer;
+use App\Library\Voice\CustomerCallRefusedException;
+use App\Library\Voice\Inbound\InboundCallingGate;
+use App\Library\Voice\Inbound\InboundCallRouter;
+use App\Library\Workspace\LocationAccessGuard;
+use App\Models\Business;
+use App\Models\BusinessVoiceBrowserCredential;
+use App\Models\BusinessVoiceCall;
+use App\Models\ChatBox;
+use App\Models\Contacts;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
+
+/**
+ * The phone's live calling: the SAME session, presence, claim/decline, place and hang-up paths the CRM browser softphone uses
+ * (BrowserCredentialProvisioner, InboundCallRouter, CustomerCallPlacer, BrowserCallOrchestrator), authorised by the same
+ * CallingAuthority and Location rules. The phone only ever receives a short-lived login token for the WebRTC client: never an
+ * API key, SIP password or provider credential. A refusal or any access miss is the uniform {error} shape / 404.
+ */
+class MobileVoiceController extends MobileController
+{
+    /** Start (or refresh) this person's calling session: returns only a short-lived login token for the native WebRTC client. */
+    public function session(Request $request, string $workspaceUid, string $businessUid, BrowserCredentialProvisioner $provisioner): JsonResponse
+    {
+        $business = $this->callingBusiness($request, $workspaceUid, $businessUid);
+
+        if ($business === null) {
+            return $this->notFound();
+        }
+
+        try {
+            if (! (bool) config('messaging.voice.customer_calls.enabled')) {
+                throw new BrowserCallsUnavailableException('browser_calling_unavailable', 'Calling is not available right now.');
+            }
+
+            $session = $provisioner->loginSession($business, (int) $this->actor($request)->id, AgencyByoVoice::resolveFor($business));
+        } catch (CustomerCallRefusedException $e) {
+            return $this->fail($e->reason, $e->getMessage(), $e->httpStatus);
+        } catch (BrowserCallsUnavailableException $e) {
+            return $this->fail($e->reason, $e->getMessage(), 503);
+        } catch (\Throwable) {
+            return $this->fail('browser_calling_unavailable', 'Calling is not available right now.', 503);
+        }
+
+        return $this->ok($session);
+    }
+
+    /** Availability heartbeat: this phone is signed in and can take an inbound call. */
+    public function presence(Request $request, string $workspaceUid, string $businessUid, InboundCallingGate $gate): JsonResponse
+    {
+        $business = $this->callingBusiness($request, $workspaceUid, $businessUid);
+
+        if ($business === null) {
+            return $this->notFound();
+        }
+
+        if (! $gate->available($business)) {
+            return $this->fail('inbound_unavailable', 'Inbound calling is not available.', 503);
+        }
+
+        $active = BrowserSessionToken::resolve($request->input('session_id'), $business, (int) $this->actor($request)->id);
+        $byo = AgencyByoVoice::selectedChannel($business);
+        $matches = $active !== null && ($byo === null
+            ? (int) $active->agency_prospecting_channel_id === 0
+            : ((int) $active->agency_prospecting_channel_id === (int) $byo->id && $active->webrtc_connection_id === trim((string) $byo->voice_webrtc_connection_id)));
+
+        if (! $matches) {
+            return $this->fail('browser_session_required', 'Start a calling session first.', 409);
+        }
+
+        BusinessVoiceBrowserCredential::query()->whereKey($active->id)->update(['presence_at' => now()]);
+
+        return $this->ok(['available' => true]);
+    }
+
+    /** Inbound calls ringing THIS person's phone right now. */
+    public function incoming(Request $request, string $workspaceUid, string $businessUid): JsonResponse
+    {
+        $business = $this->callingBusiness($request, $workspaceUid, $businessUid);
+
+        if ($business === null) {
+            return $this->notFound();
+        }
+
+        $userId = (int) $this->actor($request)->id;
+        $calls = BusinessVoiceCall::query()->where('business_id', $business->id)->where('kind', 'inbound')
+            ->where('status', BusinessVoiceCall::STATUS_INITIATED)->whereNull('claimed_leg_id')
+            ->whereHas('legs', fn ($q) => $q->where('user_id', $userId)->where('status', 'ringing'))
+            ->orderBy('id')->limit(3)->get();
+
+        return $this->ok($calls->map(fn (BusinessVoiceCall $c) => $this->present($c))->all());
+    }
+
+    /** The one-winner claim. Only after this succeeds does the phone answer its audio leg. */
+    public function answer(Request $request, string $workspaceUid, string $businessUid, string $callUid, InboundCallRouter $router): JsonResponse
+    {
+        $call = $this->inboundFor($request, $workspaceUid, $businessUid, $callUid);
+
+        if ($call === null) {
+            return $this->notFound();
+        }
+
+        $result = $router->claim($call, (int) $this->actor($request)->id);
+
+        if (! $result['ok']) {
+            return $this->fail((string) $result['code'], $result['code'] === 'already_answered' ? 'Someone else already answered this call.' : 'This call is no longer ringing.', 409);
+        }
+
+        return $this->ok($this->present($call->refresh()));
+    }
+
+    public function decline(Request $request, string $workspaceUid, string $businessUid, string $callUid, InboundCallRouter $router): JsonResponse
+    {
+        $call = $this->inboundFor($request, $workspaceUid, $businessUid, $callUid);
+
+        if ($call === null) {
+            return $this->notFound();
+        }
+
+        $router->decline($call, (int) $this->actor($request)->id);
+
+        return $this->ok($this->present($call->refresh()));
+    }
+
+    /** Place an outbound call staff-first: rings this phone, dials the contact only once the phone answers. */
+    public function store(Request $request, string $workspaceUid, string $businessUid, CustomerCallPlacer $placer): JsonResponse
+    {
+        $business = $this->callingBusiness($request, $workspaceUid, $businessUid);
+
+        if ($business === null) {
+            return $this->notFound();
+        }
+
+        $v = Validator::make($request->all(), [
+            'contact_uid' => ['required_without:conversation_uid', 'nullable', 'string', 'max:64'],
+            'conversation_uid' => ['required_without:contact_uid', 'nullable', 'string', 'max:64'],
+            'idempotency_key' => ['required', 'string', 'min:8', 'max:64', 'regex:/^[A-Za-z0-9_\-:.]+$/'],
+            'from' => ['sometimes', 'nullable', 'string', 'max:64'],
+        ]);
+
+        if ($v->fails()) {
+            return $this->fail('validation_failed', (string) $v->errors()->first(), 422);
+        }
+
+        $userId = (int) $this->actor($request)->id;
+        $contact = null;
+        $number = null;
+
+        if ($request->filled('contact_uid')) {
+            $contact = Contacts::query()->where('uid', $request->input('contact_uid'))->where('business_id', $business->id)->first();
+
+            if ($contact === null || ! $this->contactReachable($contact, $userId)) {
+                return $this->fail('contact_not_found', 'Contact not found.', 404);
+            }
+        } else {
+            $box = ChatBox::query()->where('uid', $request->input('conversation_uid'))->where('business_id', $business->id)->first();
+
+            if ($box !== null && $box->location_id !== null) {
+                $location = $box->location;
+
+                if ($location === null || ! app(LocationAccessGuard::class)->userCanAccessLocation($userId, $location)) {
+                    $box = null;
+                }
+            }
+
+            if ($box === null) {
+                return $this->fail('conversation_not_found', 'Conversation not found.', 404);
+            }
+
+            $contact = $box->resolveDisplayContact($business);
+
+            if ($contact !== null && ! $this->contactReachable($contact, $userId)) {
+                return $this->fail('conversation_not_found', 'Conversation not found.', 404);
+            }
+
+            $number = '+' . \App\Library\Business\Migration\ChatBoxBusinessBackfillV1::normalizeCounterparty((string) $box->to);
+        }
+
+        try {
+            [$call, $replay] = $placer->place($business, $contact, $userId, (string) $request->input('idempotency_key'), 'browser', $number, $request->input('from'));
+        } catch (CustomerCallRefusedException $e) {
+            return $this->fail($e->reason, $e->getMessage(), $e->httpStatus);
+        }
+
+        $status = $call->status === BusinessVoiceCall::STATUS_FAILED ? 502 : ($replay ? 200 : 202);
+
+        return response()->json(['data' => $this->present($call), 'duplicate' => $replay], $status)->header('Cache-Control', 'no-store');
+    }
+
+    /** End a call from the phone: both legs hang up and the record closes. Only the person on the call may end it. */
+    public function hangup(Request $request, string $workspaceUid, string $businessUid, string $callUid, BrowserCallOrchestrator $orchestrator, InboundCallRouter $inbound): JsonResponse
+    {
+        $business = $this->callingBusiness($request, $workspaceUid, $businessUid);
+        $call = $business === null ? null : BusinessVoiceCall::query()->where('business_id', $business->id)->whereIn('kind', ['customer', 'inbound'])->where('uid', $callUid)->first();
+        $userId = (int) $this->actor($request)->id;
+
+        if ($call === null) {
+            return $this->notFound();
+        }
+
+        if ($call->kind === 'inbound') {
+            if ((int) $call->answered_by_user_id !== $userId) {
+                return $this->notFound();
+            }
+
+            $call = $inbound->userHangup($call);
+        } else {
+            $contact = $call->contact_id === null ? null : Contacts::query()->find($call->contact_id);
+
+            if ((int) $call->initiated_by_user_id !== $userId || ($contact !== null && ! $this->contactReachable($contact, $userId))) {
+                return $this->notFound();
+            }
+
+            $call = $orchestrator->userHangup($call);
+        }
+
+        return $this->ok($this->present($call));
+    }
+
+    private function callingBusiness(Request $request, string $workspaceUid, string $businessUid): ?Business
+    {
+        $resolved = $this->tenant($request, $workspaceUid, $businessUid, MobileBusinessAccess::FEATURE_CRM, null);
+
+        return $resolved !== null && app(CallingAuthority::class)->mayCall($this->actor($request), $resolved[1]) ? $resolved[1] : null;
+    }
+
+    private function inboundFor(Request $request, string $workspaceUid, string $businessUid, string $callUid): ?BusinessVoiceCall
+    {
+        $business = $this->callingBusiness($request, $workspaceUid, $businessUid);
+
+        if ($business === null) {
+            return null;
+        }
+
+        $call = BusinessVoiceCall::query()->where('business_id', $business->id)->where('kind', 'inbound')->where('uid', $callUid)->first();
+        $userId = (int) $this->actor($request)->id;
+
+        return $call !== null && ((int) $call->answered_by_user_id === $userId || $call->legs()->where('user_id', $userId)->exists()) ? $call : null;
+    }
+
+    private function contactReachable(Contacts $contact, int $userId): bool
+    {
+        if ($contact->location_id === null) {
+            return true;
+        }
+
+        $location = $contact->location;
+
+        return $location !== null && app(LocationAccessGuard::class)->userCanAccessLocation($userId, $location);
+    }
+
+    /** @return array<string, mixed> */
+    private function present(BusinessVoiceCall $call): array
+    {
+        $inbound = $call->kind === 'inbound';
+        $person = null;
+
+        if ($call->contact_id !== null) {
+            $business = Business::query()->find($call->business_id);
+            $person = $business === null ? null : (app(ContactDirectory::class)->summaries($business, [(int) $call->contact_id], null)[(int) $call->contact_id] ?? null);
+        }
+
+        return [
+            'id' => (string) $call->uid,
+            'direction' => $inbound ? 'inbound' : 'outbound',
+            'status' => $call->status,
+            'ui_state' => ['requested' => 'connecting', 'initiated' => 'ringing', 'answered' => 'connected', 'ended' => 'ended', 'failed' => 'failed'][$call->status] ?? 'connecting',
+            'channel' => $call->channel,
+            'outcome' => $call->outcome,
+            'failure_code' => $call->failure_code,
+            'initiated_at' => $call->initiated_at?->toIso8601String(),
+            'answered_at' => $call->answered_at?->toIso8601String(),
+            'ended_at' => $call->ended_at?->toIso8601String(),
+            'duration_seconds' => $call->duration_seconds,
+            'contact' => $person === null ? null : ['uid' => $person['uid'], 'name' => $person['name'], 'phone' => $person['phone']],
+            'caller' => $inbound && $call->caller_number !== null ? '+' . ltrim((string) $call->caller_number, '+') : null,
+        ];
+    }
+
+    private function ok(mixed $data, int $status = 200): JsonResponse
+    {
+        return response()->json(['data' => $data], $status)->header('Cache-Control', 'no-store');
+    }
+}

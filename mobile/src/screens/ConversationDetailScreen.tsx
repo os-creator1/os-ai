@@ -1,17 +1,20 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { FlatList, Image, KeyboardAvoidingView, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { ApiError } from '../api/client';
-import type { ConversationDetail, Message } from '../api/types';
+import type { ConversationDetail, Message, Person, ThreadNote } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
 import { isFailed, statusLabel } from '../conversations/status';
+import { pickFromLibrary, takePhoto, type PickedMedia } from '../attachments/picker';
+import { AssignSheet, AttachSheet, ThreadActionsSheet, TemplatesSheet, hasUnfilledPlaceholder, type AttachChoice } from '../conversations/ThreadSheets';
 import { uuidv4 } from '../conversations/uuid';
 import { setActiveConversation } from '../notifications/target';
 import { useRealtime } from '../realtime/RealtimeProvider';
 import type { RootStack } from '../navigation/types';
+import { useOptionalCalls } from '../calling/CallManager';
 import { Button, ErrorState, Icon, IconButton, Text } from '../components';
 import { clockTime, dayLabel, sameDay } from '../format/time';
-import { colors, fontFamilyFor, space } from '../theme';
+import { colors, fontFamilyFor, radius, space } from '../theme';
 import { Loading, useBottomInset, useTopInset } from './ui';
 
 type Props = NativeStackScreenProps<RootStack, 'ConversationDetail'>;
@@ -20,16 +23,18 @@ type Props = NativeStackScreenProps<RootStack, 'ConversationDetail'>;
 type Pending = {
   key: string;
   body: string;
+  /** The photo/video that goes with this message: a resend of the SAME key re-sends the same file. */
+  media?: PickedMedia | null;
   state: 'sending' | 'failed';
   error?: string;
   /** retry = server recorded a failed bubble (use /retry); reply = nothing recorded, resend the SAME key. */
   mode: 'reply' | 'retry';
   canRetry: boolean;
 };
-type Row = (Message & { pending?: false }) | { pending: true; key: string; body: string; state: Pending['state']; error?: string; canRetry: boolean; mode: Pending['mode'] };
+type Row = (Message & { pending?: false }) | { pending: true; key: string; body: string; media?: PickedMedia | null; state: Pending['state']; error?: string; canRetry: boolean; mode: Pending['mode'] };
 type RetryAttempt = { state: 'sending' | 'failed' | 'unconfirmed'; error?: string };
 /** A list entry: a message (sent or pending) or a day separator. */
-type Item = Row | { day: true; key: string; label: string };
+type Item = Row | { day: true; key: string; label: string } | { note: ThreadNote; key: string };
 
 /**
  * Keyed by conversation: opening another conversation (a notification tap while one is already open reuses the route and only
@@ -41,7 +46,7 @@ export function ConversationDetailScreen(props: Props) {
 }
 
 function ConversationThread({ route, navigation }: Props) {
-  const { api, scope } = useAuth();
+  const { api, scope, business } = useAuth();
   const bottomInset = useBottomInset();
   const topInset = useTopInset();
   const uid = route.params.uid;
@@ -52,6 +57,13 @@ function ConversationThread({ route, navigation }: Props) {
   const [refreshing, setRefreshing] = useState(false);
   const [text, setText] = useState('');
   const [pending, setPending] = useState<Pending[]>([]);
+  // Composer mode: a normal reply, or a private note for the team (never sent to the customer).
+  const [mode, setMode] = useState<'reply' | 'note'>('reply');
+  const [sheet, setSheet] = useState<null | 'actions' | 'assign' | 'attach' | 'templates'>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [attachment, setAttachment] = useState<PickedMedia | null>(null);
+  const [attachError, setAttachError] = useState<string | null>(null);
+  const [savingNote, setSavingNote] = useState(false);
   // An older failed bubble is already in server history, not in pending.
   // Keep its attempted retry/error state separately so refusals are visible.
   const [retryAttempts, setRetryAttempts] = useState<Record<string, RetryAttempt>>({});
@@ -236,7 +248,7 @@ function ConversationThread({ route, navigation }: Props) {
     }
   }, [api, scope, uid, data, older, hasMore]);
 
-  const dispatch = useCallback(async (key: string, body: string, mode: Pending['mode']) => {
+  const dispatch = useCallback(async (key: string, body: string, mode: Pending['mode'], media?: PickedMedia | null) => {
     if (!scope || inflight.current.has(key)) return; // a second tap on the same message is a no-op
     inflight.current.add(key);
     if (mode === 'retry') {
@@ -245,7 +257,7 @@ function ConversationThread({ route, navigation }: Props) {
     setPending((p) => p.map((x) => (x.key === key ? { ...x, state: 'sending', error: undefined } : x)));
     try {
       if (mode === 'retry') await api.retry(scope, uid, key);
-      else await api.reply(scope, uid, body, key);
+      else await api.reply(scope, uid, body, key, media ?? null);
       stick.current = true;
       const refreshed = await load();
       if (refreshed === 'superseded') {
@@ -293,15 +305,53 @@ function ConversationThread({ route, navigation }: Props) {
     }
   }, [api, scope, uid, load]);
 
-  const send = useCallback(() => {
+  const runAction = useCallback(async (fn: () => Promise<unknown>) => {
+    if (!scope) return;
+    setActionError(null);
+    try { await fn(); } catch (e) { setActionError(e instanceof Error ? e.message : 'That did not work. Try again.'); }
+  }, [scope]);
+
+  const saveNote = useCallback(async () => {
     const body = text.trim();
-    if (!body) return;
+    if (!body || !scope || savingNote) return;
+    setSavingNote(true);
+    setActionError(null);
+    try {
+      const { note } = await api.addNote(scope, uid, body);
+      stick.current = true;
+      setText('');
+      setData((d) => { const next = d ? { ...d, notes: [...(d.notes ?? []), note] } : d; dataRef.current = next; return next; });
+    } catch (e) {
+      // The typed note stays in the box: nothing is lost on a failure.
+      setActionError(e instanceof Error ? e.message : 'Could not save the note.');
+    } finally {
+      setSavingNote(false);
+    }
+  }, [api, scope, uid, text, savingNote]);
+
+  const send = useCallback(() => {
+    if (mode === 'note') { void saveNote(); return; }
+    const body = text.trim();
+    const media = attachment;
+    if (!body && !media) return;
+    if (hasUnfilledPlaceholder(body)) { setActionError('Replace the {placeholder} in your message before sending.'); return; }
+    setActionError(null);
     const key = uuidv4();
     stick.current = true;
     setText('');
-    setPending((p) => [...p, { key, body, state: 'sending', mode: 'reply', canRetry: false }]);
-    void dispatch(key, body, 'reply');
-  }, [text, dispatch]);
+    setAttachment(null);
+    setPending((p) => [...p, { key, body, media, state: 'sending', mode: 'reply', canRetry: false }]);
+    void dispatch(key, body, 'reply', media);
+  }, [text, attachment, dispatch, mode, saveNote]);
+
+  const choose = useCallback(async (c: AttachChoice) => {
+    if (c === 'templates') { setSheet('templates'); return; }
+    setAttachError(null);
+    const r = await (c === 'camera' ? takePhoto() : pickFromLibrary());
+    if ('media' in r) { setAttachment(r.media); setSheet(null); }
+    else if ('error' in r) setAttachError(r.error);
+    else setSheet(null);
+  }, []);
 
   const rows = useMemo<Row[]>(() => {
     // De-duplicated by id: a live refresh and an earlier page can overlap.
@@ -318,15 +368,31 @@ function ConversationThread({ route, navigation }: Props) {
     const out: Item[] = [];
     let lastDay: string | null = null;
     const today = new Date().toISOString();
+    // Notes and assignment/status events are woven in by time (messages win a tie); unsent bubbles stay last.
+    const notes = [...(data?.notes ?? [])].sort((a, b) => a.id - b.id);
+    let ni = 0;
+    const pushNotesBefore = (limit: string | null) => {
+      while (ni < notes.length && (limit === null || notes[ni].created_at < limit)) {
+        const n = notes[ni++];
+        if (lastDay === null || !sameDay(lastDay, n.created_at)) out.push({ day: true, key: `d-n${n.id}`, label: dayLabel(n.created_at) });
+        lastDay = n.created_at;
+        out.push({ note: n, key: `n-${n.id}` });
+      }
+    };
     for (const r of rows) {
-      const at = 'pending' in r && r.pending ? today : (r as Message).created_at;
+      const isPending = 'pending' in r && r.pending;
+      const at = isPending ? today : (r as Message).created_at;
+      pushNotesBefore(isPending ? null : at);
       if (lastDay === null || !sameDay(lastDay, at)) out.push({ day: true, key: `d-${at}`, label: dayLabel(at) });
       lastDay = at;
       out.push(r);
     }
+    pushNotesBefore(null);
     return out;
-  }, [rows]);
+  }, [rows, data?.notes]);
 
+  const calls = useOptionalCalls();
+  const callsOn = business?.features.calls === true && !!calls;
   const title = data?.conversation?.display_name ?? data?.conversation?.phone ?? route.params.title;
   const phone = data?.conversation?.display_name ? data?.conversation?.phone : null;
   const header = (
@@ -347,14 +413,15 @@ function ConversationThread({ route, navigation }: Props) {
           {phone ? <Text size={12.5} weight="500" color={colors.textSecondary} numberOfLines={1}>{phone}</Text> : null}
         </View>
       )}
-      <View style={s.headerSpacer} />
+      {data && callsOn ? <IconButton icon="phone" accessibilityLabel="Call" testID="thread-call" onPress={() => void calls!.place({ conversation_uid: route.params.uid }, { name: data.conversation?.display_name ?? null, phone: data.conversation?.phone ?? null })} /> : null}
+      {data ? <IconButton icon="more-horizontal" accessibilityLabel="Conversation actions" testID="thread-actions" onPress={() => setSheet('actions')} /> : <View style={s.headerSpacer} />}
     </View>
   );
 
   if (error && !data) return <View style={s.wrap}>{header}<ErrorState title="Conversation didn't load" message={error} onRetry={load} /></View>;
   if (!data) return <View style={s.wrap}>{header}<Loading /></View>;
 
-  const canSend = text.trim() !== '';
+  const canSend = text.trim() !== '' || (mode === 'reply' && attachment !== null);
   return (
     <KeyboardAvoidingView style={s.wrap} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       {header}
@@ -362,7 +429,7 @@ function ConversationThread({ route, navigation }: Props) {
         ref={listRef}
         testID="conversation-messages"
         data={items}
-        keyExtractor={(r) => ('day' in r ? r.key : 'pending' in r && r.pending ? `p-${r.key}` : `m-${(r as Message).id}`)}
+        keyExtractor={(r) => ('day' in r || 'note' in r ? r.key : 'pending' in r && r.pending ? `p-${r.key}` : `m-${(r as Message).id}`)}
         contentContainerStyle={s.thread}
         refreshing={refreshing}
         onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }}
@@ -378,28 +445,69 @@ function ConversationThread({ route, navigation }: Props) {
           : undefined}
         renderItem={({ item }) => ('day' in item
           ? <View style={s.day}><Text variant="caption" color={colors.textSecondary}>{item.label}</Text></View>
+          : 'note' in item ? <NoteRow note={item.note} />
           : <Bubble
               item={item}
               retryAttempt={'pending' in item && item.pending ? undefined : retryAttempts[(item as Message).send_uid ?? '']}
               onRetry={dispatch}
             />)}
       />
+      {actionError ? <Text size={12.5} weight="600" color={colors.danger} style={s.actionError} accessibilityRole="alert" testID="action-error">{actionError}</Text> : null}
+      <View style={s.modeBar}>
+        {(['reply', 'note'] as const).map((m) => (
+          <Pressable key={m} accessibilityRole="tab" accessibilityState={{ selected: mode === m }} testID={`mode-${m}`} onPress={() => { setMode(m); setActionError(null); }}
+            style={[s.modeBtn, mode === m && s.modeOn]}>
+            <Text size={14} weight="600" color={mode === m ? colors.textPrimary : colors.textTertiary}>{m === 'reply' ? 'Reply' : 'Note'}</Text>
+          </Pressable>
+        ))}
+      </View>
+      {mode === 'reply' && attachment ? (
+        <View style={s.attachChip} testID="attachment-chip">
+          <Image source={{ uri: attachment.uri }} style={s.attachThumb} accessibilityLabel="Attached photo" />
+          <Text size={13} color={colors.textSecondary} style={s.flex1} numberOfLines={1}>{attachment.name}</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="Remove attachment" testID="attachment-remove" onPress={() => setAttachment(null)} hitSlop={12}>
+            <Icon name="x" size={18} color={colors.textSecondary} />
+          </Pressable>
+        </View>
+      ) : null}
       <View testID="composer" style={[s.composer, { paddingBottom: space.sm + bottomInset }]}>
+        {mode === 'reply' ? <IconButton icon="plus" accessibilityLabel="Add to message" testID="composer-attach" onPress={() => setSheet('attach')} /> : null}
         <TextInput
-          style={[s.input, fontFamilyFor('400')]}
-          placeholder="Message"
+          style={[s.input, fontFamilyFor('400'), mode === 'note' && s.noteInput]}
+          placeholder={mode === 'note' ? 'Write a note for your team…' : 'Message'}
           placeholderTextColor={colors.textSecondary}
-          accessibilityLabel="Message"
+          accessibilityLabel={mode === 'note' ? 'Internal note' : 'Message'}
           value={text}
           onChangeText={setText}
           multiline
           maxLength={1600}
         />
-        <Pressable accessibilityRole="button" accessibilityLabel="Send" accessibilityState={{ disabled: !canSend }} onPress={send} disabled={!canSend}
-          style={({ pressed }) => [s.send, pressed && { backgroundColor: colors.brandPressed }, !canSend && { opacity: 0.45 }]}>
-          <Icon name="send" size={19} color={colors.onBrand} />
+        <Pressable accessibilityRole="button" accessibilityLabel={mode === 'note' ? 'Save note' : 'Send'} accessibilityState={{ disabled: !canSend }} onPress={send} disabled={!canSend}
+          style={({ pressed }) => [s.send, mode === 'note' && s.sendNote, pressed && { backgroundColor: colors.brandPressed }, !canSend && { opacity: 0.45 }]}>
+          <Icon name={mode === 'note' ? 'check' : 'send'} size={19} color={colors.onBrand} />
         </Pressable>
       </View>
+      {sheet === 'actions' ? (
+        <ThreadActionsSheet title={title ?? 'Conversation'} assignedTo={data.assigned_to ?? null} closed={data.closed === true} onClose={() => setSheet(null)}
+          onMarkUnread={() => { setSheet(null); void runAction(() => api.markUnread(scope!, uid)); }}
+          onAssign={() => setSheet('assign')}
+          onAddNote={() => { setSheet(null); setMode('note'); }}
+          onToggleClosed={() => { setSheet(null); void runAction(async () => {
+            const r = await api.setClosed(scope!, uid, data.closed !== true);
+            await load();
+            if (r.closed) navigation.goBack();
+          }); }} />
+      ) : null}
+      {sheet === 'assign' ? (
+        <AssignSheet current={data.assigned_to ?? null} onClose={() => setSheet(null)}
+          onPick={(p: Person | null) => { setSheet(null); void runAction(async () => { await api.assign(scope!, uid, p?.uid ?? null); await load(); }); }} />
+      ) : null}
+      {sheet === 'attach' ? (
+        <AttachSheet onClose={() => setSheet(null)} onChoose={(c: AttachChoice) => { void choose(c); }} error={attachError} />
+      ) : null}
+      {sheet === 'templates' ? (
+        <TemplatesSheet contactName={data.conversation.display_name} onClose={() => setSheet(null)} onPick={(body) => { setText((cur) => (cur.trim() ? `${cur}\n${body}` : body)); setSheet(null); }} />
+      ) : null}
     </KeyboardAvoidingView>
   );
 }
@@ -407,7 +515,7 @@ function ConversationThread({ route, navigation }: Props) {
 function Bubble({ item, retryAttempt, onRetry }: {
   item: Row;
   retryAttempt?: RetryAttempt;
-  onRetry: (key: string, body: string, mode: Pending['mode']) => void;
+  onRetry: (key: string, body: string, mode: Pending['mode'], media?: PickedMedia | null) => void;
 }) {
   if ('pending' in item && item.pending) {
     const failed = item.state === 'failed';
@@ -420,7 +528,7 @@ function Bubble({ item, retryAttempt, onRetry }: {
             {failed ? item.error : 'Sending…'}
           </Text>
         </View>
-        {failed && item.canRetry ? <RetryLink onPress={() => onRetry(item.key, item.body, item.mode)} /> : null}
+        {failed && item.canRetry ? <RetryLink onPress={() => onRetry(item.key, item.body, item.mode, item.media)} /> : null}
       </View>
     );
   }
@@ -432,7 +540,8 @@ function Bubble({ item, retryAttempt, onRetry }: {
   return (
     <View style={s.group}>
       <View style={[s.bubble, out ? s.out : s.in]}>
-        <Text color={out ? colors.onBrand : colors.textPrimary} style={[s.bodyText, !m.body && s.italic]}>{m.body ?? (m.media_url ? '[media]' : '')}</Text>
+        {m.media_url && /^https?:\/\//i.test(m.media_url) && !/\.(mp4|mov|ogg|qt)(\?|$)/i.test(m.media_url) ? <Image source={{ uri: m.media_url }} style={s.bubbleImage} accessibilityLabel="Photo" testID="bubble-media" /> : null}
+        {m.body || !m.media_url ? <Text color={out ? colors.onBrand : colors.textPrimary} style={[s.bodyText, !m.body && s.italic]}>{m.body ?? ''}</Text> : m.media_url && !/^https?:\/\//i.test(m.media_url) ? <Text color={out ? colors.onBrand : colors.textPrimary} style={s.bodyText}>[media]</Text> : null}
       </View>
       <View style={[s.metaRow, out && s.metaOut]}>
         {failed ? <Icon name="alert-circle" size={13} color={colors.danger} /> : null}
@@ -455,6 +564,25 @@ function Bubble({ item, retryAttempt, onRetry }: {
   );
 }
 
+/** A private team note (yellow card) or an assignment / open-close event (centred line). Neither is ever sent to the customer. */
+function NoteRow({ note }: { note: ThreadNote }) {
+  if (note.kind !== 'note') {
+    return (
+      <View style={s.event}>
+        <Icon name={note.kind === 'assignment' ? 'user' : 'archive'} size={12} color={colors.textSecondary} />
+        <Text size={12} color={colors.textSecondary}>{note.body}{note.author ? ` · ${note.author.split(' ')[0]}` : ''} · {clockTime(note.created_at)}</Text>
+      </View>
+    );
+  }
+  return (
+    <View style={s.note} testID={`note-${note.id}`}>
+      <Text size={11.5} weight="800" color={colors.warning} style={s.noteHead}>INTERNAL NOTE{note.author ? ` · ${note.author.split(' ')[0].toUpperCase()}` : ''}</Text>
+      <Text size={15} style={s.bodyText}>{note.body}</Text>
+      <Text size={11.5} color={colors.textSecondary}>Only your team sees this · {clockTime(note.created_at)}</Text>
+    </View>
+  );
+}
+
 /** "Tap to retry" under a failed outgoing bubble (32pt high, 44pt with hit slop). */
 function RetryLink({ onPress }: { onPress: () => void }) {
   return (
@@ -465,6 +593,10 @@ function RetryLink({ onPress }: { onPress: () => void }) {
 }
 
 const s = StyleSheet.create({
+  attachChip: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: space.md, paddingVertical: 8, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.surface },
+  attachThumb: { width: 44, height: 44, borderRadius: radius.sm, backgroundColor: colors.neutralSoft },
+  flex1: { flex: 1 },
+  bubbleImage: { width: 220, height: 220, borderRadius: radius.sm, marginBottom: 6, backgroundColor: colors.neutralSoft },
   wrap: { flex: 1, backgroundColor: colors.background },
   header: { flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingHorizontal: space.md, paddingBottom: 6, backgroundColor: colors.surface, borderBottomWidth: 1, borderBottomColor: colors.border },
   titleBox: { flex: 1, minWidth: 0, alignItems: 'center', minHeight: 44, justifyContent: 'center' },
@@ -483,6 +615,15 @@ const s = StyleSheet.create({
   metaText: { flexShrink: 1 },
   metaOutText: { alignSelf: 'flex-end', textAlign: 'right', maxWidth: '85%' },
   retry: { alignSelf: 'flex-end', minHeight: 32, justifyContent: 'center' },
+  note: { alignSelf: 'stretch', backgroundColor: colors.warningSoft, borderWidth: 1, borderStyle: 'dashed', borderColor: '#E6C887', borderRadius: 14, padding: 12, gap: 4 },
+  noteHead: { letterSpacing: 0.6 },
+  event: { alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 2 },
+  actionError: { paddingHorizontal: 14, paddingVertical: 4, backgroundColor: colors.surface },
+  modeBar: { flexDirection: 'row', gap: 4, paddingHorizontal: 10, paddingTop: 6, backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.border },
+  modeBtn: { height: 32, paddingHorizontal: 16, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.fill },
+  modeOn: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.borderStrong },
+  noteInput: { backgroundColor: colors.warningSoft, borderColor: '#E6C887' },
+  sendNote: { backgroundColor: colors.warning },
   composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 6, paddingTop: space.sm, paddingHorizontal: 10, backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.border },
   input: { flex: 1, minHeight: 44, maxHeight: 120, borderRadius: 22, borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: colors.composerFill, paddingHorizontal: 16, paddingTop: 11, paddingBottom: 11, fontSize: 16, color: colors.textPrimary },
   send: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center' },

@@ -6,7 +6,7 @@ import { useBottomInset } from '../screens/ui';
 import { colors } from '../theme';
 import { useUnread } from './unread';
 
-const ICONS: Record<string, IconName> = { Conversations: 'message-circle', Calls: 'phone', Settings: 'settings' };
+const ICONS: Record<string, IconName> = { Conversations: 'message-circle', Calendar: 'calendar', Pipeline: 'trello', Calls: 'phone', Settings: 'settings' };
 
 /**
  * The design's tab bar: icon over an 11pt label, brand colour when active, unread dot on Conversations. Drawn

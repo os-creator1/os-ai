@@ -1,0 +1,243 @@
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { PermissionsAndroid, Platform } from 'react-native';
+import type { LiveCall, PlaceTarget } from '../api/voice';
+import { useAuth } from '../auth/AuthContext';
+import type { LegState, VoiceClient, VoiceClientFactory, VoiceLeg } from './voiceClient';
+
+export type Phase = 'idle' | 'incoming' | 'answering' | 'dialing' | 'ringing' | 'connected' | 'ended';
+export type CallView = {
+  phase: Phase; direction: 'inbound' | 'outbound'; callUid: string | null; name: string | null; phone: string | null;
+  muted: boolean; connectedAt: number | null; message: string | null; legReady: boolean;
+};
+export type LineStatus = 'off' | 'connecting' | 'ready' | 'error';
+
+type Ctx = {
+  line: LineStatus; call: CallView | null;
+  place: (target: PlaceTarget, label?: { name: string | null; phone: string | null }) => Promise<void>;
+  answer: () => Promise<void>; decline: () => Promise<void>; hangup: () => Promise<void>;
+  setMuted: (m: boolean) => void; sendDtmf: (d: string) => Promise<void>; dismiss: () => void;
+  /** Re-asks the server whether a call is ringing this phone (called when a call push opens the app). */
+  checkIncoming: () => Promise<void>;
+};
+
+const CallCtx = createContext<Ctx | null>(null);
+export const useCalls = () => { const v = useContext(CallCtx); if (!v) throw new Error('useCalls outside CallManager'); return v; };
+export const useOptionalCalls = () => useContext(CallCtx);
+
+const HEARTBEAT_MS = 30_000;
+const POLL_MS = 2_000;
+const PENDING_OUT_MS = 45_000;
+
+async function defaultEnsureMic(): Promise<boolean> {
+  if (Platform.OS !== 'android') return true;
+  const r = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.RECORD_AUDIO);
+  return r === PermissionsAndroid.RESULTS.GRANTED;
+}
+
+let keySeq = 0;
+const newKey = () => `app-${Date.now().toString(36)}-${(keySeq++).toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+
+/**
+ * The phone's softphone state machine. Safety rules it enforces (the server enforces them again):
+ *  - it answers an audio leg only for a call the SERVER says is ringing this person, or one this person just asked to place;
+ *  - an inbound call is claimed with the server FIRST (one winner), and only then is audio answered;
+ *  - it never dials anyone: the server dials the contact once this phone's leg has answered.
+ */
+export function CallManager({ children, createClient, ensureMic = defaultEnsureMic }: { children: React.ReactNode; createClient: VoiceClientFactory; ensureMic?: () => Promise<boolean> }) {
+  const { api, scope, business, signedIn } = useAuth();
+  const enabled = signedIn && !!scope && business?.features.calls === true;
+  const [line, setLine] = useState<LineStatus>('off');
+  const [call, setCall] = useState<CallView | null>(null);
+
+  const clientRef = useRef<VoiceClient | null>(null);
+  const legRef = useRef<VoiceLeg | null>(null);
+  const sessionRef = useRef<string | null>(null);
+  const pendingOutRef = useRef<{ at: number; uid: string } | null>(null);
+  const callRef = useRef<CallView | null>(null);
+  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const legOff = useRef<(() => void) | null>(null);
+  callRef.current = call;
+
+  const patch = useCallback((p: Partial<CallView>) => setCall((c) => (c ? { ...c, ...p } : c)), []);
+  const stopPoll = () => { if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null; } };
+
+  const finish = useCallback((message: string | null) => {
+    stopPoll();
+    legOff.current?.(); legOff.current = null;
+    try { legRef.current?.hangup(); } catch { /* already ended */ }
+    legRef.current = null;
+    pendingOutRef.current = null;
+    setCall((c) => (c ? { ...c, phase: 'ended', message: message ?? c.message, legReady: false } : c));
+  }, []);
+
+  const applyServer = useCallback((s: LiveCall) => {
+    const cur = callRef.current;
+    if (!cur || cur.callUid !== s.id) return;
+    if (s.ui_state === 'connected' && cur.phase !== 'connected') patch({ phase: 'connected', connectedAt: Date.now(), message: null });
+    else if (s.ui_state === 'ended' || s.ui_state === 'failed') {
+      const out = s.ui_state === 'failed' ? 'The call could not be completed.' : s.outcome === 'declined' ? 'Declined.' : s.answered_at ? 'Call ended.' : s.direction === 'inbound' ? 'Missed call.' : 'No answer.';
+      finish(out);
+    }
+  }, [finish, patch]);
+
+  const startPoll = useCallback((uid: string) => {
+    stopPoll();
+    pollRef.current = setInterval(() => {
+      if (!scope) return;
+      api.callDetail(scope, uid).then(applyServer).catch(() => undefined);
+    }, POLL_MS);
+  }, [api, scope, applyServer]);
+
+  const bindLeg = useCallback((leg: VoiceLeg) => {
+    legOff.current?.();
+    legRef.current = leg;
+    legOff.current = leg.onState((st: LegState) => {
+      if (st === 'active') {
+        const cur = callRef.current;
+        // An inbound call is connected once this leg is live; an outbound one only rings the contact now (the server bridges on answer).
+        if (cur?.direction === 'inbound') patch({ phase: 'connected', connectedAt: Date.now(), message: null });
+        else if (cur && cur.phase === 'dialing') patch({ phase: 'ringing' });
+      } else if (st === 'ended') {
+        const cur = callRef.current;
+        if (cur && cur.phase !== 'ended') {
+          if (cur.callUid && scope) api.callDetail(scope, cur.callUid).then(applyServer).catch(() => finish('Call ended.'));
+          else finish('Call ended.');
+        }
+      }
+    });
+    patch({ legReady: true });
+  }, [api, scope, applyServer, finish, patch]);
+
+  const onIncomingLeg = useCallback(async (leg: VoiceLeg) => {
+    const cur0 = callRef.current;
+    if (cur0 && cur0.phase === 'incoming' && !legRef.current) {
+      // The app was opened from the call push and already knows (from the server) that this call rings: attach the audio leg to it.
+      legRef.current = leg;
+      legOff.current = leg.onState((st) => { if (st === 'ended' && callRef.current?.phase === 'incoming') finish('Missed call.'); });
+      patch({ legReady: true });
+      return;
+    }
+    if (cur0 && cur0.phase !== 'ended' && cur0.phase !== 'idle' && !pendingOutRef.current) { leg.hangup(); return; } // busy
+    const out = pendingOutRef.current;
+    if (out && Date.now() - out.at < PENDING_OUT_MS) {
+      // The staff-first leg of a call THIS person just placed: answer it so the server can dial the contact.
+      if (!(await ensureMic())) { leg.hangup(); finish('Microphone access was blocked. Allow it in Settings to place calls.'); return; }
+      bindLeg(leg);
+      pendingOutRef.current = null; // ONE leg per placed call: anything else that rings meanwhile is busy, never auto-answered
+      try { await leg.answer(); } catch { finish('Could not connect your phone audio. Try again.'); }
+      return;
+    }
+    if (!scope) { leg.hangup(); return; }
+    let ringing: LiveCall[] = [];
+    try { ringing = await api.callsIncoming(scope); } catch { /* treated as not ringing */ }
+    const first = ringing[0];
+    if (!first) { leg.hangup(); return; } // never answer a leg the server does not say is ringing this person
+    legRef.current = leg;
+    setCall({ phase: 'incoming', direction: 'inbound', callUid: first.id, name: first.contact?.name ?? null, phone: first.contact?.phone ?? first.caller, muted: false, connectedAt: null, message: null, legReady: true });
+    legOff.current = leg.onState((st) => { if (st === 'ended' && callRef.current?.phase === 'incoming') finish('Missed call.'); });
+  }, [api, scope, ensureMic, bindLeg, finish, patch]);
+
+  // ---- the signed-in line
+  useEffect(() => {
+    if (!enabled || !scope) { setLine('off'); return; }
+    let cancelled = false;
+    let beat: ReturnType<typeof setInterval> | null = null;
+    const client = createClient();
+    clientRef.current = client;
+    const offIn = client.onIncomingLeg((leg) => { void onIncomingLeg(leg); });
+    const offErr = client.onError(() => { if (!cancelled) setLine('error'); });
+
+    const start = async () => {
+      setLine('connecting');
+      try {
+        const s = await api.callSession(scope);
+        if (cancelled) return;
+        sessionRef.current = s.session_id;
+        await client.connect(s.login_token);
+        if (cancelled) return;
+        setLine('ready');
+        const heartbeat = () => {
+          if (!sessionRef.current) return;
+          api.callPresence(scope, sessionRef.current).catch((e: { code?: string }) => { if (e?.code === 'browser_session_required' && !cancelled) void start(); });
+        };
+        heartbeat();
+        if (beat) clearInterval(beat);
+        beat = setInterval(heartbeat, HEARTBEAT_MS);
+      } catch { if (!cancelled) setLine('error'); }
+    };
+    void start();
+
+    return () => {
+      cancelled = true;
+      if (beat) clearInterval(beat);
+      offIn(); offErr();
+      client.disconnect();
+      clientRef.current = null; sessionRef.current = null;
+      stopPoll(); legOff.current?.(); legOff.current = null; legRef.current = null; pendingOutRef.current = null;
+      setCall(null); setLine('off');
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enabled, scope?.businessUid, scope?.workspaceUid, api]);
+
+  const place = useCallback<Ctx['place']>(async (target, label) => {
+    if (!scope) return;
+    if (line !== 'ready') { setCall({ phase: 'ended', direction: 'outbound', callUid: null, name: label?.name ?? null, phone: label?.phone ?? null, muted: false, connectedAt: null, message: 'Calling is not connected yet. Try again in a moment.', legReady: false }); return; }
+    if (callRef.current && callRef.current.phase !== 'ended') return;
+    setCall({ phase: 'dialing', direction: 'outbound', callUid: null, name: label?.name ?? null, phone: label?.phone ?? null, muted: false, connectedAt: null, message: null, legReady: false });
+    pendingOutRef.current = { at: Date.now(), uid: '' };
+    try {
+      const placed = await api.placeCall(scope, target, newKey());
+      if (pendingOutRef.current) pendingOutRef.current = { at: Date.now(), uid: placed.id }; // not if the staff leg already arrived and consumed it
+      patch({ callUid: placed.id, name: placed.contact?.name ?? label?.name ?? null, phone: placed.contact?.phone ?? label?.phone ?? null });
+      startPoll(placed.id);
+    } catch (e) {
+      pendingOutRef.current = null;
+      finish(e instanceof Error ? e.message : 'The call could not be started.');
+    }
+  }, [api, scope, line, patch, startPoll, finish]);
+
+  const answer = useCallback(async () => {
+    const cur = callRef.current; const leg = legRef.current;
+    if (!scope || !cur || cur.phase !== 'incoming' || !cur.callUid || !leg) return;
+    patch({ phase: 'answering' });
+    if (!(await ensureMic())) { void api.declineCall(scope, cur.callUid).catch(() => undefined); finish('Microphone access was blocked. Allow it in Settings to answer calls.'); return; }
+    try {
+      await api.answerCall(scope, cur.callUid); // the one-winner claim, BEFORE any audio
+    } catch (e) {
+      finish((e as { status?: number })?.status === 409 ? 'Someone else already answered this call.' : 'This call is no longer ringing.');
+      return;
+    }
+    bindLeg(leg);
+    startPoll(cur.callUid);
+    try { await leg.answer(); } catch { void api.hangupCall(scope, cur.callUid).catch(() => undefined); finish('Could not connect your phone audio.'); }
+  }, [api, scope, ensureMic, bindLeg, startPoll, patch, finish]);
+
+  const decline = useCallback(async () => {
+    const cur = callRef.current;
+    if (scope && cur?.callUid && cur.phase === 'incoming') await api.declineCall(scope, cur.callUid).catch(() => undefined);
+    finish('Declined.'); setCall(null);
+  }, [api, scope, finish]);
+
+  const hangup = useCallback(async () => {
+    const cur = callRef.current;
+    if (scope && cur?.callUid && cur.phase !== 'ended') await api.hangupCall(scope, cur.callUid).catch(() => undefined);
+    finish('Call ended.');
+  }, [api, scope, finish]);
+
+  const setMuted = useCallback((m: boolean) => { legRef.current?.setMuted(m); patch({ muted: m }); }, [patch]);
+  const sendDtmf = useCallback(async (d: string) => { await legRef.current?.sendDtmf(d); }, []);
+  const dismiss = useCallback(() => setCall(null), []);
+
+  const checkIncoming = useCallback(async () => {
+    if (!scope || (callRef.current && callRef.current.phase !== 'ended')) return;
+    // Surfaces only what the server says is ringing; the audio leg arrives from the client's own invite.
+    const ringing = await api.callsIncoming(scope).catch(() => [] as LiveCall[]);
+    if (ringing[0] && !callRef.current) {
+      const c = ringing[0];
+      setCall({ phase: 'incoming', direction: 'inbound', callUid: c.id, name: c.contact?.name ?? null, phone: c.contact?.phone ?? c.caller, muted: false, connectedAt: null, message: null, legReady: legRef.current !== null });
+    }
+  }, [api, scope]);
+
+  const value = useMemo<Ctx>(() => ({ line, call, place, answer, decline, hangup, setMuted, sendDtmf, dismiss, checkIncoming }), [line, call, place, answer, decline, hangup, setMuted, sendDtmf, dismiss, checkIncoming]);
+  return <CallCtx.Provider value={value}>{children}</CallCtx.Provider>;
+}

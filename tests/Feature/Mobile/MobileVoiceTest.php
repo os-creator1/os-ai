@@ -1,0 +1,232 @@
+<?php
+
+namespace Tests\Feature\Mobile;
+
+use App\Enums\Entitlement\WorkspacePlanTier;
+use App\Enums\Messaging\BusinessMessagingNumberStatus;
+use App\Models\BusinessVoiceCall;
+use App\Models\ContactGroups;
+use App\Models\Contacts;
+use App\Models\Customer;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
+use Tests\Feature\Messaging\Concerns\CreatesMessagingFixtures;
+use Tests\Feature\Workspace\Concerns\CreatesCustomerContextFixtures;
+use Tests\TestCase;
+
+/**
+ * Live calling from the phone, on the real routers, orchestrator, placer and signed provider webhooks, with a fake Telnyx. Proves the
+ * server side of the phone's softphone: session (token only), presence, inbound claim/decline, staff-first outbound (contact dialled
+ * only after the phone answers, once), hang-up, and tenancy. Audio itself is NOT exercised here (it needs a device).
+ */
+class MobileVoiceTest extends TestCase
+{
+    use CreatesCustomerContextFixtures;
+    use CreatesMessagingFixtures;
+    use RefreshDatabase;
+
+    private const CONN = 'conn_callcontrol_1';
+    private const PHONE = '14155552671';
+    private const JWT = 'aaaa1111.bbbb2222.cccc3333';
+
+    private $customer;
+    private $business;
+    private $workspace;
+    private $number;
+    private $contact;
+    private string $secret;
+    private string $token;
+    private int $seq = 0;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $pair = sodium_crypto_sign_keypair();
+        $this->secret = sodium_crypto_sign_secretkey($pair);
+        config([
+            'messaging.voice.customer_calls.enabled' => true, 'messaging.voice.browser.enabled' => true,
+            'messaging.voice.browser.credential_connection_id' => 'conn_webrtc_1', 'messaging.voice.inbound.enabled' => true,
+            'messaging.voice.connection_id' => self::CONN, 'messaging.voice.webhook_url' => 'https://app.example.test/webhooks/telnyx-voice',
+            'services.telnyx.mode' => 'live', 'services.telnyx.api_key' => 'fixture_api_key_not_a_real_credential',
+            'services.telnyx.webhook_public_key' => base64_encode(sodium_crypto_sign_publickey($pair)),
+        ]);
+
+        [$this->customer, $this->business, $this->workspace] = $this->tenant(WorkspacePlanTier::Growth);
+        $identity = $this->attachIdentity($this->business);
+        $this->number = $this->attachNumber($identity, $this->uniqueNumber(), true, BusinessMessagingNumberStatus::Active, 'num_ref_1');
+        \DB::table('business_messaging_numbers')->where('id', $this->number->id)->update(['number_type' => 'local', 'voice_connection_id' => self::CONN, 'voice_assigned_at' => now()]);
+        $this->number->refresh();
+        $group = ContactGroups::create(['customer_id' => $this->customer->user_id, 'name' => 'g', 'status' => true]);
+        $this->contact = Contacts::create(['customer_id' => $this->customer->user_id, 'business_id' => $this->business->id, 'group_id' => $group->id, 'phone' => self::PHONE, 'status' => 'subscribe']);
+
+        Http::fake(['api.telnyx.com/v2/*' => function (Request $r) {
+            $url = $r->url();
+            if (str_ends_with($url, '/telephony_credentials')) {
+                return Http::response(['data' => ['id' => 'cred_1', 'sip_username' => 'gencredabc', 'sip_password' => 'SECRET_SIP_PASSWORD']], 201);
+            }
+            if (str_ends_with($url, '/token')) {
+                return Http::response(self::JWT, 201);
+            }
+            if (str_contains($url, '/actions/')) {
+                return Http::response(['data' => ['result' => 'ok']], 200);
+            }
+            if (str_ends_with($url, '/calls')) {
+                $this->seq++;
+
+                return Http::response(['data' => ['call_control_id' => (str_starts_with((string) $r['to'], 'sip:') ? 'agent-' : 'contact-') . $this->seq]], 200);
+            }
+
+            return Http::response([], 404);
+        }]);
+
+        $this->customer->permissions = Customer::customerPermissions();
+        $this->customer->save();
+        $user = $this->customer->user;
+        $user->forceFill(['password' => Hash::make('correct-horse-battery'), 'email_verified_at' => now()])->save();
+        $this->app['auth']->forgetGuards();
+        $this->token = $this->postJson('/api/mobile/v1/auth/login', [
+            'email' => $user->email, 'password' => 'correct-horse-battery',
+            'device' => ['installation_id' => 'install-' . Str::random(8), 'platform' => 'android'],
+        ])->assertOk()->json('data.token');
+    }
+
+    private function api(string $method, string $tail, array $body = [])
+    {
+        $this->app['auth']->forgetGuards();
+
+        return $this->withHeaders(['Authorization' => 'Bearer ' . $this->token])
+            ->json($method, "/api/mobile/v1/workspaces/{$this->workspace->uid}/businesses/{$this->business->uid}/{$tail}", $body);
+    }
+
+    private function hook(string $eventId, string $type, string $callId, array $extra = [], ?string $clientState = null)
+    {
+        $payload = ['call_control_id' => $callId] + $extra + ($clientState !== null ? ['client_state' => $clientState] : []);
+        $body = json_encode(['data' => ['id' => $eventId, 'event_type' => $type, 'occurred_at' => now()->toIso8601String(), 'payload' => $payload]]);
+        $ts = (string) time();
+        $sig = base64_encode(sodium_crypto_sign_detached($ts . '|' . $body, $this->secret));
+        $this->app['auth']->forgetGuards();
+
+        return $this->call('POST', route('webhooks.telnyx_voice'), [], [], [], ['HTTP_TELNYX_SIGNATURE_ED25519' => $sig, 'HTTP_TELNYX_TIMESTAMP' => $ts, 'CONTENT_TYPE' => 'application/json'], $body);
+    }
+
+    /** @return list<Request> */
+    private function sent(callable $filter): array
+    {
+        return array_values(array_filter(array_map(fn ($pair) => $pair[0], Http::recorded()->all()), $filter));
+    }
+
+    private function dials(bool $toPhone): array
+    {
+        return $this->sent(fn (Request $r) => $r->method() === 'POST' && str_ends_with($r->url(), '/calls') && (str_starts_with((string) $r['to'], 'sip:') === $toPhone));
+    }
+
+    private function online(): void
+    {
+        $s = $this->api('POST', 'calls/session')->assertOk();
+        $this->api('POST', 'calls/presence', ['session_id' => $s->json('data.session_id')])->assertOk();
+    }
+
+    private function ring(string $event = 'evt-in-1', string $ccid = 'caller-1')
+    {
+        return $this->hook($event, 'call.initiated', $ccid, ['direction' => 'incoming', 'from' => '+' . self::PHONE, 'to' => $this->number->phone_number, 'connection_id' => self::CONN]);
+    }
+
+    public function test_a_session_returns_only_a_login_token_and_presence_needs_the_matching_session(): void
+    {
+        $r = $this->api('POST', 'calls/session')->assertOk()->assertJsonPath('data.login_token', self::JWT);
+        $this->assertStringNotContainsString('SECRET_SIP_PASSWORD', $r->getContent());
+        $this->assertStringNotContainsString('fixture_api_key', $r->getContent());
+        $this->assertStringContainsString('no-store', (string) $r->headers->get('Cache-Control'));
+
+        $this->api('POST', 'calls/presence', ['session_id' => $r->json('data.session_id')])->assertOk()->assertJsonPath('data.available', true);
+        $this->api('POST', 'calls/presence', ['session_id' => 'forged'])->assertStatus(409)->assertJsonPath('error.code', 'browser_session_required');
+    }
+
+    public function test_an_inbound_call_rings_the_phone_and_exactly_one_answer_wins(): void
+    {
+        \App\Models\BusinessInboundCallSetting::create(['business_id' => $this->business->id, 'mode' => 'browser', 'browser_ring_secs' => 20]);
+        $this->online();
+        $this->ring()->assertOk()->assertJsonPath('status', 'applied');
+        $call = BusinessVoiceCall::where('kind', 'inbound')->firstOrFail();
+
+        $incoming = $this->api('GET', 'calls/incoming')->assertOk()->json('data');
+        $this->assertSame([$call->uid], array_column($incoming, 'id'));
+
+        $this->api('POST', "calls/{$call->uid}/answer")->assertOk()->assertJsonPath('data.id', $call->uid);
+        $this->api('POST', "calls/{$call->uid}/answer")->assertStatus(409);
+        $this->assertSame([], $this->api('GET', 'calls/incoming')->json('data'));
+        $this->api('POST', "calls/{$call->uid}/hangup")->assertOk();
+    }
+
+    public function test_declining_an_inbound_call_clears_it_from_the_phone(): void
+    {
+        \App\Models\BusinessInboundCallSetting::create(['business_id' => $this->business->id, 'mode' => 'browser', 'browser_ring_secs' => 20]);
+        $this->online();
+        $this->ring()->assertOk();
+        $call = BusinessVoiceCall::where('kind', 'inbound')->firstOrFail();
+
+        $this->api('POST', "calls/{$call->uid}/decline")->assertOk();
+        $this->assertSame([], $this->api('GET', 'calls/incoming')->json('data'));
+        $this->api('POST', "calls/{$call->uid}/answer")->assertStatus(409);
+    }
+
+    public function test_an_outbound_call_rings_the_phone_first_and_dials_the_contact_once_only_after_the_phone_answers(): void
+    {
+        $this->online();
+        $placed = $this->api('POST', 'calls', ['contact_uid' => $this->contact->uid, 'idempotency_key' => 'req-key-0001'])->assertStatus(202);
+        $uid = $placed->json('data.id');
+
+        $this->assertCount(1, $this->dials(true), 'the phone is rung');
+        $this->assertCount(0, $this->dials(false), 'the contact is NOT dialled yet');
+        // A repeated tap is a replay, never a second call.
+        $this->api('POST', 'calls', ['contact_uid' => $this->contact->uid, 'idempotency_key' => 'req-key-0001'])->assertStatus(200)->assertJsonPath('duplicate', true);
+        $this->assertCount(1, $this->dials(true));
+
+        $state = $this->dials(true)[0]['client_state'];
+        $this->hook('evt-ans-1', 'call.answered', 'agent-1', [], $state)->assertOk();
+        $this->assertCount(1, $this->dials(false), 'the contact is dialled once the phone has answered');
+        $this->hook('evt-ans-1', 'call.answered', 'agent-1', [], $state); // replayed webhook
+        $this->hook('evt-ans-2', 'call.answered', 'agent-1', [], $state); // and a re-delivered answer under a new id
+        $this->assertCount(1, $this->dials(false), 'replays never dial the contact twice');
+
+        $this->api('POST', "calls/{$uid}/hangup")->assertOk();
+        $this->assertContains(BusinessVoiceCall::where('uid', $uid)->value('status'), ['ended', 'failed']);
+    }
+
+    public function test_tenancy_a_foreign_call_is_a_404_and_a_bad_token_is_401(): void
+    {
+        $this->api('POST', 'calls/' . Str::uuid() . '/answer')->assertNotFound();
+        $this->api('POST', 'calls/' . Str::uuid() . '/hangup')->assertNotFound();
+        $this->api('POST', 'calls', ['contact_uid' => (string) Str::uuid(), 'idempotency_key' => 'req-key-0002'])->assertNotFound();
+
+        $this->app['auth']->forgetGuards();
+        $this->withHeaders(['Authorization' => 'Bearer bad'])->postJson("/api/mobile/v1/workspaces/{$this->workspace->uid}/businesses/{$this->business->uid}/calls/session")->assertUnauthorized();
+    }
+
+    public function test_an_inbound_ring_sends_one_privacy_safe_push_per_phone_and_a_replayed_ring_sends_none(): void
+    {
+        config(['mobile.push.enabled' => true, 'mobile.push.expo_url' => 'https://exp.test/push']);
+        Http::fake(['exp.test/*' => Http::response(['data' => [['status' => 'ok']]], 200)]);
+        $this->app['auth']->forgetGuards();
+        $this->withHeaders(['Authorization' => 'Bearer ' . $this->token])
+            ->putJson('/api/mobile/v1/devices/current', ['push_provider' => 'expo', 'push_token' => 'ExponentPushToken[cccccccccccccccccccccc]'])->assertOk();
+        \App\Models\BusinessInboundCallSetting::create(['business_id' => $this->business->id, 'mode' => 'browser', 'browser_ring_secs' => 20]);
+        $this->online();
+
+        $this->ring('evt-push-1', 'caller-9')->assertOk();
+        $call = BusinessVoiceCall::where('kind', 'inbound')->firstOrFail();
+        $pushes = $this->sent(fn (Request $r) => str_starts_with($r->url(), 'https://exp.test'));
+
+        $this->assertCount(1, $pushes);
+        $message = $pushes[0]->data()[0];
+        $this->assertSame('Incoming call', $message['body']);
+        $this->assertSame(['v' => 1, 't' => 'call', 'b' => $this->business->uid, 'c' => $call->uid], $message['data']);
+        $this->assertStringNotContainsString(self::PHONE, json_encode($message), 'the lock screen payload carries no caller number');
+
+        $this->ring('evt-push-1', 'caller-9')->assertOk(); // provider replays the same ring
+        $this->assertCount(1, $this->sent(fn (Request $r) => str_starts_with($r->url(), 'https://exp.test')));
+    }
+}

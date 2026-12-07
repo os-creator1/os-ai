@@ -1,0 +1,56 @@
+<?php
+
+namespace App\Jobs\Mobile;
+
+use App\Library\Mobile\MobileRecipients;
+use App\Library\Mobile\Push\MobilePushSender;
+use App\Library\Voice\CallingAuthority;
+use App\Models\Business;
+use App\Models\BusinessVoiceCall;
+use App\Models\User;
+use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Foundation\Bus\Dispatchable;
+use Illuminate\Queue\InteractsWithQueue;
+use Illuminate\Queue\SerializesModels;
+
+/**
+ * "A call is ringing for you" push for ONE user and ONE call. Re-checks at run time that the call still rings this user (a call that was
+ * answered, declined or expired while the job waited must not ring a phone), that the session is live and that the person may still call.
+ */
+class SendMobileCallPush implements ShouldQueue
+{
+    use Dispatchable;
+    use InteractsWithQueue;
+    use Queueable;
+    use SerializesModels;
+
+    public int $tries = 3;
+
+    public function __construct(public readonly int $userId, public readonly int $callId)
+    {
+    }
+
+    /** @return list<int> */
+    public function backoff(): array
+    {
+        return [5, 15];
+    }
+
+    public function handle(MobileRecipients $recipients, MobilePushSender $push, CallingAuthority $authority): void
+    {
+        $call = BusinessVoiceCall::query()->find($this->callId);
+        $user = User::query()->find($this->userId);
+        $business = $call === null ? null : Business::query()->find($call->business_id);
+
+        if ($call === null || $user === null || $business === null || $call->status !== BusinessVoiceCall::STATUS_INITIATED || $call->claimed_leg_id !== null) {
+            return;
+        }
+
+        if (! $call->legs()->where('user_id', $user->id)->where('status', 'ringing')->exists() || ! $authority->mayCall($user, $business)) {
+            return;
+        }
+
+        $push->sendIncomingCall($recipients->pushDevicesFor($user), 'call:' . $call->uid, (string) $business->uid, (string) $call->uid);
+    }
+}

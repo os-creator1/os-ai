@@ -3,6 +3,9 @@ import { useFonts } from 'expo-font';
 import React, { useEffect, useState } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider } from './src/auth/AuthContext';
+import { CallManager } from './src/calling/CallManager';
+import { createTelnyxClient } from './src/calling/telnyxClient';
+import { CallOverlay } from './src/screens/CallScreen';
 import { Navigation } from './src/navigation';
 import { installNotificationHandler } from './src/notifications/handler';
 import { RealtimeProvider } from './src/realtime/RealtimeProvider';
@@ -32,7 +35,10 @@ export default function App() {
       {fontsSettled ? (
         <AuthProvider>
           <RealtimeProvider createTransport={createPusherTransport}>
-            <Navigation />
+            <CallManager createClient={createTelnyxClient}>
+              <Navigation />
+              <CallOverlay />
+            </CallManager>
           </RealtimeProvider>
           <StatusBar style="dark" />
         </AuthProvider>

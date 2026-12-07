@@ -49,9 +49,10 @@ function setup(businesses: any[], meImpl?: () => Promise<any>) {
 
 describe('parseNotificationTarget', () => {
   it('accepts only the exact opaque shape', () => {
-    expect(parseNotificationTarget(payload('biz-aaaaaaaa', 'conv-uid-0001'))).toEqual({ businessUid: 'biz-aaaaaaaa', conversationUid: 'conv-uid-0001' });
+    expect(parseNotificationTarget(payload('biz-aaaaaaaa', 'conv-uid-0001'))).toEqual({ businessUid: 'biz-aaaaaaaa', kind: 'message', uid: 'conv-uid-0001', conversationUid: 'conv-uid-0001' });
     expect(parseNotificationTarget({ v: 2, t: 'message', b: 'biz-aaaaaaaa', c: 'conv-uid-0001' })).toBeNull();
-    expect(parseNotificationTarget({ v: 1, t: 'call', b: 'biz-aaaaaaaa', c: 'conv-uid-0001' })).toBeNull();
+    expect(parseNotificationTarget({ v: 1, t: 'telepathy', b: 'biz-aaaaaaaa', c: 'conv-uid-0001' })).toBeNull();
+    expect(parseNotificationTarget({ v: 1, t: 'call', b: 'biz-aaaaaaaa', c: 'call-uid-0001' })).toEqual({ businessUid: 'biz-aaaaaaaa', kind: 'call', uid: 'call-uid-0001', conversationUid: 'call-uid-0001' });
     expect(parseNotificationTarget({ v: 1, t: 'message', b: '../../etc', c: 'conv-uid-0001' })).toBeNull();
     expect(parseNotificationTarget({ v: 1, t: 'message', b: 'biz-aaaaaaaa' })).toBeNull();
     expect(parseNotificationTarget(null)).toBeNull();

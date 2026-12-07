@@ -1,5 +1,5 @@
 import type {
-  CallingCapability, ContactProfile, ConversationDetail, ConversationSummary, LoginResult, Me, RealtimeConfig, Scope, SendResult, TwoFactorChallenge, TwoFactorMethod,
+  CallingCapability, ContactHit, EmailSendResult, EmailThread, EmailThreadSummary, LocationOption, ContactProfile, SenderNumber, StartedConversation, InboxFilter, Person, SmsTemplate, ThreadNote, ConversationDetail, ConversationSummary, LoginResult, Me, RealtimeConfig, Scope, SendResult, TwoFactorChallenge, TwoFactorMethod,
 } from './types';
 
 export class ApiError extends Error {
@@ -10,10 +10,18 @@ export class ApiError extends Error {
     /** Server says a deliberate Retry is meaningful (a failed message that was recorded). */
     public retryable: boolean = false,
     public sendUid: string | null = null,
+    /** Fresh availability the server attaches when a booking lost its slot (409 slot_unavailable). */
+    public slots: SlotDay | null = null,
   ) {
     super(message);
   }
 }
+
+import type { LiveCall, PlaceTarget, VoiceSession } from './voice';
+import type { CallNumber, CallRow } from './calls';
+import type { Board, Deal, DealStatus, Pipeline } from './opportunities';
+import type { Appointment, BookingType, CalendarLocation, SlotDay } from './calendar';
+import type { ActivityCategory, ActivityItem, Preferences } from './activity';
 
 export type DeviceInfo = { installation_id: string; platform: 'ios' | 'android'; name?: string; app_version?: string };
 
@@ -29,20 +37,22 @@ type Deps = {
 export function createApi({ baseUrl, getToken, onUnauthorized, fetchImpl }: Deps) {
   const f = fetchImpl ?? fetch;
 
-  async function call<T>(method: string, path: string, body?: unknown, auth = true, raw = false): Promise<T> {
+  async function call<T>(method: string, path: string, body?: unknown, auth = true, raw = false, timeoutMs = 20000): Promise<T> {
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 20000);
-    const headers: Record<string, string> = { Accept: 'application/json', 'Content-Type': 'application/json' };
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    const multipart = typeof FormData !== 'undefined' && body instanceof FormData;
+    // multipart: let fetch set Content-Type (with its boundary).
+    const headers: Record<string, string> = multipart ? { Accept: 'application/json' } : { Accept: 'application/json', 'Content-Type': 'application/json' };
     const token = getToken();
     if (auth && token) headers.Authorization = `Bearer ${token}`;
     try {
       const res = await f(`${baseUrl}/api/mobile/v1/${path}`, {
-        method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: ctrl.signal,
+        method, headers, body: body === undefined ? undefined : multipart ? (body as FormData) : JSON.stringify(body), signal: ctrl.signal,
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
         if (res.status === 401 && auth) onUnauthorized();
-        throw new ApiError(res.status, json?.error?.code ?? 'error', json?.error?.message ?? 'Request failed', json?.error?.retryable === true, json?.error?.send_uid ?? null);
+        throw new ApiError(res.status, json?.error?.code ?? 'error', json?.error?.message ?? 'Request failed', json?.error?.retryable === true, json?.error?.send_uid ?? null, json?.error?.slots ?? null);
       }
       return raw || json.data === undefined ? json : json.data;
     } catch (e) {
@@ -69,20 +79,98 @@ export function createApi({ baseUrl, getToken, onUnauthorized, fetchImpl }: Deps
     registerPush: (push_provider: 'expo' | 'fcm' | 'apns', push_token: string, app_version?: string) =>
       call<{ push_registered: boolean }>('PUT', 'devices/current', { push_provider, push_token, app_version }),
     unregisterPush: () => call<{ push_registered: boolean }>('DELETE', 'devices/current'),
-    conversations: async (s: Scope, q: { filter?: 'all' | 'unread' | 'read'; search?: string; page?: number } = {}) => {
+    conversations: async (s: Scope, q: { filter?: InboxFilter; search?: string; page?: number; location?: string } = {}) => {
       const p = new URLSearchParams();
       if (q.filter) p.set('filter', q.filter);
       if (q.search) p.set('search', q.search);
       if (q.page) p.set('page', String(q.page));
-      return call<{ data: ConversationSummary[]; meta: { page: number; next_page: number | null } }>('GET', `${base(s)}/conversations?${p}`, undefined, true, true);
+      if (q.location) p.set('location', q.location);
+      return call<{ data: ConversationSummary[]; meta: { page: number; next_page: number | null; total?: number } }>('GET', `${base(s)}/conversations?${p}`, undefined, true, true);
     },
     conversation: (s: Scope, uid: string, beforeId?: number) => call<ConversationDetail>('GET', `${base(s)}/conversations/${encodeURIComponent(uid)}${beforeId === undefined ? '' : `?before_id=${beforeId}`}`),
     markRead: (s: Scope, uid: string) => call<{ uid: string; unread: boolean }>('POST', `${base(s)}/conversations/${encodeURIComponent(uid)}/read`),
     /** `idempotencyKey` identifies ONE logical message: resending the same key can never produce a second SMS. */
-    reply: (s: Scope, uid: string, body: string, idempotencyKey: string) =>
-      call<SendResult>('POST', `${base(s)}/conversations/${encodeURIComponent(uid)}/reply`, { body, idempotency_key: idempotencyKey }),
+    reply: (s: Scope, uid: string, body: string, idempotencyKey: string, media?: { uri: string; name: string; type: string } | null) => {
+      const path = `${base(s)}/conversations/${encodeURIComponent(uid)}/reply`;
+      if (!media) return call<SendResult>('POST', path, { body, idempotency_key: idempotencyKey });
+      const form = new FormData();
+      form.append('body', body);
+      form.append('idempotency_key', idempotencyKey);
+      // React Native's FormData takes a {uri,name,type} descriptor for a file part.
+      form.append('media', media as unknown as Blob);
+      return call<SendResult>('POST', path, form, true, false, 60000); // uploads get a longer bound
+    },
+    /** Reply to / forward one recorded email through the connected business sender. `sendToken` identifies ONE logical send. */
+    emailReply: (s: Scope, messageUid: string, subject: string, body: string, sendToken: string) =>
+      call<EmailSendResult>('POST', `${base(s)}/email/messages/${encodeURIComponent(messageUid)}/reply`, { subject, body, send_token: sendToken }),
+    emailForward: (s: Scope, messageUid: string, contactUid: string, body: string, sendToken: string) =>
+      call<EmailSendResult>('POST', `${base(s)}/email/messages/${encodeURIComponent(messageUid)}/forward`, { contact_uid: contactUid, body, send_token: sendToken }),
     retry: (s: Scope, uid: string, sendUid: string) =>
       call<SendResult>('POST', `${base(s)}/conversations/${encodeURIComponent(uid)}/retry`, { send_uid: sendUid }),
+    addNote: (s: Scope, uid: string, body: string) => call<{ note: ThreadNote }>('POST', `${base(s)}/conversations/${encodeURIComponent(uid)}/notes`, { body }),
+    assign: (s: Scope, uid: string, userUid: string | null) =>
+      call<{ uid: string; assigned_to: Person | null }>('POST', `${base(s)}/conversations/${encodeURIComponent(uid)}/assign`, { user_uid: userUid }),
+    markUnread: (s: Scope, uid: string) => call<{ uid: string; unread: boolean }>('POST', `${base(s)}/conversations/${encodeURIComponent(uid)}/unread`),
+    setClosed: (s: Scope, uid: string, closed: boolean) =>
+      call<{ uid: string; closed: boolean }>('POST', `${base(s)}/conversations/${encodeURIComponent(uid)}/${closed ? 'close' : 'reopen'}`),
+    team: (s: Scope) => call<Person[]>('GET', `${base(s)}/team`),
+    templates: (s: Scope, search?: string) => call<SmsTemplate[]>('GET', `${base(s)}/templates${search ? `?search=${encodeURIComponent(search)}` : ''}`),
+    searchContacts: (s: Scope, search: string) => call<ContactHit[]>('GET', `${base(s)}/contacts?search=${encodeURIComponent(search)}`),
+    senders: (s: Scope) => call<SenderNumber[]>('GET', `${base(s)}/senders`),
+    /** First text of a new conversation. `idempotencyKey` identifies ONE logical message exactly as for reply(). */
+    startConversation: (s: Scope, b: { contact_uid?: string; phone?: string; from?: string; body: string }, idempotencyKey: string) =>
+      call<StartedConversation>('POST', `${base(s)}/conversations`, { ...b, idempotency_key: idempotencyKey }),
+    locations: (s: Scope) => call<LocationOption[]>('GET', `${base(s)}/locations`),
+    emailThreads: (s: Scope, q: { filter?: 'all' | 'unread'; search?: string; page?: number } = {}) => {
+      const p = new URLSearchParams();
+      if (q.filter) p.set('filter', q.filter);
+      if (q.search) p.set('search', q.search);
+      if (q.page) p.set('page', String(q.page));
+      return call<{ data: EmailThreadSummary[]; meta: { page: number; next_page: number | null; total?: number } }>('GET', `${base(s)}/email/threads?${p}`, undefined, true, true);
+    },
+    emailThread: (s: Scope, key: string) => call<EmailThread>('GET', `${base(s)}/email/threads/${encodeURIComponent(key)}`),
+    emailThreadAction: (s: Scope, key: string, action: 'unread' | 'archive') =>
+      call<{ key: string; action: string }>('POST', `${base(s)}/email/threads/${encodeURIComponent(key)}/${action}`),
+    activity: (s: Scope, category?: ActivityCategory) =>
+      call<{ data: ActivityItem[]; meta: { unread: number } }>('GET', `${base(s)}/activity${category ? `?category=${category}` : ''}`, undefined, true, true),
+    markActivityRead: (s: Scope, b: { key: string } | { all: true }) => call<{ ok: boolean }>('POST', `${base(s)}/activity/read`, b),
+    notificationPreferences: (s: Scope) => call<{ preferences: Preferences }>('GET', `${base(s)}/notification-preferences`),
+    updateNotificationPreferences: (s: Scope, preferences: Partial<Preferences>) =>
+      call<{ preferences: Preferences }>('PUT', `${base(s)}/notification-preferences`, { preferences }),
+    calendarLocations: (s: Scope) => call<{ timezone: string; locations: CalendarLocation[] }>('GET', `${base(s)}/calendar/locations`),
+    appointments: (s: Scope, from: string, to: string) =>
+      call<{ data: Appointment[]; meta: { timezone: string } }>('GET', `${base(s)}/calendar/appointments?from=${from}&to=${to}`, undefined, true, true),
+    appointment: (s: Scope, locationUid: string, uid: string) => call<Appointment>('GET', `${base(s)}/calendar/locations/${encodeURIComponent(locationUid)}/appointments/${encodeURIComponent(uid)}`),
+    bookingTypes: (s: Scope, locationUid: string) => call<BookingType[]>('GET', `${base(s)}/calendar/locations/${encodeURIComponent(locationUid)}/booking-types`),
+    bookableContacts: (s: Scope, locationUid: string, search: string) =>
+      call<ContactHit[]>('GET', `${base(s)}/calendar/locations/${encodeURIComponent(locationUid)}/contacts?search=${encodeURIComponent(search)}`),
+    slots: (s: Scope, locationUid: string, bookingTypeUid: string, date: string) =>
+      call<SlotDay>('GET', `${base(s)}/calendar/locations/${encodeURIComponent(locationUid)}/slots?booking_type_uid=${encodeURIComponent(bookingTypeUid)}&date=${date}`),
+    bookAppointment: (s: Scope, locationUid: string, b: { booking_type_uid: string; contact_uid: string; date: string; time: string }) =>
+      call<Appointment>('POST', `${base(s)}/calendar/locations/${encodeURIComponent(locationUid)}/appointments`, b),
+    rescheduleAppointment: (s: Scope, locationUid: string, uid: string, b: { date: string; time: string }) =>
+      call<Appointment>('POST', `${base(s)}/calendar/locations/${encodeURIComponent(locationUid)}/appointments/${encodeURIComponent(uid)}/reschedule`, b),
+    cancelAppointment: (s: Scope, locationUid: string, uid: string, reason?: string) =>
+      call<Appointment>('POST', `${base(s)}/calendar/locations/${encodeURIComponent(locationUid)}/appointments/${encodeURIComponent(uid)}/cancel`, { reason }),
+    pipelines: (s: Scope) => call<Pipeline[]>('GET', `${base(s)}/opportunities/pipelines`),
+    board: (s: Scope, pipelineUid: string | undefined, status: DealStatus | 'all', q: string) =>
+      call<Board>('GET', `${base(s)}/opportunities?status=${status}${pipelineUid ? `&pipeline=${encodeURIComponent(pipelineUid)}` : ''}${q ? `&q=${encodeURIComponent(q)}` : ''}`),
+    deal: (s: Scope, uid: string) => call<Deal>('GET', `${base(s)}/opportunities/${encodeURIComponent(uid)}`),
+    createDeal: (s: Scope, b: { title: string; contact_uid: string; pipeline_uid: string; stage_uid?: string; value?: string }) => call<Deal>('POST', `${base(s)}/opportunities`, b),
+    updateDeal: (s: Scope, uid: string, b: { title: string; value?: string }) => call<Deal>('POST', `${base(s)}/opportunities/${encodeURIComponent(uid)}`, b),
+    moveDeal: (s: Scope, uid: string, stageUid: string, fromStageUid?: string) => call<Deal>('POST', `${base(s)}/opportunities/${encodeURIComponent(uid)}/move`, { stage_uid: stageUid, from_stage_uid: fromStageUid }),
+    dealAction: (s: Scope, uid: string, action: 'won' | 'lost' | 'reopen', reason?: string) => call<Deal>('POST', `${base(s)}/opportunities/${encodeURIComponent(uid)}/${action}`, reason ? { reason } : {}),
+    callHistory: (s: Scope) => call<CallRow[]>('GET', `${base(s)}/calls`),
+    callNumbers: (s: Scope) => call<CallNumber[]>('GET', `${base(s)}/calls/numbers`),
+    callSession: (s: Scope) => call<VoiceSession>('POST', `${base(s)}/calls/session`, {}),
+    callPresence: (s: Scope, sessionId: string) => call<{ available: boolean }>('POST', `${base(s)}/calls/presence`, { session_id: sessionId }),
+    callsIncoming: (s: Scope) => call<LiveCall[]>('GET', `${base(s)}/calls/incoming`),
+    callDetail: (s: Scope, uid: string) => call<LiveCall>('GET', `${base(s)}/calls/${encodeURIComponent(uid)}`),
+    placeCall: (s: Scope, target: PlaceTarget, idempotencyKey: string, from?: string) =>
+      call<LiveCall>('POST', `${base(s)}/calls`, { ...target, idempotency_key: idempotencyKey, ...(from ? { from } : {}) }),
+    answerCall: (s: Scope, uid: string) => call<LiveCall>('POST', `${base(s)}/calls/${encodeURIComponent(uid)}/answer`, {}),
+    declineCall: (s: Scope, uid: string) => call<LiveCall>('POST', `${base(s)}/calls/${encodeURIComponent(uid)}/decline`, {}),
+    hangupCall: (s: Scope, uid: string) => call<LiveCall>('POST', `${base(s)}/calls/${encodeURIComponent(uid)}/hangup`, {}),
     realtimeConfig: () => call<RealtimeConfig>('GET', 'realtime/config'),
     /** Pusher-protocol channel authorization for a mobile token. Resolves to the signed auth payload. */
     broadcastAuth: (socketId: string, channelName: string) =>

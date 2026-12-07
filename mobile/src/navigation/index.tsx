@@ -1,18 +1,33 @@
-import React from 'react';
+import React, { useEffect } from 'react';
+import { AppState } from 'react-native';
+import { useOptionalCalls } from '../calling/CallManager';
 import { CommonActions, DefaultTheme, NavigationContainer, createNavigationContainerRef, type Theme } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useAuth } from '../auth/AuthContext';
+import { AboutScreen } from '../screens/AboutScreen';
 import { BusinessSelectorScreen } from '../screens/BusinessSelectorScreen';
 import { CallsScreen } from '../screens/CallsScreen';
 import { ContactProfileScreen } from '../screens/ContactProfileScreen';
 import { ConversationDetailScreen } from '../screens/ConversationDetailScreen';
 import { ConversationsScreen } from '../screens/ConversationsScreen';
+import { NewConversationScreen } from '../screens/NewConversationScreen';
+import { EmailThreadScreen } from '../screens/EmailThreadScreen';
+import { ActivityScreen } from '../screens/ActivityScreen';
+import { NotificationPreferencesScreen } from '../screens/NotificationPreferencesScreen';
+import { NotificationsExplainerScreen } from '../screens/NotificationsExplainerScreen';
+import { CalendarScreen } from '../screens/CalendarScreen';
+import { AppointmentDetailScreen } from '../screens/AppointmentDetailScreen';
+import { NewAppointmentScreen } from '../screens/NewAppointmentScreen';
+import { PipelineScreen } from '../screens/PipelineScreen';
+import { OpportunityDetailScreen } from '../screens/OpportunityDetailScreen';
+import { NewOpportunityScreen } from '../screens/NewOpportunityScreen';
 import { LoginScreen } from '../screens/LoginScreen';
 import { SessionRestoreErrorScreen } from '../screens/SessionRestoreErrorScreen';
 import { SettingsScreen } from '../screens/SettingsScreen';
 import { Loading } from '../screens/ui';
 import { colors } from '../theme';
+import type { NotificationTarget } from '../notifications/target';
 import { NotificationRouter } from './NotificationRouter';
 import { TabBar } from './TabBar';
 import type { MainTabs, RootStack } from './types';
@@ -26,6 +41,19 @@ const theme: Theme = {
   ...DefaultTheme,
   colors: { ...DefaultTheme.colors, primary: colors.brand, background: colors.background, card: colors.surface, text: colors.textPrimary, border: colors.border },
 };
+
+/** Re-asks the server what is ringing whenever the app comes to the foreground (a call push opens the app; the audio leg arrives from the client). */
+export function CallPushWatcher() {
+  const calls = useOptionalCalls();
+  useEffect(() => {
+    if (!calls) return;
+    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') void calls.checkIncoming(); });
+    void calls.checkIncoming();
+    return () => sub.remove();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [calls?.line]);
+  return null;
+}
 
 function openConversation(uid: string) {
   // Reset to [tabs on Conversations, this conversation]: a tap can switch Business, and a screen left open under the
@@ -41,12 +69,31 @@ function openConversation(uid: string) {
   }
 }
 
+function openTarget(target: NotificationTarget) {
+  // A call push opens no screen: the call overlay appears once the app re-asks the server what is ringing (see CallPushWatcher).
+  if (!navRef.isReady() || target.kind === 'call') return;
+  // Same reset rule as conversations: nothing from the previous Business survives under the new one.
+  const top = { name: 'Main' as const, state: { routes: [{ name: target.kind === 'appointment' ? 'Calendar' : target.kind === 'opportunity' ? 'Pipeline' : 'Conversations' }] } };
+  const leaf =
+    target.kind === 'appointment' && target.locationUid ? { name: 'AppointmentDetail' as const, params: { uid: target.uid, locationUid: target.locationUid } }
+    : target.kind === 'contact' ? { name: 'ContactProfile' as const, params: { uid: target.uid } }
+    : target.kind === 'opportunity' ? { name: 'OpportunityDetail' as const, params: { uid: target.uid } }
+    : null;
+  navRef.dispatch(CommonActions.reset({ index: leaf ? 1 : 0, routes: leaf ? [top, leaf] : [top] }));
+}
+
 /** Conversations · Calls · Settings. Each tab root draws its own large-title header (as in the design). */
 export function MainTabsNavigator() {
+  const { business } = useAuth();
+  // Older servers omit these flags: a missing flag means the module is unavailable, never available.
+  const calendar = business?.features.calendar === true;
+  const pipeline = business?.features.opportunities === true;
   return (
     <UnreadProvider>
       <Tabs.Navigator tabBar={(props) => <TabBar {...props} />} screenOptions={{ headerShown: false }}>
         <Tabs.Screen name="Conversations" component={ConversationsScreen} />
+        {calendar ? <Tabs.Screen name="Calendar" component={CalendarScreen} /> : null}
+        {pipeline ? <Tabs.Screen name="Pipeline" component={PipelineScreen} /> : null}
         <Tabs.Screen name="Calls" component={CallsScreen} />
         <Tabs.Screen name="Settings" component={SettingsScreen} />
       </Tabs.Navigator>
@@ -63,7 +110,8 @@ export function Navigation() {
 
   return (
     <NavigationContainer ref={navRef} theme={theme}>
-      <NotificationRouter openConversation={openConversation} />
+      <CallPushWatcher />
+      <NotificationRouter openConversation={openConversation} openTarget={openTarget} />
       <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
         {!signedIn ? (
           <Stack.Screen name="Login" component={LoginScreen} />
@@ -74,6 +122,16 @@ export function Navigation() {
             <Stack.Screen name="Main" component={MainTabsNavigator} />
             <Stack.Screen name="ConversationDetail" component={ConversationDetailScreen} getId={({ params }) => params.uid} />
             <Stack.Screen name="ContactProfile" component={ContactProfileScreen} />
+            <Stack.Screen name="About" component={AboutScreen} />
+            <Stack.Screen name="Activity" component={ActivityScreen} />
+            <Stack.Screen name="NotificationPreferences" component={NotificationPreferencesScreen} />
+            <Stack.Screen name="NotificationsExplainer" component={NotificationsExplainerScreen} options={{ presentation: 'modal' }} />
+            <Stack.Screen name="AppointmentDetail" component={AppointmentDetailScreen} />
+            <Stack.Screen name="NewAppointment" component={NewAppointmentScreen} options={{ presentation: 'modal' }} />
+            <Stack.Screen name="OpportunityDetail" component={OpportunityDetailScreen} />
+            <Stack.Screen name="NewOpportunity" component={NewOpportunityScreen} options={{ presentation: 'modal' }} />
+            <Stack.Screen name="EmailThread" component={EmailThreadScreen} />
+            <Stack.Screen name="NewConversation" component={NewConversationScreen} options={{ presentation: 'modal' }} />
             {__DEV__ ? (
               <>
                 {/* Required lazily so release bundles never include the gallery or its fake data. */}

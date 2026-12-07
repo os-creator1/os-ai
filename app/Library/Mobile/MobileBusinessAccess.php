@@ -118,6 +118,7 @@ final class MobileBusinessAccess
         $module = match (true) {
             $permission === 'view_contact' => WorkspaceMemberModule::Contacts,
             $permission === 'chat_box', $feature === self::FEATURE_CONVERSATIONS => WorkspaceMemberModule::Conversations,
+            $feature === self::FEATURE_CALENDAR => WorkspaceMemberModule::Calendar,
             default => WorkspaceMemberModule::Crm,
         };
 
@@ -136,4 +137,6 @@ final class MobileBusinessAccess
     public const FEATURE_CONVERSATIONS = PlatformFeature::Conversations->value;
 
     public const FEATURE_CRM = PlatformFeature::Crm->value;
+
+    public const FEATURE_CALENDAR = PlatformFeature::Calendar->value;
 }

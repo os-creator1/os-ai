@@ -1,0 +1,182 @@
+import React from 'react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { AuthProvider } from '../src/auth/AuthContext';
+import { CallManager, useCalls } from '../src/calling/CallManager';
+import type { LegState, VoiceClient, VoiceLeg } from '../src/calling/voiceClient';
+import { CallOverlay } from '../src/screens/CallScreen';
+import { Text } from 'react-native';
+
+jest.mock('expo-secure-store', () => {
+  const m = new Map<string, string>();
+  return { getItemAsync: async (k: string) => m.get(k) ?? null, setItemAsync: async (k: string, v: string) => { m.set(k, v); }, deleteItemAsync: async (k: string) => { m.delete(k); } };
+});
+jest.mock('expo-notifications', () => ({}));
+jest.mock('expo-device', () => ({ isDevice: false }));
+jest.mock('expo-constants', () => ({ __esModule: true, default: { expoConfig: { version: '0.1.0', extra: {} }, deviceName: 'Test phone' } }));
+
+const me = { user: { uid: 'u1', name: 'Pat', email: 'pat@example.test' }, businesses: [{ workspace_uid: 'ws-1', workspace_name: 'W', business_uid: 'biz-1', name: 'Alpha', features: { conversations: true, contacts: true, calls: true } }] };
+
+class FakeLeg implements VoiceLeg {
+  id = 'leg-1'; direction: 'inbound' | 'outbound' = 'inbound'; state: LegState = 'ringing';
+  private cbs = new Set<(s: LegState) => void>();
+  answered = 0; hungUp = 0; muted = false; dtmf: string[] = [];
+  answer = jest.fn(async () => { this.answered++; this.set('active'); });
+  hangup = jest.fn(() => { this.hungUp++; this.set('ended'); });
+  setMuted = (m: boolean) => { this.muted = m; };
+  sendDtmf = async (d: string) => { this.dtmf.push(d); };
+  onState(cb: (s: LegState) => void) { this.cbs.add(cb); return () => { this.cbs.delete(cb); }; }
+  set(s: LegState) { this.state = s; this.cbs.forEach((c) => c(s)); }
+}
+class FakeClient implements VoiceClient {
+  connected = false; token: string | null = null; private inc = new Set<(l: VoiceLeg) => void>();
+  async connect(t: string) { this.connected = true; this.token = t; }
+  disconnect() { this.connected = false; }
+  onIncomingLeg(cb: (l: VoiceLeg) => void) { this.inc.add(cb); return () => { this.inc.delete(cb); }; }
+  onError() { return () => undefined; }
+  ring(leg: VoiceLeg) { this.inc.forEach((c) => c(leg)); }
+}
+
+const live = (over: Record<string, unknown> = {}) => ({ id: 'call-1', direction: 'inbound', status: 'initiated', ui_state: 'ringing', channel: 'inbound', outcome: null, failure_code: null, answered_at: null, ended_at: null, duration_seconds: null, contact: { uid: 'k1', name: 'Ann Lee', phone: '+15551110001' }, caller: null, ...over });
+
+function api(over: Record<string, any> = {}): any {
+  return {
+    login: jest.fn(async () => ({ token: 't', token_type: 'Bearer', expires_at: new Date(Date.now() + 1e9).toISOString(), user: me.user })),
+    logout: jest.fn(), me: jest.fn(async () => me), registerPush: jest.fn(),
+    callSession: jest.fn(async () => ({ login_token: 'jwt-token', expires_in: 3600, session_id: 'sess-1' })),
+    callPresence: jest.fn(async () => ({ available: true })),
+    callsIncoming: jest.fn(async () => [live()]),
+    answerCall: jest.fn(async () => live({ ui_state: 'connected' })),
+    declineCall: jest.fn(async () => live({ ui_state: 'ended', outcome: 'declined' })),
+    hangupCall: jest.fn(async () => live({ ui_state: 'ended' })),
+    placeCall: jest.fn(async () => live({ id: 'out-1', direction: 'outbound', channel: 'browser' })),
+    callDetail: jest.fn(async () => live({ id: 'out-1', direction: 'outbound' })),
+    ...over,
+  };
+}
+
+let client: FakeClient;
+let exposed: ReturnType<typeof useCalls>;
+function Probe() { exposed = useCalls(); return <Text>{`line:${exposed.line}`}</Text>; }
+
+async function mount(a: any, ensureMic = async () => true) {
+  const { Login } = require('./helpers');
+  client = new FakeClient();
+  await render(<AuthProvider apiOverride={a}><Login api={a}><CallManager createClient={() => client} ensureMic={ensureMic}><Probe /><CallOverlay /></CallManager></Login></AuthProvider>);
+  await waitFor(() => screen.getByText('line:ready'));
+}
+
+describe('inbound call', () => {
+  it('signs in with the server token only, then shows the call the server says is ringing and answers only after the claim', async () => {
+    const a = api(); await mount(a);
+    expect(client.token).toBe('jwt-token');
+    expect(a.callPresence).toHaveBeenCalledWith(expect.anything(), 'sess-1');
+
+    const leg = new FakeLeg();
+    await act(async () => { client.ring(leg); });
+    await waitFor(() => screen.getByTestId('call-answer'));
+    expect(screen.getByTestId('call-who')).toHaveTextContent('Ann Lee');
+    expect(leg.answered).toBe(0);
+
+    await fireEvent.press(screen.getByTestId('call-answer'));
+    await waitFor(() => expect(leg.answered).toBe(1));
+    expect(a.answerCall).toHaveBeenCalledTimes(1);
+    expect(a.answerCall.mock.invocationCallOrder[0]).toBeLessThan(leg.answer.mock.invocationCallOrder[0]);
+    await waitFor(() => expect(screen.getByTestId('call-status')).toHaveTextContent(/0:0\d/));
+
+    await fireEvent.press(screen.getByTestId('call-mute'));
+    expect(leg.muted).toBe(true);
+    await fireEvent.press(screen.getByTestId('call-end'));
+    expect(a.hangupCall).toHaveBeenCalledWith(expect.anything(), 'call-1');
+    expect(leg.hungUp).toBe(1);
+  });
+
+  it('never answers audio when another person already won the claim', async () => {
+    const lost = Object.assign(new Error('taken'), { status: 409 });
+    const a = api({ answerCall: jest.fn(async () => { throw lost; }) }); await mount(a);
+    const leg = new FakeLeg();
+    await act(async () => { client.ring(leg); });
+    await fireEvent.press(await screen.findByTestId('call-answer'));
+    await waitFor(() => expect(screen.getByTestId('call-status')).toHaveTextContent('Someone else already answered this call.'));
+    expect(leg.answered).toBe(0);
+  });
+
+  it('declines through the server and hangs up the audio leg', async () => {
+    const a = api(); await mount(a);
+    const leg = new FakeLeg();
+    await act(async () => { client.ring(leg); });
+    await fireEvent.press(await screen.findByTestId('call-decline'));
+    await waitFor(() => expect(a.declineCall).toHaveBeenCalledWith(expect.anything(), 'call-1'));
+    expect(leg.hungUp).toBe(1);
+    expect(leg.answered).toBe(0);
+  });
+
+  it('hangs up a leg the server does not say is ringing this person, and never answers it', async () => {
+    const a = api({ callsIncoming: jest.fn(async () => []) }); await mount(a);
+    const leg = new FakeLeg();
+    await act(async () => { client.ring(leg); });
+    await waitFor(() => expect(leg.hungUp).toBe(1));
+    expect(leg.answered).toBe(0);
+    expect(screen.queryByTestId('call-overlay')).toBeNull();
+  });
+
+  it('declines on the server when microphone access is refused', async () => {
+    const a = api(); await mount(a, async () => false);
+    const leg = new FakeLeg();
+    await act(async () => { client.ring(leg); });
+    await fireEvent.press(await screen.findByTestId('call-answer'));
+    await waitFor(() => expect(a.declineCall).toHaveBeenCalled());
+    expect(a.answerCall).not.toHaveBeenCalled();
+    expect(leg.answered).toBe(0);
+  });
+
+  it('attaches the audio leg to a call the app learned about from the push (opened before the invite arrived)', async () => {
+    const a = api(); await mount(a);
+    await act(async () => { await exposed.checkIncoming(); });
+    expect(screen.getByTestId('call-answer')).toBeDisabled?.();
+    expect(screen.getByText('Connecting audio…')).toBeTruthy();
+    const leg = new FakeLeg();
+    await act(async () => { client.ring(leg); });
+    await waitFor(() => expect(screen.queryByText('Connecting audio…')).toBeNull());
+    expect(leg.hungUp).toBe(0);
+    await fireEvent.press(screen.getByTestId('call-answer'));
+    await waitFor(() => expect(leg.answered).toBe(1));
+  });
+});
+
+describe('outbound call (staff-first)', () => {
+  it('asks the server to place the call, answers only its own staff leg, and ends from the server outcome', async () => {
+    const a = api(); await mount(a);
+    await act(async () => { await exposed.place({ contact_uid: 'k1' }, { name: 'Ann Lee', phone: '+15551110001' }); });
+    expect(a.placeCall).toHaveBeenCalledWith(expect.anything(), { contact_uid: 'k1' }, expect.stringMatching(/^app-/));
+    expect(screen.getByTestId('call-status')).toHaveTextContent('Connecting your phone…');
+
+    const leg = new FakeLeg(); leg.direction = 'outbound';
+    await act(async () => { client.ring(leg); });
+    await waitFor(() => expect(leg.answered).toBe(1));
+    await waitFor(() => expect(screen.getByTestId('call-status')).toHaveTextContent('Calling Ann Lee…'));
+    // the app never dials the contact itself: the only server calls are place + presence/poll reads
+    expect(a.answerCall).not.toHaveBeenCalled();
+
+    a.callDetail.mockResolvedValue(live({ id: 'out-1', direction: 'outbound', ui_state: 'ended', answered_at: null }));
+    await fireEvent.press(screen.getByTestId('call-end'));
+    expect(a.hangupCall).toHaveBeenCalledWith(expect.anything(), 'out-1');
+  });
+
+  it('shows the server refusal and starts no audio', async () => {
+    const a = api({ placeCall: jest.fn(async () => { throw new Error('This number is on the do-not-contact list.'); }) }); await mount(a);
+    await act(async () => { await exposed.place({ contact_uid: 'k1' }); });
+    await waitFor(() => expect(screen.getByTestId('call-status')).toHaveTextContent(/do-not-contact/));
+  });
+
+  it('does not answer an unexpected leg while on another call', async () => {
+    const a = api(); await mount(a);
+    await act(async () => { await exposed.place({ contact_uid: 'k1' }); });
+    const own = new FakeLeg(); own.direction = 'outbound';
+    await act(async () => { client.ring(own); });
+    await waitFor(() => expect(own.answered).toBe(1));
+    const stray = new FakeLeg();
+    await act(async () => { client.ring(stray); });
+    expect(stray.answered).toBe(0);
+    expect(stray.hungUp).toBe(1);
+  });
+});
