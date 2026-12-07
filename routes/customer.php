@@ -1397,6 +1397,20 @@
             Route::post('/reviews/requests/{requestUid}/reviewed', 'Business\SeoReviewsController@markReviewed')->middleware('throttle:30,1')->name('reviews.requests.reviewed');
             Route::post('/reviews/requests/{requestUid}/declined', 'Business\SeoReviewsController@markDeclined')->middleware('throttle:30,1')->name('reviews.requests.declined');
 
+            // SEO Backlinks. Reads need view_seo, every write manage_seo; all need the SeoModule entitlement. A record is
+            // addressed by uid and resolved through the Business and the actor's Location access. `backlinks.show` is the
+            // Backlinks page with one record's drawer open: the Business Home next step links here, so both entry points
+            // open the same record in the same drawer. Nothing is sent except by `backlinks.approve`.
+            Route::get('/backlinks', 'Business\SeoBacklinksController@listing')->name('backlinks.index');
+            Route::post('/backlinks/sources', 'Business\SeoBacklinksController@addSource')->middleware('throttle:20,1')->name('backlinks.sources.store');
+            Route::get('/backlinks/{opportunityUid}', 'Business\SeoBacklinksController@show')->name('backlinks.show');
+            Route::post('/backlinks/{opportunityUid}/draft', 'Business\SeoBacklinksController@saveDraft')->middleware('throttle:30,1')->name('backlinks.draft');
+            Route::post('/backlinks/{opportunityUid}/recipient', 'Business\SeoBacklinksController@setRecipient')->middleware('throttle:30,1')->name('backlinks.recipient');
+            Route::post('/backlinks/{opportunityUid}/approve', 'Business\SeoBacklinksController@approve')->middleware('throttle:20,1')->name('backlinks.approve');
+            Route::post('/backlinks/{opportunityUid}/dismiss', 'Business\SeoBacklinksController@dismiss')->middleware('throttle:30,1')->name('backlinks.dismiss');
+            Route::post('/backlinks/{opportunityUid}/restore', 'Business\SeoBacklinksController@restore')->middleware('throttle:30,1')->name('backlinks.restore');
+            Route::post('/backlinks/{opportunityUid}/block-venue', 'Business\SeoBacklinksController@blockVenue')->middleware('throttle:30,1')->name('backlinks.block-venue');
+
             // Sub-slice 18G — Technical / Website SEO audit. REPORT-ONLY: it
             // reads the immutable published website_revisions snapshot, never
             // fetches a URL, never crawls and never writes a Website table

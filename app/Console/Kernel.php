@@ -309,6 +309,8 @@
             $schedule->job(new \App\Jobs\Seo\ScheduleSeoRankChecks())->hourly()->withoutOverlapping();
             $schedule->job(new \App\Jobs\Seo\ProcessSeoRankChecks())->everyFiveMinutes()->withoutOverlapping();
             $schedule->job(new \App\Jobs\Seo\PruneSeoRankObservations())->dailyAt('03:40');
+            // SEO Backlinks — the hourly tick only QUEUES a bounded, safe public-page check per Business that has one due.
+            $schedule->job(new \App\Jobs\Seo\ScheduleSeoBacklinkChecks())->hourlyAt(17)->withoutOverlapping();
             $schedule->command('seo:rank-sync-locations')->weeklyOn(1, '04:20')->withoutOverlapping();
             // Self-heal: a country with no cached cities (first deploy, a failed sync, a newly supported
             // country) is loaded within a day. A no-op with no provider call once every country is cached.

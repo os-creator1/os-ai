@@ -198,4 +198,34 @@ return [
         'idle_record_days' => (int) env('SEO_AUTOPILOT_IDLE_RECORD_DAYS', 7),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Backlinks - bounded, scheduled public-page checks
+    |--------------------------------------------------------------------------
+    |
+    | Backlinks only ever reads a PUBLIC page of a venue's own website that MotionGrove already knows (a stored partner
+    | contact's website, or an address an owner typed in). Every fetch goes through the External Site SafeFetcher (SSRF
+    | guard, public IPs only, HTTP/HTTPS ports, redirect and size limits, same-host only) and robots.txt is obeyed. These
+    | are ceilings read through App\Library\Seo\Backlinks\BacklinkConfig, which falls back to the default when a value is
+    | missing or out of range. Nothing here is a plan limit and nothing is a paid provider.
+    */
+    'backlinks' => [
+        // The scheduled check never opens more pages than this for one Business per run.
+        'max_pages_per_business_per_run' => (int) env('SEO_BACKLINKS_MAX_PAGES_PER_RUN', 40),
+        // Candidate vendor / recap pages followed from one venue's home page (home page not counted).
+        'max_discovered_pages_per_venue' => (int) env('SEO_BACKLINKS_MAX_DISCOVERED_PAGES', 4),
+        // Days between checks of an unchanged page, and the shorter wait after a temporary failure.
+        'recheck_days' => (int) env('SEO_BACKLINKS_RECHECK_DAYS', 7),
+        'retry_hours' => (int) env('SEO_BACKLINKS_RETRY_HOURS', 6),
+        // Days between checks of a page that has an open request waiting for the link (verification cadence).
+        'verify_recheck_days' => (int) env('SEO_BACKLINKS_VERIFY_RECHECK_DAYS', 1),
+        // A request still "sending" after this many minutes is treated as interrupted and may be resumed.
+        'sending_lease_minutes' => (int) env('SEO_BACKLINKS_SENDING_LEASE_MINUTES', 5),
+        // Own-destination checks (does the link target exist?) per page check.
+        'max_destination_checks_per_page' => (int) env('SEO_BACKLINKS_MAX_DESTINATION_CHECKS', 3),
+        // Source pages and venues one Business may keep.
+        'max_venues_per_business' => (int) env('SEO_BACKLINKS_MAX_VENUES', 200),
+        'max_owner_pages_per_venue' => (int) env('SEO_BACKLINKS_MAX_OWNER_PAGES', 10),
+    ],
+
 ];

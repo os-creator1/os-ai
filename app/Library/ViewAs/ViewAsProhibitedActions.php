@@ -196,6 +196,9 @@ final class ViewAsProhibitedActions
         // the add-keyword form's "track rank" box is closed in SeoKeywordsController.
         'customer.workspaces.businesses.seo.keywords.rank.',
         'customer.workspaces.businesses.seo.rank-targets.',
+        // SEO Backlinks: approving sends an email from the viewed client's own connected mailbox to a third party, so no
+        // write beneath it (approve, draft, add contact, add source, dismiss, block) is available to a View As actor.
+        'customer.workspaces.businesses.seo.backlinks.',
     ];
 
     /** Name suffixes that delete data (non-GET only). */
