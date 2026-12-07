@@ -1,0 +1,125 @@
+<?php
+
+namespace Tests\Feature\Mobile;
+
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
+use Tests\Feature\V1Acceptance\CalendarBooking\CalendarJourneyTestCase;
+
+/**
+ * The phone's calendar endpoints on top of the REAL calendar engine and acceptance harness (real entitlement, tenancy and
+ * LocationAccessGuard; time frozen on Thu 2027-02-25 so Mon 2027-03-01 is bookable). No provider is contacted.
+ */
+class MobileCalendarTest extends CalendarJourneyTestCase
+{
+    private string $token;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Http::fake();
+        Http::preventStrayRequests();
+        $user = $this->owner->user;
+        $user->forceFill(['password' => Hash::make('correct-horse-battery'), 'email_verified_at' => now()])->save();
+        $this->app['auth']->forgetGuards();
+        $this->token = $this->postJson('/api/mobile/v1/auth/login', [
+            'email' => $user->email, 'password' => 'correct-horse-battery',
+            'device' => ['installation_id' => 'install-' . Str::random(8), 'platform' => 'android'],
+        ])->assertOk()->json('data.token');
+    }
+
+    private function url(string $tail): string
+    {
+        return "/api/mobile/v1/workspaces/{$this->workspace->uid}/businesses/{$this->business->uid}/{$tail}";
+    }
+
+    private function api(string $method, string $tail, array $body = [], ?string $token = null)
+    {
+        $this->app['auth']->forgetGuards();
+
+        return $this->withHeaders(['Authorization' => 'Bearer ' . ($token ?? $this->token)])->json($method, $this->url($tail), $body);
+    }
+
+    public function test_a_booking_persists_and_appears_in_the_agenda_in_the_business_time_zone(): void
+    {
+        $worker = $this->bookableStaff($this->locationA);
+        $type = $this->typeWithStaff($this->locationA, $worker);
+        $contact = $this->contactUidAt($this->locationA);
+        $loc = $this->locationA->uid;
+
+        $this->api('GET', "calendar/locations/{$loc}/booking-types")->assertOk()->assertJsonFragment(['uid' => $type->uid]);
+        $slots = $this->api('GET', "calendar/locations/{$loc}/slots?booking_type_uid={$type->uid}&date=2027-03-01")->assertOk();
+        $this->assertContains('10:00', array_column($slots->json('data.slots'), 'time'));
+
+        $made = $this->api('POST', "calendar/locations/{$loc}/appointments", [
+            'booking_type_uid' => $type->uid, 'contact_uid' => $contact, 'date' => '2027-03-01', 'time' => '10:00',
+        ])->assertCreated();
+        $uid = $made->json('data.uid');
+        $this->assertSame(1, $this->appointmentCount());
+
+        // "After reload": a fresh read finds it, with start/end instants that are the business-zone wall time 10:00.
+        $list = $this->api('GET', 'calendar/appointments?from=2027-03-01&to=2027-03-01')->assertOk();
+        $this->assertSame([$uid], array_column($list->json('data'), 'uid'));
+        $tz = $list->json('meta.timezone');
+        $this->assertSame('10:00', \Illuminate\Support\Carbon::parse($list->json('data.0.start_at'))->setTimezone($tz)->format('H:i'));
+
+        $this->api('GET', "calendar/locations/{$loc}/appointments/{$uid}")->assertOk()->assertJsonPath('data.status', 'scheduled');
+        // The day before has nothing.
+        $this->assertSame([], $this->api('GET', 'calendar/appointments?from=2027-02-26&to=2027-02-28')->json('data'));
+    }
+
+    public function test_a_taken_slot_is_a_409_that_carries_fresh_availability_and_books_nothing_twice(): void
+    {
+        $worker = $this->bookableStaff($this->locationA);
+        $type = $this->typeWithStaff($this->locationA, $worker);
+        $contact = $this->contactUidAt($this->locationA);
+        $loc = $this->locationA->uid;
+        $body = ['booking_type_uid' => $type->uid, 'contact_uid' => $contact, 'date' => '2027-03-01', 'time' => '10:00'];
+
+        $this->api('POST', "calendar/locations/{$loc}/appointments", $body)->assertCreated();
+        $again = $this->api('POST', "calendar/locations/{$loc}/appointments", $body)->assertStatus(409);
+
+        $again->assertJsonPath('error.code', 'slot_unavailable');
+        $offered = array_column($again->json('error.slots.slots') ?? [], 'time');
+        $this->assertNotEmpty($offered);
+        $this->assertNotContains('10:00', $offered, 'the taken time is not offered back');
+        $this->assertSame(1, $this->appointmentCount());
+    }
+
+    public function test_reschedule_and_cancel_persist_and_a_past_time_is_refused(): void
+    {
+        $worker = $this->bookableStaff($this->locationA);
+        $type = $this->typeWithStaff($this->locationA, $worker);
+        $contact = $this->contactUidAt($this->locationA);
+        $loc = $this->locationA->uid;
+
+        $uid = $this->api('POST', "calendar/locations/{$loc}/appointments", [
+            'booking_type_uid' => $type->uid, 'contact_uid' => $contact, 'date' => '2027-03-01', 'time' => '10:00',
+        ])->assertCreated()->json('data.uid');
+
+        $this->api('POST', "calendar/locations/{$loc}/appointments", [
+            'booking_type_uid' => $type->uid, 'contact_uid' => $contact, 'date' => '2027-02-24', 'time' => '10:00',
+        ])->assertStatus(422);
+
+        $this->api('POST', "calendar/locations/{$loc}/appointments/{$uid}/reschedule", ['date' => '2027-03-01', 'time' => '13:00'])->assertOk();
+        $moved = $this->api('GET', 'calendar/appointments?from=2027-03-01&to=2027-03-01')->json('data.0.start_at');
+        $this->assertSame('13:00', \Illuminate\Support\Carbon::parse($moved)->setTimezone($this->api('GET', 'calendar/locations')->json('data.timezone'))->format('H:i'));
+
+        $this->api('POST', "calendar/locations/{$loc}/appointments/{$uid}/cancel", ['reason' => 'Client asked'])->assertOk()->assertJsonPath('data.status', 'cancelled');
+        $this->api('GET', "calendar/locations/{$loc}/appointments/{$uid}")->assertOk()->assertJsonPath('data.status', 'cancelled');
+    }
+
+    public function test_another_workspace_or_location_is_a_uniform_404_and_a_bad_token_is_401(): void
+    {
+        $loc = $this->locationA->uid;
+        $this->app['auth']->forgetGuards();
+        $this->withHeaders(['Authorization' => 'Bearer ' . $this->token])
+            ->getJson("/api/mobile/v1/workspaces/" . Str::uuid() . "/businesses/{$this->business->uid}/calendar/locations")->assertNotFound();
+        $this->api('GET', 'calendar/locations/' . Str::uuid() . '/booking-types')->assertNotFound();
+        $this->api('GET', "calendar/locations/{$loc}/appointments/" . Str::uuid())->assertNotFound();
+
+        $this->app['auth']->forgetGuards();
+        $this->withHeaders(['Authorization' => 'Bearer nope'])->getJson($this->url('calendar/locations'))->assertUnauthorized();
+    }
+}
