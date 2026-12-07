@@ -3,6 +3,7 @@
 use App\Http\Controllers\Mobile\MobileActivityController;
 use App\Http\Controllers\Mobile\MobileAuthController;
 use App\Http\Controllers\Mobile\MobileBusinessController;
+use App\Http\Controllers\Mobile\MobileCalendarController;
 use App\Http\Controllers\Mobile\MobileCallingController;
 use App\Http\Controllers\Mobile\MobileEmailController;
 use App\Http\Controllers\Mobile\MobileNewConversationController;
@@ -60,6 +61,17 @@ Route::middleware(['auth:sanctum', EnsureMobileToken::class])->group(function ()
         Route::get('activity', [MobileActivityController::class, 'index'])->name('activity.index');
         Route::post('activity/read', [MobileActivityController::class, 'read'])->name('activity.read');
         Route::match(['get', 'put'], 'notification-preferences', [MobileActivityController::class, 'preferences'])->name('notification-preferences');
+        Route::get('calendar/locations', [MobileCalendarController::class, 'locations'])->name('calendar.locations');
+        Route::get('calendar/appointments', [MobileCalendarController::class, 'appointments'])->name('calendar.appointments');
+        Route::prefix('calendar/locations/{locationUid}')->group(function () {
+            Route::get('booking-types', [MobileCalendarController::class, 'bookingTypes'])->name('calendar.booking-types');
+            Route::get('contacts', [MobileCalendarController::class, 'contacts'])->name('calendar.contacts');
+            Route::get('slots', [MobileCalendarController::class, 'slots'])->name('calendar.slots');
+            Route::post('appointments', [MobileCalendarController::class, 'store'])->middleware('throttle:30,1')->name('calendar.store');
+            Route::get('appointments/{appointmentUid}', [MobileCalendarController::class, 'show'])->name('calendar.show');
+            Route::post('appointments/{appointmentUid}/reschedule', [MobileCalendarController::class, 'reschedule'])->middleware('throttle:30,1')->name('calendar.reschedule');
+            Route::post('appointments/{appointmentUid}/cancel', [MobileCalendarController::class, 'cancel'])->middleware('throttle:30,1')->name('calendar.cancel');
+        });
         Route::get('team', [MobileConversationActionsController::class, 'team'])->name('team');
         Route::get('templates', [MobileConversationActionsController::class, 'templates'])->name('templates');
         Route::get('contacts/{uid}', [MobileContactController::class, 'show'])->name('contacts.show');

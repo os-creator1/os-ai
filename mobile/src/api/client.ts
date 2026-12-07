@@ -10,11 +10,14 @@ export class ApiError extends Error {
     /** Server says a deliberate Retry is meaningful (a failed message that was recorded). */
     public retryable: boolean = false,
     public sendUid: string | null = null,
+    /** Fresh availability the server attaches when a booking lost its slot (409 slot_unavailable). */
+    public slots: SlotDay | null = null,
   ) {
     super(message);
   }
 }
 
+import type { Appointment, BookingType, CalendarLocation, SlotDay } from './calendar';
 import type { ActivityCategory, ActivityItem, Preferences } from './activity';
 
 export type DeviceInfo = { installation_id: string; platform: 'ios' | 'android'; name?: string; app_version?: string };
@@ -44,7 +47,7 @@ export function createApi({ baseUrl, getToken, onUnauthorized, fetchImpl }: Deps
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
         if (res.status === 401 && auth) onUnauthorized();
-        throw new ApiError(res.status, json?.error?.code ?? 'error', json?.error?.message ?? 'Request failed', json?.error?.retryable === true, json?.error?.send_uid ?? null);
+        throw new ApiError(res.status, json?.error?.code ?? 'error', json?.error?.message ?? 'Request failed', json?.error?.retryable === true, json?.error?.send_uid ?? null, json?.error?.slots ?? null);
       }
       return raw || json.data === undefined ? json : json.data;
     } catch (e) {
@@ -116,6 +119,21 @@ export function createApi({ baseUrl, getToken, onUnauthorized, fetchImpl }: Deps
     notificationPreferences: (s: Scope) => call<{ preferences: Preferences }>('GET', `${base(s)}/notification-preferences`),
     updateNotificationPreferences: (s: Scope, preferences: Partial<Preferences>) =>
       call<{ preferences: Preferences }>('PUT', `${base(s)}/notification-preferences`, { preferences }),
+    calendarLocations: (s: Scope) => call<{ timezone: string; locations: CalendarLocation[] }>('GET', `${base(s)}/calendar/locations`),
+    appointments: (s: Scope, from: string, to: string) =>
+      call<{ data: Appointment[]; meta: { timezone: string } }>('GET', `${base(s)}/calendar/appointments?from=${from}&to=${to}`, undefined, true, true),
+    appointment: (s: Scope, locationUid: string, uid: string) => call<Appointment>('GET', `${base(s)}/calendar/locations/${encodeURIComponent(locationUid)}/appointments/${encodeURIComponent(uid)}`),
+    bookingTypes: (s: Scope, locationUid: string) => call<BookingType[]>('GET', `${base(s)}/calendar/locations/${encodeURIComponent(locationUid)}/booking-types`),
+    bookableContacts: (s: Scope, locationUid: string, search: string) =>
+      call<ContactHit[]>('GET', `${base(s)}/calendar/locations/${encodeURIComponent(locationUid)}/contacts?search=${encodeURIComponent(search)}`),
+    slots: (s: Scope, locationUid: string, bookingTypeUid: string, date: string) =>
+      call<SlotDay>('GET', `${base(s)}/calendar/locations/${encodeURIComponent(locationUid)}/slots?booking_type_uid=${encodeURIComponent(bookingTypeUid)}&date=${date}`),
+    bookAppointment: (s: Scope, locationUid: string, b: { booking_type_uid: string; contact_uid: string; date: string; time: string }) =>
+      call<Appointment>('POST', `${base(s)}/calendar/locations/${encodeURIComponent(locationUid)}/appointments`, b),
+    rescheduleAppointment: (s: Scope, locationUid: string, uid: string, b: { date: string; time: string }) =>
+      call<Appointment>('POST', `${base(s)}/calendar/locations/${encodeURIComponent(locationUid)}/appointments/${encodeURIComponent(uid)}/reschedule`, b),
+    cancelAppointment: (s: Scope, locationUid: string, uid: string, reason?: string) =>
+      call<Appointment>('POST', `${base(s)}/calendar/locations/${encodeURIComponent(locationUid)}/appointments/${encodeURIComponent(uid)}/cancel`, { reason }),
     realtimeConfig: () => call<RealtimeConfig>('GET', 'realtime/config'),
     /** Pusher-protocol channel authorization for a mobile token. Resolves to the signed auth payload. */
     broadcastAuth: (socketId: string, channelName: string) =>
