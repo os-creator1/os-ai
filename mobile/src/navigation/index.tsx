@@ -17,6 +17,9 @@ import { NotificationsExplainerScreen } from '../screens/NotificationsExplainerS
 import { CalendarScreen } from '../screens/CalendarScreen';
 import { AppointmentDetailScreen } from '../screens/AppointmentDetailScreen';
 import { NewAppointmentScreen } from '../screens/NewAppointmentScreen';
+import { PipelineScreen } from '../screens/PipelineScreen';
+import { OpportunityDetailScreen } from '../screens/OpportunityDetailScreen';
+import { NewOpportunityScreen } from '../screens/NewOpportunityScreen';
 import { LoginScreen } from '../screens/LoginScreen';
 import { SessionRestoreErrorScreen } from '../screens/SessionRestoreErrorScreen';
 import { SettingsScreen } from '../screens/SettingsScreen';
@@ -54,10 +57,11 @@ function openConversation(uid: string) {
 function openTarget(target: NotificationTarget) {
   if (!navRef.isReady()) return;
   // Same reset rule as conversations: nothing from the previous Business survives under the new one.
-  const top = { name: 'Main' as const, state: { routes: [{ name: target.kind === 'appointment' ? 'Calendar' : 'Conversations' }] } };
+  const top = { name: 'Main' as const, state: { routes: [{ name: target.kind === 'appointment' ? 'Calendar' : target.kind === 'opportunity' ? 'Pipeline' : 'Conversations' }] } };
   const leaf =
     target.kind === 'appointment' && target.locationUid ? { name: 'AppointmentDetail' as const, params: { uid: target.uid, locationUid: target.locationUid } }
     : target.kind === 'contact' ? { name: 'ContactProfile' as const, params: { uid: target.uid } }
+    : target.kind === 'opportunity' ? { name: 'OpportunityDetail' as const, params: { uid: target.uid } }
     : null;
   navRef.dispatch(CommonActions.reset({ index: leaf ? 1 : 0, routes: leaf ? [top, leaf] : [top] }));
 }
@@ -67,11 +71,13 @@ export function MainTabsNavigator() {
   const { business } = useAuth();
   // Older servers omit these flags: a missing flag means the module is unavailable, never available.
   const calendar = business?.features.calendar === true;
+  const pipeline = business?.features.opportunities === true;
   return (
     <UnreadProvider>
       <Tabs.Navigator tabBar={(props) => <TabBar {...props} />} screenOptions={{ headerShown: false }}>
         <Tabs.Screen name="Conversations" component={ConversationsScreen} />
         {calendar ? <Tabs.Screen name="Calendar" component={CalendarScreen} /> : null}
+        {pipeline ? <Tabs.Screen name="Pipeline" component={PipelineScreen} /> : null}
         <Tabs.Screen name="Calls" component={CallsScreen} />
         <Tabs.Screen name="Settings" component={SettingsScreen} />
       </Tabs.Navigator>
@@ -105,6 +111,8 @@ export function Navigation() {
             <Stack.Screen name="NotificationsExplainer" component={NotificationsExplainerScreen} options={{ presentation: 'modal' }} />
             <Stack.Screen name="AppointmentDetail" component={AppointmentDetailScreen} />
             <Stack.Screen name="NewAppointment" component={NewAppointmentScreen} options={{ presentation: 'modal' }} />
+            <Stack.Screen name="OpportunityDetail" component={OpportunityDetailScreen} />
+            <Stack.Screen name="NewOpportunity" component={NewOpportunityScreen} options={{ presentation: 'modal' }} />
             <Stack.Screen name="EmailThread" component={EmailThreadScreen} />
             <Stack.Screen name="NewConversation" component={NewConversationScreen} options={{ presentation: 'modal' }} />
             {__DEV__ ? (

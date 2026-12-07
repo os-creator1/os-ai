@@ -21,6 +21,8 @@ export type RootStack = {
   NotificationsExplainer: undefined;
   AppointmentDetail: { uid: string; locationUid: string };
   NewAppointment: { date?: string; rescheduleUid?: string; locationUid?: string; bookingTypeName?: string } | undefined;
+  OpportunityDetail: { uid: string };
+  NewOpportunity: { pipelineUid?: string; contact?: { uid: string; name: string | null; phone: string } } | undefined;
   EmailThread: { key: string };
   NewConversation: { phone?: string } | undefined;
   /** Development builds only: static previews of planned screens (src/gallery). */

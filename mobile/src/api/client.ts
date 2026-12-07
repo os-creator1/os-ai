@@ -17,6 +17,7 @@ export class ApiError extends Error {
   }
 }
 
+import type { Board, Deal, DealStatus, Pipeline } from './opportunities';
 import type { Appointment, BookingType, CalendarLocation, SlotDay } from './calendar';
 import type { ActivityCategory, ActivityItem, Preferences } from './activity';
 
@@ -134,6 +135,14 @@ export function createApi({ baseUrl, getToken, onUnauthorized, fetchImpl }: Deps
       call<Appointment>('POST', `${base(s)}/calendar/locations/${encodeURIComponent(locationUid)}/appointments/${encodeURIComponent(uid)}/reschedule`, b),
     cancelAppointment: (s: Scope, locationUid: string, uid: string, reason?: string) =>
       call<Appointment>('POST', `${base(s)}/calendar/locations/${encodeURIComponent(locationUid)}/appointments/${encodeURIComponent(uid)}/cancel`, { reason }),
+    pipelines: (s: Scope) => call<Pipeline[]>('GET', `${base(s)}/opportunities/pipelines`),
+    board: (s: Scope, pipelineUid: string | undefined, status: DealStatus | 'all', q: string) =>
+      call<Board>('GET', `${base(s)}/opportunities?status=${status}${pipelineUid ? `&pipeline=${encodeURIComponent(pipelineUid)}` : ''}${q ? `&q=${encodeURIComponent(q)}` : ''}`),
+    deal: (s: Scope, uid: string) => call<Deal>('GET', `${base(s)}/opportunities/${encodeURIComponent(uid)}`),
+    createDeal: (s: Scope, b: { title: string; contact_uid: string; pipeline_uid: string; stage_uid?: string; value?: string }) => call<Deal>('POST', `${base(s)}/opportunities`, b),
+    updateDeal: (s: Scope, uid: string, b: { title: string; value?: string }) => call<Deal>('POST', `${base(s)}/opportunities/${encodeURIComponent(uid)}`, b),
+    moveDeal: (s: Scope, uid: string, stageUid: string, fromStageUid?: string) => call<Deal>('POST', `${base(s)}/opportunities/${encodeURIComponent(uid)}/move`, { stage_uid: stageUid, from_stage_uid: fromStageUid }),
+    dealAction: (s: Scope, uid: string, action: 'won' | 'lost' | 'reopen', reason?: string) => call<Deal>('POST', `${base(s)}/opportunities/${encodeURIComponent(uid)}/${action}`, reason ? { reason } : {}),
     realtimeConfig: () => call<RealtimeConfig>('GET', 'realtime/config'),
     /** Pusher-protocol channel authorization for a mobile token. Resolves to the signed auth payload. */
     broadcastAuth: (socketId: string, channelName: string) =>
