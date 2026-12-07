@@ -84,7 +84,7 @@
 <form data-view="form" method="post" action="{{ $endpoints['save'] }}" novalidate style="display:flex;flex-direction:column;gap:18px">
 <div style="display:flex;flex-direction:column;gap:6px"><span class="eyebrow">Free website preview</span><h2 style="font-size:32px">Tell us about your booth business</h2><p style="font-size:15.5px;color:#6B625E">Takes about a minute. Next you&rsquo;ll pick a time to see your website with Matt.</p></div>
 <div class="hp" aria-hidden="true"><label>Leave this empty <input type="text" name="review_hp" tabindex="-1" autocomplete="off"></label></div>
-<label class="fl2" for="fw-name"><span class="l">Name</span><input class="in2" id="fw-name" name="name" type="text" placeholder="First and last name" autocomplete="name" autocapitalize="words" enterkeyhint="next" maxlength="120" required></label>
+<label class="fl2" for="fw-name"><span class="l">Name</span><input class="in2" id="fw-name" name="name" type="text" placeholder="Your name" autocomplete="name" autocapitalize="words" enterkeyhint="next" maxlength="120" required></label>
 <label class="fl2" for="fw-email"><span class="l">Email address</span><input class="in2" id="fw-email" name="email" type="email" placeholder="you@yourbooth.com" autocomplete="email" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" maxlength="190" required></label>
 <label class="fl2" for="fw-phone"><span class="l">Phone number</span><input class="in2" id="fw-phone" name="phone" type="tel" inputmode="tel" placeholder="(555) 123-4567" autocomplete="tel" enterkeyhint="done" maxlength="30" required></label>
 <p role="alert" data-error style="color:#A3352A;font-weight:700;font-size:15px;margin:0" hidden></p>

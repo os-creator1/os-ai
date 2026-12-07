@@ -304,13 +304,13 @@
     function submit(ev) {
         ev.preventDefault();
         if (state.submitting || !state.slot) { return; }
-        // One "Name" box: the booking still stores a first and a last name, split here at the first space.
+        // One "Name" box: whatever they typed is the name; it is split at the first space, and a last name is optional.
         if (els.form.elements.full_name) {
             var parts = els.form.elements.full_name.value.trim().split(/\s+/);
             els.form.elements.first_name.value = parts.shift() || '';
             els.form.elements.last_name.value = parts.join(' ');
-            if (!els.form.elements.first_name.value || !els.form.elements.last_name.value) {
-                showErrors({ last_name: ['Please add your first and last name.'] });
+            if (!els.form.elements.first_name.value) {
+                showErrors({ first_name: ['Please add your name.'] });
                 return;
             }
         }

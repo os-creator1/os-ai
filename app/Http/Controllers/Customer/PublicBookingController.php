@@ -161,7 +161,7 @@ class PublicBookingController extends Controller
             'date' => ['required', 'date_format:Y-m-d'],
             'time' => ['required', 'date_format:H:i'],
             'first_name' => ['required', 'string', 'max:120'],
-            'last_name' => ['required', 'string', 'max:120'],
+            'last_name' => ['nullable', 'string', 'max:120'],
             'email' => ['required', 'string', 'email:rfc', 'max:190'],
             'phone' => ['required', 'string', 'max:32'],
             'sms_consent' => ['nullable', 'boolean'],
@@ -203,7 +203,7 @@ class PublicBookingController extends Controller
                     $contact = $this->contacts->findOrCreateForBooking(
                         $location, $group, $data['phone'], [
                             'FIRST_NAME' => $data['first_name'],
-                            'LAST_NAME' => $data['last_name'],
+                            'LAST_NAME' => (string) ($data['last_name'] ?? ''),
                             'EMAIL' => $data['email'],
                         ]
                     );
