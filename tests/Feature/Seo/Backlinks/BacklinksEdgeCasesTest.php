@@ -51,7 +51,8 @@ class BacklinksEdgeCasesTest extends TestCase
         $opportunity = SeoBacklinkOpportunity::query()->firstOrFail();
         $this->assertSame(SeoBacklinkType::PreferredVendor, $opportunity->type);
         $this->assertEmpty($opportunity->evidence['quote'] ?? null);
-        $this->assertNotEmpty($opportunity->evidence['relationship'] ?? []);
+        $seen = app(SeoBacklinkManager::class)->find($business, $owner->user, $opportunity->uid);
+        $this->assertNotEmpty($seen->evidence['relationship'] ?? [], 'The relationship evidence is shown to a reader who may see it.');
     }
 
     public function test_a_venue_with_no_vendor_page_and_no_mention_produces_nothing(): void
@@ -247,5 +248,28 @@ class BacklinksEdgeCasesTest extends TestCase
 
         $this->expectException(\App\Exceptions\Seo\SeoBacklinkException::class);
         app(SeoBacklinkManager::class)->addSource($owner->user, $business, 'Me', 'https://' . self::OWN_HOST . '/');
+    }
+
+    public function test_the_drawer_offers_approve_for_a_known_recipient_and_names_who_sent_it(): void
+    {
+        [$owner, $business] = $this->backlinkTenant();
+        $this->emailAccount($business);
+        $this->authenticateAs($owner);
+        $o = $this->discoverMention($owner, $business);
+
+        $this->get($this->backlinkUrl('show', $business, [$o->uid]))->assertSee('data-role="copy-message"', false)->assertDontSee('form="bl-draft-form" data-role="approve"', false);
+
+        $this->withRecipient($owner, $business, $o);
+        $html = $this->get($this->backlinkUrl('show', $business, [$o->uid]))->assertOk()->getContent();
+        $this->assertStringContainsString('form="bl-draft-form" data-role="approve"', $html);
+        $this->assertStringNotContainsString('data-role="approve" disabled', $html);
+        // the palette the primary button depends on is defined where the drawer renders (it sits beside the page, not in it).
+        $this->assertMatchesRegularExpression('/\.bl-page,\s*\.bl-scrim\s*\{[^}]*--bl-brand/', $html);
+
+        $this->approve($owner, $business, $o);
+        $name = trim($owner->user->displayName());
+        $this->assertNotSame('', $name);
+        $this->get($this->backlinkUrl('index', $business))->assertSee('Sent by')->assertSee($name);
+        $this->get($this->backlinkUrl('show', $business, [$o->uid]))->assertSee($name)->assertDontSee('a teammate');
     }
 }

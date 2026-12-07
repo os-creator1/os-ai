@@ -26,7 +26,8 @@ final class BacklinkRecipient
 
         $contact = Contacts::query()->where('business_id', $business->id)->find($venue->contact_id);
 
-        if ($contact === null) {
+        // A Location-bound contact is only the recipient of a record at that same Location (never a shared or other one's).
+        if ($contact === null || ($contact->location_id !== null && (int) $contact->location_id !== (int) $venue->location_id)) {
             return $none;
         }
 

@@ -4,7 +4,9 @@ namespace App\Library\Seo\Backlinks;
 
 use App\Enums\Calendar\AppointmentStatus;
 use App\Library\BusinessEmail\BusinessEmailContactResolver;
+use App\Enums\Seo\SeoBacklinkStatus;
 use App\Models\Business;
+use App\Models\SeoBacklinkOpportunity;
 use App\Models\SeoBacklinkVenue;
 use Illuminate\Support\Facades\DB;
 
@@ -48,7 +50,7 @@ final class BacklinkSourceCollector
 
                 SeoBacklinkVenue::query()->create([
                     'business_id' => $business->id,
-                    'location_id' => $venue['location_id'],
+                    'location_id' => BacklinkEvidence::locationOf($venue['evidence']) ?? $venue['location_id'],
                     'name' => $venue['name'],
                     'name_key' => $key,
                     'website_url' => $venue['website_url'],
@@ -64,7 +66,20 @@ final class BacklinkSourceCollector
                 continue;
             }
 
-            $update = ['relationship_evidence' => $this->mergeEvidence((array) $existing->relationship_evidence, $venue['evidence'])];
+            $merged = $this->mergeEvidence((array) $existing->relationship_evidence, $venue['evidence']);
+            $update = ['relationship_evidence' => $merged];
+
+            // A venue whose evidence now spans several Locations is shared (no single Location); owner-added venues keep theirs.
+            if ($existing->created_by_user_id === null) {
+                $location = BacklinkEvidence::locationOf($merged) ?? ($this->hasLocatedEvidence($merged) ? null : $existing->location_id);
+
+                if ($location !== $existing->location_id) {
+                    $update['location_id'] = $location;
+                    SeoBacklinkOpportunity::query()->where('venue_id', $existing->id)
+                        ->whereIn('status', [SeoBacklinkStatus::Open->value, SeoBacklinkStatus::SendFailed->value])
+                        ->update(['location_id' => $location]);
+                }
+            }
 
             // A stored address never replaces one the owner typed, and an owner-typed contact is never replaced.
             if ($existing->website_url === null && $venue['website_url'] !== null) {
@@ -141,6 +156,7 @@ final class BacklinkSourceCollector
                     'label' => 'Completed booking on ' . date('M j, Y', strtotime((string) $row->start_at)),
                     'at' => (string) $row->start_at,
                     'ref' => 'appointment:' . $row->id,
+                    'loc' => (int) $row->business_location_id,
                 ]);
             }
         }
@@ -163,6 +179,7 @@ final class BacklinkSourceCollector
                     'label' => 'Won deal "' . mb_substr((string) $row->title, 0, 80) . '"' . ($row->won_at ? ' on ' . date('M j, Y', strtotime((string) $row->won_at)) : ''),
                     'at' => $row->won_at === null ? null : (string) $row->won_at,
                     'ref' => 'deal:' . $row->id,
+                    'loc' => $row->location_id === null ? null : (int) $row->location_id,
                 ]);
             }
         }
@@ -202,6 +219,24 @@ final class BacklinkSourceCollector
                 continue;
             }
 
+            // A Location-bound contact (and the website it carries) is only attached to a venue of that same Location. A venue
+            // shared by several Locations takes business-level contacts only, so no Location's contact reaches another's view.
+            $venueLocation = BacklinkEvidence::locationOf((array) $venues[$key]['evidence']);
+
+            if ($contact->location_id !== null) {
+                if ($venueLocation !== null && (int) $contact->location_id !== $venueLocation) {
+                    continue;
+                }
+
+                if ($venueLocation === null) {
+                    if ($this->hasLocatedEvidence((array) $venues[$key]['evidence'])) {
+                        continue;
+                    }
+
+                    $venues[$key]['evidence'][] = ['kind' => 'contact_location', 'label' => 'Saved contact at this location', 'ref' => 'contact:' . $contact->id, 'loc' => (int) $contact->location_id, 'at' => null];
+                }
+            }
+
             $venues[$key]['contact_id'] = (int) $contact->id;
             $venues[$key]['contact_email'] = $this->emails->singleAddressFor($contact);
             $venues[$key]['website_url'] ??= $this->websiteOf($business, $contact);
@@ -236,6 +271,18 @@ final class BacklinkSourceCollector
         }
 
         return null;
+    }
+
+    /** @param list<array<string, mixed>> $evidence */
+    private function hasLocatedEvidence(array $evidence): bool
+    {
+        foreach ($evidence as $entry) {
+            if (is_array($entry) && ($entry['loc'] ?? null) !== null) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** @param list<array<string, mixed>> $current @param list<array<string, mixed>> $fresh @return list<array<string, mixed>> */

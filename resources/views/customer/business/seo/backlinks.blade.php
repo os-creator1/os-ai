@@ -102,7 +102,7 @@
                     @if($item->check_pending)<span class="bl-pill bl-warn" data-role="check-pending">Check pending</span>@endif
                 </div>
                 <h3>{{ $item->venue->name }}</h3>
-                <p class="bl-small" data-role="sent-by">Sent by <b>{{ $item->request?->approvedBy?->name ?? 'a teammate' }}</b> on {{ $when($item->sent_at) }}</p>
+                <p class="bl-small" data-role="sent-by">Sent by <b>{{ trim((string) $item->request?->approvedBy?->displayName()) ?: 'a teammate' }}</b> on {{ $when($item->sent_at) }}</p>
                 <p class="bl-small bl-muted">To {{ $item->request?->to_email }}</p>
                 @if($item->check_pending)
                     <div class="bl-note" role="status"><span><b>Couldn’t check the venue website. We will try again.</b> No link verified yet. Your request is still recorded.</span></div>

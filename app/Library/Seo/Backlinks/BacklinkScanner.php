@@ -265,7 +265,7 @@ final class BacklinkScanner
         $page->forceFill(['page_kind' => $this->kindOf($page, $snapshot)])->save();
         $mention = $this->findMention($business, $snapshot);
         $vendorPage = $page->page_kind === 'vendor_list';
-        $relationship = array_values(array_map(fn ($e) => (string) ($e['label'] ?? ''), array_filter((array) $venue->relationship_evidence, 'is_array')));
+        $relationship = BacklinkEvidence::labels($venue, null);
 
         if ($mention !== null) {
             $this->create($business, $venue, $page, SeoBacklinkType::UnlinkedMention, null, $destination, [
@@ -371,7 +371,7 @@ final class BacklinkScanner
             'previous_verified_at' => $verified->verified_at?->toIso8601String(),
             'previous_opportunity_uid' => $verified->uid,
             'quote' => null,
-        ], array_values(array_map(fn ($e) => (string) ($e['label'] ?? ''), array_filter((array) $venue->relationship_evidence, 'is_array'))), $verified->last_verified_snapshot);
+        ], BacklinkEvidence::labels($venue, null), $verified->last_verified_snapshot);
     }
 
     /** @param list<array{url: string, text: string, rel: string}> $ownLinks */
@@ -399,7 +399,7 @@ final class BacklinkScanner
                 'broken_target' => $link['url'],
                 'broken_status' => $probe->httpStatus,
                 'quote' => $link['text'] !== '' ? $link['text'] : null,
-            ], array_values(array_map(fn ($e) => (string) ($e['label'] ?? ''), array_filter((array) $venue->relationship_evidence, 'is_array'))));
+            ], BacklinkEvidence::labels($venue, null));
         }
     }
 
@@ -454,11 +454,10 @@ final class BacklinkScanner
             'page_url' => $page->url,
             'page_title' => $page->title,
             'checked_at' => now()->toIso8601String(),
-            'relationship' => $relationship,
             'fix' => $this->fixFor($type, $variant, $venue->name, $destination, $extra),
         ] + $extra, fn ($v) => $v !== null && $v !== [] && $v !== '');
 
-        $draft = BacklinkDraft::compose($type, $variant, (string) $business->name, $venue->name, $evidence, $destination, $recipient['first_name']);
+        $draft = BacklinkDraft::compose($type, $variant, (string) $business->name, $venue->name, $evidence + ['relationship' => BacklinkEvidence::storableLabels($venue)], $destination, $recipient['first_name']);
 
         $priority = $type->basePriority() + ($recipient['email'] !== null ? 5 : 0) + min(6, 3 * count($relationship));
 

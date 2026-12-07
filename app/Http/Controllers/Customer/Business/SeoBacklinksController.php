@@ -101,7 +101,7 @@ class SeoBacklinksController extends CustomerBaseController
             return $back->with(['status' => 'error', 'message' => $e->customerMessage()]);
         }
 
-        $who = $outcome['opportunity']->request?->approvedBy?->name;
+        $who = trim((string) $outcome['opportunity']->request?->approvedBy?->displayName());
 
         [$status, $message] = match ($outcome['outcome']) {
             'sent' => ['success', 'Request sent. We will check whether the link appears.'],

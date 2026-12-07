@@ -4,8 +4,11 @@
     the `bl-` prefix is local to this page.
 --}}
 <style>
-    .bl-page {
+    /* The drawer is rendered beside the page, not inside it, so both carry the palette. */
+    .bl-page, .bl-scrim {
         --bl-brand: #B4514A; --bl-brand-d: #8F3B35; --bl-ink: #1F1A19; --bl-mute: #5E5652; --bl-line: #E9E4DF; --bl-blue: #1F5FBF;
+    }
+    .bl-page {
         display: flex; flex-direction: column; gap: 20px; color: var(--bl-ink); font-size: 14px; line-height: 1.45;
     }
     .bl-page h1 { margin: 0; font-size: 28px; line-height: 1.2; font-weight: 700; letter-spacing: -.015em; }
@@ -91,7 +94,9 @@
         .bl-add form { grid-template-columns: minmax(0, 1fr); }
         .bl-drawer { width: 100%; }
         .bl-drawer > footer .bl-right { margin-left: 0; width: 100%; }
-        .bl-drawer > footer .bl-right .bl-btn, .bl-opp > .bl-btn { flex: 1 1 100%; }
+        .bl-drawer > footer .bl-right .bl-btn, .bl-opp > .bl-btn { flex: 1 1 calc(50% - 8px); }
+        .bl-drawer > footer .bl-right [data-role="approve"], .bl-drawer > footer .bl-right [data-role="copy-message"], .bl-drawer > footer .bl-right a.bl-btn { flex-basis: 100%; order: -1; }
+        .bl-opp > .bl-btn { flex-basis: 100%; }
         .bl-kv { grid-template-columns: minmax(0, 1fr); }
     }
 </style>

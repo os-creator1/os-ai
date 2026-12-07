@@ -47,14 +47,14 @@
 
             @if($status === SeoBacklinkStatus::Verified)
                 <section class="bl-calm" data-role="verified-banner"><div><h3>Link verified {{ $item->verified_at?->format('M j, Y') }}</h3>
-                    <p class="bl-small">Request sent by {{ $request?->approvedBy?->name ?? 'a teammate' }} on {{ $item->sent_at?->format('M j, Y \a\t g:i A') }}.</p></div></section>
+                    <p class="bl-small">Request sent by {{ trim((string) $request?->approvedBy?->displayName()) ?: 'a teammate' }} on {{ $item->sent_at?->format('M j, Y \a\t g:i A') }}.</p></div></section>
                 <dl class="bl-kv">
                     <dt>From</dt><dd><a class="bl-url" href="{{ $e['page_url'] ?? '#' }}" target="_blank" rel="noopener noreferrer nofollow">{{ $e['page_url'] ?? '' }}</a></dd>
                     <dt>Opens</dt><dd>{{ $item->verified_link_url }}</dd>
                     <dt>Verified</dt><dd>{{ $item->verified_at?->format('M j, Y \a\t g:i A') }}</dd>
                 </dl>
             @elseif($status === SeoBacklinkStatus::Sent)
-                <section class="bl-calm bl-wait" data-role="already-sent"><div><h3>Request already sent by {{ $request?->approvedBy?->name ?? 'a teammate' }}</h3>
+                <section class="bl-calm bl-wait" data-role="already-sent"><div><h3>Request already sent by {{ trim((string) $request?->approvedBy?->displayName()) ?: 'a teammate' }}</h3>
                     <p class="bl-small">{{ $item->sent_at?->format('M j, Y \a\t g:i A') }}. No link verified yet, so there is nothing to send again.
                         @if($request?->state === 'unconfirmed') The email provider did not confirm delivery; check your sent mail. @endif</p></div></section>
             @endif

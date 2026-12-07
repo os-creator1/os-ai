@@ -59,7 +59,8 @@ final class SeoBacklinkManager
     {
         $base = $this->visible($business, $actor)->with(['venue', 'page', 'request.approvedBy', 'sentBy']);
 
-        $all = $base->get();
+        $ids = $this->access->accessibleLocationIds((int) $actor->id, $business);
+        $all = $base->get()->each(fn ($o) => $this->forReader($o, $ids));
 
         return [
             'opportunities' => $all->filter(fn ($o) => in_array($o->status->value, [SeoBacklinkStatus::Open->value, SeoBacklinkStatus::SendFailed->value, SeoBacklinkStatus::Sending->value], true) && $o->lost_at === null)
@@ -67,19 +68,44 @@ final class SeoBacklinkManager
             'requests' => $all->filter(fn ($o) => $o->status === SeoBacklinkStatus::Sent && $o->lost_at === null)->sortByDesc('sent_at')->values(),
             'verified' => $all->filter(fn ($o) => $o->status === SeoBacklinkStatus::Verified && $o->lost_at === null)->sortByDesc('verified_at')->values(),
             'dismissed' => $all->filter(fn ($o) => in_array($o->status->value, [SeoBacklinkStatus::Dismissed->value, SeoBacklinkStatus::Blocked->value], true))->sortByDesc('updated_at')->values(),
-            'venues' => SeoBacklinkVenue::query()->where('business_id', $business->id)->whereNull('suppressed_at')->orderBy('name')->get(['id', 'uid', 'name', 'website_url']),
+            'venues' => SeoBacklinkVenue::query()->where('business_id', $business->id)->whereNull('suppressed_at')
+                ->where(fn ($q) => $q->whereNull('location_id')->orWhereIn('location_id', $ids === [] ? [0] : $ids))
+                ->orderBy('name')->get(['id', 'uid', 'name', 'website_url']),
         ];
     }
 
     public function find(Business $business, User $actor, string $uid): ?SeoBacklinkOpportunity
     {
-        return $this->visible($business, $actor)->where('uid', $uid)->with(['venue', 'page', 'request.approvedBy', 'sentBy'])->first();
+        $found = $this->visible($business, $actor)->where('uid', $uid)->with(['venue', 'page', 'request.approvedBy', 'sentBy'])->first();
+
+        return $found === null ? null : $this->forReader($found, $this->access->accessibleLocationIds((int) $actor->id, $business));
+    }
+
+    /**
+     * What this reader may see of the record: the venue's relationship history is business-wide data, so it is rebuilt here
+     * from only the entries at Locations the reader can reach (never stored on the opportunity). In memory only.
+     *
+     * @param  list<int>  $locationIds
+     */
+    private function forReader(SeoBacklinkOpportunity $o, array $locationIds): SeoBacklinkOpportunity
+    {
+        $evidence = (array) $o->evidence;
+        unset($evidence['relationship']);
+        $labels = $o->venue === null ? [] : BacklinkEvidence::labels($o->venue, $locationIds);
+
+        if ($labels !== []) {
+            $evidence['relationship'] = $labels;
+        }
+
+        $o->setAttribute('evidence', $evidence);
+
+        return $o;
     }
 
     /** The one strongest item the owner can act on right now: the same record the Backlinks drawer opens. */
     public function strongest(Business $business, User $actor): ?SeoBacklinkOpportunity
     {
-        return $this->visible($business, $actor)
+        $found = $this->visible($business, $actor)
             ->whereIn('status', SeoBacklinkStatus::actionableValues())
             ->whereNull('lost_at')
             ->whereHas('venue', fn ($q) => $q->whereNull('suppressed_at'))
@@ -87,6 +113,8 @@ final class SeoBacklinkManager
             ->orderBy('id')
             ->with(['venue', 'page'])
             ->first();
+
+        return $found === null ? null : $this->forReader($found, $this->access->accessibleLocationIds((int) $actor->id, $business));
     }
 
     private function rank(SeoBacklinkOpportunity $o): int
@@ -236,6 +264,8 @@ final class SeoBacklinkManager
             }
 
             $contact = Contacts::query()->where('business_id', $locked->id)->find($opportunity->recipient_contact_id);
+            // A contact bound to a Location the actor cannot reach is not a recipient they may send to.
+            $this->access->assertCanReachLocation((int) $actor->id, $locked, $contact?->location_id === null ? null : (int) $contact->location_id);
             $to = $contact === null ? null : $this->emails->singleAddressFor($contact);
 
             if ($to === null) {
@@ -375,6 +405,7 @@ final class SeoBacklinkManager
             }
 
             if ($opportunity->venue->isSuppressed()) {
+                $this->assertCoversVenue($actor, $business, $opportunity->venue);
                 $opportunity->venue->forceFill(['suppressed_at' => null, 'suppressed_by_user_id' => null, 'next_check_at' => now()])->save();
                 SeoBacklinkOpportunity::query()->where('venue_id', $opportunity->venue_id)->where('status', SeoBacklinkStatus::Blocked->value)->update(['status' => SeoBacklinkStatus::Open->value, 'updated_at' => now()]);
             }
@@ -391,6 +422,7 @@ final class SeoBacklinkManager
         return DB::transaction(function () use ($actor, $business, $uid): SeoBacklinkOpportunity {
             [$opportunity] = $this->lockedActionable($actor, $business, $uid);
             $venue = SeoBacklinkVenue::query()->whereKey($opportunity->venue_id)->lockForUpdate()->firstOrFail();
+            $this->assertCoversVenue($actor, $business, $venue);
 
             $venue->forceFill(['suppressed_at' => now(), 'suppressed_by_user_id' => $actor->id, 'next_check_at' => null])->save();
 
@@ -399,6 +431,21 @@ final class SeoBacklinkManager
 
             return $opportunity->fresh();
         });
+    }
+
+    /**
+     * Hiding (or un-hiding) a venue changes every Location's items for it, so only an actor who can reach every Location
+     * the venue touches may do it. A restricted teammate can still dismiss their own Location's item.
+     */
+    private function assertCoversVenue(User $actor, Business $business, SeoBacklinkVenue $venue): void
+    {
+        $reach = $this->access->accessibleLocationIds((int) $actor->id, $business);
+
+        foreach (BacklinkEvidence::footprint($venue) as $locationId) {
+            if (! in_array($locationId, $reach, true)) {
+                throw SeoBacklinkException::because(SeoBacklinkException::NOT_ACTIONABLE, 'This venue is shared with other locations. Ask an owner to hide it, or dismiss just this item.');
+            }
+        }
     }
 
     // ───────────────────────────────────────────── owner-added source
