@@ -396,8 +396,9 @@ class LocationRuntimeAndActionsTest extends TestCase
 
             // The Location ACL guard is consulted in exactly two places: authoring
             // (WorkflowLocationAuthority, which is handed the actor explicitly) and
-            // the notification audience (asked about each RECIPIENT, never an actor).
-            if (! in_array($file->getFilename(), ['WorkflowLocationAuthority.php', 'InternalNotificationNodeExecutor.php'], true)) {
+            // the notification audience (asked about each RECIPIENT, never an actor) and the call-me coordinator, which asks the same question
+            // about the one staff member it is about to ring.
+            if (! in_array($file->getFilename(), ['WorkflowLocationAuthority.php', 'InternalNotificationNodeExecutor.php', 'AutomationCallCoordinator.php'], true)) {
                 $this->assertStringNotContainsString('LocationAccessGuard', $code, $file->getFilename() . ' must not consult the Location ACL.');
             }
         }
