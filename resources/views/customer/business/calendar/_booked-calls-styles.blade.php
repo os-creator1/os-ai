@@ -39,6 +39,11 @@
     .bc-btn.is-ghost:hover { background: var(--color-primary-soft-bg, #FDF8F7); color: var(--color-primary, #B5524C); border-color: var(--color-primary-border, #E3C3BF); }
     .bc-btn.is-plain { background: transparent; border-color: transparent; color: var(--color-text-secondary, #5E5652); }
     .bc-btn.is-plain:hover { background: var(--color-row-hover, #F0EBE6); color: var(--color-text-primary, #262522); }
+    /* A link-styled button (Join call): the app's anchor rules must not repaint it — same colour as its background was unreadable. */
+    a.bc-btn, a.bc-btn:visited, a.bc-btn:focus { font-size: .8125rem; color: var(--color-text-inverse, #fff); text-decoration: none; }
+    a.bc-btn:hover { color: var(--color-text-inverse, #fff); }
+    a.bc-btn.is-ghost, a.bc-btn.is-ghost:visited, a.bc-btn.is-ghost:hover { color: var(--color-primary, #B5524C); }
+    #bc-drawer-title:focus { outline: none; } /* focus lands here so screen readers announce the dialog; it is not a control */
     .bc-btn[disabled] { opacity: .55; cursor: default; }
     .bc-link { display: inline-flex; align-items: center; gap: .375rem; min-height: 2rem; padding: 0; border: 0; background: none; color: var(--color-link, #953F39); font-size: .875rem; font-weight: 600; cursor: pointer; }
     .bc-link:hover { text-decoration: underline; }
