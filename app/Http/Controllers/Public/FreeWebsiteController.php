@@ -143,7 +143,7 @@ class FreeWebsiteController extends Controller
         return response()->json([
             'ok' => true,
             'uid' => $saved->uid,
-            'business' => $saved->name,
+            'name' => $saved->name,
             'email' => $saved->email,
             // Built from the tags saved with the request, so the booking carries the same attribution.
             'calendarUrl' => $this->handoff->urlForTags(

@@ -55,10 +55,15 @@
             @csrf
             <input type="hidden" name="date" value="">
             <input type="hidden" name="visitor_timezone" value="{{ $embed['timezone'] }}">
+            @if (! empty($singleName))
+                <input type="hidden" name="first_name" value=""><input type="hidden" name="last_name" value="">
+                <div class="pb-field"><label for="full-name">Name</label><input id="full-name" type="text" name="full_name" autocomplete="name" autocapitalize="words" enterkeyhint="next" required><p class="pb-err" data-err="first_name" hidden></p><p class="pb-err" data-err="last_name" hidden></p></div>
+            @else
             <div class="pb-row">
                 <div class="pb-field"><label for="first-name">First name</label><input id="first-name" type="text" name="first_name" autocomplete="given-name" required><p class="pb-err" data-err="first_name" hidden></p></div>
                 <div class="pb-field"><label for="last-name">Last name</label><input id="last-name" type="text" name="last_name" autocomplete="family-name" required><p class="pb-err" data-err="last_name" hidden></p></div>
             </div>
+            @endif
             <div class="pb-field"><label for="email">Email</label><input id="email" type="email" name="email" autocomplete="email" inputmode="email" required><p class="pb-err" data-err="email" hidden></p></div>
             <div class="pb-field"><label for="phone">Phone</label><input id="phone" type="tel" name="phone" autocomplete="tel" inputmode="tel" required><p class="pb-err" data-err="phone" hidden></p></div>
             @if ($embed['offerSmsConsent'])

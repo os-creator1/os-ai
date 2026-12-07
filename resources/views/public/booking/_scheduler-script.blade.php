@@ -69,6 +69,31 @@
             .then(function (data) { return { fresh: mine === seq[kind], data: data }; });
     }
 
+    /* ---------- short-lived response cache ----------
+       Dates and times are shown at once from the last response this browser tab saw (at most 3 minutes old) and then refreshed
+       from the server, so a visitor moving between pages of the same funnel never waits on an empty calendar. The server stays
+       the only authority: a refreshed response replaces what was shown, and a booking re-checks the slot itself (409). */
+    var CACHE_MS = 180000;
+    function cacheRead(url) {
+        try {
+            var v = JSON.parse(sessionStorage.getItem('pb:' + url) || 'null');
+            return v && Date.now() - v.t < CACHE_MS ? v.d : null;
+        } catch (e) { return null; }
+    }
+    function cacheWrite(url, data) { try { sessionStorage.setItem('pb:' + url, JSON.stringify({ t: Date.now(), d: data })); } catch (e) { /* storage full or blocked */ } }
+    function cacheClear() {
+        try { Object.keys(sessionStorage).forEach(function (k) { if (k.indexOf('pb:') === 0) { sessionStorage.removeItem(k); } }); } catch (e) { /* storage blocked */ }
+    }
+    // Warms the cache for a day's times without touching what is on screen.
+    function prefetchSlots(ymd) {
+        var url = cfg.slotsUrl + '?date=' + encodeURIComponent(ymd) + '&tz=' + encodeURIComponent(state.tz);
+        if (cacheRead(url)) { return; }
+        fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' })
+            .then(function (res) { return res.ok ? res.json() : null; })
+            .then(function (d) { if (d && d.slots) { cacheWrite(url, d); } })
+            .catch(function () {});
+    }
+
     /* ---------- calendar ---------- */
 
     function renderDow() {
@@ -105,20 +130,31 @@
         els.next.disabled = state.to ? state.month >= state.to.slice(0, 7) : false;
     }
 
+    function applyDates(d) {
+        state.today = d.today; state.from = d.from; state.to = d.to;
+        state.available[d.timezone + '|' + d.month] = d.available;
+        if (d.timezone === state.tz && d.month === state.month) { renderMonth(false); }
+    }
+
     function loadMonth(month) {
         state.month = month;
         var key = state.tz + '|' + month;
         if (state.available[key]) { renderMonth(false); return; }
-        renderMonth(true);
-        get('dates', cfg.datesUrl + '?month=' + encodeURIComponent(month) + '&tz=' + encodeURIComponent(state.tz))
+        var url = cfg.datesUrl + '?month=' + encodeURIComponent(month) + '&tz=' + encodeURIComponent(state.tz);
+        var cached = cacheRead(url);
+        if (cached) { applyDates(cached); } else { renderMonth(true); }
+        get('dates', url)
             .then(function (r) {
                 if (!r.fresh) { return; }
-                state.today = r.data.today; state.from = r.data.from; state.to = r.data.to;
-                state.available[r.data.timezone + '|' + r.data.month] = r.data.available;
-                if (r.data.timezone === state.tz && r.data.month === state.month) { renderMonth(false); }
+                cacheWrite(url, r.data);
+                applyDates(r.data);
+                // Warm the first open day's times so the first tap on a date is instant.
+                var first = (r.data.available || [])[0];
+                if (first) { prefetchSlots(first); }
             })
             .catch(function (e) {
                 if (e && e.name === 'AbortError') { return; }
+                if (cached) { return; }
                 els.days.classList.remove('is-loading');
                 say('Could not load dates. Please try again.');
             });
@@ -169,17 +205,22 @@
         state.slots = [];
         renderMonth(false);
         setStep('time');
-        renderSkeleton();
+        var slotsUrl = cfg.slotsUrl + '?date=' + encodeURIComponent(ymd) + '&tz=' + encodeURIComponent(state.tz);
+        var cachedSlots = cacheRead(slotsUrl);
+        if (cachedSlots) { state.slots = cachedSlots.slots; renderSlots(); } else { renderSkeleton(); }
         say('Loading times for ' + longDate(ymd));
-        get('slots', cfg.slotsUrl + '?date=' + encodeURIComponent(ymd) + '&tz=' + encodeURIComponent(state.tz))
+        get('slots', slotsUrl)
             .then(function (r) {
                 if (!r.fresh || state.date !== ymd) { return; }
-                state.slots = r.data.slots;
-                renderSlots();
+                cacheWrite(slotsUrl, r.data);
+                // Do not swap the list under a visitor who already tapped a time from the cached one.
+                // Redraw only when the refreshed list differs, so buttons never move under a finger.
+                if (!state.slot && (!cachedSlots || JSON.stringify(r.data.slots) !== JSON.stringify(cachedSlots.slots))) { state.slots = r.data.slots; renderSlots(); }
                 say(r.data.slots.length + ' times available');
             })
             .catch(function (e) {
                 if (e && e.name === 'AbortError') { return; }
+                if (cachedSlots) { return; }
                 els.slots.innerHTML = '<p class="pb-empty">Could not load times. Please try again.</p>';
             });
     }
@@ -205,7 +246,8 @@
         els.picked.appendChild(small);
         clearErrors();
         setStep('details');
-        if (els.form.elements.first_name) { els.form.elements.first_name.focus(); }
+        var nm = els.form.elements.full_name || els.form.elements.first_name;
+        if (nm) { nm.focus(); }
     }
 
     /* ---------- form ---------- */
@@ -262,6 +304,16 @@
     function submit(ev) {
         ev.preventDefault();
         if (state.submitting || !state.slot) { return; }
+        // One "Name" box: the booking still stores a first and a last name, split here at the first space.
+        if (els.form.elements.full_name) {
+            var parts = els.form.elements.full_name.value.trim().split(/\s+/);
+            els.form.elements.first_name.value = parts.shift() || '';
+            els.form.elements.last_name.value = parts.join(' ');
+            if (!els.form.elements.first_name.value || !els.form.elements.last_name.value) {
+                showErrors({ last_name: ['Please add your first and last name.'] });
+                return;
+            }
+        }
         state.submitting = true;
         els.submit.disabled = true;
         clearErrors();
@@ -273,13 +325,13 @@
         }).then(function (r) {
             state.submitting = false;
             els.submit.disabled = false;
-            if (r.status === 201) { state.available = {}; showConfirmation(r.data.booking); return; }
+            if (r.status === 201) { state.available = {}; cacheClear(); showConfirmation(r.data.booking); return; }
             // A Turnstile token is single-use: a refused attempt needs a fresh one.
             if (window.turnstile) { try { window.turnstile.reset(); } catch (e) { /* widget not mounted */ } }
             app.dispatchEvent(new CustomEvent('pb:refused', { bubbles: true, detail: { status: r.status, data: r.data } }));
             if (r.status === 409) {
                 // The slot went while the guest typed: refresh the day and send them back to pick another.
-                state.available = {};
+                state.available = {}; cacheClear();
                 state.slot = null;
                 setStep('time');
                 state.notice = 'That time was just taken. Please choose another.';

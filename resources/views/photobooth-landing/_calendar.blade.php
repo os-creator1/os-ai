@@ -14,7 +14,7 @@
             <h2 id="book-h">Pick a time that suits you.</h2>
             <p class="lead">Choose a date, then a time. We’ll ask for your details once you’ve picked.</p>
         </div>
-        @include('agency-site.booking-embed', ['embed' => $calendar])
+        @include('agency-site.booking-embed', ['embed' => $calendar, 'singleName' => ! empty($singleName)])
     </div>
 </section>
 @include('public.booking._scheduler-script')

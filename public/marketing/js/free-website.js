@@ -43,7 +43,7 @@
     Object.keys(views).forEach(function (k) { views[k].hidden = k !== name; });
   }
   function fill() {
-    [].forEach.call(card.querySelectorAll('[data-biz]'), function (e) { e.textContent = saved.business; });
+    [].forEach.call(card.querySelectorAll('[data-biz]'), function (e) { e.textContent = saved.name || saved.business || ''; });
     [].forEach.call(card.querySelectorAll('[data-mail]'), function (e) { e.textContent = saved.email; });
     [].forEach.call(card.querySelectorAll('[data-calendar-link]'), function (a) { if (saved.calendarUrl) { a.href = saved.calendarUrl; } else { a.hidden = true; } });
   }
@@ -84,7 +84,9 @@
     err.hidden = true;
     var f = form.elements;
     var name = f.name.value.trim(), email = f.email.value.trim(), phone = f.phone.value.trim();
-    if (!name || !email) { fail('Please add your business name and email.', name ? 'email' : 'name'); return; }
+    if (!name || !email) { fail('Please add your name and email.', name ? 'email' : 'name'); return; }
+    // The booking calendar needs a first and a last name.
+    if (name.split(/\s+/).length < 2) { fail('Please add your first and last name.', 'name'); return; }
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { fail('That email doesn’t look right. Please check it.', 'email'); return; }
     if (phone.replace(/\D/g, '').length < 7 || !/^[0-9+().\s-]+$/.test(phone)) { fail('Please add a phone number we can reach you on.', 'phone'); return; }
     busy = true;
@@ -94,7 +96,7 @@
       page: location.pathname, review_hp: f.review_hp.value
     }).then(function (res) {
       if (res.body && res.body.ok) {
-        saved = { key: key, uid: res.body.uid, business: res.body.business || name, email: res.body.email || email, phone: phone, calendarUrl: res.body.calendarUrl };
+        saved = { key: key, uid: res.body.uid, name: res.body.name || name, email: res.body.email || email, phone: phone, calendarUrl: res.body.calendarUrl };
         // The saved request leads to its own address (the thank-you page), so a conversion can be counted there.
         store(saved); location.assign(card.getAttribute('data-thanks-url'));
       } else {
@@ -120,9 +122,12 @@
   function openCalendar() {
     if (!book || !saved || !saved.uid) { return false; }
     book.hidden = false;
-    [['email', saved.email], ['first_name', saved.business], ['phone', saved.phone]].forEach(function (p) {
+    // Everything they typed fills the booking form, so the calendar asks for nothing twice.
+    var who = saved.name || saved.business || '';
+    var parts = String(who).trim().split(/\s+/), first = parts.shift() || '', last = parts.join(' ');
+    [['full_name', who], ['first_name', first], ['last_name', last], ['email', saved.email], ['phone', saved.phone]].forEach(function (p) {
       var el = book.querySelector('input[name="' + p[0] + '"]');
-      if (el && !el.value && p[1]) { el.value = p[1]; }
+      if (el && !el.value && p[1]) { el.value = p[1]; el.dispatchEvent(new Event('input', { bubbles: true })); }
     });
     book.scrollIntoView({ behavior: 'smooth', block: 'start' });
     track('trackCustom', 'CalendarOpened'); step('choice_calendar');
