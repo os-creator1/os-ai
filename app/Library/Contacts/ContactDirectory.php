@@ -127,6 +127,36 @@ final class ContactDirectory
     }
 
     /**
+     * Name, phone, email and company for a set of contacts, keyed by id, in two queries (the Calendar's booked-calls
+     * drawer). A contact of any other Business is simply absent.
+     *
+     * @param  list<int>  $contactIds
+     * @return array<int, array{uid: string, name: ?string, phone: string, email: ?string, company: ?string}>
+     */
+    public function cards(Business $business, array $contactIds): array
+    {
+        if ($contactIds === []) {
+            return [];
+        }
+
+        $contacts = Contacts::query()->where('business_id', $business->id)->whereIn('id', $contactIds)->get(['id', 'uid', 'phone']);
+        $identity = $this->identityFor($contacts->pluck('id')->map(fn ($id) => (int) $id)->all());
+        $cards = [];
+
+        foreach ($contacts as $contact) {
+            $cards[(int) $contact->id] = [
+                'uid' => (string) $contact->uid,
+                'name' => $this->fullName($identity[$contact->id] ?? []),
+                'phone' => $this->displayPhone($contact),
+                'email' => $identity[$contact->id]['EMAIL'] ?? null,
+                'company' => $identity[$contact->id]['COMPANY'] ?? null,
+            ];
+        }
+
+        return $cards;
+    }
+
+    /**
      * The ids of this Business's contacts matching a search, as a subquery, for
      * lists of other records filtered by their contact (the CRM board search).
      */

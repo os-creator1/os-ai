@@ -248,17 +248,13 @@ class CalendarSectionNavigationTest extends TestCase
         $this->authenticate($this->owner->user);
         $secondMonday = $this->appointmentOn('2027-03-08 10:00');
 
-        $seven = $this->get($this->url('schedule', null, ['view' => 'week', 'date' => '2027-03-01']))->assertOk();
-        $seven->assertDontSee('data-appointment="' . $secondMonday->uid . '"', false);
+        $uids = fn (array $query): array => $this->gridEventUids($this->get($this->url('schedule', null, $query))->assertOk()->getContent());
 
-        $this->get($this->url('schedule', null, ['view' => 'week', 'date' => '2027-03-01', 'days' => 14]))
-            ->assertOk()
-            ->assertSee('data-appointment="' . $secondMonday->uid . '"', false);
+        $this->assertNotContains($secondMonday->uid, $uids(['view' => 'week', 'date' => '2027-03-01']));
+        $this->assertContains($secondMonday->uid, $uids(['view' => 'week', 'date' => '2027-03-01', 'days' => 14]));
 
         // 10 days from Mon 1 Mar reaches Wed 10 Mar, so Mon 8 Mar is inside.
-        $this->get($this->url('schedule', null, ['view' => 'week', 'date' => '2027-03-01', 'days' => 10]))
-            ->assertOk()
-            ->assertSee('data-appointment="' . $secondMonday->uid . '"', false);
+        $this->assertContains($secondMonday->uid, $uids(['view' => 'week', 'date' => '2027-03-01', 'days' => 10]));
     }
 
     public function test_a_ten_day_range_with_no_date_opens_on_this_weeks_monday_and_today_returns_there(): void

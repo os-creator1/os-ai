@@ -69,19 +69,15 @@ class CalendarScheduleAccessTest extends TestCase
         $appointment = $this->appointmentAt($this->locationA);
 
         // Monday 2027-03-01: in the week of 1 March, on the day 1 March.
-        $this->get($this->scheduleUrl($this->locationA, ['view' => 'week', 'date' => '2027-03-03']))
-            ->assertOk()
-            ->assertSee('data-appointment="' . $appointment->uid . '"', false);
+        $week = $this->get($this->scheduleUrl($this->locationA, ['view' => 'week', 'date' => '2027-03-03']))->assertOk()->getContent();
+        $this->assertContains($appointment->uid, $this->gridEventUids($week));
 
-        $this->get($this->scheduleUrl($this->locationA, ['view' => 'day', 'date' => '2027-03-01']))
-            ->assertOk()
-            ->assertSee('data-appointment="' . $appointment->uid . '"', false);
+        $day = $this->get($this->scheduleUrl($this->locationA, ['view' => 'day', 'date' => '2027-03-01']))->assertOk()->getContent();
+        $this->assertContains($appointment->uid, $this->gridEventUids($day));
 
         // Tuesday: same week, but not the same day.
-        $this->get($this->scheduleUrl($this->locationA, ['view' => 'day', 'date' => '2027-03-02']))
-            ->assertOk()
-            ->assertDontSee('data-appointment="' . $appointment->uid . '"', false)
-            ->assertSee('data-role="calendar-empty"', false);
+        $tuesday = $this->get($this->scheduleUrl($this->locationA, ['view' => 'day', 'date' => '2027-03-02']))->assertOk()->getContent();
+        $this->assertSame([], $this->gridEventUids($tuesday));
     }
 
     public function test_an_appointment_in_another_week_is_not_shown(): void
@@ -89,9 +85,9 @@ class CalendarScheduleAccessTest extends TestCase
         $this->authenticate($this->owner->user);
         $appointment = $this->appointmentAt($this->locationA);
 
-        $this->get($this->scheduleUrl($this->locationA, ['view' => 'week', 'date' => '2027-03-10']))
-            ->assertOk()
-            ->assertDontSee('data-appointment="' . $appointment->uid . '"', false);
+        $html = $this->get($this->scheduleUrl($this->locationA, ['view' => 'week', 'date' => '2027-03-10']))->assertOk()->getContent();
+
+        $this->assertNotContains($appointment->uid, $this->gridEventUids($html));
     }
 
     /**
@@ -105,8 +101,8 @@ class CalendarScheduleAccessTest extends TestCase
 
         $this->get($this->scheduleUrl($this->locationA, ['view' => 'day', 'date' => '2027-03-01']))
             ->assertOk()
-            ->assertSee('10:00–11:00', false)
-            ->assertDontSee('15:00–16:00', false)
+            ->assertSee('10:00 AM', false)
+            ->assertDontSee('3:00 PM', false)
             ->assertSee('America/New_York');
     }
 
@@ -174,9 +170,9 @@ class CalendarScheduleAccessTest extends TestCase
             Carbon::parse('2027-03-14 20:00:00', 'America/New_York')->utc()
         );
 
-        $this->get($this->scheduleUrl($this->locationA, ['view' => 'day', 'date' => '2027-03-14']))
-            ->assertOk()
-            ->assertSee('data-appointment="' . $appointment->uid . '"', false);
+        $html = $this->get($this->scheduleUrl($this->locationA, ['view' => 'day', 'date' => '2027-03-14']))->assertOk()->getContent();
+
+        $this->assertContains($appointment->uid, $this->gridEventUids($html));
     }
 
     // --- Location ACL ---
@@ -248,7 +244,7 @@ class CalendarScheduleAccessTest extends TestCase
 
         $this->assertStringContainsString($atA->uid, $html);
         $this->assertStringNotContainsString($atB->uid, $html, 'Location B\'s appointment leaked into Location A\'s view.');
-        $this->assertSame(1, substr_count($html, 'data-appointment="'), 'Exactly one appointment row: no cross-Location count.');
+        $this->assertSame([$atA->uid], $this->gridEventUids($html), 'Exactly one appointment in the grid: no cross-Location count.');
     }
 
     public function test_a_foreign_business_location_is_not_reachable_through_this_business(): void

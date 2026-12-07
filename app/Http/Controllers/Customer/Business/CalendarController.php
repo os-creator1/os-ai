@@ -13,6 +13,8 @@ use App\Exceptions\Calendar\StaffNotEligibleForLocationException;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Customer\Business\Concerns\ResolvesBusinessTenancy;
 use App\Library\Calendar\AppointmentBookingService;
+use App\Library\Calendar\BookedCalls;
+use App\Library\Calendar\BookedCallsPanel;
 use App\Library\Calendar\BookingTypeManager;
 use App\Library\Calendar\CalendarLocationResolver;
 use App\Library\Calendar\CalendarScheduleService;
@@ -82,6 +84,8 @@ class CalendarController extends Controller
         private readonly CalendarLocationResolver $locations,
         private readonly CalendarScheduleService $schedule,
         private readonly StaffBookingSlots $availability,
+        private readonly BookedCalls $bookedCalls,
+        private readonly BookedCallsPanel $bookedCallsPanel,
     ) {
     }
 
@@ -215,9 +219,37 @@ class CalendarController extends Controller
             'dayAnchor' => $this->dayAnchor($view, $days, $anchor, $localFrom, $localTo, $timezone),
             'appointments' => $appointments,
             'contacts' => $contacts,
-            'events' => $this->eventsFor($appointments, $contacts, $timezone, [$workspaceUid, $businessUid, $locationUid]),
+            'events' => $this->eventsFor($appointments, $contacts, $timezone, [$workspaceUid, $businessUid, $locationUid], $this->focusUid($request)),
             'hasSiblingLocations' => $this->schedule->accessibleLocations($business, (int) Auth::id())->count() > 1,
-        ]);
+        ] + $this->bookedCallsFor($workspace, $business, $location, $timezone));
+    }
+
+    /**
+     * The first paint of the "Booked calls" panel. It is the SAME data for every grid range: nothing about the visible
+     * week, day or `days` span is an input, so stepping the grid can never change the list, its counts or its filters.
+     * Tabs, filters and "Show more" are then answered by BookedCallsController from the same BookedCallsPanel.
+     *
+     * @return array<string, mixed>
+     */
+    private function bookedCallsFor(Workspace $workspace, Business $business, BusinessLocation $location, string $timezone): array
+    {
+        return [
+            'booked' => $this->bookedCallsPanel->page($workspace, $business, $location, $timezone, ['tab' => 'upcoming']),
+            'bookedCounts' => $this->bookedCalls->counts($location),
+            'bookedOptions' => $this->bookedCalls->filterOptions($location),
+            // Who a call may be moved to: only team members eligible at this Location right now (the engine re-checks).
+            'bookedStaff' => $this->locations->eligibleStaff($workspace, $business, $location)
+                ->map(fn ($user): array => ['id' => (int) $user->id, 'name' => BookedCalls::staffName($user)])->values()->all(),
+            'bookedTimezoneLabel' => $this->timezoneLabel($timezone),
+        ];
+    }
+
+    /** The appointment "Show in calendar" asked the grid to highlight. Presentation only; an unknown value highlights nothing. */
+    private function focusUid(Request $request): ?string
+    {
+        $focus = $request->query('focus');
+
+        return is_string($focus) && preg_match('/^[0-9a-f-]{36}$/i', $focus) === 1 ? strtolower($focus) : null;
     }
 
     /**
@@ -395,7 +427,7 @@ class CalendarController extends Controller
         ]);
     }
 
-    public function reschedule(Request $request, string $workspaceUid, string $businessUid, string $locationUid, string $appointmentUid): RedirectResponse
+    public function reschedule(Request $request, string $workspaceUid, string $businessUid, string $locationUid, string $appointmentUid): RedirectResponse|\Illuminate\Http\JsonResponse
     {
         [, $business, $location] = $this->scope($workspaceUid, $businessUid, $locationUid);
         $appointment = $this->appointment($location, $appointmentUid);
@@ -419,6 +451,11 @@ class CalendarController extends Controller
             return $this->refused($refusal)->withInput();
         }
 
+        // The Booked calls drawer: the SAME write, answered as JSON so it reports success only once the engine confirmed it.
+        if ($request->expectsJson()) {
+            return response()->json(['status' => 'success', 'message' => 'Appointment rescheduled.']);
+        }
+
         return $this->backToAppointment($workspaceUid, $businessUid, $locationUid, $appointmentUid)
             ->with('flash_success', 'Appointment rescheduled.');
     }
@@ -440,7 +477,7 @@ class CalendarController extends Controller
             ->with('flash_error', 'There is nothing to retry for this appointment.');
     }
 
-    public function cancel(Request $request, string $workspaceUid, string $businessUid, string $locationUid, string $appointmentUid): RedirectResponse
+    public function cancel(Request $request, string $workspaceUid, string $businessUid, string $locationUid, string $appointmentUid): RedirectResponse|\Illuminate\Http\JsonResponse
     {
         [, , $location] = $this->scope($workspaceUid, $businessUid, $locationUid);
         $appointment = $this->appointment($location, $appointmentUid);
@@ -454,7 +491,7 @@ class CalendarController extends Controller
         );
     }
 
-    public function complete(string $workspaceUid, string $businessUid, string $locationUid, string $appointmentUid): RedirectResponse
+    public function complete(string $workspaceUid, string $businessUid, string $locationUid, string $appointmentUid): RedirectResponse|\Illuminate\Http\JsonResponse
     {
         [, , $location] = $this->scope($workspaceUid, $businessUid, $locationUid);
         $appointment = $this->appointment($location, $appointmentUid);
@@ -466,7 +503,7 @@ class CalendarController extends Controller
         );
     }
 
-    public function noShow(string $workspaceUid, string $businessUid, string $locationUid, string $appointmentUid): RedirectResponse
+    public function noShow(string $workspaceUid, string $businessUid, string $locationUid, string $appointmentUid): RedirectResponse|\Illuminate\Http\JsonResponse
     {
         [, , $location] = $this->scope($workspaceUid, $businessUid, $locationUid);
         $appointment = $this->appointment($location, $appointmentUid);
@@ -529,12 +566,16 @@ class CalendarController extends Controller
      * the engine working, and the message tells the user the appointment has
      * already moved on rather than pretending it succeeded.
      */
-    private function transition(callable $mutation, string $workspaceUid, string $businessUid, string $locationUid, string $appointmentUid, string $success): RedirectResponse
+    private function transition(callable $mutation, string $workspaceUid, string $businessUid, string $locationUid, string $appointmentUid, string $success): RedirectResponse|\Illuminate\Http\JsonResponse
     {
         try {
             $mutation();
         } catch (BookingRefusedException $refusal) {
             return $this->refused($refusal, $this->backToAppointment($workspaceUid, $businessUid, $locationUid, $appointmentUid));
+        }
+
+        if (request()->expectsJson()) {
+            return response()->json(['status' => 'success', 'message' => $success]);
         }
 
         return $this->backToAppointment($workspaceUid, $businessUid, $locationUid, $appointmentUid)->with('flash_success', $success);
@@ -816,9 +857,9 @@ class CalendarController extends Controller
      * @param  array<int, string>  $scope
      * @return list<array<string, mixed>>
      */
-    private function eventsFor($appointments, array $contacts, string $timezone, array $scope): array
+    private function eventsFor($appointments, array $contacts, string $timezone, array $scope, ?string $focus = null): array
     {
-        return $appointments->map(function (Appointment $appointment) use ($contacts, $timezone, $scope): array {
+        return $appointments->map(function (Appointment $appointment) use ($contacts, $timezone, $scope, $focus): array {
             $start = Carbon::parse($appointment->start_at)->utc()->setTimezone($timezone);
             $end = Carbon::parse($appointment->end_at)->utc()->setTimezone($timezone);
             $contact = $contacts[(int) $appointment->contact_id] ?? null;
@@ -832,8 +873,8 @@ class CalendarController extends Controller
                 'start' => $start->format('Y-m-d\TH:i:s'),
                 'end' => $end->format('Y-m-d\TH:i:s'),
                 'url' => route('customer.workspaces.businesses.calendar.appointments.show', array_merge($scope, [$appointment->uid])),
-                'classNames' => ['calendar-status-' . $appointment->status->value],
-                'extendedProps' => ['status' => $appointment->status->value],
+                'classNames' => array_values(array_filter(['calendar-status-' . $appointment->status->value, $focus !== null && strtolower((string) $appointment->uid) === $focus ? 'calendar-event-focus' : null])),
+                'extendedProps' => ['status' => $appointment->status->value, 'focus' => $focus !== null && strtolower((string) $appointment->uid) === $focus],
             ];
         })->values()->all();
     }

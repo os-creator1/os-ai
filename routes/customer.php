@@ -2094,6 +2094,8 @@
             // C); nothing here changes appointment state itself. `/new` is
             // registered before `{appointmentUid}` so it is not swallowed.
             Route::get('/schedule', 'Business\CalendarController@show')->name('schedule');
+            // The "Booked calls" panel under the grid: every call of THIS Location across all dates (JSON for filters, tabs, Show more and refresh).
+            Route::get('/booked-calls', 'Business\BookedCallsController@index')->name('booked-calls');
             Route::get('/appointments/new', 'Business\CalendarController@create')->name('appointments.create');
             Route::get('/appointments/slots', 'Business\CalendarController@slots')->name('appointments.slots');
             Route::post('/appointments', 'Business\CalendarController@store')->name('appointments.store');

@@ -167,7 +167,7 @@ class ContactLinkageJourneyTest extends CalendarJourneyTestCase
         $this->actAsOwner();
         $this->get($this->cal('schedule', $this->locationA, []) . '?view=day&date=2027-03-01')
             ->assertOk()
-            ->assertSee('data-appointment="' . $appointment->uid . '"', false)
+            ->assertSee('"id":"' . $appointment->uid . '"', false) // in the grid's events for that day
             ->assertSee('Katherine');
         $this->get($this->cal('appointments.show', $this->locationA, [$appointment->uid]))
             ->assertOk()
