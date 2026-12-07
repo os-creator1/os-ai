@@ -92,7 +92,24 @@ final class BrowserCallOrchestrator
             $after();
         }
 
+        $this->notifyAutomation($callControlId);
+
         return $result;
+    }
+
+    /** An automation ("Call me, then call the lead") call folds each real state change into its attempt; any other call is untouched. */
+    private function notifyAutomation(string $callControlId): void
+    {
+        try {
+            $callId = BusinessVoiceCall::query()->where(fn ($q) => $q->where('telnyx_call_control_id', $callControlId)->orWhere('agent_call_control_id', $callControlId))
+                ->where('idempotency_key', 'like', 'autocall:%')->value('id');
+
+            if ($callId !== null) {
+                app(\App\Library\Automation\Calling\AutomationCallCoordinator::class)->callChanged((int) $callId);
+            }
+        } catch (\Throwable $e) {
+            report($e);
+        }
     }
 
     /** Operator/user hang-up from the CRM: end both legs and close the record. */
@@ -112,6 +129,14 @@ final class BrowserCallOrchestrator
             $this->close($locked, now(), 'user_hangup');
             $locked->save();
         });
+
+        if (is_string($call->idempotency_key) && str_starts_with($call->idempotency_key, 'autocall:')) {
+            try {
+                app(\App\Library\Automation\Calling\AutomationCallCoordinator::class)->callChanged((int) $call->id);
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
 
         return $call->refresh();
     }
@@ -208,6 +233,19 @@ final class BrowserCallOrchestrator
     {
         $call = BusinessVoiceCall::query()->find($callId);
         if ($call === null || $call->status !== BusinessVoiceCall::STATUS_REQUESTED || $call->telnyx_call_control_id !== null) {
+            return;
+        }
+
+        // An automation call dials the lead only if its attempt was explicitly accepted, every gate still passes, and this is the one
+        // caller that claims the dial. Anything else drops the staff leg and leaves the lead uncalled.
+        if (! app(\App\Library\Automation\Calling\AutomationCallCoordinator::class)->mayDialLead($call)) {
+            $this->failCall($call, 'lead_not_dialable');
+            try {
+                app(\App\Library\Automation\Calling\AutomationCallCoordinator::class)->callChanged((int) $call->id);
+            } catch (\Throwable $e) {
+                report($e);
+            }
+
             return;
         }
 

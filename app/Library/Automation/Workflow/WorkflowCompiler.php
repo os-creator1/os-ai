@@ -432,6 +432,26 @@ class WorkflowCompiler
             }
         }
 
+        // "Call me, then call the lead": the staff member must be someone of THIS business who can be rung, and the number one of THIS
+        // business's own voice numbers. Re-proved at run time and again just before the lead is dialled.
+        $callSteps = array_filter($flattened, fn (array $entry): bool => $entry['type'] === WorkflowNodeType::CallMeThenCallLead);
+
+        if ($callSteps !== []) {
+            $callBusiness = \App\Models\Business::query()->find($businessId);
+            $roster = $callBusiness === null ? [] : app(\App\Library\Automation\Workflow\Executors\InternalNotificationNodeExecutor::class)->recipients($callBusiness);
+            $choices = $callBusiness === null ? [] : array_column(app(\App\Library\Voice\CustomerCallPlacer::class)->callingChoices($callBusiness), 'id');
+
+            foreach ($callSteps as $entry) {
+                if (! isset($roster[(int) ($entry['config']['staff_user_id'] ?? 0)])) {
+                    $errors[$entry['key']][] = 'That staff member does not have access to this business.';
+                }
+
+                if (! in_array((string) ($entry['config']['from_selector'] ?? ''), $choices, true)) {
+                    $errors[$entry['key']][] = 'That calling number is not available for this business.';
+                }
+            }
+        }
+
         // A workflow limited to Locations may text only from a sender that can be
         // shown to belong to every one of them. Refusing at publish tells the author
         // now, instead of failing every journey later; the runtime re-proves it for

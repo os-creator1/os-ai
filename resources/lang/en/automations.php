@@ -369,6 +369,16 @@ return [
             'value_placeholder' => 'For example: Customer',
             'value_help' => 'Leave it empty to clear the field.',
         ],
+        'call_me_form' => [
+            'staff_label' => 'Who should be rung?',
+            'staff_none' => 'No team member can place calls yet. Give someone the "place voice calls" permission first.',
+            'number_label' => 'Call the lead from',
+            'number_none' => 'This business has no phone number set up for calling yet.',
+            'prereq_heading' => 'Before this can work',
+            'prereq_app' => 'The chosen team member needs the MotionGrove mobile app on their phone, signed in, with notifications on. If it is not, nobody is rung and the lead is not called.',
+            'prereq_permission' => 'They also need permission to place calls for this business and access to the lead\'s location.',
+            'how_it_works' => 'Their phone rings with a call request. Only after they tap "Answer & call" and their audio connects is the lead called. If they decline or do not answer, the lead is not called.',
+        ],
         'internal_notification_form' => [
             'message' => 'What should your team be told?',
             'placeholder' => '{{contact.first_name}} is ready for a call back.',

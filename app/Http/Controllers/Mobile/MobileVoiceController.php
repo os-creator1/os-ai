@@ -2,7 +2,11 @@
 
 namespace App\Http\Controllers\Mobile;
 
+use App\Library\Automation\Calling\AutomationCallCoordinator;
+use App\Library\Automation\Calling\AutomationCallRefusedException;
 use App\Library\Contacts\ContactDirectory;
+use App\Models\AutomationCallAttempt;
+use App\Models\AutomationEnrollment;
 use App\Library\Mobile\MobileBusinessAccess;
 use App\Library\Voice\BrowserCallOrchestrator;
 use App\Library\Voice\BrowserCallsUnavailableException;
@@ -260,6 +264,111 @@ class MobileVoiceController extends MobileController
         $location = $contact->location;
 
         return $location !== null && app(LocationAccessGuard::class)->userCanAccessLocation($userId, $location);
+    }
+
+    // ---- "Call me, then call the lead" invitations --------------------------------------------------------------------------------
+
+    /** Open invitations for this person (and ones that ended in the last few minutes, so an outcome can be shown). */
+    public function invites(Request $request, string $workspaceUid, string $businessUid): JsonResponse
+    {
+        $business = $this->callingBusiness($request, $workspaceUid, $businessUid);
+
+        if ($business === null) {
+            return $this->notFound();
+        }
+
+        $rows = AutomationCallAttempt::query()->where('business_id', $business->id)->where('staff_user_id', $this->actor($request)->id)
+            ->where(fn ($q) => $q->where(fn ($o) => $o->where('status', AutomationCallAttempt::RINGING_STAFF)->where('expires_at', '>', now()))
+                ->orWhere('updated_at', '>', now()->subMinutes(10)))
+            ->orderByDesc('id')->limit(10)->get();
+
+        return $this->ok($rows->map(fn (AutomationCallAttempt $a) => $this->presentInvite($a, $business))->values());
+    }
+
+    public function invite(Request $request, string $workspaceUid, string $businessUid, string $inviteUid): JsonResponse
+    {
+        [$business, $attempt] = $this->resolveInvite($request, $workspaceUid, $businessUid, $inviteUid);
+
+        return $attempt === null ? $this->notFound() : $this->ok($this->presentInvite($attempt, $business));
+    }
+
+    /** Explicit acceptance: the only thing that can start the call. Rings THIS phone's audio; the lead is dialled later, once it connects. */
+    public function acceptInvite(Request $request, string $workspaceUid, string $businessUid, string $inviteUid, AutomationCallCoordinator $coordinator): JsonResponse
+    {
+        [$business, $attempt] = $this->resolveInvite($request, $workspaceUid, $businessUid, $inviteUid);
+
+        if ($attempt === null) {
+            return $this->notFound();
+        }
+
+        try {
+            [$attempt, $call] = $coordinator->accept($attempt, $this->actor($request), 'tok' . ($request->user()->currentAccessToken()?->id ?? '0'));
+        } catch (AutomationCallRefusedException $e) {
+            return $this->fail($e->errorCode, $e->getMessage(), $e->status);
+        }
+
+        return $this->ok(['invite' => $this->presentInvite($attempt, $business), 'call' => $this->present($call)], 202);
+    }
+
+    public function declineInvite(Request $request, string $workspaceUid, string $businessUid, string $inviteUid, AutomationCallCoordinator $coordinator): JsonResponse
+    {
+        [$business, $attempt] = $this->resolveInvite($request, $workspaceUid, $businessUid, $inviteUid);
+
+        if ($attempt === null) {
+            return $this->notFound();
+        }
+
+        try {
+            $attempt = $coordinator->decline($attempt, $this->actor($request));
+        } catch (AutomationCallRefusedException $e) {
+            return $this->fail($e->errorCode, $e->getMessage(), $e->status);
+        }
+
+        return $this->ok($this->presentInvite($attempt, $business));
+    }
+
+    /** @return array{0: ?Business, 1: ?AutomationCallAttempt} */
+    private function resolveInvite(Request $request, string $workspaceUid, string $businessUid, string $inviteUid): array
+    {
+        $business = $this->callingBusiness($request, $workspaceUid, $businessUid);
+        $attempt = $business === null ? null : AutomationCallAttempt::query()->where('business_id', $business->id)->where('uid', $inviteUid)
+            ->where('staff_user_id', $this->actor($request)->id)->first();
+
+        return [$business, $attempt];
+    }
+
+    /** @return array<string, mixed> */
+    private function presentInvite(AutomationCallAttempt $a, Business $business): array
+    {
+        $person = app(ContactDirectory::class)->summaries($business, [(int) $a->contact_id], null)[(int) $a->contact_id] ?? null;
+        $name = trim((string) ($person['name'] ?? ''));
+        $enrollment = AutomationEnrollment::query()->with('workflow')->find($a->enrollment_id);
+        $call = $a->voice_call_id === null ? null : BusinessVoiceCall::query()->find($a->voice_call_id);
+        $choice = collect(app(CustomerCallPlacer::class)->callingChoices($business))->firstWhere('id', $a->from_selector);
+
+        $uiState = match (true) {
+            $a->status === AutomationCallAttempt::RINGING_STAFF && $a->expires_at->isFuture() => 'ringing',
+            in_array($a->status, [AutomationCallAttempt::ACCEPTING, AutomationCallAttempt::STAFF_RINGING], true) => 'connecting',
+            in_array($a->status, [AutomationCallAttempt::STAFF_CONNECTED, AutomationCallAttempt::DIALING_LEAD], true) => 'calling_lead',
+            $a->status === AutomationCallAttempt::CONNECTED => 'connected',
+            default => 'ended',
+        };
+
+        return [
+            'id' => (string) $a->uid,
+            'status' => $a->status,
+            'ui_state' => $uiState,
+            'expires_at' => $a->expires_at->toIso8601String(),
+            'outcome' => $a->outcome,
+            'outcome_text' => $a->isTerminal() ? AutomationCallCoordinator::reasonText($a->outcome) : null,
+            'business' => ['uid' => (string) $business->uid, 'name' => (string) $business->name],
+            'lead' => ['contact_uid' => $person['uid'] ?? null, 'name' => $name !== '' ? $name : null, 'first_name' => $name !== '' ? explode(' ', $name)[0] : null],
+            'inquiry' => ['source' => (string) ($enrollment?->workflow?->name ?? 'Automation'), 'received_at' => $enrollment?->enrolled_at?->toIso8601String()],
+            'from_number' => $choice['phone'] ?? null,
+            'call_id' => $call?->uid,
+            // After a lead that did not connect the person can call back by hand (an ordinary staff-first call): never an automatic redial.
+            'manual_callback' => in_array($a->status, [AutomationCallAttempt::LEAD_UNREACHABLE, AutomationCallAttempt::STAFF_ENDED, AutomationCallAttempt::COMPLETED], true) && $person !== null,
+        ];
     }
 
     /** @return array<string, mixed> */

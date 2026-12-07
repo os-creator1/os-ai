@@ -94,6 +94,10 @@ Route::middleware(['auth:sanctum', EnsureMobileToken::class])->group(function ()
         Route::post('calls/presence', [MobileVoiceController::class, 'presence'])->middleware('throttle:120,1')->name('calls.presence');
         Route::get('calls/incoming', [MobileVoiceController::class, 'incoming'])->name('calls.incoming');
         Route::post('calls', [MobileVoiceController::class, 'store'])->middleware('throttle:30,1')->name('calls.store');
+        Route::get('calls/invites', [MobileVoiceController::class, 'invites'])->name('calls.invites');
+        Route::get('calls/invites/{inviteUid}', [MobileVoiceController::class, 'invite'])->name('calls.invite');
+        Route::post('calls/invites/{inviteUid}/accept', [MobileVoiceController::class, 'acceptInvite'])->middleware('throttle:30,1')->name('calls.invite.accept');
+        Route::post('calls/invites/{inviteUid}/decline', [MobileVoiceController::class, 'declineInvite'])->middleware('throttle:30,1')->name('calls.invite.decline');
         Route::post('calls/{callUid}/answer', [MobileVoiceController::class, 'answer'])->middleware('throttle:60,1')->name('calls.answer');
         Route::post('calls/{callUid}/decline', [MobileVoiceController::class, 'decline'])->middleware('throttle:60,1')->name('calls.decline');
         Route::post('calls/{callUid}/hangup', [MobileVoiceController::class, 'hangup'])->middleware('throttle:60,1')->name('calls.hangup');

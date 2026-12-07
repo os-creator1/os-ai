@@ -12,6 +12,7 @@ import { NODE_LABELS, NODE_ICONS, STEP_CATALOG, TRIGGER_TYPES, offsetLabel, trig
 import { BUSINESS_FIELD_PREFIX, FACT_SUBJECTS, GROUP_SUBJECTS, REPLIED_SUBJECT, factSubjectAvailable, isDateSubject, isNumberSubject, needsOperand, operatorLabel, optionSubject, subjectOperators } from './conditions.js'
 import { el, icon } from './dom.js'
 import { ACTION_TYPES, populateAction, readAction } from './drawer-actions.js'
+import { callNumber, callStaffName } from './summaries.js'
 
 function fillSelect(select, options, valueKey, labelKey, placeholder) {
     select.innerHTML = ''
@@ -185,6 +186,8 @@ export function createDrawer({ drawerEl, catalogs, dateOffsets, limits, location
             populateTagAction(node)
         } else if (node.type === 'wait') {
             populateWait(node)
+        } else if (node.type === 'call_me_then_call_lead') {
+            populateCallMeThenCallLead(node)
         } else if (ACTION_TYPES.includes(node.type)) {
             populateAction(node.type, formEl, node, {
                 catalogs,
@@ -195,6 +198,62 @@ export function createDrawer({ drawerEl, catalogs, dateOffsets, limits, location
         } else {
             populateGeneric(node)
         }
+    }
+
+    // "Call me, then call the lead": one authorized staff member and one voice number of THIS business. A lone option is preselected.
+    // The plain-English sentence updates as the choices change, and the mobile-calling prerequisite is always visible.
+    function populateCallMeThenCallLead(node) {
+        const staffSelect = formEl.querySelector('[data-field="staff_user_id"]')
+        const numberSelect = formEl.querySelector('[data-field="from_selector"]')
+        const summaryEl = formEl.querySelector('[data-role="wf-call-summary"]')
+        const noStaffEl = formEl.querySelector('[data-role="wf-call-no-staff"]')
+        const noNumberEl = formEl.querySelector('[data-role="wf-call-no-number"]')
+        const staff = (catalogs.callStaff || []).filter((member) => member.can_call)
+        const numbers = catalogs.voiceNumbers || []
+        const trigger = String(data.triggerType || '')
+        const when = trigger === 'form_submitted' ? 'this form is submitted' : 'this workflow starts for a contact'
+        const businessName = catalogs.businessName || 'your business'
+
+        const fill = (select, rows, value, label) => {
+            select.textContent = ''
+            select.append(new Option('Choose…', ''))
+            rows.forEach((row) => select.append(new Option(label(row), String(row.id))))
+            const saved = value === undefined || value === null ? '' : String(value)
+            select.value = rows.some((row) => String(row.id) === saved) ? saved : (rows.length === 1 ? String(rows[0].id) : '')
+        }
+
+        fill(staffSelect, staff, node.config.staff_user_id, (member) => member.name + (member.has_app ? '' : ' (no signed-in phone yet)'))
+        fill(numberSelect, numbers, node.config.from_selector, (number) => number.phone + (number.primary ? ' (main number)' : ''))
+        noStaffEl.hidden = staff.length > 0
+        noNumberEl.hidden = numbers.length > 0
+
+        const refresh = () => {
+            const who = callStaffName(catalogs, staffSelect.value)
+            const from = callNumber(catalogs, numberSelect.value)
+            summaryEl.textContent = who && from
+                ? `When ${when}, ring ${who} in ${businessName}. When ${who} answers, call the lead from ${from}.`
+                : 'Choose who to ring and which business number to call from.'
+        }
+
+        staffSelect.addEventListener('change', refresh)
+        numberSelect.addEventListener('change', refresh)
+        refresh()
+    }
+
+    function readCallMeThenCallLead() {
+        const staff = Number(formEl.querySelector('[data-field="staff_user_id"]').value)
+        const from = formEl.querySelector('[data-field="from_selector"]').value
+        const config = {}
+
+        if (staff > 0) {
+            config.staff_user_id = staff
+        }
+
+        if (from !== '') {
+            config.from_selector = from
+        }
+
+        return config
     }
 
     function populateGeneric(node) {
@@ -1021,6 +1080,14 @@ export function createDrawer({ drawerEl, catalogs, dateOffsets, limits, location
             config = readTagAction()
         } else if (currentNode.type === 'wait') {
             config = readWait()
+        } else if (currentNode.type === 'call_me_then_call_lead') {
+            config = readCallMeThenCallLead()
+
+            if (!config.staff_user_id || !config.from_selector) {
+                showErrors([!config.staff_user_id ? 'Choose the staff member whose phone should ring.' : 'Choose the business phone number the lead will be called from.'])
+
+                return
+            }
         } else if (currentNode.type === 'end') {
             config = {}
         } else if (ACTION_TYPES.includes(currentNode.type)) {

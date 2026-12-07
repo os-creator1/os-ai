@@ -28,6 +28,29 @@ export function CallOverlay() {
   }, [call?.phase]);
   useEffect(() => { if (call?.phase !== 'connected') { setKeypad(false); setTyped(''); } }, [call?.phase]);
 
+  const invite = calls?.invite ?? null;
+  if (calls && invite && (!call || call.phase === 'ended' && invite.ui_state === 'ringing')) {
+    const first = invite.lead.first_name ?? invite.lead.name ?? 'the lead';
+    const ended = invite.ui_state === 'ended';
+    return (
+      <View testID="invite-overlay" accessibilityViewIsModal style={[s.wrap, { paddingTop: top + space.lg, paddingBottom: bottom + space.lg }]}>
+        <View style={s.center}>
+          <Avatar name={invite.lead.name ?? first} size={96} />
+          <Text size={14} color={colors.textSecondary} testID="invite-business">{invite.business.name}</Text>
+          <Text variant="title" align="center" testID="invite-lead">{invite.lead.name ?? first}</Text>
+          <Text size={15} color={colors.textSecondary} testID="invite-inquiry">{invite.inquiry.source}</Text>
+          {invite.from_number ? <Text size={13} color={colors.textSecondary}>Calls from {invite.from_number}</Text> : null}
+          <Text size={16} weight="600" color={ended ? colors.textSecondary : colors.brandPressed} testID="invite-status">{ended ? (invite.outcome_text ?? 'This request has ended.') : 'New lead — ready when you are'}</Text>
+        </View>
+        {ended ? <Button title="Close" onPress={calls.dismissInvite} testID="invite-close" /> : (
+          <View style={{ gap: space.md }}>
+            <Button title={`Answer & call ${first}`} onPress={() => void calls.acceptInvite()} testID="invite-accept" />
+            <Button title="Decline" variant="secondary" onPress={() => void calls.declineInvite()} testID="invite-decline" />
+          </View>
+        )}
+      </View>
+    );
+  }
   if (!calls || !call) return null;
   const who = call.name ?? call.phone ?? 'Unknown caller';
   const status = {
@@ -60,7 +83,10 @@ export function CallOverlay() {
           <Pressable testID="call-answer" accessibilityRole="button" accessibilityLabel="Answer" accessibilityState={{ disabled: !call.legReady }} disabled={!call.legReady} onPress={() => void calls.answer()} style={[s.round, { backgroundColor: call.legReady ? colors.success : colors.placeholder }]}><Icon name="phone" size={28} color={colors.onBrand} /></Pressable>
         </View>
       ) : call.phase === 'ended' ? (
-        <Button title="Close" onPress={calls.dismiss} testID="call-close" />
+        <View style={{ gap: space.md }}>
+          {call.callback ? <Button title={`Call ${call.callback.name ?? 'the lead'} back`} onPress={() => { const c = call.callback!; calls.dismiss(); void calls.place({ contact_uid: c.contact_uid }); }} testID="call-callback" /> : null}
+          <Button title="Close" onPress={() => { calls.dismiss(); calls.dismissInvite(); }} testID="call-close" />
+        </View>
       ) : (
         <View style={s.row}>
           {call.phase === 'connected' ? (<>

@@ -17,6 +17,20 @@ function excerpt(text) {
     return clean.length > EXCERPT_LENGTH ? `${clean.slice(0, EXCERPT_LENGTH - 1)}…` : clean
 }
 
+/** The staff member a "Call me" step rings, by name, or null when not chosen / no longer listed. */
+export function callStaffName(catalogs, id) {
+    const row = (catalogs.callStaff || catalogs.staff || []).find((member) => String(member.id) === String(id))
+
+    return row ? row.name : null
+}
+
+/** The business number a "Call me" step calls the lead from, as shown to a person, or null. */
+export function callNumber(catalogs, selector) {
+    const row = (catalogs.voiceNumbers || []).find((number) => String(number.id) === String(selector))
+
+    return row ? row.phone : null
+}
+
 function groupName(catalogs, id) {
     const group = (catalogs.contactGroups || []).find((row) => String(row.id) === String(id))
 
@@ -181,6 +195,15 @@ export function summarize(node, catalogs) {
             return config.message && String(config.message).trim() !== ''
                 ? { summary: `“${excerpt(config.message)}”`, incomplete: false }
                 : { summary: 'Write what your team should be told', incomplete: true }
+
+        case NODE_TYPES.CALL_ME_THEN_CALL_LEAD: {
+            const who = callStaffName(catalogs, config.staff_user_id)
+            const from = callNumber(catalogs, config.from_selector)
+
+            return who && from
+                ? { summary: `Ring ${who} in the app, then call the lead from ${from}`, incomplete: false }
+                : { summary: 'Choose who to ring and which business number to call from', incomplete: true }
+        }
 
         case NODE_TYPES.SEND_EMAIL:
             return config.subject && String(config.subject).trim() !== '' && ((config.body && String(config.body).trim() !== '') || (config.email_json && String(config.email_json).trim() !== ''))

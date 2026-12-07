@@ -45,6 +45,7 @@ function api(over: Record<string, any> = {}): any {
     callSession: jest.fn(async () => ({ login_token: 'jwt-token', expires_in: 3600, session_id: 'sess-1' })),
     callPresence: jest.fn(async () => ({ available: true })),
     callsIncoming: jest.fn(async () => [live()]),
+    callInvites: jest.fn(async () => []),
     answerCall: jest.fn(async () => live({ ui_state: 'connected' })),
     declineCall: jest.fn(async () => live({ ui_state: 'ended', outcome: 'declined' })),
     hangupCall: jest.fn(async () => live({ ui_state: 'ended' })),
@@ -178,5 +179,48 @@ describe('outbound call (staff-first)', () => {
     await act(async () => { client.ring(stray); });
     expect(stray.answered).toBe(0);
     expect(stray.hungUp).toBe(1);
+  });
+});
+
+const invite = (over: Record<string, unknown> = {}) => ({
+  id: 'inv-1', status: 'invited', ui_state: 'ringing', expires_at: new Date(Date.now() + 60000).toISOString(), outcome: null, outcome_text: null,
+  business: { uid: 'biz-1', name: 'MotionGrove' }, lead: { contact_uid: 'k9', name: 'Lee Park', first_name: 'Lee' },
+  inquiry: { source: 'Website form', received_at: null }, from_number: '+15550001111', call_id: null, manual_callback: false, ...over,
+});
+
+describe('call me, then call the lead', () => {
+  it('shows the request and dials nothing until Answer & call is pressed', async () => {
+    const a = api({ callsIncoming: jest.fn(async () => []), callInvites: jest.fn(async () => [invite()]), acceptInvite: jest.fn(async () => ({ invite: invite({ ui_state: 'connecting', call_id: 'out-9' }), call: live({ id: 'out-9', direction: 'outbound', channel: 'browser' }) })) });
+    await mount(a);
+    await act(async () => { await exposed.checkIncoming(); });
+    await waitFor(() => screen.getByTestId('invite-accept'));
+    expect(screen.getByTestId('invite-lead')).toHaveTextContent('Lee Park');
+    expect(screen.getByTestId('invite-business')).toHaveTextContent('MotionGrove');
+    expect(screen.getByText('Answer & call Lee')).toBeTruthy();
+    expect(a.acceptInvite).not.toHaveBeenCalled();
+    expect(a.placeCall).not.toHaveBeenCalled();
+
+    await fireEvent.press(screen.getByTestId('invite-accept'));
+    await waitFor(() => expect(a.acceptInvite).toHaveBeenCalledTimes(1));
+    expect(a.placeCall).not.toHaveBeenCalled(); // the app never dials the lead itself
+  });
+
+  it('decline tells the server and clears the request', async () => {
+    const a = api({ callsIncoming: jest.fn(async () => []), callInvites: jest.fn(async () => [invite()]), declineInvite: jest.fn(async () => invite({ ui_state: 'ended' })) });
+    await mount(a);
+    await act(async () => { await exposed.checkIncoming(); });
+    await fireEvent.press(await screen.findByTestId('invite-decline'));
+    await waitFor(() => expect(a.declineInvite).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.queryByTestId('invite-overlay')).toBeNull());
+  });
+
+  it('a request that was taken elsewhere says so and never dials', async () => {
+    const err = Object.assign(new Error('taken'), { status: 409 });
+    const a = api({ callsIncoming: jest.fn(async () => []), callInvites: jest.fn(async () => [invite()]), acceptInvite: jest.fn(async () => { throw err; }) });
+    await mount(a);
+    await act(async () => { await exposed.checkIncoming(); });
+    await fireEvent.press(await screen.findByTestId('invite-accept'));
+    await waitFor(() => expect(screen.getByTestId('invite-status')).toHaveTextContent(/already taken/));
+    expect(a.placeCall).not.toHaveBeenCalled();
   });
 });

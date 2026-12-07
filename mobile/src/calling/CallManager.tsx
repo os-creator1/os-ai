@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { PermissionsAndroid, Platform } from 'react-native';
-import type { LiveCall, PlaceTarget } from '../api/voice';
+import type { CallInvite, LiveCall, PlaceTarget } from '../api/voice';
 import { useAuth } from '../auth/AuthContext';
 import type { LegState, VoiceClient, VoiceClientFactory, VoiceLeg } from './voiceClient';
 
@@ -8,6 +8,8 @@ export type Phase = 'idle' | 'incoming' | 'answering' | 'dialing' | 'ringing' | 
 export type CallView = {
   phase: Phase; direction: 'inbound' | 'outbound'; callUid: string | null; name: string | null; phone: string | null;
   muted: boolean; connectedAt: number | null; message: string | null; legReady: boolean;
+  /** After a lead that did not connect: place a manual (never automatic) call back to this contact. */
+  callback?: { contact_uid: string; name: string | null } | null;
 };
 export type LineStatus = 'off' | 'connecting' | 'ready' | 'error';
 
@@ -18,6 +20,9 @@ type Ctx = {
   setMuted: (m: boolean) => void; sendDtmf: (d: string) => Promise<void>; dismiss: () => void;
   /** Re-asks the server whether a call is ringing this phone (called when a call push opens the app). */
   checkIncoming: () => Promise<void>;
+  /** "Call me, then call the lead": the open request, if any. Nothing is dialled until acceptInvite(). */
+  invite: CallInvite | null;
+  acceptInvite: () => Promise<void>; declineInvite: () => Promise<void>; dismissInvite: () => void;
 };
 
 const CallCtx = createContext<Ctx | null>(null);
@@ -48,6 +53,9 @@ export function CallManager({ children, createClient, ensureMic = defaultEnsureM
   const enabled = signedIn && !!scope && business?.features.calls === true;
   const [line, setLine] = useState<LineStatus>('off');
   const [call, setCall] = useState<CallView | null>(null);
+  const [invite, setInvite] = useState<CallInvite | null>(null);
+  const inviteRef = useRef<CallInvite | null>(null);
+  inviteRef.current = invite;
 
   const clientRef = useRef<VoiceClient | null>(null);
   const legRef = useRef<VoiceLeg | null>(null);
@@ -61,13 +69,13 @@ export function CallManager({ children, createClient, ensureMic = defaultEnsureM
   const patch = useCallback((p: Partial<CallView>) => setCall((c) => (c ? { ...c, ...p } : c)), []);
   const stopPoll = () => { if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null; } };
 
-  const finish = useCallback((message: string | null) => {
+  const finish = useCallback((message: string | null, callback: CallView['callback'] = null) => {
     stopPoll();
     legOff.current?.(); legOff.current = null;
     try { legRef.current?.hangup(); } catch { /* already ended */ }
     legRef.current = null;
     pendingOutRef.current = null;
-    setCall((c) => (c ? { ...c, phase: 'ended', message: message ?? c.message, legReady: false } : c));
+    setCall((c) => (c ? { ...c, phase: 'ended', message: message ?? c.message, legReady: false, callback } : c));
   }, []);
 
   const applyServer = useCallback((s: LiveCall) => {
@@ -76,9 +84,13 @@ export function CallManager({ children, createClient, ensureMic = defaultEnsureM
     if (s.ui_state === 'connected' && cur.phase !== 'connected') patch({ phase: 'connected', connectedAt: Date.now(), message: null });
     else if (s.ui_state === 'ended' || s.ui_state === 'failed') {
       const out = s.ui_state === 'failed' ? 'The call could not be completed.' : s.outcome === 'declined' ? 'Declined.' : s.answered_at ? 'Call ended.' : s.direction === 'inbound' ? 'Missed call.' : 'No answer.';
-      finish(out);
+      const inv = inviteRef.current;
+      if (inv && scope) {
+        // An automation call explains its own outcome (declined, no answer, lead busy…) and offers a manual call back.
+        api.callInvite(scope, inv.id).then((i) => finish(i.outcome_text ?? out, i.manual_callback && i.lead.contact_uid ? { contact_uid: i.lead.contact_uid, name: i.lead.name } : null)).catch(() => finish(out));
+      } else finish(out);
     }
-  }, [finish, patch]);
+  }, [api, scope, finish, patch]);
 
   const startPoll = useCallback((uid: string) => {
     stopPoll();
@@ -174,7 +186,7 @@ export function CallManager({ children, createClient, ensureMic = defaultEnsureM
       client.disconnect();
       clientRef.current = null; sessionRef.current = null;
       stopPoll(); legOff.current?.(); legOff.current = null; legRef.current = null; pendingOutRef.current = null;
-      setCall(null); setLine('off');
+      setCall(null); setInvite(null); setLine('off');
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled, scope?.businessUid, scope?.workspaceUid, api]);
@@ -231,6 +243,11 @@ export function CallManager({ children, createClient, ensureMic = defaultEnsureM
   const checkIncoming = useCallback(async () => {
     if (!scope || (callRef.current && callRef.current.phase !== 'ended')) return;
     // Surfaces only what the server says is ringing; the audio leg arrives from the client's own invite.
+    if (!inviteRef.current) {
+      const offers = await api.callInvites(scope).catch(() => [] as CallInvite[]);
+      const open = offers.find((o) => o.ui_state === 'ringing');
+      if (open) { setInvite(open); return; }
+    }
     const ringing = await api.callsIncoming(scope).catch(() => [] as LiveCall[]);
     if (ringing[0] && !callRef.current) {
       const c = ringing[0];
@@ -238,6 +255,36 @@ export function CallManager({ children, createClient, ensureMic = defaultEnsureM
     }
   }, [api, scope]);
 
-  const value = useMemo<Ctx>(() => ({ line, call, place, answer, decline, hangup, setMuted, sendDtmf, dismiss, checkIncoming }), [line, call, place, answer, decline, hangup, setMuted, sendDtmf, dismiss, checkIncoming]);
+  // ---- "Call me, then call the lead" ---------------------------------------------------------------------------------------------
+  const acceptInvite = useCallback(async () => {
+    const inv = inviteRef.current;
+    if (!scope || !inv || inv.ui_state !== 'ringing') return;
+    const lead = { name: inv.lead.name, phone: null as string | null };
+    if (line !== 'ready') { setInvite({ ...inv, ui_state: 'ended', outcome_text: 'Your phone is not connected to calling yet. Open the app and try again.' }); return; }
+    if (!(await ensureMic())) { setInvite({ ...inv, ui_state: 'ended', outcome_text: 'Microphone access is off. Allow it in Settings to take calls. The lead was not called.' }); return; }
+    pendingOutRef.current = { at: Date.now(), uid: '' };
+    setCall({ phase: 'dialing', direction: 'outbound', callUid: null, name: lead.name, phone: null, muted: false, connectedAt: null, message: null, legReady: false });
+    try {
+      const res = await api.acceptInvite(scope, inv.id); // the ONLY thing that starts the call
+      if (pendingOutRef.current) pendingOutRef.current = { at: Date.now(), uid: res.call.id };
+      setInvite(res.invite);
+      patch({ callUid: res.call.id });
+      startPoll(res.call.id);
+    } catch (e) {
+      pendingOutRef.current = null;
+      setCall(null);
+      const status = (e as { status?: number })?.status;
+      setInvite({ ...inv, ui_state: 'ended', outcome_text: status === 409 ? 'This call request was already taken or has ended.' : e instanceof Error ? e.message : 'The call could not be started.' });
+    }
+  }, [api, scope, line, ensureMic, patch, startPoll]);
+
+  const declineInvite = useCallback(async () => {
+    const inv = inviteRef.current;
+    if (scope && inv) await api.declineInvite(scope, inv.id).catch(() => undefined);
+    setInvite(null);
+  }, [api, scope]);
+  const dismissInvite = useCallback(() => setInvite(null), []);
+
+  const value = useMemo<Ctx>(() => ({ line, call, place, answer, decline, hangup, setMuted, sendDtmf, dismiss, checkIncoming, invite, acceptInvite, declineInvite, dismissInvite }), [line, call, place, answer, decline, hangup, setMuted, sendDtmf, dismiss, checkIncoming, invite, acceptInvite, declineInvite, dismissInvite]);
   return <CallCtx.Provider value={value}>{children}</CallCtx.Provider>;
 }

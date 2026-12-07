@@ -284,6 +284,9 @@ class AutomationWorkflowsController extends CustomerBaseController
                 'forms' => $catalog->forms(),
                 // "Notify your team": the staff of THIS business the owner may choose, and who has no mobile / email on file.
                 'staff' => $this->staffRoster($business),
+                'callStaff' => $this->callStaffRoster($business),
+                'voiceNumbers' => app(\App\Library\Voice\CustomerCallPlacer::class)->callingChoices($business),
+                'businessName' => (string) $business->name,
                 // Business-wide Custom Fields for If/Else conditions (by stable key),
                 // and the canonical merge-field picker. Opportunity / Appointment
                 // groups are deferred: the builder reveals them only when the
@@ -316,6 +319,30 @@ class AutomationWorkflowsController extends CustomerBaseController
                 'locationScope' => ['businessWide' => $this->locationAuthority->coversAll($reach, array_column($catalog->locations(), 'id'))],
             ]);
         });
+    }
+
+    /**
+     * Who "Call me, then call the lead" may ring: the same people the team can be alerted (this business's owner and members with
+     * access), each flagged with whether they may place calls and whether a signed-in phone can be rung.
+     *
+     * @return list<array{id: int, name: string, can_call: bool, has_app: bool}>
+     */
+    private function callStaffRoster(\App\Models\Business $business): array
+    {
+        $out = [];
+        $authority = app(\App\Library\Voice\CallingAuthority::class);
+        $recipients = app(\App\Library\Mobile\MobileRecipients::class);
+
+        foreach (app(\App\Library\Automation\Workflow\Executors\InternalNotificationNodeExecutor::class)->recipients($business) as $user) {
+            $out[] = [
+                'id' => (int) $user->id,
+                'name' => trim($user->first_name . ' ' . $user->last_name) ?: (string) $user->email,
+                'can_call' => $authority->mayCall($user, $business),
+                'has_app' => $recipients->pushDevicesFor($user)->isNotEmpty(),
+            ];
+        }
+
+        return $out;
     }
 
     /**
