@@ -62,7 +62,7 @@ class FreeWebsitePreviewTest extends TestCase
     {
         return array_replace([
             'key' => 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',
-            'contact_name' => 'Pat Northside', 'name' => 'Northside Photo Booth', 'email' => 'Owner@Northside.test', 'phone' => '(555) 123-4567',
+            'name' => 'Pat Northside', 'email' => 'Owner@Northside.test', 'phone' => '(555) 123-4567',
             'tags' => ['utm_source' => 'meta', 'utm_medium' => 'paid_social', 'utm_campaign' => 'free_website', 'utm_content' => 'gold_fringe', 'fbclid' => 'ignored-not-a-tag'],
             'page' => '/website',
         ], $over);
@@ -120,14 +120,14 @@ class FreeWebsitePreviewTest extends TestCase
 
     public function test_the_request_is_saved_to_the_internal_account_with_its_tags_and_the_owner_can_find_it(): void
     {
-        $res = $this->save()->assertOk()->assertJsonPath('ok', true)->assertJsonPath('business', 'Northside Photo Booth');
+        $res = $this->save()->assertOk()->assertJsonPath('ok', true)->assertJsonPath('name', 'Pat Northside');
 
         $row = FreeToolRequest::query()->sole();
         $this->assertSame('website_preview', $row->review_type);
         $this->assertSame($res->json('uid'), $row->uid);
         $this->assertSame((int) $this->business->id, (int) $row->business_id);
         $this->assertSame('owner@northside.test', $row->email);
-        $this->assertEqualsCanonicalizing(['contact' => 'Pat Northside', 'phone' => '(555) 123-4567', 'business' => 'Northside Photo Booth'], $row->details);
+        $this->assertEqualsCanonicalizing(['phone' => '(555) 123-4567'], $row->details);
         $this->assertSame('free_website', $row->source['entry']);
         $this->assertSame('photobooth.test', $row->source['host']);
         $this->assertSame('gold_fringe', $row->source['utm_content']);
@@ -164,24 +164,24 @@ class FreeWebsitePreviewTest extends TestCase
     public function test_editing_the_details_and_sending_again_updates_the_same_request(): void
     {
         $this->save()->assertOk();
-        $this->save(['name' => 'Northside Booths', 'phone' => '555 987 6543'])->assertOk();
+        $this->save(['name' => 'Pat Northside Jr', 'phone' => '555 987 6543'])->assertOk();
 
         $row = FreeToolRequest::query()->sole();
-        $this->assertSame('Northside Booths', $row->name);
+        $this->assertSame('Pat Northside Jr', $row->name);
         $this->assertSame('555 987 6543', $row->details['phone']);
     }
 
     public function test_a_different_owner_with_a_different_email_is_a_different_request(): void
     {
         $this->save()->assertOk();
-        $this->save(['key' => 'bbbbbbbb-bbbb-4ccc-8ddd-eeeeeeeeeeee', 'email' => 'someone@else.test', 'name' => 'Else Booths'])->assertOk();
+        $this->save(['key' => 'bbbbbbbb-bbbb-4ccc-8ddd-eeeeeeeeeeee', 'email' => 'someone@else.test', 'name' => 'Else Person'])->assertOk();
 
         $this->assertSame(2, FreeToolRequest::query()->count());
     }
 
     public function test_invalid_input_saves_nothing_and_never_reports_success(): void
     {
-        $this->save(['contact_name' => ''])->assertStatus(422)->assertJsonPath('ok', false)->assertJsonPath('errors.contact_name.0', 'Please add your name.');
+        $this->save(['name' => ''])->assertStatus(422)->assertJsonPath('ok', false)->assertJsonPath('errors.name.0', 'Please add your name.');
         $this->save(['email' => 'nope'])->assertStatus(422)->assertJsonPath('errors.email.0', 'That email doesn’t look right. Please check it.');
         $this->save(['phone' => ''])->assertStatus(422)->assertJsonPath('errors.phone.0', 'Please add a phone number we can reach you on.');
         $this->save(['phone' => 'abc'])->assertStatus(422)->assertJsonPath('errors.phone.0', 'That phone number doesn’t look right. Please check it.');
@@ -191,16 +191,6 @@ class FreeWebsitePreviewTest extends TestCase
         $this->assertSame(0, FreeToolRequest::query()->count());
         $this->assertSame(0, Contacts::query()->count());
         Notification::assertNothingSent();
-    }
-
-    public function test_the_business_name_is_optional_and_the_request_falls_back_to_the_person(): void
-    {
-        $res = $this->save(['name' => ''])->assertOk()->assertJsonPath('business', 'Pat Northside')->assertJsonPath('contact', 'Pat Northside');
-        $row = FreeToolRequest::query()->sole();
-        $this->assertSame('Pat Northside', $row->name);
-        $this->assertArrayNotHasKey('business', $row->details);
-        $this->assertNotEmpty($res->json('uid'));
-        $this->assertNotNull($row->contact_id);
     }
 
     public function test_when_the_internal_account_is_unavailable_the_visitor_is_told_and_nothing_is_saved(): void

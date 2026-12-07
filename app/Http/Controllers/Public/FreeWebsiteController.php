@@ -122,7 +122,6 @@ class FreeWebsiteController extends Controller
         $input = [
             'name' => $this->text($request->input('name'), 120),
             'email' => $this->text($request->input('email'), 190),
-            'contact_name' => $this->text($request->input('contact_name'), 120),
             'phone' => $this->text($request->input('phone'), 30),
         ];
 
@@ -144,8 +143,7 @@ class FreeWebsiteController extends Controller
         return response()->json([
             'ok' => true,
             'uid' => $saved->uid,
-            'business' => $saved->name,
-            'contact' => (string) (((array) $saved->details)['contact'] ?? $saved->name),
+            'name' => $saved->name,
             'email' => $saved->email,
             // Built from the tags saved with the request, so the booking carries the same attribution.
             'calendarUrl' => $this->handoff->urlForTags(
