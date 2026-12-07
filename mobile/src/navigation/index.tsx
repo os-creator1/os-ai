@@ -1,6 +1,9 @@
 import React, { useEffect } from 'react';
 import { AppState } from 'react-native';
+import * as Notifications from 'expo-notifications';
 import { useOptionalCalls } from '../calling/CallManager';
+import { onCallWake, wakeCalls } from '../calling/wake';
+import { parseNotificationTarget } from '../notifications/target';
 import { CommonActions, DefaultTheme, NavigationContainer, createNavigationContainerRef, type Theme } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
@@ -48,8 +51,16 @@ export function CallPushWatcher() {
   useEffect(() => {
     if (!calls) return;
     const sub = AppState.addEventListener('change', (s) => { if (s === 'active') void calls.checkIncoming(); });
+    // A call / call-request push that arrives (or is tapped) while the app is running re-asks the server right away. The payload itself is
+    // never trusted: only what the server then says is ringing or offered is shown.
+    const wake = onCallWake(() => { void calls.checkIncoming(); });
+    const recv = typeof Notifications.addNotificationReceivedListener === 'function'
+      ? Notifications.addNotificationReceivedListener((n) => {
+        const k = parseNotificationTarget(n.request.content.data)?.kind;
+        if (k === 'call' || k === 'call_invite') void calls.checkIncoming();
+      }) : null;
     void calls.checkIncoming();
-    return () => sub.remove();
+    return () => { sub.remove(); wake(); recv?.remove(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [calls?.line]);
   return null;
@@ -71,7 +82,7 @@ function openConversation(uid: string) {
 
 function openTarget(target: NotificationTarget) {
   // A call push opens no screen: the call overlay appears once the app re-asks the server what is ringing (see CallPushWatcher).
-  if (!navRef.isReady() || target.kind === 'call') return;
+  if (!navRef.isReady() || target.kind === 'call' || target.kind === 'call_invite') { wakeCalls(); return; }
   // Same reset rule as conversations: nothing from the previous Business survives under the new one.
   const top = { name: 'Main' as const, state: { routes: [{ name: target.kind === 'appointment' ? 'Calendar' : target.kind === 'opportunity' ? 'Pipeline' : 'Conversations' }] } };
   const leaf =

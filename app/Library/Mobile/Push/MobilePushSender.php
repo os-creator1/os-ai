@@ -103,7 +103,7 @@ final class MobilePushSender
      *
      * @param  iterable<MobileDevice>  $devices
      */
-    public function sendIncomingCall(iterable $devices, string $dedupeKey, string $businessUid, string $callUid): int
+    public function sendIncomingCall(iterable $devices, string $dedupeKey, string $businessUid, string $callUid, string $type = 'call'): int
     {
         if (! (bool) config('mobile.push.enabled')) {
             return 0;
@@ -131,8 +131,8 @@ final class MobilePushSender
 
             $claimed[] = [$device, $row];
             $messages[] = [
-                'to' => $token, 'title' => self::TITLE, 'body' => 'Incoming call', 'sound' => 'default', 'priority' => 'high', 'ttl' => 30,
-                'channelId' => 'calls', 'data' => ['v' => 1, 't' => 'call', 'b' => $businessUid, 'c' => $callUid],
+                'to' => $token, 'title' => self::TITLE, 'body' => $type === 'call_invite' ? 'Call request' : 'Incoming call', 'sound' => 'default', 'priority' => 'high', 'ttl' => $type === 'call_invite' ? 60 : 30,
+                'channelId' => 'calls', 'data' => ['v' => 1, 't' => $type, 'b' => $businessUid, 'c' => $callUid],
             ];
         }
 

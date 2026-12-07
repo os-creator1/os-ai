@@ -353,6 +353,7 @@
                     $registry->register($app->make(\App\Library\Automation\Workflow\Executors\SendSmsNodeExecutor::class));
                     $registry->register($app->make(\App\Library\Automation\Workflow\Executors\UpdateContactFieldNodeExecutor::class));
                     $registry->register($app->make(\App\Library\Automation\Workflow\Executors\InternalNotificationNodeExecutor::class));
+                    $registry->register($app->make(\App\Library\Automation\Workflow\Executors\CallMeThenCallLeadNodeExecutor::class));
 
                     // V2 logic runtime. With these two the registry is complete:
                     // every node type WorkflowNodeType declares now has an

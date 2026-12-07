@@ -45,6 +45,7 @@ function api(over: Record<string, any> = {}): any {
     callSession: jest.fn(async () => ({ login_token: 'jwt-token', expires_in: 3600, session_id: 'sess-1' })),
     callPresence: jest.fn(async () => ({ available: true })),
     callsIncoming: jest.fn(async () => [live()]),
+    callInvites: jest.fn(async () => []),
     answerCall: jest.fn(async () => live({ ui_state: 'connected' })),
     declineCall: jest.fn(async () => live({ ui_state: 'ended', outcome: 'declined' })),
     hangupCall: jest.fn(async () => live({ ui_state: 'ended' })),
@@ -58,10 +59,14 @@ let client: FakeClient;
 let exposed: ReturnType<typeof useCalls>;
 function Probe() { exposed = useCalls(); return <Text>{`line:${exposed.line}`}</Text>; }
 
+let rb: { events: string[]; playing: boolean };
+function fakeRingback() { rb = { events: [], playing: false }; return () => ({ start: () => { rb.events.push('start'); rb.playing = true; }, stop: () => { rb.events.push('stop'); rb.playing = false; } }); }
+
 async function mount(a: any, ensureMic = async () => true) {
   const { Login } = require('./helpers');
   client = new FakeClient();
-  await render(<AuthProvider apiOverride={a}><Login api={a}><CallManager createClient={() => client} ensureMic={ensureMic}><Probe /><CallOverlay /></CallManager></Login></AuthProvider>);
+  const makeRingback = fakeRingback();
+  await render(<AuthProvider apiOverride={a}><Login api={a}><CallManager createClient={() => client} ensureMic={ensureMic} createRingback={makeRingback}><Probe /><CallOverlay /></CallManager></Login></AuthProvider>);
   await waitFor(() => screen.getByText('line:ready'));
 }
 
@@ -178,5 +183,99 @@ describe('outbound call (staff-first)', () => {
     await act(async () => { client.ring(stray); });
     expect(stray.answered).toBe(0);
     expect(stray.hungUp).toBe(1);
+  });
+});
+
+const invite = (over: Record<string, unknown> = {}) => ({
+  id: 'inv-1', status: 'invited', ui_state: 'ringing', expires_at: new Date(Date.now() + 60000).toISOString(), outcome: null, outcome_text: null,
+  business: { uid: 'biz-1', name: 'MotionGrove' }, lead: { contact_uid: 'k9', name: 'Lee Park', first_name: 'Lee' },
+  inquiry: { source: 'Website form', received_at: null }, from_number: '+15550001111', call_id: null, manual_callback: false, ...over,
+});
+
+describe('call me, then call the lead', () => {
+  it('shows the request and dials nothing until Answer & call is pressed', async () => {
+    const a = api({ callsIncoming: jest.fn(async () => []), callInvites: jest.fn(async () => [invite()]), acceptInvite: jest.fn(async () => ({ invite: invite({ ui_state: 'connecting', call_id: 'out-9' }), call: live({ id: 'out-9', direction: 'outbound', channel: 'browser' }) })) });
+    await mount(a);
+    await act(async () => { await exposed.checkIncoming(); });
+    await waitFor(() => screen.getByTestId('invite-accept'));
+    expect(screen.getByTestId('invite-lead')).toHaveTextContent('Lee Park');
+    expect(screen.getByTestId('invite-business')).toHaveTextContent('MotionGrove');
+    expect(screen.getByText('Answer & call Lee')).toBeTruthy();
+    expect(a.acceptInvite).not.toHaveBeenCalled();
+    expect(a.placeCall).not.toHaveBeenCalled();
+
+    await fireEvent.press(screen.getByTestId('invite-accept'));
+    await waitFor(() => expect(a.acceptInvite).toHaveBeenCalledTimes(1));
+    expect(a.placeCall).not.toHaveBeenCalled(); // the app never dials the lead itself
+  });
+
+  it('decline tells the server and clears the request', async () => {
+    const a = api({ callsIncoming: jest.fn(async () => []), callInvites: jest.fn(async () => [invite()]), declineInvite: jest.fn(async () => invite({ ui_state: 'ended' })) });
+    await mount(a);
+    await act(async () => { await exposed.checkIncoming(); });
+    await fireEvent.press(await screen.findByTestId('invite-decline'));
+    await waitFor(() => expect(a.declineInvite).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.queryByTestId('invite-overlay')).toBeNull());
+  });
+
+  it('a request that was taken elsewhere says so and never dials', async () => {
+    const err = Object.assign(new Error('taken'), { status: 409 });
+    const a = api({ callsIncoming: jest.fn(async () => []), callInvites: jest.fn(async () => [invite()]), acceptInvite: jest.fn(async () => { throw err; }) });
+    await mount(a);
+    await act(async () => { await exposed.checkIncoming(); });
+    await fireEvent.press(await screen.findByTestId('invite-accept'));
+    await waitFor(() => expect(screen.getByTestId('invite-status')).toHaveTextContent(/already taken/));
+    expect(a.placeCall).not.toHaveBeenCalled();
+  });
+});
+
+describe('ringback while the lead rings', () => {
+  async function ringLead(a: any) {
+    await mount(a);
+    await act(async () => { await exposed.place({ contact_uid: 'k1' }, { name: 'Ann Lee', phone: '+15551110001' }); });
+    expect(rb.playing).toBe(false); // still connecting the person's own phone: nothing to ring yet
+    const leg = new FakeLeg(); leg.direction = 'outbound';
+    await act(async () => { client.ring(leg); });
+    await waitFor(() => expect(screen.getByTestId('call-status')).toHaveTextContent('Calling Ann Lee…'));
+    expect(rb.playing).toBe(true);
+    return leg;
+  }
+
+  it('plays only while the lead is ringing and stops when the lead answers', async () => {
+    const a = api(); const leg = await ringLead(a);
+    a.callDetail.mockResolvedValue(live({ id: 'out-1', direction: 'outbound', ui_state: 'connected', answered_at: new Date().toISOString() }));
+    await act(async () => { await new Promise((r) => setTimeout(r, 2200)); });
+    await waitFor(() => expect(screen.getByTestId('call-status')).toHaveTextContent(/0:0\d/));
+    expect(rb.playing).toBe(false);
+    expect(leg.hungUp).toBe(0);
+  });
+
+  it('stops when the person cancels', async () => {
+    const a = api(); await ringLead(a);
+    a.callDetail.mockResolvedValue(live({ id: 'out-1', direction: 'outbound', ui_state: 'ended', answered_at: null }));
+    await fireEvent.press(screen.getByTestId('call-end'));
+    await waitFor(() => expect(rb.playing).toBe(false));
+  });
+
+  it('stops when the lead is busy or never answers (the server ends the call)', async () => {
+    const a = api(); await ringLead(a);
+    a.callDetail.mockResolvedValue(live({ id: 'out-1', direction: 'outbound', ui_state: 'ended', answered_at: null, outcome: 'busy' }));
+    await act(async () => { await new Promise((r) => setTimeout(r, 2200)); });
+    await waitFor(() => expect(screen.getByTestId('call-status')).toHaveTextContent(/No answer|ended/i));
+    expect(rb.playing).toBe(false);
+  });
+
+  it('stops when the audio leg drops and when the screen unmounts', async () => {
+    const a = api(); const leg = await ringLead(a);
+    a.callDetail.mockResolvedValue(live({ id: 'out-1', direction: 'outbound', ui_state: 'ended' }));
+    await act(async () => { leg.set('ended'); });
+    await waitFor(() => expect(rb.playing).toBe(false));
+  });
+
+  it('never starts for an inbound call or an invite that has not been accepted', async () => {
+    const a = api(); await mount(a);
+    await act(async () => { client.ring(new FakeLeg()); });
+    await waitFor(() => screen.getByTestId('call-answer'));
+    expect(rb.events).not.toContain('start');
   });
 });

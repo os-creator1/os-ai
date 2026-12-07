@@ -90,6 +90,9 @@
             'tags' => $toArrayList($tags ?? [], ['id', 'name', 'archived']),
             'forms' => $toArrayList($forms ?? [], ['id', 'name', 'lifecycle', 'pages']),
             'staff' => array_values($staff ?? []),
+            'callStaff' => array_values($callStaff ?? []),
+            'voiceNumbers' => array_values($voiceNumbers ?? []),
+            'businessName' => (string) ($businessName ?? ''),
             'customFields' => $customFields ?? [],
             'bookingTypes' => $toArrayList($bookingTypes ?? [], ['id', 'name', 'location_id', 'active']),
             'catalogItems' => $toArrayList($catalogItems ?? [], ['id', 'name', 'type', 'active']),
@@ -116,7 +119,7 @@
         'briefcase-business', 'arrow-right-left', 'trophy', 'circle-x',
         'mail', 'tag', 'clipboard-list', 'calendar-check', 'calendar-x',
         'calendar-plus', 'list-checks', 'file-signature', 'file-text', 'credit-card',
-        'circle-check', 'circle-alert',
+        'circle-check', 'circle-alert', 'phone-call',
     ];
 
     $statusLabel = __('automations.v2.list.status_' . $statusValue);
@@ -294,6 +297,7 @@
         @include('customer.Automations.Workflows.partials.node-form-send-sms')
         @include('customer.Automations.Workflows.partials.node-form-update-contact-field')
         @include('customer.Automations.Workflows.partials.node-form-internal-notification')
+        @include('customer.Automations.Workflows.partials.node-form-call-me-then-call-lead')
         @include('customer.Automations.Workflows.partials.node-form-send-email')
         @include('customer.Automations.Workflows.partials.node-form-add-tag')
         @include('customer.Automations.Workflows.partials.node-form-remove-tag')
