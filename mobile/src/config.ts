@@ -6,12 +6,18 @@ export function apiBaseUrl(): string {
   return raw;
 }
 
-/** Production builds must use TLS; plain http is allowed only in a development bundle (local Laravel). */
-export function assertSecureOrigin(url: string, dev: boolean = __DEV__): void {
+/**
+ * Production builds must use TLS. Plain http is allowed in two cases only: a development bundle (local Laravel), or a build that was
+ * explicitly made for a USB test (EXPO_PUBLIC_ALLOW_LOCAL_HTTP=1) AND points at the phone's own loopback (`adb reverse`), never at a
+ * name or a LAN address.
+ */
+export function assertSecureOrigin(url: string, dev: boolean = __DEV__, allowLocalHttp: boolean = process.env.EXPO_PUBLIC_ALLOW_LOCAL_HTTP === '1'): void {
   if (url === '') throw new Error('EXPO_PUBLIC_API_URL is not set');
-  if (!/^https:\/\//i.test(url) && !(dev && /^http:\/\//i.test(url))) {
-    throw new Error('The API origin must be https');
-  }
+  if (/^https:\/\//i.test(url)) return;
+  const loopback = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(url);
+  if (dev && /^http:\/\//i.test(url)) return;
+  if (allowLocalHttp && loopback) return;
+  throw new Error('The API origin must be https');
 }
 
 /**

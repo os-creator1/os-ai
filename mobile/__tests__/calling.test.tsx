@@ -59,10 +59,14 @@ let client: FakeClient;
 let exposed: ReturnType<typeof useCalls>;
 function Probe() { exposed = useCalls(); return <Text>{`line:${exposed.line}`}</Text>; }
 
+let rb: { events: string[]; playing: boolean };
+function fakeRingback() { rb = { events: [], playing: false }; return () => ({ start: () => { rb.events.push('start'); rb.playing = true; }, stop: () => { rb.events.push('stop'); rb.playing = false; } }); }
+
 async function mount(a: any, ensureMic = async () => true) {
   const { Login } = require('./helpers');
   client = new FakeClient();
-  await render(<AuthProvider apiOverride={a}><Login api={a}><CallManager createClient={() => client} ensureMic={ensureMic}><Probe /><CallOverlay /></CallManager></Login></AuthProvider>);
+  const makeRingback = fakeRingback();
+  await render(<AuthProvider apiOverride={a}><Login api={a}><CallManager createClient={() => client} ensureMic={ensureMic} createRingback={makeRingback}><Probe /><CallOverlay /></CallManager></Login></AuthProvider>);
   await waitFor(() => screen.getByText('line:ready'));
 }
 
@@ -222,5 +226,56 @@ describe('call me, then call the lead', () => {
     await fireEvent.press(await screen.findByTestId('invite-accept'));
     await waitFor(() => expect(screen.getByTestId('invite-status')).toHaveTextContent(/already taken/));
     expect(a.placeCall).not.toHaveBeenCalled();
+  });
+});
+
+describe('ringback while the lead rings', () => {
+  async function ringLead(a: any) {
+    await mount(a);
+    await act(async () => { await exposed.place({ contact_uid: 'k1' }, { name: 'Ann Lee', phone: '+15551110001' }); });
+    expect(rb.playing).toBe(false); // still connecting the person's own phone: nothing to ring yet
+    const leg = new FakeLeg(); leg.direction = 'outbound';
+    await act(async () => { client.ring(leg); });
+    await waitFor(() => expect(screen.getByTestId('call-status')).toHaveTextContent('Calling Ann Lee…'));
+    expect(rb.playing).toBe(true);
+    return leg;
+  }
+
+  it('plays only while the lead is ringing and stops when the lead answers', async () => {
+    const a = api(); const leg = await ringLead(a);
+    a.callDetail.mockResolvedValue(live({ id: 'out-1', direction: 'outbound', ui_state: 'connected', answered_at: new Date().toISOString() }));
+    await act(async () => { await new Promise((r) => setTimeout(r, 2200)); });
+    await waitFor(() => expect(screen.getByTestId('call-status')).toHaveTextContent(/0:0\d/));
+    expect(rb.playing).toBe(false);
+    expect(leg.hungUp).toBe(0);
+  });
+
+  it('stops when the person cancels', async () => {
+    const a = api(); await ringLead(a);
+    a.callDetail.mockResolvedValue(live({ id: 'out-1', direction: 'outbound', ui_state: 'ended', answered_at: null }));
+    await fireEvent.press(screen.getByTestId('call-end'));
+    await waitFor(() => expect(rb.playing).toBe(false));
+  });
+
+  it('stops when the lead is busy or never answers (the server ends the call)', async () => {
+    const a = api(); await ringLead(a);
+    a.callDetail.mockResolvedValue(live({ id: 'out-1', direction: 'outbound', ui_state: 'ended', answered_at: null, outcome: 'busy' }));
+    await act(async () => { await new Promise((r) => setTimeout(r, 2200)); });
+    await waitFor(() => expect(screen.getByTestId('call-status')).toHaveTextContent(/No answer|ended/i));
+    expect(rb.playing).toBe(false);
+  });
+
+  it('stops when the audio leg drops and when the screen unmounts', async () => {
+    const a = api(); const leg = await ringLead(a);
+    a.callDetail.mockResolvedValue(live({ id: 'out-1', direction: 'outbound', ui_state: 'ended' }));
+    await act(async () => { leg.set('ended'); });
+    await waitFor(() => expect(rb.playing).toBe(false));
+  });
+
+  it('never starts for an inbound call or an invite that has not been accepted', async () => {
+    const a = api(); await mount(a);
+    await act(async () => { client.ring(new FakeLeg()); });
+    await waitFor(() => screen.getByTestId('call-answer'));
+    expect(rb.events).not.toContain('start');
   });
 });

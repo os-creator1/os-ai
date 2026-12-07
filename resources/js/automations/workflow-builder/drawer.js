@@ -210,9 +210,9 @@ export function createDrawer({ drawerEl, catalogs, dateOffsets, limits, location
         const noNumberEl = formEl.querySelector('[data-role="wf-call-no-number"]')
         const staff = (catalogs.callStaff || []).filter((member) => member.can_call)
         const numbers = catalogs.voiceNumbers || []
-        const trigger = String(data.triggerType || '')
+        const trigger = String((typeof data.triggerType === 'function' ? data.triggerType() : data.triggerType) || '')
         const when = trigger === 'form_submitted' ? 'this form is submitted' : 'this workflow starts for a contact'
-        const businessName = catalogs.businessName || 'your business'
+        const appName = 'MotionGrove'
 
         const fill = (select, rows, value, label) => {
             select.textContent = ''
@@ -231,7 +231,7 @@ export function createDrawer({ drawerEl, catalogs, dateOffsets, limits, location
             const who = callStaffName(catalogs, staffSelect.value)
             const from = callNumber(catalogs, numberSelect.value)
             summaryEl.textContent = who && from
-                ? `When ${when}, ring ${who} in ${businessName}. When ${who} answers, call the lead from ${from}.`
+                ? `When ${when}, ring ${who} in ${appName}. When ${who} answers, call the lead from ${from}.`
                 : 'Choose who to ring and which business number to call from.'
         }
 

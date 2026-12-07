@@ -454,7 +454,7 @@ class ConditionSubjectRegistry
     /** @return list<string> the non-parameterised keys, for the builder and tests. */
     public function staticKeys(): array
     {
-        return [...array_keys(self::IDENTITY_SUBJECTS), self::SUBSCRIBED, self::IN_GROUP, self::REPLIED_SINCE_ENROLLMENT, ...array_keys(self::FACT_SUBJECTS)];
+        return [...array_keys(self::IDENTITY_SUBJECTS), self::SUBSCRIBED, self::IN_GROUP, self::REPLIED_SINCE_ENROLLMENT, ...array_keys(self::FACT_SUBJECTS), ...self::BUSINESS_FACTS];
     }
 
     /**

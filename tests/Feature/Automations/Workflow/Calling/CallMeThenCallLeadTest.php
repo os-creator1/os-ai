@@ -199,6 +199,34 @@ class CallMeThenCallLeadTest extends LeadLifecycleTestCase
         $this->hook('evt-agent-ans-' . $suffix, 'call.answered', 'agent-1', [], $state)->assertOk();
     }
 
+    /**
+     * Found in a real browser: with the OWNER signed in, the builder asked the Gate about each staff member and the Gate answered from the
+     * signed-in session, so a staff member who WAS allowed to call showed as "can't call" and could not be picked.
+     */
+    public function test_the_builder_lists_a_permitted_staff_member_as_callable_while_the_owner_is_signed_in(): void
+    {
+        $this->actAsOwner();
+        $this->withSession(['permissions' => collect(['access_backend', 'automations'])]);
+        $created = $this->callJson('POST', $this->routeUrl('store', $this->workspace, $this->business), ['name' => 'X', 'trigger_type' => 'form_submitted'])->assertCreated();
+        $workflow = AutomationWorkflow::query()->where('uid', $created->json('workflow.uid'))->firstOrFail();
+        $html = $this->get($this->routeUrl('show', $this->workspace, $this->business, $workflow))->assertOk()->getContent();
+
+        preg_match('/"callStaff":(\[.*?\])/s', $html, $m);
+        $roster = collect(json_decode($m[1] ?? '[]', true))->keyBy('id');
+        $this->assertTrue($roster[$this->staffUser->id]['can_call'], 'a staff member with the calling grant is callable');
+        $this->assertTrue($roster[$this->staffUser->id]['has_app'], 'and has a signed-in phone');
+
+        // Someone WITHOUT the grant stays unpickable even though the signed-in owner holds it.
+        $plain = $this->staffWithFullReach($this->workspace);
+        $plain->permissions = json_encode(['chat_box', 'view_contact']);
+        $plain->save();
+        $this->actAsOwner();
+        $this->withSession(['permissions' => collect(['access_backend', 'automations'])]);
+        $html = $this->get($this->routeUrl('show', $this->workspace, $this->business, $workflow))->assertOk()->getContent();
+        preg_match('/"callStaff":(\[.*?\])/s', $html, $m);
+        $this->assertFalse((bool) (collect(json_decode($m[1], true))->keyBy('id')[$plain->user_id]['can_call'] ?? false));
+    }
+
     // ---- the happy path ------------------------------------------------------------------------------------------------------------
 
     public function test_submission_rings_staff_with_zero_lead_dials_then_accept_and_connected_audio_dial_the_lead_exactly_once_from_the_selected_number(): void
@@ -223,6 +251,7 @@ class CallMeThenCallLeadTest extends LeadLifecycleTestCase
         $invite = $this->phone($this->staffToken, 'GET', $this->inviteUrl($attempt))->assertOk()->json('data');
         $this->assertSame('ringing', $invite['ui_state']);
         $this->assertSame('Ada', $invite['lead']['first_name']);
+        $this->assertSame('Form: ' . $this->form->name, $invite['inquiry']['source']);
         $this->assertSame($this->business->name, $invite['business']['name']);
         $this->assertSame('+' . ltrim($this->voiceNumber->phone_number, '+'), $invite['from_number']);
         $this->phone($this->staffToken, 'GET', 'calls/invites')->assertOk();
@@ -271,6 +300,16 @@ class CallMeThenCallLeadTest extends LeadLifecycleTestCase
         // Usage: three distinct kinds are recorded (app ringing, connected app audio, outbound lead call), none priced here.
         $units = DB::table('business_usage_measurements')->where('idempotency_key', 'like', 'acall:' . $done->uid . ':%')->pluck('unit')->sort()->values()->all();
         $this->assertSame(['call_app_audio_seconds', 'call_app_ring', 'call_lead_dial', 'call_lead_seconds'], $units);
+
+        // They are measurements ONLY: replays and a re-delivered hang-up add none, and nothing was reserved, charged or written to a ledger —
+        // so they cannot double-charge the existing voice operation (which records no usage of its own).
+        $leadCall = BusinessVoiceCall::query()->where('automation_call_attempt_id', $done->id)->firstOrFail();
+        app(AutomationCallCoordinator::class)->callChanged((int) $leadCall->id);
+        $this->hook('evt-lead-hang', 'call.hangup', 'lead-2', ['end_time' => now()->addMinute()->toIso8601String(), 'hangup_cause' => 'normal_clearing']);
+        $this->assertSame(4, DB::table('business_usage_measurements')->where('idempotency_key', 'like', 'acall:%')->count());
+        $this->assertSame(0, DB::table('business_usage_ledger_entries')->count());
+        $this->assertSame(0, DB::table('business_usage_reservations')->count());
+        $this->assertSame(0, DB::table('business_usage_measurements')->where('idempotency_key', 'not like', 'acall:%')->count(), 'no other voice operation was measured or double-counted');
     }
 
     // ---- never dial ---------------------------------------------------------------------------------------------------------------

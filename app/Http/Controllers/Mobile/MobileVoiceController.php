@@ -25,6 +25,7 @@ use App\Models\BusinessVoiceCall;
 use App\Models\ChatBox;
 use App\Models\Contacts;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 
@@ -363,12 +364,30 @@ class MobileVoiceController extends MobileController
             'outcome_text' => $a->isTerminal() ? AutomationCallCoordinator::reasonText($a->outcome) : null,
             'business' => ['uid' => (string) $business->uid, 'name' => (string) $business->name],
             'lead' => ['contact_uid' => $person['uid'] ?? null, 'name' => $name !== '' ? $name : null, 'first_name' => $name !== '' ? explode(' ', $name)[0] : null],
-            'inquiry' => ['source' => (string) ($enrollment?->workflow?->name ?? 'Automation'), 'received_at' => $enrollment?->enrolled_at?->toIso8601String()],
+            'inquiry' => ['source' => $this->inquirySource($enrollment), 'received_at' => $enrollment?->enrolled_at?->toIso8601String()],
             'from_number' => $choice['phone'] ?? null,
             'call_id' => $call?->uid,
             // After a lead that did not connect the person can call back by hand (an ordinary staff-first call): never an automatic redial.
             'manual_callback' => in_array($a->status, [AutomationCallAttempt::LEAD_UNREACHABLE, AutomationCallAttempt::STAFF_ENDED, AutomationCallAttempt::COMPLETED], true) && $person !== null,
         ];
+    }
+
+    /** What the person is told the lead did: the form they submitted when the journey started from one, otherwise the workflow's own name. */
+    private function inquirySource(?\App\Models\AutomationEnrollment $enrollment): string
+    {
+        if ($enrollment === null) {
+            return 'Automation';
+        }
+
+        if ($enrollment->trigger_type === \App\Enums\Automation\Workflow\WorkflowTriggerType::FormSubmitted) {
+            $config = DB::table('automation_workflow_nodes')->where('version_id', $enrollment->version_id)->where('node_type', 'trigger')->value('config');
+            $formId = (int) (json_decode((string) $config, true)['form_id'] ?? 0);
+            $name = $formId > 0 ? DB::table('forms')->where('id', $formId)->where('business_id', $enrollment->business_id)->value('name') : null;
+
+            return $name ? 'Form: ' . $name : 'Form submission';
+        }
+
+        return (string) ($enrollment->workflow?->name ?? 'Automation');
     }
 
     /** @return array<string, mixed> */

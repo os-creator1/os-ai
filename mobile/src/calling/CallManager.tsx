@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { PermissionsAndroid, Platform } from 'react-native';
+import { createDeviceRingback, type RingbackFactory } from './ringback';
 import type { CallInvite, LiveCall, PlaceTarget } from '../api/voice';
 import { useAuth } from '../auth/AuthContext';
 import type { LegState, VoiceClient, VoiceClientFactory, VoiceLeg } from './voiceClient';
@@ -48,13 +49,21 @@ const newKey = () => `app-${Date.now().toString(36)}-${(keySeq++).toString(36)}-
  *  - an inbound call is claimed with the server FIRST (one winner), and only then is audio answered;
  *  - it never dials anyone: the server dials the contact once this phone's leg has answered.
  */
-export function CallManager({ children, createClient, ensureMic = defaultEnsureMic }: { children: React.ReactNode; createClient: VoiceClientFactory; ensureMic?: () => Promise<boolean> }) {
+export function CallManager({ children, createClient, ensureMic = defaultEnsureMic, createRingback = createDeviceRingback }: { children: React.ReactNode; createClient: VoiceClientFactory; ensureMic?: () => Promise<boolean>; createRingback?: RingbackFactory }) {
   const { api, scope, business, signedIn } = useAuth();
   const enabled = signedIn && !!scope && business?.features.calls === true;
   const [line, setLine] = useState<LineStatus>('off');
   const [call, setCall] = useState<CallView | null>(null);
   const [invite, setInvite] = useState<CallInvite | null>(null);
   const inviteRef = useRef<CallInvite | null>(null);
+  // Ringback while (and only while) the lead's phone is ringing. Every other phase — connected, ended (busy / timeout / cancel / hang-up),
+  // idle — stops it, and so does leaving the call manager.
+  const ringbackRef = useRef<ReturnType<RingbackFactory> | null>(null);
+  const ringbackPhase = call?.phase;
+  useEffect(() => {
+    if (ringbackPhase === 'ringing') { (ringbackRef.current ??= createRingback()).start(); } else { ringbackRef.current?.stop(); }
+  }, [ringbackPhase, createRingback]);
+  useEffect(() => () => { ringbackRef.current?.stop(); }, []);
   inviteRef.current = invite;
 
   const clientRef = useRef<VoiceClient | null>(null);
