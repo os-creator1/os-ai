@@ -27,6 +27,7 @@ class MobileBusinessController extends MobileController
                 'features' => [
                     'conversations' => $access->moduleVisible($user, $workspace, MobileBusinessAccess::FEATURE_CONVERSATIONS, 'chat_box') && Gate::forUser($user)->allows('chat_box') && $access->entitled($user, $workspace, $business, MobileBusinessAccess::FEATURE_CONVERSATIONS),
                     'calendar' => $access->moduleVisible($user, $workspace, MobileBusinessAccess::FEATURE_CALENDAR, null) && $access->entitled($user, $workspace, $business, MobileBusinessAccess::FEATURE_CALENDAR),
+                    'opportunities' => $access->moduleVisible($user, $workspace, MobileBusinessAccess::FEATURE_CRM, null) && Gate::forUser($user)->allows('view_contact') && $access->entitled($user, $workspace, $business, MobileBusinessAccess::FEATURE_CRM),
                     'contacts' => $access->moduleVisible($user, $workspace, MobileBusinessAccess::FEATURE_CRM, 'view_contact') && Gate::forUser($user)->allows('view_contact') && $access->entitled($user, $workspace, $business, MobileBusinessAccess::FEATURE_CRM),
                 ],
             ];

@@ -7,6 +7,7 @@ use App\Http\Controllers\Mobile\MobileCalendarController;
 use App\Http\Controllers\Mobile\MobileCallingController;
 use App\Http\Controllers\Mobile\MobileEmailController;
 use App\Http\Controllers\Mobile\MobileNewConversationController;
+use App\Http\Controllers\Mobile\MobileOpportunityController;
 use App\Http\Controllers\Mobile\MobileRealtimeController;
 use App\Http\Controllers\Mobile\MobileContactController;
 use App\Http\Controllers\Mobile\MobileConversationActionsController;
@@ -71,6 +72,17 @@ Route::middleware(['auth:sanctum', EnsureMobileToken::class])->group(function ()
             Route::get('appointments/{appointmentUid}', [MobileCalendarController::class, 'show'])->name('calendar.show');
             Route::post('appointments/{appointmentUid}/reschedule', [MobileCalendarController::class, 'reschedule'])->middleware('throttle:30,1')->name('calendar.reschedule');
             Route::post('appointments/{appointmentUid}/cancel', [MobileCalendarController::class, 'cancel'])->middleware('throttle:30,1')->name('calendar.cancel');
+        });
+        Route::prefix('opportunities')->group(function () {
+            Route::get('pipelines', [MobileOpportunityController::class, 'pipelines'])->name('opportunities.pipelines');
+            Route::get('/', [MobileOpportunityController::class, 'index'])->name('opportunities.index');
+            Route::post('/', [MobileOpportunityController::class, 'store'])->middleware('throttle:30,1')->name('opportunities.store');
+            Route::get('{opportunityUid}', [MobileOpportunityController::class, 'show'])->name('opportunities.show');
+            Route::post('{opportunityUid}', [MobileOpportunityController::class, 'update'])->middleware('throttle:60,1')->name('opportunities.update');
+            Route::post('{opportunityUid}/move', [MobileOpportunityController::class, 'move'])->middleware('throttle:60,1')->name('opportunities.move');
+            Route::post('{opportunityUid}/won', [MobileOpportunityController::class, 'won'])->middleware('throttle:30,1')->name('opportunities.won');
+            Route::post('{opportunityUid}/lost', [MobileOpportunityController::class, 'lost'])->middleware('throttle:30,1')->name('opportunities.lost');
+            Route::post('{opportunityUid}/reopen', [MobileOpportunityController::class, 'reopen'])->middleware('throttle:30,1')->name('opportunities.reopen');
         });
         Route::get('team', [MobileConversationActionsController::class, 'team'])->name('team');
         Route::get('templates', [MobileConversationActionsController::class, 'templates'])->name('templates');
