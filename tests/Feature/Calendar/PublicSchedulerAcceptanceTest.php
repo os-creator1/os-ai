@@ -100,6 +100,14 @@ class PublicSchedulerAcceptanceTest extends TestCase
         $this->assertNotContains('10:00', $this->offeredSlots('2027-03-01'), 'The booked slot must leave the page.');
     }
 
+    public function test_a_booking_without_a_last_name_is_accepted(): void
+    {
+        $this->post($this->storeUrl(), $this->payload('2027-03-01', '10:00', ['last_name' => '']))
+            ->assertRedirect(route('public.booking.confirmed', [$this->type->public_booking_uuid]));
+
+        $this->assertSame(1, Appointment::query()->count());
+    }
+
     public function test_a_slot_taken_between_page_render_and_submit_is_refused_and_leaves_one_appointment(): void
     {
         $this->assertContains('10:00', $this->offeredSlots('2027-03-01'));

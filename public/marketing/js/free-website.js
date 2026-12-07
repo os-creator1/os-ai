@@ -85,8 +85,6 @@
     var f = form.elements;
     var name = f.name.value.trim(), email = f.email.value.trim(), phone = f.phone.value.trim();
     if (!name || !email) { fail('Please add your name and email.', name ? 'email' : 'name'); return; }
-    // The booking calendar needs a first and a last name.
-    if (name.split(/\s+/).length < 2) { fail('Please add your first and last name.', 'name'); return; }
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { fail('That email doesn’t look right. Please check it.', 'email'); return; }
     if (phone.replace(/\D/g, '').length < 7 || !/^[0-9+().\s-]+$/.test(phone)) { fail('Please add a phone number we can reach you on.', 'phone'); return; }
     busy = true;
