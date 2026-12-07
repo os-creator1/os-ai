@@ -122,8 +122,7 @@ class FreeWebsiteController extends Controller
         $input = [
             'name' => $this->text($request->input('name'), 120),
             'email' => $this->text($request->input('email'), 190),
-            'site' => $this->text($request->input('site'), 300),
-            'events' => array_values(array_filter((array) $request->input('events', []), 'is_string')),
+            'phone' => $this->text($request->input('phone'), 30),
         ];
 
         try {
