@@ -3,6 +3,8 @@ import type { NavigatorScreenParams } from '@react-navigation/native';
 /** Bottom tabs shown once a Business is selected. */
 export type MainTabs = {
   Conversations: undefined;
+  Calendar: undefined;
+  Pipeline: undefined;
   Calls: undefined;
   Settings: undefined;
 };
@@ -18,6 +20,7 @@ export type RootStack = {
   NotificationPreferences: undefined;
   NotificationsExplainer: undefined;
   AppointmentDetail: { uid: string; locationUid: string };
+  NewAppointment: { date?: string; rescheduleUid?: string; locationUid?: string; bookingTypeName?: string } | undefined;
   EmailThread: { key: string };
   NewConversation: { phone?: string } | undefined;
   /** Development builds only: static previews of planned screens (src/gallery). */

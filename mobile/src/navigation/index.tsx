@@ -14,11 +14,15 @@ import { EmailThreadScreen } from '../screens/EmailThreadScreen';
 import { ActivityScreen } from '../screens/ActivityScreen';
 import { NotificationPreferencesScreen } from '../screens/NotificationPreferencesScreen';
 import { NotificationsExplainerScreen } from '../screens/NotificationsExplainerScreen';
+import { CalendarScreen } from '../screens/CalendarScreen';
+import { AppointmentDetailScreen } from '../screens/AppointmentDetailScreen';
+import { NewAppointmentScreen } from '../screens/NewAppointmentScreen';
 import { LoginScreen } from '../screens/LoginScreen';
 import { SessionRestoreErrorScreen } from '../screens/SessionRestoreErrorScreen';
 import { SettingsScreen } from '../screens/SettingsScreen';
 import { Loading } from '../screens/ui';
 import { colors } from '../theme';
+import type { NotificationTarget } from '../notifications/target';
 import { NotificationRouter } from './NotificationRouter';
 import { TabBar } from './TabBar';
 import type { MainTabs, RootStack } from './types';
@@ -47,12 +51,27 @@ function openConversation(uid: string) {
   }
 }
 
+function openTarget(target: NotificationTarget) {
+  if (!navRef.isReady()) return;
+  // Same reset rule as conversations: nothing from the previous Business survives under the new one.
+  const top = { name: 'Main' as const, state: { routes: [{ name: target.kind === 'appointment' ? 'Calendar' : 'Conversations' }] } };
+  const leaf =
+    target.kind === 'appointment' && target.locationUid ? { name: 'AppointmentDetail' as const, params: { uid: target.uid, locationUid: target.locationUid } }
+    : target.kind === 'contact' ? { name: 'ContactProfile' as const, params: { uid: target.uid } }
+    : null;
+  navRef.dispatch(CommonActions.reset({ index: leaf ? 1 : 0, routes: leaf ? [top, leaf] : [top] }));
+}
+
 /** Conversations · Calls · Settings. Each tab root draws its own large-title header (as in the design). */
 export function MainTabsNavigator() {
+  const { business } = useAuth();
+  // Older servers omit these flags: a missing flag means the module is unavailable, never available.
+  const calendar = business?.features.calendar === true;
   return (
     <UnreadProvider>
       <Tabs.Navigator tabBar={(props) => <TabBar {...props} />} screenOptions={{ headerShown: false }}>
         <Tabs.Screen name="Conversations" component={ConversationsScreen} />
+        {calendar ? <Tabs.Screen name="Calendar" component={CalendarScreen} /> : null}
         <Tabs.Screen name="Calls" component={CallsScreen} />
         <Tabs.Screen name="Settings" component={SettingsScreen} />
       </Tabs.Navigator>
@@ -69,7 +88,7 @@ export function Navigation() {
 
   return (
     <NavigationContainer ref={navRef} theme={theme}>
-      <NotificationRouter openConversation={openConversation} />
+      <NotificationRouter openConversation={openConversation} openTarget={openTarget} />
       <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
         {!signedIn ? (
           <Stack.Screen name="Login" component={LoginScreen} />
@@ -84,6 +103,8 @@ export function Navigation() {
             <Stack.Screen name="Activity" component={ActivityScreen} />
             <Stack.Screen name="NotificationPreferences" component={NotificationPreferencesScreen} />
             <Stack.Screen name="NotificationsExplainer" component={NotificationsExplainerScreen} options={{ presentation: 'modal' }} />
+            <Stack.Screen name="AppointmentDetail" component={AppointmentDetailScreen} />
+            <Stack.Screen name="NewAppointment" component={NewAppointmentScreen} options={{ presentation: 'modal' }} />
             <Stack.Screen name="EmailThread" component={EmailThreadScreen} />
             <Stack.Screen name="NewConversation" component={NewConversationScreen} options={{ presentation: 'modal' }} />
             {__DEV__ ? (
