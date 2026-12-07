@@ -191,6 +191,8 @@ class BacklinksLocationAccessTest extends TestCase
 
         $this->post($this->backlinkUrl('block-venue', $this->business, [$this->shared->uid]))->assertRedirect();
         $this->assertSame('error', session('status'));
+        $this->assertStringNotContainsStringIgnoringCase('shared', (string) session('message'));
+        $this->assertStringNotContainsStringIgnoringCase('location', (string) session('message'));
         $this->assertNull($this->shared->venue->fresh()->suppressed_at);
         $this->assertSame(SeoBacklinkStatus::Open, $this->bOnly->fresh()->status);
 

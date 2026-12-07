@@ -466,7 +466,7 @@ final class SeoBacklinkManager
 
         foreach (BacklinkEvidence::footprint($venue) as $locationId) {
             if (! in_array($locationId, $reach, true)) {
-                throw SeoBacklinkException::because(SeoBacklinkException::NOT_ACTIONABLE, 'This venue is shared with other locations. Ask an owner to hide it, or dismiss just this item.');
+                throw SeoBacklinkException::because(SeoBacklinkException::NOT_ACTIONABLE, 'You cannot hide this venue with your current access. Ask an owner, or dismiss just this item.');
             }
         }
     }
