@@ -248,6 +248,10 @@ class PublicBookingController extends Controller
         $summary = $this->summary($type, $business, $location, $start, $visitorTimezone)
             + ['notice' => $this->noticeLine($type, (string) $data['email'], $smsConsent)];
         if ($wantsJson) {
+            // `ref` identifies THIS stored appointment for a host page's conversion count (a slot can be booked again after a
+            // cancellation, so the start time is not unique). Keyed hash of the appointment uid: opaque, stable, no personal data.
+            $summary['ref'] = substr(hash_hmac('sha256', 'booking-ref:'.$appointment->uid, (string) config('app.key')), 0, 32);
+
             return $this->json(['status' => 'confirmed', 'booking' => $summary], 201);
         }
         $request->session()->flash('booking_confirmation', $summary);
