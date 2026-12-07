@@ -109,8 +109,20 @@
             liveRegion: document.getElementById('calendar-live-status'),
             // A schedule link that does not say how many days to show inherits this screen's count.
             transformHref: withPreferredDays,
-            beforeSwap: destroyGrid,
+            // The Booked calls panel is not part of the grid: lift it out before the swap and put the same element back
+            // after, so stepping the grid can never change the list (see _booked-calls-script.blade.php).
+            beforeSwap: function (next) {
+                destroyGrid();
+
+                if (window.BookedCalls) {
+                    window.BookedCalls.retain(next);
+                }
+            },
             afterSwap: function () {
+                if (window.BookedCalls) {
+                    window.BookedCalls.restore();
+                }
+
                 var headActions = document.querySelectorAll('[data-calendar-head-action]');
                 for (var h = 0; h < headActions.length; h++) {
                     headActions[h].hidden = headActions[h].getAttribute('data-calendar-head-action') !== content.getAttribute('data-calendar-section');
@@ -340,6 +352,16 @@
                 events = [];
             }
 
+            // "Show in calendar" (Booked calls) lands here with the call highlighted: open the hours scrolled to it.
+            var scrollTime = '08:00:00';
+
+            for (var f = 0; f < events.length; f++) {
+                if (events[f].extendedProps && events[f].extendedProps.focus) {
+                    scrollTime = pad(Math.max(0, parseInt(String(events[f].start).slice(11, 13), 10) - 1)) + ':00:00';
+                    break;
+                }
+            }
+
             mount.style.minWidth = (AXIS + (isWeek ? days : 1) * SCROLL_COLUMN) + 'px';
 
             // Grid height is a static NUMBER computed once, before render —
@@ -365,7 +387,7 @@
                 nowIndicator: false,       // "now" would be computed in the browser's zone, not the Business's
                 slotMinTime: '00:00:00',
                 slotMaxTime: '24:00:00',
-                scrollTime: '08:00:00',
+                scrollTime: scrollTime,
                 height: gridHeight,
                 events: events,
 

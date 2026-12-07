@@ -101,6 +101,23 @@ trait CreatesCalendarHttpFixtures
         }
     }
 
+    /**
+     * The appointment uids the schedule handed the GRID for its visible range: the `calendar-events` JSON the page
+     * embeds for FullCalendar. (The Booked calls panel lists calls across all dates, so it is not a signal for what
+     * the range shows.)
+     *
+     * @return list<string>
+     */
+    protected function gridEventUids(string $html): array
+    {
+        preg_match('#<script type="application/json" data-role="calendar-events">(.*?)</script>#s', $html, $match);
+
+        return array_values(array_map(
+            static fn (array $event): string => (string) $event['id'],
+            json_decode($match[1] ?? '[]', true) ?: []
+        ));
+    }
+
     /** @return array<int, string> [workspaceUid, businessUid, locationUid] */
     protected function scopeFor($location): array
     {

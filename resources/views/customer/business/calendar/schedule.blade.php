@@ -21,11 +21,13 @@
         // Implementation Contract 15 §12.D — presentation only.
         //
         // Everything below was decided before this view rendered: the Location
-        // was authorized through LocationAccessGuard, and $appointments was read
-        // for THAT Location alone. Nothing here re-derives an authorization
-        // answer, and there is no other read surface — navigation is plain links
-        // (a tab/range swap re-requests this same page for its section only), so
-        // there is no client-side data endpoint to authorize separately.
+        // was authorized through LocationAccessGuard, and $appointments (the
+        // grid's events) was read for THAT Location alone. Nothing here
+        // re-derives an authorization answer. Grid navigation is plain links (a
+        // range swap re-requests this same page for its section only). The
+        // Booked calls panel is a separate, range-independent read of the same
+        // authorized Location, answered by BookedCallsController behind the
+        // same three gates.
         $scope = [$workspace->uid, $business->uid, $location->uid];
         // `days` is only carried when it is not the classic 7, so the everyday URL stays clean.
         $link = static fn (string $view, string $date) => route('customer.workspaces.businesses.calendar.schedule', $scope)
@@ -33,8 +35,6 @@
         $rangeLabel = $view === 'day'
             ? $anchor->format('l j F Y')
             : $rangeFrom->format('j M') . ' – ' . $rangeTo->copy()->subDay()->format('j M Y');
-        $staffName = static fn ($user) => trim(($user->first_name ?? '') . ' ' . ($user->last_name ?? '')) ?: ($user->email ?? ('User #' . $user->id));
-        $statusLabels = ['scheduled' => 'Scheduled', 'cancelled' => 'Cancelled', 'completed' => 'Completed', 'no_show' => 'No-show'];
     @endphp
 
     @foreach (['flash_success' => 'success', 'flash_info' => 'neutral', 'flash_error' => 'danger'] as $key => $variant)
@@ -60,7 +60,10 @@
                 <h2 class="calendar-range-label mb-0" data-role="calendar-range">{{ $rangeLabel }}</h2>
             </div>
 
-            <div class="d-flex align-items-center" style="gap: .75rem;">
+            <div class="d-flex align-items-center flex-wrap" style="gap: .75rem;">
+                <a href="#booked-calls" class="calendar-upcoming-link" data-role="booked-calls-jump" data-bc-jump>
+                    <span data-bc-upcoming-count>{{ $bookedCounts['upcoming'] }}</span> upcoming <span data-bc-upcoming-noun>{{ $bookedCounts['upcoming'] === 1 ? 'call' : 'calls' }}</span> <span aria-hidden="true">↓</span>
+                </a>
                 <div class="calendar-view-switch" role="group" aria-label="Calendar view">
                     <a class="{{ $view === 'day' ? 'is-active' : '' }}" data-role="view-day" data-calendar-nav href="{{ $link('day', $dayAnchor) }}"
                        @if ($view === 'day') aria-current="page" @endif>Day</a>
@@ -95,48 +98,6 @@
         </p>
     </div>
 
-    <details class="mb-2" data-section="calendar-agenda">
-        <summary class="text-label" style="cursor: pointer;">
-            Appointments in view (list) — {{ $appointments->count() }}
-        </summary>
-
-        <div class="mt-2">
-            @if ($appointments->isEmpty())
-                <p class="text-caption mb-0" data-role="calendar-empty">No appointments in this {{ $view }}.</p>
-            @else
-                <div class="table-responsive">
-                    <table class="table" data-role="calendar-agenda">
-                        <thead>
-                            <tr>
-                                <th>When</th>
-                                <th>What</th>
-                                <th>Customer</th>
-                                <th>Staff</th>
-                                <th>Status</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach ($appointments as $appointment)
-                                @php
-                                    $start = \Illuminate\Support\Carbon::parse($appointment->start_at)->utc()->setTimezone($timezone);
-                                    $end = \Illuminate\Support\Carbon::parse($appointment->end_at)->utc()->setTimezone($timezone);
-                                    $contact = $contacts[(int) $appointment->contact_id] ?? null;
-                                @endphp
-                                <tr data-appointment="{{ $appointment->uid }}">
-                                    <td>{{ $start->format('D j M, H:i') }}–{{ $end->format('H:i') }}</td>
-                                    <td>{{ $appointment->bookingType?->name ?? 'Appointment' }}</td>
-                                    <td>{{ $contact['name'] ?? $contact['phone'] ?? '—' }}</td>
-                                    <td>{{ $appointment->staff ? $staffName($appointment->staff) : '—' }}</td>
-                                    <td><x-badge :variant="match($appointment->status->value) { 'completed' => 'success', 'cancelled' => 'neutral', 'no_show' => 'danger', default => 'accent' }">{{ $statusLabels[$appointment->status->value] ?? $appointment->status->value }}</x-badge></td>
-                                    <td class="text-right">
-                                        <a href="{{ route('customer.workspaces.businesses.calendar.appointments.show', array_merge($scope, [$appointment->uid])) }}">Open</a>
-                                    </td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-            @endif
-        </div>
-    </details>
+    {{-- Every call of this Location across all dates. Independent of the grid above: nothing about the visible range feeds it. --}}
+    @include('customer.business.calendar._booked-calls')
 @endsection

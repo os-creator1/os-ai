@@ -163,7 +163,7 @@ class CalendarModernUiContractTest extends TestCase
     // Collapsible server-rendered fallback agenda
     // -----------------------------------------------------------------
 
-    public function test_the_fallback_agenda_is_present_as_a_native_collapsible_details_element(): void
+    public function test_the_collapsed_week_agenda_is_replaced_by_the_expanded_booked_calls_panel(): void
     {
         $this->authenticate($this->owner->user);
         $this->appointmentAt($this->locationA, '10:00:00');
@@ -172,10 +172,14 @@ class CalendarModernUiContractTest extends TestCase
             ->assertOk()
             ->getContent();
 
-        // A <details> fallback needs no JavaScript to be present in the
-        // response and discoverable — only to be visually expanded.
-        $this->assertMatchesRegularExpression('/<details[^>]*data-section="calendar-agenda"/', $html);
-        $this->assertStringContainsString('data-role="calendar-agenda"', $html);
+        // The old <details> "Appointments in view" list only ever held the displayed range; it is gone.
+        $this->assertStringNotContainsString('data-section="calendar-agenda"', $html);
+        $this->assertStringNotContainsString('Appointments in view', $html);
+
+        // The panel is a plain, expanded section (readable without the script), not a collapsed <details>.
+        $this->assertMatchesRegularExpression('/<section[^>]*data-booked-calls/', $html);
+        $this->assertStringContainsString('data-role="booked-calls-list"', $html);
+        $this->assertStringContainsString('data-role="booked-calls-jump"', $html);
     }
 
     public function test_the_hint_text_appears_without_dominating_the_page(): void

@@ -15,6 +15,7 @@
 @section('page-style')
     @include('partials.section-router._styles')
     @include('customer.business.calendar._styles')
+    @include('customer.business.calendar._booked-calls-styles')
 @endsection
 
 @section('content')
@@ -34,6 +35,7 @@
 @section('page-script')
     @include('partials.section-router._script')
     @include('customer.business.calendar._scripts')
+    @include('customer.business.calendar._booked-calls-script')
     {{-- Delegated copy-link buttons on Booking types. Loaded with the frame rather than by that
          one tab, so they also work when the tab is reached by a section swap. A tab view must
          not define its own page-script section: it would replace this one and the tab router

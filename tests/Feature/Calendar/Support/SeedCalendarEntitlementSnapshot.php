@@ -72,6 +72,8 @@ class SeedCalendarEntitlementSnapshot
             (function () use ($allowed): void {
                 $this->allowed = $allowed;
                 $this->evaluated = true;
+                // Added to MenuEntitlements after this helper was written; left uninitialised it 500s every Calendar page.
+                $this->hiddenModules = [];
             })->call($snapshot);
 
             $built = $request->attributes->get(CustomerShellComposer::MENU_ENTITLEMENTS_ATTRIBUTE, []);
