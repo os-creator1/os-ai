@@ -1,5 +1,5 @@
 import type {
-  CallingCapability, ContactProfile, ConversationDetail, ConversationSummary, LoginResult, Me, RealtimeConfig, Scope, SendResult, TwoFactorChallenge, TwoFactorMethod,
+  CallingCapability, ContactHit, EmailThread, EmailThreadSummary, LocationOption, ContactProfile, SenderNumber, StartedConversation, InboxFilter, Person, SmsTemplate, ThreadNote, ConversationDetail, ConversationSummary, LoginResult, Me, RealtimeConfig, Scope, SendResult, TwoFactorChallenge, TwoFactorMethod,
 } from './types';
 
 export class ApiError extends Error {
@@ -14,6 +14,8 @@ export class ApiError extends Error {
     super(message);
   }
 }
+
+import type { ActivityCategory, ActivityItem, Preferences } from './activity';
 
 export type DeviceInfo = { installation_id: string; platform: 'ios' | 'android'; name?: string; app_version?: string };
 
@@ -69,12 +71,13 @@ export function createApi({ baseUrl, getToken, onUnauthorized, fetchImpl }: Deps
     registerPush: (push_provider: 'expo' | 'fcm' | 'apns', push_token: string, app_version?: string) =>
       call<{ push_registered: boolean }>('PUT', 'devices/current', { push_provider, push_token, app_version }),
     unregisterPush: () => call<{ push_registered: boolean }>('DELETE', 'devices/current'),
-    conversations: async (s: Scope, q: { filter?: 'all' | 'unread' | 'read'; search?: string; page?: number } = {}) => {
+    conversations: async (s: Scope, q: { filter?: InboxFilter; search?: string; page?: number; location?: string } = {}) => {
       const p = new URLSearchParams();
       if (q.filter) p.set('filter', q.filter);
       if (q.search) p.set('search', q.search);
       if (q.page) p.set('page', String(q.page));
-      return call<{ data: ConversationSummary[]; meta: { page: number; next_page: number | null } }>('GET', `${base(s)}/conversations?${p}`, undefined, true, true);
+      if (q.location) p.set('location', q.location);
+      return call<{ data: ConversationSummary[]; meta: { page: number; next_page: number | null; total?: number } }>('GET', `${base(s)}/conversations?${p}`, undefined, true, true);
     },
     conversation: (s: Scope, uid: string, beforeId?: number) => call<ConversationDetail>('GET', `${base(s)}/conversations/${encodeURIComponent(uid)}${beforeId === undefined ? '' : `?before_id=${beforeId}`}`),
     markRead: (s: Scope, uid: string) => call<{ uid: string; unread: boolean }>('POST', `${base(s)}/conversations/${encodeURIComponent(uid)}/read`),
@@ -83,6 +86,36 @@ export function createApi({ baseUrl, getToken, onUnauthorized, fetchImpl }: Deps
       call<SendResult>('POST', `${base(s)}/conversations/${encodeURIComponent(uid)}/reply`, { body, idempotency_key: idempotencyKey }),
     retry: (s: Scope, uid: string, sendUid: string) =>
       call<SendResult>('POST', `${base(s)}/conversations/${encodeURIComponent(uid)}/retry`, { send_uid: sendUid }),
+    addNote: (s: Scope, uid: string, body: string) => call<{ note: ThreadNote }>('POST', `${base(s)}/conversations/${encodeURIComponent(uid)}/notes`, { body }),
+    assign: (s: Scope, uid: string, userUid: string | null) =>
+      call<{ uid: string; assigned_to: Person | null }>('POST', `${base(s)}/conversations/${encodeURIComponent(uid)}/assign`, { user_uid: userUid }),
+    markUnread: (s: Scope, uid: string) => call<{ uid: string; unread: boolean }>('POST', `${base(s)}/conversations/${encodeURIComponent(uid)}/unread`),
+    setClosed: (s: Scope, uid: string, closed: boolean) =>
+      call<{ uid: string; closed: boolean }>('POST', `${base(s)}/conversations/${encodeURIComponent(uid)}/${closed ? 'close' : 'reopen'}`),
+    team: (s: Scope) => call<Person[]>('GET', `${base(s)}/team`),
+    templates: (s: Scope, search?: string) => call<SmsTemplate[]>('GET', `${base(s)}/templates${search ? `?search=${encodeURIComponent(search)}` : ''}`),
+    searchContacts: (s: Scope, search: string) => call<ContactHit[]>('GET', `${base(s)}/contacts?search=${encodeURIComponent(search)}`),
+    senders: (s: Scope) => call<SenderNumber[]>('GET', `${base(s)}/senders`),
+    /** First text of a new conversation. `idempotencyKey` identifies ONE logical message exactly as for reply(). */
+    startConversation: (s: Scope, b: { contact_uid?: string; phone?: string; from?: string; body: string }, idempotencyKey: string) =>
+      call<StartedConversation>('POST', `${base(s)}/conversations`, { ...b, idempotency_key: idempotencyKey }),
+    locations: (s: Scope) => call<LocationOption[]>('GET', `${base(s)}/locations`),
+    emailThreads: (s: Scope, q: { filter?: 'all' | 'unread'; search?: string; page?: number } = {}) => {
+      const p = new URLSearchParams();
+      if (q.filter) p.set('filter', q.filter);
+      if (q.search) p.set('search', q.search);
+      if (q.page) p.set('page', String(q.page));
+      return call<{ data: EmailThreadSummary[]; meta: { page: number; next_page: number | null; total?: number } }>('GET', `${base(s)}/email/threads?${p}`, undefined, true, true);
+    },
+    emailThread: (s: Scope, key: string) => call<EmailThread>('GET', `${base(s)}/email/threads/${encodeURIComponent(key)}`),
+    emailThreadAction: (s: Scope, key: string, action: 'unread' | 'archive') =>
+      call<{ key: string; action: string }>('POST', `${base(s)}/email/threads/${encodeURIComponent(key)}/${action}`),
+    activity: (s: Scope, category?: ActivityCategory) =>
+      call<{ data: ActivityItem[]; meta: { unread: number } }>('GET', `${base(s)}/activity${category ? `?category=${category}` : ''}`, undefined, true, true),
+    markActivityRead: (s: Scope, b: { key: string } | { all: true }) => call<{ ok: boolean }>('POST', `${base(s)}/activity/read`, b),
+    notificationPreferences: (s: Scope) => call<{ preferences: Preferences }>('GET', `${base(s)}/notification-preferences`),
+    updateNotificationPreferences: (s: Scope, preferences: Partial<Preferences>) =>
+      call<{ preferences: Preferences }>('PUT', `${base(s)}/notification-preferences`, { preferences }),
     realtimeConfig: () => call<RealtimeConfig>('GET', 'realtime/config'),
     /** Pusher-protocol channel authorization for a mobile token. Resolves to the signed auth payload. */
     broadcastAuth: (socketId: string, channelName: string) =>

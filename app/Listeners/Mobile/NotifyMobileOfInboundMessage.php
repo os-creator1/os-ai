@@ -46,7 +46,13 @@ class NotifyMobileOfInboundMessage implements ShouldQueue
             return;
         }
 
+        $prefs = app(\App\Library\Mobile\MobileNotificationPreferences::class);
+
         foreach ($users as $user) {
+            if (! $prefs->allowsMessagePush((int) $user->id, $box)) {
+                continue;
+            }
+
             try {
                 SendMobilePush::dispatch((int) $user->id, (int) $box->id, $event->occurrenceKey, $freshUntil);
             } catch (\Throwable $e) {

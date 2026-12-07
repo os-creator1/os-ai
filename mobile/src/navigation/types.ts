@@ -13,6 +13,13 @@ export type RootStack = {
   Main: NavigatorScreenParams<MainTabs> | undefined;
   ConversationDetail: { uid: string; title: string };
   ContactProfile: { uid: string };
+  About: undefined;
+  Activity: undefined;
+  NotificationPreferences: undefined;
+  NotificationsExplainer: undefined;
+  AppointmentDetail: { uid: string; locationUid: string };
+  EmailThread: { key: string };
+  NewConversation: { phone?: string } | undefined;
   /** Development builds only: static previews of planned screens (src/gallery). */
   DesignGallery: undefined;
   DesignPreview: { id: string };

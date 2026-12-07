@@ -68,7 +68,10 @@ export function SettingsScreen({ navigation }: Props = {}) {
             title="Push notifications"
             accessibilityLabel={pill ? `Push notifications: ${pill.label}` : 'Push notifications'}
             trailing={pill ? <Pill label={pill.label} tone={pill.tone} /> : null}
+            onPress={navigation && push === 'undetermined' ? () => navigation.navigate('NotificationsExplainer') : undefined}
           />
+          <ListRow icon={{ name: 'sliders' }} title="Notification preferences" chevron testID="settings-notification-prefs"
+            onPress={navigation ? () => navigation.navigate('NotificationPreferences') : undefined} />
           <ListRow icon={{ name: 'external-link' }} title="Open phone settings" accent chevron onPress={() => { void Linking.openSettings(); }} />
         </ListGroup>
       </View>
@@ -76,6 +79,7 @@ export function SettingsScreen({ navigation }: Props = {}) {
       <View style={s.section}>
         <SectionHeader title="App" />
         <ListGroup>
+          <ListRow icon={{ name: 'info' }} title="About" chevron onPress={navigation ? () => navigation.navigate('About') : undefined} testID="settings-about" />
           <ListRow title="Version" value={version} />
         </ListGroup>
       </View>

@@ -1,10 +1,14 @@
 <?php
 
+use App\Http\Controllers\Mobile\MobileActivityController;
 use App\Http\Controllers\Mobile\MobileAuthController;
 use App\Http\Controllers\Mobile\MobileBusinessController;
 use App\Http\Controllers\Mobile\MobileCallingController;
+use App\Http\Controllers\Mobile\MobileEmailController;
+use App\Http\Controllers\Mobile\MobileNewConversationController;
 use App\Http\Controllers\Mobile\MobileRealtimeController;
 use App\Http\Controllers\Mobile\MobileContactController;
+use App\Http\Controllers\Mobile\MobileConversationActionsController;
 use App\Http\Controllers\Mobile\MobileConversationController;
 use App\Http\Controllers\Mobile\MobileDeviceController;
 use App\Http\Middleware\EnsureMobileToken;
@@ -40,6 +44,24 @@ Route::middleware(['auth:sanctum', EnsureMobileToken::class])->group(function ()
         Route::post('conversations/{uid}/read', [MobileConversationController::class, 'read'])->name('conversations.read');
         Route::post('conversations/{uid}/reply', [MobileConversationController::class, 'reply'])->middleware('throttle:30,1')->name('conversations.reply');
         Route::post('conversations/{uid}/retry', [MobileConversationController::class, 'retry'])->middleware('throttle:30,1')->name('conversations.retry');
+        Route::post('conversations/{uid}/notes', [MobileConversationActionsController::class, 'storeNote'])->middleware('throttle:30,1')->name('conversations.notes');
+        Route::post('conversations/{uid}/assign', [MobileConversationActionsController::class, 'assign'])->middleware('throttle:30,1')->name('conversations.assign');
+        Route::post('conversations/{uid}/unread', [MobileConversationActionsController::class, 'unread'])->name('conversations.unread');
+        Route::post('conversations/{uid}/close', [MobileConversationActionsController::class, 'close'])->name('conversations.close');
+        Route::post('conversations/{uid}/reopen', [MobileConversationActionsController::class, 'reopen'])->name('conversations.reopen');
+        Route::post('conversations', [MobileNewConversationController::class, 'store'])->middleware('throttle:30,1')->name('conversations.store');
+        Route::get('contacts', [MobileNewConversationController::class, 'contacts'])->name('contacts.index');
+        Route::get('locations', [MobileNewConversationController::class, 'locations'])->name('locations');
+        Route::get('senders', [MobileNewConversationController::class, 'senders'])->name('senders');
+        Route::get('email/threads', [MobileEmailController::class, 'threads'])->name('email.threads');
+        Route::get('email/threads/{key}', [MobileEmailController::class, 'thread'])->where('key', '[^/]+')->name('email.thread');
+        Route::post('email/threads/{key}/unread', [MobileEmailController::class, 'unread'])->where('key', '[^/]+')->name('email.unread');
+        Route::post('email/threads/{key}/archive', [MobileEmailController::class, 'archive'])->where('key', '[^/]+')->name('email.archive');
+        Route::get('activity', [MobileActivityController::class, 'index'])->name('activity.index');
+        Route::post('activity/read', [MobileActivityController::class, 'read'])->name('activity.read');
+        Route::match(['get', 'put'], 'notification-preferences', [MobileActivityController::class, 'preferences'])->name('notification-preferences');
+        Route::get('team', [MobileConversationActionsController::class, 'team'])->name('team');
+        Route::get('templates', [MobileConversationActionsController::class, 'templates'])->name('templates');
         Route::get('contacts/{uid}', [MobileContactController::class, 'show'])->name('contacts.show');
         Route::get('calls/capability', [MobileCallingController::class, 'capability'])->name('calls.capability');
     });

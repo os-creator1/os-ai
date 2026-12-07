@@ -4,9 +4,11 @@ import type { CompositeScreenProps } from '@react-navigation/native';
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { ApiError } from '../api/client';
-import type { ConversationSummary } from '../api/types';
+import type { ConversationSummary, InboxFilter } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
-import { Banner, Button, EmptyState, ErrorState, Icon, SearchField, SegmentedControl, SkeletonList, Text, UnreadDot, Avatar } from '../components';
+import { Banner, Button, Chip, EmptyState, ErrorState, Icon, IconButton, SearchField, SegmentedControl, SkeletonList, Text, UnreadDot, Avatar } from '../components';
+import { DEFAULT_VIEW, InboxFilterSheet, type InboxView } from '../conversations/InboxFilterSheet';
+import { EmailInbox } from './EmailInbox';
 import { listStamp } from '../format/time';
 import { useOnline } from '../net/useOnline';
 import { NotificationBanner } from '../notifications/NotificationBanner';
@@ -17,7 +19,6 @@ import { useUnread } from '../navigation/unread';
 import { useTopInset } from './ui';
 
 type Props = CompositeScreenProps<BottomTabScreenProps<MainTabs, 'Conversations'>, NativeStackScreenProps<RootStack>>;
-type Filter = 'all' | 'unread';
 
 export function ConversationsScreen({ navigation }: Props) {
   const { api, scope, business, clearBusiness } = useAuth();
@@ -27,7 +28,11 @@ export function ConversationsScreen({ navigation }: Props) {
   const [items, setItems] = useState<ConversationSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
-  const [filter, setFilter] = useState<Filter>('all');
+  const [view, setView] = useState<InboxView>(DEFAULT_VIEW);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const filter: InboxFilter = view.filter;
+  const location = view.location ?? undefined;
+  const setFilter = (f: InboxFilter) => setView((v) => ({ ...v, filter: f }));
   const [search, setSearch] = useState('');
   const [nextPage, setNextPage] = useState<number | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -51,7 +56,7 @@ export function ConversationsScreen({ navigation }: Props) {
     if (!preserveItems) setItems(null);
 
     try {
-      const res = await api.conversations(scope, { filter, search: search.trim() || undefined, page: 1 });
+      const res = await api.conversations(scope, { filter, search: search.trim() || undefined, page: 1, location });
       if (generation.current !== current) return;
       // A live refresh started after this load owns the newer view; applying this older response would roll it back.
       if (startedAs !== refreshSeq.current) {
@@ -68,7 +73,7 @@ export function ConversationsScreen({ navigation }: Props) {
     } finally {
       if (generation.current === current) loadInFlight.current = false;
     }
-  }, [api, scope, filter, search]);
+  }, [api, scope, filter, search, location]);
 
   // Each Business, filter or search starts a fresh page sequence. A late reply
   // from an earlier selection cannot replace or append to the new Business list.
@@ -106,7 +111,7 @@ export function ConversationsScreen({ navigation }: Props) {
     changedUids.current.forEach((u) => unappliedUids.current.add(u));
     changedUids.current.clear();
     const uids = [...unappliedUids.current];
-    if (needsFullReload.current || filter !== 'all' || search.trim() !== '') {
+    if (needsFullReload.current || filter !== 'all' || location !== undefined || search.trim() !== '') {
       needsFullReload.current = false;
       unappliedUids.current.clear(); // a full reload re-reads everything
       void load(true);
@@ -115,7 +120,7 @@ export function ConversationsScreen({ navigation }: Props) {
     const current = generation.current;
     const mine = ++refreshSeq.current;
     try {
-      const res = await api.conversations(scope, { filter, page: 1 });
+      const res = await api.conversations(scope, { filter, page: 1, location });
       if (generation.current !== current || mine !== refreshSeq.current) return;
       // If page 1 shares nothing with what is loaded while more pages exist, so many conversations arrived at once that the
       // new window cannot be joined contiguously to the old results (some changed conversation may now sit on a page we
@@ -148,7 +153,7 @@ export function ConversationsScreen({ navigation }: Props) {
       });
       setNextPage((n) => n ?? res.meta.next_page);
     } catch { /* silent: the next event or pull-to-refresh retries */ }
-  }, [api, scope, filter, search, load]);
+  }, [api, scope, filter, search, load, location]);
 
   const refreshTopRef = useRef(refreshTop);
   refreshTopRef.current = refreshTop;
@@ -170,7 +175,7 @@ export function ConversationsScreen({ navigation }: Props) {
     const page = nextPage;
 
     try {
-      const res = await api.conversations(scope, { filter, search: search.trim() || undefined, page });
+      const res = await api.conversations(scope, { filter, search: search.trim() || undefined, page, location });
       if (current !== generation.current) return;
       setItems((previous) => {
         if (previous === null) return res.data;
@@ -190,7 +195,7 @@ export function ConversationsScreen({ navigation }: Props) {
         setLoadingMore(false);
       }
     }
-  }, [api, scope, filter, search, nextPage, items, refreshing]);
+  }, [api, scope, filter, search, nextPage, items, refreshing, location]);
 
   // Tab-bar dot: only the unfiltered list (or the Unread filter itself) says anything about unread conversations.
   useEffect(() => {
@@ -231,16 +236,30 @@ export function ConversationsScreen({ navigation }: Props) {
             <Text size={15} weight="600" color={colors.textTertiary} numberOfLines={1} style={s.switcherText}>{business?.name ?? 'Business'}</Text>
             <Icon name="chevron-down" size={16} color={colors.textTertiary} />
           </Pressable>
+          <View style={s.flex} />
+          <IconButton icon="bell" filled accessibilityLabel="Activity" testID="open-activity" onPress={() => navigation.navigate('Activity')} />
+          <IconButton icon="edit-2" filled accessibilityLabel="New message" testID="new-message" onPress={() => navigation.navigate('NewConversation')} />
         </View>
         <Text variant="largeTitle" accessibilityRole="header" style={s.title}>Conversations</Text>
-        <SearchField placeholder="Search names, numbers, messages" value={search} onChangeText={setSearch} />
+        <View style={s.searchRow}>
+          <View style={s.flex}><SearchField placeholder="Search names, numbers, messages" value={search} onChangeText={setSearch} /></View>
+          <IconButton icon="sliders" filled accessibilityLabel="Filter conversations" testID="open-filters" onPress={() => setFilterOpen(true)} />
+        </View>
         <SegmentedControl
           options={[{ value: 'all', label: 'All' }, { value: 'unread', label: 'Unread' }]}
-          value={filter}
-          onChange={setFilter}
+          value={filter === 'unread' ? 'unread' : 'all'}
+          onChange={(f) => setView((v) => ({ ...v, filter: f }))}
         />
+        {view.channel === 'email' || filter === 'assigned' || filter === 'closed' || view.location ? (
+          <View style={s.active}>
+            <Chip selected label={[view.channel === 'email' ? 'Email' : null, filter === 'assigned' ? 'Assigned to me' : filter === 'closed' ? 'Closed' : null, view.location ? 'Location' : null].filter(Boolean).join(' · ')} icon="x" onPress={() => setView(DEFAULT_VIEW)} />
+          </View>
+        ) : null}
       </View>
       <NotificationBanner />
+      {view.channel === 'email' ? (
+        <EmailInbox filter={filter === 'unread' ? 'unread' : 'all'} search={search} onOpen={(t) => navigation.navigate('EmailThread', { key: t.key })} />
+      ) : (
       <FlatList
         testID="conversation-list"
         style={s.list}
@@ -261,6 +280,8 @@ export function ConversationsScreen({ navigation }: Props) {
         ) : undefined}
         renderItem={({ item }) => <ConversationRow item={item} onPress={() => open(item)} />}
       />
+      )}
+      {filterOpen ? <InboxFilterSheet view={view} onClose={() => setFilterOpen(false)} onApply={(v) => { setView(v); setFilterOpen(false); }} /> : null}
     </View>
   );
 }
@@ -294,7 +315,9 @@ function ConversationRow({ item, onPress }: { item: ConversationSummary; onPress
 const s = StyleSheet.create({
   wrap: { flex: 1, backgroundColor: colors.surface },
   top: { paddingHorizontal: space.md, paddingBottom: space.sm, gap: space.mid, backgroundColor: colors.surface },
-  switchRow: { flexDirection: 'row', alignItems: 'center', minHeight: 44 },
+  switchRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 44 },
+  searchRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  active: { flexDirection: 'row' },
   switcher: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1, minHeight: 44, paddingHorizontal: 4 },
   switcherText: { flexShrink: 1 },
   title: { marginTop: -10 },

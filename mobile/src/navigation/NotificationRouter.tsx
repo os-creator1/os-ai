@@ -6,6 +6,8 @@ import { parseNotificationTarget, type NotificationTarget } from '../notificatio
 type Props = {
   /** Open the conversation screen. Called only after the server has re-confirmed access. */
   openConversation: (conversationUid: string) => void;
+  /** Open any other record kind (appointment, opportunity, contact, activity). Same rule: only after access is re-confirmed. */
+  openTarget?: (target: NotificationTarget) => void;
   /** Told when a tap could not be honoured (no access / no longer available). */
   onRejected?: () => void;
 };
@@ -16,7 +18,7 @@ type Props = {
  * selected explicitly, and only then is the conversation screen opened — where the conversation itself is fetched through
  * the authorized API (a 404 there just shows "not found"). A tap while signed out waits for sign-in; sign-out drops it.
  */
-export function NotificationRouter({ openConversation, onRejected }: Props) {
+export function NotificationRouter({ openConversation, openTarget, onRejected }: Props) {
   const { signedIn, scope, selectBusiness, refreshAccess } = useAuth();
   const [pending, setPending] = useState<NotificationTarget | null>(null);
   // The target whose access was confirmed and whose Business was selected. Tied to ONE target object, so a newer tap
@@ -57,7 +59,8 @@ export function NotificationRouter({ openConversation, onRejected }: Props) {
     (async () => {
       const fresh = await refreshAccess();
       if (cancelled) return;
-      const biz = fresh?.businesses.find((b) => b.business_uid === pending.businessUid && b.features.conversations);
+      const needs = pending.kind === 'appointment' ? 'calendar' : pending.kind === 'opportunity' ? 'opportunities' : pending.kind === 'contact' ? 'contacts' : 'conversations';
+      const biz = fresh?.businesses.find((b) => b.business_uid === pending.businessUid && (b.features as Record<string, boolean | undefined>)[needs] === true);
       if (!biz) { setPending(null); onRejected?.(); return; }
       const cur = scopeRef.current;
       if (cur?.businessUid !== biz.business_uid || cur?.workspaceUid !== biz.workspace_uid) await selectBusiness(biz);
@@ -70,7 +73,8 @@ export function NotificationRouter({ openConversation, onRejected }: Props) {
   // 4. Once the validated target's Business is the active scope, open the conversation.
   useEffect(() => {
     if (pending && validated === pending && scope?.businessUid === pending.businessUid) {
-      openConversation(pending.conversationUid);
+      if (pending.kind === 'message') openConversation(pending.conversationUid);
+      else openTarget?.(pending);
       setPending(null);
       setValidated(null);
     }

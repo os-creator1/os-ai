@@ -42,17 +42,32 @@ class MobileConversationController extends MobileController
         [, $business] = $resolved;
         $user = $this->actor($request);
 
-        $filter = in_array($request->query('filter'), ['unread', 'read'], true) ? $request->query('filter') : 'all';
+        // all = open conversations (closed ones are filed away), unread/read within open, assigned = mine, closed = filed away.
+        $filter = in_array($request->query('filter'), ['unread', 'read', 'assigned', 'closed'], true) ? $request->query('filter') : 'all';
         $search = trim((string) $request->query('search', ''));
         $page = max(1, (int) $request->query('page', 1));
 
         $query = ChatBox::query()->where('business_id', $business->id);
         app(CrmLocationScope::class)->restrict($query, $business, (int) $user->id, 'chat_boxes.location_id');
 
+        if ($filter === 'closed') {
+            $query->whereNotNull('closed_at');
+        } else {
+            $query->whereNull('closed_at');
+        }
+
         if ($filter === 'unread') {
             $query->where('notification', '!=', 0);
         } elseif ($filter === 'read') {
             $query->where(fn ($q) => $q->where('notification', 0)->orWhereNull('notification'));
+        } elseif ($filter === 'assigned') {
+            $query->where('assigned_user_id', $user->id);
+        }
+
+        $locationUid = trim((string) $request->query('location', ''));
+
+        if ($locationUid !== '') {
+            $query->whereHas('location', fn ($l) => $l->where('uid', $locationUid));
         }
 
         if ($search !== '') {
@@ -74,7 +89,7 @@ class MobileConversationController extends MobileController
 
         return response()->json([
             'data' => $paged->getCollection()->map(fn (ChatBox $box) => $this->summary($box, $names[$box->id] ?? null))->values(),
-            'meta' => ['page' => $paged->currentPage(), 'next_page' => $paged->hasMorePages() ? $paged->currentPage() + 1 : null],
+            'meta' => ['page' => $paged->currentPage(), 'next_page' => $paged->hasMorePages() ? $paged->currentPage() + 1 : null, 'total' => $paged->total()],
         ])->header('Cache-Control', 'no-store');
     }
 
@@ -131,6 +146,10 @@ class MobileConversationController extends MobileController
             'contact_uid' => $contact?->uid,
             'messages' => $messages,
             'has_more' => $hasMore,
+            // Private team notes and assignment/close events. Always omitted from message history: they are never sent.
+            'notes' => $this->notes($box, $business),
+            'assigned_to' => $this->assignee($box),
+            'closed' => $box->closed_at !== null,
         ]])->header('Cache-Control', 'no-store');
     }
 
@@ -292,6 +311,23 @@ class MobileConversationController extends MobileController
         ];
     }
 
+    /** @return list<array<string, mixed>> */
+    private function notes(ChatBox $box, Business $business): array
+    {
+        $rows = \App\Models\ChatBoxNote::query()->where('box_id', $box->id)->where('business_id', $business->id)->orderBy('id')->limit(200)->get();
+        $authors = \App\Models\User::query()->whereIn('id', $rows->pluck('user_id')->filter()->unique())->get()->keyBy('id');
+
+        return $rows->map(fn ($n) => MobileConversationActionsController::presentNote($n, $authors[$n->user_id] ?? null))->values()->all();
+    }
+
+    /** @return array{uid: string, name: string}|null */
+    private function assignee(ChatBox $box): ?array
+    {
+        $user = $box->assigned_user_id === null ? null : \App\Models\User::query()->find($box->assigned_user_id);
+
+        return $user === null ? null : ['uid' => (string) $user->uid, 'name' => trim($user->first_name . ' ' . $user->last_name) ?: (string) $user->email];
+    }
+
     /** By public uid AND Business, then the conversation's Location rule: the same chain as the web inbox. */
     private function box(Business $business, string $uid, int $userId): ?ChatBox
     {
@@ -334,6 +370,8 @@ class MobileConversationController extends MobileController
             'phone' => $box->to !== null ? '+' . ltrim((string) $box->to, '+') : null,
             'unread' => (int) $box->notification > 0,
             'pinned' => (bool) $box->pinned,
+            'channel' => 'sms',
+            'closed' => $box->closed_at !== null,
             'last_message' => $last === null ? null : [
                 'direction' => $this->direction($last->direction, $last->send_by),
                 'preview' => mb_substr((string) $last->message, 0, 140),

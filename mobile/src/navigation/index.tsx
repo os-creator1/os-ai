@@ -3,11 +3,17 @@ import { CommonActions, DefaultTheme, NavigationContainer, createNavigationConta
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useAuth } from '../auth/AuthContext';
+import { AboutScreen } from '../screens/AboutScreen';
 import { BusinessSelectorScreen } from '../screens/BusinessSelectorScreen';
 import { CallsScreen } from '../screens/CallsScreen';
 import { ContactProfileScreen } from '../screens/ContactProfileScreen';
 import { ConversationDetailScreen } from '../screens/ConversationDetailScreen';
 import { ConversationsScreen } from '../screens/ConversationsScreen';
+import { NewConversationScreen } from '../screens/NewConversationScreen';
+import { EmailThreadScreen } from '../screens/EmailThreadScreen';
+import { ActivityScreen } from '../screens/ActivityScreen';
+import { NotificationPreferencesScreen } from '../screens/NotificationPreferencesScreen';
+import { NotificationsExplainerScreen } from '../screens/NotificationsExplainerScreen';
 import { LoginScreen } from '../screens/LoginScreen';
 import { SessionRestoreErrorScreen } from '../screens/SessionRestoreErrorScreen';
 import { SettingsScreen } from '../screens/SettingsScreen';
@@ -74,6 +80,12 @@ export function Navigation() {
             <Stack.Screen name="Main" component={MainTabsNavigator} />
             <Stack.Screen name="ConversationDetail" component={ConversationDetailScreen} getId={({ params }) => params.uid} />
             <Stack.Screen name="ContactProfile" component={ContactProfileScreen} />
+            <Stack.Screen name="About" component={AboutScreen} />
+            <Stack.Screen name="Activity" component={ActivityScreen} />
+            <Stack.Screen name="NotificationPreferences" component={NotificationPreferencesScreen} />
+            <Stack.Screen name="NotificationsExplainer" component={NotificationsExplainerScreen} options={{ presentation: 'modal' }} />
+            <Stack.Screen name="EmailThread" component={EmailThreadScreen} />
+            <Stack.Screen name="NewConversation" component={NewConversationScreen} options={{ presentation: 'modal' }} />
             {__DEV__ ? (
               <>
                 {/* Required lazily so release bundles never include the gallery or its fake data. */}
