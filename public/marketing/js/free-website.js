@@ -17,6 +17,16 @@
   function step(n) { try { if (window.mgStep) { window.mgStep(n); } else { (window.mgPendingSteps = window.mgPendingSteps || []).push(n); } } catch (e) {} }
   function track(kind, name) { try { if (window.fbq) { window[ 'fbq' ](kind, name); } } catch (e) {} }
 
+  // A scheduled call: Meta "Schedule", fired only when the scheduler reports a STORED booking (never on opening or abandoning the
+  // calendar), once per slot per browser session, and kept apart from "Lead" (the saved form request on the thank-you page).
+  document.addEventListener('pb:confirmed', function (ev) {
+    var start = (ev && ev.detail && ev.detail.start) || '', flag = 'mg_free_website_schedule_' + start, sent = false;
+    try { sent = sessionStorage.getItem(flag) === '1'; } catch (e) {}
+    if (sent) { return; }
+    try { if (window.fbq) { window['fbq']('track', 'Schedule', {}, { eventID: 'schedule_' + start }); } } catch (e) {}
+    try { sessionStorage.setItem(flag, '1'); } catch (e) {}
+  });
+
   function store(v) { try { if (v) { sessionStorage.setItem(STORE, JSON.stringify(v)); } else { sessionStorage.removeItem(STORE); } } catch (e) {} }
   function load() { try { return JSON.parse(sessionStorage.getItem(STORE) || 'null'); } catch (e) { return null; } }
   // One key per form session: a double tap, a retry or an edit-and-resend is the same request on the server.
