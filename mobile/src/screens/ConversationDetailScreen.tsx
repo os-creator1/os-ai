@@ -10,6 +10,7 @@ import { uuidv4 } from '../conversations/uuid';
 import { setActiveConversation } from '../notifications/target';
 import { useRealtime } from '../realtime/RealtimeProvider';
 import type { RootStack } from '../navigation/types';
+import { useOptionalCalls } from '../calling/CallManager';
 import { Button, ErrorState, Icon, IconButton, Text } from '../components';
 import { clockTime, dayLabel, sameDay } from '../format/time';
 import { colors, fontFamilyFor, space } from '../theme';
@@ -42,7 +43,7 @@ export function ConversationDetailScreen(props: Props) {
 }
 
 function ConversationThread({ route, navigation }: Props) {
-  const { api, scope } = useAuth();
+  const { api, scope, business } = useAuth();
   const bottomInset = useBottomInset();
   const topInset = useTopInset();
   const uid = route.params.uid;
@@ -374,6 +375,8 @@ function ConversationThread({ route, navigation }: Props) {
     return out;
   }, [rows, data?.notes]);
 
+  const calls = useOptionalCalls();
+  const callsOn = business?.features.calls === true && !!calls;
   const title = data?.conversation?.display_name ?? data?.conversation?.phone ?? route.params.title;
   const phone = data?.conversation?.display_name ? data?.conversation?.phone : null;
   const header = (
@@ -394,6 +397,7 @@ function ConversationThread({ route, navigation }: Props) {
           {phone ? <Text size={12.5} weight="500" color={colors.textSecondary} numberOfLines={1}>{phone}</Text> : null}
         </View>
       )}
+      {data && callsOn ? <IconButton icon="phone" accessibilityLabel="Call" testID="thread-call" onPress={() => void calls!.place({ conversation_uid: route.params.uid }, { name: data.conversation?.display_name ?? null, phone: data.conversation?.phone ?? null })} /> : null}
       {data ? <IconButton icon="more-horizontal" accessibilityLabel="Conversation actions" testID="thread-actions" onPress={() => setSheet('actions')} /> : <View style={s.headerSpacer} />}
     </View>
   );

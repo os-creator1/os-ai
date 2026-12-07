@@ -17,6 +17,7 @@ export class ApiError extends Error {
   }
 }
 
+import type { LiveCall, PlaceTarget, VoiceSession } from './voice';
 import type { CallNumber, CallRow } from './calls';
 import type { Board, Deal, DealStatus, Pipeline } from './opportunities';
 import type { Appointment, BookingType, CalendarLocation, SlotDay } from './calendar';
@@ -146,6 +147,15 @@ export function createApi({ baseUrl, getToken, onUnauthorized, fetchImpl }: Deps
     dealAction: (s: Scope, uid: string, action: 'won' | 'lost' | 'reopen', reason?: string) => call<Deal>('POST', `${base(s)}/opportunities/${encodeURIComponent(uid)}/${action}`, reason ? { reason } : {}),
     callHistory: (s: Scope) => call<CallRow[]>('GET', `${base(s)}/calls`),
     callNumbers: (s: Scope) => call<CallNumber[]>('GET', `${base(s)}/calls/numbers`),
+    callSession: (s: Scope) => call<VoiceSession>('POST', `${base(s)}/calls/session`, {}),
+    callPresence: (s: Scope, sessionId: string) => call<{ available: boolean }>('POST', `${base(s)}/calls/presence`, { session_id: sessionId }),
+    callsIncoming: (s: Scope) => call<LiveCall[]>('GET', `${base(s)}/calls/incoming`),
+    callDetail: (s: Scope, uid: string) => call<LiveCall>('GET', `${base(s)}/calls/${encodeURIComponent(uid)}`),
+    placeCall: (s: Scope, target: PlaceTarget, idempotencyKey: string, from?: string) =>
+      call<LiveCall>('POST', `${base(s)}/calls`, { ...target, idempotency_key: idempotencyKey, ...(from ? { from } : {}) }),
+    answerCall: (s: Scope, uid: string) => call<LiveCall>('POST', `${base(s)}/calls/${encodeURIComponent(uid)}/answer`, {}),
+    declineCall: (s: Scope, uid: string) => call<LiveCall>('POST', `${base(s)}/calls/${encodeURIComponent(uid)}/decline`, {}),
+    hangupCall: (s: Scope, uid: string) => call<LiveCall>('POST', `${base(s)}/calls/${encodeURIComponent(uid)}/hangup`, {}),
     realtimeConfig: () => call<RealtimeConfig>('GET', 'realtime/config'),
     /** Pusher-protocol channel authorization for a mobile token. Resolves to the signed auth payload. */
     broadcastAuth: (socketId: string, channelName: string) =>

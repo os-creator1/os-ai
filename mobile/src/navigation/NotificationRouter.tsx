@@ -59,7 +59,7 @@ export function NotificationRouter({ openConversation, openTarget, onRejected }:
     (async () => {
       const fresh = await refreshAccess();
       if (cancelled) return;
-      const needs = pending.kind === 'appointment' ? 'calendar' : pending.kind === 'opportunity' ? 'opportunities' : pending.kind === 'contact' ? 'contacts' : 'conversations';
+      const needs = pending.kind === 'appointment' ? 'calendar' : pending.kind === 'opportunity' ? 'opportunities' : pending.kind === 'call' ? 'calls' : pending.kind === 'contact' ? 'contacts' : 'conversations';
       const biz = fresh?.businesses.find((b) => b.business_uid === pending.businessUid && (b.features as Record<string, boolean | undefined>)[needs] === true);
       if (!biz) { setPending(null); onRejected?.(); return; }
       const cur = scopeRef.current;

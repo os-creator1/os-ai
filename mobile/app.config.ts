@@ -34,13 +34,23 @@ const config: ExpoConfig = {
       backgroundImage: './assets/android-icon-background.png',
       monochromeImage: './assets/android-icon-monochrome.png',
     },
-    permissions: ['android.permission.POST_NOTIFICATIONS'],
+    permissions: [
+      'android.permission.POST_NOTIFICATIONS',
+      // Voice calling (native WebRTC audio). No camera: the app only ever carries audio.
+      'android.permission.RECORD_AUDIO',
+      'android.permission.MODIFY_AUDIO_SETTINGS',
+      'android.permission.WAKE_LOCK',
+      'android.permission.USE_FULL_SCREEN_INTENT',
+      'android.permission.FOREGROUND_SERVICE',
+      'android.permission.FOREGROUND_SERVICE_MICROPHONE',
+    ],
     // Firebase client config for FCM (public client identifiers, not a server credential). Only set when provided.
     ...(googleServicesFile ? { googleServicesFile } : {}),
   },
   plugins: [
     'expo-dev-client',
     'expo-secure-store',
+    ['@config-plugins/react-native-webrtc', { microphonePermission: 'MotionGrove uses the microphone for voice calls with your customers.' }],
     ['expo-notifications', { icon: './assets/notification-icon.png', color: '#B4514A' }],
     ['expo-build-properties', { android: { usesCleartextTraffic: false } }],
   ],

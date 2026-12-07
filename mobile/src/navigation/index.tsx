@@ -1,4 +1,6 @@
-import React from 'react';
+import React, { useEffect } from 'react';
+import { AppState } from 'react-native';
+import { useOptionalCalls } from '../calling/CallManager';
 import { CommonActions, DefaultTheme, NavigationContainer, createNavigationContainerRef, type Theme } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
@@ -40,6 +42,19 @@ const theme: Theme = {
   colors: { ...DefaultTheme.colors, primary: colors.brand, background: colors.background, card: colors.surface, text: colors.textPrimary, border: colors.border },
 };
 
+/** Re-asks the server what is ringing whenever the app comes to the foreground (a call push opens the app; the audio leg arrives from the client). */
+export function CallPushWatcher() {
+  const calls = useOptionalCalls();
+  useEffect(() => {
+    if (!calls) return;
+    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') void calls.checkIncoming(); });
+    void calls.checkIncoming();
+    return () => sub.remove();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [calls?.line]);
+  return null;
+}
+
 function openConversation(uid: string) {
   // Reset to [tabs on Conversations, this conversation]: a tap can switch Business, and a screen left open under the
   // previous Business must not survive beneath the new one (its API calls would now target the wrong tenant).
@@ -55,7 +70,8 @@ function openConversation(uid: string) {
 }
 
 function openTarget(target: NotificationTarget) {
-  if (!navRef.isReady()) return;
+  // A call push opens no screen: the call overlay appears once the app re-asks the server what is ringing (see CallPushWatcher).
+  if (!navRef.isReady() || target.kind === 'call') return;
   // Same reset rule as conversations: nothing from the previous Business survives under the new one.
   const top = { name: 'Main' as const, state: { routes: [{ name: target.kind === 'appointment' ? 'Calendar' : target.kind === 'opportunity' ? 'Pipeline' : 'Conversations' }] } };
   const leaf =
@@ -94,6 +110,7 @@ export function Navigation() {
 
   return (
     <NavigationContainer ref={navRef} theme={theme}>
+      <CallPushWatcher />
       <NotificationRouter openConversation={openConversation} openTarget={openTarget} />
       <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
         {!signedIn ? (

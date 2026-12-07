@@ -4,6 +4,7 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { CallNumber, CallRow } from '../api/calls';
 import type { CallingCapability } from '../api/types';
+import { useOptionalCalls } from '../calling/CallManager';
 import { useAuth } from '../auth/AuthContext';
 import { Avatar, Banner, Button, EmptyState, ErrorState, Icon, LargeTitle, SegmentedControl, SkeletonList, Text } from '../components';
 import { apiBaseUrl } from '../config';
@@ -22,7 +23,7 @@ const duration = (s: number | null) => (s == null ? '' : s < 60 ? `${s}s` : `${M
  * calling client plus provisioned credentials on a physical device. That is stated plainly rather than faked. Voicemail has no backend yet.
  */
 export function CallsScreen() {
-  const { api, scope } = useAuth();
+  const { api, scope, business } = useAuth();
   const nav = useNavigation<NativeStackNavigationProp<RootStack>>();
   const top = useTopInset();
   const [tab, setTab] = useState<Tab>('recents');
@@ -32,7 +33,9 @@ export function CallsScreen() {
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [dial, setDial] = useState('');
-  const [tried, setTried] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const calls = useOptionalCalls();
+  const canCall = business?.features.calls === true && !!calls;
   const seq = useRef(0);
 
   const load = useCallback(async () => {
@@ -53,6 +56,17 @@ export function CallsScreen() {
   useEffect(() => { setRows(null); setNumbers([]); setCap(null); setDial(''); }, [scope?.businessUid]);
 
   const web = apiBaseUrl();
+  const dialNumber = async () => {
+    setNotice(null);
+    if (!scope) return;
+    if (!canCall) { setNotice('Calling from the app is not available for this business or on this version.'); return; }
+    // Calls go to contacts and existing conversations (the same rule as the web softphone), never to an arbitrary number.
+    const digits = dial.replace(/\D/g, '');
+    const hits = await api.searchContacts(scope, digits).catch(() => []);
+    const exact = hits.filter((h) => h.phone.replace(/\D/g, '') === digits);
+    if (exact.length === 1) void calls!.place({ contact_uid: exact[0].uid }, { name: exact[0].name, phone: exact[0].phone });
+    else setNotice('That number is not one of your contacts. Add it as a contact, or text it instead.');
+  };
   const press = (k: string) => setDial((d) => (d.length < 20 ? d + k : d));
   const valid = /^\+?[0-9]{7,15}$/.test(dial.replace(/[\s()-]/g, ''));
 
@@ -76,13 +90,10 @@ export function CallsScreen() {
             {KEYS.map((k) => <Pressable key={k} accessibilityRole="button" accessibilityLabel={k} onPress={() => press(k)} style={s.key}><Text size={26} weight="500">{k}</Text></Pressable>)}
           </View>
           <View style={s.actions}>
-            <Button title="Call" icon="phone" disabled={!valid} onPress={() => setTried(true)} style={{ flex: 1 }} />
+            <Button title="Call" icon="phone" disabled={!valid} onPress={() => void dialNumber()} style={{ flex: 1 }} />
             <Pressable accessibilityRole="button" accessibilityLabel="Delete digit" disabled={!dial} onPress={() => setDial((d) => d.slice(0, -1))} style={s.back}><Icon name="delete" size={22} color={dial ? colors.textPrimary : colors.placeholder} /></Pressable>
           </View>
-          {tried ? (
-            <Banner tone="warning" title="Calling from the app isn't available yet" message="Audio on the phone needs a calling client that hasn't shipped in this version. Call from MotionGrove on the web, or text this number instead." testID="call-unavailable"
-              action={valid ? { label: 'Text instead', onPress: () => nav.navigate('NewConversation', { phone: dial }) } : undefined} />
-          ) : null}
+          {notice ? <Banner tone="warning" title="Can't call that number" message={notice} testID="call-unavailable" action={valid ? { label: 'Text instead', onPress: () => nav.navigate('NewConversation', { phone: dial }) } : undefined} /> : null}
         </View>
       ) : (
         <EmptyState icon="voicemail" title="Voicemail is coming" message="Voicemail isn't recorded for this business yet, so there is nothing to play here." testID="voicemail-empty">

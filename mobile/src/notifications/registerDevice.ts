@@ -15,6 +15,8 @@ export async function registerForPush(api: Api, appVersion?: string, opts: { ask
 
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync('default', { name: 'Messages', importance: Notifications.AndroidImportance.HIGH });
+    // Ringing calls: highest importance so the heads-up / lock-screen notification can wake the person; sound and vibration stay on.
+    await Notifications.setNotificationChannelAsync('calls', { name: 'Incoming calls', importance: Notifications.AndroidImportance.MAX, sound: 'default', vibrationPattern: [0, 500, 300, 500], lockscreenVisibility: Notifications.AndroidNotificationVisibility.PRIVATE });
   }
 
   let { status } = await Notifications.getPermissionsAsync();

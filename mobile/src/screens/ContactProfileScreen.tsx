@@ -1,3 +1,4 @@
+import { useOptionalCalls } from '../calling/CallManager';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -11,7 +12,8 @@ import { Loading, useBottomInset, useTopInset } from './ui';
 type Props = NativeStackScreenProps<RootStack, 'ContactProfile'>;
 
 export function ContactProfileScreen({ route, navigation }: Props) {
-  const { api, scope } = useAuth();
+  const { api, scope, business } = useAuth();
+  const calls = useOptionalCalls();
   const bottomInset = useBottomInset();
   const topInset = useTopInset();
   const [c, setC] = useState<ContactProfile | null>(null);
@@ -47,7 +49,7 @@ export function ContactProfileScreen({ route, navigation }: Props) {
 
         <View style={s.actions}>
           <Action icon="message-circle" label="Message" onPress={() => navigation.goBack()} />
-          <Action icon="phone" label="Call" onPress={() => { void Linking.openURL(`tel:${c.phone}`); }} />
+          <Action icon="phone" label="Call" onPress={() => { if (calls && business?.features.calls) void calls.place({ contact_uid: c.uid }, { name: c.display_name, phone: c.phone }); else void Linking.openURL(`tel:${c.phone}`); }} />
           {c.email ? <Action icon="mail" label="Email" onPress={() => { void Linking.openURL(`mailto:${c.email}`); }} /> : null}
         </View>
 
