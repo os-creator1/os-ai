@@ -1,0 +1,28 @@
+name: Free Website Schedule Event
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'public/marketing/js/free-website.js'
+      - 'resources/views/public/booking/_scheduler-script.blade.php'
+      - 'tests/Js/free-website-schedule.fixture.js'
+      - '.github/workflows/free-website-schedule-tests.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  fixture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Run the Schedule-event fixture (must report a positive PASS count and no FAIL)
+        run: |
+          node tests/Js/free-website-schedule.fixture.js | tee out.txt
+          test "$(grep -c '^PASS' out.txt)" -ge 6
+          ! grep -q '^FAIL' out.txt
