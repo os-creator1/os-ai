@@ -406,6 +406,25 @@ class BookedCallsPanelTest extends TestCase
         $this->assertStringNotContainsString('class="bc-group"', $second['rows_html'], 'same month: the group simply continues');
     }
 
+    public function test_a_month_never_gets_two_headers_when_past_and_far_future_calls_share_it(): void
+    {
+        $this->asOwner();
+        // "Now" is Dec 9: Dec 2 is past, Dec 28 is 19 days out — same month, but separated by the near-window groups.
+        $this->makeCall($this->locationA, $this->intro, $this->bookable, 'Early Dec', '2026-12-02 10:00', AppointmentStatus::Completed);
+        $this->makeCall($this->locationA, $this->intro, $this->bookable, 'Late Dec', '2026-12-28 10:00');
+
+        $payload = $this->fetch(['tab' => 'all', 'limit' => 200]);
+        preg_match_all('#data-group="([^"]+)"><span>([^<]+)</span><span>(\d+)</span>#', $payload['rows_html'], $m, PREG_SET_ORDER);
+
+        $keys = array_column($m, 1);
+        $this->assertSame($keys, array_values(array_unique($keys)), 'every header key appears once');
+        $this->assertContains('m:2026-12', $keys);
+        $this->assertContains('p:2026-12', $keys);
+        $counts = array_column($m, 3, 1);
+        $this->assertSame('1', $counts['m:2026-12']);
+        $this->assertSame('1', $counts['p:2026-12']);
+    }
+
     // -----------------------------------------------------------------
     // Filters
     // -----------------------------------------------------------------

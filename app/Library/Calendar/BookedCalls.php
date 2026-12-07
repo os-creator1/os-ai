@@ -178,13 +178,14 @@ class BookedCalls
         foreach (array_unique($groupKeys) as $key) {
             $query = $this->matching($location, $business, $filters, $tab, $now);
 
-            if (str_starts_with($key, 'm:')) {
+            if (str_starts_with($key, 'm:') || str_starts_with($key, 'p:')) {
                 $month = Carbon::createFromFormat('!Y-m', substr($key, 2), $timezone)->startOfMonth();
                 $query->where('start_at', '>=', $month->copy()->utc())->where('start_at', '<', $month->copy()->addMonth()->startOfMonth()->utc());
-                // The near-future windows have their own groups; a month group never claims them.
-                $query->where(fn (Builder $outside) => $outside
-                    ->where('start_at', '<', $today->copy()->utc())
-                    ->orWhere('start_at', '>=', $today->copy()->addDays(14)->utc()));
+                // 'p:' is the part of a month before today, 'm:' the part 14+ days out. The near windows have their
+                // own groups, and keeping the two apart stops one month header being counted (or shown) twice.
+                $key[0] === 'p'
+                    ? $query->where('start_at', '<', $today->copy()->utc())
+                    : $query->where('start_at', '>=', $today->copy()->addDays(14)->utc());
             } else {
                 [$from, $to] = match ($key) {
                     'today' => [0, 1],
@@ -217,6 +218,7 @@ class BookedCalls
             $diff === 1 => ['tomorrow', 'Tomorrow'],
             $diff >= 2 && $diff < 7 => ['week', 'Later this week'],
             $diff >= 7 && $diff < 14 => ['next', 'Next week'],
+            $diff < 0 => ['p:' . $localStart->format('Y-m'), $localStart->format('F Y')],
             default => ['m:' . $localStart->format('Y-m'), $localStart->format('F Y')],
         };
     }
