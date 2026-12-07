@@ -297,4 +297,43 @@ class BacklinksLocationAccessTest extends TestCase
             $this->assertNull($this->shared->venue->fresh()->contact_email);
         }
     }
+
+    public function test_a_recipient_bound_to_one_location_does_not_follow_the_record_when_the_venue_becomes_shared(): void
+    {
+        $contactA = $this->locatedContact($this->business, $this->a, 'ann@maple-venue.example', 'Ann');
+        $this->completedEventAt($this->a, $contactA, 'Elm Hall', (int) $this->owner->user_id, '2026-04-02 15:00:00');
+        $groupId = (int) $contactA->group_id;
+        $fieldId = DB::table('contact_group_fields')->insertGetId(['uid' => (string) \Illuminate\Support\Str::uuid(), 'contact_group_id' => $groupId, 'label' => 'Company2', 'type' => 'text', 'tag' => 'COMPANY', 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('contacts_custom_field')->insert(['contact_id' => $contactA->id, 'field_id' => $fieldId, 'value' => 'Elm Hall', 'created_at' => now(), 'updated_at' => now()]);
+        app(BacklinkSourceCollector::class)->sync($this->business);
+        $elm = SeoBacklinkVenue::query()->where('name', 'Elm Hall')->firstOrFail();
+        $this->assertSame((int) $contactA->id, (int) $elm->contact_id);
+        $elm->forceFill(['website_url' => 'https://' . self::VENUE_HOST . '/elm/', 'website_host' => self::VENUE_HOST, 'url_origin' => 'partner_contact', 'next_check_at' => now()])->save();
+        $this->venuePage('/elm/', '<html><head><title>Elm Hall</title></head><body><h1>Elm Hall</h1><a href="/elm/preferred-vendors">Preferred vendors</a></body></html>');
+        $this->venuePage('/elm/preferred-vendors', '<html><head><title>Preferred vendors</title></head><body><h1>Preferred vendors</h1><p>Harbor Lane Studios was great.</p></body></html>');
+        $this->runScan($this->business);
+        $this->runScan($this->business);
+        $opportunity = SeoBacklinkOpportunity::query()->where('venue_id', $elm->id)->firstOrFail();
+        $this->assertSame('ann@maple-venue.example', $opportunity->recipient_email);
+        $this->assertStringContainsString('Hi Ann,', (string) $opportunity->draft_body);
+
+        $contactB = $this->locatedContact($this->business, $this->b, 'client-b4@example.test');
+        $this->completedEventAt($this->b, $contactB, 'Elm Hall', (int) $this->owner->user_id, '2026-09-19 15:00:00');
+        app(BacklinkSourceCollector::class)->sync($this->business);
+
+        $fresh = $opportunity->fresh();
+        $this->assertNull($fresh->location_id);
+        $this->assertNull($fresh->recipient_email);
+        $this->assertStringNotContainsString('Ann', (string) $fresh->draft_body);
+
+        $staffB = $this->staffRestrictedTo($this->business, [$this->b]);
+        $seen = app(SeoBacklinkManager::class)->find($this->business, $staffB->user, $opportunity->uid);
+        $this->assertNotNull($seen);
+        $this->assertNull($seen->recipient_email);
+
+        // defence in depth: even a stored bound recipient is redacted for a reader who cannot reach its Location.
+        $fresh->forceFill(['recipient_email' => 'ann@maple-venue.example', 'recipient_contact_id' => $contactA->id, 'recipient_label' => 'Ann · ann@maple-venue.example · saved contact'])->save();
+        $this->assertNull(app(SeoBacklinkManager::class)->find($this->business, $staffB->user, $opportunity->uid)->recipient_email);
+        $this->assertSame('ann@maple-venue.example', app(SeoBacklinkManager::class)->find($this->business, $this->owner->user, $opportunity->uid)->recipient_email);
+    }
 }

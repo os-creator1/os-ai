@@ -99,6 +99,17 @@ final class SeoBacklinkManager
 
         $o->setAttribute('evidence', $evidence);
 
+        // Defence in depth: a recipient whose contact is bound to a Location this reader cannot reach is never shown.
+        if ($o->recipient_contact_id !== null) {
+            $bound = Contacts::query()->whereKey($o->recipient_contact_id)->value('location_id');
+
+            if ($bound !== null && ! in_array((int) $bound, $locationIds, true)) {
+                foreach (['recipient_email', 'recipient_contact_id', 'recipient_source', 'recipient_label'] as $field) {
+                    $o->setAttribute($field, null);
+                }
+            }
+        }
+
         return $o;
     }
 
@@ -117,7 +128,6 @@ final class SeoBacklinkManager
             ->orderByRaw("priority + CASE WHEN status = 'send_failed' THEN 15 ELSE 0 END DESC")
             ->orderBy('id')
             ->with(['venue', 'page'])
-            ->limit(100)
             ->get();
         $ids = $this->access->accessibleLocationIds((int) $actor->id, $business);
         $found = $found->first(fn ($o) => BacklinkAccess::opportunityVisible($ids, $o));
@@ -529,6 +539,7 @@ final class SeoBacklinkManager
             }
 
             if ($venue->suppressed_at !== null) {
+                $this->assertCoversVenue($actor, $locked, $venue);
                 $venue->suppressed_at = null;
                 $venue->suppressed_by_user_id = null;
             }

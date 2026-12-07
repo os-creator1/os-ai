@@ -75,9 +75,24 @@ final class BacklinkSourceCollector
 
                 if ($location !== $existing->location_id) {
                     $update['location_id'] = $location;
-                    SeoBacklinkOpportunity::query()->where('venue_id', $existing->id)
-                        ->whereIn('status', [SeoBacklinkStatus::Open->value, SeoBacklinkStatus::SendFailed->value])
-                        ->update(['location_id' => $location]);
+                    $open = SeoBacklinkOpportunity::query()->where('venue_id', $existing->id)
+                        ->whereIn('status', [SeoBacklinkStatus::Open->value, SeoBacklinkStatus::SendFailed->value])->get();
+
+                    foreach ($open as $opportunity) {
+                        $fields = ['location_id' => $location];
+
+                        // A Location-bound contact (and the first name written into the draft) must not follow a record that
+                        // moved to another scope: the recipient is cleared and the greeting made generic.
+                        $bound = $opportunity->recipient_contact_id !== null
+                            && \App\Models\Contacts::query()->whereKey($opportunity->recipient_contact_id)->whereNotNull('location_id')->exists();
+
+                        if ($bound) {
+                            $fields += ['recipient_email' => null, 'recipient_contact_id' => null, 'recipient_source' => null, 'recipient_label' => null,
+                                'draft_body' => preg_replace('/^Hi [^,\n]+,/u', 'Hi ' . $existing->name . ' team,', (string) $opportunity->draft_body, 1)];
+                        }
+
+                        $opportunity->forceFill($fields)->save();
+                    }
                 }
             }
 
