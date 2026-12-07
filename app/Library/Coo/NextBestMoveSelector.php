@@ -6,6 +6,7 @@ use App\Enums\Dashboard\AttentionType;
 use App\Library\Dashboard\AttentionItem;
 use App\Library\Dashboard\BusinessHomePresenter;
 use App\Models\Opportunity;
+use App\Models\SeoBacklinkOpportunity;
 
 /**
  * Unified Business Home §6.4 (C-2) — which ONE thing the Home recommends.
@@ -17,9 +18,13 @@ use App\Models\Opportunity;
  *   2. The Google connection was lost
  *   3. Automations are failing
  *   4. A Google listing needs attention
+ *   4b. A Backlinks request waiting on the owner (SEO -> Backlinks; a real source page with evidence)
  *   5. The head of the Opportunity work queue (RFC-002 ordering, unchanged)
  *   6. The website is not published        (setup, not an emergency)
  *   7. Nothing — the caller says "You're all caught up."
+ *
+ * Rule 4b is the one amendment made for Backlinks. It is optional: a caller that passes no Backlinks item gets exactly the
+ * order above without it, and a Backlinks item never displaces an urgent status exception (rules 1-4).
  *
  * The order is code, not configuration; changing it needs a contract
  * amendment. Billing is never a candidate: it has its own strip (§5.2), and a
@@ -64,7 +69,7 @@ final class NextBestMoveSelector
     /**
      * @param  array<int, AttentionItem>  $attention  items whose fix this actor can reach
      */
-    public function select(array $attention, ?Opportunity $queueHead): ?NextBestMove
+    public function select(array $attention, ?Opportunity $queueHead, ?SeoBacklinkOpportunity $backlink = null): ?NextBestMove
     {
         $candidates = array_values(array_filter(
             $attention,
@@ -74,10 +79,16 @@ final class NextBestMoveSelector
         $poolKey = $this->selectPoolKey(
             array_map(static fn (AttentionItem $item): AttentionType => $item->type, $candidates),
             $queueHead !== null,
+            $backlink !== null,
         );
 
         if ($poolKey === null) {
             return null;
+        }
+
+        if ($poolKey === NextBestMove::KIND_BACKLINK) {
+            /** @var SeoBacklinkOpportunity $backlink */
+            return NextBestMove::fromBacklink($backlink);
         }
 
         if ($poolKey === NextBestMove::KIND_OPPORTUNITY) {
@@ -104,12 +115,16 @@ final class NextBestMoveSelector
      * @param  array<int, AttentionType>  $raisedTypes
      * @return string|null  an AttentionType value, NextBestMove::KIND_OPPORTUNITY, or null for "nothing"
      */
-    public function selectPoolKey(array $raisedTypes, bool $hasQueueHead): ?string
+    public function selectPoolKey(array $raisedTypes, bool $hasQueueHead, bool $hasBacklink = false): ?string
     {
         foreach (self::BEFORE_OPPORTUNITIES as $type) {
             if (in_array($type, $raisedTypes, true)) {
                 return $type->value;
             }
+        }
+
+        if ($hasBacklink) {
+            return NextBestMove::KIND_BACKLINK;
         }
 
         if ($hasQueueHead) {

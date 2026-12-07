@@ -313,6 +313,7 @@ final class BusinessHomePresenter
                     ],
                     $selectedRange,
                     $growthShown ? $bands[DashboardSnapshot::BAND_GROWTH] : null,
+                    $scoped,
                 );
             } catch (Throwable $e) {
                 report($e);
@@ -675,7 +676,7 @@ final class BusinessHomePresenter
      * @param  array{awaiting: int, graceMinutes: int, failedRuns: int, window: string, unhealthyListings: int}  $facts
      * @return array<string, mixed>
      */
-    private function nextBestMove(Business $business, CustomerContext $context, User $user, MenuEntitlements $entitlements, array $attention, array $facts, AnalyticsDateRange $range, ?array $growth = null): array
+    private function nextBestMove(Business $business, CustomerContext $context, User $user, MenuEntitlements $entitlements, array $attention, array $facts, AnalyticsDateRange $range, ?array $growth = null, array $scoped = []): array
     {
         // With a Growth evaluation the head is the Growth reader's own (Location-ACL-scoped,
         // already read for the Growth band) — one queue read, one authority. Without one it
@@ -696,11 +697,30 @@ final class BusinessHomePresenter
 
         $advisorOpensThisBusiness = $context->isBusinessFrame() && $context->selectedBusiness !== null;
 
-        $move = $this->nextBestMoveSelector->select($attention, $queue->first());
+        [$backlink, $backlinkUrl] = $this->backlinkCandidate($business, $context, $user, $entitlements, $scoped);
+
+        $move = $this->nextBestMoveSelector->select($attention, $queue->first(), $backlink);
 
         $payload = null;
 
-        if ($move !== null && $move->isAttention()) {
+        if ($move !== null && $move->isBacklink()) {
+            // SEO Backlinks — the SAME record the Backlinks page lists, opened in the SAME drawer (backlinks.show).
+            $item = $move->backlink;
+            $payload = [
+                'kind' => NextBestMove::KIND_BACKLINK,
+                'key' => 'backlink',
+                'subjectUid' => (string) $item->uid,
+                'headline' => \App\Library\Seo\Backlinks\BacklinkPresenter::headline($item),
+                'severity' => null,
+                'why' => \App\Library\Seo\Backlinks\BacklinkPresenter::whyLines($item),
+                'actionLabel' => $item->status === \App\Enums\Seo\SeoBacklinkStatus::SendFailed ? 'Try again' : 'Review request',
+                'actionUrl' => $backlinkUrl,
+                // Deterministic and evidence-backed: there is no AI note for this move.
+                'explanation' => null,
+            ];
+        }
+
+        if ($payload === null && $move !== null && $move->isAttention()) {
             $item = $move->attention;
             $payload = [
                 'kind' => NextBestMove::KIND_ATTENTION,
@@ -712,7 +732,7 @@ final class BusinessHomePresenter
                 'actionUrl' => $item->url,
                 'explanation' => $this->moveExplanation($business, $context, $user, $entitlements, $move, $range),
             ];
-        } elseif ($move !== null && $move->isOpportunity()) {
+        } elseif ($payload === null && $move !== null && $move->isOpportunity()) {
             $opportunity = $move->opportunity;
             $payload = [
                 'kind' => NextBestMove::KIND_OPPORTUNITY,
@@ -741,6 +761,37 @@ final class BusinessHomePresenter
                     : null,
             ],
         ];
+    }
+
+    /**
+     * SEO Backlinks — the strongest actionable item this actor may open, and the URL of its drawer. Both are null (the
+     * candidate is simply absent, never an error) when SEO Backlinks is not entitled, the actor lacks `view_seo`, the
+     * destination is out of reach, or the read fails.
+     *
+     * @param  array<int, string>  $scoped
+     * @return array{0: ?\App\Models\SeoBacklinkOpportunity, 1: ?string}
+     */
+    private function backlinkCandidate(Business $business, CustomerContext $context, User $user, MenuEntitlements $entitlements, array $scoped): array
+    {
+        if ($scoped === [] || ! $entitlements->allows('seo_module')) {
+            return [null, null];
+        }
+
+        try {
+            $item = app(\App\Library\Seo\Backlinks\SeoBacklinkManager::class)->strongest($business, $user);
+
+            if ($item === null) {
+                return [null, null];
+            }
+
+            $url = $this->links->url($context, $user, $entitlements, 'customer.workspaces.businesses.seo.backlinks.show', [...$scoped, (string) $item->uid], ['view_seo'], 'seo_module');
+
+            return $url === null ? [null, null] : [$item, $url];
+        } catch (Throwable $e) {
+            report($e);
+
+            return [null, null];
+        }
     }
 
     /**
