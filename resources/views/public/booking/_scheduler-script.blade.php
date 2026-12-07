@@ -253,8 +253,8 @@
         ics.push('END:VEVENT', 'END:VCALENDAR');
         els.ics.href = URL.createObjectURL(new Blob([ics.join('\r\n')], { type: 'text/calendar' }));
         setStep('done');
-        // Tells the host page a booking was STORED (201), once per booking; a host page may count it. Nothing else listens by default.
-        app.dispatchEvent(new CustomEvent('pb:confirmed', { bubbles: true, detail: { start: b.start } }));
+        // Tells the host page a booking was STORED (201), once per booking (b.ref identifies the stored appointment); a host page may count it. Nothing else listens by default.
+        app.dispatchEvent(new CustomEvent('pb:confirmed', { bubbles: true, detail: { ref: b.ref || null, start: b.start } }));
         say('Your booking is confirmed.');
         window.scrollTo(0, 0);
     }

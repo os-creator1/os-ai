@@ -18,12 +18,16 @@
   function track(kind, name) { try { if (window.fbq) { window[ 'fbq' ](kind, name); } } catch (e) {} }
 
   // A scheduled call: Meta "Schedule", fired only when the scheduler reports a STORED booking (never on opening or abandoning the
-  // calendar), once per slot per browser session, and kept apart from "Lead" (the saved form request on the thank-you page).
+  // calendar), once per booking, and kept apart from "Lead" (the saved form request on the thank-you page). A booking is identified
+  // by the server's opaque ref, not its start time: a cancelled slot can be booked again, and that is a different booking. With no
+  // ref nothing is sent (better a missed count than one booking silently standing in for another).
   document.addEventListener('pb:confirmed', function (ev) {
-    var start = (ev && ev.detail && ev.detail.start) || '', flag = 'mg_free_website_schedule_' + start, sent = false;
+    var ref = ev && ev.detail && ev.detail.ref;
+    if (typeof ref !== 'string' || !/^[0-9a-f]{16,64}$/.test(ref)) { return; }
+    var flag = 'mg_free_website_schedule_' + ref, sent = false;
     try { sent = sessionStorage.getItem(flag) === '1'; } catch (e) {}
     if (sent) { return; }
-    try { if (window.fbq) { window['fbq']('track', 'Schedule', {}, { eventID: 'schedule_' + start }); } } catch (e) {}
+    try { if (window.fbq) { window['fbq']('track', 'Schedule', {}, { eventID: 'schedule_' + ref }); } } catch (e) {}
     try { sessionStorage.setItem(flag, '1'); } catch (e) {}
   });
 
