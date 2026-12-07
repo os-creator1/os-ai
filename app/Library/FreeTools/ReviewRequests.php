@@ -212,7 +212,7 @@ final class ReviewRequests
         $config = self::TYPES[FreeToolRequest::TYPE_WEBSITE_PREVIEW];
 
         try {
-            [$request, $created] = DB::transaction(function () use ($key, $config, $location, $business, $name, $email, $details, $source, $data): array {
+            [$request, $created] = DB::transaction(function () use ($key, $config, $location, $business, $name, $email, $phone, $details, $source): array {
                 $existing = FreeToolRequest::query()->where('business_id', $business->id)->where('review_type', FreeToolRequest::TYPE_WEBSITE_PREVIEW)
                     ->where(function ($q) use ($key, $email) {
                         $q->where('submission_key', $key)->orWhere(fn ($q) => $q->where('email', $email)
