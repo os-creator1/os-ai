@@ -205,4 +205,28 @@ class MobileVoiceTest extends TestCase
         $this->app['auth']->forgetGuards();
         $this->withHeaders(['Authorization' => 'Bearer bad'])->postJson("/api/mobile/v1/workspaces/{$this->workspace->uid}/businesses/{$this->business->uid}/calls/session")->assertUnauthorized();
     }
+
+    public function test_an_inbound_ring_sends_one_privacy_safe_push_per_phone_and_a_replayed_ring_sends_none(): void
+    {
+        config(['mobile.push.enabled' => true, 'mobile.push.expo_url' => 'https://exp.test/push']);
+        Http::fake(['exp.test/*' => Http::response(['data' => [['status' => 'ok']]], 200)]);
+        $this->app['auth']->forgetGuards();
+        $this->withHeaders(['Authorization' => 'Bearer ' . $this->token])
+            ->putJson('/api/mobile/v1/devices/current', ['push_provider' => 'expo', 'push_token' => 'ExponentPushToken[cccccccccccccccccccccc]'])->assertOk();
+        \App\Models\BusinessInboundCallSetting::create(['business_id' => $this->business->id, 'mode' => 'browser', 'browser_ring_secs' => 20]);
+        $this->online();
+
+        $this->ring('evt-push-1', 'caller-9')->assertOk();
+        $call = BusinessVoiceCall::where('kind', 'inbound')->firstOrFail();
+        $pushes = $this->sent(fn (Request $r) => str_starts_with($r->url(), 'https://exp.test'));
+
+        $this->assertCount(1, $pushes);
+        $message = $pushes[0]->data()[0];
+        $this->assertSame('Incoming call', $message['body']);
+        $this->assertSame(['v' => 1, 't' => 'call', 'b' => $this->business->uid, 'c' => $call->uid], $message['data']);
+        $this->assertStringNotContainsString(self::PHONE, json_encode($message), 'the lock screen payload carries no caller number');
+
+        $this->ring('evt-push-1', 'caller-9')->assertOk(); // provider replays the same ring
+        $this->assertCount(1, $this->sent(fn (Request $r) => str_starts_with($r->url(), 'https://exp.test')));
+    }
 }

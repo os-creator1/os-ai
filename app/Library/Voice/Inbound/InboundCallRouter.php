@@ -197,6 +197,12 @@ final class InboundCallRouter
         foreach ($tokens as $legId => [$token, $userId]) {
             $uri = $this->credentials->sipUriFor($business, (int) $userId);
             $this->dialLeg($call, (int) $legId, $uri, (string) $number->phone_number, $token, (int) $setting->browser_ring_secs, (int) $cfg['max_duration_secs'] + 90);
+
+            // Wake the person's phone too (privacy-safe push). Never allowed to disturb the webhook that is routing the call.
+            try {
+                \App\Jobs\Mobile\SendMobileCallPush::dispatch((int) $userId, (int) $call->id);
+            } catch (\Throwable) {
+            }
         }
 
         $this->advance($callId);
