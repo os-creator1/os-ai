@@ -12,6 +12,10 @@ on:
       api_url:
         description: 'Backend origin baked into the APK (https://… staging, or http://localhost:8000 for a USB-tethered local backend)'
         required: false
+      allow_production:
+        description: 'Set to true to allow a getmotiongrove.com (production) backend. The APK is then a debug-signed build against real accounts.'
+        type: boolean
+        default: false
   pull_request:
     paths:
       - 'mobile/**'
@@ -40,6 +44,7 @@ jobs:
         env:
           INPUT_URL: ${{ github.event.inputs.api_url }}
           VAR_URL: ${{ vars.MOBILE_DEBUG_API_URL }}
+          ALLOW_PRODUCTION: ${{ github.event.inputs.allow_production == 'true' && '1' || '' }}
         run: |
           url="${INPUT_URL:-${VAR_URL:-}}"
           if [ -z "$url" ]; then url="$(tr -d ' \r\n' < debug-backend-url.txt)"; fi
