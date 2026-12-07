@@ -214,7 +214,8 @@
                 if (!r.fresh || state.date !== ymd) { return; }
                 cacheWrite(slotsUrl, r.data);
                 // Do not swap the list under a visitor who already tapped a time from the cached one.
-                if (!state.slot) { state.slots = r.data.slots; renderSlots(); }
+                // Redraw only when the refreshed list differs, so buttons never move under a finger.
+                if (!state.slot && (!cachedSlots || JSON.stringify(r.data.slots) !== JSON.stringify(cachedSlots.slots))) { state.slots = r.data.slots; renderSlots(); }
                 say(r.data.slots.length + ' times available');
             })
             .catch(function (e) {

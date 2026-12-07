@@ -92,7 +92,7 @@
     busy = true;
     var btn = form.querySelector('button[type="submit"]'); btn.disabled = true;
     post(card.getAttribute('data-save'), {
-      key: key, name: name, email: email, name: name, phone: phone, tags: tags,
+      key: key, name: name, email: email, phone: phone, tags: tags,
       page: location.pathname, review_hp: f.review_hp.value
     }).then(function (res) {
       if (res.body && res.body.ok) {
@@ -123,8 +123,9 @@
     if (!book || !saved || !saved.uid) { return false; }
     book.hidden = false;
     // Everything they typed fills the booking form, so the calendar asks for nothing twice.
-    var parts = String(saved.name || '').trim().split(/\s+/), first = parts.shift() || '', last = parts.join(' ');
-    [['full_name', saved.name], ['first_name', first], ['last_name', last], ['email', saved.email], ['phone', saved.phone]].forEach(function (p) {
+    var who = saved.name || saved.business || '';
+    var parts = String(who).trim().split(/\s+/), first = parts.shift() || '', last = parts.join(' ');
+    [['full_name', who], ['first_name', first], ['last_name', last], ['email', saved.email], ['phone', saved.phone]].forEach(function (p) {
       var el = book.querySelector('input[name="' + p[0] + '"]');
       if (el && !el.value && p[1]) { el.value = p[1]; el.dispatchEvent(new Event('input', { bubbles: true })); }
     });
