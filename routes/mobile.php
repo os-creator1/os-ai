@@ -87,6 +87,9 @@ Route::middleware(['auth:sanctum', EnsureMobileToken::class])->group(function ()
         Route::get('team', [MobileConversationActionsController::class, 'team'])->name('team');
         Route::get('templates', [MobileConversationActionsController::class, 'templates'])->name('templates');
         Route::get('contacts/{uid}', [MobileContactController::class, 'show'])->name('contacts.show');
+        Route::get('calls', [MobileCallingController::class, 'history'])->name('calls.history');
+        Route::get('calls/numbers', [MobileCallingController::class, 'numbers'])->name('calls.numbers');
         Route::get('calls/capability', [MobileCallingController::class, 'capability'])->name('calls.capability');
+        Route::get('calls/{callUid}', [MobileCallingController::class, 'show'])->name('calls.show');
     });
 });
