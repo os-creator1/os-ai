@@ -465,6 +465,26 @@ class BookedCallsPanelTest extends TestCase
         $this->get($this->calendarUrl('schedule', $this->scopeFor($this->locationB)))->assertNotFound();
     }
 
+    public function test_each_location_has_its_own_list_and_the_panel_names_its_location(): void
+    {
+        $this->asOwner();
+
+        // The owner reaches both Locations; each page lists only its own calls, labelled with its own name.
+        $pageA = $this->get($this->scheduleUrl())->assertOk()->getContent();
+        $this->assertStringContainsString($this->locationA->name, $this->panelHtml($pageA));
+        $this->assertStringContainsString('data-role="booked-calls-location"', $pageA);
+
+        $b = $this->getJson($this->listUrl(['tab' => 'all'], $this->locationB))->assertOk()->json();
+        $this->assertSame(['Henry Hidden'], array_map(fn ($r) => $r['contact']['name'], $this->rows($b)));
+        $this->assertSame(1, $b['counts']['all']);
+        $this->assertSame(5, $this->fetch(['tab' => 'all'])['counts']['all']);
+        $this->assertStringNotContainsString('Henry', $this->panelHtml($pageA));
+
+        $pageB = $this->get($this->calendarUrl('schedule', $this->scopeFor($this->locationB)))->assertOk()->getContent();
+        $this->assertStringContainsString($this->locationB->name, $this->panelHtml($pageB));
+        $this->assertStringNotContainsString('Marcus', $this->panelHtml($pageB));
+    }
+
     public function test_another_business_cannot_be_listed_through_this_one(): void
     {
         [$foreignBusiness, $foreignLocation] = $this->foreignBusinessWithLocation();

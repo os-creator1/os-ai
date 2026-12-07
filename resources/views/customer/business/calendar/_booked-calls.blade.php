@@ -34,7 +34,7 @@
             <div class="bc-head__row">
                 <div>
                     <h2 id="bc-title" class="bc-title">Booked calls</h2>
-                    <p class="bc-sub">Every call booked for this calendar, not only the week above. Times in {{ $bookedTimezoneLabel }}.</p>
+                    <p class="bc-sub" data-role="booked-calls-scope">Every call booked at <strong data-role="booked-calls-location">{{ $location->name ?: 'this location' }}</strong>, not only the week above. Times in {{ $bookedTimezoneLabel }}.</p>
                 </div>
                 <button type="button" class="bc-pill is-warn bc-needs" data-bc-tab="past" data-role="booked-calls-needs-outcome" @if ($bookedCounts['needs_outcome'] < 1) hidden @endif>
                     <span data-bc-needs-count>{{ $bookedCounts['needs_outcome'] }}</span>
