@@ -51,6 +51,7 @@ const config: ExpoConfig = {
     'expo-dev-client',
     'expo-secure-store',
     ['@config-plugins/react-native-webrtc', { microphonePermission: 'MotionGrove uses the microphone for voice calls with your customers.' }],
+    ['expo-image-picker', { photosPermission: 'MotionGrove attaches photos you choose to messages.', cameraPermission: 'MotionGrove takes photos to attach to messages.', microphonePermission: false }],
     ['expo-notifications', { icon: './assets/notification-icon.png', color: '#B4514A' }],
     ['expo-build-properties', { android: { usesCleartextTraffic: false } }],
   ],

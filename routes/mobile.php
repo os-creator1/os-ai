@@ -58,6 +58,8 @@ Route::middleware(['auth:sanctum', EnsureMobileToken::class])->group(function ()
         Route::get('senders', [MobileNewConversationController::class, 'senders'])->name('senders');
         Route::get('email/threads', [MobileEmailController::class, 'threads'])->name('email.threads');
         Route::get('email/threads/{key}', [MobileEmailController::class, 'thread'])->where('key', '[^/]+')->name('email.thread');
+        Route::post('email/messages/{messageUid}/reply', [MobileEmailController::class, 'reply'])->middleware('throttle:20,1')->name('email.reply');
+        Route::post('email/messages/{messageUid}/forward', [MobileEmailController::class, 'forward'])->middleware('throttle:20,1')->name('email.forward');
         Route::post('email/threads/{key}/unread', [MobileEmailController::class, 'unread'])->where('key', '[^/]+')->name('email.unread');
         Route::post('email/threads/{key}/archive', [MobileEmailController::class, 'archive'])->where('key', '[^/]+')->name('email.archive');
         Route::get('activity', [MobileActivityController::class, 'index'])->name('activity.index');

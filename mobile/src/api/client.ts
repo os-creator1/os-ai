@@ -1,5 +1,5 @@
 import type {
-  CallingCapability, ContactHit, EmailThread, EmailThreadSummary, LocationOption, ContactProfile, SenderNumber, StartedConversation, InboxFilter, Person, SmsTemplate, ThreadNote, ConversationDetail, ConversationSummary, LoginResult, Me, RealtimeConfig, Scope, SendResult, TwoFactorChallenge, TwoFactorMethod,
+  CallingCapability, ContactHit, EmailSendResult, EmailThread, EmailThreadSummary, LocationOption, ContactProfile, SenderNumber, StartedConversation, InboxFilter, Person, SmsTemplate, ThreadNote, ConversationDetail, ConversationSummary, LoginResult, Me, RealtimeConfig, Scope, SendResult, TwoFactorChallenge, TwoFactorMethod,
 } from './types';
 
 export class ApiError extends Error {
@@ -37,15 +37,17 @@ type Deps = {
 export function createApi({ baseUrl, getToken, onUnauthorized, fetchImpl }: Deps) {
   const f = fetchImpl ?? fetch;
 
-  async function call<T>(method: string, path: string, body?: unknown, auth = true, raw = false): Promise<T> {
+  async function call<T>(method: string, path: string, body?: unknown, auth = true, raw = false, timeoutMs = 20000): Promise<T> {
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 20000);
-    const headers: Record<string, string> = { Accept: 'application/json', 'Content-Type': 'application/json' };
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    const multipart = typeof FormData !== 'undefined' && body instanceof FormData;
+    // multipart: let fetch set Content-Type (with its boundary).
+    const headers: Record<string, string> = multipart ? { Accept: 'application/json' } : { Accept: 'application/json', 'Content-Type': 'application/json' };
     const token = getToken();
     if (auth && token) headers.Authorization = `Bearer ${token}`;
     try {
       const res = await f(`${baseUrl}/api/mobile/v1/${path}`, {
-        method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: ctrl.signal,
+        method, headers, body: body === undefined ? undefined : multipart ? (body as FormData) : JSON.stringify(body), signal: ctrl.signal,
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -88,8 +90,21 @@ export function createApi({ baseUrl, getToken, onUnauthorized, fetchImpl }: Deps
     conversation: (s: Scope, uid: string, beforeId?: number) => call<ConversationDetail>('GET', `${base(s)}/conversations/${encodeURIComponent(uid)}${beforeId === undefined ? '' : `?before_id=${beforeId}`}`),
     markRead: (s: Scope, uid: string) => call<{ uid: string; unread: boolean }>('POST', `${base(s)}/conversations/${encodeURIComponent(uid)}/read`),
     /** `idempotencyKey` identifies ONE logical message: resending the same key can never produce a second SMS. */
-    reply: (s: Scope, uid: string, body: string, idempotencyKey: string) =>
-      call<SendResult>('POST', `${base(s)}/conversations/${encodeURIComponent(uid)}/reply`, { body, idempotency_key: idempotencyKey }),
+    reply: (s: Scope, uid: string, body: string, idempotencyKey: string, media?: { uri: string; name: string; type: string } | null) => {
+      const path = `${base(s)}/conversations/${encodeURIComponent(uid)}/reply`;
+      if (!media) return call<SendResult>('POST', path, { body, idempotency_key: idempotencyKey });
+      const form = new FormData();
+      form.append('body', body);
+      form.append('idempotency_key', idempotencyKey);
+      // React Native's FormData takes a {uri,name,type} descriptor for a file part.
+      form.append('media', media as unknown as Blob);
+      return call<SendResult>('POST', path, form, true, false, 60000); // uploads get a longer bound
+    },
+    /** Reply to / forward one recorded email through the connected business sender. `sendToken` identifies ONE logical send. */
+    emailReply: (s: Scope, messageUid: string, subject: string, body: string, sendToken: string) =>
+      call<EmailSendResult>('POST', `${base(s)}/email/messages/${encodeURIComponent(messageUid)}/reply`, { subject, body, send_token: sendToken }),
+    emailForward: (s: Scope, messageUid: string, contactUid: string, body: string, sendToken: string) =>
+      call<EmailSendResult>('POST', `${base(s)}/email/messages/${encodeURIComponent(messageUid)}/forward`, { contact_uid: contactUid, body, send_token: sendToken }),
     retry: (s: Scope, uid: string, sendUid: string) =>
       call<SendResult>('POST', `${base(s)}/conversations/${encodeURIComponent(uid)}/retry`, { send_uid: sendUid }),
     addNote: (s: Scope, uid: string, body: string) => call<{ note: ThreadNote }>('POST', `${base(s)}/conversations/${encodeURIComponent(uid)}/notes`, { body }),

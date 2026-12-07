@@ -187,14 +187,20 @@ class MobileConversationController extends MobileController
         }
 
         $v = Validator::make($request->all(), [
-            'body' => ['required', 'string', 'max:1600'],
+            'body' => ['nullable', 'string', 'max:1600'],
             'idempotency_key' => ['required', 'uuid'],
+            // One optional photo/video, sent as MMS through the same validation and upload path as the web composer.
+            'media' => ['nullable', 'file', 'max:20000'],
         ]);
-        $body = trim((string) $request->input('body'));
+        $media = $request->file('media');
+        $body = trim((string) $request->input('body', ''));
 
-        if ($v->fails() || $body === '') {
+        if ($v->fails() || ($body === '' && $media === null)) {
             return $this->fail('validation_failed', $v->errors()->first() ?: 'Write a message first.', 422);
         }
+
+        // The web composer always sends some text with a file; a photo-only message goes out with a neutral caption.
+        $body = $body === '' ? 'Photo' : $body;
 
         if (config('app.stage') == 'demo') {
             return $this->fail('unavailable', 'Sending is not available in demo mode.', 422);
@@ -217,7 +223,7 @@ class MobileConversationController extends MobileController
             return $this->outcome($existing->send_status === null ? null : $existing, $key, null);
         }
 
-        $response = app(ConversationSender::class)->reply($box, $body, null, $key, true);
+        $response = app(ConversationSender::class)->reply($box, $body, $media, $key, true);
 
         return $this->outcome(ChatBoxMessage::query()->where('box_id', $box->id)->where('send_uid', $key)->first(), $key, $response);
     }

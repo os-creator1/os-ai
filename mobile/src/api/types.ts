@@ -82,3 +82,5 @@ export type EmailThreadSummary = { key: string; subject: string; counterpart: st
 export type EmailMessage = { uid: string; direction: Direction; from_name: string | null; from_email: string | null; to_email: string | null; body: string; status: string | null; at: string };
 export type EmailThread = { key: string; subject: string; messages: EmailMessage[]; contact_uid: string | null };
 export type LocationOption = { uid: string; name: string };
+
+export type EmailSendResult = { uid: string; status: 'accepted' | 'sending'; message: string };

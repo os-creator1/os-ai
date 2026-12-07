@@ -15,17 +15,17 @@ States: **F** already functional (verify only) · **V** functional, needs visual
 | 4 | Conversations — empty & no results | F | 2 | Unchanged |
 | 5 | Conversations — error | F | 2 | Unchanged |
 | 6 | No network + loading | F | 1 | Unchanged |
-| 7 | Conversation thread | V (notes, assignment events, attachments) | 2 | Partly: notes, assign, close/reopen, unread, templates done. **Photo/file attachments NOT built** (sheet says so) |
+| 7 | Conversation thread | V (notes, assignment events, attachments) | 2 | Done: notes, assign, close/reopen, unread, templates, **photo messages** (library/camera, MMS). Documents are honestly unsupported (MMS carries images/short video only) |
 | 8 | Contact profile | V (actions row, copy, custom fields) | 2 | Unchanged apart from reaching it from calls/pipeline/calendar |
 | 9 | Calls — coming soon | F (kept as the fallback when calling is unavailable) | 6 | Replaced by real Calls tab; voicemail/in-app audio pending |
 | 10 | Settings | V (About row, notification preferences row) | 1 | Done: About + notification preferences rows |
 | 11 | Session restore error | F | 1 | Unchanged |
 | 12 | New conversation | I | 2 | Done (real sender + contact search) |
-| 13 | Attachments + photo messages | I | 2 | **Incomplete**: sheet present; photo, camera and file rows report 'not available yet' |
+| 13 | Attachments + photo messages | I | 2 | Photo library + camera attach with preview/remove; send/retry reuse key and file. File row says documents can't be texted. **Implemented + tested (API + Jest); picker/camera untested on a device** |
 | 14 | Templates sheet | I | 2 | Done |
 | 15 | Thread actions | I | 2 | Done |
 | 16 | Internal notes in thread | I | 2 | Done (internal, never sent) |
-| 17 | Email message | I | 2 | Partly: email inbox + thread read. **Reply/forward NOT built** |
+| 17 | Email message | I | 2 | Done: inbox, thread, **Reply** (thread headers, authorized business mailbox) and **Forward** (to a Contact; original quoted; attachments not carried). Same-token retry never double-sends. **Implemented + tested with a fake provider; real mailbox send unverified** |
 | 18 | Inbox filters | I | 2 | Done |
 | 19 | Activity centre | I | 3 | Done (server feed, per-person read state) |
 | 20 | Notification preferences | I | 3 | Done (server-side gating of pushes) |
@@ -38,11 +38,11 @@ States: **F** already functional (verify only) · **V** functional, needs visual
 | 27 | Opportunities — pipeline | I | 5 | Done |
 | 28 | Opportunity detail | I | 5 | Done (move, won/lost/reopen, history) |
 | 29 | New opportunity | I | 5 | Done |
-| 30 | Dialer | I | 6 | Keypad real; **cannot place a call** (needs native calling client + credentials) |
+| 30 | Dialer | I | 6 | Keypad looks up a contact/conversation and places a staff-first call through the Telnyx client. **Implemented + Jest/PHPUnit tested with fakes; awaiting device** |
 | 31 | Call history | I | 6 | Done (real call log) |
-| 32 | Incoming call | I | 6 | **Not built**: needs native audio client; physical devices |
-| 33 | In call | I | 6 | **Not built**: same |
-| 34 | Voicemail | I | 6 | **Not built**: backend has no voicemail storage; screen says so |
+| 32 | Incoming call | I | 6 | Push → incoming overlay, Answer/Decline, one-winner claim, audio attach. **Implemented + tested with a fake voice client; lock-screen ring, FCM wake and real audio awaiting device + FCM credential** |
+| 33 | In call | I | 6 | Mute, keypad, end, state/timer. **Implemented + tested with fakes; two-way audio and speaker routing awaiting device** |
+| 34 | Voicemail | I | 6 | **Not built**: the backend has no voicemail storage or provider retrieval path, so nothing can be played back. Screen says so; no fake data |
 
 ## Where things live
 
@@ -51,6 +51,12 @@ States: **F** already functional (verify only) · **V** functional, needs visual
 * Tests: `mobile/__tests__/*` (Jest, no network) and `tests/Feature/Mobile/*` (PHPUnit, disposable MySQL).
 * `mobile/src/gallery` is the earlier dev-only static preview of these boards (fake data, `__DEV__` only). Screens become real
   and the matching preview is removed from the registry when they land.
+
+## Status legend used above
+
+**Implemented** = code merged on the branch · **Tested** = automated tests with in-memory fakes (no live provider, no real device) ·
+**Awaiting device** = behaviour that only a physical phone (audio, lock screen, FCM push, camera) or a real provider credential can show.
+Nothing marked awaiting-device has been observed working.
 
 ## Verification status (honest)
 

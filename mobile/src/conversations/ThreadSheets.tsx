@@ -98,13 +98,12 @@ export function TemplatesSheet({ contactName, onPick, onClose }: { contactName?:
 
 export type AttachChoice = 'library' | 'camera' | 'file' | 'templates';
 
-/** "Add to message" (design "Attachments + photo messages"): photo library, camera, file, templates. */
-export function AttachSheet({ onChoose, onClose, note }: { onChoose: (c: AttachChoice) => void; onClose: () => void; note?: string }) {
-  // Photo/camera/file messages (MMS) are not built in this version: the rows are kept so the design is recognisable, but say so on tap
-  // instead of closing silently or pretending to attach.
-  const [unsupported, setUnsupported] = React.useState(false);
+/** "Add to message" (design "Attachments + photo messages"): photo library, camera, templates. Arbitrary files are not MMS-capable
+ * through the messaging transport (images and short videos only), so that row says so instead of pretending. */
+export function AttachSheet({ onChoose, onClose, note, error }: { onChoose: (c: AttachChoice) => void; onClose: () => void; note?: string; error?: string | null }) {
+  const [fileNote, setFileNote] = React.useState(false);
   const row = (icon: IconName, bg: string, fg: string, title: string, choice: AttachChoice) => (
-    <ListRow icon={{ name: icon, bg, fg }} title={title} chevron onPress={() => (choice === 'templates' ? onChoose(choice) : setUnsupported(true))} testID={`attach-${choice}`} />
+    <ListRow icon={{ name: icon, bg, fg }} title={title} chevron onPress={() => (choice === 'file' ? setFileNote(true) : onChoose(choice))} testID={`attach-${choice}`} />
   );
   return (
     <Sheet title="Add to message" onClose={onClose}>
@@ -114,7 +113,8 @@ export function AttachSheet({ onChoose, onClose, note }: { onChoose: (c: AttachC
         {row('file', colors.neutralSoft, colors.neutral, 'File', 'file')}
         {row('message-square', colors.brandSoft, colors.brandPressed, 'Templates', 'templates')}
       </ListGroup>
-      {unsupported ? <Text size={13} color={colors.danger} testID="attach-unsupported">Photo and file messages aren't available in this version of the app yet. Text and templates work as usual.</Text> : null}
+      {fileNote ? <Text size={13} color={colors.danger} testID="attach-unsupported">Text messages can carry photos and short videos only. Documents can't be sent as a text message.</Text> : null}
+      {error ? <Text size={13} color={colors.danger} testID="attach-error" accessibilityRole="alert">{error}</Text> : null}
       {note ? <Text size={12.5} color={colors.textSecondary}>{note}</Text> : null}
     </Sheet>
   );

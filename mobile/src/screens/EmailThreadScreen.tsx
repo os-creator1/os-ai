@@ -3,19 +3,22 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { EmailThread } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
+import { EmailComposeSheet, type EmailComposeMode } from '../email/EmailComposeSheet';
 import { Avatar, Button, ErrorState, NavBar, Pill, Text } from '../components';
 import { clockTime, dayLabel } from '../format/time';
 import type { RootStack } from '../navigation/types';
 import { colors, space } from '../theme';
 import { Loading, useBottomInset } from './ui';
 
-/** One email thread (design "Email message"), oldest first. Opening reads it. Replying by email is not in the app yet: say so. */
+/** One email thread (design "Email message"), oldest first. Opening reads it. Reply / Forward send through the business mailbox. */
 export function EmailThreadScreen({ navigation, route }: NativeStackScreenProps<RootStack, 'EmailThread'>) {
   const { api, scope } = useAuth();
   const bottom = useBottomInset();
   const [thread, setThread] = useState<EmailThread | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [compose, setCompose] = useState<EmailComposeMode | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const load = () => {
     if (!scope) return;
@@ -52,11 +55,18 @@ export function EmailThreadScreen({ navigation, route }: NativeStackScreenProps<
               </View>
             ))}
             {error ? <Text size={13} color={colors.danger} accessibilityRole="alert">{error}</Text> : null}
+            {notice ? <Text size={13} color={colors.success} accessibilityRole="alert" testID="email-notice">{notice}</Text> : null}
           </ScrollView>
           <View style={[s.actions, { paddingBottom: space.sm + bottom }]}>
-            <Button title="Mark unread" variant="secondary" onPress={() => { void act('unread'); }} disabled={busy} />
+            <Button title="Reply" onPress={() => setCompose('reply')} disabled={busy} testID="email-reply" />
+            <Button title="Forward" variant="secondary" onPress={() => setCompose('forward')} disabled={busy} testID="email-forward" />
+            <Button title="Unread" variant="secondary" onPress={() => { void act('unread'); }} disabled={busy} />
             <Button title="Archive" variant="secondary" onPress={() => { void act('archive'); }} disabled={busy} />
           </View>
+          {compose ? (
+            <EmailComposeSheet mode={compose} message={thread.messages.filter((m) => m.direction === 'inbound').at(-1) ?? thread.messages.at(-1)!} subject={thread.subject}
+              onClose={() => setCompose(null)} onSent={(n) => { setCompose(null); setNotice(n); load(); }} />
+          ) : null}
         </>
       )}
     </View>
