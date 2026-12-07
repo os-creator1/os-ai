@@ -158,10 +158,27 @@ describe('signed-in screens', () => {
     expect(screen.getByText('Opted out of messages')).toBeTruthy();
   });
 
-  it('shows calls as a placeholder and the server-reported reason', async () => {
-    await signedIn(() => <CallsScreen />);
-    await waitFor(() => screen.getByText(/Not available yet/));
-    expect(screen.getByText('Calling is coming to the app')).toBeTruthy();
+  it('shows the real call log, and the keypad says plainly that a call cannot be placed from the app yet', async () => {
+    const history = [
+      { id: 'c1', direction: 'outbound', status: 'ended', ui_state: 'ended', missed: false, duration_seconds: 42, at: null, contact: { uid: 'k1', name: 'Ann Lee', phone: '+15551110001' }, number: null },
+      { id: 'c2', direction: 'inbound', status: 'ended', ui_state: 'ended', missed: true, duration_seconds: null, at: null, contact: null, number: '+15552220002' },
+    ];
+    const api = fakeApi({ callHistory: jest.fn(async () => history), callNumbers: jest.fn(async () => [{ id: 'n1', number: '+15550000000', primary: true }]) });
+    await signedIn(() => <NavigationContainer><CallsScreen /></NavigationContainer>, api);
+    await waitFor(() => screen.getByText('Ann Lee'));
+    expect(screen.getByText('+15552220002')).toBeTruthy();
+    expect(screen.getByText('Missed')).toBeTruthy();
+
+    await fireEvent.press(screen.getByText('Keypad'));
+    expect(screen.getByLabelText('Call')).toBeDisabled?.();
+    for (const k of '5551234567') await fireEvent.press(screen.getByLabelText(k));
+    expect(screen.getByTestId('dial-display')).toHaveTextContent('5551234567');
+    await fireEvent.press(screen.getByText('Call'));
+    expect(screen.getByTestId('call-unavailable')).toBeTruthy();
+    expect(api.callHistory).toHaveBeenCalled();
+
+    await fireEvent.press(screen.getByText('Voicemail'));
+    expect(screen.getByTestId('voicemail-empty')).toBeTruthy();
   });
 });
 

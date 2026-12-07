@@ -17,6 +17,7 @@ export class ApiError extends Error {
   }
 }
 
+import type { CallNumber, CallRow } from './calls';
 import type { Board, Deal, DealStatus, Pipeline } from './opportunities';
 import type { Appointment, BookingType, CalendarLocation, SlotDay } from './calendar';
 import type { ActivityCategory, ActivityItem, Preferences } from './activity';
@@ -143,6 +144,8 @@ export function createApi({ baseUrl, getToken, onUnauthorized, fetchImpl }: Deps
     updateDeal: (s: Scope, uid: string, b: { title: string; value?: string }) => call<Deal>('POST', `${base(s)}/opportunities/${encodeURIComponent(uid)}`, b),
     moveDeal: (s: Scope, uid: string, stageUid: string, fromStageUid?: string) => call<Deal>('POST', `${base(s)}/opportunities/${encodeURIComponent(uid)}/move`, { stage_uid: stageUid, from_stage_uid: fromStageUid }),
     dealAction: (s: Scope, uid: string, action: 'won' | 'lost' | 'reopen', reason?: string) => call<Deal>('POST', `${base(s)}/opportunities/${encodeURIComponent(uid)}/${action}`, reason ? { reason } : {}),
+    callHistory: (s: Scope) => call<CallRow[]>('GET', `${base(s)}/calls`),
+    callNumbers: (s: Scope) => call<CallNumber[]>('GET', `${base(s)}/calls/numbers`),
     realtimeConfig: () => call<RealtimeConfig>('GET', 'realtime/config'),
     /** Pusher-protocol channel authorization for a mobile token. Resolves to the signed auth payload. */
     broadcastAuth: (socketId: string, channelName: string) =>
