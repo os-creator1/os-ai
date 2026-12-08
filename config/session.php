@@ -31,9 +31,11 @@ return [
     |
     */
 
-    'lifetime' => env('SESSION_LIFETIME', 43200),
+    // Stay signed in until the user logs out: a year idle, and never less than 30 days even if an
+    // old environment still sets a short SESSION_LIFETIME (the example file used to say 120 minutes).
+    'lifetime' => max((int) env('SESSION_LIFETIME', 525600), 43200),
 
-    'expire_on_close' => true,
+    'expire_on_close' => false,
 
     /*
     |--------------------------------------------------------------------------

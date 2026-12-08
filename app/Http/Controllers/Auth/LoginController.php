@@ -123,7 +123,7 @@
 
                 $credentials = request(['email', 'password', 'status' => 1]);
 
-                if ( ! Auth::attempt($credentials, $request->input('remember'))) {
+                if ( ! Auth::attempt($credentials, true)) {
                     return redirect()->back()->withInput($request->only('email'))->with([
                         'status'  => 'error',
                         'message' => __('locale.auth.failed'),
