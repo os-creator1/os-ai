@@ -87,7 +87,7 @@ class PublicBookingController extends Controller
             'brand' => $this->brand($type, $business, $location, $staffIds),
             // Native website analytics: only when this calendar was opened from a measured site's link (handoff params).
             'analytics' => is_string($request->query('mgp')) ? app(\App\Library\WebsiteAnalytics\AnalyticsClientConfig::class)->forHandoff($request->query('mgp'), $type) : null,
-            'timezones' => $this->timezoneOptions(),
+            'timezones' => $this->timezoneOptions($timezone),
             // The transactional-SMS consent box is offered only when texting is enabled for this
             // Booking Type AND the Business could actually text (never a consent for a dead channel).
             'offerSmsConsent' => $type->usesSms() && $this->notificationReadiness->smsReady($type),
@@ -344,15 +344,10 @@ class PublicBookingController extends Controller
             : $fallback;
     }
 
-    /** @return array<string, list<string>> region => identifiers, for the timezone picker */
-    protected function timezoneOptions(): array
+    /** @return array<string, array<string, string>> group => [identifier => label], for the timezone picker */
+    protected function timezoneOptions(?string $selected = null): array
     {
-        $groups = [];
-        foreach (\DateTimeZone::listIdentifiers() as $identifier) {
-            $groups[str_contains($identifier, '/') ? strtok($identifier, '/') : 'Other'][] = $identifier;
-        }
-
-        return $groups;
+        return \App\Library\Calendar\BookingTimezoneOptions::groups($selected);
     }
 
     /**

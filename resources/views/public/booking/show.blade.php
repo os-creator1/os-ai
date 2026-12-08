@@ -60,8 +60,8 @@
                 <select id="pb-tz" aria-label="Time zone">
                     @foreach ($timezones as $region => $zones)
                         <optgroup label="{{ $region }}">
-                            @foreach ($zones as $zone)
-                                <option value="{{ $zone }}" @selected($zone === $timezone)>{{ str_replace('_', ' ', $zone) }}</option>
+                            @foreach ($zones as $zone => $zoneLabel)
+                                <option value="{{ $zone }}" @selected($zone === $timezone)>{{ $zoneLabel }}</option>
                             @endforeach
                         </optgroup>
                     @endforeach
