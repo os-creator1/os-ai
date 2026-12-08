@@ -167,10 +167,19 @@ class CustomerOutboundCallTest extends TestCase
         \DB::table('business_messaging_numbers')->where('id', $this->number->id)->update(['voice_connection_id' => 'some_other_connection']);
         $this->place(null, 'req-key-0005')->assertStatus(409);
 
-        \DB::table('business_messaging_numbers')->where('id', $this->number->id)->update(['voice_connection_id' => self::CONN, 'number_type' => 'toll_free']);
-        $this->place(null, 'req-key-0006')->assertStatus(409);
-
         $this->noDial();
+    }
+
+    public function test_a_voice_confirmed_toll_free_number_can_place_a_call_but_an_unconfirmed_one_cannot(): void
+    {
+        \DB::table('business_messaging_numbers')->where('id', $this->number->id)->update(['number_type' => 'toll_free', 'voice_assigned_at' => null]);
+        $this->place(null, 'req-key-0006')->assertStatus(409)->assertJsonPath('error.code', 'number_not_voice_ready');
+        $this->noDial();
+
+        $this->voiceReady($this->number->id);
+        \DB::table('business_messaging_numbers')->where('id', $this->number->id)->update(['voice_connection_id' => self::CONN, 'number_type' => 'toll_free']);
+        $this->place(null, 'req-key-0007')->assertStatus(202)->assertJsonPath('data.status', 'initiated');
+        Http::assertSent(fn (Request $r) => $r->url() === 'https://api.telnyx.com/v2/calls' && $r['from'] === $this->number->phone_number);
     }
 
     public function test_an_invalid_destination_and_bad_input_are_refused(): void
@@ -427,7 +436,7 @@ class CustomerOutboundCallTest extends TestCase
     {
         $second = $this->secondNumber();
         $this->secondNumber(voiceReady: false);          // not confirmed on the voice connection
-        $this->secondNumber(local: false);               // not a local number
+        $this->secondNumber(voiceReady: false, local: false); // toll-free but not confirmed on the voice connection
         $this->secondNumber(status: 'released');         // not active
 
         [, $otherBusiness] = $this->tenant(WorkspacePlanTier::Growth, 'Other Biz', 'Other WS');

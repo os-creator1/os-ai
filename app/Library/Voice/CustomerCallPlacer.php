@@ -314,7 +314,7 @@ final class CustomerCallPlacer
         if ($number === null
             || ! $number->isActive()
             || ($requirePrimary && ! $number->is_primary)
-            || $number->number_type !== PhoneNumberType::Local
+            || ! $number->number_type?->supportsOutboundVoice()
             || trim((string) $number->provider_number_reference) === ''
             || $number->voice_assigned_at === null
             || $number->voice_connection_id !== $connectionId) {

@@ -169,12 +169,11 @@ class VoiceNumberAssignmentTest extends TestCase
         $this->assertSame(1, (int) $failed->fresh()->voice_assignment_attempts);
     }
 
-    public function test_toll_free_inactive_unreferenced_and_unconfigured_numbers_are_skipped(): void
+    public function test_unreferenced_and_unconfigured_numbers_are_skipped(): void
     {
         $this->patched();
         $assigner = app(VoiceNumberAssigner::class);
 
-        $assigner->assign($this->number(PhoneNumberType::TollFree));
         $assigner->assign($this->number(PhoneNumberType::Local, null));
         config(['messaging.voice.connection_id' => '']);
         $assigner->assign($this->number());
@@ -199,17 +198,13 @@ class VoiceNumberAssignmentTest extends TestCase
         $this->assertSame('http_503', $number->voice_assignment_failure_reason);
     }
 
-    public function test_purchase_of_a_toll_free_number_attempts_no_voice_assignment(): void
+    public function test_a_toll_free_number_is_assigned_to_the_voice_connection_like_a_local_one(): void
     {
-        $this->app->instance(MessagingProvisioningAdapter::class, new FakeProvisioningAdapter());
-        config(['messaging.managed_messaging_enabled' => true, 'messaging.managed_messaging_provisioning_enabled' => true]);
-        Http::fake();
+        $this->patched();
+        $number = app(VoiceNumberAssigner::class)->assign($this->number(PhoneNumberType::TollFree));
 
-        $number = app(BusinessMessagingProvisioningService::class)
-            ->provisionNumber($this->makeBusiness(), new AvailableNumberCandidate('+18005550100', PhoneNumberType::TollFree, 'cand-2'));
-
-        Http::assertNothingSent();
-        $this->assertNull($number->voice_assigned_at);
+        Http::assertSent(fn ($r) => $r->method() === 'PATCH');
+        $this->assertNotNull($number->fresh()->voice_assigned_at);
     }
 
     // -----------------------------------------------------------------
@@ -260,13 +255,12 @@ class VoiceNumberAssignmentTest extends TestCase
         Http::assertNothingSent();
     }
 
-    public function test_the_command_skips_not_due_exhausted_toll_free_and_never_attempted_numbers(): void
+    public function test_the_command_skips_not_due_exhausted_and_never_attempted_numbers(): void
     {
         config(['messaging.voice.assignment_retry.max_attempts' => 3]);
         $this->patched();
         $this->failedNumber(['voice_assignment_next_attempt_at' => now()->addHour()]);             // not due
         $this->failedNumber(['voice_assignment_attempts' => 3]);                                   // exhausted
-        $this->failedNumber(['number_type' => PhoneNumberType::TollFree->value]);                  // toll-free
         $this->failedNumber(['voice_assignment_failure_reason' => null]);                          // never attempted
 
         $this->artisan('voice:retry-number-assignments')->assertExitCode(0);

@@ -12,4 +12,10 @@ enum PhoneNumberType: string
 {
     case Local = 'local';
     case TollFree = 'toll_free';
+
+    /** Whether a number of this type can be assigned to the platform Voice Connection and place customer calls from it. */
+    public function supportsOutboundVoice(): bool
+    {
+        return true; // local and toll-free
+    }
 }
