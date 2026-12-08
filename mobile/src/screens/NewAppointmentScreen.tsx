@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { BookingType, CalendarLocation, SlotDay } from '../api/calendar';
 import { ApiError } from '../api/client';
@@ -116,7 +116,7 @@ export function NewAppointmentScreen({ navigation, route }: NativeStackScreenPro
 
   const dates = Array.from({ length: 7 }, (_, i) => addDays(todayInZone(tz), i));
   return (
-    <KeyboardAvoidingView style={s.wrap} behavior={Platform.OS === 'ios' ? 'padding' : undefined} testID="new-appointment-screen">
+    <KeyboardAvoidingView style={s.wrap} behavior="padding" testID="new-appointment-screen">
       <NavBar title={reschedule ? 'Reschedule' : 'New appointment'} left="close" onLeft={() => navigation.goBack()} right={{ label: 'Save', onPress: () => void save(), disabled: !ready || busy }} />
       <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
         {loadError ? <Banner tone="error" title="Could not load" message={loadError} /> : null}
