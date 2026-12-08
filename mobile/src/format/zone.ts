@@ -56,3 +56,6 @@ export function shortDay(ymd: Ymd): string {
   const d = utc(ymd);
   return `${weekdayShort(ymd)}, ${MONTHS[d.getUTCMonth()].slice(0, 3)} ${d.getUTCDate()}`;
 }
+
+/** The phone's own time zone (what the user lives in), as an IANA name. */
+export const deviceZone = (fallback = 'UTC'): string => Intl.DateTimeFormat().resolvedOptions().timeZone || fallback;

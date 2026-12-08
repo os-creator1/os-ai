@@ -69,6 +69,46 @@ class MobileCalendarTest extends CalendarJourneyTestCase
         $this->assertSame([], $this->api('GET', 'calendar/appointments?from=2027-02-26&to=2027-02-28')->json('data'));
     }
 
+    public function test_the_appointment_carries_a_zoom_join_link_only_when_the_web_would_offer_one(): void
+    {
+        $worker = $this->bookableStaff($this->locationA);
+        $type = $this->typeWithStaff($this->locationA, $worker);
+        $loc = $this->locationA->uid;
+        $uid = $this->api('POST', "calendar/locations/{$loc}/appointments", [
+            'booking_type_uid' => $type->uid, 'contact_uid' => $this->contactUidAt($this->locationA), 'date' => '2027-03-01', 'time' => '10:00',
+        ])->assertCreated()->json('data.uid');
+        $appt = \App\Models\Appointment::query()->where('uid', $uid)->firstOrFail();
+        $show = fn () => $this->api('GET', "calendar/locations/{$loc}/appointments/{$uid}")->assertOk();
+
+        // Not a Zoom meeting: label only, never a link.
+        $appt->forceFill(['meeting_location_type' => 'in_person'])->save();
+        $show()->assertJsonPath('data.meeting.type', 'in_person')->assertJsonMissingPath('data.meeting.join_url');
+
+        // Zoom still being created: no link.
+        $appt->forceFill(['meeting_location_type' => 'zoom', 'zoom_status' => 'pending', 'zoom_join_url' => null])->save();
+        $show()->assertJsonPath('data.meeting.zoom_state', 'pending')->assertJsonPath('data.meeting.join_url', null);
+
+        // Ready with a participant link in sync with the appointment time: the link is handed out.
+        $join = 'https://us02web.zoom.us/j/84012345678?pwd=abc';
+        $appt->forceFill(['zoom_status' => 'ready', 'zoom_join_url' => $join, 'zoom_synced_start_at' => $appt->start_at])->save();
+        $show()->assertJsonPath('data.meeting.zoom_state', 'ready')->assertJsonPath('data.meeting.join_url', $join);
+
+        // A host start link must never leave the server.
+        $appt->forceFill(['zoom_join_url' => 'https://us02web.zoom.us/s/84012345678?zak=SECRET'])->save();
+        $res = $show();
+        $res->assertJsonPath('data.meeting.join_url', null);
+        $this->assertStringNotContainsString('SECRET', $res->getContent());
+
+        // A link for a different time than the appointment's is stale: not offered.
+        $appt->forceFill(['zoom_join_url' => $join, 'zoom_synced_start_at' => $appt->start_at->copy()->addHour()])->save();
+        $show()->assertJsonPath('data.meeting.join_url', null);
+
+        // Cancelled: no link even though the meeting row looks ready.
+        $appt->forceFill(['zoom_synced_start_at' => $appt->start_at])->save();
+        $this->api('POST', "calendar/locations/{$loc}/appointments/{$uid}/cancel", [])->assertOk();
+        $show()->assertJsonPath('data.meeting.join_url', null);
+    }
+
     public function test_a_taken_slot_is_a_409_that_carries_fresh_availability_and_books_nothing_twice(): void
     {
         $worker = $this->bookableStaff($this->locationA);
