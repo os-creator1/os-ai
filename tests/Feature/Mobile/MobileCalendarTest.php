@@ -122,4 +122,43 @@ class MobileCalendarTest extends CalendarJourneyTestCase
         $this->app['auth']->forgetGuards();
         $this->withHeaders(['Authorization' => 'Bearer nope'])->getJson($this->url('calendar/locations'))->assertUnauthorized();
     }
+
+    public function test_a_contact_can_be_created_just_for_a_meeting_and_then_booked(): void
+    {
+        $worker = $this->bookableStaff($this->locationA);
+        $type = $this->typeWithStaff($this->locationA, $worker);
+        $loc = $this->locationA->uid;
+
+        $before = \Illuminate\Support\Facades\DB::table('contacts')->count();
+        $made = $this->api('POST', "calendar/locations/{$loc}/contacts", ['name' => 'Ann Meeting', 'phone' => '+1 (212) 555-0182', 'email' => 'ann@example.test'])->assertCreated();
+        $this->assertSame('+12125550182', $made->json('data.phone'));
+        $this->assertSame('Ann Meeting', $made->json('data.name'));
+
+        $this->api('POST', "calendar/locations/{$loc}/appointments", [
+            'booking_type_uid' => $type->uid, 'contact_uid' => $made->json('data.uid'), 'date' => '2027-03-01', 'time' => '10:00',
+        ])->assertCreated();
+
+        // The same number again returns the SAME contact, never a duplicate, and does not overwrite what is stored.
+        $again = $this->api('POST', "calendar/locations/{$loc}/contacts", ['name' => 'Someone Else', 'phone' => '+12125550182'])->assertCreated();
+        $this->assertSame($made->json('data.uid'), $again->json('data.uid'));
+        $this->assertSame('Ann Meeting', $again->json('data.name'));
+        $this->assertSame($before + 1, \Illuminate\Support\Facades\DB::table('contacts')->count());
+    }
+
+    public function test_creating_a_meeting_contact_needs_a_name_and_a_valid_international_number(): void
+    {
+        $loc = $this->locationA->uid;
+        $before = \Illuminate\Support\Facades\DB::table('contacts')->count();
+
+        foreach ([['name' => '', 'phone' => '+12125550182'], ['name' => 'A', 'phone' => '2125550182'], ['name' => 'A', 'phone' => '+1999'], ['name' => 'A', 'phone' => 'abc']] as $bad) {
+            $this->api('POST', "calendar/locations/{$loc}/contacts", $bad)->assertStatus(422)->assertJsonPath('error.code', 'validation_failed');
+        }
+
+        $this->assertSame($before, \Illuminate\Support\Facades\DB::table('contacts')->count());
+    }
+
+    public function test_a_meeting_contact_cannot_be_created_through_an_unknown_location(): void
+    {
+        $this->api('POST', 'calendar/locations/not-a-location/contacts', ['name' => 'A B', 'phone' => '+12125550182'])->assertNotFound();
+    }
 }

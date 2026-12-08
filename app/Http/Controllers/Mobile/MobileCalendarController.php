@@ -22,7 +22,14 @@ use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use App\Library\Contacts\ContactDirectory;
+use App\Models\ContactGroups;
+use App\Repositories\Eloquent\EloquentContactsRepository;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
+use libphonenumber\NumberParseException;
+use libphonenumber\PhoneNumberUtil;
 
 /**
  * Calendar for the phone: a thin wrapper over the SAME engine the web calendar uses (CalendarScheduleService for reading,
@@ -132,6 +139,66 @@ class MobileCalendarController extends MobileController
 
         return response()->json(['data' => array_map(fn (array $c) => ['uid' => $c['uid'], 'name' => $c['name'], 'phone' => '+' . ltrim((string) $c['phone'], '+')],
             $this->schedule->searchBookableContacts($scope[0], $scope[1], mb_substr((string) $request->query('search', ''), 0, 80)))])->header('Cache-Control', 'no-store');
+    }
+
+    /**
+     * A contact created just to book a meeting. Same path the public booking form uses: identity is the Location + normalised
+     * phone, so a number that already exists here returns THAT contact (nothing is overwritten) instead of a duplicate.
+     */
+    public function storeContact(Request $request, string $workspaceUid, string $businessUid, string $locationUid): JsonResponse
+    {
+        $scope = $this->scope($request, $workspaceUid, $businessUid, $locationUid);
+
+        if ($scope === null) {
+            return $this->notFound();
+        }
+
+        [$business, $location] = $scope;
+        $v = Validator::make($request->all(), [
+            'name' => ['required', 'string', 'max:120'], 'phone' => ['required', 'string', 'max:32'], 'email' => ['nullable', 'string', 'email', 'max:190'],
+        ]);
+
+        if ($v->fails()) {
+            return $this->fail('validation_failed', 'Enter a name and a phone number with its country code.', 422);
+        }
+
+        $util = PhoneNumberUtil::getInstance();
+        try {
+            $parsed = $util->parse((string) $request->input('phone'), null);
+        } catch (NumberParseException) {
+            $parsed = null;
+        }
+
+        if ($parsed === null || ! str_starts_with(trim((string) $request->input('phone')), '+') || ! $util->isValidNumber($parsed)) {
+            return $this->fail('validation_failed', 'Enter a valid phone number including the country code, for example +14155552671.', 422);
+        }
+
+        $e164 = $util->format($parsed, \libphonenumber\PhoneNumberFormat::E164);
+        $name = trim(preg_replace('/\s+/', ' ', (string) $request->input('name')) ?? '');
+        [$first, $last] = array_pad(explode(' ', $name, 2), 2, '');
+        $fields = array_filter(['FIRST_NAME' => $first, 'LAST_NAME' => $last, 'EMAIL' => (string) $request->input('email', '')], fn ($x) => $x !== '');
+
+        $repo = app(EloquentContactsRepository::class);
+
+        try {
+            $contact = DB::transaction(function () use ($repo, $business, $location, $e164, $fields) {
+                $group = ContactGroups::query()->where('business_id', $business->id)->orderBy('id')->first()
+                    ?? $repo->store(['name' => 'Contacts', 'business_id' => $business->id, 'user_id' => $business->customer_id]);
+
+                return $repo->findOrCreateForBooking($location, $group, $e164, $fields);
+            });
+        } catch (ValidationException) {
+            return $this->fail('validation_failed', 'That number cannot be used for a contact.', 422);
+        }
+
+        $row = array_values(app(ContactDirectory::class)->summaries($business, [(int) $contact->id]))[0] ?? null;
+
+        if ($row === null) {
+            return $this->notFound();
+        }
+
+        return response()->json(['data' => ['uid' => $row['uid'], 'name' => $row['name'], 'phone' => '+' . ltrim((string) $row['phone'], '+')]], 201)
+            ->header('Cache-Control', 'no-store');
     }
 
     public function slots(Request $request, string $workspaceUid, string $businessUid, string $locationUid): JsonResponse

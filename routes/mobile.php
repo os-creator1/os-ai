@@ -71,6 +71,7 @@ Route::middleware(['auth:sanctum', EnsureMobileToken::class])->group(function ()
         Route::prefix('calendar/locations/{locationUid}')->group(function () {
             Route::get('booking-types', [MobileCalendarController::class, 'bookingTypes'])->name('calendar.booking-types');
             Route::get('contacts', [MobileCalendarController::class, 'contacts'])->name('calendar.contacts');
+            Route::post('contacts', [MobileCalendarController::class, 'storeContact'])->middleware('throttle:20,1')->name('calendar.contacts.store');
             Route::get('slots', [MobileCalendarController::class, 'slots'])->name('calendar.slots');
             Route::post('appointments', [MobileCalendarController::class, 'store'])->middleware('throttle:30,1')->name('calendar.store');
             Route::get('appointments/{appointmentUid}', [MobileCalendarController::class, 'show'])->name('calendar.show');

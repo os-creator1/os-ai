@@ -145,6 +145,9 @@ export function createApi({ baseUrl, getToken, onUnauthorized, fetchImpl }: Deps
       call<{ data: Appointment[]; meta: { timezone: string } }>('GET', `${base(s)}/calendar/appointments?from=${from}&to=${to}`, undefined, true, true),
     appointment: (s: Scope, locationUid: string, uid: string) => call<Appointment>('GET', `${base(s)}/calendar/locations/${encodeURIComponent(locationUid)}/appointments/${encodeURIComponent(uid)}`),
     bookingTypes: (s: Scope, locationUid: string) => call<BookingType[]>('GET', `${base(s)}/calendar/locations/${encodeURIComponent(locationUid)}/booking-types`),
+    /** A contact created just for a meeting. A number that already exists at this location returns that same contact. */
+    createBookableContact: (s: Scope, locationUid: string, b: { name: string; phone: string; email?: string }) =>
+      call<ContactHit>('POST', `${base(s)}/calendar/locations/${encodeURIComponent(locationUid)}/contacts`, b),
     bookableContacts: (s: Scope, locationUid: string, search: string) =>
       call<ContactHit[]>('GET', `${base(s)}/calendar/locations/${encodeURIComponent(locationUid)}/contacts?search=${encodeURIComponent(search)}`),
     slots: (s: Scope, locationUid: string, bookingTypeUid: string, date: string) =>
