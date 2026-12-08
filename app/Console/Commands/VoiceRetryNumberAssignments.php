@@ -33,7 +33,7 @@ class VoiceRetryNumberAssignments extends Command
         }
 
         $due = BusinessMessagingNumber::query()
-            ->where('number_type', PhoneNumberType::Local->value)
+            ->whereIn('number_type', [PhoneNumberType::Local->value, PhoneNumberType::TollFree->value])
             ->where('status', BusinessMessagingNumberStatus::Active->value)
             ->whereNotNull('provider_number_reference')
             ->whereNull('voice_assigned_at')

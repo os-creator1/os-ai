@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Assigns a freshly purchased LOCAL number to the platform's Telnyx Voice Connection (config
+ * Assigns a freshly purchased local or toll-free number to the platform's Telnyx Voice Connection (config
  * messaging.voice.connection_id), so it can place calls without a manual portal step.
  *
  * Never blocks or undoes the purchase: the number is already bought and charged when this runs, so every failure is
@@ -31,7 +31,7 @@ final class VoiceNumberAssigner
 
         // Not eligible / not configured: voice is simply not part of this setup — record nothing.
         if ($connectionId === ''
-            || $number->number_type !== PhoneNumberType::Local
+            || ! $number->number_type?->supportsOutboundVoice()
             || ! $number->isActive()
             || trim((string) $number->provider_number_reference) === '') {
             return $number;
