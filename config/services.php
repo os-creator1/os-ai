@@ -145,6 +145,9 @@
             'client_id'     => env('GOOGLE_CLIENT_ID'),
             'client_secret' => env('GOOGLE_CLIENT_SECRET'),
             'redirect'      => env('GOOGLE_REDIRECT'),
+            // Mobile app "Sign in with Google": OAuth client ids (public identifiers) whose ID tokens `auth/google` accepts, comma separated.
+            // Empty = the endpoint is off.
+            'mobile_client_ids' => env('GOOGLE_MOBILE_CLIENT_IDS', ''),
         ],
 
         /*

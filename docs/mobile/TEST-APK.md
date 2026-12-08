@@ -52,3 +52,12 @@ Open MotionGrove → sign in with the staff login → pick *Snap Booth Co*.
 3. Tap **Answer & call {first name}** → hear ringback while the lead rings → lead answers → two-way audio.
 4. Repeat: Decline; let it time out; hang up while the lead rings. The lead must not be called after any of these.
 5. Voicemail: **not built** (see `DESIGN-BOARD-MAP.md`).
+
+## Sign in with Google and Forgot password
+
+- **Forgot password?** is always on the sign-in screen. It opens the website's reset page (`<backend>/password/reset`) in the phone's browser; nothing to configure.
+- **Sign in with Google** only appears in a build that was given a Google OAuth client id. Provisioning (done by the owner, no secrets in chat):
+  1. Google Cloud Console, an OAuth consent screen, then an **Android** OAuth client for package `com.motiongrove.mobile` and the SHA-1 of the key that signs the APK (the debug key for this test APK, the Play signing key for the store build). A **Web** client id is optional.
+  2. Repository variables `GOOGLE_ANDROID_CLIENT_ID` (and optionally `GOOGLE_WEB_CLIENT_ID`), then re-run the "MotionGrove Mobile test APK" workflow.
+  3. On the server, set `GOOGLE_MOBILE_CLIENT_IDS` (comma separated, the same ids). Until it is set, `POST /api/mobile/v1/auth/google` answers 404.
+- The server verifies the ID token with Google, accepts only tokens issued to those client ids, and applies the web's account rules: an existing verified account (or one already linked to that Google identity) signs in, a new address never creates an account from the app, and a two-factor account still has to enter its code.
