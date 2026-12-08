@@ -98,6 +98,78 @@ final class MobilePushSender
     }
 
     /**
+     * An appointment was booked, moved or cancelled for the person this phone belongs to. Privacy-safe like every push: a fixed generic
+     * line (no contact name, time, service or Business name); the phone opens the appointment and fetches the details through the
+     * authorized API. One push per (device, occurrence).
+     *
+     * @param  iterable<MobileDevice>  $devices
+     * @param  'scheduled'|'rescheduled'|'cancelled'  $kind
+     */
+    public function sendAppointment(iterable $devices, string $dedupeKey, string $businessUid, string $locationUid, string $appointmentUid, string $kind): int
+    {
+        if (! (bool) config('mobile.push.enabled')) {
+            return 0;
+        }
+
+        $body = match ($kind) {
+            'rescheduled' => 'An appointment was rescheduled.',
+            'cancelled' => 'An appointment was cancelled.',
+            default => 'New appointment booked.',
+        };
+
+        $claimed = [];
+        $messages = [];
+
+        foreach ($devices as $device) {
+            $token = (string) $device->push_token;
+
+            if (! self::validToken($token)) {
+                $this->clearToken($device);
+
+                continue;
+            }
+
+            try {
+                $row = DB::table('mobile_push_deliveries')->insertGetId([
+                    'mobile_device_id' => $device->id, 'dedupe_key' => $dedupeKey, 'status' => 'pending', 'created_at' => now(), 'updated_at' => now(),
+                ]);
+            } catch (UniqueConstraintViolationException) {
+                continue;
+            }
+
+            $claimed[] = [$device, $row];
+            $messages[] = [
+                'to' => $token, 'title' => self::TITLE, 'body' => $body, 'sound' => 'default', 'priority' => 'high', 'channelId' => 'default',
+                'data' => ['v' => 1, 't' => 'appointment', 'b' => $businessUid, 'c' => $appointmentUid, 'l' => $locationUid],
+            ];
+        }
+
+        if ($messages === []) {
+            return 0;
+        }
+
+        try {
+            $tickets = $this->transport->send($messages);
+        } catch (\Throwable $e) {
+            DB::table('mobile_push_deliveries')->whereIn('id', array_column($claimed, 1))->delete();
+            Log::warning('mobile_push_transport_failed', ['exception' => $e::class]);
+
+            throw $e;
+        }
+
+        foreach ($claimed as $i => [$device, $rowId]) {
+            $ticket = $tickets[$i] ?? ['status' => 'error', 'error' => 'missing_ticket'];
+            DB::table('mobile_push_deliveries')->where('id', $rowId)->update(['status' => $ticket['status'] === 'ok' ? 'sent' : 'error', 'updated_at' => now()]);
+
+            if (($ticket['error'] ?? null) === 'DeviceNotRegistered') {
+                $this->clearToken($device);
+            }
+        }
+
+        return count($messages);
+    }
+
+    /**
      * A ringing call. Privacy-safe by construction: a generic title/body (no caller name, number or inquiry text) is all a lock screen can show;
      * the phone fetches the real details from the API after the person opens it. Short-lived (30 s) and one push per (device, call).
      *
