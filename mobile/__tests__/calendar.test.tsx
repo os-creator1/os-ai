@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 import { AuthProvider } from '../src/auth/AuthContext';
 import { ApiError } from '../src/api/client';
 import { NewAppointmentScreen } from '../src/screens/NewAppointmentScreen';
+jest.mock('../src/format/zone', () => ({ ...jest.requireActual('../src/format/zone'), deviceZone: () => 'America/Chicago' }));
 import { AppointmentDetailScreen } from '../src/screens/AppointmentDetailScreen';
 import { addDays, minutesIntoDay, timeInZone, weekDays, ymdInZone } from '../src/format/zone';
 
@@ -78,7 +79,7 @@ describe('NewAppointmentScreen', () => {
 });
 
 describe('AppointmentDetailScreen', () => {
-  it('shows the appointment in the business zone and cancels through the API', async () => {
+  it('shows the appointment in the phone zone and cancels through the API', async () => {
     const cancel = jest.fn(async () => ({ ...appt, status: 'cancelled' }));
     const a = api({ cancelAppointment: cancel });
     const alert = jest.spyOn(require('react-native').Alert, 'alert').mockImplementation((_t, _m, btns: any) => { void btns?.find((b: any) => b.style === 'destructive')?.onPress?.(); });

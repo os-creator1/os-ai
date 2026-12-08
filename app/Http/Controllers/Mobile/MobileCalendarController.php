@@ -14,6 +14,7 @@ use App\Library\Calendar\BookingTypeManager;
 use App\Library\Calendar\CalendarLocationResolver;
 use App\Library\Calendar\CalendarScheduleService;
 use App\Library\Calendar\StaffBookingSlots;
+use App\Library\Calendar\Zoom\ZoomLinkGate;
 use App\Library\Mobile\MobileBusinessAccess;
 use App\Models\Appointment;
 use App\Models\Business;
@@ -354,7 +355,34 @@ class MobileCalendarController extends MobileController
             'staff_name' => $a->staff === null ? null : trim($a->staff->first_name . ' ' . $a->staff->last_name),
             'contact' => $contact === null ? null : ['uid' => $contact['uid'], 'name' => $contact['name'], 'phone' => '+' . ltrim((string) $contact['phone'], '+')],
             'cancellation_reason' => $a->cancellation_reason,
+            'meeting' => $this->meeting($a),
         ];
+    }
+
+    /**
+     * Where the meeting happens. For Zoom the join link comes ONLY through ZoomLinkGate (the same answer the web uses): a ready meeting
+     * whose stored link is a participant link and whose Zoom time equals the appointment's time, and only while the appointment is still
+     * scheduled. A host start link, a stale link or a failed meeting never leaves the server as a link.
+     *
+     * @return array{type: string, label: string, zoom_state?: string, join_url?: ?string}|null
+     */
+    private function meeting(Appointment $a): ?array
+    {
+        $type = $a->meeting_location_type;
+
+        if (! is_string($type) || $type === '') {
+            return null;
+        }
+
+        $out = ['type' => $type, 'label' => ['zoom' => 'Zoom meeting', 'in_person' => 'In person', 'phone' => 'Phone call'][$type] ?? ((string) ($a->meeting_location_custom ?: 'Custom location'))];
+
+        if ($type === 'zoom') {
+            $scheduled = $a->status === \App\Enums\Calendar\AppointmentStatus::Scheduled;
+            $out['zoom_state'] = $scheduled ? ZoomLinkGate::state($a) : ZoomLinkGate::NONE;
+            $out['join_url'] = $scheduled ? ZoomLinkGate::joinUrl($a) : null;
+        }
+
+        return $out;
     }
 
     private function refusalMessage(BookingRefusedException $refusal): string
