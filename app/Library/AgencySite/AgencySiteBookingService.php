@@ -146,10 +146,7 @@ final class AgencySiteBookingService
             return null;
         }
 
-        $zones = [];
-        foreach (\DateTimeZone::listIdentifiers() as $identifier) {
-            $zones[str_contains($identifier, '/') ? strtok($identifier, '/') : 'Other'][] = $identifier;
-        }
+        $zones = \App\Library\Calendar\BookingTimezoneOptions::groups($timezone);
 
         $id = (string) $type->public_booking_uuid;
 
