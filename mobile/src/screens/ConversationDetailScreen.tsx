@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, Image, KeyboardAvoidingView, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { FlatList, Image, KeyboardAvoidingView, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { ApiError } from '../api/client';
 import type { ConversationDetail, Message, Person, ThreadNote } from '../api/types';
@@ -423,7 +423,7 @@ function ConversationThread({ route, navigation }: Props) {
 
   const canSend = text.trim() !== '' || (mode === 'reply' && attachment !== null);
   return (
-    <KeyboardAvoidingView style={s.wrap} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={s.wrap} behavior="padding">
       {header}
       <FlatList
         ref={listRef}

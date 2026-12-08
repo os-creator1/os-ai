@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import * as Google from 'expo-auth-session/providers/google';
 import * as WebBrowser from 'expo-web-browser';
-import { Linking, KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Linking, KeyboardAvoidingView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { ApiError } from '../api/client';
 import type { TwoFactorChallenge, TwoFactorMethod } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
@@ -45,7 +45,7 @@ export function LoginScreen() {
   }
 
   return (
-    <KeyboardAvoidingView style={s.wrap} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={s.wrap} behavior="padding">
       <Text style={s.title}>MotionGrove</Text>
       {challenge ? (
         <TwoFactorStep challenge={challenge} onBack={backToLogin} />

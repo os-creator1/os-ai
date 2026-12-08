@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { FlatList, KeyboardAvoidingView, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { ContactHit, SenderNumber } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
@@ -61,7 +61,7 @@ export function NewConversationScreen({ navigation, route }: Props) {
   };
 
   return (
-    <KeyboardAvoidingView style={s.wrap} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={s.wrap} behavior="padding">
       <NavBar title="New message" left="close" white onLeft={() => navigation.goBack()} />
       <View style={s.toBox}>
         <Text size={15} color={colors.textSecondary}>To:</Text>

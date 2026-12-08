@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { Pipeline } from '../api/opportunities';
 import type { ContactHit } from '../api/types';
@@ -45,7 +45,7 @@ export function NewOpportunityScreen({ navigation, route }: NativeStackScreenPro
   };
 
   return (
-    <KeyboardAvoidingView style={s.wrap} behavior={Platform.OS === 'ios' ? 'padding' : undefined} testID="new-opportunity-screen">
+    <KeyboardAvoidingView style={s.wrap} behavior="padding" testID="new-opportunity-screen">
       <NavBar title="New opportunity" left="close" onLeft={() => navigation.goBack()} right={{ label: 'Create', onPress: () => void save(), disabled: !ready }} />
       <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
         {error ? <Banner tone="error" title="Not created" message={error} testID="deal-error" /> : null}
