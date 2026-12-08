@@ -54,6 +54,10 @@ class BusinessOnboardingController extends CustomerBaseController
 
     public function show(Request $request, ?string $step = null): View|RedirectResponse
     {
+        if ($redirect = $this->redirectIfNoPlan()) {
+            return $redirect;
+        }
+
         $onboarding = $this->currentOnboarding();
         $requested = $step !== null ? OnboardingStep::tryFrom($step) : null;
 
@@ -270,6 +274,40 @@ class BusinessOnboardingController extends CustomerBaseController
         if ($business !== null && $workspace !== null) {
             app(CustomerContextPreference::class)->remember($workspace->uid, $business->uid);
         }
+    }
+
+    /**
+     * A Workspace with no plan assignment has not paid (and has no card on file), so
+     * the wizard can never finish: it would fail at the last step with the capacity
+     * denial. Send that customer to where a card is collected instead -- the pending
+     * private offer if they arrived from one (the offer's own Stripe Checkout takes
+     * the card), otherwise the resumable plan screen.
+     *
+     * Only an account that already OWNS a Workspace is redirected; a customer with
+     * none is left alone, exactly as before.
+     */
+    private function redirectIfNoPlan(): ?RedirectResponse
+    {
+        $workspaceId = \App\Models\Workspace::query()
+            ->where('owner_user_id', Auth::id())
+            ->orderBy('id')
+            ->value('id');
+
+        if ($workspaceId === null
+            || app(\App\Repositories\Contracts\WorkspacePlanAssignmentRepository::class)->findByWorkspaceId((int) $workspaceId) !== null) {
+            return null;
+        }
+
+        $offerUrl = \App\Library\PlatformBilling\Offers\OfferReturn::url();
+
+        if ($offerUrl !== null) {
+            return redirect()->to($offerUrl);
+        }
+
+        return redirect()->route('signup.plan')->with([
+            'status' => 'error',
+            'message' => __('Choose a plan and add a card to start your trial before setting up your business.'),
+        ]);
     }
 
     private function customer(): Customer

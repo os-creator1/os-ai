@@ -398,6 +398,14 @@ class BusinessOnboardingHttpTest extends TestCase
     // BusinessOnboardingController::saveStep().
     // =========================================================================
 
+    public function test_owner_of_an_unplanned_workspace_is_sent_to_the_card_step_not_the_wizard(): void
+    {
+        [$customer] = $this->customerAtCapacityDeniedBusinessStep('workspace_plan_unassigned');
+
+        $this->get(route('customer.onboarding.show'))->assertRedirect(route('signup.plan'));
+        $this->get(route('customer.onboarding.show', ['step' => 'finish']))->assertRedirect(route('signup.plan'));
+    }
+
     public function test_capacity_denial_workspace_plan_unassigned_redirects_with_the_safe_message(): void
     {
         [$customer, $workspace, $onboarding] = $this->customerAtCapacityDeniedBusinessStep('workspace_plan_unassigned');
