@@ -69,6 +69,9 @@ export function createApi({ baseUrl, getToken, onUnauthorized, fetchImpl }: Deps
     /** A two-factor account gets a TwoFactorChallenge instead of a token; finish it with verifyTwoFactor. */
     login: (email: string, password: string, device: DeviceInfo) =>
       call<LoginResult | TwoFactorChallenge>('POST', 'auth/login', { email, password, device }, false),
+    /** Exchanges a Google ID token for a MotionGrove session (or a two-factor challenge); the server verifies the token itself. */
+    loginWithGoogle: (id_token: string, device: DeviceInfo) =>
+      call<LoginResult | TwoFactorChallenge>('POST', 'auth/google', { id_token, device }, false),
     verifyTwoFactor: (challenge: string, code: string, method: TwoFactorMethod = 'code') =>
       call<LoginResult>('POST', 'auth/two-factor', { challenge, code, method }, false),
     resendTwoFactor: (challenge: string) =>

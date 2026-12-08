@@ -34,3 +34,16 @@ export function legalLinks(origin: string = apiBaseUrl()) {
     deleteAccount: pick(process.env.EXPO_PUBLIC_DELETE_ACCOUNT_URL, '/account'),
   };
 }
+
+/** Google OAuth client ids baked into the build (public identifiers, not secrets). The Google button only appears when one is set. */
+export function googleClientIds(
+  raw: { android?: string; web?: string } = { android: process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID, web: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID },
+): { android?: string; web?: string } {
+  const clean = (v: string | undefined) => (v && /^[0-9A-Za-z._-]+\.apps\.googleusercontent\.com$/.test(v.trim()) ? v.trim() : undefined);
+  return { android: clean(raw.android), web: clean(raw.web) };
+}
+
+/** The web page where a password is reset (the same flow as the website). */
+export function forgotPasswordUrl(origin: string = apiBaseUrl()): string | null {
+  return origin ? `${origin}/password/reset` : null;
+}

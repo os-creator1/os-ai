@@ -1,12 +1,19 @@
 import React, { useState } from 'react';
-import { KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
+import * as Google from 'expo-auth-session/providers/google';
+import * as WebBrowser from 'expo-web-browser';
+import { Linking, KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 import { ApiError } from '../api/client';
 import type { TwoFactorChallenge, TwoFactorMethod } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
+import { forgotPasswordUrl, googleClientIds } from '../config';
 import { colors, space } from '../theme';
 import { Button } from './ui';
 
+WebBrowser.maybeCompleteAuthSession();
+
 const message = (e: unknown) => (e instanceof ApiError ? e.message : 'Something went wrong.');
+
+const googleConfigured = () => Boolean(googleClientIds().android || googleClientIds().web);
 
 export function LoginScreen() {
   const { signIn } = useAuth();
@@ -50,10 +57,41 @@ export function LoginScreen() {
             value={password} onChangeText={setPassword} onSubmitEditing={submit} />
           {error ? <Text style={s.error} accessibilityRole="alert">{error}</Text> : null}
           <Button title={busy ? 'Signing in…' : 'Sign in'} onPress={submit} disabled={busy || !email || !password} />
+          <Button title="Forgot password?" variant="plain" onPress={() => { const u = forgotPasswordUrl(); if (u) void Linking.openURL(u); }} disabled={busy} />
+          {googleConfigured() ? (
+            <GoogleSignIn disabled={busy} onChallenge={(c) => { setPassword(''); setChallenge(c); }} onError={setError} />
+          ) : null}
         </View>
       )}
     </KeyboardAvoidingView>
   );
+}
+
+/** "Sign in with Google": the system browser returns a Google ID token, which the server verifies; no password is typed or stored. */
+function GoogleSignIn({ disabled, onChallenge, onError }: { disabled: boolean; onChallenge: (c: TwoFactorChallenge) => void; onError: (m: string | null) => void }) {
+  const { signInWithGoogle } = useAuth();
+  const ids = googleClientIds();
+  const [request, response, prompt] = Google.useIdTokenAuthRequest({ androidClientId: ids.android, webClientId: ids.web, clientId: ids.web ?? ids.android });
+  const [busy, setBusy] = useState(false);
+
+  React.useEffect(() => {
+    if (!response) return;
+    if (response.type === 'success') {
+      const idToken = response.params?.id_token ?? response.authentication?.idToken;
+      if (!idToken) { onError('Google did not return a sign-in token.'); return; }
+      setBusy(true);
+      onError(null);
+      signInWithGoogle(idToken)
+        .then((outcome) => { if (outcome.status === 'two_factor') onChallenge(outcome.challenge); })
+        .catch((e) => onError(message(e)))
+        .finally(() => setBusy(false));
+    } else if (response.type === 'error') {
+      onError('Google sign-in failed. Try again.');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [response]);
+
+  return <Button title={busy ? 'Signing in…' : 'Sign in with Google'} variant="plain" onPress={() => { onError(null); void prompt(); }} disabled={disabled || busy || !request} />;
 }
 
 /** Second sign-in step for a two-factor account: the 6-digit code sent by email/SMS, or one of the backup codes. */

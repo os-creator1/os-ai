@@ -19,6 +19,7 @@ type State = {
   api: Api;
   /** Resolves to a challenge when the account uses two-factor sign-in (no session yet); otherwise signs in. */
   signIn: (email: string, password: string) => Promise<SignInOutcome>;
+  signInWithGoogle: (idToken: string) => Promise<SignInOutcome>;
   /** Second step: exchanges the challenge and a code (emailed/SMS, or a backup code) for the session. */
   completeTwoFactor: (challenge: TwoFactorChallenge, code: string, method?: TwoFactorMethod) => Promise<void>;
   resendTwoFactor: (challenge: TwoFactorChallenge) => Promise<void>;
@@ -129,6 +130,18 @@ export function AuthProvider({ children, apiOverride }: { children: React.ReactN
     return { status: 'signed_in' };
   }, [api, adopt]);
 
+  const signInWithGoogle = useCallback(async (idToken: string): Promise<SignInOutcome> => {
+    const res = await api.loginWithGoogle(idToken, {
+      installation_id: await store.installationId(),
+      platform: Platform.OS === 'ios' ? 'ios' : 'android',
+      name: Constants.deviceName ?? undefined,
+      app_version: Constants.expoConfig?.version,
+    });
+    if (isChallenge(res)) return { status: 'two_factor', challenge: res };
+    await adopt(res);
+    return { status: 'signed_in' };
+  }, [api, adopt]);
+
   const completeTwoFactor = useCallback(async (challenge: TwoFactorChallenge, code: string, method: TwoFactorMethod = 'code') => {
     await adopt(await api.verifyTwoFactor(challenge.challenge, code.trim(), method));
   }, [api, adopt]);
@@ -169,7 +182,7 @@ export function AuthProvider({ children, apiOverride }: { children: React.ReactN
 
   const value: State = {
     ready, restoreError, retryRestore, discardStoredSession: wipe,
-    signedIn: me !== null, me, scope, business, api, signIn, completeTwoFactor, resendTwoFactor, signOut, selectBusiness, clearBusiness, refreshAccess,
+    signedIn: me !== null, me, scope, business, api, signIn, signInWithGoogle, completeTwoFactor, resendTwoFactor, signOut, selectBusiness, clearBusiness, refreshAccess,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

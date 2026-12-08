@@ -85,6 +85,9 @@ jobs:
           GOOGLE_SERVICES_JSON: ${{ steps.firebase.outputs.path }}
           EXPO_PUBLIC_API_URL: ${{ steps.backend.outputs.url }}
           EXPO_PUBLIC_ALLOW_LOCAL_HTTP: ${{ steps.backend.outputs.kind == 'local-http' && '1' || '0' }}
+          # Public Google OAuth client ids (repository variables, not secrets). Empty = no Google button in the app.
+          EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID: ${{ vars.GOOGLE_ANDROID_CLIENT_ID }}
+          EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
         run: npx expo prebuild --platform android --no-install
 
       - name: Assemble the standalone APK (arm64, debug-signed)
@@ -93,6 +96,9 @@ jobs:
           GOOGLE_SERVICES_JSON: ${{ steps.firebase.outputs.path }}
           EXPO_PUBLIC_API_URL: ${{ steps.backend.outputs.url }}
           EXPO_PUBLIC_ALLOW_LOCAL_HTTP: ${{ steps.backend.outputs.kind == 'local-http' && '1' || '0' }}
+          # Public Google OAuth client ids (repository variables, not secrets). Empty = no Google button in the app.
+          EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID: ${{ vars.GOOGLE_ANDROID_CLIENT_ID }}
+          EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
         run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a
 
       - name: Verify what was built

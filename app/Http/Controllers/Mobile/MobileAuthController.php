@@ -10,7 +10,11 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use App\Exceptions\GeneralException;
+use App\Repositories\Contracts\AccountRepository;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
+use Laravel\Socialite\Two\User as SocialUser;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
@@ -74,6 +78,112 @@ class MobileAuthController extends MobileController
         }
 
         return response()->json($this->issue($user, (array) $request->input('device')), 200)->header('Cache-Control', 'no-store');
+    }
+
+    /**
+     * "Sign in with Google". The app sends the Google ID token; this server verifies it with Google (signature, expiry, issuer,
+     * and that it was issued to one of OUR configured client ids), then applies the same account rules as the web's Google
+     * login (AccountRepository::resolveSocialIdentity): a returning linked identity, or a verified-email match on a verified,
+     * unlinked, non-2FA account. It never creates an account, and a two-factor account still has to pass the code step.
+     */
+    public function google(Request $request): JsonResponse
+    {
+        $allowed = array_values(array_filter(array_map('trim', explode(',', (string) config('services.google.mobile_client_ids', '')))));
+
+        if ($allowed === []) {
+            return $this->fail('google_unavailable', 'Google sign-in is not available.', 404);
+        }
+
+        $v = Validator::make($request->all(), [
+            'id_token' => ['required', 'string', 'max:4096'],
+            'device' => ['required', 'array'],
+            'device.installation_id' => ['required', 'string', 'min:8', 'max:64', 'regex:/^[A-Za-z0-9_\-:.]+$/'],
+            'device.platform' => ['required', 'in:ios,android'],
+            'device.name' => ['sometimes', 'nullable', 'string', 'max:120'],
+            'device.app_version' => ['sometimes', 'nullable', 'string', 'max:32'],
+        ]);
+
+        if ($v->fails()) {
+            return $this->fail('validation_failed', $v->errors()->first(), 422);
+        }
+
+        $key = 'mobile-google:' . sha1((string) $request->ip());
+
+        if (RateLimiter::tooManyAttempts($key, 10)) {
+            return $this->fail('too_many_attempts', 'Too many attempts. Try again shortly.', 429)
+                ->header('Retry-After', (string) RateLimiter::availableIn($key));
+        }
+
+        $claims = $this->verifiedGoogleClaims((string) $request->input('id_token'), $allowed);
+
+        if ($claims === null) {
+            RateLimiter::hit($key, 60);
+
+            return $this->fail('google_invalid', 'Google sign-in could not be verified. Try again.', 401);
+        }
+
+        $social = (new SocialUser)->setRaw($claims)->map([
+            'id' => (string) $claims['sub'],
+            'email' => (string) ($claims['email'] ?? ''),
+            'name' => (string) ($claims['name'] ?? ''),
+            'avatar' => $claims['picture'] ?? null,
+        ]);
+
+        try {
+            $resolved = app(AccountRepository::class)->resolveSocialIdentity('google', $social);
+        } catch (GeneralException $e) {
+            RateLimiter::hit($key, 60);
+
+            return $this->fail('google_not_allowed', 'This Google account cannot sign in here. Use your email and password, or sign up on the website.', 401);
+        }
+
+        /** @var User|null $user */
+        $user = $resolved['user'];
+
+        if ($user === null) {
+            // A new identity: accounts are created on the website (plan, business, checkout), never from the app.
+            return $this->fail('google_no_account', 'No MotionGrove account uses this Google address. Sign up on the website first.', 401);
+        }
+
+        if (! $user->status) {
+            return $this->fail('invalid_credentials', 'These credentials do not match.', 401);
+        }
+
+        RateLimiter::clear($key);
+
+        if ($user->two_factor) {
+            return $this->challenge($user, (array) $request->input('device'));
+        }
+
+        return response()->json($this->issue($user, (array) $request->input('device')), 200)->header('Cache-Control', 'no-store');
+    }
+
+    /**
+     * Google verifies the token's signature and expiry; we check issuer, audience (must be one of OUR client ids, so a token
+     * minted for some other app is refused) and that Google vouches for the e-mail.
+     *
+     * @param list<string> $allowedAudiences
+     * @return array<string, mixed>|null
+     */
+    private function verifiedGoogleClaims(string $idToken, array $allowedAudiences): ?array
+    {
+        try {
+            $res = Http::timeout(8)->acceptJson()->get('https://oauth2.googleapis.com/tokeninfo', ['id_token' => $idToken]);
+        } catch (Throwable) {
+            return null;
+        }
+
+        $c = $res->successful() ? $res->json() : null;
+
+        if (! is_array($c) || ($c['sub'] ?? '') === '' || ! in_array((string) ($c['aud'] ?? ''), $allowedAudiences, true)) {
+            return null;
+        }
+
+        if (! in_array((string) ($c['iss'] ?? ''), ['accounts.google.com', 'https://accounts.google.com'], true) || (int) ($c['exp'] ?? 0) < time()) {
+            return null;
+        }
+
+        return $c;
     }
 
     /**

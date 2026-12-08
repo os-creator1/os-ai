@@ -26,6 +26,7 @@ use Illuminate\Support\Facades\Route;
 */
 
 Route::post('auth/login', [MobileAuthController::class, 'login'])->middleware('throttle:20,1')->name('auth.login');
+Route::post('auth/google', [MobileAuthController::class, 'google'])->middleware('throttle:20,1')->name('auth.google');
 Route::post('auth/two-factor', [MobileAuthController::class, 'verifyTwoFactor'])->middleware('throttle:20,1')->name('auth.two-factor');
 Route::post('auth/two-factor/resend', [MobileAuthController::class, 'resendTwoFactor'])->middleware('throttle:5,1')->name('auth.two-factor.resend');
 
