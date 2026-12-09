@@ -485,7 +485,7 @@ def build_home():
     page, ctx = PAGES["home"], Ctx("home")
     seo = SEO["home"]
     hero = ('<section class="hero" id="top"><div class="hero-copy"><h1 class="eyebrow">%s</h1>'
-            '<p class="display">Capture <em>the moment</em> forever.</p>'
+            '<p class="display">Houston’s <em>hottest</em> photobooth.</p>'
             '<div class="hero-row"><p class="lead">Weddings, quinceañeras, birthdays and corporate events. All-day rentals across Houston and surrounding areas.</p>%s</div></div>'
             '<div class="hero-side"><div class="hero-photo">%s</div><div class="stats"><div class="stat"><b>360°</b><span>Spin booth</span></div>'
             '<div class="stat"><b>∞</b><span>Photo sessions</span></div><div class="stat"><b>HTX</b><span>&amp; surrounding</span></div></div></div></section>'
