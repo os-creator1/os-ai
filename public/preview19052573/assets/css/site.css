@@ -259,3 +259,12 @@ td{color:var(--g1)}tr:last-child td{border-bottom:0}
   .strip figure{aspect-ratio:1/1}
 }
 @media (max-width:560px){.hero-photo,.page-hero .hero-photo{min-height:0}}
+
+/* full-width photo band (16:9 photos shown whole) */
+.frame.wide{border:var(--rule);background:#000}
+.frame.wide button{display:block;width:100%;padding:0;border:0;background:none;cursor:zoom-in}
+.frame.wide img{display:block;width:100%;height:auto}
+
+/* wide hero photos: keep the subject in frame; phone frames take the photo's own shape */
+.hero-photo img.whole{top:0;bottom:auto;height:100%;object-position:var(--fx,50%) 50%}
+@media (max-width:1000px){.page-hero .hero-photo{aspect-ratio:var(--ar,1/1)}}

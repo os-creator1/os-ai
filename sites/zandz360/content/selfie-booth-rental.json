@@ -1,14 +1,14 @@
 {
  "kind": "service",
  "name": "Selfie Booth Rental",
- "hero_img": "selfie-ring-light",
+ "hero_img": "selfie-group-ballroom",
  "topics": [
   "selfie"
  ],
  "bands": [
   {
    "t": "media",
-   "img": "selfie-ring-light",
+   "img": "selfie-kiosk-ballroom",
    "eyebrow": "Digital selfie booth",
    "h2": "A selfie booth that runs itself or with an attendant",
    "html": "<p>ZandZ360's digital selfie booth is a ring-light booth with a touchscreen. Guests tap to start, strike a pose and get their photo, GIF or boomerang sent straight to their phone by text, email or QR code. It is easy enough for guests of all ages to use on their own.</p><p>You can book it two ways: as an hourly selfie booth experience with a professional booth attendant, or as the all-day \"Snap &amp; Share\" drop-off, where we deliver the booth, set it up and come back to collect it.</p>",
@@ -104,7 +104,7 @@
   },
   {
    "t": "media",
-   "img": "selfie-dropoff",
+   "img": "photo-strip-printer",
    "flip": true,
    "eyebrow": "Prints",
    "h2": "Unlimited prints and photo strips",
