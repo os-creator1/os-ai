@@ -1,0 +1,69 @@
+{
+ "type": "booth",
+ "hero": "glam-bw",
+ "lead": "Luxury black and white beauty filters inspired by celebrity events, for timeless, polished keepsakes.",
+ "bands": [
+  {
+   "h": "Black and white glam, done properly",
+   "p": [
+    "The glam photo booth gives every guest the look of a red carpet portrait. Black and white beauty filters smooth the light, add contrast and turn everyday snapshots into polished, timeless images.",
+    "It is the booth for hosts who want elegance: wedding receptions, galas, anniversaries and upscale parties where the photos should look as good as the outfits."
+   ]
+  },
+  {
+   "h": "Elegant details",
+   "p": [
+    "Our black and white glam prints in the gallery show the style: groomsmen in a wedding strip, a couple holding a toddler, a father and daughter at a princess dance and three friends with a handwritten signature. Names, dates and a monogram can be added to every print.",
+    "Glam filters are also included in our premier experience: unlimited printing, black and white glam filters, premium backdrops and custom branding."
+   ]
+  },
+  {
+   "h": "Where it works best",
+   "p": [
+    "Weddings and anniversaries, milestone birthdays, charity events and corporate galas all suit the glam booth. Pair it with a gold sequin or glitter backdrop for contrast, or keep it simple with a clean white backdrop that lets faces shine."
+   ],
+   "links": [
+    [
+     "wedding-photo-booth",
+     "Wedding photo booth rental in Atlanta",
+     ""
+    ],
+    [
+     "print-photo-booth-1",
+     "Print photo booth rental in Atlanta",
+     ""
+    ],
+    [
+     "gallery",
+     "Photo booth gallery from Atlanta events",
+     ""
+    ]
+   ]
+  }
+ ],
+ "faq": [
+  [
+   "How much does a photo booth rental cost?",
+   "Photo booth rentals start at $175 per hour. The final price depends on the experience you choose, the hours you need and the add-ons you pick, so send us your date and location and we will quote it."
+  ],
+  [
+   "Can guests take home prints from the glam booth?",
+   "Yes. Glam photos can be printed as keepsakes, according to your package terms, and shared digitally as well."
+  ],
+  [
+   "Can you customize the photos with our event name or logo?",
+   "Yes. We design overlays, photo strips and layouts with names, dates, company logos, colors and themes, so every photo matches your event."
+  ],
+  [
+   "How do I book a photo booth with Big Bang Fotos?",
+   "Booking takes four steps: select your experience, complete the booking form, sign the contract and pay the retainer. Start with the quote form on this page or call (404) 918-1205 and we will check your date."
+  ]
+ ],
+ "gallery": [
+  "bwwed",
+  "bwwed2",
+  "bwfather",
+  "bwcouple",
+  "bwstrip"
+ ]
+}
