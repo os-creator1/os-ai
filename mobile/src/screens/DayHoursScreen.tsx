@@ -3,7 +3,7 @@ import { Alert, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-na
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { Appointment, Window } from '../api/calendar';
 import { useAuth } from '../auth/AuthContext';
-import { Banner, Icon, NavBar, SkeletonList, Text, TimePickerSheet, clock12 } from '../components';
+import { Banner, DatePickerSheet, Icon, NavBar, SkeletonList, Text, TimePickerSheet, clock12 } from '../components';
 import { shortDay, weekdayShort } from '../format/zone';
 import type { RootStack } from '../navigation/types';
 import { colors, radius, space } from '../theme';
@@ -25,8 +25,11 @@ type Edit = { index: number; side: 'start' | 'end' } | null;
  */
 export function DayHoursScreen({ navigation, route }: NativeStackScreenProps<RootStack, 'DayHours'>) {
   const { api, scope } = useAuth();
-  const { date, weekday } = route.params;
-  const dow = weekday ?? new Date(`${date}T00:00:00Z`).getUTCDay();
+  // The day being edited can be changed from this screen: pick another date, or (for the usual weekly hours) another weekday.
+  const [date, setDate] = useState<string | undefined>(route.params.date);
+  const [weekdayPick, setWeekdayPick] = useState<number | undefined>(route.params.weekday);
+  const [picking, setPicking] = useState(false);
+  const dow = date ? new Date(`${date}T00:00:00Z`).getUTCDay() : (weekdayPick ?? 0);
   const [usual, setUsual] = useState<Window[] | null>(null);
   const [weekly, setWeekly] = useState<Record<number, Window[]>>({});
   const [windows, setWindows] = useState<Window[]>([]);
@@ -41,6 +44,7 @@ export function DayHoursScreen({ navigation, route }: NativeStackScreenProps<Roo
   useEffect(() => {
     if (!scope) return;
     let live = true;
+    setUsual(null); setError(null);
     (async () => {
       try {
         const av = await api.availability(scope);
@@ -107,12 +111,24 @@ export function DayHoursScreen({ navigation, route }: NativeStackScreenProps<Roo
   };
 
   const title = date ? shortDay(date) : DAYS[dow];
+  const pickerSheet = picking && date ? <DatePickerSheet title="Change day" value={date} onPick={(d) => { setDate(d); setPicking(false); }} onClose={() => setPicking(false)} /> : null;
   return (
     <View style={s.wrap} testID="day-hours-screen">
       <NavBar title={title} left="close" onLeft={() => navigation.goBack()} right={{ label: 'Save', onPress: () => void save(), disabled: busy || !valid || usual === null }} />
       {usual === null && !error ? <SkeletonList rows={3} /> : (
         <ScrollView contentContainerStyle={s.content}>
           {error ? <Banner tone="error" title="Not saved" message={error} /> : null}
+          {date ? (
+            <Pressable testID="change-day" accessibilityRole="button" accessibilityLabel="Change day" onPress={() => setPicking(true)} style={s.dayRow}>
+              <Icon name="calendar" size={18} color={colors.brand} />
+              <Text weight="800" style={{ flex: 1 }}>{shortDay(date)}</Text>
+              <Text weight="800" color={colors.brand}>Change day</Text>
+            </Pressable>
+          ) : (
+            <View style={s.chips}>{DAYS.map((d, i) => (
+              <Pressable key={d} testID={`weekday-${i}`} accessibilityRole="tab" accessibilityLabel={d} accessibilityState={{ selected: dow === i }} onPress={() => setWeekdayPick(i)} style={[s.chip, dow === i && s.chipOn]}><Text weight={dow === i ? '800' : '600'}>{d.slice(0, 3)}</Text></Pressable>
+            ))}</View>
+          )}
           <View style={s.card}>
             <View style={{ flex: 1 }}>
               <Text weight="800" size={16}>{date ? 'Available this day' : `Available on ${DAYS[dow]}`}</Text>
@@ -162,12 +178,14 @@ export function DayHoursScreen({ navigation, route }: NativeStackScreenProps<Roo
           ) : null}
         </ScrollView>
       )}
+      {pickerSheet}
       {edit ? <TimePickerSheet title={edit.side === 'start' ? 'Opens at' : 'Closes at'} value={windows[edit.index][edit.side] === '24:00' ? '23:55' : windows[edit.index][edit.side]} onPick={(v) => setW(edit.index, edit.side, v)} onClose={() => setEdit(null)} /> : null}
     </View>
   );
 }
 
 const s = StyleSheet.create({
+  dayRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, paddingHorizontal: 14, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: colors.surface },
   wrap: { flex: 1, backgroundColor: colors.surface },
   content: { padding: space.md, gap: space.sm, paddingBottom: space.xl * 2 },
   card: { flexDirection: 'row', alignItems: 'center', padding: space.md, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.borderSoft },
@@ -179,6 +197,7 @@ const s = StyleSheet.create({
   chip: { paddingHorizontal: 16, minHeight: 42, borderRadius: 21, borderWidth: 1, borderColor: colors.borderStrong, alignItems: 'center', justifyContent: 'center' },
   seg: { flexDirection: 'row', backgroundColor: colors.fill, borderRadius: radius.md, padding: 3 },
   segItem: { flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center', borderRadius: radius.md - 2 },
+  chipOn: { backgroundColor: colors.fill, borderColor: colors.brand },
   segOn: { backgroundColor: colors.surface },
   warn: { flexDirection: 'row', gap: 10, padding: space.md, borderRadius: radius.lg, backgroundColor: colors.warningSoft },
 });
