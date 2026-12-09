@@ -39,6 +39,14 @@ export function AppointmentDetailScreen({ navigation, route }: NativeStackScreen
   // Always show the appointment in the phone's own time zone (the zone the user lives in), not the business's.
   const me = deviceZone(tz);
   const active = a?.status === 'scheduled';
+  const started = !!a && new Date(a.start_at).getTime() <= Date.now();
+  const outcome = async (kind: 'complete' | 'no_show') => {
+    if (!scope || busy) return;
+    setBusy(true);
+    try { setA(kind === 'complete' ? await api.completeAppointment(scope, locationUid, uid) : await api.noShowAppointment(scope, locationUid, uid)); }
+    catch (e) { Alert.alert('Could not update', e instanceof Error ? e.message : 'Try again.'); }
+    finally { setBusy(false); }
+  };
   // Only ever hand a Zoom participant link to the system (Zoom app or browser): https, a zoom host, nothing else.
   const joinUrl = active && a?.meeting?.type === 'zoom' && /^https:\/\/([a-z0-9-]+\.)*zoom\.(us|com)\/j\/\d{9,12}/i.test(a.meeting.join_url ?? '') ? a.meeting.join_url! : null;
   const joinZoom = () => { if (joinUrl) void Linking.openURL(joinUrl).catch(() => Alert.alert('Could not open Zoom', 'Try again, or open the link from the web.')); };
@@ -61,6 +69,13 @@ export function AppointmentDetailScreen({ navigation, route }: NativeStackScreen
           </ListGroup>
           {a.cancellation_reason ? <Text size={14} color={colors.textSecondary}>Reason: {a.cancellation_reason}</Text> : null}
           {joinUrl ? <Button title="Join Zoom meeting" onPress={joinZoom} /> : null}
+          {started && a.status !== 'cancelled' ? (
+            <View style={s.actions}>
+              {active ? <Button title="Mark as completed" disabled={busy} onPress={() => void outcome('complete')} /> : null}
+              {active ? <Button title="Mark as no-show" variant="secondary" disabled={busy} onPress={() => void outcome('no_show')} /> : null}
+              {a.contact ? <Button title="Book a follow-up" variant="secondary" disabled={busy} onPress={() => navigation.navigate('NewAppointment', { locationUid, bookingTypeName: a.title, contact: a.contact! })} /> : null}
+            </View>
+          ) : null}
           {active ? (
             <View style={s.actions}>
               <Button title="Reschedule" variant="secondary" disabled={busy} onPress={() => navigation.navigate('NewAppointment', { rescheduleUid: a.uid, locationUid, bookingTypeName: a.title, date: ymdInZone(a.start_at, tz) })} />

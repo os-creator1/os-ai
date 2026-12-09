@@ -64,6 +64,14 @@ describe('NewAppointmentScreen', () => {
     await waitFor(() => expect(nav.replace).toHaveBeenCalledWith('AppointmentDetail', { uid: 'a1', locationUid: 'l1' }));
   });
 
+  it('starts with the contact already chosen when booking a follow-up', async () => {
+    const a = api({ bookAppointment: jest.fn(async () => appt) });
+    await signedIn(<NewAppointmentScreen navigation={nav} route={{ key: 'k', name: 'NewAppointment', params: { date: '2027-03-01', contact: { uid: 'k1', name: 'Ann Lee', phone: '+15551110001' } } } as any} />, a);
+    await fireEvent.press(await screen.findByText('10:00'));
+    await fireEvent.press(screen.getByText('Book appointment'));
+    await waitFor(() => expect(a.bookAppointment).toHaveBeenCalledWith(expect.anything(), 'l1', { booking_type_uid: 't1', contact_uid: 'k1', date: '2027-03-01', time: '10:00' }));
+  });
+
   it('keeps the form and offers fresh times when the slot was just taken', async () => {
     const a = api({ bookAppointment: jest.fn(async () => { throw new ApiError(409, 'slot_unavailable', 'taken', false, null, day(['11:00'])); }) });
     await signedIn(<NewAppointmentScreen navigation={nav} route={{ key: 'k', name: 'NewAppointment', params: { date: '2027-03-01' } } as any} />, a);

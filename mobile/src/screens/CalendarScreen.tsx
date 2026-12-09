@@ -10,7 +10,7 @@ import type { RootStack } from '../navigation/types';
 import { colors, radius, space } from '../theme';
 import { useTopInset } from './ui';
 
-type Mode = 'agenda' | 'day';
+type Mode = 'agenda' | 'day' | 'past';
 const FALLBACK_TZ = 'UTC';
 
 /** Calendar tab (design "Agenda" and "Day"): real appointments across the Locations this person may reach, in the BUSINESS time zone. */
@@ -40,7 +40,9 @@ export function CalendarScreen() {
         if (mine === seq.current) { setTz(zone); setSelected(todayInZone(zone)); }
       }
       const base = mode === 'day' ? selected : todayInZone(zone);
-      const r = await api.appointments(scope, mode === 'day' ? weekDays(base)[0] : base, mode === 'day' ? weekDays(base)[6] : addDays(base, 30));
+      const r = mode === 'past'
+        ? await api.appointments(scope, addDays(base, -30), base)
+        : await api.appointments(scope, mode === 'day' ? weekDays(base)[0] : base, mode === 'day' ? weekDays(base)[6] : addDays(base, 30));
       if (mine === seq.current) setItems(r.data);
     } catch (e) {
       if (mine === seq.current) setError(e instanceof Error ? e.message : 'Could not load the calendar.');
@@ -52,6 +54,8 @@ export function CalendarScreen() {
 
   const open = (a: Appointment) => nav.navigate('AppointmentDetail', { uid: a.uid, locationUid: a.location_uid });
   const live = (items ?? []).filter((a) => a.status !== 'cancelled');
+  // Past = already ended, newest first. Fetched for the last 30 days.
+  const past = live.filter((a) => new Date(a.end_at).getTime() <= Date.now()).sort((x, y) => y.start_at.localeCompare(x.start_at));
   const today = todayInZone(tz);
 
   return (
@@ -60,13 +64,13 @@ export function CalendarScreen() {
         <LargeTitle>Calendar</LargeTitle>
         <IconButton icon="plus" accessibilityLabel="New appointment" filled color={colors.onBrand} onPress={() => nav.navigate('NewAppointment', { date: selected })} testID="new-appointment" />
       </View>
-      <View style={s.seg}><SegmentedControl<Mode> options={[{ value: 'agenda', label: 'Agenda' }, { value: 'day', label: 'Day' }]} value={mode} onChange={setMode} testID="calendar-mode" /></View>
+      <View style={s.seg}><SegmentedControl<Mode> options={[{ value: 'agenda', label: 'Agenda' }, { value: 'day', label: 'Day' }, { value: 'past', label: 'Past' }]} value={mode} onChange={setMode} testID="calendar-mode" /></View>
 
       {mode === 'day' ? <WeekStrip selected={selected} today={today} onSelect={setSelected} /> : null}
 
       {error && items === null ? <ErrorState message={error} onRetry={() => void load()} /> : items === null ? <SkeletonList rows={5} /> : (
         <ScrollView refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />} contentContainerStyle={s.content}>
-          {mode === 'agenda' ? <Agenda items={live} tz={tz} today={today} onOpen={open} onNew={() => nav.navigate('NewAppointment', { date: today })} /> : <DayView items={live.filter((a) => ymdInZone(a.start_at, tz) === selected)} tz={tz} day={selected} onOpen={open} />}
+          {mode === 'past' ? <Past items={past} tz={tz} onOpen={open} /> : mode === 'agenda' ? <Agenda items={live} tz={tz} today={today} onOpen={open} onNew={() => nav.navigate('NewAppointment', { date: today })} /> : <DayView items={live.filter((a) => ymdInZone(a.start_at, tz) === selected)} tz={tz} day={selected} onOpen={open} />}
         </ScrollView>
       )}
     </View>
@@ -102,8 +106,25 @@ function Card({ a, tz, onOpen }: { a: Appointment; tz: string; onOpen: (a: Appoi
         <Text weight="700" numberOfLines={1}>{a.title}</Text>
         <Text size={13.5} color={colors.textSecondary} numberOfLines={1}>{timeInZone(a.start_at, tz)} – {timeInZone(a.end_at, tz)}{a.contact?.name ? ` · ${a.contact.name}` : ''}</Text>
       </View>
-      {a.status !== 'scheduled' ? <Pill label={a.status === 'no_show' ? 'No-show' : 'Completed'} tone="neutral" /> : null}
+      {a.status !== 'scheduled' ? <Pill label={a.status === 'no_show' ? 'No-show' : 'Completed'} tone={a.status === 'no_show' ? 'danger' : 'success'} /> : null}
+      {a.status === 'scheduled' && new Date(a.end_at).getTime() <= Date.now() ? <Pill label="Set outcome" tone="warning" /> : null}
     </Pressable>
+  );
+}
+
+function Past({ items, tz, onOpen }: { items: Appointment[]; tz: string; onOpen: (a: Appointment) => void }) {
+  if (items.length === 0) return <EmptyState icon="calendar" title="No past meetings" message="Meetings from the last 30 days will show here." />;
+  const groups = new Map<string, Appointment[]>();
+  items.forEach((a) => { const k = ymdInZone(a.start_at, tz); groups.set(k, [...(groups.get(k) ?? []), a]); });
+  return (
+    <>
+      {[...groups.entries()].map(([day, list]) => (
+        <View key={day} style={s.group}>
+          <Text size={12} weight="700" color={colors.textSecondary} style={s.groupTitle}>{longDay(day).toUpperCase()}</Text>
+          {list.map((a) => <Card key={a.uid} a={a} tz={tz} onOpen={onOpen} />)}
+        </View>
+      ))}
+    </>
   );
 }
 

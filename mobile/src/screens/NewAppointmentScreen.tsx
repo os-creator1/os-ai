@@ -53,6 +53,10 @@ export function NewAppointmentScreen({ navigation, route }: NativeStackScreenPro
     setChangingZone(c !== null && guess === null); // unknown area: ask straight away
   };
 
+  // Follow-up from a past meeting: start with that contact already chosen.
+  useEffect(() => { if (p?.contact) pickContact(p.contact); // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p?.contact?.uid]);
+
   const addContact = async () => {
     if (!scope || !locationUid || busy) return;
     setBusy(true); setAddError(null);
