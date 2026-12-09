@@ -14,9 +14,9 @@ namespace App\Library\Website\Seo;
  * - The Sitemap: line appears only when the sitemap would actually list
  *   at least one indexable page.
  * - The sitemap lists the canonical, indexable pages of the published
- *   snapshot. `lastmod` is omitted on purpose: a snapshot knows when the
- *   whole site was last published, not when each page last changed, and
- *   a lastmod that is merely "the publish date" is noise to crawlers.
+ *   snapshot. A page carries `lastmod` only when its own last content
+ *   change is known accurately (WebsitePageLastModified); a lastmod that
+ *   is merely "the publish date" would be noise to crawlers.
  */
 final class WebsiteCrawlFiles
 {
@@ -77,8 +77,38 @@ final class WebsiteCrawlFiles
             return null;
         }
 
-        $entries = implode('', array_map(fn (string $url) => '<url><loc>'.htmlspecialchars($url, ENT_XML1 | ENT_QUOTES, 'UTF-8').'</loc></url>', $urls));
+        $lastmod = self::pageLastModified($domain, $snapshot);
+
+        $entries = implode('', array_map(function (string $url) use ($lastmod) {
+            $entry = '<url><loc>'.htmlspecialchars($url, ENT_XML1 | ENT_QUOTES, 'UTF-8').'</loc>';
+
+            if (isset($lastmod[$url])) {
+                $entry .= '<lastmod>'.$lastmod[$url].'</lastmod>';
+            }
+
+            return $entry.'</url>';
+        }, $urls));
 
         return '<?xml version="1.0" encoding="UTF-8"?>'."\n".'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'.$entries.'</urlset>'."\n";
+    }
+
+    /** @return array<string, string> canonical page URL => accurate lastmod, only for pages whose change time is known */
+    private static function pageLastModified(string $domain, array $snapshot): array
+    {
+        $out = [];
+
+        foreach ((array) ($snapshot['pages'] ?? []) as $page) {
+            if (! is_array($page) || (empty($page['is_home']) && ($page['slug'] ?? null) === null)) {
+                continue;
+            }
+
+            $time = WebsitePageLastModified::of($page);
+
+            if ($time !== null) {
+                $out['https://'.$domain.(! empty($page['is_home']) ? '/' : '/'.$page['slug'])] = $time;
+            }
+        }
+
+        return $out;
     }
 }

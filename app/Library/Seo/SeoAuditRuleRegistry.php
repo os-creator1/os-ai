@@ -40,9 +40,13 @@ use App\Enums\Seo\SeoAuditSeverity;
  * rule fires only for a page the CUSTOMER chose to hide from search, which
  * they can change.
  *
- * LOCATION-PAGE RULES ARE DEFERRED (G-1) until Website provides a canonical
- * page<->Location association. Nothing here infers Location ownership from a
- * slug, a URL or page text.
+ * AREA (PLACE) PAGES. Since the page-intent map, a page records whether it is
+ * an area page and for which place (stored role, else the legacy slug
+ * convention WebsitePageIntentClassifier already applies). Rule set v2 adds
+ * one rule on that basis — `place_page_near_duplicate` — because an area page
+ * that differs from its siblings only by the place name is a doorway page
+ * under Google's spam policies, and the owner can fix it in the page editor.
+ * It still infers nothing about Business LOCATIONS (G-1 stands for those).
  *
  * The 60/70 character thresholds are CONVENTIONAL GUIDANCE, not Google-stated
  * requirements (§8.7). They are labelled "recommended" in the copy and live in
@@ -65,7 +69,7 @@ final class SeoAuditRuleRegistry
      * already-audited revision can be re-audited under a new rule set without
      * destroying the old result.
      */
-    public const VERSION = 1;
+    public const VERSION = 2;
 
     /** §8.7 — a finding's `facts` may hold at most this many keys. */
     public const MAX_FACT_KEYS = 8;
@@ -85,6 +89,8 @@ final class SeoAuditRuleRegistry
     public const PAGE_MARKED_NOINDEX = 'page_marked_noindex';
 
     public const ASSET_MISSING_ALT = 'asset_missing_alt';
+
+    public const PLACE_PAGE_NEAR_DUPLICATE = 'place_page_near_duplicate';
 
     // EXTERNAL-ONLY rules (External Website Audit Mode V1). They fire only when the audit SOURCE supplied
     // the fact they need, which only a crawl of the owner's own site does; a hosted revision never supplies
@@ -172,6 +178,14 @@ final class SeoAuditRuleRegistry
             'title' => 'Images without a description',
             'template' => '{asset_count} image(s) on your site have no image description. A description tells search engines, and people using a screen reader, what the image shows.',
             'facts' => ['asset_count'],
+        ],
+        // v2. Area pages whose words are nearly the same once their place names are set aside.
+        self::PLACE_PAGE_NEAR_DUPLICATE => [
+            'severity' => SeoAuditSeverity::Warning,
+            'site_level' => false,
+            'title' => 'Area page reads like another area page',
+            'template' => 'This area page uses almost the same words as {similar_to} other area page(s) ({similarity_percent}% the same once the place names are set aside). Search engines treat pages that differ only by the place name as low quality. Add something true about this area: a venue you worked at, how travel and setup work there, or photos from an event there.',
+            'facts' => ['similar_to', 'similarity_percent'],
         ],
     ];
 
