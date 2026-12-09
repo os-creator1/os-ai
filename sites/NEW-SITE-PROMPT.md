@@ -33,12 +33,16 @@ Build a complete, local-SEO-audited static website for the business below. Use t
 - **Venues they have actually worked at, per city** (optional):
 - **Photos and videos** (attached folder/zip of originals, or "use the current website"):
 - **Photos of the team and equipment, short videos** (optional):
-- **Client preview on MotionGrove:** yes / no
 
 ## 2. Task contract (the scope of this one task)
 
 - **Branch:** the development branch this session is assigned. If none is assigned, create `claude/<folder name>-site` from the latest `main`. Work only there.
-- **Files:** only `sites/<folder name>/`, plus `public/preview<8 random digits>/` if the preview is "yes". No application code, routes, config, migrations or dependencies.
+- **Where it goes live: always the MotionGrove preview link, nowhere else.** The site is published as a hidden, no-login folder `public/preview<8 random digits>/` in this repo. The MotionGrove server (Forge, web root `public/`) serves it at `https://motiongrovebooth.com/preview<digits>/index.html` once `main` is deployed. This is how the Mae site went live (`public/preview62741288/`).
+  - Do **not** ask where to host it.
+  - Do **not** set up GitHub Pages, Netlify, Cloudflare or the client's own domain or host.
+  - Do **not** ask for any login.
+  - Moving the site to the client's own domain later is my job, outside this task.
+- **Files:** only `sites/<folder name>/` and `public/preview<8 random digits>/`. No application code, routes, config, migrations or dependencies.
 - **Database:** none. No production data, credentials or deployment.
 - **Verification** (commands run from `sites/<folder name>/`):
   - `python3 -I tools/build.py` builds every page.
@@ -192,12 +196,13 @@ Serve `site/` locally and use the pre-installed Playwright to screenshot the fol
 
 Look at every screenshot. Fix layout bugs, uneven columns, overflow, missing media and contrast problems, then rebuild and re-check.
 
-## 10. Client preview (only if section 1 says yes)
+## 10. Client preview link (always; this is how the site goes live)
 
-1. Run `python3 -I tools/preview.py ../../public/preview<8 random digits>`. The preview copy is noindex, with folder links pointing at `index.html`, and without 404, robots or sitemap files.
+1. Pick 8 random digits. From `sites/<folder name>/`, run `python3 -I tools/preview.py ../../public/preview<digits>`. The preview copy is noindex, with folder links pointing at `index.html`, and without 404, robots or sitemap files.
 2. Serve `public/` locally and click through the preview path with Playwright: no 4xx, no script errors.
 3. Delete any stray screenshots before committing. Nothing else may land in `public/`.
-4. After the merge, the link is `https://motiongrovebooth.com/preview<digits>/index.html`, live once `main` is deployed on Forge.
+4. Commit the folder in the same PR. After the merge, the link is `https://motiongrovebooth.com/preview<digits>/index.html`, live once `main` is deployed on Forge.
+5. Check it once with `curl`. If it returns 404, say "merged; live after the next Forge deploy of `main`". That is the only hosting step, and it is mine.
 
 ## 11. Finish
 
@@ -207,7 +212,7 @@ Look at every screenshot. Fix layout bugs, uneven columns, overflow, missing med
   - pages built and the checker result;
   - what you couldn't get (e.g. only N reviews collectable);
   - the owner questions;
-  - the preview link if built;
+  - the preview link `https://motiongrovebooth.com/preview<digits>/index.html`;
   - a **Sources** list of the websites used for the venue and vendor research.
 
 ====================================================================================================
