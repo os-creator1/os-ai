@@ -24,6 +24,7 @@ content/         the extracted page content (JSON) and:
   _alt.json      alt text for every photo and video (written from the images)
   _media.json    original URL -> local file, size and kind
   _reviews.json  the Google reviews shown on the site
+  _local.json    recommended venues and vendors for each city page (re-check yearly)
 tools/
   extract.py     saved maephotobooth.com pages -> content/*.json
   media.py       downloaded originals -> site/media + content/_media.json
@@ -56,6 +57,6 @@ New photos: add the alt text to `content/_alt.json`, then run `python3 -I tools/
 ## Before going live
 
 - **Quote form:** a static host has no server, so the form opens the visitor's email app with the details filled in and addressed to maephotobooths@gmail.com. To receive submissions directly, give the `<form data-quote>` an `action` URL from a form service (Formspree, Netlify Forms, Basin and so on). The script then lets the form post normally.
-- **Reviews:** the 8 Google reviews are a snapshot taken from the current site's review widget. The rating and count (5.0 from 115 reviews, as on the Google profile on 9 Dec 2026) are set once in `BIZ` in `tools/build.py`; update them and rebuild when they change.
+- **Reviews:** the 8 Google reviews are a snapshot taken from the current site's review widget; each page shows a random 2–3 of them (seeded by the page, so rebuilds are stable). Add more to `_reviews.json` and they join the mix. The rating and count (5.0 from 115 reviews, as on the Google profile on 9 Dec 2026) are set once in `BIZ` in `tools/build.py`; update them and rebuild when they change.
 - **Name, address, hours:** set in `BIZ` in `tools/build.py`, copied from the Google Business Profile on 9 Dec 2026. If the profile changes (hours, address, name), change `BIZ` to match exactly.
 - **Canonical URLs** point at https://maephotobooth.com/, assuming the site goes live on that domain.

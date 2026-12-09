@@ -16,6 +16,7 @@ mockup (see site/assets/css/site.css).
 import html as H
 import json
 import os
+import random
 import re
 import sys
 
@@ -114,7 +115,8 @@ def load(name):
 MEDIA = load("_media")
 REVIEWS = load("_reviews")
 SEO = load("_seo")      # per-page title, description, h1 and subtitle
-ALT = load("_alt")      # alt text for every photo and video, written from the images
+ALT = load("_alt")
+LOCAL = load("_local")  # venues and vendors recommended on each city page      # alt text for every photo and video, written from the images
 PAGES = {f[:-5]: load(f[:-5]) for f in sorted(os.listdir(CONTENT)) if f.endswith(".json") and not f.startswith("_")}
 
 
@@ -325,14 +327,12 @@ REVIEW_TOPICS = {
 
 
 def pick_reviews(slug, n=3):
-    """Real Google reviews, most detailed first; ones that match the page's topic lead."""
+    """A random mix of the real Google reviews, seeded by the page so rebuilds don't reshuffle it.
+    On a page with a topic, the most detailed review that matches it leads (e.g. the Sweet 16 one on Party)."""
+    rng = random.Random(slug)
     topic = REVIEW_TOPICS.get(slug)
-    ranked = sorted(REVIEWS, key=lambda r: (not (topic and re.search(topic, r["text"], re.I)), -len(r["text"])))
-    if slug.startswith("locations_"):
-        # no review names a city, so give each city page a different set rather than one block repeated eight times
-        i = [s for s, _ in LOCATIONS].index(slug)
-        ranked = [ranked[i % 3]] + [r for k, r in enumerate(ranked[3:]) if (k + i) % 5 < 2]
-    return ranked[:n]
+    lead = [] if not topic else sorted((r for r in REVIEWS if re.search(topic, r["text"], re.I)), key=lambda r: -len(r["text"]))[:1]
+    return lead + rng.sample([r for r in REVIEWS if r not in lead], n - len(lead))
 
 
 def reviews_html(ctx, limit=None, reviews=None):
@@ -790,6 +790,23 @@ def city_booths_band(ctx, slug):
     return band
 
 
+def local_band(ctx, slug, tone):
+    """Venues and vendors we recommend in the city: local knowledge, not a list of past events."""
+    city = city_of(slug)
+    data = LOCAL[city]
+    venues = "".join('<li><span><strong>%s</strong><br><span class="muted">%s</span></span></li>' % (esc(n), esc(d)) for n, d in data["venues"])
+    vendors = "".join('<li><span><strong>%s</strong> · %s<br><span class="muted">%s</span></span></li>' % (esc(n), esc(k), esc(d))
+                      for n, k, d in data["vendors"])
+    return ('<section class="band%s"><div class="wrap stack"><div><p class="eyebrow">Local recommendations</p>'
+            '<h2 class="h2">Venues &amp; vendors we recommend in %s</h2></div>'
+            '<div class="split"><div class="split-body"><h3 class="h3">%s venues</h3><ul class="diamonds">%s</ul></div>'
+            '<div class="split-body"><h3 class="h3">%s-area vendors</h3><ul class="diamonds">%s</ul>'
+            '<p class="muted" style="font-size:14px">Independent businesses we suggest to hosts planning in %s; '
+            'we are not affiliated with them. Check availability with each one directly, and ask your venue about photo booth space and power.</p>'
+            '</div></div></div></section>'
+            % (" band--alt" if tone else "", city, city, venues, city, vendors, city))
+
+
 def city_map_band(ctx, slug, tone):
     """Map and nearby areas: the route from our Montgomery base, or the listing itself for the home city."""
     city = city_of(slug)
@@ -873,6 +890,8 @@ def build_generic(slug):
     is_city = slug.startswith("locations_")
     if is_city and not any("class=\"cards\"" in p for p in parts):
         extra.append(city_booths_band(ctx, slug))
+    if is_city:
+        extra.append(lambda t: local_band(ctx, slug, t))
     if (slug in SERVICE_PAGES or is_city) and not any('class="reviews"' in p for p in parts):
         extra.append(lambda t: reviews_band(ctx, t))
     if is_city:

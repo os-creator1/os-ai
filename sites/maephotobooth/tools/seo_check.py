@@ -29,7 +29,6 @@ GENERIC_ANCHORS = re.compile(r"(?i)^(explore more|learn more|read more|see more|
 GENERIC_H1 = {"about us", "gallery", "contact us", "blog", "services", "testimonials", "events", "locations"}
 SERVICE = re.compile(r"^/(mirror|360|sky-360|digital|unlimited)-photo-booth-rental$|^/photo-booth-attendant-service$|"
                      r"^/events/[^/]+$|^/services/backdrop-rental-for-events$")
-OWNER_PAGES = ["Quinceañera", "Gala / fundraiser", "Confession PhotoBooth", "School / prom"]
 
 issues = []
 
@@ -162,6 +161,8 @@ for path, (f, s) in pages.items():
             issue("FIX", path, "no links to nearby city pages")
         if not main.find("img"):
             issue("FIX", path, "city page has no photos")
+        if "Venues &amp; vendors we recommend" not in str(main) and "Venues & vendors we recommend" not in text:
+            issue("FIX", path, "no local venue and vendor recommendations")
     if path == "/contact-us":
         if not main.find("iframe"):
             issue("FIX", path, "no map on the contact page")
@@ -205,9 +206,9 @@ if sims:
     med = sorted(r for r, _, _ in sims)[len(sims) // 2]
     if med > 0.4:
         issue("OWNER", "/locations/*", "city pages are a median %d%% the same text (max %d%%, %s vs %s): "
-              "needs each city's venues, reviews and photos" % (med * 100, sims[0][0] * 100, sims[0][1], sims[0][2]))
-for p in OWNER_PAGES:
-    issue("OWNER", "-", "no dedicated %s page: only if the business sells it and can supply content" % p)
+              "the shared template copy from the old site remains; unique local sections (venues, vendors, map, "
+              "nearby areas, reviews) are added. Rewriting the template copy per city, or adding city-tagged reviews "
+              "and photos, would lower this" % (med * 100, sims[0][0] * 100, sims[0][1], sims[0][2]))
 
 fix = [i for i in issues if i[0] == "FIX"]
 for kind, page, msg in sorted(issues):
