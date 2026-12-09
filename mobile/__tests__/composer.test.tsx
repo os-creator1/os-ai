@@ -53,6 +53,17 @@ async function open(api = fakeApi()) {
 async function type(text: string) { await fireEvent.changeText(screen.getByLabelText('Message'), text); }
 
 describe('composer', () => {
+  it('keeps an accepted message on screen as Sent when the refreshed history does not list it yet', async () => {
+    const api = fakeApi();
+    await open(api); // the server history still has only the inbound message
+    await type('Are you free Friday?');
+    await fireEvent.press(screen.getByLabelText('Send'));
+    await waitFor(() => expect(api.reply).toHaveBeenCalledTimes(1));
+    await waitFor(() => screen.getByText('Sent'));
+    expect(screen.getByText('Are you free Friday?')).toBeTruthy();
+    expect(screen.queryByText('Sending…')).toBeNull();
+  });
+
   it('sends the trimmed text with a UUID idempotency key, clears the box and refreshes the thread', async () => {
     const api = fakeApi();
     await open(api);

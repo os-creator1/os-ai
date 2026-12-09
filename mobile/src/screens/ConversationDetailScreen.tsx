@@ -25,7 +25,7 @@ type Pending = {
   body: string;
   /** The photo/video that goes with this message: a resend of the SAME key re-sends the same file. */
   media?: PickedMedia | null;
-  state: 'sending' | 'failed';
+  state: 'sending' | 'failed' | 'accepted';
   error?: string;
   /** retry = server recorded a failed bubble (use /retry); reply = nothing recorded, resend the SAME key. */
   mode: 'reply' | 'retry';
@@ -279,7 +279,10 @@ function ConversationThread({ route, navigation }: Props) {
         }
         return;
       }
-      setPending((p) => p.filter((x) => x.key !== key));
+      // The server accepted it. load() already dropped the bubble if the history now contains it; if it does NOT (yet), keep it on
+      // screen as sent rather than letting the message vanish.
+      const inHistory = (dataRef.current?.messages ?? []).some((m) => m.send_uid === key);
+      setPending((p) => (inHistory ? p.filter((x) => x.key !== key) : p.map((x) => (x.key === key ? { ...x, state: 'accepted', error: undefined, canRetry: false } : x))));
       setRetryAttempts((p) => {
         const next = { ...p };
         delete next[key];
@@ -525,7 +528,7 @@ function Bubble({ item, retryAttempt, onRetry }: {
         <View style={[s.metaRow, s.metaOut]}>
           {failed ? <Icon name="alert-circle" size={13} color={colors.danger} /> : null}
           <Text size={12} weight={failed ? '600' : '400'} color={failed ? colors.danger : colors.textSecondary} style={s.metaText}>
-            {failed ? item.error : 'Sending…'}
+            {failed ? item.error : item.state === 'accepted' ? 'Sent' : 'Sending…'}
           </Text>
         </View>
         {failed && item.canRetry ? <RetryLink onPress={() => onRetry(item.key, item.body, item.mode, item.media)} /> : null}
