@@ -246,3 +246,16 @@ td{color:var(--g1)}tr:last-child td{border-bottom:0}
 @media (max-width:560px){.hero-photo,.page-hero .hero-photo{min-height:250px}}
 .hero-photo img{top:auto;bottom:0;height:132%}
 .h1{font-size:clamp(42px,5.1vw,92px)}
+
+/* portrait hero photo: show the whole booth on desktop and phones */
+.hero-photo.tall img{top:0;bottom:auto;height:100%;object-position:50% 45%}
+/* phones and tablets: frames follow the photo's shape so nothing is cut off */
+@media (max-width:1000px){
+  .hero-photo,.page-hero .hero-photo{min-height:0;aspect-ratio:1/1;flex:none}
+  .hero-photo.tall{aspect-ratio:3/4}
+  .hero-photo img,.hero-photo.tall img{top:0;bottom:auto;height:100%}
+  .row-media,.row--flip .row-media{min-height:0;aspect-ratio:1/1}
+  .svc-img{height:auto;aspect-ratio:1/1}
+  .strip figure{aspect-ratio:1/1}
+}
+@media (max-width:560px){.hero-photo,.page-hero .hero-photo{min-height:0}}

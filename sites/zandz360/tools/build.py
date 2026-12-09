@@ -487,9 +487,9 @@ def build_home():
     hero = ('<section class="hero" id="top"><div class="hero-copy"><h1 class="eyebrow">%s</h1>'
             '<p class="display">Houston’s <em>hottest</em> photobooth.</p>'
             '<div class="hero-row"><p class="lead">Weddings, quinceañeras, birthdays and corporate events. All-day rentals across Houston and surrounding areas.</p>%s</div></div>'
-            '<div class="hero-side"><div class="hero-photo">%s</div><div class="stats"><div class="stat"><b>360°</b><span>Spin booth</span></div>'
+            '<div class="hero-side"><div class="hero-photo tall">%s</div><div class="stats"><div class="stat"><b>360°</b><span>Spin booth</span></div>'
             '<div class="stat"><b>∞</b><span>Photo sessions</span></div><div class="stat"><b>HTX</b><span>&amp; surrounding</span></div></div></div></section>'
-            % (esc(seo["h1"]), btns([("Request a quote", "#book"), ("Call " + BIZ["phone"], "tel:" + BIZ["tel"])], ctx), bg_image("ballroom-360", ctx)))
+            % (esc(seo["h1"]), btns([("Request a quote", "#book"), ("Call " + BIZ["phone"], "tel:" + BIZ["tel"])], ctx), bg_image("motion-blur-360", ctx)))
     intro = ('<section class="band"><div class="wrap split"><div class="split-head"><p class="eyebrow">About ZandZ360</p><h2 class="h2">%s</h2></div>'
              '<div class="split-body"><div class="prose">%s</div><div class="btns"><a class="btn" href="%s">About ZandZ360</a><a class="btn" href="%s">Compare all photo booth services</a></div></div></div></section>'
              % (esc(page["intro_h2"]), page["intro"], ctx.url("about-us"), ctx.url("services")))
