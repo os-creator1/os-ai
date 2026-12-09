@@ -89,12 +89,6 @@
                 <select id="fb-s-pipeline" class="mgf-in" data-bind="opportunity_pipeline_id"></select>
             </div>
         </section>
-
-        <section class="mgf-card" aria-labelledby="mgf-s-where">
-            <h2 id="mgf-s-where">Where it's offered</h2>
-            <span style="font-size:13.5px;color:var(--mgf-mute2);margin-top:-8px">Each location gets its own link, so you know where every response came from.</span>
-            @include('customer.business.forms._deployments', ['formScope' => $formScope])
-        </section>
     </div>
 
     <aside class="mgf-colside" aria-label="Live preview">
@@ -105,3 +99,8 @@
         <span class="mgf-savenote" id="fb-settings-note" data-state="saved" role="status" aria-live="polite">@include('customer.business.forms._icon', ['n' => 'check']) <span>Changes save automatically</span></span>
     </aside>
 </div>
+
+<section class="mgf-card mgw-card" aria-label="Where it's offered">
+    @include('customer.business.forms._deployments', ['formScope' => $formScope])
+</section>
+
