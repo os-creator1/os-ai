@@ -100,13 +100,6 @@
    "id": "video-party",
    "alt": "Woman in a sequin burgundy dress posing for a 360 photo booth video with the ZandZ360 logo in the corner",
    "poster_at": 3
-  },
-  {
-   "src": "old",
-   "file": "normal_65df6176350a5.mp4",
-   "id": "video-audio-guest-book",
-   "alt": "Explainer video introducing the telephone audio guest book on a white table in front of a wood wall",
-   "poster_at": 3
   }
  ],
  "added": [
@@ -139,7 +132,17 @@
    "file": "22.jpg",
    "id": "guests-holding-photo-strips",
    "alt": "Three smiling guests in black outfits holding photo strips on a red carpet with a 360 booth and stanchions behind them"
+  },
+  {
+   "file": "24.jpg",
+   "id": "audio-guest-book-phone",
+   "alt": "Ornate antique-style gold telephone with a rotary dial and coiled cord on a black velvet table beside candles and flowers in a lit ballroom"
+  },
+  {
+   "file": "25.jpg",
+   "id": "guest-on-audio-guest-book",
+   "alt": "Smiling guest in a black dress holding the receiver of the gold telephone audio guest book at a candlelit reception"
   }
  ],
- "_note_added": "Photos the owner sent later (added with tools/add_media.py). 19.jpg has a headline baked into the image, so it appears in the gallery and as a full-width image, not as a cropped hero."
+ "_note_added": "Photos the owner sent later (added with tools/add_media.py). 19.jpg has a headline baked into the image, so it appears in the gallery and as a full-width image, not as a cropped hero. 24.jpg and 25.jpg replace the old-site audio guest book video, whose white telephone the owner no longer has."
 }

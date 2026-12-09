@@ -140,6 +140,8 @@ def media_html(mid, ctx, eager=False, zoom=False, cls="", ratio=None):
         img = '<img src="%s" width="%d" height="%d" alt="%s" %s>' % (ctx.asset(m["src"]), m["w"], m["h"], esc(alt), load)
         if zoom:
             img = '<button type="button" data-zoom aria-label="Enlarge photo: %s">%s</button>' % (esc(alt), img)
+        if m["h"] > m["w"] * 1.2:
+            cls += " portrait"
         return '<figure class="frame %s">%s</figure>' % (cls, img)
     ctx.videos += 1
     pattr = "poster" if ctx.videos <= 4 else "data-poster"
@@ -149,7 +151,7 @@ def media_html(mid, ctx, eager=False, zoom=False, cls="", ratio=None):
 
 
 # horizontal focus (percent) for wide hero photos, so the booth stays in frame when the panel is cropped
-FOCUS = {"selfie-group-ballroom": "28%", "wedding-couple-360": "50%", "guests-holding-photo-strips": "50%"}
+FOCUS = {"audio-guest-book-phone": "50%", "selfie-group-ballroom": "28%", "wedding-couple-360": "50%", "guests-holding-photo-strips": "50%"}
 
 
 def bg_image(mid, ctx, eager=True):
