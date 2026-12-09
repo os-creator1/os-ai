@@ -1390,6 +1390,14 @@
             // writes manage_seo; both need the SeoModule entitlement (Planned
             // until Sub-slice H, so 404 today). Every record is addressed by uid
             // and resolved through the Business; no redirect or click-tracking.
+            // Local SEO "After every event": finished events, the owner's venue/city/photos, and the switch for automatic
+            // review requests. view_seo reads, manage_seo writes; SeoModule entitlement; follow-ups by uid inside the Business.
+            Route::get('/events', 'Business\LocalSeoEventsController@events')->name('events.index');
+            Route::post('/events/settings', 'Business\LocalSeoEventsController@saveSettings')->middleware('throttle:30,1')->name('events.settings');
+            Route::post('/events/sync', 'Business\LocalSeoEventsController@sync')->middleware('throttle:10,1')->name('events.sync');
+            Route::post('/events/{followUpUid}/complete', 'Business\LocalSeoEventsController@complete')->middleware('throttle:30,1')->name('events.complete');
+            Route::post('/events/{followUpUid}/skip', 'Business\LocalSeoEventsController@skip')->middleware('throttle:30,1')->name('events.skip');
+
             Route::get('/reviews', 'Business\SeoReviewsController@reviews')->name('reviews.index');
             Route::put('/reviews/locations/{locationUid}/link', 'Business\SeoReviewsController@saveLink')->middleware('throttle:30,1')->name('reviews.link.save');
             Route::post('/reviews/locations/{locationUid}/link/clear', 'Business\SeoReviewsController@clearLink')->middleware('throttle:30,1')->name('reviews.link.clear');

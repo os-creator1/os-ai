@@ -170,6 +170,71 @@ final class MobilePushSender
     }
 
     /**
+     * Local SEO "After every event": an event just finished, and the owner can add the venue and a few photos. Privacy-safe like
+     * every push: a fixed generic line (no client name, venue or date); the phone opens the follow-up and fetches the details
+     * through the authorized API. One push per (device, follow-up).
+     *
+     * @param  iterable<MobileDevice>  $devices
+     */
+    public function sendEventFollowUp(iterable $devices, string $dedupeKey, string $businessUid, string $followUpUid): int
+    {
+        if (! (bool) config('mobile.push.enabled') || ! (bool) config('mobile.push.event_followups')) {
+            return 0;
+        }
+
+        $claimed = [];
+        $messages = [];
+
+        foreach ($devices as $device) {
+            $token = (string) $device->push_token;
+
+            if (! self::validToken($token)) {
+                $this->clearToken($device);
+
+                continue;
+            }
+
+            try {
+                $row = DB::table('mobile_push_deliveries')->insertGetId([
+                    'mobile_device_id' => $device->id, 'dedupe_key' => $dedupeKey, 'status' => 'pending', 'created_at' => now(), 'updated_at' => now(),
+                ]);
+            } catch (UniqueConstraintViolationException) {
+                continue;
+            }
+
+            $claimed[] = [$device, $row];
+            $messages[] = [
+                'to' => $token, 'title' => self::TITLE, 'body' => 'An event just finished. Add the venue and a few photos.', 'sound' => 'default', 'priority' => 'default', 'channelId' => 'default',
+                'data' => ['v' => 1, 't' => 'event_followup', 'b' => $businessUid, 'c' => $followUpUid],
+            ];
+        }
+
+        if ($messages === []) {
+            return 0;
+        }
+
+        try {
+            $tickets = $this->transport->send($messages);
+        } catch (\Throwable $e) {
+            DB::table('mobile_push_deliveries')->whereIn('id', array_column($claimed, 1))->delete();
+            Log::warning('mobile_push_transport_failed', ['exception' => $e::class]);
+
+            throw $e;
+        }
+
+        foreach ($claimed as $i => [$device, $rowId]) {
+            $ticket = $tickets[$i] ?? ['status' => 'error', 'error' => 'missing_ticket'];
+            DB::table('mobile_push_deliveries')->where('id', $rowId)->update(['status' => $ticket['status'] === 'ok' ? 'sent' : 'error', 'updated_at' => now()]);
+
+            if (($ticket['error'] ?? null) === 'DeviceNotRegistered') {
+                $this->clearToken($device);
+            }
+        }
+
+        return count($messages);
+    }
+
+    /**
      * A ringing call. Privacy-safe by construction: a generic title/body (no caller name, number or inquiry text) is all a lock screen can show;
      * the phone fetches the real details from the API after the person opens it. Short-lived (30 s) and one push per (device, call).
      *

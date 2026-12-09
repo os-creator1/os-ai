@@ -452,6 +452,9 @@ final class CustomerMenuBuilder
             $this->entitled('seo_module', $this->item($user, 'seo-reviews', 'Reviews', 'star', ['view_seo'], 'customer.workspaces.businesses.seo.reviews.index', $scoped, $current, [
                 'customer.workspaces.businesses.seo.reviews.',
             ])),
+            $this->entitled('seo_module', $this->item($user, 'seo-events', 'After events', 'camera', ['view_seo'], 'customer.workspaces.businesses.seo.events.index', $scoped, $current, [
+                'customer.workspaces.businesses.seo.events.',
+            ])),
             $this->entitled('seo_module', $this->item($user, 'seo-backlinks', 'Backlinks', 'link', ['view_seo'], 'customer.workspaces.businesses.seo.backlinks.index', $scoped, $current, [
                 'customer.workspaces.businesses.seo.backlinks.',
             ])),
