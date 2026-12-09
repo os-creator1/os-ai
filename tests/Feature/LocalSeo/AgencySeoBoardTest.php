@@ -129,6 +129,50 @@ class AgencySeoBoardTest extends TestCase
         $this->assertContains('"photo booth rental toronto" fell from #2 to #6 on the map', array_column($row['actions'], 'text'));
     }
 
+    public function test_inactive_clients_and_untracked_or_stale_keywords_do_not_show(): void
+    {
+        $client = $this->createAgencyManagedClient(clientBusinessName: 'Snap Booth Co', clientWorkspaceName: 'Snap');
+        $agency = $client['agencyWorkspace'];
+        $closed = $this->createAgencyManagedClient($agency, 'Closed Booths', 'Closed');
+        DB::table('businesses')->where('id', $closed['clientBusiness']->id)->update(['status' => \App\Enums\Business\BusinessStatus::Inactive->value]);
+
+        $business = $client['clientBusiness'];
+        $this->rankSeries($business, 'photo booth stopped', [1]);
+        DB::table('seo_rank_targets')->where('business_id', $business->id)->update(['tracking_state' => 'stopped']);
+        $this->rankSeries($business, 'photo booth current', [7]);
+
+        $rows = app(AgencySeoBoard::class)->rows($agency->fresh());
+
+        $this->assertSame(['Snap Booth Co'], array_map(fn (array $row) => $row['business']->name, $rows));
+        $this->assertSame(7, $rows[0]['facts']['best_local_position']);
+        $this->assertNull(app(AgencySeoBoard::class)->business($agency->fresh(), $closed['clientBusiness']->uid));
+    }
+
+    public function test_only_the_newest_two_checks_decide_a_drop(): void
+    {
+        $client = $this->createAgencyManagedClient(clientBusinessName: 'Snap Booth Co', clientWorkspaceName: 'Snap');
+        // 21 days ago #1, 14 days ago #9, 7 days ago #8: no drop now (9 -> 8), and #8 is "almost top 3".
+        $this->rankSeries($client['clientBusiness'], 'photo booth toronto', [1, 9, 8]);
+
+        $facts = collect(app(AgencySeoBoard::class)->rows($client['agencyWorkspace']->fresh()))->sole()['facts'];
+
+        $this->assertSame([], $facts['rank_drops']);
+        $this->assertSame([['phrase' => 'photo booth toronto', 'position' => 8]], $facts['almost_top3']);
+    }
+
+    public function test_bulk_approval_is_refused_while_publishing_is_off(): void
+    {
+        $client = $this->createAgencyManagedClient(clientBusinessName: 'Snap Booth Co', clientWorkspaceName: 'Snap');
+        $mine = $this->draft($client['clientBusiness'], 'L1');
+        config(['google_business_profile.publishing.enabled' => false]);
+
+        $this->authenticateAs($client['agencyOwner']);
+        $this->post(route('customer.workspaces.agency.seo.approve', [$client['agencyWorkspace']->uid]), ['items' => [$mine->uid]])
+            ->assertRedirect(route('customer.workspaces.agency.seo.index', [$client['agencyWorkspace']->uid]));
+
+        $this->assertSame(GbpPublishItem::STATUS_DRAFT, $mine->fresh()->status);
+    }
+
     public function test_bulk_approval_reaches_only_this_agencys_clients(): void
     {
         $client = $this->createAgencyManagedClient(clientBusinessName: 'Snap Booth Co', clientWorkspaceName: 'Snap');
@@ -209,7 +253,7 @@ class AgencySeoBoardTest extends TestCase
                 'business_id' => $business->id, 'seo_rank_target_id' => $targetId, 'seo_rank_check_run_id' => $runId, 'check_type' => 'local',
                 'status' => $position === null ? 'not_found' : 'found', 'position' => $position, 'depth_checked' => 20,
                 'provider' => 'dataforseo', 'search_location_code' => 1002451, 'device' => 'mobile',
-                'checked_at' => now()->subDays(14 - 7 * $i), 'created_at' => now(), 'updated_at' => now(),
+                'checked_at' => now()->subDays(7 * (count($positions) - $i)), 'created_at' => now(), 'updated_at' => now(),
             ]);
         }
     }

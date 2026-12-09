@@ -2,6 +2,7 @@
 
 namespace App\Library\LocalSeo;
 
+use App\Library\Branding\AgencyWhiteLabelManager;
 use App\Models\AgencyWhiteLabelSetting;
 use App\Models\Business;
 use App\Models\BusinessEventFollowUp;
@@ -21,6 +22,10 @@ final class AgencySeoReport
     private const LOOKBACK_DAYS = 45;
 
     private const MAX_KEYWORDS = 50;
+
+    public function __construct(private readonly AgencyWhiteLabelManager $whiteLabel)
+    {
+    }
 
     /**
      * @param  list<array{key: string, weight: int, text: string}>  $nextActions  the board's current actions for this client
@@ -57,7 +62,10 @@ final class AgencySeoReport
     /** @return array{name: string, accent: ?string} */
     private function brand(Workspace $agency): array
     {
-        $setting = AgencyWhiteLabelSetting::query()->where('agency_workspace_id', $agency->id)->where('is_enabled', true)->first();
+        // Same rule as the app's own chrome: the white-label brand only while it is switched on AND still in the plan.
+        $setting = $this->whiteLabel->isEntitled($agency)
+            ? AgencyWhiteLabelSetting::query()->where('agency_workspace_id', $agency->id)->where('is_enabled', true)->first()
+            : null;
         $name = trim((string) ($setting?->display_name ?? ''));
         $accent = (string) ($setting?->accent_color ?? '');
 

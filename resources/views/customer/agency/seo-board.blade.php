@@ -18,6 +18,10 @@
 
     <x-flash-alert class="mb-2" />
 
+    @if($capped ?? false)
+        <x-alert variant="warning" class="mb-2" title="Showing the first {{ \App\Library\LocalSeo\AgencySeoBoard::MAX_BUSINESSES }} clients">Clients are listed by name. Open any other client's report from Clients.</x-alert>
+    @endif
+
     @if(count($rows) === 0)
         <x-alert variant="info" title="No clients yet">Clients you manage appear here with their SEO to-do list.</x-alert>
     @else

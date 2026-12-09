@@ -66,17 +66,25 @@ class SendAgencySeoDigest implements ShouldQueue
                 continue;
             }
 
-            if ($message === null || ! Cache::add('agency-seo-digest:' . $agency->id . ':' . $week, 1, now()->addDays(8))) {
+            $key = 'agency-seo-digest:' . $agency->id . ':' . $week;
+
+            if ($message === null || ! Cache::add($key, 1, now()->addDays(8))) {
                 continue;
             }
 
-            Notifications::create([
-                'user_id' => (int) $agency->owner_user_id,
-                'notification_for' => 'customer',
-                'notification_type' => self::NOTIFICATION_TYPE,
-                'message' => $message,
-                'mark_read' => 0,
-            ]);
+            try {
+                Notifications::create([
+                    'user_id' => (int) $agency->owner_user_id,
+                    'notification_for' => 'customer',
+                    'notification_type' => self::NOTIFICATION_TYPE,
+                    'message' => $message,
+                    'mark_read' => 0,
+                ]);
+            } catch (Throwable $e) {
+                // Release the week so a retry can still send it.
+                Cache::forget($key);
+                report($e);
+            }
         }
     }
 

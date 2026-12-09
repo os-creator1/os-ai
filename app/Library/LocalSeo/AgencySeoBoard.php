@@ -6,6 +6,7 @@ use App\Enums\GoogleBusinessProfile\GoogleConnectionProduct;
 use App\Enums\GoogleBusinessProfile\GoogleConnectionState;
 use App\Enums\Seo\SeoAuditRunStatus;
 use App\Enums\Business\BusinessIndustry;
+use App\Enums\Business\BusinessStatus;
 use App\Enums\Website\WebsiteStatus;
 use App\Models\Business;
 use App\Models\BusinessGoogleLocation;
@@ -28,6 +29,9 @@ final class AgencySeoBoard
     /** A local position this many places worse than the previous check is a drop worth acting on. */
     public const RANK_DROP_PLACES = 3;
 
+    /** Rank checks older than this are not shown as current. */
+    public const RANK_WINDOW_DAYS = 45;
+
     /** Map positions just outside the 3-pack: the cheapest wins, so they get their own action. */
     public const ALMOST_FROM = 4;
 
@@ -36,7 +40,7 @@ final class AgencySeoBoard
     /** At most this many "almost top 3" keywords per client, best first, so the list stays a to-do list. */
     public const MAX_ALMOST = 3;
 
-    private const MAX_BUSINESSES = 300;
+    public const MAX_BUSINESSES = 300;
 
     public function __construct(private readonly AgencyClientRelationshipManager $relationships)
     {
@@ -47,27 +51,23 @@ final class AgencySeoBoard
      */
     public function businesses(Workspace $agency): array
     {
+        return $this->clientBusinesses($agency)->orderBy('name')->orderBy('id')->limit(self::MAX_BUSINESSES)->get()->all();
+    }
+
+    /** One managed Business by uid, or null when it is not a current client of this agency (never capped). */
+    public function business(Workspace $agency, string $businessUid): ?Business
+    {
+        return $this->clientBusinesses($agency)->where('uid', $businessUid)->first();
+    }
+
+    /** Businesses of the Agency's ACTIVE client Workspaces. Inactive ones are left out; drafts (client still setting up) stay. */
+    private function clientBusinesses(Workspace $agency): \Illuminate\Database\Eloquent\Builder
+    {
         $clientWorkspaceIds = $this->relationships->findActiveForAgencyWorkspace((int) $agency->id)
             ->pluck('client_workspace_id')->map(fn ($id): int => (int) $id)->all();
 
-        if ($clientWorkspaceIds === []) {
-            return [];
-        }
-
-        return Business::query()->whereIn('workspace_id', $clientWorkspaceIds)
-            ->orderBy('name')->orderBy('id')->limit(self::MAX_BUSINESSES)->get()->all();
-    }
-
-    /** One managed Business by uid, or null when it is not a current client of this agency. */
-    public function business(Workspace $agency, string $businessUid): ?Business
-    {
-        foreach ($this->businesses($agency) as $business) {
-            if ($business->uid === $businessUid) {
-                return $business;
-            }
-        }
-
-        return null;
+        return Business::query()->whereIn('workspace_id', $clientWorkspaceIds === [] ? [0] : $clientWorkspaceIds)
+            ->where('status', '!=', BusinessStatus::Inactive->value);
     }
 
     /**
@@ -224,7 +224,7 @@ final class AgencySeoBoard
             ];
         }
 
-        foreach ($this->bestLocalPositions($ids) as $id => $position) {
+        foreach ($this->bestLocalPositions($ids, $now) as $id => $position) {
             $facts[$id]['best_local_position'] = $position;
         }
 
@@ -256,14 +256,16 @@ final class AgencySeoBoard
      */
     private function rankSignals(array $ids, Carbon $now): array
     {
-        $observations = DB::table('seo_rank_observations as o')
+        // Only the newest two checks per target are read (no row cap that could starve later clients).
+        $ranked = DB::table('seo_rank_observations as o')
             ->join('seo_rank_targets as t', 't.id', '=', 'o.seo_rank_target_id')
             ->join('seo_keywords as k', 'k.id', '=', 't.seo_keyword_id')
             ->whereIn('o.business_id', $ids)->where('o.check_type', 'local')->where('t.tracking_state', 'tracking')
-            ->where('o.checked_at', '>=', $now->copy()->subDays(45))
-            ->orderBy('o.seo_rank_target_id')->orderByDesc('o.checked_at')->orderByDesc('o.id')
-            ->limit(5000)
-            ->get(['o.business_id', 'o.seo_rank_target_id', 'o.status', 'o.position', 'k.phrase']);
+            ->where('o.checked_at', '>=', $now->copy()->subDays(self::RANK_WINDOW_DAYS))
+            ->select(['o.business_id', 'o.seo_rank_target_id', 'o.status', 'o.position', 'k.phrase'])
+            ->selectRaw('ROW_NUMBER() OVER (PARTITION BY o.seo_rank_target_id ORDER BY o.checked_at DESC, o.id DESC) AS rn');
+        $observations = DB::query()->fromSub($ranked, 'r')->where('rn', '<=', 2)
+            ->orderBy('seo_rank_target_id')->orderBy('rn')->get();
 
         $drops = [];
         $almost = [];
@@ -331,15 +333,18 @@ final class AgencySeoBoard
     }
 
     /**
-     * Best newest map position across each Business's tracked keywords (the headline number on the board).
+     * Best newest map position across each Business's CURRENTLY tracked keywords, checked within the rank window (the
+     * headline number on the board). A keyword no longer tracked, or a check gone stale, never shows as current.
      *
      * @param  list<int>  $ids
      * @return array<int, int>
      */
-    private function bestLocalPositions(array $ids): array
+    private function bestLocalPositions(array $ids, Carbon $now): array
     {
-        $newest = DB::table('seo_rank_observations')->whereIn('business_id', $ids)->where('check_type', 'local')
-            ->groupBy('seo_rank_target_id')->pluck(DB::raw('max(id)'));
+        $newest = DB::table('seo_rank_observations as o')->join('seo_rank_targets as t', 't.id', '=', 'o.seo_rank_target_id')
+            ->whereIn('o.business_id', $ids)->where('o.check_type', 'local')->where('t.tracking_state', 'tracking')
+            ->where('o.checked_at', '>=', $now->copy()->subDays(self::RANK_WINDOW_DAYS))
+            ->groupBy('o.seo_rank_target_id')->selectRaw('max(o.id) as newest_id')->pluck('newest_id');
 
         return $newest->isEmpty() ? [] : DB::table('seo_rank_observations')->whereIn('id', $newest)->where('status', 'found')
             ->whereNotNull('position')->groupBy('business_id')->pluck(DB::raw('min(position)'), 'business_id')

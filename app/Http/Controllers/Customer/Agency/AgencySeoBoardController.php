@@ -54,6 +54,7 @@ class AgencySeoBoardController extends Controller
             'drafts' => $drafts,
             'businessNames' => collect($rows)->mapWithKeys(fn (array $row): array => [(int) $row['business']->id => (string) $row['business']->name])->all(),
             'publishingEnabled' => GbpPublisher::enabled(),
+            'capped' => count($rows) >= AgencySeoBoard::MAX_BUSINESSES,
         ]);
     }
 
@@ -84,6 +85,13 @@ class AgencySeoBoardController extends Controller
     public function approve(Request $request, string $workspaceUid): RedirectResponse
     {
         $agency = $this->authorizedAgency($workspaceUid);
+
+        // The publishing kill switch also stops approvals: nothing is queued to go out while it is off.
+        if (! GbpPublisher::enabled()) {
+            return redirect()->route('customer.workspaces.agency.seo.index', [$agency->uid])
+                ->with(['status' => 'error', 'message' => 'Google publishing is switched off. Nothing was approved.']);
+        }
+
         $input = $request->validate(['items' => ['required', 'array', 'max:200'], 'items.*' => ['string', 'max:64']]);
 
         $approved = 0;
