@@ -319,7 +319,7 @@ class SeoAuditTest extends TestCase
             }
         }
 
-        $this->assertCount(8, SeoAuditRuleRegistry::ruleKeys(), 'The v1 rule set is exactly the eight §8.7 rules.');
+        $this->assertCount(9, SeoAuditRuleRegistry::ruleKeys(), 'The v2 rule set is the eight §8.7 rules plus the area-page near-duplicate rule.');
         $this->assertSame([], $this->ruleKeys($run));
     }
 

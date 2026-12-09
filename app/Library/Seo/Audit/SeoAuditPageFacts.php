@@ -40,6 +40,10 @@ final class SeoAuditPageFacts
         public readonly ?bool $hasOpenGraph = null,
         public readonly ?bool $hasStructuredData = null,
         public readonly ?int $brokenInternalLinks = null,
+        /** Hosted only: the place an AREA page is about (null = not an area page). Never stored. */
+        public readonly ?string $placeName = null,
+        /** Hosted only: an area page's visible body words, for the near-duplicate comparison. Never stored. */
+        public readonly ?string $bodyText = null,
     ) {
     }
 

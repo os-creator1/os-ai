@@ -22,9 +22,10 @@ final class WebsiteSeoText
             return $text;
         }
 
-        // The longest run of whole sentences that fits (a description).
+        // The longest run of whole sentences that fits (a description). The closing punctuation counts toward $max, so the
+        // body before it may be at most $max - 1 characters.
         $window = mb_substr($text, 0, $max + 1);
-        if (preg_match('/^(.{1,' . $max . '}[.!?])(?=\s|$)/us', $window, $match) === 1 && mb_strlen($match[1]) >= (int) ($max * 0.4)) {
+        if ($max >= 2 && preg_match('/^(.{1,' . ($max - 1) . '}[.!?])(?=\s|$)/us', $window, $match) === 1 && mb_strlen($match[1]) >= (int) ($max * 0.4)) {
             return $match[1];
         }
 

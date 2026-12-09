@@ -46,6 +46,12 @@ final class WebsitePublisher
 
             $snapshot = $this->snapshotBuilder->build($lockedWebsite);
 
+            // Per-page "last significant change" for the sitemap's <lastmod>, measured against what is live right now.
+            $live = $lockedWebsite->published_revision_id === null
+                ? null
+                : WebsiteRevision::query()->whereKey($lockedWebsite->published_revision_id)->value('snapshot');
+            $snapshot = \App\Library\Website\Seo\WebsitePageLastModified::stamp($snapshot, is_array($live) ? $live : null, now());
+
             $nextVersion = (int) WebsiteRevision::where('website_id', $lockedWebsite->id)->max('version_number') + 1;
 
             $revision = WebsiteRevision::create([

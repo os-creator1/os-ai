@@ -1,0 +1,80 @@
+name: SEO local ranking focused tests
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'app/Library/Seo/**'
+      - 'app/Library/Website/Seo/**'
+      - 'app/Library/Website/WebsitePublisher.php'
+      - 'app/Library/LocalSeo/**'
+      - 'app/Library/Agency/Seo/**'
+      - 'app/Jobs/Seo/**'
+      - 'app/Models/Seo*'
+      - 'app/Models/BusinessEvent*'
+      - 'app/Http/Controllers/Customer/Business/Seo*'
+      - 'app/Http/Controllers/Customer/Business/EventFollowUp*'
+      - 'resources/views/customer/business/seo/**'
+      - 'tests/Unit/Seo/**'
+      - 'tests/Unit/Website/**'
+      - 'tests/Feature/Seo/**'
+      - 'tests/Feature/LocalSeo/**'
+      - 'tests/Feature/Website/Public/**'
+      - '.github/workflows/seo-local-ranking-tests.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: seo-local-ranking-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  seo-local-ranking:
+    name: SEO local ranking (PHP + MySQL)
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      APP_ENV: testing
+      APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: '3306'
+      DB_DATABASE: ultimatesms_testing
+      DB_USERNAME: ultimatesms_test
+      DB_PASSWORD: Choose-A-Local-Test-Password
+      EXPECTED_TEST_DATABASE: ultimatesms_testing
+      QUEUE_CONNECTION: sync
+      EXTERNAL_SITE_AUDIT_DRIVER: fake
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_DATABASE: ultimatesms_testing
+          MYSQL_USER: ultimatesms_test
+          MYSQL_PASSWORD: Choose-A-Local-Test-Password
+          MYSQL_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    steps:
+      - name: Check out PR
+        uses: actions/checkout@v4
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: bcmath, curl, dom, exif, fileinfo, gd, intl, mbstring, pdo_mysql, zip
+          coverage: none
+          tools: composer:v2
+      - name: Install Composer dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Run SEO and website SEO tests (positive test count required)
+        run: |
+          php artisan test tests/Unit/Seo tests/Unit/Website tests/Feature/Seo tests/Feature/Website/Public tests/Feature/Website/WebsiteDraftPublishTest.php tests/Feature/Website/TechnicalLocalSeoTest.php $(ls -d tests/Feature/LocalSeo 2>/dev/null) | tee out.txt
+          grep -Eq 'Tests:.*[1-9][0-9]* passed' out.txt
+          if grep -Eq 'Tests:.*[1-9][0-9]* (failed|errored)' out.txt; then exit 1; fi

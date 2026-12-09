@@ -24,6 +24,25 @@ class WebsiteSeoTextAndAreaUsefulnessTest extends TestCase
         $this->assertStringNotContainsString('...', $title);
     }
 
+    public function test_a_sentence_ending_exactly_one_past_the_limit_is_not_let_through(): void
+    {
+        // First sentence is exactly 161 characters including its full stop: it must not be returned for a 160 limit.
+        $first = str_repeat('word ', 31) . 'endss.';
+        $this->assertSame(161, mb_strlen($first));
+        $fitted = WebsiteSeoText::fit($first . ' Another sentence follows here.', 160);
+        $this->assertLessThanOrEqual(160, mb_strlen($fitted));
+
+        // A sentence ending exactly at the limit is still kept whole.
+        $exact = str_repeat('word ', 31) . 'ends.';
+        $this->assertSame(160, mb_strlen($exact));
+        $this->assertSame($exact, WebsiteSeoText::fit($exact . ' Another sentence follows here.', 160));
+
+        foreach ([2, 3, 10, 59, 60, 61, 159, 160, 161] as $max) {
+            $out = WebsiteSeoText::fit(str_repeat('Booth fun. ', 40), $max);
+            $this->assertLessThanOrEqual($max, mb_strlen($out), "max {$max}");
+        }
+    }
+
     public function test_a_stored_description_that_visibly_stops_mid_thought_is_recognised(): void
     {
         $this->assertTrue(WebsiteSeoText::looksCutOff('luxury photo booth rentals throughout Liberty...'));

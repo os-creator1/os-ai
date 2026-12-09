@@ -5,6 +5,8 @@ namespace App\Library\Seo\Audit;
 use App\Library\Seo\SeoPublishedContent;
 use App\Library\Seo\SeoPublishedPage;
 use App\Library\Website\Seo\WebsiteHeadMeta;
+use App\Library\Website\Seo\WebsitePageIntent;
+use App\Library\Website\Seo\WebsitePageIntentClassifier;
 
 /**
  * HOSTED WEBSITE -> revision snapshot -> normalised page facts.
@@ -40,6 +42,18 @@ final class HostedRevisionAuditSource
 
     private static function page(SeoPublishedPage $page, string $uid, string $siteName): SeoAuditPageFacts
     {
+        // Area page? The stored role, else the legacy slug convention — the classifier with no Business names does
+        // exactly those two steps and never guesses from page words.
+        $intent = (new WebsitePageIntentClassifier())->classify([
+            'slug' => $page->slug,
+            'is_home' => $page->isHome,
+            'title' => $page->title,
+            'role' => $page->role,
+            'intent' => $page->intent,
+        ]);
+        $isPlacePage = ! $page->isHome && $intent['role'] === WebsitePageIntent::LOCATION;
+        $place = $isPlacePage ? trim((string) ($intent['place'] ?? '')) : '';
+
         return new SeoAuditPageFacts(
             key: $uid,
             name: $page->title,
@@ -49,6 +63,8 @@ final class HostedRevisionAuditSource
             effectiveTitle: WebsiteHeadMeta::title((string) $page->seoTitle, $page->title, $siteName),
             metaDescription: $page->hasMetaDescription() ? (string) $page->metaDescription : null,
             noindex: $page->noindex,
+            placeName: $isPlacePage ? ($place !== '' ? $place : $page->title) : null,
+            bodyText: $isPlacePage ? $page->textSurfaces()['body'] : null,
         );
     }
 }
