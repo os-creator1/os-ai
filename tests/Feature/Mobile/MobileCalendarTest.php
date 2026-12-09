@@ -139,6 +139,33 @@ class MobileCalendarTest extends CalendarJourneyTestCase
         $this->api('POST', "calendar/locations/{$loc}/appointments/{$second}/no-show", [], 'bad-token')->assertUnauthorized();
     }
 
+    public function test_an_appointment_can_carry_its_own_title_notes_address_and_length_without_naming_a_service(): void
+    {
+        $worker = $this->bookableStaff($this->locationA);
+        $this->typeWithStaff($this->locationA, $worker);
+        $loc = $this->locationA->uid;
+
+        $made = $this->api('POST', "calendar/locations/{$loc}/appointments", [
+            'contact_uid' => $this->contactUidAt($this->locationA), 'date' => '2027-03-01', 'time' => '10:00',
+            'title' => '  Booth setup call ', 'notes' => 'Sage backdrop', 'address' => 'Round Rock Hall', 'duration_minutes' => 30,
+        ])->assertCreated()
+            ->assertJsonPath('data.title', 'Booth setup call')->assertJsonPath('data.notes', 'Sage backdrop')
+            ->assertJsonPath('data.address', 'Round Rock Hall')->assertJsonPath('data.duration_minutes', 30);
+        $uid = $made->json('data.uid');
+
+        // It keeps its own length when it moves.
+        $this->api('POST', "calendar/locations/{$loc}/appointments/{$uid}/reschedule", ['date' => '2027-03-01', 'time' => '14:00'])
+            ->assertOk()->assertJsonPath('data.duration_minutes', 30)->assertJsonPath('data.title', 'Booth setup call');
+
+        // Length is bounded, and a plain booking (no extras) still falls back to the service name and length.
+        $this->api('POST', "calendar/locations/{$loc}/appointments", [
+            'contact_uid' => $this->contactUidAt($this->locationA), 'date' => '2027-03-01', 'time' => '11:30', 'duration_minutes' => 1,
+        ])->assertStatus(422);
+        $this->api('POST', "calendar/locations/{$loc}/appointments", [
+            'contact_uid' => $this->contactUidAt($this->locationA), 'date' => '2027-03-01', 'time' => '11:30',
+        ])->assertCreated()->assertJsonPath('data.title', 'Consultation')->assertJsonPath('data.duration_minutes', 60)->assertJsonPath('data.notes', null);
+    }
+
     public function test_a_taken_slot_is_a_409_that_carries_fresh_availability_and_books_nothing_twice(): void
     {
         $worker = $this->bookableStaff($this->locationA);

@@ -3,6 +3,7 @@
 namespace App\Library\Calendar;
 
 use App\Models\BusinessLocation;
+use App\Models\StaffAvailabilityDayOverride;
 use App\Models\StaffAvailabilityRule;
 use App\Models\StaffTimeOff;
 use Carbon\CarbonInterface;
@@ -73,7 +74,8 @@ class StaffAvailabilityCalculator
         CarbonInterface $startAt,
         CarbonInterface $endAt,
         Collection $rules,
-        Collection $timeOff
+        Collection $timeOff,
+        int $staffUserId = 0
     ): bool {
         if (! $startAt->lessThan($endAt)) {
             return false;
@@ -85,7 +87,13 @@ class StaffAvailabilityCalculator
             }
         }
 
-        return $this->fitsARecurringWindow(0, $location, $startAt, $endAt, $rules);
+        $this->searching = true;
+
+        try {
+            return $this->fitsARecurringWindow($staffUserId, $location, $startAt, $endAt, $rules);
+        } finally {
+            $this->searching = false;
+        }
     }
 
     /**
@@ -130,6 +138,26 @@ class StaffAvailabilityCalculator
 
         // Carbon's dayOfWeek is already 0=Sunday..6=Saturday, matching
         // staff_availability_rules.day_of_week (§5.2).
+        // "Change hours for one day": a dated override REPLACES the weekly hours for that one local date (empty = closed).
+        $override = $staffUserId > 0 ? $this->overrideFor($staffUserId, (int) $location->id, $localStart->format('Y-m-d')) : null;
+
+        if ($override !== null) {
+            foreach ((array) $override->windows as $w) {
+                $windowStart = $this->localTimeOn($localStart, (string) ($w['start'] ?? '00:00'), $timezone);
+                $windowEnd = $this->localTimeOn($localStart, (string) ($w['end'] ?? '00:00'), $timezone);
+
+                if ($windowEnd->lessThanOrEqualTo($windowStart)) {
+                    $windowEnd = $windowEnd->copy()->addDay();
+                }
+
+                if ($localStart->greaterThanOrEqualTo($windowStart) && $localEnd->lessThanOrEqualTo($windowEnd)) {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         $rules = $preloadedRules !== null
             ? $preloadedRules->filter(fn ($rule) => (int) $rule->day_of_week === $localStart->dayOfWeek)
             : StaffAvailabilityRule::query()
@@ -155,6 +183,39 @@ class StaffAvailabilityCalculator
         }
 
         return false;
+    }
+
+    /** @var array<string, array{0: StaffAvailabilityDayOverride|null, 1: float}> */
+    private array $overrideMemo = [];
+
+    private bool $searching = false;
+
+    private function overrideFor(int $staffUserId, int $locationId, string $date): ?StaffAvailabilityDayOverride
+    {
+        // A single decision (booking, reschedule) always reads fresh; only a slot SEARCH (many checks of the same day) may reuse a read.
+        if (! $this->searching) {
+            return StaffAvailabilityDayOverride::query()
+                ->where('business_location_id', $locationId)->where('staff_user_id', $staffUserId)->where('local_date', $date)->first();
+        }
+
+        $key = "{$staffUserId}|{$locationId}|{$date}";
+
+        // Remembered for a few seconds only: a slot search asks about the same day many times, but an edit must show up at once.
+        $hit = $this->overrideMemo[$key] ?? null;
+
+        if ($hit === null || microtime(true) - $hit[1] > 3.0) {
+            $hit = [StaffAvailabilityDayOverride::query()
+                ->where('business_location_id', $locationId)->where('staff_user_id', $staffUserId)->where('local_date', $date)->first(), microtime(true)];
+            $this->overrideMemo[$key] = $hit;
+        }
+
+        return $hit[0];
+    }
+
+    /** Drop remembered overrides (a long-lived worker, or a test that edits one and asks again). */
+    public function forgetOverrides(): void
+    {
+        $this->overrideMemo = [];
     }
 
     /**

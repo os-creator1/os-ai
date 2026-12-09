@@ -6,6 +6,7 @@ import { useBottomInset } from '../screens/ui';
 import { colors } from '../theme';
 import { useUnread } from './unread';
 
+const LABELS: Record<string, string> = { Conversations: 'Inbox' };
 const ICONS: Record<string, IconName> = { Conversations: 'message-circle', Calendar: 'calendar', Pipeline: 'trello', Calls: 'phone', Settings: 'settings' };
 
 /**
@@ -29,7 +30,7 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
           <Pressable
             key={route.key}
             accessibilityRole="tab"
-            accessibilityLabel={unread ? `${route.name}, unread messages` : route.name}
+            accessibilityLabel={unread ? `${LABELS[route.name] ?? route.name}, unread messages` : LABELS[route.name] ?? route.name}
             accessibilityState={{ selected: focused }}
             testID={`tab-${route.name}`}
             onPress={onPress}
@@ -39,7 +40,7 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
               <Icon name={ICONS[route.name] ?? 'circle'} size={22} color={color} />
               {unread ? <View style={s.badge} testID="tab-unread-badge"><CountBadge /></View> : null}
             </View>
-            <Text size={11} weight="600" color={color}>{route.name}</Text>
+            <Text size={11} weight="600" color={color}>{LABELS[route.name] ?? route.name}</Text>
           </Pressable>
         );
       })}

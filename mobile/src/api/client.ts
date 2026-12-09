@@ -20,7 +20,7 @@ export class ApiError extends Error {
 import type { AcceptedInvite, CallInvite, LiveCall, PlaceTarget, VoiceSession } from './voice';
 import type { CallNumber, CallRow } from './calls';
 import type { Board, Deal, DealStatus, Pipeline } from './opportunities';
-import type { Appointment, BookingType, CalendarLocation, SlotDay } from './calendar';
+import type { Appointment, Availability, AvailabilityChange, BookingType, CalendarLocation, DayAvailability, SlotDay, TimeOffKind, Window } from './calendar';
 import type { ActivityCategory, ActivityItem, Preferences } from './activity';
 
 export type DeviceInfo = { installation_id: string; platform: 'ios' | 'android'; name?: string; app_version?: string };
@@ -152,7 +152,7 @@ export function createApi({ baseUrl, getToken, onUnauthorized, fetchImpl }: Deps
       call<ContactHit[]>('GET', `${base(s)}/calendar/locations/${encodeURIComponent(locationUid)}/contacts?search=${encodeURIComponent(search)}`),
     slots: (s: Scope, locationUid: string, bookingTypeUid: string, date: string) =>
       call<SlotDay>('GET', `${base(s)}/calendar/locations/${encodeURIComponent(locationUid)}/slots?booking_type_uid=${encodeURIComponent(bookingTypeUid)}&date=${date}`),
-    bookAppointment: (s: Scope, locationUid: string, b: { booking_type_uid: string; contact_uid: string; date: string; time: string }) =>
+    bookAppointment: (s: Scope, locationUid: string, b: { booking_type_uid?: string; contact_uid: string; date: string; time: string; title?: string; notes?: string; address?: string; duration_minutes?: number }) =>
       call<Appointment>('POST', `${base(s)}/calendar/locations/${encodeURIComponent(locationUid)}/appointments`, b),
     rescheduleAppointment: (s: Scope, locationUid: string, uid: string, b: { date: string; time: string }) =>
       call<Appointment>('POST', `${base(s)}/calendar/locations/${encodeURIComponent(locationUid)}/appointments/${encodeURIComponent(uid)}/reschedule`, b),
@@ -162,6 +162,15 @@ export function createApi({ baseUrl, getToken, onUnauthorized, fetchImpl }: Deps
       call<Appointment>('POST', `${base(s)}/calendar/locations/${encodeURIComponent(locationUid)}/appointments/${encodeURIComponent(uid)}/complete`, {}),
     noShowAppointment: (s: Scope, locationUid: string, uid: string) =>
       call<Appointment>('POST', `${base(s)}/calendar/locations/${encodeURIComponent(locationUid)}/appointments/${encodeURIComponent(uid)}/no-show`, {}),
+    availability: (s: Scope) => call<Availability>('GET', `${base(s)}/calendar/availability`),
+    availabilityDays: (s: Scope, from: string, to: string) => call<{ data: DayAvailability[]; meta: { timezone: string } }>('GET', `${base(s)}/calendar/availability/days?from=${from}&to=${to}`, undefined, true, true).then((r) => r.data),
+    setWeek: (s: Scope, week: Record<string, Window[]>) => call<Availability>('PUT', `${base(s)}/calendar/availability/week`, { week }),
+    setDayHours: (s: Scope, date: string, windows: Window[], note?: string) =>
+      call<{ date: string; windows: Window[]; bookings_outside: number }>('PUT', `${base(s)}/calendar/availability/days/${date}`, { windows, ...(note ? { note } : {}) }),
+    resetDayHours: (s: Scope, date: string) => call<{ date: string }>('DELETE', `${base(s)}/calendar/availability/days/${date}`),
+    addTimeOff: (s: Scope, b: { kind: TimeOffKind; start_date: string; end_date?: string; start_time?: string; end_time?: string; note?: string; repeat_weeks?: number }) =>
+      call<AvailabilityChange & { existing_bookings: number }>('POST', `${base(s)}/calendar/availability/time-off`, b),
+    removeTimeOff: (s: Scope, id: string) => call<{ id: number }>('DELETE', `${base(s)}/calendar/availability/time-off/${encodeURIComponent(id)}`),
     pipelines: (s: Scope) => call<Pipeline[]>('GET', `${base(s)}/opportunities/pipelines`),
     board: (s: Scope, pipelineUid: string | undefined, status: DealStatus | 'all', q: string) =>
       call<Board>('GET', `${base(s)}/opportunities?status=${status}${pipelineUid ? `&pipeline=${encodeURIComponent(pipelineUid)}` : ''}${q ? `&q=${encodeURIComponent(q)}` : ''}`),

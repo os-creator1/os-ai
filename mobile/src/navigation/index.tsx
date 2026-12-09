@@ -22,6 +22,8 @@ import { NotificationsExplainerScreen } from '../screens/NotificationsExplainerS
 import { CalendarScreen } from '../screens/CalendarScreen';
 import { AppointmentDetailScreen } from '../screens/AppointmentDetailScreen';
 import { NewAppointmentScreen } from '../screens/NewAppointmentScreen';
+import { DayHoursScreen } from '../screens/DayHoursScreen';
+import { MyAvailabilityScreen } from '../screens/MyAvailabilityScreen';
 import { PipelineScreen } from '../screens/PipelineScreen';
 import { OpportunityDetailScreen } from '../screens/OpportunityDetailScreen';
 import { NewOpportunityScreen } from '../screens/NewOpportunityScreen';
@@ -139,6 +141,8 @@ export function Navigation() {
             <Stack.Screen name="NotificationsExplainer" component={NotificationsExplainerScreen} options={{ presentation: 'modal' }} />
             <Stack.Screen name="AppointmentDetail" component={AppointmentDetailScreen} />
             <Stack.Screen name="NewAppointment" component={NewAppointmentScreen} options={{ presentation: 'modal' }} />
+            <Stack.Screen name="DayHours" component={DayHoursScreen} options={{ presentation: 'modal' }} />
+            <Stack.Screen name="MyAvailability" component={MyAvailabilityScreen} />
             <Stack.Screen name="OpportunityDetail" component={OpportunityDetailScreen} />
             <Stack.Screen name="NewOpportunity" component={NewOpportunityScreen} options={{ presentation: 'modal' }} />
             <Stack.Screen name="EmailThread" component={EmailThreadScreen} />
