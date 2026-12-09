@@ -150,7 +150,8 @@ class AppointmentBookingService
         CarbonInterface $startAt,
         ?int $createdByUserId = null,
         ?int $crmOpportunityId = null,
-        ?array $meetingLocation = null
+        ?array $meetingLocation = null,
+        ?array $details = null
     ): Appointment {
         return $this->bookWithRoundRobinContactResolver(
             $bookingType,
@@ -158,7 +159,9 @@ class AppointmentBookingService
             static fn (): int => $contactId,
             $createdByUserId,
             $crmOpportunityId,
-            $meetingLocation
+            $meetingLocation,
+            null,
+            $details
         );
     }
 
@@ -184,10 +187,13 @@ class AppointmentBookingService
         ?int $createdByUserId = null,
         ?int $crmOpportunityId = null,
         ?array $meetingLocation = null,
-        ?callable $afterInsert = null
+        ?callable $afterInsert = null,
+        ?array $details = null
     ): Appointment {
         $location = $this->locationFor($bookingType);
-        $endAt = $this->endFor($bookingType, $startAt);
+        // Staff may set a length for this one appointment (mobile app); otherwise the Booking Type's duration, as always.
+        $minutes = isset($details['duration_minutes']) ? (int) $details['duration_minutes'] : null;
+        $endAt = $this->endFor($bookingType, $startAt, $minutes);
 
         // The pool as configured (§5.1), narrowed to those CURRENTLY eligible
         // (§6's re-derivation — never the pivot alone). Availability and
@@ -212,12 +218,12 @@ class AppointmentBookingService
         $meetingLocation = \App\Library\Calendar\Zoom\ZoomHostResolver::assertPoolBookable($bookingType, $pool, $meetingLocation);
 
         $appointment = DB::transaction(function () use (
-            $bookingType, $location, $pool, $resolveContactId, $startAt, $createdByUserId, $crmOpportunityId, $meetingLocation, $afterInsert
+            $bookingType, $location, $pool, $resolveContactId, $startAt, $createdByUserId, $crmOpportunityId, $meetingLocation, $afterInsert, $minutes, $details
         ): Appointment {
             // Tier 0 first (the Booking Type row, re-derived under a shared
             // lock), then tier 1, held for the whole assignment.
             $lockedType = $this->lockBookingTypeForBooking($bookingType, $location);
-            $endAt = $this->endFor($lockedType, $startAt);
+            $endAt = $this->endFor($lockedType, $startAt, $minutes);
 
             $state = $this->lockRoundRobinState($bookingType);
 
@@ -251,7 +257,8 @@ class AppointmentBookingService
                     $endAt,
                     $createdByUserId,
                     $crmOpportunityId,
-                    $meetingLocation
+                    $meetingLocation,
+                    $details
                 );
 
                 // §7.3 step 4 — the cursor advances in the SAME transaction as
@@ -313,7 +320,8 @@ class AppointmentBookingService
 
         $bookingType = $appointment->bookingType ?? BookingType::query()->findOrFail($appointment->booking_type_id);
         $location = $this->locationFor($bookingType);
-        $newEndAt = $this->endFor($bookingType, $newStartAt);
+        // An appointment booked with its own length keeps that length when it moves.
+        $newEndAt = $this->endFor($bookingType, $newStartAt, $appointment->custom_duration_minutes === null ? null : (int) $appointment->custom_duration_minutes);
 
         $staffToLock = array_unique([$currentStaffUserId, $targetStaffUserId]);
 
@@ -680,9 +688,9 @@ class AppointmentBookingService
     }
 
     /** @param BookingType|object $bookingType a model, or the locked tier-0 row */
-    private function endFor(object $bookingType, CarbonInterface $startAt): CarbonInterface
+    private function endFor(object $bookingType, CarbonInterface $startAt, ?int $minutes = null): CarbonInterface
     {
-        return Carbon::instance($startAt->toDateTime())->addMinutes((int) $bookingType->duration_minutes);
+        return Carbon::instance($startAt->toDateTime())->addMinutes($minutes ?? (int) $bookingType->duration_minutes);
     }
 
     private function insert(
@@ -694,7 +702,8 @@ class AppointmentBookingService
         CarbonInterface $endAt,
         ?int $createdByUserId,
         ?int $crmOpportunityId,
-        ?array $meetingLocation = null
+        ?array $meetingLocation = null,
+        ?array $details = null
     ): Appointment {
         // The location is a SNAPSHOT: a later edit of the Booking Type never rewrites an existing appointment.
         $location_ = \App\Library\Calendar\Zoom\ZoomHostResolver::snapshot($bookingType, $meetingLocation);
@@ -710,7 +719,18 @@ class AppointmentBookingService
             'start_at' => $startAt,
             'end_at' => $endAt,
             'reschedule_count' => 0,
+            'title' => $this->clean($details['title'] ?? null, 160),
+            'notes' => $this->clean($details['notes'] ?? null, 2000),
+            'location_address' => $this->clean($details['location_address'] ?? null, 255),
+            'custom_duration_minutes' => isset($details['duration_minutes']) ? (int) $details['duration_minutes'] : null,
         ]);
+    }
+
+    private function clean(mixed $value, int $max): ?string
+    {
+        $value = is_string($value) ? trim($value) : '';
+
+        return $value === '' ? null : mb_substr($value, 0, $max);
     }
 
     private function dispatchScheduled(Appointment $appointment): void

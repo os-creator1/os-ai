@@ -152,7 +152,7 @@ export function createApi({ baseUrl, getToken, onUnauthorized, fetchImpl }: Deps
       call<ContactHit[]>('GET', `${base(s)}/calendar/locations/${encodeURIComponent(locationUid)}/contacts?search=${encodeURIComponent(search)}`),
     slots: (s: Scope, locationUid: string, bookingTypeUid: string, date: string) =>
       call<SlotDay>('GET', `${base(s)}/calendar/locations/${encodeURIComponent(locationUid)}/slots?booking_type_uid=${encodeURIComponent(bookingTypeUid)}&date=${date}`),
-    bookAppointment: (s: Scope, locationUid: string, b: { booking_type_uid: string; contact_uid: string; date: string; time: string }) =>
+    bookAppointment: (s: Scope, locationUid: string, b: { booking_type_uid?: string; contact_uid: string; date: string; time: string; title?: string; notes?: string; address?: string; duration_minutes?: number }) =>
       call<Appointment>('POST', `${base(s)}/calendar/locations/${encodeURIComponent(locationUid)}/appointments`, b),
     rescheduleAppointment: (s: Scope, locationUid: string, uid: string, b: { date: string; time: string }) =>
       call<Appointment>('POST', `${base(s)}/calendar/locations/${encodeURIComponent(locationUid)}/appointments/${encodeURIComponent(uid)}/reschedule`, b),

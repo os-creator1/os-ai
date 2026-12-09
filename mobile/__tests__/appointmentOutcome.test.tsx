@@ -73,4 +73,21 @@ describe('Outcome and follow-up from a past appointment', () => {
     expect(await screen.findByText('Reschedule')).toBeTruthy();
     expect(screen.getByText('Cancel appointment')).toBeTruthy();
   });
+
+  it('shows the design layout: Confirmed tag, service and length, place with Directions, contact and notes', async () => {
+    await detail(api({ appointment: jest.fn(async () => appt({ start_at: iso(-5), end_at: iso(-4), title: 'Martinez wedding', service: 'Classic booth', duration_minutes: 240, address: 'Round Rock Hall', notes: 'Guest book add-on.' })) }));
+    expect(await screen.findByText('Confirmed')).toBeTruthy();
+    expect(screen.getByText('Classic booth · 4 hours')).toBeTruthy();
+    expect(screen.getByText('Round Rock Hall')).toBeTruthy();
+    expect(screen.getByText('Directions')).toBeTruthy();
+    expect(screen.getByText('Ann Lee')).toBeTruthy();
+    expect(screen.getByText('Guest book add-on.')).toBeTruthy();
+  });
+
+  it('says so when the confirmation text could not be sent', async () => {
+    const { Login } = require('./helpers');
+    const a = api({ appointment: jest.fn(async () => appt()) });
+    await render(<AuthProvider apiOverride={a}><Login api={a}><AppointmentDetailScreen navigation={{ goBack: jest.fn(), navigate: mockNavigate } as any} route={{ key: 'k', name: 'AppointmentDetail', params: { uid: 'a1', locationUid: 'l1', textFailed: true } } as any} /></Login></AuthProvider>);
+    expect(await screen.findByText('Confirmation text not sent')).toBeTruthy();
+  });
 });

@@ -230,15 +230,20 @@ class MobileCalendarController extends MobileController
 
         [$business, $location] = $scope;
         $v = Validator::make($request->all(), [
-            'booking_type_uid' => ['required', 'string'], 'contact_uid' => ['required', 'string'],
+            'booking_type_uid' => ['nullable', 'string'], 'contact_uid' => ['required', 'string'],
             'date' => ['required', 'date_format:Y-m-d'], 'time' => ['required', 'date_format:H:i'],
+            'title' => ['nullable', 'string', 'max:160'], 'notes' => ['nullable', 'string', 'max:2000'], 'address' => ['nullable', 'string', 'max:255'],
+            'duration_minutes' => ['nullable', 'integer', 'min:5', 'max:480'],
         ]);
 
         if ($v->fails()) {
-            return $this->fail('validation_failed', 'Choose a contact, a service, a date and a time.', 422);
+            return $this->fail('validation_failed', 'Choose a customer, a date, a time and a length.', 422);
         }
 
-        $type = $this->bookingTypes->findForLocation($location, (string) $request->input('booking_type_uid'));
+        // The design has no service picker: unless one is named, the Location's first active service supplies staff and rules.
+        $type = $request->filled('booking_type_uid')
+            ? $this->bookingTypes->findForLocation($location, (string) $request->input('booking_type_uid'))
+            : $this->bookingTypes->forLocation($location)->first(fn ($t) => $t->isActive());
         $contact = $this->schedule->findBookableContact($business, $location, (string) $request->input('contact_uid'));
 
         if ($type === null || ! $type->isActive() || $contact === null) {
@@ -253,7 +258,10 @@ class MobileCalendarController extends MobileController
 
         try {
             // Automatic assignment (round robin) is the only mode the phone offers: it picks whoever is free and eligible.
-            $appointment = $this->booking->bookWithRoundRobin($type, (int) $contact->id, $startAt, (int) $this->actor($request)->id, null, null);
+            $appointment = $this->booking->bookWithRoundRobin($type, (int) $contact->id, $startAt, (int) $this->actor($request)->id, null, null, [
+                'title' => $request->input('title'), 'notes' => $request->input('notes'), 'location_address' => $request->input('address'),
+                'duration_minutes' => $request->filled('duration_minutes') ? (int) $request->input('duration_minutes') : null,
+            ]);
         } catch (BookingRefusedException $refusal) {
             $slotTaken = $refusal instanceof AppointmentSlotUnavailableException || $refusal instanceof NoEligibleStaffAvailableException || $refusal instanceof StaffNotAvailableException;
 
@@ -366,7 +374,10 @@ class MobileCalendarController extends MobileController
             'location_uid' => $location->uid,
             'location_name' => $location->name,
             'status' => $status,
-            'title' => (string) ($a->bookingType?->name ?? 'Appointment'),
+            'title' => (string) ($a->title ?: ($a->bookingType?->name ?? 'Appointment')),
+            'service' => (string) ($a->bookingType?->name ?? 'Appointment'),
+            'notes' => $a->notes,
+            'address' => $a->location_address,
             'color' => $a->bookingType?->color,
             'start_at' => $start->toIso8601String(),
             'end_at' => $end->toIso8601String(),
