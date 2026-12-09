@@ -180,7 +180,9 @@
                 // Linking by e-mail is only safe for a verified, unlinked, non-2FA account. An unverified account may have
                 // been pre-registered by someone else with their own password; one linked to another identity belongs to it.
                 if ($existing->email_verified_at === null || $existing->provider || $existing->provider_id || ($existing->two_factor && config('app.two_factor'))) {
-                    throw new GeneralException(__('locale.auth.failed'));
+                    // Refused for safety, but say WHY: "credentials do not match" reads like a broken Google button, when the truth is
+                    // that this address already has an account that Google cannot be linked to automatically.
+                    throw new GeneralException(__('An account with this email already exists. Sign in with your email and password instead.'));
                 }
 
                 $existing->provider    = $provider;

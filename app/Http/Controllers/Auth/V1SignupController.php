@@ -199,7 +199,10 @@ class V1SignupController extends Controller
             $draft->forgetAccount();
         }
 
-        return view('auth.signup.account', [
+        // Someone arriving from a private-offer link gets the offer's own two-step signup (account -> business), then the claim page.
+        $accountView = $this->draftOffer($draft) !== null ? 'offers.signup.account' : 'auth.signup.account';
+
+        return view($accountView, [
             'googleAvailable' => $this->googleAvailable(),
             'step' => 2,
             'plan' => $this->planFor($draft),
@@ -220,11 +223,14 @@ class V1SignupController extends Controller
             return $redirect;
         }
 
+        // The offer signup has a single password field (with a show/hide toggle); the standard signup asks twice.
+        $fromOffer = $this->draftOffer($draft) !== null;
+
         $validator = Validator::make($request->all(), [
             'first_name' => ['required', 'string', 'max:255'],
             'last_name' => ['nullable', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'password' => $fromOffer ? ['required', 'string', 'min:8'] : ['required', 'string', 'min:8', 'confirmed'],
             // The canonical application language (users.locale): only an enabled
             // Language may be chosen; omitted, the install default applies.
             'locale' => ['nullable', 'string', Rule::in($this->enabledLanguages()->pluck('code')->all())],
@@ -237,6 +243,12 @@ class V1SignupController extends Controller
         }
 
         $data = $validator->validated();
+
+        if (! $this->offerAllowsEmail($draft, (string) $data['email'])) {
+            return redirect()->route('register.account')
+                ->withInput($request->except('password', 'password_confirmation'))
+                ->withErrors(['email' => __('This offer is for a different email address. Use the email the offer was sent to.')]);
+        }
 
         $draft->setAccount([
             'first_name' => $data['first_name'],
@@ -264,7 +276,9 @@ class V1SignupController extends Controller
 
         $tier = (string) $draft->tier();
 
-        return view('auth.signup.business', [
+        $businessView = $this->draftOffer($draft) !== null ? 'offers.signup.business' : 'auth.signup.business';
+
+        return view($businessView, [
             'step' => 3,
             'plan' => $this->planFor($draft),
             'isAgency' => $tier === 'agency',
@@ -288,6 +302,12 @@ class V1SignupController extends Controller
         }
 
         $isAgency = $draft->tier() === 'agency';
+        $fromOffer = $this->draftOffer($draft) !== null;
+
+        // The offer signup asks "What do you offer?" as chips; every booth type is the Photo booth niche, "Other" stays Other.
+        if ($fromOffer && ! $isAgency && ! $request->filled('industry') && $request->filled('offering')) {
+            $request->merge(['industry' => $request->input('offering') === 'other' ? BusinessIndustry::Other->value : BusinessIndustry::PhotoBoothService->value]);
+        }
 
         $validator = Validator::make($request->all(), [
             'business_name' => ['required', 'string', 'max:191'],
@@ -328,6 +348,12 @@ class V1SignupController extends Controller
             'currency_code' => $currency,
         ]);
 
+        // From an offer link there is no "confirm your plan" page: the offer page IS the confirmation. Create the account and
+        // go straight to claiming it.
+        if ($fromOffer) {
+            return $this->commitSignup($request);
+        }
+
         return redirect()->route('register.payment');
     }
 
@@ -362,6 +388,12 @@ class V1SignupController extends Controller
      * confirmation.
      */
     public function startPayment(Request $request): View|RedirectResponse
+    {
+        return $this->commitSignup($request);
+    }
+
+    /** The commit shared by the payment step and the offer signup's business step. */
+    private function commitSignup(Request $request): View|RedirectResponse
     {
         // §7 — guest only. An authenticated actor must never be able to create
         // a second account here and be switched into it.
@@ -467,7 +499,9 @@ class V1SignupController extends Controller
         session(['locale' => $user->locale]);
         $request->session()->regenerate();
 
-        if ($identity === null) {
+        // From an offer link the verification email waits until the customer has claimed the offer and added a payment method
+        // (PrivateOfferController::checkoutReturn sends it then): verifying comes after the card, never before the offer.
+        if ($identity === null && $offerToken === null) {
             $this->sendVerificationEmail($user);
         }
 

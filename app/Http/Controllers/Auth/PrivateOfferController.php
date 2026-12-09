@@ -45,7 +45,9 @@ class PrivateOfferController extends Controller
         $offer = $this->offers->findByToken($token) ?? abort(404);
         $viewer = $request->user();
 
-        if ($viewer === null) {
+        // Remembered for a signed-out visitor, and for a signed-in one who still has to verify their email (the verification link
+        // brings them back here); forgotten once there is nothing left to come back for.
+        if ($viewer === null || $this->offers->emailStillUnverified($viewer)) {
             OfferReturn::remember($token);
         } else {
             OfferReturn::forget();
@@ -156,6 +158,9 @@ class PrivateOfferController extends Controller
             return redirect()->route('offers.show', ['token' => $token])->withErrors($validator->errors());
         }
 
+        // Verifying the email comes AFTER the payment method: keep the way back to this offer through the Stripe round trip.
+        OfferReturn::remember($token);
+
         $hash = (string) $validator->validated()['terms_hash'];
         $workspaceUid = $validator->validated()['workspace_uid'] ?? null;
         $user = $request->user();
@@ -213,6 +218,20 @@ class PrivateOfferController extends Controller
             // The same idempotent seam the webhook uses: assigns the plan from
             // the CONFIRMED subscription, never from this redirect.
             $this->signup->activateFromConfirmedSubscription($subscription->refresh());
+
+            $user = $request->user();
+
+            // The card is on file: now, and only now, the customer verifies their email. It is the offer page's own
+            // "Verify your email" screen, and the verification link brings them back to this offer.
+            if ($user !== null && $this->offers->emailStillUnverified($user) && ($offerUrl = OfferReturn::url()) !== null) {
+                try {
+                    $user->sendEmailVerificationNotification();
+                } catch (\Throwable $e) {
+                    report($e); // a mail outage must not undo a paid signup; the screen can resend it
+                }
+
+                return redirect()->to($offerUrl);
+            }
 
             return redirect()->route('user.home')->with([
                 'status' => 'success',

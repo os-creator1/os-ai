@@ -27,7 +27,7 @@
     $heading = match (true) {
         $state === 'needs_login' => __('Something special, just for you.'),
         $wrongAccount => __('This gift is for another account.'),
-        $state === 'needs_verification' => __('Verify your email to open your offer.'),
+        $state === 'needs_verification' => __('Verify your email to finish.'),
         $hasWorkspaceChoice => __('Choose the workspace for this offer.'),
         $state === 'needs_account' => __('Finish setting up to claim your offer.'),
         $state === 'ready' => $isChange ? __('Your new pricing is ready.') : __('Your special offer is ready.'),
@@ -86,13 +86,15 @@
         <p class="pof-small">{{ __("Can't find the right email? Ask the person who sent you the offer.") }}</p>
 
     @elseif ($state === 'needs_verification')
-        <p class="pof-lead" data-role="offer-needs-verification">{{ __('This offer was made for your email address. Please verify it first — we sent you a verification email when you signed up.') }}</p>
+        <p class="pof-lead" data-role="offer-needs-verification">{{ $view['redemption'] !== null
+            ? __('Your payment method is saved and your offer is claimed. One last step: verify your email address using the link we just sent you.')
+            : __('Please verify your email address first — we sent you a verification email.') }}</p>
         @if (\Illuminate\Support\Facades\Route::has('verification.send'))
             <form method="POST" action="{{ route('verification.send') }}" class="pof-form">
                 @csrf
                 <button type="submit" class="pof-btn pof-btn-primary">{{ __('Send the verification email again') }}</button>
             </form>
-            <p class="pof-small">{{ __('After verifying, open your offer link again.') }}</p>
+            <p class="pof-small">{{ __('The link brings you back here. Check your spam folder if it does not arrive.') }}</p>
         @else
             <p class="pof-small" data-role="offer-verification-contact">{{ __('Open the verification email we sent you, then open your offer link again. If you cannot find it, please contact us.') }}</p>
         @endif
@@ -132,17 +134,27 @@
 
         @if ($state === 'needs_login')
             <div class="pof-actions">
-                <a class="pof-btn pof-btn-primary" href="{{ route('login') }}" data-role="offer-sign-in">
-                    {{ __('Sign in to claim') }}
-                    <svg class="pof-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-                </a>
                 @if ($canSignUp)
-                    <a class="pof-btn pof-btn-secondary" href="{{ route('offers.signup', ['token' => $token]) }}" data-role="offer-sign-up">{{ __('Create an account') }}</a>
+                    {{-- A new customer: one way in. Someone who already has an account signs in from the signup page's own "Log in" link. --}}
+                    <a class="pof-btn pof-btn-primary" href="{{ route('offers.signup', ['token' => $token]) }}" data-role="offer-sign-up">
+                        {{ __('Create an account') }}
+                        <svg class="pof-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+                    </a>
+                    <p class="pof-small" data-role="offer-needs-login">
+                        {{ __('Create an account to review and accept this offer.') }}
+                        @if ($offer->customer_email) {{ __('Use the email address this offer was sent to.') }} @endif
+                    </p>
+                @else
+                    {{-- An offer for an existing account or subscription can only be claimed by signing in to it. --}}
+                    <a class="pof-btn pof-btn-primary" href="{{ route('login') }}" data-role="offer-sign-in">
+                        {{ __('Sign in to claim') }}
+                        <svg class="pof-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+                    </a>
+                    <p class="pof-small" data-role="offer-needs-login">
+                        {{ __('Sign in to review and accept this offer.') }}
+                        @if ($offer->customer_email) {{ __('Use the email address this offer was sent to.') }} @endif
+                    </p>
                 @endif
-                <p class="pof-small" data-role="offer-needs-login">
-                    {{ __('Sign in or create an account to review and accept this offer.') }}
-                    @if ($offer->customer_email) {{ __('Use the email address this offer was sent to.') }} @endif
-                </p>
             </div>
             @if ($terms !== null && ! $isChange && $terms->trialDays() !== null)
                 <p class="pof-small">{{ __('A card is needed to start. Cancel before :date and you won’t be charged.', ['date' => $terms->firstPaymentAt()->utc()->toFormattedDateString()]) }}</p>

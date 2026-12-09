@@ -143,11 +143,58 @@
         .pof-consent { display: flex; align-items: flex-start; gap: 12px; font-size: 14.5px; line-height: 1.45; color: var(--pof-body); cursor: pointer; padding: 4px 0; }
         .pof-consent input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--pof-brand); cursor: pointer; }
 
+
+        /* ---- Signup steps (account / business) ------------------------- */
+        .pof-steps { display: flex; flex-direction: column; gap: 8px; }
+        .pof-steps-label { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--pof-muted); }
+        .pof-bar { display: flex; gap: 6px; }
+        .pof-bar span { flex: 1; height: 5px; border-radius: 3px; background: #E6DFD9; }
+        .pof-bar span.on { background: var(--pof-brand); }
+        .pof-plan-row { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 12px; background: #FFFFFF; border: 1px solid #E9E2DC; font-size: 14.5px; }
+        .pof-plan-row .pof-ic { width: 15px; height: 15px; color: var(--pof-green); }
+        .pof-plan-row a { margin-inline-start: auto; font-weight: 700; font-size: 13.5px; color: #8F3B35; text-decoration: underline; }
+        .pof-field { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+        .pof-field > label, .pof-legend { font-size: 14px; font-weight: 700; color: #2E2826; }
+        .pof-input {
+            width: 100%; height: 50px; border-radius: 12px; border: 1.5px solid #E1DAD4; background: #FFFFFF; padding: 0 14px;
+            font: inherit; font-size: 15.5px; color: var(--pof-ink); appearance: none; -webkit-appearance: none;
+        }
+        select.pof-input { padding-inline-end: 36px; background: #FFFFFF url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236B625E' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center / 15px; }
+        .pof-input:focus { outline: none; border-color: var(--pof-brand); box-shadow: 0 0 0 3px #F3DCD8; }
+        .pof-input.is-invalid { border-color: #C0392B; }
+        .pof-input-wrap { position: relative; }
+        .pof-input-wrap .pof-input { padding-inline-end: 48px; }
+        .pof-eye { position: absolute; inset-inline-end: 4px; top: 4px; width: 42px; height: 42px; border: 0; background: transparent; color: var(--pof-muted); cursor: pointer; border-radius: 10px; display: flex; align-items: center; justify-content: center; }
+        .pof-eye .pof-ic { width: 18px; height: 18px; }
+        .pof-hint { margin: 0; font-size: 13px; color: var(--pof-muted); }
+        .pof-hint-ok { display: flex; align-items: center; gap: 6px; color: var(--pof-green); font-weight: 600; }
+        .pof-hint-ok .pof-ic { width: 14px; height: 14px; stroke-width: 2.6; }
+        .pof-field-error { margin: 0; font-size: 13px; color: #A12A20; }
+        .pof-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        @media (max-width: 420px) { .pof-two { grid-template-columns: 1fr; } }
+        .pof-google { text-decoration: none; }
+        .pof-divider { display: flex; align-items: center; gap: 12px; font-size: 12.5px; color: var(--pof-muted); }
+        .pof-divider::before, .pof-divider::after { content: ""; flex: 1; height: 1px; background: var(--pof-line); }
+        .pof-chips { display: flex; flex-wrap: wrap; gap: 8px; border: 0; margin: 0; padding: 0; min-width: 0; }
+        .pof-chip { position: relative; }
+        .pof-chip input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+        .pof-chip span { display: inline-flex; align-items: center; gap: 7px; height: 42px; padding: 0 14px; border-radius: 21px; border: 1.5px solid #E1DAD4; background: #FFFFFF; font-size: 14.5px; font-weight: 600; color: #2E2826; }
+        .pof-chip .pof-ic { display: none; width: 15px; height: 15px; stroke-width: 2.6; }
+        .pof-chip input:checked + span { border-color: var(--pof-brand); background: #FBF0EE; color: #8F3B35; }
+        .pof-chip input:checked + span .pof-ic { display: inline-block; }
+        .pof-chip input:focus-visible + span { outline: 3px solid #181413; outline-offset: 2px; }
+        .pof-link { display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 15px; font-weight: 700; min-height: 44px; color: #8F3B35; }
+        .pof-fine { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--pof-muted); }
+        .pof-fine a { text-decoration: underline; }
+        .pof-caption { position: absolute; left: 20px; right: 20px; bottom: 18px; z-index: 2; display: flex; flex-direction: column; gap: 4px; font-size: 15px; color: rgba(255,255,255,.85); }
+        .pof-caption b { font-size: 20px; color: #FFFFFF; }
+
         /* ---- Tablet / desktop ------------------------------------------ */
         @media (min-width: 640px) {
             .pof-gift-panel { min-height: 300px; }
             .pof-gift { width: 180px; height: 180px; }
             .pof-brandmark { left: 32px; top: 24px; }
+            .pof-caption { left: 32px; bottom: 28px; }
             .pof-main { padding: 48px 32px 64px; }
             .pof-h1 { font-size: 40px; }
             .pof-card-body { padding: 22px 24px; }
@@ -160,6 +207,8 @@
             .pof-gift-panel { position: sticky; top: 0; height: 100vh; height: 100dvh; min-height: 480px; align-self: start; }
             .pof-gift { width: 300px; height: 300px; filter: drop-shadow(0 30px 40px rgba(60,20,16,.35)); }
             .pof-brandmark { left: 40px; top: 32px; }
+            .pof-caption { left: 40px; bottom: 40px; font-size: 16px; }
+            .pof-caption b { font-size: 22px; }
             .pof-main { padding: 56px 40px; min-height: 100vh; min-height: 100dvh; }
             .pof-h1 { font-size: 44px; }
             .pof-price { font-size: 50px; }
@@ -204,6 +253,10 @@
             @endif
         </svg>
 
+        @hasSection('gift-caption')
+            <div class="pof-caption">@yield('gift-caption')</div>
+        @endif
+
         <div class="pof-brandmark">
             <a href="{{ url('/') }}" aria-label="{{ $authBrand->displayName }}" data-role="offer-brand">
                 <x-branding-logo variant="full" background="dark" />
@@ -218,6 +271,8 @@
                 <svg class="pof-ic" viewBox="0 0 24 24" aria-hidden="true" style="width:14px;height:14px"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg>
                 {{ __('Private offer') }}
             </span>
+
+            @yield('progress')
 
             <h1 class="pof-h1">@yield('heading')</h1>
 
@@ -237,5 +292,6 @@
         </div>
     </main>
 </div>
+@stack('scripts')
 </body>
 </html>

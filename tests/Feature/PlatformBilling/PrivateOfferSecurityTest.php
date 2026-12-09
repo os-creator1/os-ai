@@ -177,13 +177,29 @@ class PrivateOfferSecurityTest extends TestCase
 
         $this->assertSame('not_for_you', $this->redemptions()->present($created['offer'], $stranger['user'])['state']);
         $this->assertSame('not_for_you', $this->redemptions()->present($created['offer'], $alias['user'])['state'], 'an alias is a different email');
-        $this->assertSame('needs_verification', $this->redemptions()->present($created['offer'], $unverified['user'])['state']);
+        // The right (but not yet verified) email can open and claim the offer: the card comes first, verification right after.
+        $this->assertSame('ready', $this->redemptions()->present($created['offer'], $unverified['user'])['state']);
         $this->assertNull($this->redemptions()->present($created['offer'], $stranger['user'])['terms'], 'a stranger is not even shown the price');
 
         $this->assertSame(PlatformBillingException::OFFER_NOT_FOR_YOU, $this->accept($stranger, $created['offer'])?->reason);
         $this->assertSame(PlatformBillingException::OFFER_NOT_FOR_YOU, $this->accept($alias, $created['offer'])?->reason);
-        $this->assertSame(PlatformBillingException::OFFER_EMAIL_UNVERIFIED, $this->accept($unverified, $created['offer'])?->reason);
-        $this->assertSame([], $this->stripe->callsOf('createSubscriptionCheckout'));
+        $this->assertSame([], $this->stripe->callsOf('createSubscriptionCheckout'), 'nobody who is not the buyer reached Checkout');
+        $this->assertNull($this->accept($unverified, $created['offer']), 'the buyer\'s own (unverified) address may claim: verification follows the payment method');
+    }
+
+    public function test_a_claimed_offer_is_finished_by_verifying_the_email_not_by_starting_over(): void
+    {
+        $created = $this->makeOffer(['customer_email' => 'buyer@example.test']);
+        $unverified = $this->unpaidCustomer('buyer@example.test', verified: false);
+
+        $this->assertNull($this->accept($unverified, $created['offer']));
+        PlatformPrivateOfferRedemption::query()->update(['state' => PlatformPrivateOfferRedemption::STATE_REDEEMED]);
+
+        $view = $this->redemptions()->present($created['offer'], $unverified['user']);
+        $this->assertSame('needs_verification', $view['state'], 'paid, but the mailbox is not proven yet');
+
+        $unverified['user']->forceFill(['email_verified_at' => now()])->save();
+        $this->assertSame('redeemed', $this->redemptions()->present($created['offer'], $unverified['user']->refresh())['state']);
     }
 
     public function test_the_matching_is_case_insensitive_but_the_email_must_be_verified(): void
@@ -195,7 +211,7 @@ class PrivateOfferSecurityTest extends TestCase
         $this->assertNull($this->accept($buyer, $created['offer']));
     }
 
-    public function test_the_unverified_page_asks_for_verification_instead_of_showing_a_button(): void
+    public function test_an_unverified_buyer_sees_the_claim_page_first_and_may_accept(): void
     {
         $created = $this->makeOffer(['customer_email' => 'buyer@example.test']);
         $unverified = $this->unpaidCustomer('buyer@example.test', verified: false);
@@ -203,12 +219,15 @@ class PrivateOfferSecurityTest extends TestCase
 
         $this->get(route('offers.show', ['token' => $created['token']]))
             ->assertOk()
-            ->assertSee('verify it first')
-            ->assertDontSee('I accept these terms');
+            ->assertSee('I accept these terms')
+            ->assertDontSee('data-role="offer-needs-verification"', false);
 
-        $this->post(route('offers.accept', ['token' => $created['token']]), ['terms_hash' => str_repeat('a', 64), 'accept_terms' => '1'])
-            ->assertSessionHas('status', 'error');
-        $this->assertSame(0, PlatformPrivateOfferRedemption::query()->count());
+        $hash = $this->redemptions()->present($created['offer'], $unverified['user'])['terms']->hash();
+        $this->post(route('offers.accept', ['token' => $created['token']]), ['terms_hash' => $hash, 'accept_terms' => '1'])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+        $this->assertSame(1, PlatformPrivateOfferRedemption::query()->count());
+        $this->assertSame($created['token'], \App\Library\PlatformBilling\Offers\OfferReturn::token(), 'the way back to the offer survives the Stripe round trip');
     }
 
     // =================================================================

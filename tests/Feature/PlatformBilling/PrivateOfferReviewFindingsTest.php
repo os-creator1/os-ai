@@ -579,6 +579,10 @@ class PrivateOfferReviewFindingsTest extends TestCase
         config(['account.verify_account' => true]);
         $this->signInAs($customer['user']);
 
+        // The verification screen follows a claimed (paid) offer.
+        $this->accept($customer, $created['offer']);
+        PlatformPrivateOfferRedemption::query()->update(['state' => PlatformPrivateOfferRedemption::STATE_REDEEMED]);
+
         $this->get(route('offers.show', ['token' => $created['token']]))
             ->assertOk()
             ->assertSee('data-role="offer-needs-verification"', false)

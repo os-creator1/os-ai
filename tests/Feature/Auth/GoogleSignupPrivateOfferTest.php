@@ -69,8 +69,7 @@ class GoogleSignupPrivateOfferTest extends TestCase
         $this->assertSame(0, User::query()->where('is_customer', true)->count());
 
         $this->post(route('register.business.store'), ['business_name' => 'Buyer Booths', 'industry' => 'photo_booth_service', 'country_code' => 'US', 'timezone' => 'UTC'])
-            ->assertRedirect(route('register.payment'));
-        $this->post(route('register.payment.start'))->assertRedirect(route('offers.show', ['token' => $created['token']]));
+            ->assertRedirect(route('offers.show', ['token' => $created['token']]));   // no "confirm your plan" page: the offer is the confirmation
 
         $user = User::query()->where('is_customer', true)->sole();
         $this->assertSame('google', $user->provider);
