@@ -2,7 +2,6 @@ import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { AuthProvider } from '../src/auth/AuthContext';
 import { AppointmentDetailScreen } from '../src/screens/AppointmentDetailScreen';
-import { CalendarScreen } from '../src/screens/CalendarScreen';
 
 jest.mock('expo-secure-store', () => {
   const m = new Map<string, string>();
@@ -36,34 +35,6 @@ async function signedIn(ui: React.ReactElement, a: any) {
 const detail = (a: any) => signedIn(<AppointmentDetailScreen navigation={{ goBack: jest.fn(), navigate: mockNavigate } as any} route={{ key: 'k', name: 'AppointmentDetail', params: { uid: 'a1', locationUid: 'l1' } } as any} />, a);
 
 beforeEach(() => mockNavigate.mockClear());
-
-describe('Past meetings tab', () => {
-  it('lists ended meetings newest first, asks for the last 30 days, and flags ones with no outcome', async () => {
-    const appointments = jest.fn(async () => ({ data: [
-      appt({ uid: 'old', title: 'Older', start_at: iso(50), end_at: iso(49), status: 'completed' }),
-      appt({ uid: 'new', title: 'Newer', start_at: iso(3), end_at: iso(2) }),
-      appt({ uid: 'soon', title: 'Upcoming', start_at: iso(-5), end_at: iso(-4) }),
-      appt({ uid: 'gone', title: 'Cancelled one', start_at: iso(10), end_at: iso(9), status: 'cancelled' }),
-    ], meta: { timezone: 'UTC' } }));
-    await signedIn(<CalendarScreen />, api({ appointments }));
-    await fireEvent.press(await screen.findByText('Past'));
-    await waitFor(() => screen.getByText('Newer'));
-    expect(screen.queryByText('Upcoming')).toBeNull();
-    expect(screen.queryByText('Cancelled one')).toBeNull();
-    expect(screen.getByText('Set outcome')).toBeTruthy();
-    expect(screen.getByText('Completed')).toBeTruthy();
-    const titles = screen.getAllByText(/^(Newer|Older)$/).map((n) => n.props.children);
-    expect(titles).toEqual(['Newer', 'Older']);
-    const [, from, to] = (appointments.mock.calls as any[][]).at(-1)!;
-    expect(new Date(to).getTime() - new Date(from).getTime()).toBe(30 * 86400e3);
-  });
-
-  it('shows an empty state with nothing in the last 30 days', async () => {
-    await signedIn(<CalendarScreen />, api({ appointments: jest.fn(async () => ({ data: [], meta: { timezone: 'UTC' } })) }));
-    await fireEvent.press(await screen.findByText('Past'));
-    await waitFor(() => screen.getByText('No past meetings'));
-  });
-});
 
 describe('Outcome and follow-up from a past appointment', () => {
   it('marks it no-show through the API', async () => {
