@@ -1,107 +1,31 @@
 {
  "slug": "events_party-photo-booth-rental",
- "title": "Party Photo Booth Rental | MAE Photo Booths LLC",
- "description": "The Ultimate Photo Booth for Graduation Parties: Celebrate the Class of 2026 You’ve spent years studying, and now it’s time to celebrate the milestone! At",
+ "title": "",
+ "description": "",
+ "_note": "Assembled from Mae's own copy: events hub (party section), home page (Party & Birthday row, booth 'Best for' lines, birthday FAQ). This URL's original content was graduation copy, now at /events/photo-booth-for-graduation-parties/.",
  "bands": [
   {
    "t": "band",
    "children": [
     {
-     "t": "box",
-     "children": [
-      {
-       "t": "box",
-       "children": [
-        {
-         "t": "heading",
-         "tag": "h2",
-         "text": "The Ultimate Photo Booth for Graduation Parties: Celebrate the Class of 2026"
-        },
-        {
-         "t": "html",
-         "html": "<p><strong>You’ve spent years studying, and now it’s time to celebrate the milestone! At Mae Photo Booth, we specialize in turning local Illinois graduation parties into unforgettable, viral events. Whether it’s a high school open house in Naperville or a university commencement bash in Chicago, our graduation party photo booths are designed to capture every “we made it” moment in high definition.</strong></p>"
-        },
-        {
-         "t": "box",
-         "children": [
-          {
-           "t": "box",
-           "children": [
-            {
-             "t": "img",
-             "src": "https://maephotobooth.com/wp-content/uploads/2026/02/Oswego_Chamber_Commerce_Logo.png",
-             "alt": "",
-             "href": null
-            }
-           ]
-          },
-          {
-           "t": "box",
-           "children": [
-            {
-             "t": "img",
-             "src": "https://maephotobooth.com/wp-content/uploads/2026/02/badge-100-layer-cake.avif",
-             "alt": "",
-             "href": null
-            }
-           ]
-          },
-          {
-           "t": "box",
-           "children": [
-            {
-             "t": "img",
-             "src": "https://maephotobooth.com/wp-content/uploads/2026/02/Wedding_Wire_awards_logo.avif",
-             "alt": "",
-             "href": null
-            }
-           ]
-          },
-          {
-           "t": "box",
-           "children": [
-            {
-             "t": "img",
-             "src": "https://maephotobooth.com/wp-content/uploads/2026/02/Batavia-Chamber-of-Commerce-Logo.jpg",
-             "alt": "",
-             "href": null
-            }
-           ]
-          },
-          {
-           "t": "box",
-           "children": [
-            {
-             "t": "img",
-             "src": "https://maephotobooth.com/wp-content/uploads/2026/02/The_Knot_wedding_logo_to_Mae_Photo_booth.avif",
-             "alt": "",
-             "href": null
-            }
-           ]
-          }
-         ]
-        },
-        {
-         "t": "btn",
-         "text": "CHECK GRADUATION DATE AVAILABILITY",
-         "href": "#"
-        }
-       ]
-      },
-      {
-       "t": "box",
-       "children": [
-        {
-         "t": "heading",
-         "tag": "h2",
-         "text": "Contact Us"
-        },
-        {
-         "t": "form"
-        }
-       ]
-      }
-     ]
+     "t": "heading",
+     "tag": "h1",
+     "text": "Party & Birthday Photo Booth Rental in Illinois"
+    },
+    {
+     "t": "heading",
+     "tag": "p",
+     "text": "Add some sparkle and fun to birthdays, reunions, and holiday celebrations with our interactive photo booths."
+    },
+    {
+     "t": "btn",
+     "text": "Get a Quick Quote",
+     "href": "#book"
+    },
+    {
+     "t": "btn",
+     "text": "Call Now",
+     "href": "tel:+16302334716"
     }
    ]
   },
@@ -117,76 +41,20 @@
         {
          "t": "heading",
          "tag": "h2",
-         "text": "Why Rent a Photo Booth for Graduation Parties ?"
+         "text": "Unleash the Fun at Your Next Celebration"
         },
         {
          "t": "html",
-         "html": "<p><strong>A graduation party is a whirlwind of family, friends, and old classmates. Our booths act as the ultimate icebreaker and entertainment hub.</strong></p><ul><li>Instant Keepsakes: <br>Don’t let the memories stay on a hard drive. Guests walk away with high-quality physical prints or instant digital downloads.<br><br></li></ul><ul><li>Gen Z Approved: <br>Our technology is built for 2026. From AI filters to TikTok-ready slow-motion, we provide the content your grad actually wants to share.<br><br></li></ul><ul><li>Stress-Free Hosting: <br>We handle the setup, the props, and the hosting, so you can actually enjoy the party.</li></ul>"
-        }
-       ]
-      },
-      {
-       "t": "box",
-       "children": [
-        {
-         "t": "img",
-         "src": "https://maephotobooth.com/wp-content/uploads/2026/03/20260130_195850796.webp",
-         "alt": "",
-         "href": null
-        }
-       ]
-      }
-     ]
-    },
-    {
-     "t": "box",
-     "children": [
-      {
-       "t": "box",
-       "children": [
-        {
-         "t": "img",
-         "src": "https://maephotobooth.com/wp-content/uploads/2026/03/20260130_195407109.webp",
-         "alt": "",
-         "href": null
-        }
-       ]
-      },
-      {
-       "t": "box",
-       "children": [
+         "html": "<p>Whether it’s a milestone birthday, a holiday bash, or a family reunion, our photo booths are perfect for adding that extra fun factor. Guests can snap photos, create GIFs, and share them instantly on social media, all while enjoying a stylish backdrop and custom props.</p>"
+        },
         {
          "t": "heading",
-         "tag": "h2",
-         "text": "Trending Graduation Photo Booth Options for 2026"
+         "tag": "h3",
+         "text": "Quinceañeras, Sweet 16s & Milestone Birthdays"
         },
         {
          "t": "html",
-         "html": "<h3><strong>The Sky 360: The Viral Showstopper</strong></h3><p>The Sky 360 photo booth is the #1 request for 2026 graduation parties. Unlike old-school platforms, the camera spins <em>above</em> the guests, meaning 10+ friends can jump, dance, and celebrate together safely. It’s perfect for that iconic “Cap Toss” in slow motion.</p><h3><strong>The Magic Mirror: For Elegant Open Houses</strong></h3><p>Hosting a more formal dinner at a venue like The Meyer Ballroom in Aurora? Our Mirror Photo Booth is a sophisticated full-length mirror that interacts with guests, allowing them to sign their names and add “Congrats Grad” emojis directly on the glass.</p><h3><strong>The Digital “Selfie” Station: Perfect for Backyard Bashes</strong></h3><p>If you’re looking for an affordable grad photo booth rental for a backyard party in Montgomery or Plainfield, our digital booth is the answer. It’s compact, wireless, and delivers GIFs and Boomerangs straight to guests’ phones.</p>"
-        },
-        {
-         "t": "btn",
-         "text": "REQUEST A QUOTE",
-         "href": "tel:6302334716"
-        }
-       ]
-      }
-     ]
-    },
-    {
-     "t": "box",
-     "children": [
-      {
-       "t": "box",
-       "children": [
-        {
-         "t": "heading",
-         "tag": "h2",
-         "text": "Customization That Matches Your School Spirit"
-        },
-        {
-         "t": "html",
-         "html": "<p><strong>We don’t do “generic.” Every graduation party photo booth rental includes:</strong></p><ul><li><strong>Custom Overlays: <br></strong>We match your specific school colors (Orange &amp; Blue for Naperville Central, Red &amp; Black for Oswego, etc.) and add the graduate’s name and school logo.</li></ul><ul><li><strong>Themed Props: <br></strong>Think oversized diplomas, “Most Likely To…” signs, and 2026 glasses.</li></ul><ul><li><strong>Premium Backdrops: <br></strong>From shimmering gold walls to custom “Future University” floral backdrops.</li></ul>"
+         "html": "<p>Quinceañeras, Sweet 16s, milestone birthdays, anniversary celebrations — we’ve run photo booths at every scale of celebration across the Fox Valley and Chicagoland. The booth becomes the event within the event.</p>"
         }
        ]
       },
@@ -195,39 +63,8 @@
        "children": [
         {
          "t": "img",
-         "src": "https://maephotobooth.com/wp-content/uploads/2026/03/20260124_155641677.webp",
-         "alt": "",
-         "href": null
-        }
-       ]
-      }
-     ]
-    },
-    {
-     "t": "box",
-     "children": [
-      {
-       "t": "box",
-       "children": [
-        {
-         "t": "heading",
-         "tag": "h2",
-         "text": "Serving the \"Class of 2026 \" Across Illinois"
-        },
-        {
-         "t": "html",
-         "html": "<p><strong>From the West Loop to the Fox Valley, we are your local experts. We’ve powered celebrations at:</strong></p><ul><li><strong>Naperville &amp; Lisle: Benedictine University, local high school gymnasiums.</strong></li></ul><ul><li><strong>Aurora &amp; Montgomery: Pipers Banquets, backyard tent parties.</strong></li></ul><ul><li><strong>Batavia &amp; Geneva: Community centers and loft spaces.</strong></li></ul><p><strong>Primary Service Areas: Montgomery | Naperville | Aurora | Chicago | Plainfield | Oswego | Batavia | Yorkville</strong></p>"
-        }
-       ]
-      },
-      {
-       "t": "box",
-       "children": [
-        {
-         "t": "img",
-         "src": "https://maephotobooth.com/wp-content/uploads/2026/03/20260124_162212184.webp",
-         "alt": "",
-         "href": null
+         "src": "https://maephotobooth.com/wp-content/uploads/2025/09/20250215_160108959.jpg",
+         "alt": ""
         }
        ]
       }
@@ -239,27 +76,34 @@
    "t": "band",
    "children": [
     {
+     "t": "heading",
+     "tag": "h2",
+     "text": "Party Photo Booths We Bring"
+    },
+    {
      "t": "box",
      "children": [
       {
-       "t": "heading",
-       "tag": "h2",
-       "text": "Frequently Asked Questions"
-      },
-      {
-       "t": "faq",
-       "items": [
+       "t": "box",
+       "children": [
         {
-         "q": "What is the best photo booth for a graduation open house?",
-         "a": "<p>Open House style events, where guests come and go, the <strong>Digital Photo Booth</strong> or <strong>Mirror Booth</strong> are ideal. They allow for <strong>quick setup and high-volume participation</strong>.</p>"
+         "t": "img",
+         "src": "https://maephotobooth.com/wp-content/uploads/2025/09/mirror-1.webp",
+         "alt": ""
         },
         {
-         "q": "Can we customize the prints with the grad's college logo?",
-         "a": "<p>Yes! We love creating “Then &amp; Now” or “Future Journey” designs that feature <strong>both the graduating school and the college they’re heading to next</strong>, making the prints <strong>personalized and memorable</strong>.</p>"
+         "t": "heading",
+         "tag": "h3",
+         "text": "Mirror Photo Booth"
         },
         {
-         "q": "How much space does the 360 booth need?",
-         "a": "<p>Our <strong>Sky 360 booth</strong> requires a <strong>12’ x 12’ area</strong>. It’s perfect for <strong>garages, basements with high ceilings, or outdoor tents</strong>.</p>"
+         "t": "html",
+         "html": "<p>Best for: Weddings • Corporate galas • Award ceremonies • Formal birthday celebrations</p>"
+        },
+        {
+         "t": "btn",
+         "text": "Mirror Photo Booth rental",
+         "href": "https://maephotobooth.com/mirror-photo-booth-rental/"
         }
        ]
       },
@@ -267,20 +111,127 @@
        "t": "box",
        "children": [
         {
+         "t": "img",
+         "src": "https://maephotobooth.com/wp-content/uploads/2025/09/360.webp",
+         "alt": ""
+        },
+        {
          "t": "heading",
-         "tag": "h2",
-         "text": "Don't Let the Memories Fade—Secure Your Date"
+         "tag": "h3",
+         "text": "360 Photo Booth"
         },
         {
          "t": "html",
-         "html": "<p><strong>Graduation season (May &amp; June) is our busiest time of year. Most Saturdays book up 6 months in advance.</strong></p>"
+         "html": "<p>Best for: Wedding receptions • Graduation parties • Quinceañeras • Corporate product launches</p>"
         },
         {
          "t": "btn",
-         "text": "BOOK MY GRADUATION PHOTO BOOTH NOW",
-         "href": "https://maephotobooth.com/gallery/"
+         "text": "360 Photo Booth rental",
+         "href": "https://maephotobooth.com/360-photo-booth-rental/"
         }
        ]
+      },
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "img",
+         "src": "https://maephotobooth.com/wp-content/uploads/2025/09/360-1.webp",
+         "alt": ""
+        },
+        {
+         "t": "heading",
+         "tag": "h3",
+         "text": "Sky 360 Photo Booth"
+        },
+        {
+         "t": "html",
+         "html": "<p>Best for: Upscale weddings • Charity galas • Brand activations • Milestone anniversary celebrations</p>"
+        },
+        {
+         "t": "btn",
+         "text": "Sky 360 Photo Booth rental",
+         "href": "https://maephotobooth.com/sky-360-photo-booth-rental/"
+        }
+       ]
+      },
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "img",
+         "src": "https://maephotobooth.com/wp-content/uploads/2025/09/mirro.webp",
+         "alt": ""
+        },
+        {
+         "t": "heading",
+         "tag": "h3",
+         "text": "Digital Photo Booth"
+        },
+        {
+         "t": "html",
+         "html": "<p>Best for: Graduation parties • Birthday celebrations • Backyard events • School and community events</p>"
+        },
+        {
+         "t": "btn",
+         "text": "Digital Photo Booth rental",
+         "href": "https://maephotobooth.com/digital-photo-booth-rental/"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "t": "band",
+   "children": [
+    {
+     "t": "heading",
+     "tag": "h2",
+     "text": "Birthday, Reunion & Holiday Party Prints"
+    },
+    {
+     "t": "gallery",
+     "images": [
+      {
+       "src": "https://maephotobooth.com/wp-content/uploads/2025/09/2024-03-17_174131333.jpg",
+       "alt": ""
+      },
+      {
+       "src": "https://maephotobooth.com/wp-content/uploads/2025/09/2024-03-17_191708546.jpg",
+       "alt": ""
+      },
+      {
+       "src": "https://maephotobooth.com/wp-content/uploads/2025/09/20250830_163120836.jpg",
+       "alt": ""
+      },
+      {
+       "src": "https://maephotobooth.com/wp-content/uploads/2025/09/20240525_160555026.jpg",
+       "alt": ""
+      },
+      {
+       "src": "https://maephotobooth.com/wp-content/uploads/2025/09/20250830_184622140.jpg",
+       "alt": ""
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "t": "band",
+   "children": [
+    {
+     "t": "heading",
+     "tag": "h2",
+     "text": "Frequently Asked Questions"
+    },
+    {
+     "t": "faq",
+     "items": [
+      {
+       "q": "Can I book a photo booth for a birthday party near me",
+       "a": "<p>Absolutely. Our birthday party photo booth setups include fun props, unlimited photo sessions, fast digital sharing, and themed templates that keep the energy going. It’s a perfect way to create lively memories for kids, teens, and adults.</p>"
       }
      ]
     }

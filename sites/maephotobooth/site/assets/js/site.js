@@ -114,4 +114,26 @@
       location.href = "mailto:" + f.dataset.quote + "?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(lines.join("\n"));
     });
   });
+
+  // Long galleries: reveal the rest of the photos on request
+  document.querySelectorAll("[data-show-more]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var wrap = b.closest(".btns").previousElementSibling;
+      wrap.querySelectorAll("[data-more]").forEach(function (f) { f.hidden = false; });
+      b.closest(".btns").remove();
+    });
+  });
+
+  // Deferred video posters: load each one only when its video is about to be seen
+  var lazy = document.querySelectorAll("video[data-poster]");
+  if ("IntersectionObserver" in window) {
+    var po = new IntersectionObserver(function (es) {
+      es.forEach(function (e) {
+        if (e.isIntersecting) { e.target.poster = e.target.dataset.poster; e.target.removeAttribute("data-poster"); po.unobserve(e.target); }
+      });
+    }, { rootMargin: "300px" });
+    lazy.forEach(function (v) { po.observe(v); });
+  } else {
+    lazy.forEach(function (v) { v.poster = v.dataset.poster; });
+  }
 })();

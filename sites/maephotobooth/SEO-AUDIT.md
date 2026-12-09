@@ -1,4 +1,4 @@
-# Local SEO audit: MAE Photo Booths site (Midnight glam rebuild)
+# Local SEO audit: Mae Photo Booths site (Midnight glam rebuild)
 
 **Scope:** the 36 pages in `site/`, as built on 9 Dec 2026. This audit covers only the website. The business profile itself (Google Business Profile), reviews, citations and links are mentioned only where the website depends on them.
 
@@ -18,6 +18,53 @@
 > **About the LSRF ranks quoted:** the map-pack ranks (#15, #17, #18, #20, #24) were read directly from Whitespark's page. The local-organic and AI-search top factors come from a summary of that very long page, so treat their exact positions as approximate.
 
 ---
+
+## Status after the fix round (9 Dec 2026)
+
+Every finding below was fixed, then the site was re-audited with `tools/seo_check.py`, which checks each rule in this report on all 36 built pages. **Result: 0 fixable issues.** What remains needs information only the business has (see the end of this section).
+
+Run against the build from before the fixes, the same script reports **985 issues**, so it does catch them.
+
+**Google Business Profile facts.** The profile's public map data (place ID `ChIJSZfOYx3pDogRy4V4MKdCUXM`) answered several questions this audit had left to the owner:
+
+| Field | Value on the profile |
+|---|---|
+| Name | Mae Photo Booths LLC |
+| Address | 2106 Kathleen Cir, Montgomery, IL 60538 (shown publicly, so the site keeps it) |
+| Phone | +1 630-233-4716 |
+| Hours | Open 24 hours, 7 days |
+| Category | Photo booth |
+| Website | maephotobooth.com/, the home page |
+| Rating | 5.0 from 115 reviews |
+
+| Finding | What was done |
+|---|---|
+| **P1-1 City pages** | ✅ Fixed in code:<br>• each city page has a map: the route from the Montgomery base to the city, or the listing itself on the Montgomery page<br>• a "nearby areas" block with keyword links to 3–4 neighbouring city pages<br>• a Google reviews module, with a different set of reviews on each city<br>• Downers Grove gets booth cards with photos<br>❗ Still templated: a median 68% of words are the same once city names are removed. Only the owner's local venues, reviews and photos can fix that (see below). |
+| **P1-2 Home H1 and title** | ✅ Title: `Photo Booth Rental in Montgomery & Chicagoland \| Mae Photo Booths LLC`. H1: "Photo booth rental in Montgomery, IL & Chicagoland", styled as the eyebrow line. The slogan is now a `<p>` and looks the same. |
+| **P1-3 Titles and descriptions** | ✅ One title (≤70 characters) and one description (120–160 characters) per page, in `content/_seo.json`. No duplicates and no fragments. The Party and Graduation pages now describe themselves. |
+| **P1-4 One business name** | ✅ "Mae Photo Booths LLC", exactly as on the profile, in titles, the header and footer, and the structured data. "Mae Photo Booths" is used as the short form. The build normalises the old site's five variants. Customer review quotes are left as written. |
+| **P1-5 Hours, map, profile links** | ✅ Done:<br>• the hours are in the footer, the contact page and the structured data<br>• the profile map is on the contact and Montgomery pages<br>• "Find us on Google", "Google reviews" and "Write a Google review" links; the review link now goes straight to Google instead of through Trustindex<br>• the contact page has the full name, address and phone, the service area and a link to every city |
+| **P2-1 Missing pages** | ✅ The broken Party page is fixed: its URL held graduation copy, and the Graduation URL held digital-booth copy. The graduation copy moved to its own URL. The Party page was rebuilt from Mae's own party, birthday, Sweet 16 and quinceañera copy found elsewhere on the site.<br>❗ Separate Quinceañera, Gala, Confession booth and School/prom pages need the owner (below). |
+| **P2-2 Cannibalisation** | ✅ Each page now has a distinct target:<br>• `/services/photo-booths/` is "Compare Our Photo Booths"<br>• `/services/backdrops/` is "Backdrop Styles"<br>• `/services/backdrop-rental-for-events/` is the rental service page<br>• the Montgomery page is titled "Photo Booths for Montgomery, IL Events", so it doesn't compete with the home page |
+| **P2-3 H1s** | ✅ Every H1 names the service, the city or both. No generic H1s ("Gallery", "Contact Us") remain, and no two pages share an H1. |
+| **P2-4 Reviews** | ✅ 2–3 Google reviews are on every booth, event and city page, topic-matched where possible (the Sweet 16 review leads on the Party page). The rating and count are set in one place (`BIZ`). |
+| **P2-5 Structured data** | ✅ Done:<br>• LocalBusiness now has the profile name, `geo`, `openingHoursSpecification`, `image`, `logo`, `hasMap`, and the profile URL in `sameAs`; the self-serving `aggregateRating` was removed<br>• `Service` markup on the 11 booth and event pages<br>• `BreadcrumbList` on every inner page |
+| **P2-6 Address display** | ✅ The profile shows the address, so the site keeps it, written exactly as the profile has it. |
+| **P2-7 Anchors and images** | ✅ Done:<br>• internal anchors say where they go, e.g. "Mirror photo booth rental" and "Photo booth rental in Naperville, IL"; there are no "Explore more" or "Read more" links<br>• all 293 photos and videos on the site have alt text written from the image itself<br>• every file is named after what it shows (e.g. `mirror-photo-booth-purple-led-frame-stanchions-red-carpet.webp`); `tools/name_media.py` does the renaming |
+| **P3 404 page** | ✅ `site/404.html`, in the same design, with links to the main sections. |
+| **P3 Gallery weight** | ✅ Each gallery shows 24 photos with a "Show more" button. Video posters load only when a video comes into view; browsers fetch posters even in hidden tabs, which caused most of the weight. On a 390 px screen the gallery went from 76 requests (4.5 MB) to 15 (1.0 MB); the home page went from 17 requests to 13. |
+| **P3 Blog titles** | ✅ Shortened to 53–68 characters. The on-page H1s keep the full title. |
+| **P3 "Interactive Photo Experiences!!!"** | ✅ Removed; each page has a subtitle that says what the page offers. A leftover "Hero copy:" label and a "Call or text: l (630)…" typo were also removed. |
+| **P3 Freshness** | ✅ The home page gallery strip is in place. ❗ Keeping it current (new events each month) is the owner's job. |
+
+**Still needs the owner.** These are the only items `tools/seo_check.py` reports:
+
+1. **City pages are still templated** (median 68% the same). Each city needs its real venues, the events Mae has done there, reviews that name the city, and photos from that city. Whitespark's advice is not to invent these.
+2. **Pages for Quinceañera, Gala/fundraiser, the Confession PhotoBooth and School/prom events.** These should be built only if Mae sells them as distinct services and can supply details, such as packages, photos and FAQs. Until then they are covered as sections on the Party page and the photo-booth comparison page.
+
+---
+
+## Original findings (before the fix round)
 
 ## Verdict
 
@@ -277,14 +324,12 @@ These come from the Location Landing Page guide, LSRF and Website Optimization B
 
 ## Needs the owner (cannot be fixed in code alone)
 
+The profile answered the name, address, hours, map and landing-page questions (see the status section at the top). Two items remain:
+
 | Item | Why |
 |---|---|
-| Exact business name, address and hours as on the Google profile | Matching name/address/phone (#15); hours rule |
-| Whether the profile shows the address or is a service-area listing | P2-6 |
-| Google profile share link and map embed | P1-5 |
-| Which page the profile links to (recommend `/`) | P1-2 |
-| City-specific reviews, venues and photos | P1-1, P2-4 |
-| Which extra services or events are really sold (Confession booth, quinceañera package, galas) | P2-1 |
+| City-specific venues, reviews and photos | P1-1, P2-4 |
+| Which extra services or events are really sold (Confession booth, quinceañera package, galas, school events) | P2-1 |
 
 ## Outside the website (for completeness)
 

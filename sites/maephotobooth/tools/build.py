@@ -24,9 +24,13 @@ CONTENT = os.path.join(ROOT, "content")
 OUT = os.path.join(ROOT, "site")
 ORIGIN = "https://maephotobooth.com"
 
+# Name, address, phone, hours and coordinates as they appear on the Google
+# Business Profile (place ID ChIJSZfOYx3pDogRy4V4MKdCUXM, checked 9 Dec 2026).
+# The site uses exactly this name so the page NAP matches the profile.
+PLACE_ID = "ChIJSZfOYx3pDogRy4V4MKdCUXM"
 BIZ = {
-    "name": "MAE Photo Booths LLC",
-    "short": "MAE Photo Booths",
+    "name": "Mae Photo Booths LLC",
+    "short": "Mae Photo Booths",
     "phone": "(630) 233-4716",
     "tel": "+16302334716",
     "email": "maephotobooths@gmail.com",
@@ -35,8 +39,15 @@ BIZ = {
     "region": "IL",
     "zip": "60538",
     "map": "https://maps.app.goo.gl/Rz6cUJ8XBsJKDkMe8",
+    "gbp": "https://maps.google.com/?cid=8309496073315452363",
+    "gbp_reviews": "https://www.google.com/maps/place/?q=place_id:" + PLACE_ID,
+    "map_embed": "https://maps.google.com/maps?q=Mae+Photo+Booths+LLC,+2106+Kathleen+Cir,+Montgomery,+IL+60538&output=embed",
+    "lat": 41.7218258,
+    "lng": -88.3890267,
+    "hours": "Open 24 hours, 7 days a week",
+    "category": "Photo booth",
     "facebook": "https://www.facebook.com/p/MAE-Photo-Booths-LLC-61556574276255/",
-    "review": "https://admin.trustindex.io/api/googleWriteReview?place-id=ChIJSZfOYx3pDogRy4V4MKdCUXM",
+    "review": "https://search.google.com/local/writereview?placeid=" + PLACE_ID,
     "rating": "5.0",
     "reviews": "115",
 }
@@ -82,12 +93,28 @@ def esc(s):
     return H.escape(s or "", quote=True)
 
 
+NAME_RE = re.compile(r"\bmae\s+photo\s*booths?(\s+LLC)?(['’]s)?\b", re.I)
+
+
+def norm_name(text):
+    """One spelling of the business name everywhere, as on the Google profile.
+
+    The old site used five variants. Customer quotes (blockquotes) are left as written."""
+    def fix(m):
+        out = BIZ["name"] if m.group(1) else BIZ["short"]
+        return out + ("’" if m.group(2) else "")
+    parts = re.split(r"(<blockquote.*?</blockquote>)", text, flags=re.S)
+    return "".join(p if p.startswith("<blockquote") else NAME_RE.sub(fix, p) for p in parts)
+
+
 def load(name):
     return json.load(open(os.path.join(CONTENT, name + ".json"), encoding="utf-8"))
 
 
 MEDIA = load("_media")
 REVIEWS = load("_reviews")
+SEO = load("_seo")      # per-page title, description, h1 and subtitle
+ALT = load("_alt")      # alt text for every photo and video, written from the images
 PAGES = {f[:-5]: load(f[:-5]) for f in sorted(os.listdir(CONTENT)) if f.endswith(".json") and not f.startswith("_")}
 
 
@@ -142,6 +169,7 @@ def rewrite(href, ctx):
 
 
 def rewrite_html(s, ctx):
+    s = re.sub(r"(?i)hero copy:\s*", "", s)  # a drafting label left in the old page
     return re.sub(r'href="([^"]*)"', lambda m: 'href="%s"' % esc(rewrite(H.unescape(m.group(1)), ctx)), s)
 
 
@@ -158,7 +186,7 @@ def media_html(url, ctx, alt="", cls="frame--natural", eager=False, zoom=False, 
     if not m:
         WARN.add("missing media " + str(url))
         return ""
-    alt = nice_alt(alt, ctx, fallback)
+    alt = ALT.get(url) or nice_alt(alt, ctx, fallback)
     load_attr = 'fetchpriority="high"' if eager else 'loading="lazy" decoding="async"'
     if m["kind"] == "image":
         img = '<img src="%s" width="%d" height="%d" alt="%s" %s>' % (ctx.asset(m["src"]), m["w"], m["h"], esc(alt), load_attr)
@@ -166,14 +194,31 @@ def media_html(url, ctx, alt="", cls="frame--natural", eager=False, zoom=False, 
             img = '<button type="button" data-zoom aria-label="Enlarge photo">%s</button>' % img
         return '<figure class="frame %s">%s</figure>' % (cls, img)
     poster = ctx.asset(m["poster"])
+    # Browsers fetch every poster, even in hidden tabs, so after the first few videos on a page
+    # the poster is set by site.js when the video comes near the screen.
+    ctx.videos = getattr(ctx, "videos", 0) + 1
+    pattr = "poster" if ctx.videos <= 4 else "data-poster"
     if m["kind"] == "loop":
-        return ('<figure class="frame %s"><video data-loop muted loop playsinline preload="none" '
-                'poster="%s" width="%d" height="%d" aria-label="%s"><source src="%s" type="video/mp4"></video></figure>'
+        return (('<figure class="frame %s"><video data-loop muted loop playsinline preload="none" '
+                 + pattr + '="%s" width="%d" height="%d" aria-label="%s"><source src="%s" type="video/mp4"></video></figure>')
                 % (cls, poster, m["w"], m["h"], esc(alt), ctx.asset(m["src"])))
-    return ('<figure class="frame %s"><video playsinline preload="none" poster="%s" width="%d" height="%d" '
-            'aria-label="%s"><source src="%s" type="video/mp4"></video><button type="button" class="frame-play" '
-            'aria-label="Play video"><span></span></button></figure>'
+    return (('<figure class="frame %s"><video playsinline preload="none" ' + pattr + '="%s" width="%d" height="%d" '
+             'aria-label="%s"><source src="%s" type="video/mp4"></video><button type="button" class="frame-play" '
+             'aria-label="Play video"><span></span></button></figure>')
             % (cls, poster, m["w"], m["h"], esc(alt or "Event video"), ctx.asset(m["src"])))
+
+
+GENERIC_ANCHOR = re.compile(r"(?i)^(explore more|learn more|read more|see more|view more|more info|click here|"
+                            r"view details|get local pricing|explore|details|more)$")
+ANCHOR = dict([(s, t) for s, t in BOOTHS[:6] + EVENTS[:4] + BACKDROPS[:2] + COMPANY] +
+              [(s, "Photo booth rental in " + t) for s, t in LOCATIONS] +
+              [("services_photo-booths", "Compare our photo booths"), ("events", "Photo booths for every event"),
+               ("services", "All photo booth services"), ("locations", "All service areas"), ("home", "Home")])
+
+
+def target_slug(href):
+    m = re.match(r"https?://(?:www\.)?maephotobooth\.com(/[^?#]*)?", href or "")
+    return page_for_path(m.group(1) or "/") if m else None
 
 
 def btn_text(t):
@@ -185,7 +230,11 @@ def buttons(btns, ctx, first_solid=True):
     out = []
     for i, b in enumerate(btns):
         cls = "btn btn--solid" if (i == 0 and first_solid) else "btn"
-        out.append('<a class="%s" href="%s">%s</a>' % (cls, esc(rewrite(b.get("href"), ctx)), esc(btn_text(b["text"]))))
+        text = btn_text(b["text"])
+        slug = target_slug(b.get("href"))
+        if slug and GENERIC_ANCHOR.match(text) and slug in ANCHOR:
+            text = ANCHOR[slug]  # say where the link goes: keyword anchor text
+        out.append('<a class="%s" href="%s">%s</a>' % (cls, esc(rewrite(b.get("href"), ctx)), esc(text)))
     return '<div class="btns">%s</div>' % "".join(out)
 
 
@@ -231,6 +280,8 @@ def strip_forms(nodes):
 def heading_html(n, ctx, in_row=False):
     t = n["text"]
     tag = n["tag"]
+    if re.match(r"(?i)interactive photo experiences", t):
+        return ""  # the old site's filler subtitle
     if tag == "p":
         if len(t) <= 44 and not t.endswith("."):
             return '<p class="eyebrow">%s</p>' % esc(t)
@@ -245,6 +296,9 @@ def heading_html(n, ctx, in_row=False):
     return '<h4 class="h4">%s</h4>' % esc(t)
 
 
+GALLERY_FIRST = 24
+
+
 def gallery_html(images, ctx, strip=False):
     items = []
     for im in images:
@@ -253,16 +307,54 @@ def gallery_html(images, ctx, strip=False):
             items.append(h)
     if not items:
         return ""
-    return '<div class="%s">%s</div>' % ("strip" if strip else "gallery", "".join(items))
+    more = ""
+    if len(items) > GALLERY_FIRST and not strip:
+        # show the first photos; the rest load only when asked for (lighter page on phones)
+        items = items[:GALLERY_FIRST] + [re.sub(r"^<figure ", "<figure hidden data-more ", h) for h in items[GALLERY_FIRST:]]
+        more = ('<div class="btns" style="justify-content:center;margin-top:28px"><button type="button" class="btn" data-show-more>'
+                'Show %d more</button></div>' % (len(items) - GALLERY_FIRST))
+    grid = '<div class="%s">%s</div>' % ("strip" if strip else "gallery", "".join(items))
+    return '<div>%s%s</div>' % (grid, more) if more else grid
 
 
-def reviews_html(ctx, limit=None):
+REVIEW_TOPICS = {
+    "events_party-photo-booth-rental": r"sweet 16|birthday|party",
+    "events_wedding-photo-booth-rental": r"reception|wedding",
+    "mirror-photo-booth-rental": r"reception|props",
+}
+
+
+def pick_reviews(slug, n=3):
+    """Real Google reviews, most detailed first; ones that match the page's topic lead."""
+    topic = REVIEW_TOPICS.get(slug)
+    ranked = sorted(REVIEWS, key=lambda r: (not (topic and re.search(topic, r["text"], re.I)), -len(r["text"])))
+    if slug.startswith("locations_"):
+        # no review names a city, so give each city page a different set rather than one block repeated eight times
+        i = [s for s, _ in LOCATIONS].index(slug)
+        ranked = [ranked[i % 3]] + [r for k, r in enumerate(ranked[3:]) if (k + i) % 5 < 2]
+    return ranked[:n]
+
+
+def reviews_html(ctx, limit=None, reviews=None):
     cards = []
-    for r in REVIEWS[:limit]:
+    for r in (reviews or REVIEWS[:limit]):
         cards.append('<figure class="card" style="margin:0"><div class="stars" aria-label="%d out of 5 stars">%s</div>'
                      '<blockquote class="quote %s">%s</blockquote><figcaption class="who">%s · Google</figcaption></figure>'
                      % (r["stars"], "★" * r["stars"], "quote--sm" if len(r["text"]) > 160 else "", esc(r["text"]), esc(r["name"])))
     return '<div class="reviews">%s</div>' % "".join(cards)
+
+
+def review_links():
+    return ('<div class="btns"><a class="btn" href="%s" rel="noopener">Read all reviews on Google</a>'
+            '<a class="btn" href="%s" rel="noopener">Write a Google review</a></div>' % (esc(BIZ["gbp_reviews"]), esc(BIZ["review"])))
+
+
+def reviews_band(ctx, tone):
+    """2–3 Google reviews on booth, event and city pages, where people decide."""
+    return ('<section class="band%s"><div class="wrap stack"><div class="cta-strip"><div><p class="eyebrow">Google reviews · %s ★ from %s</p>'
+            '<h2 class="h2">What hosts say about %s</h2></div>%s</div>%s</div></section>'
+            % (" band--alt" if tone else "", BIZ["rating"], BIZ["reviews"], esc(BIZ["short"]), review_links(),
+               reviews_html(ctx, reviews=pick_reviews(ctx.slug))))
 
 
 def faq_html(items, ctx):
@@ -296,7 +388,7 @@ def leaf_html(n, ctx, in_row=False):
     if t == "faq":
         return faq_html(n["items"], ctx)
     if t == "reviews":
-        return reviews_html(ctx) + '<div class="btns"><a class="btn" href="%s" rel="noopener">Write a review</a></div>' % esc(BIZ["review"])
+        return reviews_html(ctx) + review_links()
     if t == "tabs":
         ctx.tabs = getattr(ctx, "tabs", 0) + 1
         tid = "tabs%d" % ctx.tabs
@@ -475,14 +567,14 @@ def nav_html(ctx):
               ("Locations", LOCATIONS + [("locations", "All Locations")]), ("Company", [("home", "Home")] + COMPANY)]
     mobile = "".join('<h2>%s</h2>%s' % (g, "".join('<a href="%s">%s</a>' % (ctx.url(s), esc(t)) for s, t in items))
                      for g, items in groups)
-    return ('<div class="announce">Rated %s ★ from %s Google reviews · Call or text <a href="tel:%s">%s</a></div>'
+    return ('<div class="announce"><a href="%s" rel="noopener">Rated %s ★ from %s Google reviews</a> · Call or text <a href="tel:%s">%s</a></div>'
             '<header class="site-header"><nav class="nav" aria-label="Primary">%s</nav>'
             '<a class="logo" href="%s" aria-label="%s home">%s</a>'
             '<nav class="nav nav--right" aria-label="Secondary">%s</nav>'
             '<button type="button" class="menu-toggle" data-menu aria-expanded="false" aria-controls="mobile-nav">Menu</button></header>'
             '<nav class="mobile-nav" id="mobile-nav" aria-label="Mobile"><button type="button" class="menu-toggle close" data-menu aria-expanded="false">Close</button>%s'
             '<a class="btn btn--solid" style="margin-top:34px;font-family:var(--text);font-size:13px" href="#book" data-menu>Get a quote</a></nav>'
-            % (BIZ["rating"], BIZ["reviews"], BIZ["tel"], BIZ["phone"], left, ctx.url("home"), esc(BIZ["short"]), LOGO, right, mobile))
+            % (esc(BIZ["gbp_reviews"]), BIZ["rating"], BIZ["reviews"], BIZ["tel"], BIZ["phone"], left, ctx.url("home"), esc(BIZ["short"]), LOGO, right, mobile))
 
 
 def book_html(ctx, heading="Reserve your date",
@@ -510,51 +602,85 @@ def footer_html(ctx):
     def col(title, items):
         return '<div><h2>%s</h2><ul>%s</ul></div>' % (title, "".join('<li><a href="%s">%s</a></li>' % (ctx.url(s), esc(t)) for s, t in items))
 
+    addr = "%s, %s, %s %s" % (BIZ["street"], BIZ["city"], BIZ["region"], BIZ["zip"])
     return ('<footer class="site-footer"><div class="foot-grid"><div class="foot-brand">'
             '<a class="logo" href="%s" aria-label="%s home">%s<span>%s</span></a>'
-            '<p>Let’s make your event unforgettable with MAE Photo Booths LLC — rated 5.0 from 115 Google reviews for photo booth and backdrop rental across Illinois.</p>'
+            '<p>Let’s make your event unforgettable with %s — rated %s from %s Google reviews for photo booth and backdrop rental across Illinois.</p>'
             '<ul><li><a href="tel:%s">%s</a></li><li><a href="mailto:%s">%s</a></li>'
-            '<li><a href="%s" rel="noopener">%s, %s, %s %s</a></li><li><a href="%s" rel="noopener">Facebook</a></li></ul></div>'
-            '%s%s%s%s</div><div class="foot-bottom"><span>%s · %s, %s, %s %s</span><span>© 2026 %s. All rights reserved.</span></div></footer>'
-            % (ctx.url("home"), esc(BIZ["short"]), LOGO, esc(BIZ["short"]), BIZ["tel"], BIZ["phone"], BIZ["email"], BIZ["email"],
-               BIZ["map"], BIZ["street"], BIZ["city"], BIZ["region"], BIZ["zip"], BIZ["facebook"],
+            '<li><a href="%s" rel="noopener">%s</a></li><li>Hours: %s</li>'
+            '<li><a href="%s" rel="noopener">Find us on Google</a> · <a href="%s" rel="noopener">Google reviews</a> · '
+            '<a href="%s" rel="noopener">Facebook</a></li></ul></div>'
+            '%s%s%s%s</div><div class="foot-bottom"><span>%s · %s · %s</span><span>© 2026 %s. All rights reserved.</span></div></footer>'
+            % (ctx.url("home"), esc(BIZ["short"]), LOGO, esc(BIZ["short"]), esc(BIZ["name"]), BIZ["rating"], BIZ["reviews"],
+               BIZ["tel"], BIZ["phone"], BIZ["email"], BIZ["email"], esc(BIZ["gbp"]), addr, BIZ["hours"],
+               esc(BIZ["gbp"]), esc(BIZ["gbp_reviews"]), esc(BIZ["facebook"]),
                col("Booths", BOOTHS[:6]), col("Events", EVENTS[:4] + BACKDROPS[:2]), col("Locations", LOCATIONS),
-               col("Company", COMPANY), BIZ["name"], BIZ["street"], BIZ["city"], BIZ["region"], BIZ["zip"], BIZ["name"]))
+               col("Company", COMPANY), esc(BIZ["name"]), addr, BIZ["phone"], esc(BIZ["name"])))
 
 
+LB_ID = ORIGIN + "/#localbusiness"
 LOCAL_BUSINESS = {
-    "@context": "https://schema.org", "@type": "LocalBusiness", "@id": ORIGIN + "/#localbusiness",
+    "@context": "https://schema.org", "@type": "LocalBusiness", "@id": LB_ID,
     "name": BIZ["name"], "url": ORIGIN + "/", "telephone": "+1-630-233-4716", "email": BIZ["email"],
+    "logo": ORIGIN + "/assets/favicon.svg",
+    "image": ORIGIN + "/" + MEDIA["https://maephotobooth.com/wp-content/uploads/2026/02/image-6-1.webp"]["src"],
+    "description": "Mirror, 360, Sky 360 and digital photo booth and backdrop rental from Montgomery, IL, serving Chicagoland.",
     "address": {"@type": "PostalAddress", "streetAddress": BIZ["street"], "addressLocality": BIZ["city"],
                 "addressRegion": BIZ["region"], "postalCode": BIZ["zip"], "addressCountry": "US"},
-    "areaServed": [c + ", IL" for c in CITIES],
-    "aggregateRating": {"@type": "AggregateRating", "ratingValue": BIZ["rating"], "reviewCount": BIZ["reviews"]},
-    "sameAs": [BIZ["facebook"]],
+    "geo": {"@type": "GeoCoordinates", "latitude": BIZ["lat"], "longitude": BIZ["lng"]},
+    "openingHoursSpecification": [{"@type": "OpeningHoursSpecification",
+                                   "dayOfWeek": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
+                                   "opens": "00:00", "closes": "23:59"}],
+    "hasMap": BIZ["gbp"],
+    "areaServed": [{"@type": "City", "name": c + ", IL"} for c in CITIES],
+    "sameAs": [BIZ["gbp"], BIZ["facebook"]],
 }
 
 
-def document(ctx, title, description, body, og_image=None):
+def page_title(ctx, fallback):
+    return SEO.get(ctx.slug, {}).get("title") or fallback
+
+
+def page_desc(ctx, fallback):
+    return SEO.get(ctx.slug, {}).get("description") or fallback
+
+
+def document(ctx, title, description, body, og_image=None, extra_ld=()):
     canonical = ORIGIN + "/" + path_of(ctx.slug)
-    ld = [LOCAL_BUSINESS]
+    title, description = norm_name(page_title(ctx, title)), norm_name(page_desc(ctx, description))
+    ld = [LOCAL_BUSINESS] + list(extra_ld)
+    trail = crumb_trail(ctx)
+    if len(trail) > 1:
+        ld.append({"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
+            {"@type": "ListItem", "position": i + 1, "name": name, "item": ORIGIN + "/" + path_of(slug)}
+            for i, (name, slug) in enumerate(trail)]})
     if ctx.faqs:
         ld.append({"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
-            {"@type": "Question", "name": f["q"], "acceptedAnswer": {"@type": "Answer", "text": re.sub(r"<[^>]+>", "", f["a"])}}
+            {"@type": "Question", "name": f["q"], "acceptedAnswer": {"@type": "Answer", "text": re.sub(r"<[^>]+>", "", f["a"]).strip()}}
             for f in ctx.faqs]})
     og = ('<meta property="og:image" content="%s%s">' % (ORIGIN + "/", og_image)) if og_image else ""
-    return ('<!doctype html>\n<html lang="en"><head><meta charset="utf-8">'
+    html = ('<!doctype html>\n<html lang="en"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width, initial-scale=1">'
             '<title>%s</title><meta name="description" content="%s"><link rel="canonical" href="%s">'
-            '<meta property="og:type" content="website"><meta property="og:title" content="%s"><meta property="og:description" content="%s">'
+            '<meta property="og:type" content="website"><meta property="og:site_name" content="%s"><meta property="og:title" content="%s"><meta property="og:description" content="%s">'
             '<meta property="og:url" content="%s">%s<meta name="theme-color" content="#1C0710">'
             '<link rel="icon" href="%s" type="image/svg+xml">'
             '<link rel="preload" href="%s" as="font" type="font/woff2" crossorigin>'
             '<link rel="stylesheet" href="%s">%s</head><body>'
             '<a class="skip" href="#main">Skip to content</a>%s<main id="main">%s</main>%s%s'
             '<script src="%s" defer></script></body></html>\n'
-            % (esc(title), esc(description), canonical, esc(title), esc(description), canonical, og,
+            % (esc(title), esc(description), canonical, esc(BIZ["name"]), esc(title), esc(description), canonical, og,
                ctx.asset("assets/favicon.svg"), ctx.asset("assets/fonts/italiana-latin.woff2"), ctx.asset("assets/css/site.css"),
                "".join('<script type="application/ld+json">%s</script>' % json.dumps(x, ensure_ascii=False).replace("</", "<\\/") for x in ld),
                nav_html(ctx), body, book_html(ctx), footer_html(ctx), ctx.asset("assets/js/site.js")))
+    return norm_name(html)
+
+
+def service_ld(ctx, name):
+    """Service markup for a booth or event page, tied to the LocalBusiness."""
+    return {"@context": "https://schema.org", "@type": "Service", "name": name, "serviceType": name,
+            "url": ORIGIN + "/" + path_of(ctx.slug), "provider": {"@id": LB_ID},
+            "areaServed": [{"@type": "City", "name": c + ", IL"} for c in CITIES]}
 
 
 def write(slug, html):
@@ -588,14 +714,24 @@ def first_image(nodes):
     return None
 
 
-def crumbs(ctx):
-    parts = ['<a href="%s">Home</a>' % ctx.url("home")]
+def crumb_trail(ctx):
+    if ctx.slug in ("home", "404"):
+        return [("Home", "home")]
+    trail = [("Home", "home")]
     top = ctx.slug.split("_")[0]
     if ctx.slug in BOOTH_SLUGS:
-        parts.append('<a href="%s">Photo booths</a>' % ctx.url("services_photo-booths"))
+        trail.append(("Photo booths", "services_photo-booths"))
     elif "_" in ctx.slug and top in SECTION:
         s, label = SECTION[top]
-        parts.append('<a href="%s">%s</a>' % (ctx.url(s), label))
+        trail.append((label, s))
+    h1 = SEO.get(ctx.slug, {}).get("h1") or ANCHOR.get(ctx.slug) or PAGES.get(ctx.slug, {}).get("title", "").split("|")[0].strip()
+    trail.append((h1 or ctx.slug, ctx.slug))
+    return trail
+
+
+def crumbs(ctx):
+    trail = crumb_trail(ctx)[:-1]
+    parts = ['<a href="%s">%s</a>' % (ctx.url(s), esc(n)) for n, s in trail]
     return '<nav class="crumbs" aria-label="Breadcrumb">%s</nav>' % "<span aria-hidden=\"true\">/</span>".join(parts)
 
 
@@ -608,6 +744,71 @@ def page_hero(ctx, title, sub="", intro="", btns=None, image=None, eyebrow=""):
             % (bg, crumbs(ctx), '<p class="eyebrow" style="margin:0">%s</p>' % esc(eyebrow) if eyebrow else "",
                esc(title), '<p class="lead">%s</p>' % esc(sub) if sub else "", '<div class="prose">%s</div>' % intro if intro else "",
                buttons(btns, ctx) if btns else ""))
+
+
+# --------------------------------------------------------------------- local modules
+SERVICE_PAGES = {s: t for s, t in BOOTHS[:6] + EVENTS[:4]}
+SERVICE_PAGES["services_backdrop-rental-for-events"] = "Backdrop Rental for Events"
+NEARBY = {
+    "Montgomery": ["Aurora", "Oswego", "Plainfield", "Naperville"],
+    "Aurora": ["Montgomery", "Naperville", "Oswego", "Plainfield"],
+    "Naperville": ["Aurora", "Plainfield", "Downers Grove", "Montgomery"],
+    "Oswego": ["Montgomery", "Aurora", "Plainfield"],
+    "Plainfield": ["Joliet", "Naperville", "Oswego", "Aurora"],
+    "Joliet": ["Plainfield", "Naperville", "Downers Grove"],
+    "Chicago": ["Downers Grove", "Naperville", "Joliet"],
+    "Downers Grove": ["Naperville", "Chicago", "Aurora"],
+}
+COLLECTION = [  # booth, page, card photo, heading on the home page whose "Best for" line describes it
+    ("Mirror", "mirror-photo-booth-rental", "2025/09/mirror-1.webp", "Mirror Photo booth Service"),
+    ("360", "360-photo-booth-rental", "2025/09/360.webp", "360 Photo booth Service"),
+    ("Sky 360", "sky-360-photo-booth-rental", "2025/09/360-1.webp", "Sky 360 Photobooth"),
+    ("Digital", "digital-photo-booth-rental", "2025/09/mirro.webp", "Digital Photo booth Rental"),
+]
+UPLOADS = ORIGIN + "/wp-content/uploads/"
+
+
+def city_of(slug):
+    return next(c for c in CITIES if "locations_%s-il" % c.lower().replace(" ", "-") == slug)
+
+
+def best_for(heading):
+    h = html_after(PAGES["home"], heading)
+    return next((p.replace("Best for:", "").strip() for p in re.findall(r"<p>(.*?)</p>", h) if p.startswith("Best for")), "")
+
+
+def city_booths_band(ctx, slug):
+    def band(tone):
+        city = city_of(slug)
+        cards = "".join('<div class="card">%s<h3 class="h4">%s Photo Booth</h3><p class="bestfor" style="margin:0">Best for · %s</p>'
+                        '<div class="btns"><a class="textlink" href="%s">%s photo booth rental in %s <span aria-hidden="true">→</span></a></div></div>'
+                        % (media_html(UPLOADS + img, ctx, "", "frame--4x3"), name, esc(best_for(h)), ctx.url(page), name, city)
+                        for name, page, img, h in COLLECTION)
+        return ('<section class="band%s"><div class="wrap stack"><div><p class="eyebrow">Our booths</p>'
+                '<h2 class="h2">Photo booths we bring to %s</h2></div><div class="cards">%s</div></div></section>'
+                % (" band--alt" if tone else "", city, cards))
+    return band
+
+
+def city_map_band(ctx, slug, tone):
+    """Map and nearby areas: the route from our Montgomery base, or the listing itself for the home city."""
+    city = city_of(slug)
+    if city == BIZ["city"]:
+        src, cap = BIZ["map_embed"], "Mae Photo Booths LLC on Google Maps, %s, %s, %s" % (BIZ["street"], BIZ["city"], BIZ["region"])
+    else:
+        src = ("https://maps.google.com/maps?saddr=%s&daddr=%s&output=embed"
+               % (re.sub(r"\s+", "+", "%s, %s, %s %s" % (BIZ["street"], BIZ["city"], BIZ["region"], BIZ["zip"])), city.replace(" ", "+") + ",+IL"))
+        cap = "Route from our Montgomery base to %s, IL" % city
+    near = "".join('<a href="%s"><span>Photo booth rental in %s, IL</span><span class="arrow" aria-hidden="true">→</span></a>'
+                   % (ctx.url("locations_%s-il" % c.lower().replace(" ", "-")), c) for c in NEARBY[city])
+    return ('<section class="band%s"><div class="wrap split"><div class="split-head"><p class="eyebrow">Getting to you</p>'
+            '<h2 class="h2">%s and nearby areas</h2><p class="prose" style="margin-top:14px">%s is based at %s, %s, %s %s. '
+            '<a href="%s" rel="noopener">See us on Google</a>.</p><div class="linklist" style="margin-top:24px">%s'
+            '<a href="%s"><span>All service areas</span><span class="arrow" aria-hidden="true">→</span></a></div></div>'
+            '<div class="split-body"><figure class="map"><iframe src="%s" title="%s" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>'
+            '<figcaption>%s</figcaption></figure></div></div></section>'
+            % (" band--alt" if tone else "", city, esc(BIZ["name"]), BIZ["street"], BIZ["city"], BIZ["region"], BIZ["zip"],
+               esc(BIZ["gbp"]), near, ctx.url("locations"), esc(src), esc(cap), esc(cap)))
 
 
 # --------------------------------------------------------------------- generic page
@@ -652,6 +853,10 @@ def build_generic(slug):
                 x["_used"] = True
             else:
                 break
+    seo = SEO.get(slug, {})
+    title, sub = seo.get("h1", title), seo.get("sub", sub)
+    if re.match(r"(?i)interactive photo", eyebrow):
+        eyebrow = ""
     img = first_image(bands[0]["children"]) if bands else None
     img = img or next((first_image(b["children"]) for b in bands[1:] if first_image(b["children"])), None)
     if img and not img.get("_gallery"):
@@ -664,8 +869,28 @@ def build_generic(slug):
         if html:
             parts.append(html)
             tone += 1
+    extra = []
+    is_city = slug.startswith("locations_")
+    if is_city and not any("class=\"cards\"" in p for p in parts):
+        extra.append(city_booths_band(ctx, slug))
+    if (slug in SERVICE_PAGES or is_city) and not any('class="reviews"' in p for p in parts):
+        extra.append(lambda t: reviews_band(ctx, t))
+    if is_city:
+        extra.append(lambda t: city_map_band(ctx, slug, t))
+    # new modules go before a closing call-out band ("Call or text…", "Ready to…"), not after it
+    tail = []
+    if len(parts) > 2 and re.search(r"(?i)<h[23][^>]*>[^<]*(call or text|ready to|secure your date|booking an?)", parts[-1]) \
+            and "<details" not in parts[-1]:
+        tail = [parts.pop()]
+        tone -= 1
+    for e in extra:
+        parts.append(e(tone % 2 == 1) if callable(e) else e)
+        tone += 1
+    for t in tail:
+        parts.append(re.sub(r'^<section class="band( band--alt)?"', '<section class="band%s"' % (" band--alt" if tone % 2 else ""), t))
+    ld = [service_ld(ctx, SERVICE_PAGES[slug])] if slug in SERVICE_PAGES else []
     og = MEDIA.get(img["src"], {}).get("src") if img else None
-    write(slug, document(ctx, page["title"], page["description"], "".join(parts), og))
+    write(slug, document(ctx, page["title"], page["description"], "".join(parts), og, ld))
 
 
 # --------------------------------------------------------------------- blog
@@ -701,12 +926,11 @@ def build_blog_index():
             continue
         post = p["post"]
         m = media_html(post["image"], ctx, post["title"], "frame--16x10") if post.get("image") in MEDIA else ""
-        cards.append('<article class="card">%s<h2 class="h4"><a href="%s">%s</a></h2><p class="muted" style="margin:0">%s</p>'
-                     '<div class="btns"><a class="textlink" href="%s">Read more <span aria-hidden="true">→</span></a></div></article>'
-                     % (m, ctx.url(s), esc(post["title"]), esc(excerpt(post["html"])), ctx.url(s)))
+        cards.append('<article class="card">%s<h2 class="h4"><a href="%s">%s</a></h2><p class="muted" style="margin:0">%s</p></article>'
+                     % (m, ctx.url(s), esc(post["title"]), esc(excerpt(post["html"]))))
     faq = next((x for x in leaves([b for b in page["bands"]]) if x["t"] == "faq"), None) if False else None
     faqs = [x for b in page["bands"] for x in leaves(b["children"]) if x["t"] == "faq"]
-    parts = [page_hero(ctx, "Blog", "Ideas, planning tips and booth guides from the MAE Photo Booths team.", eyebrow="Interactive Photo Experiences"),
+    parts = [page_hero(ctx, SEO["blog"]["h1"], SEO["blog"]["sub"], eyebrow="Blog"),
              '<section class="band"><div class="wrap"><div class="posts">%s</div></div></section>' % "".join(cards)]
     if faqs:
         parts.append('<section class="band band--alt"><div class="wrap"><div class="split"><div class="split-head"><p class="eyebrow">FAQ</p>'
@@ -755,8 +979,8 @@ def build_home():
 
     # --- hero (design copy, Mae data)
     hero = ('<section class="hero" id="top"><div class="hero-bg">%s</div><div class="hero-inner">'
-            '<p class="eyebrow" style="margin:0">Photo booth rentals · Chicagoland</p>'
-            '<h1 class="h1">Every night <em>deserves</em> a close-up.</h1>'
+            '<h1 class="eyebrow" style="margin:0">Photo booth rental in Montgomery, IL &amp; Chicagoland</h1>'
+            '<p class="h1">Every night <em>deserves</em> a close-up.</p>'
             '<p class="lead">Mirror, 360, Sky 360 and digital booths, hosted by a trained attendant across Illinois.</p>'
             '<div class="btns"><a class="btn btn--solid" href="#book">Get your quote</a>'
             '<a class="hero-meta" href="%s">%s ★ · %s Google reviews</a></div></div></section>'
@@ -769,7 +993,7 @@ def build_home():
                   '<div class="row-text"><p class="eyebrow">Introduction · Montgomery, Illinois</p>'
                   '<h2 class="h3">Photo booth rental in Illinois — weddings, corporate events &amp; celebrations across Chicagoland</h2>'
                   '<div class="prose">%s</div><div class="btns"><a class="btn btn--solid" href="#book">Get your free quote today</a>'
-                  '<a class="btn" href="%s">About us</a></div></div><div class="row-media">%s</div></div></div></section>'
+                  '<a class="btn" href="%s">About Mae Photo Booths</a></div></div><div class="row-media">%s</div></div></div></section>'
                   % (rewrite_html(intro, ctx), ctx.url("about-us"),
                      media_html(U + "2026/02/Group-3-2-768x542_11zon.webp", ctx, "Collage of MAE Photo Booths prints from Illinois events")))
 
@@ -789,7 +1013,7 @@ def build_home():
         body, best = booth_desc(src_heading)
         rows.append('<div class="row%s"><div class="row-media">%s</div><div class="row-text"><div class="numeral" aria-hidden="true">%s</div>'
                     '<h3 class="h2" style="font-size:60px">%s</h3><div class="prose">%s</div>%s'
-                    '<div class="btns"><a class="textlink" href="%s">Explore the %s booth <span aria-hidden="true">→</span></a></div></div></div>'
+                    '<div class="btns"><a class="textlink" href="%s">%s photo booth rental <span aria-hidden="true">→</span></a></div></div></div>'
                     % (" row--flip" if i % 2 else "", media_html(img, ctx, alt, "frame--16x10"), num, name, rewrite_html(body, ctx),
                        '<p class="bestfor" style="margin:0">Best for · %s</p>' % esc(best) if best else "", ctx.url(slug), name))
     booths = ('<section class="band" id="booths" style="padding-bottom:40px"><div class="wrap--wide"><p class="eyebrow">The collection</p>'
@@ -846,8 +1070,8 @@ def build_home():
 
     # --- reviews (design)
     reviews_band = ('<section class="band" id="reviews"><div class="wrap stack"><div class="cta-strip"><h2 class="h2">Five stars, %s times over</h2>'
-                    '<div class="btns"><a class="btn" href="%s">All testimonials</a><a class="btn" href="%s" rel="noopener">Write a review</a></div></div>%s</div></section>'
-                    % (BIZ["reviews"], ctx.url("testimonials"), esc(BIZ["review"]), reviews_html(ctx)))
+                    '<div class="btns"><a class="btn" href="%s">Customer testimonials</a><a class="btn" href="%s" rel="noopener">Read all reviews on Google</a></div></div>%s</div></section>'
+                    % (BIZ["reviews"], ctx.url("testimonials"), esc(BIZ["gbp_reviews"]), reviews_html(ctx)))
 
     # --- locations (design)
     locs = "".join('<a href="%s"><span>%s</span><span class="arrow" aria-hidden="true">→</span></a>' % (ctx.url(s), c)
@@ -859,11 +1083,63 @@ def build_home():
 
     # --- FAQ (Kaleb)
     faq_band = ('<section class="band"><div class="wrap split"><div class="split-head"><p class="eyebrow">FAQs</p><h2 class="h2">Frequently asked questions</h2>'
-                '<div class="btns" style="margin-top:30px"><a class="btn" href="%s">See our 360 booth in action</a></div></div>'
-                '<div class="split-body">%s</div></div></section>' % (ctx.url("gallery"), faq_html(faq["items"], ctx)))
+                '<div class="btns" style="margin-top:30px"><a class="btn" href="%s">See the 360 photo booth in action</a></div></div>'
+                '<div class="split-body">%s</div></div></section>' % (ctx.url("360-photo-booth-rental"), faq_html(faq["items"], ctx)))
 
     body = hero + intro_band + booths + callout + included_band + why_band + occasions + gallery_band + reviews_band + locations + faq_band
     write("home", document(ctx, page["title"], page["description"], body, MEDIA[U + "2026/02/image-6-1.webp"]["src"]))
+
+
+# --------------------------------------------------------------------- contact and 404
+def build_contact():
+    slug = "contact-us"
+    ctx = Ctx(slug)
+    seo = SEO[slug]
+    addr = "%s, %s, %s %s" % (BIZ["street"], BIZ["city"], BIZ["region"], BIZ["zip"])
+    areas = "".join('<a href="%s"><span>Photo booth rental in %s</span><span class="arrow" aria-hidden="true">→</span></a>'
+                    % (ctx.url(s), esc(t)) for s, t in LOCATIONS)
+    details = ('<dl class="nap">'
+               '<div><dt>Business</dt><dd>%s</dd></div>'
+               '<div><dt>Call or text</dt><dd><a href="tel:%s">%s</a></dd></div>'
+               '<div><dt>Email</dt><dd><a href="mailto:%s">%s</a></dd></div>'
+               '<div><dt>Address</dt><dd><a href="%s" rel="noopener">%s</a></dd></div>'
+               '<div><dt>Hours</dt><dd>%s</dd></div>'
+               '<div><dt>Reviews</dt><dd><a href="%s" rel="noopener">%s ★ from %s Google reviews</a> · <a href="%s" rel="noopener">Facebook</a></dd></div>'
+               '</dl>' % (esc(BIZ["name"]), BIZ["tel"], BIZ["phone"], BIZ["email"], BIZ["email"], esc(BIZ["gbp"]), addr, BIZ["hours"],
+                          esc(BIZ["gbp_reviews"]), BIZ["rating"], BIZ["reviews"], esc(BIZ["facebook"])))
+    body = (page_hero(ctx, seo["h1"], "Call or text for the fastest answer, or send your date below and we'll reply with an itemized quote within 24 hours.",
+                      btns=[{"text": "Call or text " + BIZ["phone"], "href": "tel:" + BIZ["tel"]}, {"text": "Request a quote", "href": "#book"}])
+            + '<section class="band"><div class="wrap split"><div class="split-head"><p class="eyebrow">Reach us</p>'
+              '<h2 class="h2">%s</h2>%s<div class="btns" style="margin-top:28px"><a class="btn" href="%s" rel="noopener">Find us on Google</a>'
+              '<a class="btn" href="%s" rel="noopener">Write a Google review</a></div></div>'
+              '<div class="split-body"><figure class="map"><iframe src="%s" title="%s on Google Maps" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>'
+              '<figcaption>%s on Google Maps</figcaption></figure></div></div></section>'
+            % (esc(BIZ["name"]), details, esc(BIZ["gbp"]), esc(BIZ["review"]), esc(BIZ["map_embed"]), esc(BIZ["name"]), esc(BIZ["name"]))
+            + '<section class="band band--alt"><div class="wrap split"><div class="split-head"><p class="eyebrow">Service area</p>'
+              '<h2 class="h2">Montgomery and all of Chicagoland</h2><p class="prose" style="margin-top:14px">We are based in Montgomery and bring our booths '
+              'to Kane, Kendall, DuPage, Will and Cook counties. If your venue is not listed, call us with your location; we serve a wide radius.</p></div>'
+              '<div class="split-body"><div class="linklist">%s<a href="%s"><span>All service areas</span><span class="arrow" aria-hidden="true">→</span></a></div></div></div></section>'
+            % (areas, ctx.url("locations")))
+    write(slug, document(ctx, "", "", body))
+
+
+def build_404():
+    ctx = Ctx("404")
+    ctx.pre = "/"  # served for any missing URL, so assets and links are root-relative
+    ctx.url = lambda slug, anchor="": "/" + path_of(slug) + anchor if slug != "home" else "/" + anchor
+    links = "".join('<a href="%s"><span>%s</span><span class="arrow" aria-hidden="true">→</span></a>' % (ctx.url(s), esc(t))
+                    for s, t in [("services_photo-booths", "Compare our photo booths"), ("events", "Photo booths for every event"),
+                                 ("services_backdrops", "Backdrop styles"), ("locations", "Service areas"),
+                                 ("gallery", "Gallery"), ("contact-us", "Contact us")])
+    body = ('<section class="page-hero"><div class="hero-inner"><p class="eyebrow" style="margin:0">Error 404</p>'
+            '<h1 class="h1 h1--page">This page has left the party</h1><p class="lead">The link may be old or mistyped. '
+            'These pages will get you back on track, or call us at %s.</p></div></section>'
+            '<section class="band"><div class="wrap"><div class="linklist">%s</div></div></section>' % (BIZ["phone"], links))
+    html = document(ctx, "Page not found" + " | " + BIZ["name"], "This page could not be found.", body)
+    html = html.replace('<link rel="canonical" href="%s/404/">' % ORIGIN, '<meta name="robots" content="noindex">')
+    html = re.sub(r'<meta property="og:url"[^>]*>', "", html)
+    with open(os.path.join(OUT, "404.html"), "w", encoding="utf-8") as f:
+        f.write(html)
 
 
 def main():
@@ -876,6 +1152,8 @@ def main():
             continue
         if slug == "blog":
             build_blog_index()
+        elif slug == "contact-us":
+            build_contact()
         elif "post" in page:
             build_post(slug)
         else:
@@ -885,6 +1163,7 @@ def main():
                 % "".join("  <url><loc>%s/%s</loc></url>\n" % (ORIGIN, path_of(s)) for s in sorted(PAGES)))
     with open(os.path.join(OUT, "robots.txt"), "w") as f:
         f.write("User-agent: *\nAllow: /\nSitemap: %s/sitemap.xml\n" % ORIGIN)
+    build_404()
     for w in sorted(WARN):
         print("warning:", w, file=sys.stderr)
     print("built", len(PAGES), "pages")

@@ -1,8 +1,10 @@
-# MAE Photo Booths — website (Midnight glam)
+# Mae Photo Booths — website (Midnight glam)
 
 A static rebuild of maephotobooth.com in the **Home · Midnight glam** design.
 
 - **Content:** all 36 pages of maephotobooth.com (home, about, contact, gallery, testimonials, blog index and its 6 posts, services, the 6 booth/service pages, 5 event pages, 9 location pages). The pages keep their text, FAQs, Google reviews and photos, and the videos are re-encoded smaller.
+- **SEO fixes** (see `SEO-AUDIT.md`): one title, description and keyword H1 per page; the business name, address, phone and hours exactly as on the Google Business Profile; Google profile links and maps; reviews, nearby-area links and maps on city pages; LocalBusiness, Service and BreadcrumbList markup; written alt text and descriptive file names for every photo and video; a 404 page.
+- **Content corrections:** the old site had graduation copy on `/events/party-photo-booth-rental/` and digital-booth copy on `/events/photo-booth-for-graduation-parties/`. The graduation copy now sits on the graduation URL; the party page is assembled from Mae's own party, birthday and quinceañera copy found elsewhere on the site. The off-topic digital copy was dropped (it is in git history).
 - **Design:** the colours, Italiana + Jost type, spacing, buttons and picture frames come from the Midnight glam mockup.
 - **Module order:** follows kalebhillphotobooth.com: announcement bar, header, hero, introduction, booths, availability call-out, what's included, why us, event types, gallery, reviews, areas served, FAQs, booking call-out, footer.
 
@@ -16,11 +18,18 @@ site/            the finished website: upload this folder to any static host
   assets/        css, js, fonts (Italiana and Jost, SIL OFL: see assets/fonts/LICENSES.txt), favicon
   media/         every photo (WebP, max 1600px) and video/GIF (H.264 MP4 + poster)
   sitemap.xml, robots.txt
-content/         the extracted page content (JSON), the media map and the Google reviews
+  404.html       not-found page (root-relative links; set it as the host's 404 page)
+content/         the extracted page content (JSON) and:
+  _seo.json      title, meta description, H1 and subtitle for each page
+  _alt.json      alt text for every photo and video (written from the images)
+  _media.json    original URL -> local file, size and kind
+  _reviews.json  the Google reviews shown on the site
 tools/
   extract.py     saved maephotobooth.com pages -> content/*.json
   media.py       downloaded originals -> site/media + content/_media.json
+  name_media.py  renames media files after their alt text (descriptive file names)
   build.py       content -> site/**/index.html
+  seo_check.py   re-runs the SEO audit on the built site (exit 1 if a fixable issue is found)
 ```
 
 ## Preview
@@ -39,10 +48,14 @@ Edit `content/<page>.json` (or the home page modules in `tools/build.py`), then:
 ```
 cd sites/maephotobooth
 python3 -I tools/build.py
+python3 -I tools/seo_check.py     # 0 FIX expected; OWNER lines need the business's input
 ```
+
+New photos: add the alt text to `content/_alt.json`, then run `python3 -I tools/name_media.py` before building.
 
 ## Before going live
 
 - **Quote form:** a static host has no server, so the form opens the visitor's email app with the details filled in and addressed to maephotobooths@gmail.com. To receive submissions directly, give the `<form data-quote>` an `action` URL from a form service (Formspree, Netlify Forms, Basin and so on). The script then lets the form post normally.
-- **Reviews:** the 8 Google reviews are a snapshot taken from the current site's review widget. The rating (5.0 from 115 reviews) appears as text in several places. Update both when they change.
+- **Reviews:** the 8 Google reviews are a snapshot taken from the current site's review widget. The rating and count (5.0 from 115 reviews, as on the Google profile on 9 Dec 2026) are set once in `BIZ` in `tools/build.py`; update them and rebuild when they change.
+- **Name, address, hours:** set in `BIZ` in `tools/build.py`, copied from the Google Business Profile on 9 Dec 2026. If the profile changes (hours, address, name), change `BIZ` to match exactly.
 - **Canonical URLs** point at https://maephotobooth.com/, assuming the site goes live on that domain.

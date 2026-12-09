@@ -303,3 +303,17 @@ figure.frame { margin: 0; }
 .logos .frame { flex: 0 1 170px; aspect-ratio: 3 / 2; background: #fff; border-color: var(--frame-line); }
 .logos .frame img { object-fit: contain; padding: 12px; height: 100%; }
 .videos .frame video { aspect-ratio: 2 / 3; object-fit: cover; height: auto; }
+
+/* ------------------------------------------------------------ SEO round: map, contact details, home H1 */
+h1.eyebrow { font-family: var(--text); font-weight: 400; line-height: 1.65; }
+.hero p.h1 { margin: 0; }
+.map { margin: 0; }
+.map iframe { display: block; width: 100%; aspect-ratio: 4 / 3; border: 1px solid var(--frame-line); background: var(--bg-alt); filter: grayscale(.25) contrast(1.05); }
+.map figcaption { margin-top: 12px; font-size: 13px; letter-spacing: .12em; color: var(--muted); }
+.nap { margin: 26px 0 0; border-bottom: 1px solid var(--line); }
+.nap > div { display: grid; grid-template-columns: 130px 1fr; gap: 16px; padding: 14px 0; border-top: 1px solid var(--line); }
+.nap dt { font-size: 12px; letter-spacing: .24em; text-transform: uppercase; color: var(--gold); padding-top: 4px; }
+.nap dd { margin: 0; color: var(--ink); }
+.nap a { border-bottom: 1px solid rgba(233,207,164,.35); }
+.announce a[rel] { color: inherit; }
+@media (max-width: 560px) { .nap > div { grid-template-columns: 1fr; gap: 4px; } }
