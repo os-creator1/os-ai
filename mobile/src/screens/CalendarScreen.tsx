@@ -3,6 +3,7 @@ import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-n
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { Appointment } from '../api/calendar';
+import { AwaySheet, BlockTimeSheet, QuickAddSheet } from './AvailabilitySheets';
 import { useAuth } from '../auth/AuthContext';
 import { EmptyState, ErrorState, Icon, IconButton, LargeTitle, Pill, SegmentedControl, SkeletonList, Text } from '../components';
 import { addDays, dayOfMonth, longDay, minutesIntoDay, monthName, timeInZone, todayInZone, weekdayShort, weekDays, ymdInZone } from '../format/zone';
@@ -20,6 +21,7 @@ export function CalendarScreen() {
   const top = useTopInset();
   const [tz, setTz] = useState(FALLBACK_TZ);
   const [mode, setMode] = useState<Mode>('agenda');
+  const [sheet, setSheet] = useState<'quick' | 'block' | 'away' | null>(null);
   const [selected, setSelected] = useState(() => todayInZone(FALLBACK_TZ));
   const [items, setItems] = useState<Appointment[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -61,6 +63,7 @@ export function CalendarScreen() {
       <View style={s.titleRow}>
         <Text size={28} weight="800" accessibilityRole="header">{monthName(selected)}</Text>
         <View style={s.headerActions}>
+          <IconButton icon="clock" accessibilityLabel="My availability" testID="calendar-availability" onPress={() => nav.navigate('MyAvailability')} style={s.plusBtn} />
           <Pressable accessibilityRole="button" accessibilityLabel="Today" testID="calendar-today" onPress={() => setSelected(today)} style={s.todayBtn}><Text size={15} weight="700">Today</Text></Pressable>
           {mode === 'agenda' ? <IconButton icon="plus" accessibilityLabel="New appointment" testID="new-appointment" onPress={() => nav.navigate('NewAppointment', { date: selected })} style={s.plusBtn} /> : null}
         </View>
@@ -73,7 +76,10 @@ export function CalendarScreen() {
           {mode === 'agenda' ? <Agenda items={live.filter((a) => ymdInZone(a.start_at, tz) >= selected)} tz={tz} today={today} onOpen={open} onNew={() => nav.navigate('NewAppointment', { date: today })} /> : <DayView items={live.filter((a) => ymdInZone(a.start_at, tz) === selected)} tz={tz} day={selected} onOpen={open} />}
         </ScrollView>
       )}
-      {mode === 'day' ? <IconButton icon="plus" accessibilityLabel="New appointment" testID="new-appointment-fab" filled color={colors.onBrand} size={26} onPress={() => nav.navigate('NewAppointment', { date: selected })} style={s.fab} /> : null}
+      {mode === 'day' ? <IconButton icon="plus" accessibilityLabel="New appointment" testID="new-appointment-fab" filled color={colors.onBrand} size={26} onPress={() => setSheet('quick')} style={s.fab} /> : null}
+      {sheet === 'quick' ? <QuickAddSheet onClose={() => setSheet(null)} onNew={() => { setSheet(null); nav.navigate('NewAppointment', { date: selected }); }} onBlock={() => setSheet('block')} onAway={() => setSheet('away')} onHours={() => { setSheet(null); nav.navigate('DayHours', { date: selected }); }} /> : null}
+      {sheet === 'block' ? <BlockTimeSheet date={selected} onClose={() => setSheet(null)} onDone={() => { setSheet(null); void load(); }} /> : null}
+      {sheet === 'away' ? <AwaySheet date={selected} onClose={() => setSheet(null)} onDone={() => { setSheet(null); void load(); }} /> : null}
     </View>
   );
 }

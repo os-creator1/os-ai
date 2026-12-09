@@ -205,7 +205,7 @@ class PublicSlotFinder
         foreach ($staffIds as $staffId) {
             if ($this->availability->isAvailablePreloaded(
                 $location, $start, $end,
-                $data['rules'][$staffId] ?? collect(), $data['timeOff'][$staffId] ?? collect()
+                $data['rules'][$staffId] ?? collect(), $data['timeOff'][$staffId] ?? collect(), (int) $staffId
             ) && ! $this->conflicts->hasConflictPreloaded(
                 $start, $end, $data['appointments'][$staffId] ?? [], $data['busy'][$staffId] ?? collect(),
                 $type->bufferBeforeMinutes(), $type->bufferAfterMinutes()
