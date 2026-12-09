@@ -61,6 +61,8 @@ export function ContactProfileScreen({ route, navigation }: Props) {
           </ListGroup>
         </View>
 
+        <Scraped custom={c.custom ?? []} />
+
         {c.fields.length > 0 ? (
           <View style={s.section}>
             <SectionHeader title="Details" />
@@ -70,6 +72,39 @@ export function ContactProfileScreen({ route, navigation }: Props) {
           </View>
         ) : null}
       </ScrollView>
+    </View>
+  );
+}
+
+const url = (v: string) => (/^https?:\/\//i.test(v) ? v : `https://${v}`);
+const host = (v: string) => v.replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/\/.*$/, '');
+const KNOWN = ['rating', 'review_count', 'business_type', 'website', 'social_url', 'maps_url', 'address', 'city', 'state', 'country', 'opening_hours', 'has_website', 'source', 'latitude', 'longitude'];
+
+/** Everything we know about a prospect (Google Maps scrape and any other custom fields): links open, address opens in Maps. */
+export function Scraped({ custom }: { custom: NonNullable<ContactProfile['custom']> }) {
+  if (custom.length === 0) return null;
+  const by = (k: string) => custom.find((f) => f.key === k)?.value ?? null;
+  const open = (u: string) => { void Linking.openURL(u); };
+  const rating = by('rating'); const reviews = by('review_count');
+  const website = by('website'); const maps = by('maps_url'); const social = by('social_url'); const hours = by('opening_hours');
+  const place = [by('address'), by('city'), by('state'), by('country')].filter(Boolean).join(', ');
+  const lat = by('latitude'); const lng = by('longitude');
+  const mapTarget = maps ? url(maps.split(/\s+/)[0]!) : lat && lng ? `https://www.google.com/maps/search/?api=1&query=${lat},${lng}` : place ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}` : null;
+  const extra = custom.filter((f) => !KNOWN.includes(f.key));
+  return (
+    <View style={s.section}>
+      <SectionHeader title="About this business" />
+      <ListGroup>
+        {by('business_type') ? <ListRow overline="Type" title={by('business_type')!} /> : null}
+        {rating ? <ListRow overline="Google rating" title={`★ ${rating}${reviews ? ` · ${reviews} reviews` : ''}`} /> : reviews ? <ListRow overline="Reviews" title={reviews} /> : null}
+        {website ? <ListRow testID="scraped-website" overline="Website" title={host(website)} accent chevron onPress={() => open(url(website))} accessibilityLabel={`Open website ${host(website)}`} /> : by('has_website') === 'No' ? <ListRow overline="Website" title="No website" /> : null}
+        {mapTarget ? <ListRow testID="scraped-maps" overline="Google Maps" title="Open in Google Maps" accent chevron onPress={() => open(mapTarget)} accessibilityLabel="Open in Google Maps" /> : null}
+        {place ? <ListRow overline="Address" title={place} wrap /> : null}
+        {social ? social.split(/[\s,]+/).filter(Boolean).map((u) => <ListRow key={u} overline="Social" title={host(u)} accent chevron onPress={() => open(url(u))} accessibilityLabel={`Open ${host(u)}`} />) : null}
+        {hours ? <ListRow overline="Opening hours" title={hours} wrap /> : null}
+        {by('source') ? <ListRow overline="Source" title={by('source')!} /> : null}
+        {extra.map((f) => <ListRow key={f.key} overline={f.label} title={f.value ?? '—'} wrap />)}
+      </ListGroup>
     </View>
   );
 }

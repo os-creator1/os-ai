@@ -46,6 +46,26 @@ class MobileContactController extends MobileController
             $byTag[$f->tag] ??= (string) $f->value;
         }
 
+        // Everything else we know about them (e.g. what was scraped from Google Maps): typed Custom Field values.
+        $custom = DB::table('custom_field_values as v')
+            ->join('custom_field_definitions as d', 'd.id', '=', 'v.definition_id')
+            ->where('v.contact_id', $contact->id)->where('d.business_id', $business->id)->whereNull('d.archived_at')
+            ->orderBy('d.position')->orderBy('d.id')
+            ->get(['d.key', 'd.label', 'd.type', 'v.value_text', 'v.value_number', 'v.value_date', 'v.value_datetime', 'v.value_bool', 'v.value_json'])
+            ->map(function ($r) {
+                $value = match (true) {
+                    $r->value_text !== null && $r->value_text !== '' => (string) $r->value_text,
+                    $r->value_number !== null => rtrim(rtrim(number_format((float) $r->value_number, 4, '.', ''), '0'), '.'),
+                    $r->value_bool !== null => $r->value_bool ? 'Yes' : 'No',
+                    $r->value_date !== null => (string) $r->value_date,
+                    $r->value_datetime !== null => (string) $r->value_datetime,
+                    $r->value_json !== null => is_array($j = json_decode((string) $r->value_json, true)) ? implode(', ', array_map('strval', array_filter($j, 'is_scalar'))) : (string) $j,
+                    default => null,
+                };
+
+                return ['key' => $r->key, 'label' => $r->label, 'type' => $r->type, 'value' => $value];
+            })->filter(fn ($r) => $r['value'] !== null && $r['value'] !== '')->values();
+
         $name = trim(($byTag['FIRST_NAME'] ?? '') . ' ' . ($byTag['LAST_NAME'] ?? ''));
 
         return response()->json(['data' => [
@@ -55,6 +75,7 @@ class MobileContactController extends MobileController
             'email' => $byTag['EMAIL'] ?? null,
             'subscribed' => $contact->status !== Contacts::STATUS_UNSUBSCRIBE,
             'fields' => $fields->map(fn ($f) => ['tag' => $f->tag, 'label' => $f->label, 'value' => $f->value])->values(),
+            'custom' => $custom,
             'created_at' => $contact->created_at?->toIso8601String(),
         ]])->header('Cache-Control', 'no-store');
     }

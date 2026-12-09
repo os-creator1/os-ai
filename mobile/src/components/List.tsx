@@ -39,6 +39,8 @@ type RowProps = {
   chevron?: boolean;
   /** Brand-coloured, semibold title for navigational actions ("Switch business"). */
   accent?: boolean;
+  /** Show the whole title (addresses, opening hours) instead of one truncated line. */
+  wrap?: boolean;
   /** Bold title (selected business). */
   strong?: boolean;
   onPress?: () => void;
@@ -48,7 +50,7 @@ type RowProps = {
 };
 
 /** One row of a grouped list (design "cell"). Pressable when `onPress` is given. */
-export function ListRow({ title, subtitle, overline, value, icon, leading, trailing, chevron, accent, strong, onPress, accessibilityLabel, testID, minHeight }: RowProps) {
+export function ListRow({ title, subtitle, overline, value, icon, leading, trailing, chevron, accent, wrap, strong, onPress, accessibilityLabel, testID, minHeight }: RowProps) {
   const content = (
     <>
       {icon ? (
@@ -63,7 +65,7 @@ export function ListRow({ title, subtitle, overline, value, icon, leading, trail
           size={16}
           weight={accent ? '600' : strong ? '700' : '400'}
           color={accent ? colors.brandPressed : colors.textPrimary}
-          numberOfLines={1}
+          numberOfLines={wrap ? undefined : 1}
         >{title}</Text>
         {subtitle ? <Text size={13.5} color={colors.textSecondary} numberOfLines={1}>{subtitle}</Text> : null}
       </View>
