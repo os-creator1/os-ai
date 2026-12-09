@@ -80,4 +80,16 @@ enum GoogleOperationType: string
     case AdsKeywordStatusChanged = 'ads_keyword_status_changed';
 
     case AdsNegativeKeywordAdded = 'ads_negative_keyword_added';
+
+    /**
+     * Google publishing queue (docs/product/GBP-PUBLISHING.md) — extended ADDITIVELY on the same rules.
+     * Each publishing type is a write a person approved item by item; reviews_read is the one read.
+     */
+    case GbpReviewsRead = 'gbp_reviews_read';
+
+    case GbpPostPublished = 'gbp_post_published';
+
+    case GbpPhotoUploaded = 'gbp_photo_uploaded';
+
+    case GbpReviewReplyPublished = 'gbp_review_reply_published';
 }

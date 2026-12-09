@@ -446,6 +446,10 @@ final class CustomerMenuBuilder
             $this->entitled('google_business_profile_module', $this->item($user, 'gbp', 'Google Business Profile', 'map-pin', ['view_google_business_profile'], 'customer.workspaces.businesses.gbp.index', $scoped, $current, [
                 'customer.workspaces.businesses.gbp.', 'customer.gbp.',
             ])),
+            // Google publishing queue: shown only once publishing is switched on (docs/product/GBP-PUBLISHING.md).
+            config('google_business_profile.publishing.enabled') ? $this->entitled('google_business_profile_module', $this->item($user, 'gbp-queue', 'Google posts', 'megaphone', ['view_google_business_profile'], 'customer.workspaces.businesses.gbp-queue.index', $scoped, $current, [
+                'customer.workspaces.businesses.gbp-queue.',
+            ])) : null,
             $this->entitled('seo_module', $this->item($user, 'seo-citations', 'Citations', 'list', ['view_seo'], 'customer.workspaces.businesses.seo.citations.index', $scoped, $current, [
                 'customer.workspaces.businesses.seo.citations.',
             ])),

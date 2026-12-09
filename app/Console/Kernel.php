@@ -295,6 +295,8 @@
             $schedule->job(new SweepGoogleBusinessProfileRefreshes())->daily();
             // Google performance numbers (cached 24 hours, see config google_business_profile.performance): daily and staggered too.
             $schedule->job(new SweepGoogleBusinessProfilePerformance())->dailyAt('03:30');
+            // Google publishing queue (docs/product/GBP-PUBLISHING.md): drafts daily, sends only approved items; no-op while off.
+            $schedule->job(new \App\Jobs\GbpPublishing\ProcessGbpPublishing())->everyTenMinutes()->withoutOverlapping();
 
             // Platform Automations: state-based triggers every 15 minutes, and the
             // announcement lifecycle (publish due / expire lapsed) every minute.

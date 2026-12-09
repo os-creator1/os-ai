@@ -59,7 +59,12 @@ class GoogleAdsEnumPinsTest extends TestCase
             $this->assertContains($type, $values);
         }
 
-        $this->assertCount(16 + 6, $values);
+        // Google publishing queue (docs/product/GBP-PUBLISHING.md), extended additively on the same rules.
+        foreach (['gbp_reviews_read', 'gbp_post_published', 'gbp_photo_uploaded', 'gbp_review_reply_published'] as $type) {
+            $this->assertContains($type, $values);
+        }
+
+        $this->assertCount(16 + 6 + 4, $values);
         $this->assertSame(count($values), count(array_unique($values)));
 
         foreach ($values as $value) {
