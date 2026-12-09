@@ -1,0 +1,81 @@
+{
+ "slug": "blog",
+ "title": "Blog | MAE Photo Booths LLC",
+ "description": "Interactive Photo Experiences!!! Contact Us Frequently Asked Questions How early should we book the photo booth? We recommend booking at least 4-6 weeks",
+ "bands": [
+  {
+   "t": "band",
+   "children": [
+    {
+     "t": "box",
+     "children": [
+      {
+       "t": "heading",
+       "tag": "h2",
+       "text": "Blog"
+      },
+      {
+       "t": "heading",
+       "tag": "h2",
+       "text": "Interactive Photo Experiences!!!"
+      },
+      {
+       "t": "btn",
+       "text": "Contact Us",
+       "href": "https://maephotobooth.com/contact-us/"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "t": "band",
+   "children": [
+    {
+     "t": "box",
+     "children": [
+      {
+       "t": "heading",
+       "tag": "h2",
+       "text": "Frequently Asked Questions"
+      },
+      {
+       "t": "faq",
+       "items": [
+        {
+         "q": "How early should we book the photo booth?",
+         "a": "We recommend booking at least 4-6 weeks in advance—especially for popular dates and venues—to ensure availability of your preferred booth type and backdrop rental."
+        },
+        {
+         "q": "What booth type should we choose for our event?",
+         "a": "Consider your event type, audience and budget. If you want a versatile option for a wide range of guests, digital photo booth rental works well. For elegance, choose a mirror photo booth rental. For high-energy and shareable content, go for the 360 photo booth rental. For cinematic impact, the sky 360 photo booth rental delivers."
+        },
+        {
+         "q": "Can we rent just a backdrop instead of a full booth?",
+         "a": "Yes—you can select backdrop rental standalone or pair it with a booth, depending on your space and needs. This option is popular for weddings, themes or corporate events."
+        },
+        {
+         "q": "Do you provide service in my area?",
+         "a": "Yes—we cover multiple locations including Montgomery, Aurora, Naperville, Oswego, Chicago, Joliet and Plainfield. Even if your town isn’t listed, contact us and we’ll check your area."
+        },
+        {
+         "q": "How are prices determined?",
+         "a": "Pricing depends on booth style, rental hours, customisation and travel support. We provide tailored quotes so you know digital photo booth rental prices, mirror photo booth rental prices or 360 photo booth rental prices upfront."
+        }
+       ]
+      },
+      {
+       "t": "btn",
+       "text": "Ready to book? Choose your city above or contact us today, let’s make your event unforgettable!",
+       "href": "https://maephotobooth.com/contact-us/"
+      },
+      {
+       "t": "html",
+       "html": "<p>If you’re ready to create a memorable photo booth experience, contact Mae Photo Booth LLC today to discuss your needs, secure your date and make sure your guests walk away with more than just photos—they’ll walk away with a moment to remember.</p>"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

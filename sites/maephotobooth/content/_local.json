@@ -1,0 +1,299 @@
+{
+ "_note": "Local venue and vendor recommendations for each city page. Researched Dec 2026 from public directories (The Knot, Zola, WeddingWire, venue and business listings). Recommendations, not past Mae events. Re-check yearly: venues close and rename.",
+ "Montgomery": {
+  "venues": [
+   [
+    "Gray's Mill Estate",
+    "Historic estate venue in Montgomery"
+   ],
+   [
+    "Venue 5126",
+    "Rustic country barn, next door in Oswego"
+   ],
+   [
+    "Northfork Farm",
+    "Family-run farm venue in Oswego"
+   ],
+   [
+    "Two Brothers Roundhouse",
+    "Restored roundhouse banquets in historic Aurora"
+   ]
+  ],
+  "vendors": [
+   [
+    "Weeks Wedding Cakes",
+    "Wedding cakes",
+    "Montgomery-based cake maker"
+   ],
+   [
+    "Naperville Florist",
+    "Florist",
+    "Serving Chicagoland weddings since 1993"
+   ],
+   [
+    "Milette's Cakes",
+    "Wedding cakes",
+    "Boutique cake studio in downtown Plainfield"
+   ]
+  ]
+ },
+ "Aurora": {
+  "venues": [
+   [
+    "Paramount's Meyer Ballroom & Grand Gallery",
+    "On an island in historic downtown Aurora, beside the Fox River"
+   ],
+   [
+    "Two Brothers Roundhouse",
+    "Banquet rooms and courtyard in a restored roundhouse"
+   ],
+   [
+    "Loft 28West",
+    "A former coat factory turned 7,000 sq ft event loft"
+   ],
+   [
+    "Belle Salle Banquets",
+    "Indoor and outdoor space for weddings and parties"
+   ],
+   [
+    "Piper's Banquets",
+    "Large banquet hall with a garden exterior"
+   ]
+  ],
+  "vendors": [
+   [
+    "Smallcakes Aurora",
+    "Cakes and cupcakes",
+    "Woman-owned bakery making wedding and event cakes"
+   ],
+   [
+    "Naperville Florist",
+    "Florist",
+    "Serving Chicagoland weddings since 1993"
+   ]
+  ]
+ },
+ "Naperville": {
+  "venues": [
+   [
+    "Hotel Arista",
+    "Locally owned boutique hotel with ballroom and outdoor space"
+   ],
+   [
+    "Naper Settlement",
+    "Vintage village setting for ceremonies and receptions"
+   ],
+   [
+    "Mesón Sabika",
+    "Elegant mansion venue"
+   ],
+   [
+    "Naperville Country Club",
+    "Classic country club receptions"
+   ],
+   [
+    "Chicago Marriott Naperville",
+    "Large hotel ballroom for big guest lists"
+   ]
+  ],
+  "vendors": [
+   [
+    "Naperville Florist",
+    "Florist",
+    "Naperville florist serving weddings since 1993"
+   ],
+   [
+    "Area 51 Cupcakery",
+    "Cupcakes and cakes",
+    "On Ogden Avenue, popular for dessert tables"
+   ],
+   [
+    "DeEtta's Bakery",
+    "Cakes",
+    "Naperville bakery known for its wedding cakes"
+   ]
+  ]
+ },
+ "Oswego": {
+  "venues": [
+   [
+    "Venue 5126",
+    "Elegant rustic country barn"
+   ],
+   [
+    "Northfork Farm",
+    "Family-run farm venue with indoor and outdoor space"
+   ],
+   [
+    "Heartland Farm Banquet",
+    "Farm banquet venue in Oswego"
+   ],
+   [
+    "Gray's Mill Estate",
+    "Historic estate venue next door in Montgomery"
+   ]
+  ],
+  "vendors": [
+   [
+    "Floral Expressions & Gifts",
+    "Florist",
+    "Storefront on South Main Street in downtown Oswego"
+   ],
+   [
+    "Flourish",
+    "Home bakery",
+    "Oswego home bakery for cupcakes and cookies"
+   ]
+  ]
+ },
+ "Plainfield": {
+  "venues": [
+   [
+    "Warehouse 109",
+    "Rooftop and event venue in Plainfield"
+   ],
+   [
+    "Sanctuary Events",
+    "Historic venue for weddings and celebrations"
+   ],
+   [
+    "The Haley Mansion",
+    "Historic mansion venue, a short drive away in Joliet"
+   ]
+  ],
+  "vendors": [
+   [
+    "Milette's Cakes",
+    "Wedding cakes",
+    "Boutique cake studio in historic downtown Plainfield"
+   ],
+   [
+    "Petals, Custom Wedding Flowers",
+    "Florist",
+    "Plainfield wedding florist"
+   ]
+  ]
+ },
+ "Joliet": {
+  "venues": [
+   [
+    "The Haley Mansion",
+    "Historic mansion with indoor and outdoor space"
+   ],
+   [
+    "Grand Ballroom at Joliet Union Station",
+    "Historic station ballroom that photographs beautifully"
+   ],
+   [
+    "Jacob Henry Mansion Estate",
+    "Historic estate that books up early"
+   ],
+   [
+    "Posh Banquets & Event Center",
+    "Renovated banquet space at the Clarion Hotel Joliet"
+   ],
+   [
+    "Renaissance Center",
+    "All-inclusive banquet venue"
+   ]
+  ],
+  "vendors": [
+   [
+    "Milano Bakery",
+    "Bakery",
+    "Long-standing bakery on South Chicago Street"
+   ],
+   [
+    "Milette's Cakes",
+    "Wedding cakes",
+    "Plainfield cake studio that serves Joliet"
+   ]
+  ]
+ },
+ "Downers Grove": {
+  "venues": [
+   [
+    "Ashyana Banquets & Catering",
+    "South Asian banquet hall and caterer"
+   ],
+   [
+    "Chicago Marriott Suites Downers Grove",
+    "Hotel event space for smaller receptions"
+   ],
+   [
+    "The Drake Oak Brook",
+    "Classic hotel ballroom next door in Oak Brook"
+   ],
+   [
+    "Cantigny Park",
+    "Gardens and event spaces in nearby Wheaton"
+   ],
+   [
+    "Arrowhead Golf Club",
+    "Golf club receptions in nearby Wheaton"
+   ]
+  ],
+  "vendors": [
+   [
+    "Heritage House Florist",
+    "Florist",
+    "On Main Street in downtown Downers Grove for over 75 years"
+   ],
+   [
+    "Phillip's Flowers & Gifts",
+    "Florist",
+    "Downers Grove shop on Ogden Avenue"
+   ]
+  ]
+ },
+ "Chicago": {
+  "venues": [
+   [
+    "The Field Museum",
+    "Museum receptions with a skyline terrace"
+   ],
+   [
+    "Adler Planetarium",
+    "Lakefront planetarium, a favorite for celestial themes"
+   ],
+   [
+    "Stan Mansion",
+    "Historic Logan Square mansion"
+   ],
+   [
+    "Bridgeport Art Center",
+    "Loft space with skyline views"
+   ],
+   [
+    "Chicago Firehouse Restaurant",
+    "Historic South Loop firehouse"
+   ],
+   [
+    "Revolution Brewing",
+    "Industrial-chic brewery event spaces"
+   ]
+  ],
+  "vendors": [
+   [
+    "Alliance Bakery",
+    "Wedding cakes",
+    "A Chicago favorite for wedding cake tastings"
+   ],
+   [
+    "Vanille Patisserie",
+    "Wedding cakes",
+    "French patisserie making wedding cakes since 2002"
+   ],
+   [
+    "Primrose Chicago",
+    "Florist",
+    "Family-owned flower shop in Lakeview"
+   ],
+   [
+    "Life in Bloom",
+    "Florist",
+    "Full-service wedding florist"
+   ]
+  ]
+ }
+}

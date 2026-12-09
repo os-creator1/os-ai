@@ -1,0 +1,669 @@
+{
+ "slug": "services_backdrops",
+ "title": "Backdrop Rental in Illinois | Wedding & Party Backdrop Service",
+ "description": "Affordable backdrop rental in Montgomery, Aurora, Naperville, Oswego, Chicago, Joliet & Plainfield. Wedding, party & corporate backdrops with setup included.",
+ "bands": [
+  {
+   "t": "band",
+   "children": [
+    {
+     "t": "box",
+     "children": [
+      {
+       "t": "heading",
+       "tag": "h1",
+       "text": "Backdrop Rental in Illinois"
+      },
+      {
+       "t": "heading",
+       "tag": "p",
+       "text": "Elegant, event-ready backdrops for weddings, corporate events, and parties across Chicagoland — delivered, installed, and taken down by our team."
+      },
+      {
+       "t": "btn",
+       "text": "Contact Us",
+       "href": "https://maephotobooth.com/contact-us/"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "t": "band",
+   "children": [
+    {
+     "t": "box",
+     "children": [
+      {
+       "t": "heading",
+       "tag": "h2",
+       "text": "Explore our backdrops"
+      },
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "box",
+         "children": [
+          {
+           "t": "img",
+           "src": "https://maephotobooth.com/wp-content/uploads/2025/09/Chroma-Key-1.jpg",
+           "alt": "Green chroma key backdrop for photo booth green-screen effects",
+           "href": "https://maephotobooth.com/wp-content/uploads/2025/09/Chroma-Key-1.jpg"
+          },
+          {
+           "t": "heading",
+           "tag": "h4",
+           "text": "Chroma Key"
+          }
+         ]
+        },
+        {
+         "t": "box",
+         "children": [
+          {
+           "t": "img",
+           "src": "https://maephotobooth.com/wp-content/uploads/2025/09/City-Lights-1.jpg",
+           "alt": "City lights bokeh photo booth backdrop for evening parties",
+           "href": "https://maephotobooth.com/wp-content/uploads/2025/09/City-Lights-1.jpg"
+          },
+          {
+           "t": "heading",
+           "tag": "h4",
+           "text": "City Lights"
+          }
+         ]
+        },
+        {
+         "t": "box",
+         "children": [
+          {
+           "t": "img",
+           "src": "https://maephotobooth.com/wp-content/uploads/2025/09/Cosmic-Dust-1.jpg",
+           "alt": "Cosmic dust starry backdrop for themed event photo booth",
+           "href": "https://maephotobooth.com/wp-content/uploads/2025/09/Cosmic-Dust-1.jpg"
+          },
+          {
+           "t": "heading",
+           "tag": "h4",
+           "text": "Cosmic Dust"
+          }
+         ]
+        },
+        {
+         "t": "box",
+         "children": [
+          {
+           "t": "img",
+           "src": "https://maephotobooth.com/wp-content/uploads/2025/09/Cyber-Glow-1.jpg",
+           "alt": "Neon cyber glow backdrop for party photo booth rental",
+           "href": "https://maephotobooth.com/wp-content/uploads/2025/09/Cyber-Glow-1.jpg"
+          },
+          {
+           "t": "heading",
+           "tag": "h4",
+           "text": "Cyber Glow"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "t": "btn",
+       "text": "See More",
+       "href": "https://maephotobooth.com/services/backdrops/#bdrop"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "t": "band",
+   "children": [
+    {
+     "t": "box",
+     "children": [
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "heading",
+         "tag": "h2",
+         "text": "Backdrop Rental in Illinois – Weddings, Parties & Events"
+        },
+        {
+         "t": "html",
+         "html": "<p>Welcome to Mae Photo Booth LLC, your trusted choice for professional backdrop rental across Illinois. From elegant wedding backdrop rentals and vibrant party backdrop rentals to branded corporate backdrops, we deliver styles that transform any space. Whether you’re booking backdrop rental service in Montgomery, IL, backdrop rental in Aurora IL, or anywhere in Naperville, Oswego, Chicago, Joliet, or Plainfield — our team provides stunning designs at affordable backdrop rental prices.</p>"
+        },
+        {
+         "t": "btn",
+         "text": "✨ Get Your Free Quote Today",
+         "href": "https://maephotobooth.com/contact-us/"
+        }
+       ]
+      },
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "img",
+         "src": "https://maephotobooth.com/wp-content/uploads/2025/10/Group-3-1.png",
+         "alt": "",
+         "href": null
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "t": "box",
+     "children": [
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "img",
+         "src": "https://maephotobooth.com/wp-content/uploads/2025/10/Group-15-1.png",
+         "alt": "",
+         "href": null
+        }
+       ]
+      },
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "heading",
+         "tag": "h2",
+         "text": "Why Choose Our Backdrop Rental Service"
+        },
+        {
+         "t": "html",
+         "html": "<ul><li>Wide variety of backdrop rental service near me options for every occasion</li><li>Delivery, installation, and removal handled by our professional team</li><li>Flexible backdrop rental prices to suit weddings, parties, and corporate budgets</li><li>Combine with photo booth rental service for a complete event experience</li><li>Highly recommended as the best backdrop rental service in Montgomery, IL and surrounding areas</li></ul>"
+        },
+        {
+         "t": "btn",
+         "text": "Call Now to Reserve Your Date",
+         "href": "tel:6302334716"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "t": "box",
+     "children": [
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "heading",
+         "tag": "h2",
+         "text": "Backdrop Options & Styles"
+        },
+        {
+         "t": "html",
+         "html": "<p><strong>Wedding Backdrop Rentals</strong><br>Make your big day unforgettable with elegant floral walls, draped fabrics, shimmer panels, or custom monogram designs — the perfect setting for ceremonies and receptions.</p><p><strong>Party Backdrop Rentals</strong><br>Celebrate birthdays, anniversaries, and private parties with colorful, themed backdrops that add personality and fun to your event photos.</p><p><strong>Corporate Backdrop Rentals</strong><br>Create a polished, professional atmosphere with step-and-repeat banners, logo walls, and branded displays that highlight your company at galas, expos, or product launches.</p><p><strong>Custom Backdrop Rentals<br></strong>Personalize your event with tailor-made designs featuring unique colors, messages, or logos. Ideal for weddings, fundraisers, and brand activations.</p>"
+        },
+        {
+         "t": "btn",
+         "text": "View Our Gallery of Events",
+         "href": "https://maephotobooth.com/gallery/"
+        }
+       ]
+      },
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "img",
+         "src": "https://maephotobooth.com/wp-content/uploads/2025/10/Group-16-4.png",
+         "alt": "",
+         "href": null
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "t": "box",
+     "children": [
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "img",
+         "src": "https://maephotobooth.com/wp-content/uploads/2025/09/mirror.webp",
+         "alt": "",
+         "href": null
+        }
+       ]
+      },
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "heading",
+         "tag": "h2",
+         "text": "Features & Benefits"
+        },
+        {
+         "t": "html",
+         "html": "<p>When you choose our backdrop rental service, you’ll enjoy:</p><ul><li>Wide selection of wedding backdrop rentals and party backdrop rentals</li><li>Full service: delivery, professional setup, and removal after the event</li><li>Premium quality materials and creative designs</li><li>Custom sizes to fit your venue</li><li>Seamless pairing with digital photo booth rental, mirror photo booth rental, and 360 photo booth rental</li><li>Transparent quotes for backdrop rental service in Montgomery, IL and backdrop rental in Aurora IL</li></ul>"
+        },
+        {
+         "t": "btn",
+         "text": "Read Customer Testimonials",
+         "href": "https://maephotobooth.com/testimonials/"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "t": "box",
+     "children": [
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "heading",
+         "tag": "h2",
+         "text": "Pricing & Packages"
+        },
+        {
+         "t": "html",
+         "html": "<p>Our backdrop rental prices are flexible and based on style, size, and event type:</p><ul><li>Wedding Backdrop Rentals</li><li>Party Backdrop Rentals</li><li>Corporate Backdrop Rentals</li><li>Custom Backdrop Rental Service – priced individually</li><li>Drop-Off Package: A convenient option where customers can drop off the photo booth while the team comes to their location for setup or service.</li></ul><p>Ask us for location-specific quotes such as backdrop rental in Aurora IL or photo booth rental prices in Montgomery IL.</p>"
+        },
+        {
+         "t": "btn",
+         "text": "Call Now",
+         "href": "tel:6302334716"
+        }
+       ]
+      },
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "img",
+         "src": "https://maephotobooth.com/wp-content/uploads/2025/09/mirro.webp",
+         "alt": "Modern digital photo booth rental with ring light and QR code, perfect for weddings, parties, and corporate events.",
+         "href": null
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "t": "band",
+   "children": [
+    {
+     "t": "box",
+     "children": [
+      {
+       "t": "heading",
+       "tag": "h3",
+       "text": "Frequently Asked Questions"
+      },
+      {
+       "t": "faq",
+       "items": [
+        {
+         "q": "Do you provide backdrop rental service near me?",
+         "a": "<p>Yes — we serve Montgomery, Aurora, Naperville, Oswego, Chicago, Joliet, Plainfield, and nearby cities.</p>"
+        },
+        {
+         "q": "Can I rent a backdrop without a photo booth?",
+         "a": "<p>Of course! You can book backdrop rental for wedding or parties separately, or combine them with our booths for a complete package.</p>"
+        },
+        {
+         "q": "What types of backdrops are available?",
+         "a": "<p>We offer wedding backdrop rentals, party backdrop rentals, corporate displays, and custom designs.</p>"
+        },
+        {
+         "q": "How much does it cost?",
+         "a": "<p>Our backdrop rental prices vary depending on design and size. For specific quotes, ask about Price for Backdrop Rental in Aurora IL.</p>"
+        },
+        {
+         "q": "Is installation included?",
+         "a": "<p>Yes — our team delivers, installs, and removes the backdrops, so you don’t have to worry about setup.</p>"
+        }
+       ]
+      },
+      {
+       "t": "heading",
+       "tag": "h3",
+       "text": "See Our 360 Booth in Action"
+      },
+      {
+       "t": "video",
+       "src": "https://maephotobooth.com/wp-content/uploads/2025/10/VID-20251022-WA0000.mp4",
+       "autoplay": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "t": "band",
+   "children": [
+    {
+     "t": "heading",
+     "tag": "h2",
+     "text": "Transform your venue with Mae Photo Booth LLC — the leading provider of backdrop rental service in Illinois. From romantic wedding backdrop rentals to vibrant party backdrop rentals, we deliver affordable, stylish, and reliable solutions for every celebration."
+    }
+   ]
+  },
+  {
+   "t": "band",
+   "children": [
+    {
+     "t": "box",
+     "children": [
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "box",
+         "children": [
+          {
+           "t": "img",
+           "src": "https://maephotobooth.com/wp-content/uploads/2025/09/Enchanted-Forest-1.jpg",
+           "alt": "Enchanted forest greenery backdrop for wedding photo booth",
+           "href": "https://maephotobooth.com/wp-content/uploads/2025/09/Enchanted-Forest-1.jpg"
+          },
+          {
+           "t": "heading",
+           "tag": "h4",
+           "text": "Enchanted Forest"
+          }
+         ]
+        },
+        {
+         "t": "box",
+         "children": [
+          {
+           "t": "img",
+           "src": "https://maephotobooth.com/wp-content/uploads/2025/09/Golden-Curtain-1.jpg",
+           "alt": "Golden shimmer curtain backdrop for wedding photo booth",
+           "href": "https://maephotobooth.com/wp-content/uploads/2025/09/Golden-Curtain-1.jpg"
+          },
+          {
+           "t": "heading",
+           "tag": "h4",
+           "text": "Golden Curtain"
+          }
+         ]
+        },
+        {
+         "t": "box",
+         "children": [
+          {
+           "t": "img",
+           "src": "https://maephotobooth.com/wp-content/uploads/2025/09/Golden-Hour-1.jpg",
+           "alt": "Black and gold VIP lounge backdrop for corporate events",
+           "href": "https://maephotobooth.com/wp-content/uploads/2025/09/Golden-Hour-1.jpg"
+          },
+          {
+           "t": "heading",
+           "tag": "h4",
+           "text": "Golden Hour"
+          }
+         ]
+        },
+        {
+         "t": "box",
+         "children": [
+          {
+           "t": "img",
+           "src": "https://maephotobooth.com/wp-content/uploads/2025/09/Golden-Trellis-1.jpg",
+           "alt": "",
+           "href": "https://maephotobooth.com/wp-content/uploads/2025/09/Golden-Trellis-1.jpg"
+          },
+          {
+           "t": "heading",
+           "tag": "h4",
+           "text": "Golden Trellis"
+          }
+         ]
+        },
+        {
+         "t": "box",
+         "children": [
+          {
+           "t": "img",
+           "src": "https://maephotobooth.com/wp-content/uploads/2025/09/Grecian-Garden-1.jpg",
+           "alt": "",
+           "href": "https://maephotobooth.com/wp-content/uploads/2025/09/Grecian-Garden-1.jpg"
+          },
+          {
+           "t": "heading",
+           "tag": "h4",
+           "text": "Grecian Garden"
+          }
+         ]
+        },
+        {
+         "t": "box",
+         "children": [
+          {
+           "t": "img",
+           "src": "https://maephotobooth.com/wp-content/uploads/2025/09/Ivory-Serenity-1.jpg",
+           "alt": "",
+           "href": "https://maephotobooth.com/wp-content/uploads/2025/09/Ivory-Serenity-1.jpg"
+          },
+          {
+           "t": "heading",
+           "tag": "h4",
+           "text": "Ivory Serenity"
+          }
+         ]
+        },
+        {
+         "t": "box",
+         "children": [
+          {
+           "t": "img",
+           "src": "https://maephotobooth.com/wp-content/uploads/2025/09/Modern-Romance-1.jpg",
+           "alt": "Soft floral modern romance backdrop for wedding photos",
+           "href": "https://maephotobooth.com/wp-content/uploads/2025/09/Modern-Romance-1.jpg"
+          },
+          {
+           "t": "heading",
+           "tag": "h4",
+           "text": "Modern Romance"
+          }
+         ]
+        },
+        {
+         "t": "box",
+         "children": [
+          {
+           "t": "img",
+           "src": "https://maephotobooth.com/wp-content/uploads/2025/09/Noir-1.jpg",
+           "alt": "",
+           "href": "https://maephotobooth.com/wp-content/uploads/2025/09/Noir-1.jpg"
+          },
+          {
+           "t": "heading",
+           "tag": "h4",
+           "text": "Noir"
+          }
+         ]
+        },
+        {
+         "t": "box",
+         "children": [
+          {
+           "t": "img",
+           "src": "https://maephotobooth.com/wp-content/uploads/2025/09/Pink-Pop-Party-1.jpg",
+           "alt": "",
+           "href": "https://maephotobooth.com/wp-content/uploads/2025/09/Pink-Pop-Party-1.jpg"
+          },
+          {
+           "t": "heading",
+           "tag": "h4",
+           "text": "Pink Pop Party"
+          }
+         ]
+        },
+        {
+         "t": "box",
+         "children": [
+          {
+           "t": "img",
+           "src": "https://maephotobooth.com/wp-content/uploads/2025/09/Pure-Canvas-1.jpg",
+           "alt": "",
+           "href": "https://maephotobooth.com/wp-content/uploads/2025/09/Pure-Canvas-1.jpg"
+          },
+          {
+           "t": "heading",
+           "tag": "h4",
+           "text": "Pure Canvas"
+          }
+         ]
+        },
+        {
+         "t": "box",
+         "children": [
+          {
+           "t": "img",
+           "src": "https://maephotobooth.com/wp-content/uploads/2025/09/Rustic-Charm-1.jpg",
+           "alt": "",
+           "href": "https://maephotobooth.com/wp-content/uploads/2025/09/Rustic-Charm-1.jpg"
+          },
+          {
+           "t": "heading",
+           "tag": "h4",
+           "text": "Rustic Charm"
+          }
+         ]
+        },
+        {
+         "t": "box",
+         "children": [
+          {
+           "t": "img",
+           "src": "https://maephotobooth.com/wp-content/uploads/2025/09/Scarlet-Sparkle-1.jpg",
+           "alt": "",
+           "href": "https://maephotobooth.com/wp-content/uploads/2025/09/Scarlet-Sparkle-1.jpg"
+          },
+          {
+           "t": "heading",
+           "tag": "h4",
+           "text": "Scarlet Sparkle"
+          }
+         ]
+        },
+        {
+         "t": "box",
+         "children": [
+          {
+           "t": "img",
+           "src": "https://maephotobooth.com/wp-content/uploads/2025/09/Secret-Garden-1.jpg",
+           "alt": "",
+           "href": "https://maephotobooth.com/wp-content/uploads/2025/09/Secret-Garden-1.jpg"
+          },
+          {
+           "t": "heading",
+           "tag": "h4",
+           "text": "Secret Garden"
+          }
+         ]
+        },
+        {
+         "t": "box",
+         "children": [
+          {
+           "t": "img",
+           "src": "https://maephotobooth.com/wp-content/uploads/2025/09/Silver-Sparkle-1.jpg",
+           "alt": "",
+           "href": "https://maephotobooth.com/wp-content/uploads/2025/09/Silver-Sparkle-1.jpg"
+          },
+          {
+           "t": "heading",
+           "tag": "h4",
+           "text": "Silver Sparkle"
+          }
+         ]
+        },
+        {
+         "t": "box",
+         "children": [
+          {
+           "t": "img",
+           "src": "https://maephotobooth.com/wp-content/uploads/2025/09/Smokey-Marble-1.jpg",
+           "alt": "",
+           "href": "https://maephotobooth.com/wp-content/uploads/2025/09/Smokey-Marble-1.jpg"
+          },
+          {
+           "t": "heading",
+           "tag": "h4",
+           "text": "Smokey Marble"
+          }
+         ]
+        },
+        {
+         "t": "box",
+         "children": [
+          {
+           "t": "img",
+           "src": "https://maephotobooth.com/wp-content/uploads/2025/09/The-Grand-Entrance-1.jpg",
+           "alt": "",
+           "href": "https://maephotobooth.com/wp-content/uploads/2025/09/The-Grand-Entrance-1.jpg"
+          },
+          {
+           "t": "heading",
+           "tag": "h4",
+           "text": "The Grand Enterance"
+          }
+         ]
+        },
+        {
+         "t": "box",
+         "children": [
+          {
+           "t": "img",
+           "src": "https://maephotobooth.com/wp-content/uploads/2025/09/VIP-Lounge-1.jpg",
+           "alt": "",
+           "href": "https://maephotobooth.com/wp-content/uploads/2025/09/VIP-Lounge-1.jpg"
+          },
+          {
+           "t": "heading",
+           "tag": "h4",
+           "text": "VIP Lounge"
+          }
+         ]
+        },
+        {
+         "t": "box",
+         "children": [
+          {
+           "t": "img",
+           "src": "https://maephotobooth.com/wp-content/uploads/2025/09/Velvet-Night-1.jpg",
+           "alt": "",
+           "href": "https://maephotobooth.com/wp-content/uploads/2025/09/Velvet-Night-1.jpg"
+          },
+          {
+           "t": "heading",
+           "tag": "h4",
+           "text": "Velvet Night"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "t": "btn",
+       "text": "Book Now",
+       "href": "https://maephotobooth.com/contact-us/"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

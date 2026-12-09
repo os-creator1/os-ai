@@ -1,0 +1,241 @@
+{
+ "slug": "events_party-photo-booth-rental",
+ "title": "",
+ "description": "",
+ "_note": "Assembled from Mae's own copy: events hub (party section), home page (Party & Birthday row, booth 'Best for' lines, birthday FAQ). This URL's original content was graduation copy, now at /events/photo-booth-for-graduation-parties/.",
+ "bands": [
+  {
+   "t": "band",
+   "children": [
+    {
+     "t": "heading",
+     "tag": "h1",
+     "text": "Party & Birthday Photo Booth Rental in Illinois"
+    },
+    {
+     "t": "heading",
+     "tag": "p",
+     "text": "Add some sparkle and fun to birthdays, reunions, and holiday celebrations with our interactive photo booths."
+    },
+    {
+     "t": "btn",
+     "text": "Get a Quick Quote",
+     "href": "#book"
+    },
+    {
+     "t": "btn",
+     "text": "Call Now",
+     "href": "tel:+16302334716"
+    }
+   ]
+  },
+  {
+   "t": "band",
+   "children": [
+    {
+     "t": "box",
+     "children": [
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "heading",
+         "tag": "h2",
+         "text": "Unleash the Fun at Your Next Celebration"
+        },
+        {
+         "t": "html",
+         "html": "<p>Whether it’s a milestone birthday, a holiday bash, or a family reunion, our photo booths are perfect for adding that extra fun factor. Guests can snap photos, create GIFs, and share them instantly on social media, all while enjoying a stylish backdrop and custom props.</p>"
+        },
+        {
+         "t": "heading",
+         "tag": "h3",
+         "text": "Quinceañeras, Sweet 16s & Milestone Birthdays"
+        },
+        {
+         "t": "html",
+         "html": "<p>Quinceañeras, Sweet 16s, milestone birthdays, anniversary celebrations — we’ve run photo booths at every scale of celebration across the Fox Valley and Chicagoland. The booth becomes the event within the event.</p>"
+        }
+       ]
+      },
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "img",
+         "src": "https://maephotobooth.com/wp-content/uploads/2025/09/20250215_160108959.jpg",
+         "alt": ""
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "t": "band",
+   "children": [
+    {
+     "t": "heading",
+     "tag": "h2",
+     "text": "Party Photo Booths We Bring"
+    },
+    {
+     "t": "box",
+     "children": [
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "img",
+         "src": "https://maephotobooth.com/wp-content/uploads/2025/09/mirror-1.webp",
+         "alt": ""
+        },
+        {
+         "t": "heading",
+         "tag": "h3",
+         "text": "Mirror Photo Booth"
+        },
+        {
+         "t": "html",
+         "html": "<p>Best for: Weddings • Corporate galas • Award ceremonies • Formal birthday celebrations</p>"
+        },
+        {
+         "t": "btn",
+         "text": "Mirror Photo Booth rental",
+         "href": "https://maephotobooth.com/mirror-photo-booth-rental/"
+        }
+       ]
+      },
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "img",
+         "src": "https://maephotobooth.com/wp-content/uploads/2025/09/360.webp",
+         "alt": ""
+        },
+        {
+         "t": "heading",
+         "tag": "h3",
+         "text": "360 Photo Booth"
+        },
+        {
+         "t": "html",
+         "html": "<p>Best for: Wedding receptions • Graduation parties • Quinceañeras • Corporate product launches</p>"
+        },
+        {
+         "t": "btn",
+         "text": "360 Photo Booth rental",
+         "href": "https://maephotobooth.com/360-photo-booth-rental/"
+        }
+       ]
+      },
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "img",
+         "src": "https://maephotobooth.com/wp-content/uploads/2025/09/360-1.webp",
+         "alt": ""
+        },
+        {
+         "t": "heading",
+         "tag": "h3",
+         "text": "Sky 360 Photo Booth"
+        },
+        {
+         "t": "html",
+         "html": "<p>Best for: Upscale weddings • Charity galas • Brand activations • Milestone anniversary celebrations</p>"
+        },
+        {
+         "t": "btn",
+         "text": "Sky 360 Photo Booth rental",
+         "href": "https://maephotobooth.com/sky-360-photo-booth-rental/"
+        }
+       ]
+      },
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "img",
+         "src": "https://maephotobooth.com/wp-content/uploads/2025/09/mirro.webp",
+         "alt": ""
+        },
+        {
+         "t": "heading",
+         "tag": "h3",
+         "text": "Digital Photo Booth"
+        },
+        {
+         "t": "html",
+         "html": "<p>Best for: Graduation parties • Birthday celebrations • Backyard events • School and community events</p>"
+        },
+        {
+         "t": "btn",
+         "text": "Digital Photo Booth rental",
+         "href": "https://maephotobooth.com/digital-photo-booth-rental/"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "t": "band",
+   "children": [
+    {
+     "t": "heading",
+     "tag": "h2",
+     "text": "Birthday, Reunion & Holiday Party Prints"
+    },
+    {
+     "t": "gallery",
+     "images": [
+      {
+       "src": "https://maephotobooth.com/wp-content/uploads/2025/09/2024-03-17_174131333.jpg",
+       "alt": ""
+      },
+      {
+       "src": "https://maephotobooth.com/wp-content/uploads/2025/09/2024-03-17_191708546.jpg",
+       "alt": ""
+      },
+      {
+       "src": "https://maephotobooth.com/wp-content/uploads/2025/09/20250830_163120836.jpg",
+       "alt": ""
+      },
+      {
+       "src": "https://maephotobooth.com/wp-content/uploads/2025/09/20240525_160555026.jpg",
+       "alt": ""
+      },
+      {
+       "src": "https://maephotobooth.com/wp-content/uploads/2025/09/20250830_184622140.jpg",
+       "alt": ""
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "t": "band",
+   "children": [
+    {
+     "t": "heading",
+     "tag": "h2",
+     "text": "Frequently Asked Questions"
+    },
+    {
+     "t": "faq",
+     "items": [
+      {
+       "q": "Can I book a photo booth for a birthday party near me",
+       "a": "<p>Absolutely. Our birthday party photo booth setups include fun props, unlimited photo sessions, fast digital sharing, and themed templates that keep the energy going. It’s a perfect way to create lively memories for kids, teens, and adults.</p>"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

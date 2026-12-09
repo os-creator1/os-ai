@@ -1,0 +1,135 @@
+{
+ "slug": "testimonials",
+ "title": "Customer Testimonials | Mae Photo Booth LLC",
+ "description": "Read real customer reviews of Mae Photo Booth LLC. See why clients across Illinois trust us for photo booth rental and backdrop services for weddings, parties & corporate events.",
+ "bands": [
+  {
+   "t": "band",
+   "children": [
+    {
+     "t": "box",
+     "children": [
+      {
+       "t": "heading",
+       "tag": "h2",
+       "text": "Testimonials"
+      },
+      {
+       "t": "heading",
+       "tag": "h2",
+       "text": "Interactive Photo Experiences!!!"
+      },
+      {
+       "t": "btn",
+       "text": "Contact Us",
+       "href": "https://maephotobooth.com/contact-us/"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "t": "band",
+   "children": [
+    {
+     "t": "box",
+     "children": [
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "heading",
+         "tag": "h2",
+         "text": "What Our Clients Say"
+        },
+        {
+         "t": "html",
+         "html": "<p>At <strong>Mae Photo Booth LLC</strong>, nothing makes us prouder than the smiles and memories we help create. From <strong>photo booth rental Montgomery IL</strong> and <strong>Photo Booth Rental Aurora IL</strong> to weddings in Chicago and parties in Joliet, our team has been part of hundreds of unforgettable celebrations.</p><p>Whether it’s a glamorous <strong>mirror photo booth rental</strong> at a wedding, a fun-filled <strong>Photobooth rental for Parties</strong>, or a premium <strong>360 photo booth rental</strong> for a corporate gala, our clients consistently share how much their guests enjoyed the experience.</p>"
+        }
+       ]
+      },
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "heading",
+         "tag": "h2",
+         "text": "Why Reviews Matter"
+        },
+        {
+         "t": "html",
+         "html": "<p>When you’re searching for the <strong>best photo booth rental service</strong>, you don’t just want features — you want proof. That’s why we proudly share testimonials from real clients across Illinois. Their feedback highlights not only the quality of our <strong>digital photo booth rental</strong>, <strong>sky 360 photo booth rental</strong>, and <strong>backdrop rental for wedding</strong>, but also our professionalism, reliability, and attention to detail.</p>"
+        },
+        {
+         "t": "btn",
+         "text": "Call Now to Reserve Your Date",
+         "href": "tel:6302334716"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "t": "band",
+   "children": [
+    {
+     "t": "box",
+     "children": [
+      {
+       "t": "heading",
+       "tag": "h2",
+       "text": "Loving Clients"
+      },
+      {
+       "t": "html",
+       "html": "<p>⭐ Explore the testimonials below and see why families, couples, and businesses choose <strong>Mae Photo Booth LLC</strong> for their most important events.</p>"
+      },
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "btn",
+         "text": "✨ Get Your Free Quote Today",
+         "href": "https://maephotobooth.com/contact-us/"
+        },
+        {
+         "t": "btn",
+         "text": "Call Now to Reserve Your Date",
+         "href": "tel:6302334716"
+        }
+       ]
+      },
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "reviews"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "t": "band",
+   "children": [
+    {
+     "t": "box",
+     "children": [
+      {
+       "t": "heading",
+       "tag": "h2",
+       "text": "Make your Event Memorable"
+      },
+      {
+       "t": "form"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

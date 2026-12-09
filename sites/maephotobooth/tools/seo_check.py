@@ -1,0 +1,217 @@
+#!/usr/bin/env python3
+"""Re-run the local SEO audit (SEO-AUDIT.md) against the built site.
+
+Usage: python3 -I tools/seo_check.py [site-dir]    (run from sites/maephotobooth)
+
+Prints one line per issue, tagged FIX (can be fixed in the site) or OWNER
+(needs information only the business has), and exits 1 if any FIX issue is
+left. The rules are the ones in SEO-AUDIT.md: Whitespark's Local Search
+Ranking Factors 2026 and its service-area / location landing page guides.
+"""
+import difflib
+import glob
+import json
+import os
+import re
+import sys
+from urllib.parse import urldefrag
+
+from bs4 import BeautifulSoup
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SITE = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "site")
+NAME = "Mae Photo Booths LLC"
+SHORT = "Mae Photo Booths"
+GBP = "https://maps.google.com/?cid=8309496073315452363"
+CITIES = ["Montgomery", "Aurora", "Naperville", "Oswego", "Chicago", "Joliet", "Plainfield", "Downers Grove"]
+GENERIC_ANCHORS = re.compile(r"(?i)^(explore more|learn more|read more|see more|view more|more info|click here|"
+                             r"view details|get local pricing|explore|details|more|here)$")
+GENERIC_H1 = {"about us", "gallery", "contact us", "blog", "services", "testimonials", "events", "locations"}
+SERVICE = re.compile(r"^/(mirror|360|sky-360|digital|unlimited)-photo-booth-rental$|^/photo-booth-attendant-service$|"
+                     r"^/events/[^/]+$|^/services/backdrop-rental-for-events$")
+
+issues = []
+
+
+def issue(kind, page, msg):
+    issues.append((kind, page, msg))
+
+
+def visible(el):
+    return re.sub(r"\s+", " ", el.get_text(" ", strip=True)) if el else ""
+
+
+pages = {}
+for f in sorted(glob.glob(os.path.join(SITE, "**", "index.html"), recursive=True)):
+    rel = os.path.relpath(os.path.dirname(f), SITE)
+    path = "/" if rel == "." else "/" + rel
+    pages[path] = (f, BeautifulSoup(open(f, encoding="utf-8").read(), "lxml"))
+
+if not os.path.exists(os.path.join(SITE, "404.html")):
+    issue("FIX", "/404.html", "no 404 page")
+
+titles, descs, h1s = {}, {}, {}
+city_text = {}
+for path, (f, s) in pages.items():
+    main = s.find("main")
+    text = visible(main)
+    title = s.title.get_text() if s.title else ""
+    desc = (s.find("meta", attrs={"name": "description"}) or {}).get("content", "")
+    titles.setdefault(title, []).append(path)
+    descs.setdefault(desc, []).append(path)
+    # --- title and description
+    if not 30 <= len(title) <= 70:
+        issue("FIX", path, "title is %d characters: %r" % (len(title), title))
+    if not 120 <= len(desc) <= 160:
+        issue("FIX", path, "description is %d characters" % len(desc))
+    if re.match(r"(?i)(hero copy|contact us|interactive photo)", desc) or desc.startswith(("'", '"')):
+        issue("FIX", path, "description is a page fragment: %r" % desc[:60])
+    # --- headings
+    h1 = [visible(h) for h in s.find_all("h1")]
+    if len(h1) != 1:
+        issue("FIX", path, "%d H1 elements" % len(h1))
+    elif h1[0].lower() in GENERIC_H1 or len(h1[0]) < 12:
+        issue("FIX", path, "H1 has no keyword: %r" % h1[0])
+    else:
+        h1s.setdefault(h1[0].lower(), []).append(path)
+    if (SERVICE.match(path) or path.startswith("/locations/")) and h1 and not re.search(r"(?i)photo booth|backdrop", h1[0]):
+        issue("FIX", path, "service/city H1 lacks the service keyword: %r" % h1[0])
+    if path.startswith("/locations/") and h1:
+        city = next(c for c in CITIES if c.lower().replace(" ", "-") in path)
+        if city not in h1[0]:
+            issue("FIX", path, "city H1 lacks the city name")
+        city_text[city] = text
+    if re.search(r"(?i)interactive photo experiences!", s.get_text()):
+        issue("FIX", path, "'Interactive Photo Experiences!!!' filler text")
+    if re.search(r"(?i)hero copy:", text):
+        issue("FIX", path, "'Hero copy:' drafting label in the page")
+    # --- business name: one spelling, as on the Google profile (quotes from customers excluded)
+    for bq in s.find_all("blockquote"):
+        bq.decompose()
+    for m in re.finditer(r"(?i)\bmae\s+photo\s*booths?(\s+llc)?", s.get_text(" ")):
+        if m.group(0) not in (NAME, SHORT):
+            issue("FIX", path, "business name variant %r" % m.group(0))
+            break
+    # --- images
+    for img in main.find_all("img"):
+        alt = img.get("alt", "").strip()
+        src = img.get("src", "")
+        if not alt or re.search(r"(?i)\b(img|image|dsc|group|mask)[-_ ]?\d|11zon|scaled|^mae photo booths\b.*—", alt):
+            issue("FIX", path, "generic or missing alt text on %s: %r" % (src, alt))
+        if re.search(r"/(\d{4}-\d{2}-)?(\d{8}_\d+|img_\d+|image-\d|group-\d|mask-group|[0-9a-f]{20,})", src.lower()):
+            issue("FIX", path, "camera-number file name %s" % src)
+        if not (img.get("width") and img.get("height")):
+            issue("FIX", path, "image without width/height %s" % src)
+    for v in main.find_all("video"):
+        if not v.get("aria-label") or v.get("aria-label") in ("Event video", ""):
+            issue("FIX", path, "video without a description")
+    for g in main.select(".gallery"):
+        shown = [x for x in g.find_all("figure", recursive=False) if not x.has_attr("hidden")]
+        if len(shown) > 24:
+            issue("FIX", path, "gallery shows %d photos on arrival (max 24)" % len(shown))
+    # --- links
+    for a in main.find_all("a"):
+        href = a.get("href", "")
+        if not re.match(r"(https?:|tel:|mailto:|#)", href) and GENERIC_ANCHORS.match(visible(a).strip("→ ").strip()):
+            issue("FIX", path, "generic anchor text %r -> %s" % (visible(a), href))
+    for el in s.find_all(["a", "link", "img", "source", "script", "video", "iframe"]):
+        for attr in ("href", "src", "poster"):
+            u = el.get(attr)
+            if not u or re.match(r"(https?:|tel:|mailto:|#|data:)", u):
+                continue
+            u = urldefrag(u)[0]
+            target = os.path.normpath(os.path.join(os.path.dirname(f), u))
+            if u.endswith("/") or os.path.isdir(target):
+                target = os.path.join(target, "index.html")
+            if not os.path.exists(target):
+                issue("FIX", path, "broken link %s" % u)
+    # --- structured data
+    ld = [json.loads(x.string) for x in s.find_all("script", type="application/ld+json")]
+    types = [x.get("@type") for x in ld]
+    lb = next((x for x in ld if x.get("@type") == "LocalBusiness"), None)
+    if not lb:
+        issue("FIX", path, "no LocalBusiness markup")
+    else:
+        if lb.get("name") != NAME:
+            issue("FIX", path, "LocalBusiness name %r differs from the Google profile" % lb.get("name"))
+        for k in ("geo", "openingHoursSpecification", "image", "logo", "hasMap", "address", "telephone"):
+            if k not in lb:
+                issue("FIX", path, "LocalBusiness lacks %s" % k)
+        if GBP not in lb.get("sameAs", []):
+            issue("FIX", path, "LocalBusiness sameAs lacks the Google profile")
+        if "aggregateRating" in lb:
+            issue("FIX", path, "self-serving aggregateRating on LocalBusiness")
+    if path != "/" and "BreadcrumbList" not in types:
+        issue("FIX", path, "no BreadcrumbList markup")
+    if SERVICE.match(path) and "Service" not in types:
+        issue("FIX", path, "no Service markup")
+    # --- local signals
+    html = str(s)
+    if GBP not in html:
+        issue("FIX", path, "no link to the Google Business Profile")
+    if not re.search(r"(?i)hours", visible(s.find("footer"))):
+        issue("FIX", path, "no hours in the footer")
+    if (SERVICE.match(path) or path.startswith("/locations/")) and not main.select(".reviews"):
+        issue("FIX", path, "no reviews on a service/city page")
+    if path.startswith("/locations/"):
+        if not main.find("iframe"):
+            issue("FIX", path, "no map on a city page")
+        others = {a.get("href") for a in main.find_all("a") if re.search(r"locations/[a-z-]+-il/", a.get("href", ""))}
+        if len(others) < 2:
+            issue("FIX", path, "no links to nearby city pages")
+        if not main.find("img"):
+            issue("FIX", path, "city page has no photos")
+        if "Venues &amp; vendors we recommend" not in str(main) and "Venues & vendors we recommend" not in text:
+            issue("FIX", path, "no local venue and vendor recommendations")
+    if path == "/contact-us":
+        if not main.find("iframe"):
+            issue("FIX", path, "no map on the contact page")
+        if "Hours" not in text or "Kathleen" not in text:
+            issue("FIX", path, "contact page lacks full NAP and hours")
+    words = len(text.split())
+    if words < 300 and path not in ("/contact-us", "/gallery"):
+        issue("OWNER" if path == "/events/party-photo-booth-rental" else "FIX", path, "thin page: %d words" % words)
+
+# --- home page = the Google profile's landing page
+f, s = pages["/"]
+if "Montgomery" not in (s.title.get_text() if s.title else ""):
+    issue("FIX", "/", "home title lacks the city")
+if "Montgomery" not in visible(s.find("h1")) or "photo booth" not in visible(s.find("h1")).lower():
+    issue("FIX", "/", "home H1 lacks keyword + city")
+
+for t, ps in titles.items():
+    if len(ps) > 1:
+        issue("FIX", ",".join(ps), "duplicate title %r" % t)
+for d, ps in descs.items():
+    if len(ps) > 1:
+        issue("FIX", ",".join(ps), "duplicate description")
+for h, ps in h1s.items():
+    if len(ps) > 1:
+        issue("FIX", ",".join(ps), "duplicate H1 %r" % h)
+
+# --- city pages: how much is the same text with the city swapped (Whitespark's #1 mistake)
+def norm(t):
+    for c in CITIES:
+        t = t.replace(c, "CITY")
+    return t.split()
+
+sims = []
+for a in city_text:
+    for b in city_text:
+        if a < b:
+            r = difflib.SequenceMatcher(None, norm(city_text[a]), norm(city_text[b]), autojunk=False).ratio()
+            sims.append((r, a, b))
+sims.sort(reverse=True)
+if sims:
+    med = sorted(r for r, _, _ in sims)[len(sims) // 2]
+    if med > 0.4:
+        issue("OWNER", "/locations/*", "city pages are a median %d%% the same text (max %d%%, %s vs %s): "
+              "the shared template copy from the old site remains; unique local sections (venues, vendors, map, "
+              "nearby areas, reviews) are added. Rewriting the template copy per city, or adding city-tagged reviews "
+              "and photos, would lower this" % (med * 100, sims[0][0] * 100, sims[0][1], sims[0][2]))
+
+fix = [i for i in issues if i[0] == "FIX"]
+for kind, page, msg in sorted(issues):
+    print("%-5s %-60s %s" % (kind, page[:60], msg))
+print("\n%d pages · %d FIX · %d OWNER" % (len(pages), len(fix), len(issues) - len(fix)))
+sys.exit(1 if fix else 0)
