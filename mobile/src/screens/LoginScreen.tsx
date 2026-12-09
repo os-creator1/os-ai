@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import * as Google from 'expo-auth-session/providers/google';
 import * as WebBrowser from 'expo-web-browser';
-import { Linking, KeyboardAvoidingView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Linking, KeyboardAvoidingView, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { ApiError } from '../api/client';
 import type { TwoFactorChallenge, TwoFactorMethod } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
@@ -19,6 +19,7 @@ export function LoginScreen() {
   const { signIn } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [challenge, setChallenge] = useState<TwoFactorChallenge | null>(null);
@@ -51,10 +52,15 @@ export function LoginScreen() {
         <TwoFactorStep challenge={challenge} onBack={backToLogin} />
       ) : (
         <View style={s.form}>
-          <TextInput style={s.input} placeholder="Email" accessibilityLabel="Email" autoCapitalize="none" autoCorrect={false}
+          <TextInput style={s.input} placeholder="Email" placeholderTextColor={colors.muted} accessibilityLabel="Email" autoCapitalize="none" autoCorrect={false}
             keyboardType="email-address" textContentType="username" value={email} onChangeText={setEmail} />
-          <TextInput style={s.input} placeholder="Password" accessibilityLabel="Password" secureTextEntry textContentType="password"
-            value={password} onChangeText={setPassword} onSubmitEditing={submit} />
+          <View style={s.pwRow}>
+            <TextInput style={[s.input, s.pwInput]} placeholder="Password" placeholderTextColor={colors.muted} accessibilityLabel="Password" secureTextEntry={!showPassword}
+              autoCapitalize="none" autoCorrect={false} textContentType="password" value={password} onChangeText={setPassword} onSubmitEditing={submit} />
+            <Pressable accessibilityRole="button" accessibilityLabel={showPassword ? 'Hide password' : 'Show password'} onPress={() => setShowPassword((v) => !v)} hitSlop={8} style={s.pwToggle}>
+              <Text style={s.pwToggleText}>{showPassword ? 'Hide' : 'Show'}</Text>
+            </Pressable>
+          </View>
           {error ? <Text style={s.error} accessibilityRole="alert">{error}</Text> : null}
           <Button title={busy ? 'Signing in…' : 'Sign in'} onPress={submit} disabled={busy || !email || !password} />
           <Button title="Forgot password?" variant="plain" onPress={() => { const u = forgotPasswordUrl(); if (u) void Linking.openURL(u); }} disabled={busy} />
@@ -163,7 +169,7 @@ function TwoFactorStep({ challenge, onBack }: { challenge: TwoFactorChallenge; o
       </Text>
       <TextInput
         style={[s.input, s.code]}
-        placeholder="123456"
+        placeholder="123456" placeholderTextColor={colors.muted}
         accessibilityLabel={isBackup ? 'Backup code' : 'Verification code'}
         keyboardType="number-pad"
         inputMode="numeric"
@@ -193,7 +199,11 @@ const s = StyleSheet.create({
   form: { gap: space.md },
   heading: { fontSize: 20, fontWeight: '600', color: colors.text },
   body: { color: colors.muted, fontSize: 15 },
-  input: { backgroundColor: colors.card, borderColor: colors.line, borderWidth: 1, borderRadius: 10, padding: 12, fontSize: 16 },
+  input: { backgroundColor: colors.card, borderColor: colors.line, borderWidth: 1, borderRadius: 10, padding: 12, fontSize: 16, color: colors.text },
+  pwRow: { justifyContent: 'center' },
+  pwInput: { paddingRight: 64 },
+  pwToggle: { position: 'absolute', right: 14, paddingVertical: 6 },
+  pwToggleText: { color: colors.brand, fontWeight: '600', fontSize: 15 },
   code: { fontSize: 22, letterSpacing: 6, textAlign: 'center' },
   error: { color: colors.danger },
 });
