@@ -110,5 +110,41 @@
   "w": 720,
   "h": 1280,
   "kind": "video"
+ },
+ "photo-strip-printer": {
+  "src": "media/black-gold-photo-booth-printer-sliding-out-sheet.webp",
+  "w": 1024,
+  "h": 576,
+  "kind": "image"
+ },
+ "wedding-couple-360": {
+  "src": "media/bride-groom-laughing-360-photo-booth-platform-their.webp",
+  "w": 1024,
+  "h": 576,
+  "kind": "image"
+ },
+ "spinning-memories-banner": {
+  "src": "media/banner-reading-spinning-memories-that-last-forever-houston.webp",
+  "w": 1024,
+  "h": 576,
+  "kind": "image"
+ },
+ "selfie-kiosk-ballroom": {
+  "src": "media/black-gold-ringlight-selfie-booth-kiosk-showing-group.webp",
+  "w": 1024,
+  "h": 576,
+  "kind": "image"
+ },
+ "selfie-group-ballroom": {
+  "src": "media/four-laughing-guests-formal-outfits-posing-front-ringlight.webp",
+  "w": 1024,
+  "h": 576,
+  "kind": "image"
+ },
+ "guests-holding-photo-strips": {
+  "src": "media/three-smiling-guests-black-outfits-holding-photo-strips.webp",
+  "w": 1024,
+  "h": 576,
+  "kind": "image"
  }
 }

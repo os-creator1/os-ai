@@ -108,5 +108,38 @@
    "alt": "Explainer video introducing the telephone audio guest book on a white table in front of a wood wall",
    "poster_at": 3
   }
- ]
+ ],
+ "added": [
+  {
+   "file": "17.jpg",
+   "id": "photo-strip-printer",
+   "alt": "Black and gold photo booth printer sliding out a sheet of photo strips of dressed-up guests, with more strips and string lights on a dark table"
+  },
+  {
+   "file": "18.jpg",
+   "id": "wedding-couple-360",
+   "alt": "Bride and groom laughing on a 360 photo booth platform with their bridal party and applauding guests in a chandelier-lit ballroom"
+  },
+  {
+   "file": "19.jpg",
+   "id": "spinning-memories-banner",
+   "alt": "Banner reading Spinning memories that last forever, Houston 360 spin and selfie booth rentals, beside guests on a lit 360 platform on a red carpet"
+  },
+  {
+   "file": "20.jpg",
+   "id": "selfie-kiosk-ballroom",
+   "alt": "Black and gold ring-light selfie booth kiosk showing a group photo on its screen in a wood-paneled ballroom with candlelit tables"
+  },
+  {
+   "file": "21.jpg",
+   "id": "selfie-group-ballroom",
+   "alt": "Four laughing guests in formal outfits posing in front of a ring-light selfie booth at a wedding reception"
+  },
+  {
+   "file": "22.jpg",
+   "id": "guests-holding-photo-strips",
+   "alt": "Three smiling guests in black outfits holding photo strips on a red carpet with a 360 booth and stanchions behind them"
+  }
+ ],
+ "_note_added": "Photos the owner sent later (added with tools/add_media.py). 19.jpg has a headline baked into the image, so it appears in the gallery and as a full-width image, not as a cropped hero."
 }

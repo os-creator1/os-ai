@@ -148,10 +148,16 @@ def media_html(mid, ctx, eager=False, zoom=False, cls="", ratio=None):
             % (cls, pattr, ctx.asset(m["poster"]), m["w"], m["h"], esc(alt), ctx.asset(m["src"]), esc(alt)))
 
 
+# horizontal focus (percent) for wide hero photos, so the booth stays in frame when the panel is cropped
+FOCUS = {"selfie-group-ballroom": "28%", "wedding-couple-360": "50%", "guests-holding-photo-strips": "50%"}
+
+
 def bg_image(mid, ctx, eager=True):
     m = MEDIA[mid]
-    return ('<img src="%s" width="%d" height="%d" alt="%s" %s>'
-            % (ctx.asset(m["src"]), m["w"], m["h"], esc(ALT[mid]), 'fetchpriority="high"' if eager else 'loading="lazy" decoding="async"'))
+    fx = FOCUS.get(mid)
+    cls = ' class="whole" style="--fx:%s"' % fx if fx else ""
+    return ('<img src="%s" width="%d" height="%d" alt="%s" %s%s>'
+            % (ctx.asset(m["src"]), m["w"], m["h"], esc(ALT[mid]), 'fetchpriority="high"' if eager else 'loading="lazy" decoding="async"', cls))
 
 
 # --------------------------------------------------------------------- reviews
@@ -217,6 +223,8 @@ def band(b, ctx):
         body = link_markers(b["html"], ctx)
         return ('<section class="band"%s><div class="wrap"><div class="row%s"><div class="row-media">%s</div><div class="row-text">%s<div class="prose">%s</div>%s</div></div></div></section>'
                 % (ident, " row--flip" if b.get("flip") else "", media_html(mid, ctx), head(b), body, btns(b["btns"], ctx) if b.get("btns") else ""))
+    if t == "wide":
+        return '<section class="band"%s><div class="wrap">%s</div></section>' % (ident, media_html(b["img"], ctx, cls="wide", zoom=True))
     if t == "checks":
         items = "".join("<li><span><strong>%s</strong> %s</span></li>" % (esc(a), esc(c)) for a, c in b["items"])
         intro = '<div class="prose">%s</div>' % link_markers(b["intro"], ctx) if b.get("intro") else ""
@@ -384,8 +392,8 @@ def page_hero(ctx, h1, sub, img, buttons=None):
     seo = SEO[ctx.slug]
     btn = btns(buttons or [("Request a quote", "#book"), ("Call " + BIZ["phone"], "tel:" + BIZ["tel"])], ctx)
     return ('<section class="page-hero"><div class="hero-copy">%s<h1 class="h1">%s</h1>%s%s</div>'
-            '<div class="hero-side"><div class="hero-photo">%s</div></div></section>'
-            % (crumbs(ctx), esc(h1), '<p class="lead">%s</p>' % esc(sub) if sub else "", btn, bg_image(img, ctx)))
+            '<div class="hero-side"><div class="hero-photo" style="--ar:%d/%d">%s</div></div></section>'
+            % (crumbs(ctx), esc(h1), '<p class="lead">%s</p>' % esc(sub) if sub else "", btn, MEDIA[img]["w"], MEDIA[img]["h"], bg_image(img, ctx)))
 
 
 # --------------------------------------------------------------------- city modules
