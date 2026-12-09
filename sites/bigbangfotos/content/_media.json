@@ -254,5 +254,11 @@
   "kind": "image",
   "src": "media/girl-holding-printed-photo-keychain-front-silver-glitter.webp",
   "w": 720
+ },
+ "ai_booth_watercolor_cowgirls": {
+  "h": 1248,
+  "kind": "image",
+  "src": "media/ai-booth-watercolor-portrait-three-smiling-women-cowboy-hats.webp",
+  "w": 832
  }
 }

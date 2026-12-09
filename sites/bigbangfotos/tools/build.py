@@ -51,7 +51,7 @@ ALIAS = {  # short names used in content/*.json -> original media id
     "princess": "3dd59f_23a36e99ebe04fd69f8035d886b7014a", "bdayfalcon": "3dd59f_2e2fc689cc33495698d00c489cb2b4fa",
     "purple": "3dd59f_35160739debe41ef8464e2869ac9cc47", "besties": "3dd59f_45ae330339e64a23a23b33dc1d261c11",
     "family-gold": "3dd59f_5181dd0c80e24d9ebe793dbed2a82c91", "mother": "3dd59f_6231220a8c044f3da2a5d63416216498",
-    "illus": "3dd59f_69af8c79d61148e2b1b87cc5a8a896b0", "ai-illus": "3dd59f_69af8c79d61148e2b1b87cc5a8a896b0",
+    "illus": "3dd59f_69af8c79d61148e2b1b87cc5a8a896b0", "ai-illus": "ai_booth_watercolor_cowgirls",
     "bwwed": "3dd59f_6eb7f85052f4461ca68811d3519de337", "reunion": "3dd59f_7ce5c3365675478c811d9a13c2377e42",
     "loveletter": "3dd59f_86142c3440874882ae115dac47b2dc5c", "ringlight": "3dd59f_8d683e88b7264c46bd13d2a7f295de33",
     "barmitzvah": "3dd59f_902b8ec9f3ff45f28280e13336077cd9", "backtoback": "3dd59f_9dd3fadab2da4bdd8e9da26553a246cd",
@@ -69,7 +69,7 @@ ALIAS = {  # short names used in content/*.json -> original media id
 GALLERY_ALL = ["georgia", "coaster", "treat", "bwwed", "princess", "weddingstrip", "changemakers", "bday2", "ringlight", "sneaker",
                "santa", "bwwed2", "mother", "women", "reunion", "pha", "loveletter", "bdayfalcon", "barmitzvah", "backtoback",
                "waymo", "bwfather", "family-gold", "cards", "keychain", "treat2", "coaster2", "bwcouple", "bwstrip", "besties",
-               "fifth", "peace", "360formal", "illus", "mancards", "purple", "phone"]
+               "fifth", "peace", "360formal", "illus", "ai-illus", "mancards", "purple", "phone"]
 GALLERY_VIDEOS = ["360wed", "360couple", "summer", "roamer"]
 GALLERY_FIRST = 24
 
