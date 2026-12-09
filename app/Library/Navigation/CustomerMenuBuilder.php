@@ -584,6 +584,10 @@ final class CustomerMenuBuilder
         // Same reading authority as the Settings hub's own SaaS entries
         // (hasAgencyAuthority()); every write stays owner-only inside the managers.
         if ($agency->hasAgencyAuthority()) {
+            // Client SEO: every managed client's local-SEO to-do list on one page.
+            $items[] = $this->item($user, 'agency-seo', 'Client SEO', 'trending-up', ['access_backend'], 'customer.workspaces.agency.seo.index', [$agency->uid], $current, [
+                'customer.workspaces.agency.seo.',
+            ]);
             $items[] = $this->item($user, 'agency-saas-plans', 'SaaS Plans', 'list', ['access_backend'], 'customer.workspaces.agency.saas.plans', [$agency->uid], $current, [
                 'customer.workspaces.agency.saas.plans', 'customer.workspaces.agency.saas.plans.',
             ]);

@@ -1,0 +1,280 @@
+<?php
+
+namespace App\Library\LocalSeo;
+
+use App\Enums\GoogleBusinessProfile\GoogleConnectionProduct;
+use App\Enums\GoogleBusinessProfile\GoogleConnectionState;
+use App\Enums\Seo\SeoAuditRunStatus;
+use App\Enums\Website\WebsiteStatus;
+use App\Models\Business;
+use App\Models\BusinessEventFollowUp;
+use App\Models\GbpPublishItem;
+use App\Models\Workspace;
+use App\Library\Workspace\AgencyClientRelationshipManager;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * The agency's SEO board (docs/product/AGENCY-SEO-BOARD.md): one row per managed client Business, and the "SEO this
+ * week" list — the few actions that move each client toward the local top 3, most important first.
+ *
+ * Read-only. The client set is exactly the Agency's ACTIVE client relationships; every query is bounded to those
+ * Businesses' ids and batched, so the board costs the same number of queries for 1 client as for 100.
+ */
+final class AgencySeoBoard
+{
+    /** A local position this many places worse than the previous check is a drop worth acting on. */
+    public const RANK_DROP_PLACES = 3;
+
+    private const MAX_BUSINESSES = 300;
+
+    public function __construct(private readonly AgencyClientRelationshipManager $relationships)
+    {
+    }
+
+    /**
+     * @return list<Business> the agency's managed client Businesses, by name
+     */
+    public function businesses(Workspace $agency): array
+    {
+        $clientWorkspaceIds = $this->relationships->findActiveForAgencyWorkspace((int) $agency->id)
+            ->pluck('client_workspace_id')->map(fn ($id): int => (int) $id)->all();
+
+        if ($clientWorkspaceIds === []) {
+            return [];
+        }
+
+        return Business::query()->whereIn('workspace_id', $clientWorkspaceIds)
+            ->orderBy('name')->orderBy('id')->limit(self::MAX_BUSINESSES)->get()->all();
+    }
+
+    /** One managed Business by uid, or null when it is not a current client of this agency. */
+    public function business(Workspace $agency, string $businessUid): ?Business
+    {
+        foreach ($this->businesses($agency) as $business) {
+            if ($business->uid === $businessUid) {
+                return $business;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @return list<array{business: Business, workspace_uid: string, facts: array<string, mixed>, actions: list<array{key: string, weight: int, text: string}>}>
+     */
+    public function rows(Workspace $agency, ?Carbon $now = null): array
+    {
+        $now ??= now();
+        $businesses = $this->businesses($agency);
+
+        if ($businesses === []) {
+            return [];
+        }
+
+        $ids = array_map(fn (Business $business): int => (int) $business->id, $businesses);
+        $workspaceUids = Workspace::query()->whereIn('id', array_unique(array_map(fn (Business $b): int => (int) $b->workspace_id, $businesses)))->pluck('uid', 'id');
+        $facts = $this->facts($ids, $now);
+        $rows = [];
+
+        foreach ($businesses as $business) {
+            $f = $facts[(int) $business->id];
+            $rows[] = [
+                'business' => $business,
+                'workspace_uid' => (string) ($workspaceUids[$business->workspace_id] ?? ''),
+                'facts' => $f,
+                'actions' => self::actions($f),
+            ];
+        }
+
+        // Clients that need the most attention first.
+        usort($rows, fn (array $a, array $b): int => [array_sum(array_column($b['actions'], 'weight')), $a['business']->name]
+            <=> [array_sum(array_column($a['actions'], 'weight')), $b['business']->name]);
+
+        return $rows;
+    }
+
+    /**
+     * The "SEO this week" actions for one client, from its facts. Pure: the board's rules live here and nowhere else.
+     *
+     * @param  array<string, mixed>  $f
+     * @return list<array{key: string, weight: int, text: string}>
+     */
+    public static function actions(array $f): array
+    {
+        $actions = [];
+        $add = function (string $key, int $weight, string $text) use (&$actions): void {
+            $actions[] = ['key' => $key, 'weight' => $weight, 'text' => $text];
+        };
+
+        if (! $f['gbp_connected']) {
+            $add('connect_google', 100, 'Connect their Google Business Profile');
+        } elseif (! $f['gbp_verified']) {
+            $add('verify_google', 90, 'Their Google location is not verified: finish verification on Google');
+        }
+
+        foreach ($f['rank_drops'] as $drop) {
+            $add('rank_drop', 80, '"' . $drop['phrase'] . '" fell from #' . $drop['from'] . ' to #' . $drop['to'] . ' on the map');
+        }
+
+        if ($f['gbp_drafts'] > 0) {
+            $add('approve_google', 70, 'Approve ' . $f['gbp_drafts'] . ' Google ' . ($f['gbp_drafts'] === 1 ? 'post or reply' : 'posts and replies'));
+        }
+
+        if ($f['events_pending'] > 0) {
+            $add('event_photos', 60, 'Add venue and photos for ' . $f['events_pending'] . ' finished ' . ($f['events_pending'] === 1 ? 'event' : 'events'));
+        }
+
+        if (! $f['review_link']) {
+            $add('review_link', 55, 'Save their Google review link');
+        } elseif (! $f['auto_reviews']) {
+            $add('auto_reviews', 50, 'Turn on automatic review requests after every event');
+        }
+
+        if (! $f['website_published']) {
+            $add('publish_website', 45, 'Publish their website');
+        } elseif ($f['audit_critical'] > 0) {
+            $add('fix_audit', 40, 'Fix ' . $f['audit_critical'] . ' critical website ' . ($f['audit_critical'] === 1 ? 'issue' : 'issues'));
+        }
+
+        if ($f['citations_wrong'] > 0) {
+            $add('fix_citations', 35, 'Correct ' . $f['citations_wrong'] . ' directory ' . ($f['citations_wrong'] === 1 ? 'listing' : 'listings') . ' with wrong details');
+        }
+
+        if ($f['tracked_keywords'] === 0) {
+            $add('track_keywords', 30, 'Start tracking "photo booth" keywords for their cities');
+        }
+
+        if ($f['website_published'] && $f['reviews_30d'] === 0 && $f['review_link'] && $f['auto_reviews']) {
+            $add('no_reviews', 20, 'No review requests went out in 30 days: check that finished events are being marked');
+        }
+
+        usort($actions, fn (array $a, array $b): int => $b['weight'] <=> $a['weight']);
+
+        return $actions;
+    }
+
+    /**
+     * @param  list<int>  $ids
+     * @return array<int, array<string, mixed>>
+     */
+    private function facts(array $ids, Carbon $now): array
+    {
+        $count = fn (string $table, callable $scope): array => $scope(DB::table($table)->whereIn('business_id', $ids))
+            ->groupBy('business_id')->pluck(DB::raw('count(*)'), 'business_id')->map(fn ($n): int => (int) $n)->all();
+
+        $connected = DB::table('business_google_connections')->whereIn('business_id', $ids)
+            ->where('product', GoogleConnectionProduct::BusinessProfile->value)->where('state', GoogleConnectionState::Active->value)
+            ->pluck('business_id')->map(fn ($id): int => (int) $id)->flip()->all();
+        $verified = DB::table('business_google_locations')->whereIn('business_id', $ids)->where('has_voice_of_merchant', true)
+            ->pluck('business_id')->map(fn ($id): int => (int) $id)->flip()->all();
+        $drafts = $count('gbp_publish_items', fn ($q) => $q->where('status', GbpPublishItem::STATUS_DRAFT));
+        $events = $count('business_event_followups', fn ($q) => $q->where('status', BusinessEventFollowUp::STATUS_PENDING));
+        $reviewLinks = DB::table('seo_location_review_links as l')->join('business_locations as bl', 'bl.id', '=', 'l.business_location_id')
+            ->whereIn('bl.business_id', $ids)->pluck('bl.business_id')->map(fn ($id): int => (int) $id)->flip()->all();
+        $autoReviews = DB::table('business_local_seo_settings')->whereIn('business_id', $ids)->where('auto_review_requests', true)
+            ->pluck('business_id')->map(fn ($id): int => (int) $id)->flip()->all();
+        $reviews = $count('seo_review_requests', fn ($q) => $q->where('created_at', '>=', $now->copy()->subDays(30)));
+        $published = DB::table('websites')->whereIn('business_id', $ids)->where('status', WebsiteStatus::Published->value)
+            ->pluck('business_id')->map(fn ($id): int => (int) $id)->flip()->all();
+        $citationsWrong = $count('seo_citations', fn ($q) => $q->where('status', 'needs_correction'));
+        $tracked = $count('seo_rank_targets', fn ($q) => $q->where('tracking_state', 'tracking'));
+        $audit = $this->latestAuditCritical($ids);
+        $drops = $this->rankDrops($ids);
+
+        $facts = [];
+        foreach ($ids as $id) {
+            $facts[$id] = [
+                'gbp_connected' => isset($connected[$id]),
+                'gbp_verified' => isset($verified[$id]),
+                'gbp_drafts' => $drafts[$id] ?? 0,
+                'events_pending' => $events[$id] ?? 0,
+                'review_link' => isset($reviewLinks[$id]),
+                'auto_reviews' => isset($autoReviews[$id]),
+                'reviews_30d' => $reviews[$id] ?? 0,
+                'website_published' => isset($published[$id]),
+                'audit_critical' => $audit[$id] ?? 0,
+                'citations_wrong' => $citationsWrong[$id] ?? 0,
+                'tracked_keywords' => $tracked[$id] ?? 0,
+                'rank_drops' => $drops[$id] ?? [],
+                'best_local_position' => null,
+            ];
+        }
+
+        foreach ($this->bestLocalPositions($ids) as $id => $position) {
+            $facts[$id]['best_local_position'] = $position;
+        }
+
+        return $facts;
+    }
+
+    /**
+     * Critical findings of each Business's newest completed audit.
+     *
+     * @param  list<int>  $ids
+     * @return array<int, int>
+     */
+    private function latestAuditCritical(array $ids): array
+    {
+        $latest = DB::table('seo_audit_runs')->whereIn('business_id', $ids)->where('status', SeoAuditRunStatus::Completed->value)
+            ->groupBy('business_id')->pluck(DB::raw('max(id)'), 'business_id');
+
+        return $latest->isEmpty() ? [] : DB::table('seo_audit_runs')->whereIn('id', $latest->values())
+            ->pluck('critical_count', 'business_id')->map(fn ($n): int => (int) $n)->all();
+    }
+
+    /**
+     * Per tracked map (local) keyword: its newest two found positions. A drop is the newest being RANK_DROP_PLACES or
+     * more places worse, or the keyword leaving the map results it was in.
+     *
+     * @param  list<int>  $ids
+     * @return array<int, list<array{phrase: string, from: int, to: int|string}>>
+     */
+    private function rankDrops(array $ids): array
+    {
+        $observations = DB::table('seo_rank_observations as o')
+            ->join('seo_rank_targets as t', 't.id', '=', 'o.seo_rank_target_id')
+            ->join('seo_keywords as k', 'k.id', '=', 't.seo_keyword_id')
+            ->whereIn('o.business_id', $ids)->where('o.check_type', 'local')->where('t.tracking_state', 'tracking')
+            ->where('o.checked_at', '>=', now()->subDays(45))
+            ->orderBy('o.seo_rank_target_id')->orderByDesc('o.checked_at')->orderByDesc('o.id')
+            ->limit(5000)
+            ->get(['o.business_id', 'o.seo_rank_target_id', 'o.status', 'o.position', 'k.phrase']);
+
+        $drops = [];
+        foreach ($observations->groupBy('seo_rank_target_id') as $series) {
+            [$newest, $previous] = [$series->get(0), $series->get(1)];
+
+            if ($newest === null || $previous === null || $previous->status !== 'found' || $previous->position === null) {
+                continue;
+            }
+
+            $lost = $newest->status !== 'found' || $newest->position === null;
+            if ($lost || (int) $newest->position - (int) $previous->position >= self::RANK_DROP_PLACES) {
+                $drops[(int) $newest->business_id][] = [
+                    'phrase' => mb_substr((string) $newest->phrase, 0, 80),
+                    'from' => (int) $previous->position,
+                    'to' => $lost ? 'not shown' : (int) $newest->position,
+                ];
+            }
+        }
+
+        return $drops;
+    }
+
+    /**
+     * Best newest map position across each Business's tracked keywords (the headline number on the board).
+     *
+     * @param  list<int>  $ids
+     * @return array<int, int>
+     */
+    private function bestLocalPositions(array $ids): array
+    {
+        $newest = DB::table('seo_rank_observations')->whereIn('business_id', $ids)->where('check_type', 'local')
+            ->groupBy('seo_rank_target_id')->pluck(DB::raw('max(id)'));
+
+        return $newest->isEmpty() ? [] : DB::table('seo_rank_observations')->whereIn('id', $newest)->where('status', 'found')
+            ->whereNotNull('position')->groupBy('business_id')->pluck(DB::raw('min(position)'), 'business_id')
+            ->map(fn ($n): int => (int) $n)->all();
+    }
+}
