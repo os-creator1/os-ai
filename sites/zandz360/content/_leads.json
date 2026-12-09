@@ -1,0 +1,4 @@
+{
+ "_note": "Where quote requests go. Empty = the form opens the visitor's text app to the business phone. To send leads to a MotionGrove business, paste the embed address of that business's form deployment here, e.g. https://motiongrovebooth.com/forms/<deployment uuid>?embed=1 (MotionGrove: Forms > the form > Deployments > Copy embed code; take the iframe src). Then run tools/build.py.",
+ "motiongrove_form_url": ""
+}

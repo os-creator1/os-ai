@@ -84,6 +84,14 @@ def load(name):
 
 
 MEDIA, ALT, SEO, LOCAL, REVIEWS = load("_media"), load("_alt"), load("_seo"), load("_local"), load("_reviews")
+
+# Quote requests: a MotionGrove form deployment embedded in the page (leads land in that business's account),
+# or, while that address is empty, the text-message form below.
+FORM_URL = load("_leads").get("motiongrove_form_url", "").strip()
+FORM_RE = re.compile(r"^(https://[a-z0-9.-]+)/forms/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\?embed=1$")
+FORM_M = FORM_RE.match(FORM_URL) if FORM_URL else None
+if FORM_URL and not FORM_M:
+    raise SystemExit("content/_leads.json: motiongrove_form_url must look like https://<host>/forms/<uuid>?embed=1")
 PAGES = {f[:-5]: load(f[:-5]) for f in sorted(os.listdir(CONTENT)) if f.endswith(".json") and not f.startswith("_")}
 
 # one spelling of the business name: the profile name, or the short form ZandZ360
@@ -282,7 +290,24 @@ def nav_html(ctx):
             % (ctx.url("home"), esc(BIZ["short"]), logo, main, mobile))
 
 
+def quote_form(ctx):
+    if FORM_M:
+        host, uid = FORM_M.groups()
+        return ('<iframe class="mg-form" src="%s" data-deployment-uid="%s" title="Request a quote from %s" width="100%%" height="720" '
+                'style="border:0;width:100%%;display:block;background:#fff" loading="lazy"></iframe>'
+                '<script src="%s/js/website-form-frame.js" async></script>'
+                '<p class="form-note">Prefer to talk? Call %s, or email %s. <a href="%s" rel="noopener">Check the online calendar</a>.</p>'
+                % (esc(FORM_URL), uid, esc(BIZ["short"]), host, BIZ["phone"], BIZ["email"], esc(BIZ["booking"])))
+    return None
+
+
 def book_html(ctx):
+    emb = quote_form(ctx)
+    if emb:
+        return ('<section class="book" id="book"><div class="book-grid"><div class="book-copy"><h2 class="h2">Lock in your date</h2><p class="lead">%s</p>%s</div>'
+                '<div class="book-side"><img src="%s" width="200" height="194" alt="%s logo" loading="lazy">'
+                '<a class="btn btn--solid btn--tel" href="tel:%s">%s</a><a class="btn" href="%s">ZandZ360.com</a></div></div></section>'
+                % (esc(BOOK_TEXT), emb, ctx.asset(MEDIA["logo"]["src"]), esc(BIZ["short"]), BIZ["tel"], BIZ["phone"], ctx.url("home")))
     return ('<section class="book" id="book"><div class="book-grid"><div class="book-copy"><h2 class="h2">Lock in your date</h2><p class="lead">%s</p>'
             '<form class="form" data-quote="%s" method="post">'
             '<label>Name<input name="Name" autocomplete="name" required></label>'
