@@ -104,7 +104,7 @@ class PrivateOfferSignupFlowTest extends TestCase
 
     public function test_google_on_an_address_that_already_has_an_unverified_account_says_why_instead_of_bad_credentials(): void
     {
-        User::factory()->create(['email' => 'buyer@example.test', 'email_verified_at' => null]);
+        $this->unpaidCustomer('buyer@example.test', verified: false);   // an account made earlier with a password, never verified
         $created = $this->makeOffer(['customer_email' => 'buyer@example.test']);
         $this->get(route('offers.signup', ['token' => $created['token']]));
 
