@@ -1,0 +1,376 @@
+{
+ "slug": "locations",
+ "title": "Locations | MAE Photo Booths LLC",
+ "description": "Service Areas We Cover At Mae Photo Booth LLC we provide full-service photo entertainment and backdrop offerings throughout Illinois. Whether you’re",
+ "bands": [
+  {
+   "t": "band",
+   "children": [
+    {
+     "t": "box",
+     "children": [
+      {
+       "t": "heading",
+       "tag": "h2",
+       "text": "Service Areas We Cover"
+      },
+      {
+       "t": "html",
+       "html": "<p>At Mae Photo Booth LLC we provide full-service photo entertainment and backdrop offerings throughout Illinois. Whether you’re planning weddings, parties, graduations, corporate events or galas, we’re equipped to deliver. From classic photo booth rental and digital photo booth rental to upscale mirror photo booth rental, 360 photo booth rental, sky 360 photo booth rental and versatile backdrop rental, we bring the experience to you.</p>"
+      },
+      {
+       "t": "btn",
+       "text": "Contact Us",
+       "href": "https://maephotobooth.com/contact-us/"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "t": "band",
+   "children": [
+    {
+     "t": "box",
+     "children": [
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "heading",
+         "tag": "h3",
+         "text": "Montgomery, IL"
+        },
+        {
+         "t": "html",
+         "html": "<p>Looking for photo booth rental services in Montgomery? Our team brings premium setups—including unlimited prints, themed props and elegant backdrops—to weddings, birthdays and corporate events in Montgomery.</p>"
+        },
+        {
+         "t": "btn",
+         "text": "Explore Montgomery, IL service area",
+         "href": "https://maephotobooth.com/locations/montgomery-il/"
+        }
+       ]
+      },
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "img",
+         "src": "https://maephotobooth.com/wp-content/uploads/2025/09/mirro.webp",
+         "alt": "Modern digital photo booth rental with ring light and QR code, perfect for weddings, parties, and corporate events.",
+         "href": null
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "t": "box",
+     "children": [
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "img",
+         "src": "https://maephotobooth.com/wp-content/uploads/2025/09/mirror-1.webp",
+         "alt": "Elegant mirror photo booth with touch screen and LED lights, offering instant photos, GIFs, and premium backdrops for events.",
+         "href": null
+        }
+       ]
+      },
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "heading",
+         "tag": "h3",
+         "text": "Aurora, IL"
+        },
+        {
+         "t": "html",
+         "html": "<p>Hosting an event in Aurora? Our local service includes the latest booths, stylised props and backdrop rental for wedding ceremonies or themed parties.</p>"
+        },
+        {
+         "t": "btn",
+         "text": "Explore Aurora, IL service area",
+         "href": "https://maephotobooth.com/locations/aurora-il/"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "t": "box",
+     "children": [
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "heading",
+         "tag": "h3",
+         "text": "Naperville, IL"
+        },
+        {
+         "t": "html",
+         "html": "<p>In Naperville, we specialise in sophisticated photo booth services including immersive video platforms, fun party features and photobooth rental for parties.</p>"
+        },
+        {
+         "t": "btn",
+         "text": "Explore Naperville, IL service area",
+         "href": "https://maephotobooth.com/locations/naperville-il/"
+        }
+       ]
+      },
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "img",
+         "src": "https://maephotobooth.com/wp-content/uploads/2025/09/360.webp",
+         "alt": "360 photo booth setup with ring light and birthday backdrop, capturing instant rotating videos with custom designs and props.",
+         "href": null
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "t": "box",
+     "children": [
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "img",
+         "src": "https://maephotobooth.com/wp-content/uploads/2025/09/360-1.webp",
+         "alt": "Sky 360 photo booth setup with rotating arm and lighting, capturing instant event videos with custom designs and party props.",
+         "href": null
+        }
+       ]
+      },
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "heading",
+         "tag": "h3",
+         "text": "Oswego, IL"
+        },
+        {
+         "t": "html",
+         "html": "<p>For events in Oswego, we provide full-spectrum photo booth rental—from classic prints to 360-video capture—alongside stylish backdrop rental in Oswego for celebrations of every type.</p>"
+        },
+        {
+         "t": "btn",
+         "text": "Explore Oswego, IL service area",
+         "href": "https://maephotobooth.com/locations/oswego-il/"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "t": "band",
+   "children": [
+    {
+     "t": "box",
+     "children": [
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "heading",
+         "tag": "h2",
+         "text": "Chicago, IL"
+        },
+        {
+         "t": "html",
+         "html": "<p>Whether downtown or in the suburbs, our Chicago service covers large-scale weddings, fundraisers and corporate galas. Expect premium photo booths, branded overlays and backdrop rental in Chicago to match your theme.</p>"
+        },
+        {
+         "t": "btn",
+         "text": "Explore Chicago, IL service area",
+         "href": "https://maephotobooth.com/locations/chicago-il/"
+        }
+       ]
+      },
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "img",
+         "src": "https://maephotobooth.com/wp-content/uploads/2025/10/Group-3-1.png",
+         "alt": "",
+         "href": null
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "t": "box",
+     "children": [
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "img",
+         "src": "https://maephotobooth.com/wp-content/uploads/2025/08/Mask-group-6.png",
+         "alt": "",
+         "href": null
+        }
+       ]
+      },
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "heading",
+         "tag": "h2",
+         "text": "Joliet, IL"
+        },
+        {
+         "t": "html",
+         "html": "<p>Planning a celebration in Joliet? From birthday parties with props to upscale events with step-and-repeat banners, we deliver creative photo booth setups and backdrop rental for wedding/poly-event-type gatherings.</p>"
+        },
+        {
+         "t": "btn",
+         "text": "Explore Joliet, IL service area",
+         "href": "https://maephotobooth.com/locations/joliet-il/"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "t": "box",
+     "children": [
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "heading",
+         "tag": "h2",
+         "text": "Plainfield, IL"
+        },
+        {
+         "t": "html",
+         "html": "<p>In Plainfield, we offer photo booth rental including digital, mirror, 360 and sky 360 options—plus themed backdrop rental for wedding receptions, birthday parties or corporate venues.</p>"
+        },
+        {
+         "t": "btn",
+         "text": "Explore Plainfield, IL service area",
+         "href": "https://maephotobooth.com/locations/plainfield-il/"
+        }
+       ]
+      },
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "img",
+         "src": "https://maephotobooth.com/wp-content/uploads/2025/08/Mask-group-7.png",
+         "alt": "",
+         "href": null
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "t": "box",
+     "children": [
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "img",
+         "src": "https://maephotobooth.com/wp-content/uploads/2025/10/Group-15-1.png",
+         "alt": "",
+         "href": null
+        }
+       ]
+      },
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "heading",
+         "tag": "h2",
+         "text": "Why Choose Us Locally?"
+        },
+        {
+         "t": "html",
+         "html": "<ul><li>We’re a trusted “photo booth service near me” across all listed areas.</li><li>Pricing is transparent—including packages for digital photo booth rental prices, mirror photo booth rental prices, 360 photo booth rental prices and sky 360 photo booth prices.</li><li>We handle everything from setup and props to attendant staffing and teardown.</li></ul>"
+        },
+        {
+         "t": "btn",
+         "text": "Contact us now to secure your date.",
+         "href": "https://maephotobooth.com/contact-us/"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "t": "band",
+   "children": [
+    {
+     "t": "box",
+     "children": [
+      {
+       "t": "heading",
+       "tag": "h2",
+       "text": "Frequently Asked Questions"
+      },
+      {
+       "t": "faq",
+       "items": [
+        {
+         "q": "Do you serve other towns besides the ones listed?",
+         "a": "Yes, we cover all major suburbs and many nearby towns. If you’re planning an event in Illinois, just ask and we’ll check availability."
+        },
+        {
+         "q": "Can I rent a backdrop even if I don’t use a photo booth?",
+         "a": "Absolutely. Our backdrop rental service is available stand-alone or paired with a booth, perfect for weddings, parties or corporate events."
+        },
+        {
+         "q": "Are prices different in each area?",
+         "a": "Prices can vary slightly based on location, travel and event logistics. We’ll provide a custom quote—for example “Price for Photo Booth Rental Aurora IL”—after we understand your needs"
+        },
+        {
+         "q": "What types of events do you cover in each region?",
+         "a": "We support weddings, birthday parties, graduations, fundraisers and corporate activations in all service areas."
+        },
+        {
+         "q": "How early should I book?",
+         "a": "We advise booking at least 4-6 weeks ahead, especially for weekends and high-demand dates, to ensure availability of your preferred booth type and backdrop style."
+        }
+       ]
+      },
+      {
+       "t": "btn",
+       "text": "Ready to book? Choose your city above or contact us today, let’s make your event unforgettable!",
+       "href": "https://maephotobooth.com/contact-us/"
+      },
+      {
+       "t": "heading",
+       "tag": "h2",
+       "text": "See Our 360 Booth in Action"
+      },
+      {
+       "t": "video",
+       "src": "https://maephotobooth.com/wp-content/uploads/2025/10/VID-20251022-WA0000.mp4",
+       "autoplay": true
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,769 @@
+{
+ "slug": "gallery",
+ "title": "Gallery | MAE Photo Booths LLC",
+ "description": "Gallery Interactive Photo Experiences!!! Contact Us Gallery Book Of Happiness All Xmas Party",
+ "bands": [
+  {
+   "t": "band",
+   "children": [
+    {
+     "t": "box",
+     "children": [
+      {
+       "t": "heading",
+       "tag": "h2",
+       "text": "Gallery"
+      },
+      {
+       "t": "heading",
+       "tag": "h2",
+       "text": "Interactive Photo Experiences!!!"
+      },
+      {
+       "t": "btn",
+       "text": "Contact Us",
+       "href": "https://maephotobooth.com/contact-us/"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "t": "band",
+   "children": [
+    {
+     "t": "box",
+     "children": [
+      {
+       "t": "heading",
+       "tag": "h2",
+       "text": "Book Of Happiness"
+      },
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "tabs",
+         "tabs": [
+          {
+           "title": "All",
+           "children": [
+            {
+             "t": "gallery",
+             "images": [
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2025/08/20250725_181417162.jpg",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2025/08/20250502_193931484-1.gif",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2025/08/20250719_203434717.jpg",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2025/08/20250628_135457-scaled.jpg",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2025/08/20250608_091326047.jpg",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2025/08/20250222_110731_975-1.gif",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2025/08/20250510_212647979.jpg",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2025/08/20250306_130315_376.jpg",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2025/08/20250510_212647979.gif",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2025/08/20241219_195832769.jpg",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2025/08/20241017_190203711.jpg",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2025/09/20250215_160108959.jpg",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2025/09/20250830_163120836.jpg",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2025/09/20250830_184622140.jpg",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2025/09/2024-03-17_174131333.jpg",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2025/09/2024-03-17_191708546.jpg",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2025/09/20240525_160555026.jpg",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2025/09/20240609_200152882.jpg",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2025/09/20240609_202000584-1.jpg",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2025/09/20240918_184829250.jpg",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2025/09/20250215_160108959-1.jpg",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2025/09/20240609_200152882.gif",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2025/09/20240525_160555026.gif",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2025/09/2024-09-18_170111542.gif",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2025/09/20240918_184829250.gif",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2025/09/20240609_202000584-1.gif",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2025/10/20240824_130653856-scaled.jpg",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2025/10/20250215_132113838-scaled.jpg",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2025/10/20250918_190610-1-scaled.jpg",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2025/10/20251011_171734-scaled.jpg",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2025/10/20251011_194302-1-scaled.jpg",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2025/10/f63817_f611f852c04d4b7c900e6f370c3e54a9f000.avif",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2025/10/f63817_dfe73d2f49a8462e81d169418206eacff000.avif",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2025/10/f63817_6d0836a619d4454f92c6fbefc9c78addf000.avif",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2025/10/f63817_423654b4676b425f802b6f0ce2d3130fmv2.avif",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2025/10/f63817_e9fe32f755ce4e9287e10e925cf75ac6mv2.avif",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2025/10/f63817_9ee01c080e3846409eb09cd8e6ef1c7dmv2.avif",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2025/10/f63817_1f3bef9265074c60bb4132ed49c0770dmv2.avif",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2025/10/f63817_f1bf2c5133804b63b91add1528107daaf000.avif",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2025/10/IMG_20251020_095611.jpg",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2025/10/IMG_20251020_095634.jpg",
+               "alt": ""
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "title": "Xmas Party",
+           "children": [
+            {
+             "t": "gallery",
+             "images": [
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_193748496.webp",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_193940545.webp",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_194043900.webp",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_194224372.webp",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_194459511.webp",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_194709199.webp",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_195006468.webp",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_195248667.webp",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_195441253.webp",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_195655350.webp",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_195937178.webp",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_200111151.webp",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_200318620.webp",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_200502546.webp",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_200620750.webp",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_200831760.webp",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_201001936.webp",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_201117377.webp",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_201247873.webp",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_201436114.webp",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_161045052.webp",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_161231145.webp",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_161408405.webp",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_161707963.webp",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_161815993.webp",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_180452516.webp",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_180737321.webp",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_180908976.webp",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_181048397.webp",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_181829510.webp",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_182046012.webp",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_182507724.webp",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_182924907.webp",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_183115845.webp",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_183406730.webp",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_183610650.webp",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_183821161.webp",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_184028085.webp",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_184302559.webp",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_184443121.webp",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_184559842.webp",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_184816751.webp",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_185016213.webp",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_185533973.webp",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_190718468.webp",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_191421121.webp",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_191548234.webp",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_191832448.webp",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_192128649.webp",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_192416593.webp",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_192536549.webp",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_192804525.webp",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_193206053.webp",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_193427397.webp",
+               "alt": ""
+              },
+              {
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_193618339.webp",
+               "alt": ""
+              }
+             ]
+            },
+            {
+             "t": "box",
+             "children": [
+              {
+               "t": "video",
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_193618339.mp4",
+               "autoplay": true
+              },
+              {
+               "t": "video",
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_193427397.mp4",
+               "autoplay": true
+              },
+              {
+               "t": "video",
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_193206053.mp4",
+               "autoplay": true
+              },
+              {
+               "t": "video",
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_192804525.mp4",
+               "autoplay": true
+              },
+              {
+               "t": "video",
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_192536549.mp4",
+               "autoplay": true
+              },
+              {
+               "t": "video",
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_192416593.mp4",
+               "autoplay": true
+              },
+              {
+               "t": "video",
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_192128649.mp4",
+               "autoplay": true
+              },
+              {
+               "t": "video",
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_191832448.mp4",
+               "autoplay": true
+              },
+              {
+               "t": "video",
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_191548234.mp4",
+               "autoplay": true
+              },
+              {
+               "t": "video",
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_191421121.mp4",
+               "autoplay": true
+              },
+              {
+               "t": "video",
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_191233808.mp4",
+               "autoplay": true
+              },
+              {
+               "t": "video",
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_190718468.mp4",
+               "autoplay": true
+              },
+              {
+               "t": "video",
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_185533973.mp4",
+               "autoplay": true
+              },
+              {
+               "t": "video",
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_185016213.mp4",
+               "autoplay": true
+              },
+              {
+               "t": "video",
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_184816751.mp4",
+               "autoplay": true
+              },
+              {
+               "t": "video",
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_184559842.mp4",
+               "autoplay": true
+              },
+              {
+               "t": "video",
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_184443121.mp4",
+               "autoplay": true
+              },
+              {
+               "t": "video",
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_184302559.mp4",
+               "autoplay": true
+              },
+              {
+               "t": "video",
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_184028085.mp4",
+               "autoplay": true
+              },
+              {
+               "t": "video",
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_183821161.mp4",
+               "autoplay": true
+              },
+              {
+               "t": "video",
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_183610650.mp4",
+               "autoplay": true
+              },
+              {
+               "t": "video",
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_183406730.mp4",
+               "autoplay": true
+              },
+              {
+               "t": "video",
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_183115845.mp4",
+               "autoplay": true
+              },
+              {
+               "t": "video",
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_182924907.mp4",
+               "autoplay": true
+              },
+              {
+               "t": "video",
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_182507724.mp4",
+               "autoplay": true
+              },
+              {
+               "t": "video",
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_182046012.mp4",
+               "autoplay": true
+              },
+              {
+               "t": "video",
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_181829510.mp4",
+               "autoplay": true
+              },
+              {
+               "t": "video",
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_181048397.mp4",
+               "autoplay": true
+              },
+              {
+               "t": "video",
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_180908976.mp4",
+               "autoplay": true
+              },
+              {
+               "t": "video",
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_180737321.mp4",
+               "autoplay": true
+              },
+              {
+               "t": "video",
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_180452516.mp4",
+               "autoplay": true
+              },
+              {
+               "t": "video",
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_174542659.mp4",
+               "autoplay": true
+              },
+              {
+               "t": "video",
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_161815993.mp4",
+               "autoplay": true
+              },
+              {
+               "t": "video",
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_161707963.mp4",
+               "autoplay": true
+              },
+              {
+               "t": "video",
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_161408405.mp4",
+               "autoplay": true
+              },
+              {
+               "t": "video",
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_161231145.mp4",
+               "autoplay": true
+              },
+              {
+               "t": "video",
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_161045052.mp4",
+               "autoplay": true
+              },
+              {
+               "t": "video",
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_201436114.mp4",
+               "autoplay": true
+              },
+              {
+               "t": "video",
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_201247873.mp4",
+               "autoplay": true
+              },
+              {
+               "t": "video",
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_201117377.mp4",
+               "autoplay": true
+              },
+              {
+               "t": "video",
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_201001936.mp4",
+               "autoplay": true
+              },
+              {
+               "t": "video",
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_200831760.mp4",
+               "autoplay": true
+              },
+              {
+               "t": "video",
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_200620750.mp4",
+               "autoplay": true
+              },
+              {
+               "t": "video",
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_200502546.mp4",
+               "autoplay": true
+              },
+              {
+               "t": "video",
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_200318620.mp4",
+               "autoplay": true
+              },
+              {
+               "t": "video",
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_200111151.mp4",
+               "autoplay": true
+              },
+              {
+               "t": "video",
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_195937178.mp4",
+               "autoplay": true
+              },
+              {
+               "t": "video",
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_195655350.mp4",
+               "autoplay": true
+              },
+              {
+               "t": "video",
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_195441253.mp4",
+               "autoplay": true
+              },
+              {
+               "t": "video",
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_195248667.mp4",
+               "autoplay": true
+              },
+              {
+               "t": "video",
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_195006468.mp4",
+               "autoplay": true
+              },
+              {
+               "t": "video",
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_194709199.mp4",
+               "autoplay": true
+              },
+              {
+               "t": "video",
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_194459511.mp4",
+               "autoplay": true
+              },
+              {
+               "t": "video",
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_194224372.mp4",
+               "autoplay": true
+              },
+              {
+               "t": "video",
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_194043900.mp4",
+               "autoplay": true
+              },
+              {
+               "t": "video",
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_193940545.mp4",
+               "autoplay": true
+              },
+              {
+               "t": "video",
+               "src": "https://maephotobooth.com/wp-content/uploads/2026/01/20251211_193748496.mp4",
+               "autoplay": true
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "t": "band",
+   "children": [
+    {
+     "t": "box",
+     "children": [
+      {
+       "t": "heading",
+       "tag": "h2",
+       "text": "Make your Event Memorable"
+      },
+      {
+       "t": "form"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

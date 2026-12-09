@@ -1,0 +1,539 @@
+{
+ "slug": "events",
+ "title": "Events | MAE Photo Booths LLC",
+ "description": "Events at Mae Photo Booth: Memorable Moments for Every Occasion No matter the event, be it a wedding, birthday, corporate gathering, or graduation, Mae",
+ "bands": [
+  {
+   "t": "band",
+   "children": [
+    {
+     "t": "box",
+     "children": [
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "heading",
+         "tag": "h2",
+         "text": "Events at Mae Photo Booth: Memorable Moments for Every Occasion"
+        },
+        {
+         "t": "html",
+         "html": "<p>No matter the event, be it a wedding, birthday, corporate gathering, or graduation, Mae Photo Booth is your partner in creating unforgettable memories. Explore our event categories below, each designed to enhance your celebration with cutting-edge technology, exceptional service, and customizable experiences.</p>"
+        },
+        {
+         "t": "box",
+         "children": [
+          {
+           "t": "box",
+           "children": [
+            {
+             "t": "img",
+             "src": "https://maephotobooth.com/wp-content/uploads/2026/02/Oswego_Chamber_Commerce_Logo.png",
+             "alt": "",
+             "href": null
+            }
+           ]
+          },
+          {
+           "t": "box",
+           "children": [
+            {
+             "t": "img",
+             "src": "https://maephotobooth.com/wp-content/uploads/2026/02/badge-100-layer-cake.avif",
+             "alt": "",
+             "href": null
+            }
+           ]
+          },
+          {
+           "t": "box",
+           "children": [
+            {
+             "t": "img",
+             "src": "https://maephotobooth.com/wp-content/uploads/2026/02/Wedding_Wire_awards_logo.avif",
+             "alt": "",
+             "href": null
+            }
+           ]
+          },
+          {
+           "t": "box",
+           "children": [
+            {
+             "t": "img",
+             "src": "https://maephotobooth.com/wp-content/uploads/2026/02/Batavia-Chamber-of-Commerce-Logo.jpg",
+             "alt": "",
+             "href": null
+            }
+           ]
+          },
+          {
+           "t": "box",
+           "children": [
+            {
+             "t": "img",
+             "src": "https://maephotobooth.com/wp-content/uploads/2026/02/The_Knot_wedding_logo_to_Mae_Photo_booth.avif",
+             "alt": "",
+             "href": null
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "t": "box",
+         "children": [
+          {
+           "t": "btn",
+           "text": "Call now",
+           "href": "#"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "heading",
+         "tag": "h2",
+         "text": "Contact Us"
+        },
+        {
+         "t": "form"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "t": "band",
+   "children": [
+    {
+     "t": "box",
+     "children": [
+      {
+       "t": "heading",
+       "tag": "h2",
+       "text": "Event Categories"
+      }
+     ]
+    },
+    {
+     "t": "box",
+     "children": [
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "heading",
+         "tag": "h2",
+         "text": "Wedding Photo Booth Rental"
+        },
+        {
+         "t": "heading",
+         "tag": "h2",
+         "text": "Elevate Your Big Day with a Touch of Fun"
+        },
+        {
+         "t": "html",
+         "html": "<p>Wedding days are about love, celebration, and capturing memories. Our wedding photo booths provide both entertainment and keepsakes, offering an interactive experience for your guests. From classic magic mirrors to immersive 360 booths, let us add the perfect touch to your wedding.</p>"
+        },
+        {
+         "t": "btn",
+         "text": "Explore Wedding Booths",
+         "href": "https://maephotobooth.com/events/wedding-photo-booth-rental/"
+        }
+       ]
+      },
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "img",
+         "src": "https://maephotobooth.com/wp-content/uploads/2026/02/image-6-14.png",
+         "alt": "",
+         "href": null
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "t": "box",
+     "children": [
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "img",
+         "src": "https://maephotobooth.com/wp-content/uploads/2026/03/20260130_180747875.webp",
+         "alt": "",
+         "href": null
+        }
+       ]
+      },
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "heading",
+         "tag": "h2",
+         "text": "Party Photo Booth Rentals"
+        },
+        {
+         "t": "heading",
+         "tag": "h2",
+         "text": "Unleash the Fun at Your Next Celebration"
+        },
+        {
+         "t": "html",
+         "html": "<p>Whether it’s a milestone birthday, a holiday bash, or a family reunion, our photo booths are perfect for adding that extra fun factor. Guests can snap photos, create GIFs, and share them instantly on social media, all while enjoying a stylish backdrop and custom props.</p>"
+        },
+        {
+         "t": "btn",
+         "text": "Explore Party Photo Booth Rentals",
+         "href": "https://maephotobooth.com/events/party-photo-booth-rental/"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "t": "box",
+     "children": [
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "heading",
+         "tag": "h2",
+         "text": "Corporate Event Photo Booths"
+        },
+        {
+         "t": "heading",
+         "tag": "h2",
+         "text": "Bring Your Brand to Life at Events"
+        },
+        {
+         "t": "html",
+         "html": "<p>Our corporate photo booths take professional gatherings to the next level. Capture high-quality images, videos, and more while reinforcing your brand’s identity with custom overlays. Perfect for trade shows, corporate mixers, or product launches.</p>"
+        },
+        {
+         "t": "btn",
+         "text": "Get a Corporate Quote",
+         "href": "https://maephotobooth.com/events/corporate-photo-booth-rental/"
+        }
+       ]
+      },
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "img",
+         "src": "https://maephotobooth.com/wp-content/uploads/2026/02/image-6-16.png",
+         "alt": "",
+         "href": null
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "t": "box",
+     "children": [
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "heading",
+         "tag": "h2",
+         "text": "Graduation Party Photo Booth Rentals"
+        },
+        {
+         "t": "heading",
+         "tag": "h2",
+         "text": "Celebrate the Class of 2026 in Style"
+        },
+        {
+         "t": "html",
+         "html": "<p>Graduation is a significant milestone. Let our photo booths make the celebration even more memorable with fun, customizable experiences. From group shots to slow-motion videos, we help capture your student’s journey in a modern, shareable way.</p>"
+        },
+        {
+         "t": "btn",
+         "text": "Book Your Graduation Booth",
+         "href": "https://maephotobooth.com/events/photo-booth-for-graduation-parties/"
+        }
+       ]
+      },
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "img",
+         "src": "https://maephotobooth.com/wp-content/uploads/2026/02/image-6-17.webp",
+         "alt": "",
+         "href": null
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "t": "box",
+     "children": [
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "heading",
+         "tag": "h2",
+         "text": "Why Mae Photo Booth for Your Event?"
+        },
+        {
+         "t": "html",
+         "html": "<p>Each event is unique, and our services are tailored to fit your needs. We provide top-tier equipment, custom setups, and professional attendants who ensure your event goes smoothly. Here’s why you should choose Mae Photo Booth:<br><br></p><ul><li><strong></strong><strong><strong>H3: Premium Quality &amp; Customization</strong></strong><br>Our booths come equipped with high-definition cameras, professional lighting, and customizable options, from digital overlays to bespoke backdrops. Tailor your photo booth experience to reflect your event’s theme or brand.<br><br></li><li><strong></strong><strong><strong>H3: Instant Sharing</strong></strong><br>All of our booths are designed with modern technology in mind, offering instant sharing of photos, GIFs, and videos. Whether it’s via text, email, or QR codes, your guests can instantly share their memories on social media, ensuring your event gets the spotlight it deserves.<br><br></li><li><strong></strong><strong><strong>H3: Professional Service</strong></strong><br>From setup to teardown, our team ensures everything runs smoothly. We provide friendly, professional attendants who are trained to manage the booth, assist guests, and make your event seamless.</li></ul>"
+        }
+       ]
+      },
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "img",
+         "src": "https://maephotobooth.com/wp-content/uploads/2026/03/20260130_180536896.webp",
+         "alt": "",
+         "href": null
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "t": "band",
+   "children": [
+    {
+     "t": "box",
+     "children": [
+      {
+       "t": "heading",
+       "tag": "h2",
+       "text": "Event Gallery & Inspiration"
+      },
+      {
+       "t": "html",
+       "html": "<p>Get inspired by some of the incredible events we’ve been a part of. From weddings to corporate events, here’s a look at our photo booths in action:</p>"
+      }
+     ]
+    },
+    {
+     "t": "box",
+     "children": [
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "box",
+         "children": [
+          {
+           "t": "gallery",
+           "images": [
+            {
+             "src": "https://maephotobooth.com/wp-content/uploads/2026/02/image-6-14.png",
+             "alt": "image 6 (14)"
+            },
+            {
+             "src": "https://maephotobooth.com/wp-content/uploads/2026/02/image-6-15.webp",
+             "alt": "image 6 (15)"
+            }
+           ]
+          },
+          {
+           "t": "box",
+           "children": [
+            {
+             "t": "heading",
+             "tag": "h2",
+             "text": "Wedding Moments"
+            },
+            {
+             "t": "html",
+             "html": "<p>Capture the elegance and joy of your wedding with a stylish photo booth that reflects your unique style.</p>"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "t": "btn",
+         "text": "Explore More",
+         "href": "https://maephotobooth.com/events/wedding-photo-booth-rental/"
+        }
+       ]
+      },
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "box",
+         "children": [
+          {
+           "t": "gallery",
+           "images": [
+            {
+             "src": "https://maephotobooth.com/wp-content/uploads/2026/02/image-6-22.png",
+             "alt": "image 6 (22)"
+            },
+            {
+             "src": "https://maephotobooth.com/wp-content/uploads/2026/02/image-6-21.webp",
+             "alt": "image 6 (21)"
+            }
+           ]
+          },
+          {
+           "t": "box",
+           "children": [
+            {
+             "t": "heading",
+             "tag": "h2",
+             "text": "Corporate Branding & Networking"
+            },
+            {
+             "t": "html",
+             "html": "<p>Engage your guests with branded photo booth experiences at your next corporate event.</p>"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "t": "btn",
+         "text": "Explore More",
+         "href": "https://maephotobooth.com/events/corporate-photo-booth-rental/"
+        }
+       ]
+      },
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "box",
+         "children": [
+          {
+           "t": "gallery",
+           "images": [
+            {
+             "src": "https://maephotobooth.com/wp-content/uploads/2026/03/20260124_144740694.webp",
+             "alt": "20260124_144740694"
+            },
+            {
+             "src": "https://maephotobooth.com/wp-content/uploads/2026/03/20260130_181155541.webp",
+             "alt": "20260130_181155541"
+            }
+           ]
+          },
+          {
+           "t": "box",
+           "children": [
+            {
+             "t": "heading",
+             "tag": "h2",
+             "text": "Fun-filled Party Rentals"
+            },
+            {
+             "t": "html",
+             "html": "<p>Add some sparkle and fun to birthdays, reunions, and holiday celebrations with our interactive photo booths.</p>"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "t": "btn",
+         "text": "Explore More",
+         "href": "https://maephotobooth.com/events/party-photo-booth-rental/"
+        }
+       ]
+      },
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "box",
+         "children": [
+          {
+           "t": "gallery",
+           "images": [
+            {
+             "src": "https://maephotobooth.com/wp-content/uploads/2026/02/image-11-1.webp",
+             "alt": "image 11 (1)"
+            },
+            {
+             "src": "https://maephotobooth.com/wp-content/uploads/2026/02/image-6-7.webp",
+             "alt": "image 6 (7)"
+            }
+           ]
+          },
+          {
+           "t": "box",
+           "children": [
+            {
+             "t": "heading",
+             "tag": "h2",
+             "text": "Graduation & Milestone Moments"
+            },
+            {
+             "t": "html",
+             "html": "<p>Make your graduation party unforgettable with high-energy photo booth experiences and memorable keepsakes.</p>"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "t": "btn",
+         "text": "Explore More",
+         "href": "https://maephotobooth.com/events/photo-booth-for-graduation-parties/"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "t": "band",
+   "children": [
+    {
+     "t": "box",
+     "children": [
+      {
+       "t": "heading",
+       "tag": "h2",
+       "text": "Book Your Event Booth Today"
+      },
+      {
+       "t": "html",
+       "html": "<p>Ready to make your event unforgettable? Whether you’re planning a wedding, corporate gathering, or birthday party, Mae Photo Booth offers tailored services that elevate your celebration.</p>"
+      },
+      {
+       "t": "html",
+       "html": "<p>Secure your date today and let’s make your event unforgettable!</p>"
+      },
+      {
+       "t": "btn",
+       "text": "Book Your Event Photo Booth Now",
+       "href": "https://maephotobooth.com/contact-us/"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

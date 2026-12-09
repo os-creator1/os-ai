@@ -1,0 +1,360 @@
+{
+ "slug": "locations_naperville-il",
+ "title": "Photo Booth Rental Naperville, IL | MAE Photo Booths LLC",
+ "description": "Mirror, 360 & Sky 360 photo booths for Naperville weddings, grad parties and corporate events. Rated 5.0 from 115 Google reviews. Get a free quote.",
+ "bands": [
+  {
+   "t": "band",
+   "children": [
+    {
+     "t": "box",
+     "children": [
+      {
+       "t": "heading",
+       "tag": "h1",
+       "text": "Photo Booth Rental in Naperville, IL"
+      },
+      {
+       "t": "btn",
+       "text": "Contact Us",
+       "href": "https://maephotobooth.com/contact-us/"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "t": "band",
+   "children": [
+    {
+     "t": "box",
+     "children": [
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "heading",
+         "tag": "h2",
+         "text": "Mirror, 360 & Digital Photo Booths for Naperville Events"
+        },
+        {
+         "t": "html",
+         "html": "<p>Looking for reliable <strong>Photo Booth Rental Naperville IL</strong>? At <strong>MAE Photo Booths LLC</strong>, we bring fun, elegance, and unforgettable experiences to Naperville’s weddings, corporate functions, graduations, and parties. From modern <strong>digital photo booth rental</strong> and stylish <strong>mirror photo booth rental</strong> to immersive <strong>360 photo booth rental</strong> and premium <strong>sky 360 photo booth rental</strong>, we have the perfect setup for every celebration in Naperville.</p>"
+        },
+        {
+         "t": "btn",
+         "text": "✨ Get Your Free Quote Today",
+         "href": "https://maephotobooth.com/contact-us/"
+        }
+       ]
+      },
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "heading",
+         "tag": "h2",
+         "text": "Why Choose Our Photo Booth Service in Naperville"
+        },
+        {
+         "t": "html",
+         "html": "<ul><li>Trusted as a <strong>top-rated photo booth rental service</strong> in Naperville</li><li>Flexible pricing and tailored packages for weddings, galas, and birthdays</li><li>Options for <strong>backdrop rental for wedding</strong> receptions and private parties</li><li>Complete support with delivery, setup, and professional attendants</li><li>Stylish add-ons including <strong>backdrop rental in Naperville IL</strong></li><li>High-quality equipment including <strong>DSLR and mirrorless camera photo booth rental</strong></li></ul>"
+        },
+        {
+         "t": "btn",
+         "text": "Call Now to Reserve Your Date",
+         "href": "tel:6302334716"
+        }
+       ]
+      },
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "heading",
+         "tag": "h2",
+         "text": "Perfect for Naperville Venues & Events"
+        },
+        {
+         "t": "box",
+         "children": [
+          {
+           "t": "html",
+           "html": "<p>Naperville is full of elegant venues and lively community events. Our booths are a perfect match for weddings at <strong>Mesón Sabika</strong>, corporate events at <strong>Hotel Arista</strong>, and fundraisers at <strong>Naperville Country Club</strong>. Families also love our setups for graduations at <strong>North Central College</strong> and birthdays at local banquet halls. No matter the occasion, our services are the first choice for <strong>Photobooth rental for Parties</strong> in Naperville.</p>"
+          }
+         ]
+        },
+        {
+         "t": "btn",
+         "text": "View Our Gallery of Events",
+         "href": "https://maephotobooth.com/gallery/"
+        }
+       ]
+      },
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "heading",
+         "tag": "h2",
+         "text": "Types of Photo Booths We Offer in Naperville"
+        },
+        {
+         "t": "box",
+         "children": [
+          {
+           "t": "html",
+           "html": "<ul><li><strong>Digital Photo Booth Rental</strong> – simple, fun, and affordable.</li><li><strong>Mirror Photo Booth Rental</strong> – interactive <strong>magic mirror photo booth rental</strong> for weddings and galas.</li><li><strong>360 Photo Booth Rental</strong> – crowd-pleasing experiences with <strong>360 digital photo booth rental</strong>.</li><li><strong>Sky 360 Photo Booth Rental</strong> – cinematic aerial booths, the <strong>best place rent sky 360 photo booth rental</strong>.</li><li><strong>Backdrop Rentals</strong> – from <strong>backdrop rental for wedding</strong> to <strong>party backdrop rentals</strong>, including flexible <strong>backdrop rental in Naperville IL</strong>.</li></ul>"
+          }
+         ]
+        },
+        {
+         "t": "btn",
+         "text": "Read Customer Testimonials",
+         "href": "https://maephotobooth.com/testimonials/"
+        }
+       ]
+      },
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "heading",
+         "tag": "h2",
+         "text": "Local Pricing & Packages"
+        },
+        {
+         "t": "box",
+         "children": [
+          {
+           "t": "html",
+           "html": "<p>Our packages are built to fit your needs. From affordable <strong>digital photo booth rental prices</strong> to premium <strong>sky 360 photo booth prices</strong>, we provide transparent quotes based on booth type, duration, and customization. Naperville clients often ask for complete wedding packages, which include both <strong>Photo Booth Rental Naperville IL</strong> and <strong>backdrop rental for wedding</strong> options.</p>"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "t": "band",
+   "children": [
+    {
+     "t": "box",
+     "children": [
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "box",
+         "children": [
+          {
+           "t": "img",
+           "src": "https://maephotobooth.com/wp-content/uploads/2025/09/Digital_Photo_Booth.jpg",
+           "alt": "Digital photo booth with ring light and touchscreen",
+           "href": null
+          },
+          {
+           "t": "box",
+           "children": [
+            {
+             "t": "heading",
+             "tag": "h3",
+             "text": "Digital Photobooth"
+            },
+            {
+             "t": "html",
+             "html": "<ul><li>Unlimited Instant Digital Photos &amp; GIFs</li><li>Custom print designs</li><li>Array of Premium Backdrops</li><li>Fun party props to suit your theme</li><li>Professional Lighting</li><li>Booth Attendants</li><li>Complete Set up &amp; Removal</li><li>Online Gallery</li></ul>"
+            },
+            {
+             "t": "btn",
+             "text": "Call Now",
+             "href": "tel:+16302334716"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "t": "box",
+         "children": [
+          {
+           "t": "img",
+           "src": "https://maephotobooth.com/wp-content/uploads/2025/09/123123-1.webp",
+           "alt": "Mirror photo booth with LED frame and red carpet",
+           "href": null
+          },
+          {
+           "t": "box",
+           "children": [
+            {
+             "t": "heading",
+             "tag": "h3",
+             "text": "Mirror Photobooth"
+            },
+            {
+             "t": "html",
+             "html": "<ul><li>Unlimited Instant Digital Photos &amp; GIFs</li><li>Canon DSLR Camera</li><li>Custom print designs</li><li>Array of Premium Backdrops</li><li>Fun party props to suit your theme</li><li>Professional lighting • Booth Attendants</li><li>Complete Set up &amp; Removal</li><li>Online Gallery</li></ul>"
+            },
+            {
+             "t": "btn",
+             "text": "Call Now",
+             "href": "tel:+16302334716"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "t": "box",
+         "children": [
+          {
+           "t": "img",
+           "src": "https://maephotobooth.com/wp-content/uploads/2025/09/Mirror_Photo_Booth.webp",
+           "alt": "360 photo booth platform set up for a birthday party",
+           "href": null
+          },
+          {
+           "t": "box",
+           "children": [
+            {
+             "t": "heading",
+             "tag": "h3",
+             "text": "360 Photobooth"
+            },
+            {
+             "t": "html",
+             "html": "<ul><li>Unlimited Instant Videos</li><li>Custom video designs</li><li>Fun party props to suit your theme</li><li>Professional Lighting</li><li>Booth Attendants</li><li>Complete Setup &amp; Removal</li><li>Online Gallery</li></ul>"
+            },
+            {
+             "t": "btn",
+             "text": "Call Now",
+             "href": "tel:+16302334716"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "t": "box",
+         "children": [
+          {
+           "t": "img",
+           "src": "https://maephotobooth.com/wp-content/uploads/2025/09/skyyy.webp",
+           "alt": "Sky 360 photo booth with overhead rotating camera arm",
+           "href": null
+          },
+          {
+           "t": "box",
+           "children": [
+            {
+             "t": "heading",
+             "tag": "h3",
+             "text": "Sky 360 Photobooth"
+            },
+            {
+             "t": "html",
+             "html": "<ul><li>Unlimited Instant Videos</li><li>Custom video designs</li><li>Fun party props to suit your theme</li><li>Professional Lighting</li><li>Booth Attendants</li><li>Complete Set up &amp; Removal</li><li>Online Gallery</li></ul>"
+            },
+            {
+             "t": "btn",
+             "text": "Call Now",
+             "href": "tel:+16302334716"
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "heading",
+         "tag": "p",
+         "text": "Additional $50 per Hour for Unlimited Prints"
+        },
+        {
+         "t": "heading",
+         "tag": "h2",
+         "text": "We Service All Occasions"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "t": "band",
+   "children": [
+    {
+     "t": "box",
+     "children": [
+      {
+       "t": "heading",
+       "tag": "h2",
+       "text": "Photo Booths & Events in Naperville"
+      },
+      {
+       "t": "html",
+       "html": "<p><strong>Photo booths:</strong> <a href=\"https://maephotobooth.com/mirror-photo-booth-rental/\">Mirror Photo Booth Rental</a> · <a href=\"https://maephotobooth.com/360-photo-booth-rental/\">360 Photo Booth Rental</a> · <a href=\"https://maephotobooth.com/sky-360-photo-booth-rental/\">Sky 360 Photo Booth Rental</a> · <a href=\"https://maephotobooth.com/digital-photo-booth-rental/\">Digital Photo Booth Rental</a></p><p><strong>Events we cover:</strong> <a href=\"https://maephotobooth.com/events/wedding-photo-booth-rental/\">Weddings</a> · <a href=\"https://maephotobooth.com/events/party-photo-booth-rental/\">Parties</a> · <a href=\"https://maephotobooth.com/events/corporate-photo-booth-rental/\">Corporate Events</a> · <a href=\"https://maephotobooth.com/events/photo-booth-for-graduation-parties/\">Graduation Parties</a></p><p><strong>Also serving nearby:</strong> <a href=\"https://maephotobooth.com/locations/aurora-il/\">Aurora</a> · <a href=\"https://maephotobooth.com/locations/downers-grove-il/\">Downers Grove</a> · <a href=\"https://maephotobooth.com/locations/plainfield-il/\">Plainfield</a></p>"
+      },
+      {
+       "t": "heading",
+       "tag": "h2",
+       "text": "Frequently Asked Questions"
+      },
+      {
+       "t": "faq",
+       "items": [
+        {
+         "q": "Do you provide photo booth service near me in Naperville?",
+         "a": "<p>Yes — we serve Naperville and nearby areas including Aurora, Oswego, Montgomery, Joliet, and Chicago suburbs.</p>"
+        },
+        {
+         "q": "Can I rent just a backdrop?",
+         "a": "<p>Yes — we offer <strong>backdrop rental in Naperville IL</strong>, perfect for weddings, galas, and themed parties.</p>"
+        },
+        {
+         "q": "What events do you specialize in?",
+         "a": "<p>We cover weddings, corporate activations, <strong>Photobooth rental for Parties</strong>, graduations, and community festivals.</p>"
+        },
+        {
+         "q": "How much does a photo booth rental cost in Naperville?",
+         "a": "<p>Pricing depends on the booth type, number of hours, prints, custom design and travel to your venue. Share your date, venue and guest count and we’ll send a free, no-obligation quote.</p>"
+        },
+        {
+         "q": "Why choose MAE Photo Booths LLC in Naperville?",
+         "a": "<p>Because we combine reliability, style, and personalization, making us a <strong>top-rated photo booth rental service</strong> in Naperville.</p>"
+        },
+        {
+         "q": "Can you work with my venue's vendor requirements?",
+         "a": "<p>Yes. Send us your venue’s vendor guidelines when you request a quote and we’ll coordinate load-in, setup and any paperwork with your venue team.</p>"
+        }
+       ]
+      },
+      {
+       "t": "btn",
+       "text": "🎥 See Our 360 Booth in Action",
+       "href": "https://maephotobooth.com/360-photo-booth-rental/"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "t": "band",
+   "children": [
+    {
+     "t": "heading",
+     "tag": "p",
+     "text": "For weddings, birthdays, fundraisers, or corporate events, trust MAE Photo Booths LLC for your Photo Booth Rental Naperville IL. From interactive booths to backdrop rental for wedding, we deliver stylish, fun, and professional services that create memories your guests will never forget."
+    }
+   ]
+  }
+ ]
+}
