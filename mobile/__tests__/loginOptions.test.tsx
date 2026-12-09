@@ -65,6 +65,18 @@ describe('forgot password', () => {
   });
 });
 
+describe('password field', () => {
+  it('is masked by default and can be shown and hidden again', async () => {
+    await render(<AuthProvider apiOverride={fakeApi()}><LoginScreen /></AuthProvider>);
+    const field = await screen.findByLabelText('Password');
+    expect(field.props.secureTextEntry).toBe(true);
+    await fireEvent.press(screen.getByLabelText('Show password'));
+    expect(screen.getByLabelText('Password').props.secureTextEntry).toBe(false);
+    await fireEvent.press(screen.getByLabelText('Hide password'));
+    expect(screen.getByLabelText('Password').props.secureTextEntry).toBe(true);
+  });
+});
+
 describe('Google sign-in', () => {
   it('is hidden until a Google client id is configured', async () => {
     await render(<AuthProvider apiOverride={fakeApi()}><LoginScreen /></AuthProvider>);
