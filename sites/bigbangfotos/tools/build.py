@@ -213,7 +213,7 @@ def reviews_band(ctx, n=3, tone="cream"):
 
 
 # --------------------------------------------------------------------------- chrome
-LOGO_FILE = "media/" + os.path.basename(MEDIA[mid("logo")]["src"])
+STAR = '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 2 58 38 94 30 66 54 90 82 56 66 50 98 44 66 10 82 34 54 6 30 42 38Z"/></svg>'
 
 
 def header_html(ctx):
@@ -226,17 +226,17 @@ def header_html(ctx):
                  ctx.url("private-events"), "".join('<a href="%s">%s</a>' % (ctx.url(s), esc(n)) for s, _, n in EVENTS),
                  ctx.url("locations"), ctx.url("gallery"), ctx.url("about"), ctx.url("faq"), ctx.url("contact"), ctx.url("get-a-quote")))
     return ('<a class="skip" href="#main">Skip to content</a>'
-            '<div class="topbar">Photo booth rentals from $175 per hour · <a href="tel:%s">Call %s</a> · Open 7am to 2am</div>'
+            '<div class="topbar">Atlanta, GA · Weddings · Corporate · Brand activations · <a href="tel:%s">%s</a></div>'
             '<header class="site-header"><div class="wrap head"><a class="logo" href="%s" aria-label="Big Bang Fotos home">'
-            '<img src="%s" width="64" height="41" alt="Big Bang Fotos logo"><span>Big Bang Fotos<small>Atlanta photo booth rental</small></span></a>'
+            '%s<span>Big Bang Fotos</span></a>'
             '<nav class="nav" aria-label="Main"><div class="dd"><button type="button" aria-expanded="false">Photo booths ▾</button><ul>'
             '<li><a href="%s">All photo booth rentals</a></li>%s</ul></div>'
             '<div class="dd"><button type="button" aria-expanded="false">Events ▾</button><ul>%s</ul></div>'
             '<a href="%s">Locations</a><a href="%s">Gallery</a><a href="%s">About</a><a href="%s">FAQ</a><a href="%s">Contact</a>'
-            '<a class="btn btn--red btn--sm" href="%s">Get a quote</a></nav>'
+            '<a class="cta" href="%s">Get a quote</a></nav>'
             '<button type="button" class="menu-btn" data-menu aria-expanded="false" aria-controls="mobile-nav">Menu</button></div></header>'
             '<div class="mobile-nav" id="mobile-nav"><button type="button" class="menu-btn" data-menu aria-expanded="false">Close</button>%s</div>'
-            % (BIZ["tel"], BIZ["phone"], ctx.url("home"), ctx.asset(LOGO_FILE), ctx.url("photo-booth-rental"), booth_items, event_items,
+            % (BIZ["tel"], BIZ["phone"], ctx.url("home"), STAR, ctx.url("photo-booth-rental"), booth_items, event_items,
                ctx.url("locations"), ctx.url("gallery"), ctx.url("about"), ctx.url("faq"), ctx.url("contact"), ctx.url("get-a-quote"), mobile))
 
 
@@ -245,12 +245,12 @@ def footer_html(ctx):
         return '<div><h2>%s</h2><ul>%s</ul></div>' % (title, "".join('<li><a href="%s">%s</a></li>' % (ctx.url(s), esc(t)) for s, t in items))
     addr = "%s, %s, %s %s" % (BIZ["street"], BIZ["city"], BIZ["region"], BIZ["zip"])
     return ('<footer class="site-footer"><div class="wrap"><div class="foot-grid"><div class="foot-brand">'
-            '<a class="logo" href="%s">Big Bang Fotos</a><address><span>%s</span><a href="tel:%s">%s</a><a href="mailto:%s">%s</a>'
+            '<a class="logo" href="%s">%s<span>Big Bang Fotos</span></a><address><span>%s</span><a href="tel:%s">%s</a><a href="mailto:%s">%s</a>'
             '<span>Hours: %s</span></address>'
             '<ul style="margin-top:14px"><li><a href="%s" rel="noopener">Find us on Google</a></li><li><a href="%s" rel="noopener">Google reviews</a></li>'
             '<li><a href="%s" rel="noopener">Write a Google review</a></li><li><a href="%s" rel="noopener">Instagram @bigbangfotosatl</a></li></ul></div>'
             '%s%s%s</div><div class="foot-bottom">© 2026 Big Bang Fotos · %s · Photo booth rental in Atlanta, Smyrna and the north metro.</div></div></footer>'
-            % (ctx.url("home"), esc(addr), BIZ["tel"], BIZ["phone"], BIZ["email"], BIZ["email"], BIZ["hours"],
+            % (ctx.url("home"), STAR, esc(addr), BIZ["tel"], BIZ["phone"], BIZ["email"], BIZ["email"], BIZ["hours"],
                esc(BIZ["gbp"]), esc(BIZ["gbp_reviews"]), esc(BIZ["review"]), esc(BIZ["instagram"]),
                col("Photo booths", [(s, t) for s, t, _ in BOOTHS]),
                col("Events & more", [(s, n) for s, _, n in EVENTS] + [("gallery", "Gallery"), ("about", "About us"), ("faq", "FAQ"), ("contact", "Contact"), ("get-a-quote", "Get a quote")]),
@@ -258,8 +258,8 @@ def footer_html(ctx):
 
 
 def form_html(ctx):
-    return ('<section class="band band--ink" id="quote"><div class="wrap split"><div class="stack"><p class="eyebrow">Check prices &amp; availability</p>'
-            '<h2 class="h2">Let\'s plan your photo booth experience</h2>'
+    return ('<section class="band band--ink band--gold" id="quote"><div class="wrap split"><div class="stack"><p class="eyebrow">Check prices &amp; availability</p>'
+            '<h2 class="h2">Reserve your date</h2>'
             '<p>Tell us the date, the place and the kind of event. Rentals start at $175 per hour, and we reply with a quote for your date.</p>'
             '<ul class="checks"><li>Select your experience</li><li>Complete the booking form</li><li>Sign the contract</li><li>Pay the retainer</li></ul>'
             '<p>Prefer to talk? Call <a href="tel:%s"><strong>%s</strong></a> or email <a href="mailto:%s">%s</a>.</p></div>'
@@ -317,10 +317,10 @@ def page_html(ctx, body, extra=None, noindex=False):
             '<title>%s</title><meta name="description" content="%s"><link rel="canonical" href="%s">'
             '<meta property="og:type" content="website"><meta property="og:site_name" content="Big Bang Fotos"><meta property="og:title" content="%s">'
             '<meta property="og:description" content="%s"><meta property="og:url" content="%s"><meta property="og:image" content="%s">'
-            '<meta name="twitter:card" content="summary"><meta name="theme-color" content="#ffd60a">'
+            '<meta name="twitter:card" content="summary"><meta name="theme-color" content="#f6efe2">'
             '<link rel="icon" href="%sassets/favicon.svg" type="image/svg+xml">'
-            '<link rel="preload" href="%sassets/fonts/anton-latin.woff2" as="font" type="font/woff2" crossorigin>'
-            '<link rel="preload" href="%sassets/fonts/inter-latin-400.woff2" as="font" type="font/woff2" crossorigin>'
+            '<link rel="preload" href="%sassets/fonts/playfair-500.woff2" as="font" type="font/woff2" crossorigin>'
+            '<link rel="preload" href="%sassets/fonts/lato-400.woff2" as="font" type="font/woff2" crossorigin>'
             '<link rel="stylesheet" href="%sassets/css/site.css">%s</head>'
             % (esc(s["title"]), esc(s["description"]), canon, esc(s["title"]), esc(s["description"]), canon, og_img,
                ctx.pre, ctx.pre, ctx.pre, ctx.pre, jsonld(ctx, extra or [])))
@@ -345,9 +345,8 @@ def crumbs(ctx):
 def hero_html(ctx, p, buttons=True):
     s = SEO[ctx.slug]
     btn = ('<div class="btns"><a class="btn btn--solid" href="#quote">Check your date</a><a class="btn" href="tel:%s">Call %s</a></div>' % (BIZ["tel"], BIZ["phone"])) if buttons else ""
-    med = media(p["hero"], ctx, "frame--natural", eager=True) if p.get("hero") else ""
-    return ('<section class="hero"><div class="wrap hero-in"><div>%s<p class="eyebrow">%s</p><h1 class="page-h1">%s</h1><p class="lede">%s</p>%s</div>'
-            '<div class="hero-media"><div class="burst">From $175 / hour</div>%s</div></div></section>'
+    med = '<div class="hero-media">%s</div>' % media(p["hero"], ctx, "frame--natural", eager=True) if p.get("hero") else ""
+    return ('<section class="hero"><div class="wrap hero-in">%s<p class="eyebrow">%s</p><h1 class="page-h1">%s</h1><p class="lede">%s</p>%s%s</div></section>'
             % (crumbs(ctx), esc(s["sub"]), esc(s["h1"]), esc(p.get("lead", "")), btn, med))
 
 
@@ -378,47 +377,53 @@ HOME_FAQ = [
 
 def build_home():
     ctx = Ctx("home")
-    hero = ('<section class="hero"><div class="wrap hero-in"><div><h1 class="eyebrow">Photo Booth Rental in Atlanta, GA &amp; North Metro</h1>'
-            '<p class="display">You\'re the star.<br><em>We\'re the sidekick.</em></p>'
-            '<p class="lede">The premier photo booth experience: unlimited printing, black and white glam filters, premium backdrops, custom branding and more, for weddings, corporate events and parties.</p>'
-            '<div class="btns"><a class="btn btn--solid" href="#quote">Check prices &amp; availability</a><a class="btn" href="tel:%s">Call %s</a></div></div>'
-            '<div class="hero-media"><div class="burst">From $175 / hour</div>%s</div></div></section>'
-            % (BIZ["tel"], BIZ["phone"], media("family-gold", ctx, "frame--natural", eager=True)))
-    intro = band('<div class="split"><div class="stack"><p class="eyebrow">Big moments. Beautifully captured.</p><h2 class="h2">Atlanta\'s photo booth for events guests talk about</h2></div>'
+    hero = ('<section class="hero"><div class="wrap hero-in"><h1 class="eyebrow">Photo Booth Rental in Atlanta, GA &amp; North Metro</h1>'
+            '<p class="display">You\u2019re the star.<br><em>We\u2019re the sidekick.</em></p>'
+            '<p class="lede">The premier photo booth experience: unlimited printing, black and white glam filters, premium backdrops and custom branding, for events that deserve the spotlight.</p>'
+            '<div class="btns"><a class="btn btn--solid" href="#quote">Check availability</a><a class="btn" href="#booths">Explore booths</a></div></div></section>')
+    trio = '<section class="wrap trio">%s%s%s</section>' % (media("backtoback", ctx, "", eager=True), media("family-gold", ctx, "", eager=True), media("peace", ctx, ""))
+    strip = '<section class="strip-band"><span>Unlimited printing</span><i>✦</i><span>Black &amp; white glam</span><i>✦</i><span>Premium backdrops</span><i>✦</i><span>Custom branding</span></section>'
+    intro = band('<p class="eyebrow">Big moments. Beautifully captured.</p><h2 class="h2">Atlanta\'s photo booth for events guests talk about</h2>'
                  + paras(["Big Bang Fotos provides stylish, interactive and customizable photo booth rental in Atlanta, GA and the north metro, from Smyrna and Marietta to Sandy Springs, Roswell, Alpharetta and Cumming. Our booths combine studio-quality photos, custom photo designs and premium backdrops to bring your vision, and your brand, to life.",
-                          "Choose a print booth for keepsakes, a digital booth for instant sharing, a 360 booth for slow-motion video, or a glam, AI or roaming experience. A professional attendant runs every booth, and rentals start at $175 per hour."]) + '</div>')
-    picks = [("print-photo-booth-1", "family-gold", "Print booth", "Custom photo designs and unlimited prints guests can take home. Our most-booked experience."),
-             ("digital-photo-booth", "ringlight", "Digital booth", "Photos, GIFs and Boomerangs with instant digital sharing and custom branding."),
-             ("360-photo-booth", "360wed", "360 booth", "Slow-motion videos with music, lighting and movement that put guests in the spotlight."),
-             ("glam-photo-booth", "bwwed", "Glam black and white", "Luxury black and white beauty filters inspired by celebrity events."),
-             ("roamer-photo-booth", "roamer", "Roamer booth", "A photographer walks your event capturing candid moments, with instant photos for guests."),
-             ("ai-photo-booth", "ai-illus", "AI booth", "Imaginative photo transformations: superheroes, athletes, celebrities or your own theme.")]
-    rows = []
-    for i, (slug, med, name, desc) in enumerate(picks):
-        rows.append('<div class="row%s"><div class="row-media">%s</div><div class="row-text"><h3 class="h3">%s</h3><p>%s</p><a class="btn" href="%s">%s</a></div></div>'
-                    % (" row--flip" if i % 2 else "", media(med, ctx, "frame--natural"), esc(name), esc(desc), ctx.url(slug), esc(ANCHOR[slug])))
-    collection = band('<p class="eyebrow">Choose your experience</p><h2 class="h2">The Big Bang Fotos collection</h2>' + "".join(rows), "cream")
-    avail = ('<section class="band band--red"><div class="wrap callout"><h2 class="h2">Book early: dates fill up fast</h2><a class="btn" href="#quote">Check your date</a></div></section>')
-    included = band('<h2 class="h2">Included with every booking</h2>' + info_cards([
+                          "Choose a print booth for keepsakes, a digital booth for instant sharing, a 360 booth for slow-motion video, or a glam, AI or roaming experience. A professional attendant runs every booth, and rentals start at $175 per hour."]), "")
+    picks = [("print-photo-booth-1", "family-gold", "Print booth", "Custom photo designs and unlimited prints guests take home."),
+             ("digital-photo-booth", "ringlight", "Digital booth", "Photo moments with instant digital sharing."),
+             ("roamer-photo-booth", "roamer", "Roamer booth", "Candid photos brought directly to your guests."),
+             ("glam-photo-booth", "bwwed", "Glam black and white", "Black and white glam photos with the look of a red carpet."),
+             ("360-photo-booth", "360wed", "360 booth", "Slow-motion videos that spin around your guests."),
+             ("ai-photo-booth", "ai-illus", "AI booth", "Imaginative photo transformations.")]
+    tiles = '<div class="tiles">%s</div>' % "".join(
+        '<a class="tile" href="%s" title="%s">%s<h3>%s</h3><p>%s</p></a>' % (ctx.url(sl), esc(ANCHOR[sl]), media(m, ctx, "frame--3x4"), esc(n), esc(d)) for sl, m, n, d in picks)
+    collection = '<section class="band" id="booths"><div class="wrap stack"><p class="eyebrow">The experience your guests will love</p><h2 class="h2">Choose your photo booth</h2>%s</div></section>' % tiles
+    extras = band(info_cards([("Event photography", "Capture the people, energy and standout moments that make your event yours."), ("Keychain station", "Turn event photos into a keepsake guests can carry everywhere."), ("Trading card experience", "Put your guests in the spotlight with personalized trading cards worth keeping.")])
+                  + '<div class="btns"><a class="btn" href="%s">%s</a></div>' % (ctx.url("photo-booth-add-ons"), esc(ANCHOR["photo-booth-add-ons"])), "cream")
+    avail = ('<section class="band band--ink"><div class="wrap callout"><div class="stack"><p class="eyebrow">Book early</p><h2 class="h2">Dates fill up fast</h2></div><a class="btn btn--red" href="#quote">Check your date</a></div></section>')
+    included = band('<p class="eyebrow">Included with every booking</p><h2 class="h2">Everything for a great photo moment</h2>' + info_cards([
         ("Professional attendant", "Your booth is run by a person who helps guests and keeps the line moving."),
         ("Custom photo designs", "Overlays, strips and layouts with your names, dates, logo and colors."),
         ("Premium backdrops", "Backdrops chosen to match your event, from gold sequins to clean white."),
         ("Instant sharing", "Guests get their photos and videos digitally, right away."),
         ("Studio-quality photos", "Premium lighting so every guest looks their best.")]), "")
-    why = band('<div class="split"><div class="stack"><h2 class="h2">Why choose Big Bang Fotos</h2></div><div class="stack"><ul class="checks">'
-               '<li><strong>You\'re the star.</strong> We design the experience around your event, not the other way around.</li>'
-               '<li><strong>Every booth has an attendant,</strong> so you can enjoy your event.</li>'
-               '<li><strong>Six experiences in one place:</strong> print, digital, 360, AI, glam and roamer.</li>'
-               '<li><strong>Clear booking:</strong> select, complete the form, sign the contract and pay the retainer.</li>'
-               '<li><strong>Trusted by brands:</strong> Six Flags Over Georgia, MARTA, Waymo, Georgia Tech, Nagarro, Footlocker Atlanta, Grady Hospital and Home Chef.</li></ul></div></div>', "ink")
-    occ = band('<h2 class="h2">Every occasion, every guest</h2>' + paras(["Weddings, corporate events, brand activations, birthdays, school events and reunions all get a booth designed for them. Pick the page that matches your event."]) +
-               link_cards([(s, t, "") for s, t, _ in EVENTS[:3]] + [("photo-booth-rental", ANCHOR["photo-booth-rental"], ""), ("photo-booth-add-ons", ANCHOR["photo-booth-add-ons"], "")], ctx), "cream")
+    why = band('<p class="eyebrow">Why choose Big Bang Fotos</p><h2 class="h2">You\'re the star. We\'re the sidekick.</h2><ul class="checks">'
+               '<li>We design the experience around your event, not the other way around.</li>'
+               '<li>Every booth has a professional attendant, so you can enjoy your event.</li>'
+               '<li>Six experiences in one place: print, digital, 360, AI, glam and roamer.</li>'
+               '<li>Clear booking: select, complete the form, sign the contract and pay the retainer.</li></ul>', "ink")
+    occ = '<section class="band band--cream" id="weddings"><div class="wrap split"><div class="stack"><p class="eyebrow">Every occasion</p><h2 class="h2">Custom designs and keepsakes for every guest</h2>%s<ul class="checks cols2">%s</ul><a class="btn btn--solid" href="%s">%s</a></div>%s</div></section>' % (
+        paras(["Weddings, corporate events, brand activations, birthdays, school events and reunions all get a booth designed for them. Build your perfect add-on list:"]),
+        "".join("<li>%s</li>" % esc(x) for x in ["Additional event hours", "Unlimited prints", "Custom booth wrap", "Extra attendants", "Roaming photo booth", "Green screen", "Animated overlays", "Branded props", "Same-day gallery", "Social sharing hub"]),
+        ctx.url("wedding-photo-booth"), esc(ANCHOR["wedding-photo-booth"]), media("weddingstrip", ctx, "frame--natural"))
+    occ += band('<p class="eyebrow">Corporate</p><h2 class="h2">Turn your event into an experience</h2>' + info_cards([("Trade show &amp; conference".replace("&amp;", "&"), "Draw a crowd with branded photos and instant sharing."), ("Corporate party &amp; holiday".replace("&amp;", "&"), "Give coworkers a fun, shareable moment."), ("Brand activation", "Put your logo on every photo and video guests share.")])
+                + link_cards([(s_, ANCHOR[s_], "") for s_ in ("corporate-photo-booth", "private-events", "photo-booth-rental")], ctx), "ink")
+    steps = band('<p class="eyebrow">How booking works</p><h2 class="h2">Four steps to your date</h2><div class="steps">%s</div>' % "".join(
+        '<div class="step"><b>0%d</b><div>%s</div></div>' % (i + 1, t) for i, t in enumerate(["Select your experience", "Complete the booking form", "Sign the contract", "Pay the retainer"])), "")
+    trusted = band('<p class="eyebrow">Trusted by</p><div class="names">%s</div>' % "".join("<span>%s</span>" % n for n in ["Six Flags Over Georgia", "MARTA", "Waymo", "Georgia Tech", "Nagarro", "Footlocker Atlanta", "Grady Hospital", "Home Chef"]), "cream")
     gal = gallery_strip(["georgia", "bwwed", "treat", "sneaker", "princess", "changemakers"], ctx, "See it in action")
     rev = reviews_band(ctx, 3, "cream")
-    loc = band('<h2 class="h2">Photo booth rental in Atlanta and the north metro</h2>' + paras(["We are based in Atlanta, at 650 Ponce De Leon Ave NE, and travel up to 75 miles for your event. Find your city below."]) +
-               link_cards([("locations_%s-ga" % k, "Photo booth rental in %s, GA" % n, "") for k, n in CITIES], ctx), "")
-    faq = band('<h2 class="h2">Photo booth rental questions</h2>' + faq_html(HOME_FAQ, ctx), "cream")
-    write("home", page_html(ctx, hero + intro + collection + avail + included + why + occ + gal + rev + loc + faq + form_html(ctx)))
+    loc = band('<p class="eyebrow">Service area</p><h2 class="h2">Atlanta, and wherever the party is</h2>' + paras(["We are based in Atlanta, at 650 Ponce De Leon Ave NE, and travel up to 75 miles for your event. Find your city below."]) +
+               '<div class="chips">%s</div>' % "".join('<a href="%s">Photo booth rental in %s, GA</a>' % (ctx.url("locations_%s-ga" % k), n) for k, n in CITIES), "")
+    faq = band('<p class="eyebrow">Frequently asked questions</p><h2 class="h2">Photo booth rental questions</h2>' + faq_html(HOME_FAQ, ctx), "cream")
+    write("home", page_html(ctx, hero + trio + strip + intro + collection + extras + avail + included + why + occ + steps + trusted + gal + rev + loc + faq + form_html(ctx)))
 
 
 def build_service(slug):
@@ -529,9 +534,9 @@ def build_404():
     ctx.slug = "404"
     ctx.pre = "/"
     SEO["404"] = {"title": "Page not found | Big Bang Fotos", "description": "This page could not be found. Visit the Big Bang Fotos home page for Atlanta photo booth rentals.", "h1": "Page not found", "sub": "Error 404"}
-    body = ('<section class="hero"><div class="wrap hero-in"><div><p class="eyebrow">Error 404</p><h1 class="page-h1">Page not found</h1>'
+    body = ('<section class="hero"><div class="wrap hero-in"><p class="eyebrow">Error 404</p><h1 class="page-h1">Page not found</h1>'
             '<p class="lede">That page moved or never existed. Try the photo booth rentals, the gallery or our quote form.</p>'
-            '<div class="btns"><a class="btn btn--solid" href="/">Big Bang Fotos home</a><a class="btn" href="/photo-booth-rental/">Photo booth rental in Atlanta</a><a class="btn" href="/get-a-quote/">Get a quote</a></div></div>'
+            '<div class="btns"><a class="btn btn--solid" href="/">Big Bang Fotos home</a><a class="btn" href="/photo-booth-rental/">Photo booth rental in Atlanta</a><a class="btn" href="/get-a-quote/">Get a quote</a></div>'
             '<div class="hero-media">%s</div></div></section>' % media("ringlight", ctx, "frame--natural", eager=True))
     html = page_html(ctx, body)
     html = re.sub(r'<link rel="canonical"[^>]*>', "", html)
@@ -543,8 +548,8 @@ def build_404():
 
 def main():
     with open(os.path.join(OUT, "assets", "favicon.svg"), "w") as f:
-        f.write('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="18" fill="#15110e"/>'
-                '<path d="M50 6 60 30 84 18 76 44 98 50 76 58 86 84 60 72 50 96 40 72 14 84 24 58 2 50 24 44 16 18 40 30Z" fill="#ffd60a" stroke="#d7261e" stroke-width="4"/></svg>')
+        f.write('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#000"/>'
+                '<path d="M50 2 58 38 94 30 66 54 90 82 56 66 50 98 44 66 10 82 34 54 6 30 42 38Z" fill="#d4af5a"/></svg>')
     build_home()
     for slug, p in PAGES.items():
         if slug == "home":
