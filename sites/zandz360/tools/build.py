@@ -425,7 +425,7 @@ def page_hero(ctx, h1, sub, img, buttons=None):
 
 # --------------------------------------------------------------------- city modules
 def city_cards_band(ctx):
-    items = [("360-photo-booth-rental", "360 Photo Booth", "$300 for 2 hours, with an attendant.", "event-360-green"),
+    items = [("360-photo-booth-rental", "360 Photo Booth", "$300 for 2 hours, with an attendant.", "wedding-couple-360"),
              ("selfie-booth-rental", "Selfie Booth", "$200 for 2 hours, or $300 all day.", "selfie-ring-light"),
              ("audio-guest-book-rental", "Audio Guest Book", "Guests leave messages after the tone.", "audio-guest-book")]
     city = ctx.city
@@ -545,7 +545,7 @@ def build_home():
     occasions = ('<section class="band band--gold"><div class="wrap split"><div class="split-head"><p class="eyebrow">Every occasion</p><h2 class="h2">%s</h2></div>'
                  '<div class="split-body"><div class="chips">%s</div><p class="prose">Proms, galas, holiday parties and festivals too. <a href="%s">See photo booths for every event</a>.</p></div></div></section>'
                  % (esc(page["events_h2"]), chips, ctx.url("events")))
-    strip_ids = ["ballroom-360", "red-carpet", "selfie-dropoff", "event-360-green"]
+    strip_ids = ["ballroom-360", "red-carpet", "selfie-dropoff", "wedding-couple-360"]
     strip = ('<section class="band"><div class="wrap stack"><div class="cta-strip"><div><p class="eyebrow">Gallery</p><h2 class="h2">See it in action</h2></div>'
              '<a class="btn" href="%s">See the ZandZ360 photo booth gallery</a></div><div class="strip">%s</div></div></section>'
              % (ctx.url("gallery"), "".join(media_html(i, ctx) for i in strip_ids)))

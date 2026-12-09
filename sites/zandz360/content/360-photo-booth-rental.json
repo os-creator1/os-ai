@@ -1,14 +1,14 @@
 {
  "kind": "service",
  "name": "360 Photo Booth Rental",
- "hero_img": "event-360-green",
+ "hero_img": "wedding-couple-360",
  "topics": [
   "360"
  ],
  "bands": [
   {
    "t": "media",
-   "img": "event-360-green",
+   "img": "dance-360-b",
    "eyebrow": "Signature 360 Photo Booth",
    "h2": "Step onto the platform",
    "html": "<p>The Signature 360 Photo Booth is built for guests who want to be the main character. Guests step onto a round, lit platform, strike a pose or dance, and a ring-light camera arm circles them to capture smooth slow-motion and dynamic spin videos with studio lighting. Because the arm travels all the way around, every video shows the guests from every side and the party behind them.</p><p>Instant sharing means guests can post their clip while the event is still going. A ZandZ360 attendant runs the booth, so you never have to explain how it works to a line of guests.</p>",
