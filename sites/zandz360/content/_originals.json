@@ -1,0 +1,112 @@
+{
+ "_note": "Each owner-supplied original: file name in the upload folder, the id used in content/*.json, and the alt text written by looking at the image. 1.jpg (logo, replaced by the design's transparent PNG) and 12.jpg (flyer with a QR code that does not scan and a conflicting Instagram handle) are not published. Old-site photos and videos (src: old) come from the previous Site123 website; its stock-library images, vendor logos and portraits are not used.",
+ "images": [
+  {
+   "file": "2.jpg",
+   "id": "ballroom-360",
+   "alt": "Gold-rimmed 360 photo booth platform with a ring light and LED base in a candlelit ballroom with guests and chandeliers"
+  },
+  {
+   "file": "3.jpg",
+   "id": "red-carpet",
+   "alt": "Red carpet lined with gold stanchions and velvet ropes leading to a lit 360 photo booth under string lights",
+   "paint_corner": [
+    738,
+    742
+   ]
+  },
+  {
+   "file": "4.jpg",
+   "id": "dance-360",
+   "alt": "Group of women and a man laughing and posing together on a 360 photo booth platform with two ring lights at an evening event"
+  },
+  {
+   "file": "13.jpg",
+   "id": "dance-360-b",
+   "alt": "Wide view of guests laughing and posing on a 360 photo booth platform with two ring lights and the ZandZ360 logo in the corner"
+  },
+  {
+   "file": "5.jpg",
+   "id": "celebrate-flyer",
+   "alt": "Friends in black and gold sequin outfits posing beside a ring-light 360 photo booth in a gold balloon-decorated ballroom"
+  },
+  {
+   "file": "6.jpg",
+   "id": "audio-guest-book",
+   "alt": "Vintage black rotary telephone on a round table beside a gold card reading Leave a message after the tone"
+  },
+  {
+   "file": "7.jpg",
+   "id": "selfie-dropoff",
+   "alt": "Ring-light selfie booth with a touchscreen on a black stand next to a printer producing a strip of photos"
+  },
+  {
+   "file": "8.jpg",
+   "id": "motion-blur-360",
+   "alt": "360 photo booth platform with a ring light and phone on a rotating arm, captured mid-spin in a dark room with gold uplights"
+  },
+  {
+   "file": "9.jpg",
+   "id": "signature-360",
+   "alt": "Signature 360 booth with a glowing ring light on a rotating black platform against gold uplights, priced at 150 dollars an hour"
+  },
+  {
+   "file": "11.jpg",
+   "id": "signature-360-b",
+   "alt": "Signature 360 booth poster showing the ring light on a rotating platform, gold uplights, the hourly rate and the phone number"
+  },
+  {
+   "file": "10.jpg",
+   "id": "selfie-ring-light",
+   "alt": "Glowing ring light selfie booth beside a draped banquet table set with gold candles and champagne glasses"
+  },
+  {
+   "src": "old",
+   "file": "800_65beb9bea037b.jpg",
+   "id": "event-360-green",
+   "alt": "Round 360 photo booth platform glowing green beside gold stanchions with red ropes and a purple and teal sequin backdrop",
+   "crop_bottom": 50
+  },
+  {
+   "src": "old",
+   "file": "800_65d1136b116f9.jpg",
+   "id": "props-table",
+   "alt": "Black draped table piled with photo booth props, sunglasses and signs beside a gold stanchion on a red carpet"
+  }
+ ],
+ "logo": {
+  "file": "83aa9b41ad4af1a051efdbff611a9321.png",
+  "id": "logo",
+  "alt": "ZandZ360 logo: cream script lettering inside a gold brush-stroke circle, with 360 Photobooth Experience"
+ },
+ "videos": [
+  {
+   "src": "old",
+   "file": "normal_6498ad934ec71.mp4",
+   "id": "video-wedding",
+   "alt": "Bride and groom celebrating in a 360 photo booth video with a floral frame and a wedding hashtag overlay",
+   "poster_at": 3
+  },
+  {
+   "src": "old",
+   "file": "normal_65bea368b0844.mp4",
+   "id": "video-formal",
+   "alt": "Guests in black outfits dancing in a 360 photo booth video with a leaf frame and a custom event overlay",
+   "poster_at": 3
+  },
+  {
+   "src": "old",
+   "file": "normal_65bea3c02d5ce.mp4",
+   "id": "video-party",
+   "alt": "Woman in a sequin burgundy dress posing for a 360 photo booth video with the ZandZ360 logo in the corner",
+   "poster_at": 3
+  },
+  {
+   "src": "old",
+   "file": "normal_65df6176350a5.mp4",
+   "id": "video-audio-guest-book",
+   "alt": "Explainer video introducing the telephone audio guest book on a white table in front of a wood wall",
+   "poster_at": 3
+  }
+ ]
+}

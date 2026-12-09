@@ -1,0 +1,70 @@
+{
+ "kind": "event",
+ "name": "Birthday Photo Booth Rental",
+ "hero_img": "dance-360",
+ "topics": [
+  "birthday"
+ ],
+ "bands": [
+  {
+   "t": "split",
+   "eyebrow": "Birthdays",
+   "h2": "Make every birthday celebration unforgettable",
+   "html": "<p>From lively kids' parties to milestone celebrations, a ZandZ360 booth adds an element of fun and excitement. Guests capture priceless memories while the festivities carry on around them.</p><p>The birthday guest of honor gets a booth that matches the theme, whether that means black and gold for a 30th, a bright palette for a child or a glamorous backdrop for a milestone year.</p>"
+  },
+  {
+   "t": "media",
+   "img": "dance-360-b",
+   "eyebrow": "The party's busiest corner",
+   "h2": "Where birthday guests end up",
+   "html": "<p>A [[360-photo-booth-rental|360 photo booth]] becomes the corner of the party everyone returns to. Groups of friends pile on together, strike a pose and watch the video before the next group steps up.</p><p>If you want it to run all day for an open house or backyard party, the [[selfie-booth-rental|all-day selfie drop-off]] gives guests unlimited photos, GIFs and boomerangs without an attendant.</p>"
+  },
+  {
+   "t": "checks",
+   "eyebrow": "Birthday details",
+   "h2": "What we can customize for a birthday",
+   "items": [
+    [
+     "Overlay with the guest of honor's name and age.",
+     "Every capture carries your message."
+    ],
+    [
+     "Backdrop and props.",
+     "Pick a look that matches the party theme."
+    ],
+    [
+     "Photo strips and prints.",
+     "Ask about print options for guests to take home."
+    ],
+    [
+     "Booth length.",
+     "Book the hourly experience for a party window or the all-day drop-off for the whole day."
+    ]
+   ]
+  },
+  {
+   "t": "split",
+   "eyebrow": "Planning",
+   "h2": "Birthday photo booth planning tips",
+   "html": "<p>Match the booth to the guest list. A crowd of dancers wants the 360 booth. A mixed crowd of kids and grandparents may prefer the selfie booth, which anyone can use with a tap.</p><p>For a surprise party, book the booth to start when the guest of honor arrives so the first minutes are captured on video.</p><p>See [[events_baby-shower-photo-booth-rental|baby shower photo booths]] and [[events_graduation-photo-booth-rental|graduation photo booths]] for other celebration ideas.</p>"
+  }
+ ],
+ "faqs": [
+  {
+   "q": "What ages is the booth good for?",
+   "a": "All ages. Our packages cover everything from kids' parties to milestone celebrations."
+  },
+  {
+   "q": "Can I book the booth for a whole day?",
+   "a": "Yes. The \"Snap & Share\" all-day drop-off is $300 for the day with no attendant, and an attendant add-on is available."
+  },
+  {
+   "q": "Can the overlay show a name and age?",
+   "a": "Yes. Digital overlays and filters can carry your event name, date or a special message."
+  },
+  {
+   "q": "Which areas do you serve?",
+   "a": "Birthday parties across Houston and surrounding areas are our home turf. For a party farther out, call 346-327-6119 and ask about the additional fee."
+  }
+ ]
+}

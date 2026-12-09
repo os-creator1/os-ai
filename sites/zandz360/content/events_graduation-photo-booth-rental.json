@@ -1,0 +1,70 @@
+{
+ "kind": "event",
+ "name": "Graduation Photo Booth Rental",
+ "hero_img": "selfie-ring-light",
+ "topics": [
+  "graduation"
+ ],
+ "bands": [
+  {
+   "t": "split",
+   "eyebrow": "Graduations",
+   "h2": "Honor the academic journey",
+   "html": "<p>High school, college or any significant milestone, a graduation deserves more than a few phone snapshots. ZandZ360's 360 and selfie booths are there to capture the jubilation and pride of the achievement.</p><p>From classic cap and gown shots to group selfies with friends, the memories from graduation day are the ones families keep.</p>"
+  },
+  {
+   "t": "media",
+   "img": "selfie-ring-light",
+   "eyebrow": "Open house or party",
+   "h2": "A booth for the whole graduation day",
+   "html": "<p>Graduation celebrations often run through an afternoon, with friends and relatives coming and going. The [[selfie-booth-rental|all-day selfie drop-off]] suits that rhythm: we deliver the booth, set it up and collect it afterwards, and guests take photos, GIFs and boomerangs whenever they arrive.</p><p>For an evening graduation party with dancing, the [[360-photo-booth-rental|360 photo booth]] gives the graduate and friends a spotlight moment.</p>"
+  },
+  {
+   "t": "checks",
+   "eyebrow": "Graduation details",
+   "h2": "Ways to personalize a graduation booking",
+   "items": [
+    [
+     "School colors.",
+     "Match backdrop and props to the cap and gown."
+    ],
+    [
+     "Overlay with the graduate's name and class year.",
+     "Every photo carries the year."
+    ],
+    [
+     "Props.",
+     "Caps, signs and photo accessories for group shots."
+    ],
+    [
+     "Photo gallery.",
+     "A link to the whole event's gallery for relatives who could not attend."
+    ]
+   ]
+  },
+  {
+   "t": "split",
+   "eyebrow": "Planning",
+   "h2": "Graduation photo booth planning tips",
+   "html": "<p>Graduation season is busy, so book early. If the party is at a home or community hall, check the setup requirements for the selfie booth: a clear 5 ft x 5 ft space, a standard outlet within 10 feet and WiFi.</p><p>For a keepsake, ask about prints, and add an [[audio-guest-book-rental|audio guest book]] so family and friends can record advice for the graduate.</p>"
+  }
+ ],
+ "faqs": [
+  {
+   "q": "Which booth works best for a graduation party?",
+   "a": "The all-day selfie drop-off suits open houses, and the 360 booth suits evening parties. You can book both."
+  },
+  {
+   "q": "What does a graduation setup need?",
+   "a": "For the selfie drop-off you need a clear 5 ft x 5 ft space, a 120V outlet within 10 feet and WiFi at the venue."
+  },
+  {
+   "q": "Can the overlay show the graduation year?",
+   "a": "Yes. Overlays can carry the graduate's name, school and year."
+  },
+  {
+   "q": "Which areas do you serve?",
+   "a": "Graduation parties in Houston and surrounding areas are our primary service area. If your open house is farther away, we may still be able to come for an additional fee."
+  }
+ ]
+}

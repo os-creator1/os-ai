@@ -1,0 +1,114 @@
+{
+ "ballroom-360": {
+  "src": "media/goldrimmed-360-photo-booth-platform-ring-light-led.webp",
+  "w": 1024,
+  "h": 1024,
+  "kind": "image"
+ },
+ "red-carpet": {
+  "src": "media/red-carpet-lined-gold-stanchions-velvet-ropes-leading.webp",
+  "w": 1024,
+  "h": 1024,
+  "kind": "image"
+ },
+ "dance-360": {
+  "src": "media/group-women-man-laughing-posing-together-360-photo.webp",
+  "w": 1024,
+  "h": 1024,
+  "kind": "image"
+ },
+ "dance-360-b": {
+  "src": "media/wide-view-guests-laughing-posing-360-photo-booth.webp",
+  "w": 1024,
+  "h": 1024,
+  "kind": "image"
+ },
+ "celebrate-flyer": {
+  "src": "media/friends-black-gold-sequin-outfits-posing-ringlight-360.webp",
+  "w": 1254,
+  "h": 1254,
+  "kind": "image"
+ },
+ "audio-guest-book": {
+  "src": "media/vintage-black-rotary-telephone-round-table-gold-card.webp",
+  "w": 1024,
+  "h": 1024,
+  "kind": "image"
+ },
+ "selfie-dropoff": {
+  "src": "media/ringlight-selfie-booth-touchscreen-black-stand-printer-producing.webp",
+  "w": 1024,
+  "h": 1024,
+  "kind": "image"
+ },
+ "motion-blur-360": {
+  "src": "media/360-photo-booth-platform-ring-light-phone-rotating.webp",
+  "w": 896,
+  "h": 1200,
+  "kind": "image"
+ },
+ "signature-360": {
+  "src": "media/signature-360-booth-glowing-ring-light-rotating-black.webp",
+  "w": 896,
+  "h": 1200,
+  "kind": "image"
+ },
+ "signature-360-b": {
+  "src": "media/signature-360-booth-poster-showing-ring-light-rotating.webp",
+  "w": 896,
+  "h": 1200,
+  "kind": "image"
+ },
+ "selfie-ring-light": {
+  "src": "media/glowing-ring-light-selfie-booth-draped-banquet-table.webp",
+  "w": 1024,
+  "h": 1024,
+  "kind": "image"
+ },
+ "event-360-green": {
+  "src": "media/round-360-photo-booth-platform-glowing-green-gold.webp",
+  "w": 800,
+  "h": 537,
+  "kind": "image"
+ },
+ "props-table": {
+  "src": "media/black-draped-table-piled-photo-booth-props-sunglasses.webp",
+  "w": 434,
+  "h": 294,
+  "kind": "image"
+ },
+ "logo": {
+  "src": "media/zandz360-logo-cream-script-lettering-inside-gold-brushstroke.webp",
+  "w": 900,
+  "h": 871,
+  "kind": "image"
+ },
+ "video-wedding": {
+  "src": "media/bride-groom-celebrating-360-photo-booth-video-floral.mp4",
+  "poster": "media/bride-groom-celebrating-360-photo-booth-video-floral-poster.webp",
+  "w": 720,
+  "h": 1280,
+  "kind": "video"
+ },
+ "video-formal": {
+  "src": "media/guests-black-outfits-dancing-360-photo-booth-video.mp4",
+  "poster": "media/guests-black-outfits-dancing-360-photo-booth-video-poster.webp",
+  "w": 720,
+  "h": 1280,
+  "kind": "video"
+ },
+ "video-party": {
+  "src": "media/woman-sequin-burgundy-dress-posing-360-photo-booth.mp4",
+  "poster": "media/woman-sequin-burgundy-dress-posing-360-photo-booth-poster.webp",
+  "w": 720,
+  "h": 1280,
+  "kind": "video"
+ },
+ "video-audio-guest-book": {
+  "src": "media/explainer-video-introducing-telephone-audio-guest-book-white.mp4",
+  "poster": "media/explainer-video-introducing-telephone-audio-guest-book-white-poster.webp",
+  "w": 720,
+  "h": 1280,
+  "kind": "video"
+ }
+}
