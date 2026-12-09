@@ -58,7 +58,8 @@ class PrivateOfferPageRedesignTest extends TestCase
             ->assertSee('data-role="offer-gift"', false)
             ->assertSee('Private offer')
             ->assertSee('Something special, just for you.')
-            ->assertSee('Sign in to claim')
+            ->assertDontSee('Sign in to claim')                               // a new customer has one way in: create an account
+            ->assertDontSee('data-role="offer-sign-in"', false)
             ->assertSee('data-role="offer-sign-up"', false)
             ->assertSee('Create an account')
             ->assertSee('14 days free')                                      // eligible trial, from the terms
@@ -224,7 +225,7 @@ class PrivateOfferPageRedesignTest extends TestCase
         $this->assertStringNotContainsString('evil.example', (string) $response->headers->get('Location'));
 
         // Signed out, the same link now offers sign-in again.
-        $this->show($created)->assertOk()->assertSee('Sign in to claim');
+        $this->show($created)->assertOk()->assertSee('Create an account')->assertDontSee('Sign in to claim');
     }
 
     public function test_switching_account_requires_a_session_and_a_real_offer(): void
@@ -309,17 +310,26 @@ class PrivateOfferPageRedesignTest extends TestCase
     // The other states
     // =================================================================
 
-    public function test_an_unverified_email_is_asked_to_verify_and_cannot_accept(): void
+    public function test_an_unverified_email_claims_first_and_is_asked_to_verify_only_after_paying(): void
     {
         $unverified = $this->unpaidCustomer('buyer@example.test', verified: false);
         $created = $this->makeOffer(['customer_email' => 'buyer@example.test']);
         $this->signInAs($unverified['user']);
 
+        // Before the card: the claim page, no verification gate.
+        $this->show($created)->assertOk()
+            ->assertSee('data-role="offer-accept-form"', false)
+            ->assertDontSee('data-role="offer-needs-verification"', false);
+
+        // After the card (a redeemed claim): the offer's own "Verify your email" screen.
+        $this->acceptAs($unverified['user'], $created['offer']);
+        PlatformPrivateOfferRedemption::query()->update(['state' => PlatformPrivateOfferRedemption::STATE_REDEEMED]);
+
         $this->show($created)->assertOk()
             ->assertSee('data-role="offer-needs-verification"', false)
-            ->assertSee('verify it first')
-            ->assertDontSee('data-role="offer-accept-form"', false)
-            ->assertDontSee('data-role="offer-terms"', false);
+            ->assertSee('Verify your email to finish.')
+            ->assertSee('Send the verification email again')
+            ->assertDontSee('data-role="offer-accept-form"', false);
     }
 
     public function test_several_workspaces_must_be_chosen_explicitly(): void

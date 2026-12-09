@@ -33,6 +33,8 @@ use InvalidArgumentException;
  * THE SEQUENCE a customer goes through, and what each step is allowed to do:
  *
  *   open link      read-only. Shows the terms. Changes nothing at all.
+ *   (A new customer reaches this page right after creating their account; their
+ *   email is verified AFTER the payment method is on file, not before the offer.)
  *   accept terms   RESERVES one redemption slot (atomically, under a row lock)
  *                  and freezes the exact terms the customer was shown. Still
  *                  nothing is paid and nothing is entitled.
@@ -107,7 +109,7 @@ final class PrivateOfferRedemptionManager
      * `state`:
      *   unavailable       revoked, expired or fully used
      *   needs_login       a guest
-     *   needs_verification  email-bound, and the viewer's email is unverified
+     *   needs_verification  a billing change by an unverified email, or a claimed (paid) offer whose email is still unverified
      *   not_for_you       the viewer is not who the offer is for
      *   needs_account     signed in, but no Workspace to put the plan on yet
      *   subscribed        already has a subscription (a new-subscription offer)
@@ -137,7 +139,9 @@ final class PrivateOfferRedemptionManager
         }
 
         try {
-            $this->assertIdentity($offer, $viewer);
+            // A NEW subscription is claimed before the email is verified (verification comes after the payment method), so
+            // verification is only a precondition for changing an existing subscription's price.
+            $this->assertIdentity($offer, $viewer, requireVerified: $offer->isBillingChange());
         } catch (PlatformBillingException $e) {
             $view['state'] = $e->reason === PlatformBillingException::OFFER_EMAIL_UNVERIFIED ? 'needs_verification' : 'not_for_you';
             $view['message'] = $e->customerMessage();
@@ -183,7 +187,8 @@ final class PrivateOfferRedemptionManager
             $view['redemption'] = $own;
 
             if ($own->state === PlatformPrivateOfferRedemption::STATE_REDEEMED) {
-                $view['state'] = 'redeemed';
+                // Claimed and paid for: the last step is proving the mailbox is theirs.
+                $view['state'] = $this->emailStillUnverified($viewer) ? 'needs_verification' : 'redeemed';
                 $view['terms'] = OfferTerms::fromArray($own->terms_snapshot);
 
                 return $view;
@@ -260,7 +265,8 @@ final class PrivateOfferRedemptionManager
         }
 
         $this->assertRedeemable($offer);
-        $this->assertIdentity($offer, $actor);
+        // The card is collected first; the customer verifies their email afterwards (see present()).
+        $this->assertIdentity($offer, $actor, requireVerified: false);
 
         // The offer's Stripe Price, terms and the subscription's stored currency
         // must be one currency; a catalog that has since moved currency makes the
@@ -859,7 +865,7 @@ final class PrivateOfferRedemptionManager
      *
      * @throws PlatformBillingException
      */
-    private function assertIdentity(PlatformPrivateOffer $offer, User $actor): void
+    private function assertIdentity(PlatformPrivateOffer $offer, User $actor, bool $requireVerified = true): void
     {
         if ($offer->customer_email === null) {
             return;
@@ -881,9 +887,15 @@ final class PrivateOfferRedemptionManager
 
         // Matching is not enough on its own: anybody can REGISTER with an email
         // address they do not control. Only a verified one proves it is theirs.
-        if (! $actor->hasVerifiedEmail()) {
+        if ($requireVerified && ! $actor->hasVerifiedEmail()) {
             throw PlatformBillingException::because(PlatformBillingException::OFFER_EMAIL_UNVERIFIED);
         }
+    }
+
+    /** Whether the signed-in customer still has to verify their email (and verification is switched on). */
+    public function emailStillUnverified(User $user): bool
+    {
+        return (bool) config('account.verify_account') && ! $user->hasVerifiedEmail();
     }
 
     /**

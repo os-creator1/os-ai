@@ -439,6 +439,17 @@
 
             $draft = new \App\Library\PlatformBilling\V1SignupDraft(request()->session());
 
+            // Google was started from the sign-in page while an offer link was open: carry the offer into the signup, exactly as
+            // "Create an account" on the offer page would have.
+            if ($draft->offerToken() === null && ($pendingOffer = \App\Library\PlatformBilling\Offers\OfferReturn::token()) !== null) {
+                $found = app(\App\Library\PlatformBilling\Offers\PrivateOfferRedemptionManager::class)->findByToken($pendingOffer);
+
+                if ($found !== null && ! $found->isRevoked() && ! $found->isExpired() && ! $found->isBillingChange() && $found->target_workspace_id === null) {
+                    $draft->setOfferToken($pendingOffer);
+                    $draft->setTier($found->catalog->tier->value);
+                }
+            }
+
             // An email-bound private offer proceeds only with the address it was issued to: a different Google email is refused here,
             // before it can become the account (the plan and offer stay pinned so the customer can use the right email).
             $offerToken = $draft->offerToken();
