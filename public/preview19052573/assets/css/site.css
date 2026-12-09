@@ -268,3 +268,6 @@ td{color:var(--g1)}tr:last-child td{border-bottom:0}
 /* wide hero photos: keep the subject in frame; phone frames take the photo's own shape */
 .hero-photo img.whole{top:0;bottom:auto;height:100%;object-position:var(--fx,50%) 50%}
 @media (max-width:1000px){.page-hero .hero-photo{aspect-ratio:var(--ar,1/1)}}
+
+/* portrait photos in square or wide frames: keep the upper part (faces, ring lights) */
+.frame.portrait img,.svc-img .portrait img{object-position:50% 30%}

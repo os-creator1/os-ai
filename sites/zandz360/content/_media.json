@@ -104,13 +104,6 @@
   "h": 1280,
   "kind": "video"
  },
- "video-audio-guest-book": {
-  "src": "media/explainer-video-introducing-telephone-audio-guest-book-white.mp4",
-  "poster": "media/explainer-video-introducing-telephone-audio-guest-book-white-poster.webp",
-  "w": 720,
-  "h": 1280,
-  "kind": "video"
- },
  "photo-strip-printer": {
   "src": "media/black-gold-photo-booth-printer-sliding-out-sheet.webp",
   "w": 1024,
@@ -145,6 +138,18 @@
   "src": "media/three-smiling-guests-black-outfits-holding-photo-strips.webp",
   "w": 1024,
   "h": 576,
+  "kind": "image"
+ },
+ "audio-guest-book-phone": {
+  "src": "media/ornate-antiquestyle-gold-telephone-rotary-dial-coiled-cord.webp",
+  "w": 1278,
+  "h": 1600,
+  "kind": "image"
+ },
+ "guest-on-audio-guest-book": {
+  "src": "media/smiling-guest-black-dress-holding-receiver-gold-telephone.webp",
+  "w": 1278,
+  "h": 1600,
   "kind": "image"
  }
 }

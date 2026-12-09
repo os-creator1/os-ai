@@ -1,14 +1,14 @@
 {
  "kind": "service",
  "name": "Audio Guest Book Rental",
- "hero_img": "audio-guest-book",
+ "hero_img": "audio-guest-book-phone",
  "topics": [
   "audio"
  ],
  "bands": [
   {
    "t": "media",
-   "img": "audio-guest-book",
+   "img": "guest-on-audio-guest-book",
    "eyebrow": "Telephone audio guest book",
    "h2": "Let guests leave a message after the tone",
    "html": "<p>A written guest book gets a signature and maybe a line. A telephone audio guest book gets the laugh, the advice and the \"I'm so happy for you\" in your guests' own voices. Our vintage-style telephone sits on a table at your event, and guests simply pick up the receiver, wait for the beep and say what is on their mind.</p><p>It is one of the easiest additions to any celebration, because guests need no instructions. They have been leaving voicemails their whole lives.</p>",
@@ -41,13 +41,6 @@
      "Reserve the telephone online, with the date checked against our calendar."
     ]
    ]
-  },
-  {
-   "t": "video",
-   "id": "video-audio-guest-book",
-   "eyebrow": "See it in action",
-   "h2": "Introducing the telephone guest audiobook",
-   "html": "<p>This short video from ZandZ360 shows the telephone on a styled table and explains how guests use it.</p>"
   },
   {
    "t": "split",
