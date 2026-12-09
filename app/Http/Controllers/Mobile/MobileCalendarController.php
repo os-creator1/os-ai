@@ -281,6 +281,17 @@ class MobileCalendarController extends MobileController
         return $this->transition($request, $workspaceUid, $businessUid, $locationUid, $appointmentUid, 'cancel');
     }
 
+    /** Outcome of a meeting that already started: it happened (completed) or the contact did not show. */
+    public function complete(Request $request, string $workspaceUid, string $businessUid, string $locationUid, string $appointmentUid): JsonResponse
+    {
+        return $this->transition($request, $workspaceUid, $businessUid, $locationUid, $appointmentUid, 'complete');
+    }
+
+    public function noShow(Request $request, string $workspaceUid, string $businessUid, string $locationUid, string $appointmentUid): JsonResponse
+    {
+        return $this->transition($request, $workspaceUid, $businessUid, $locationUid, $appointmentUid, 'no_show');
+    }
+
     private function transition(Request $request, string $workspaceUid, string $businessUid, string $locationUid, string $appointmentUid, string $action): JsonResponse
     {
         $scope = $this->scope($request, $workspaceUid, $businessUid, $locationUid);
@@ -293,8 +304,16 @@ class MobileCalendarController extends MobileController
         [$business, $location] = $scope;
         $actorId = (int) $this->actor($request)->id;
 
+        if (in_array($action, ['complete', 'no_show'], true) && Carbon::parse($appointment->start_at)->isFuture()) {
+            return $this->fail('validation_failed', 'You can set the outcome once the meeting has started.', 422);
+        }
+
         try {
-            if ($action === 'cancel') {
+            if ($action === 'complete') {
+                $this->booking->complete($appointment, $actorId);
+            } elseif ($action === 'no_show') {
+                $this->booking->markNoShow($appointment, $actorId);
+            } elseif ($action === 'cancel') {
                 $this->booking->cancel($appointment, $actorId, mb_substr((string) $request->input('reason', ''), 0, 255) ?: null);
             } else {
                 $v = Validator::make($request->all(), ['date' => ['required', 'date_format:Y-m-d'], 'time' => ['required', 'date_format:H:i']]);

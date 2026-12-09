@@ -158,6 +158,10 @@ export function createApi({ baseUrl, getToken, onUnauthorized, fetchImpl }: Deps
       call<Appointment>('POST', `${base(s)}/calendar/locations/${encodeURIComponent(locationUid)}/appointments/${encodeURIComponent(uid)}/reschedule`, b),
     cancelAppointment: (s: Scope, locationUid: string, uid: string, reason?: string) =>
       call<Appointment>('POST', `${base(s)}/calendar/locations/${encodeURIComponent(locationUid)}/appointments/${encodeURIComponent(uid)}/cancel`, { reason }),
+    completeAppointment: (s: Scope, locationUid: string, uid: string) =>
+      call<Appointment>('POST', `${base(s)}/calendar/locations/${encodeURIComponent(locationUid)}/appointments/${encodeURIComponent(uid)}/complete`, {}),
+    noShowAppointment: (s: Scope, locationUid: string, uid: string) =>
+      call<Appointment>('POST', `${base(s)}/calendar/locations/${encodeURIComponent(locationUid)}/appointments/${encodeURIComponent(uid)}/no-show`, {}),
     pipelines: (s: Scope) => call<Pipeline[]>('GET', `${base(s)}/opportunities/pipelines`),
     board: (s: Scope, pipelineUid: string | undefined, status: DealStatus | 'all', q: string) =>
       call<Board>('GET', `${base(s)}/opportunities?status=${status}${pipelineUid ? `&pipeline=${encodeURIComponent(pipelineUid)}` : ''}${q ? `&q=${encodeURIComponent(q)}` : ''}`),

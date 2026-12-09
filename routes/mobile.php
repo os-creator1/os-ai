@@ -77,6 +77,8 @@ Route::middleware(['auth:sanctum', EnsureMobileToken::class])->group(function ()
             Route::get('appointments/{appointmentUid}', [MobileCalendarController::class, 'show'])->name('calendar.show');
             Route::post('appointments/{appointmentUid}/reschedule', [MobileCalendarController::class, 'reschedule'])->middleware('throttle:30,1')->name('calendar.reschedule');
             Route::post('appointments/{appointmentUid}/cancel', [MobileCalendarController::class, 'cancel'])->middleware('throttle:30,1')->name('calendar.cancel');
+            Route::post('appointments/{appointmentUid}/complete', [MobileCalendarController::class, 'complete'])->middleware('throttle:30,1')->name('calendar.complete');
+            Route::post('appointments/{appointmentUid}/no-show', [MobileCalendarController::class, 'noShow'])->middleware('throttle:30,1')->name('calendar.no-show');
         });
         Route::prefix('opportunities')->group(function () {
             Route::get('pipelines', [MobileOpportunityController::class, 'pipelines'])->name('opportunities.pipelines');

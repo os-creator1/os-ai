@@ -109,6 +109,36 @@ class MobileCalendarTest extends CalendarJourneyTestCase
         $show()->assertJsonPath('data.meeting.join_url', null);
     }
 
+    public function test_the_outcome_of_a_started_meeting_can_be_set_once_and_never_before_it_starts(): void
+    {
+        $worker = $this->bookableStaff($this->locationA);
+        $type = $this->typeWithStaff($this->locationA, $worker);
+        $loc = $this->locationA->uid;
+        $contact = $this->contactUidAt($this->locationA);
+        $book = fn (string $time) => $this->api('POST', "calendar/locations/{$loc}/appointments", [
+            'booking_type_uid' => $type->uid, 'contact_uid' => $contact, 'date' => '2027-03-01', 'time' => $time,
+        ])->assertCreated()->json('data.uid');
+        $first = $book('10:00');
+        $second = $book('14:00');
+
+        // Not started yet (time is frozen on 2027-02-25): refused, nothing changes.
+        $this->api('POST', "calendar/locations/{$loc}/appointments/{$first}/no-show")->assertStatus(422);
+        $this->api('POST', "calendar/locations/{$loc}/appointments/{$first}/complete")->assertStatus(422);
+        $this->api('GET', "calendar/locations/{$loc}/appointments/{$first}")->assertJsonPath('data.status', 'scheduled');
+
+        // The meetings are now in the past.
+        \Illuminate\Support\Carbon::setTestNow('2027-03-02 12:00:00 UTC');
+        $this->api('POST', "calendar/locations/{$loc}/appointments/{$first}/no-show")->assertOk()->assertJsonPath('data.status', 'no_show');
+        $this->api('POST', "calendar/locations/{$loc}/appointments/{$second}/complete")->assertOk()->assertJsonPath('data.status', 'completed');
+
+        // An outcome is final: it cannot be changed or cancelled afterwards.
+        $this->api('POST', "calendar/locations/{$loc}/appointments/{$first}/complete")->assertStatus(422)->assertJsonPath('error.code', 'booking_refused');
+        $this->api('GET', "calendar/locations/{$loc}/appointments/{$first}")->assertJsonPath('data.status', 'no_show');
+
+        // A bad token is 401.
+        $this->api('POST', "calendar/locations/{$loc}/appointments/{$second}/no-show", [], 'bad-token')->assertUnauthorized();
+    }
+
     public function test_a_taken_slot_is_a_409_that_carries_fresh_availability_and_books_nothing_twice(): void
     {
         $worker = $this->bookableStaff($this->locationA);
