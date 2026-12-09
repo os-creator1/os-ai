@@ -1,0 +1,96 @@
+{
+ "kind": "hub",
+ "name": "Photo Booth Services",
+ "hero_img": "dance-360",
+ "bands": [
+  {
+   "t": "split",
+   "eyebrow": "Four ways to capture it",
+   "h2": "Photo booths, audio guest book and add-ons from one Houston company",
+   "html": "<p>ZandZ360 rents the experiences guests talk about after an event: a Signature 360 photo booth, a digital selfie booth, a telephone audio guest book, and the backdrops, props and red carpet that dress them. You can book one, or combine them so guests have a place to dance, a place to pose and a place to leave a message.</p><p>Not sure which suits your event? The table below compares them side by side, and the pages for each booth go deeper on what is included.</p>"
+  },
+  {
+   "t": "cards",
+   "eyebrow": "Choose your booth",
+   "h2": "Our photo booth rentals",
+   "items": [
+    [
+     "360-photo-booth-rental",
+     "360 Photo Booth Rental",
+     "$300 for 2 hours. Slow-motion and spin videos with an on-site attendant.",
+     "event-360-green"
+    ],
+    [
+     "selfie-booth-rental",
+     "Selfie Booth Rental",
+     "$200 for 2 hours, or $300 all day as a drop-off.",
+     "selfie-ring-light"
+    ],
+    [
+     "audio-guest-book-rental",
+     "Audio Guest Book Rental",
+     "A telephone that records messages up to 2.5 minutes each.",
+     "audio-guest-book"
+    ],
+    [
+     "add-ons",
+     "Backdrops, Props and Red Carpet",
+     "Dress the booth to match your event.",
+     "red-carpet"
+    ]
+   ]
+  },
+  {
+   "t": "table",
+   "eyebrow": "Compare",
+   "h2": "Which photo booth fits your event?",
+   "head": [
+    "Service",
+    "Best for",
+    "Attendant",
+    "Price"
+   ],
+   "rows": [
+    [
+     "Signature 360 Photo Booth",
+     "Dance floors, big entrances and videos guests share",
+     "Yes, dedicated on-site",
+     "$300 for 2 hours, +$99 per extra hour"
+    ],
+    [
+     "Selfie Booth Experience",
+     "Receptions and parties that want unlimited photo sessions",
+     "When included in your package",
+     "$200 for 2 hours, +$100 per extra hour"
+    ],
+    [
+     "\"Snap & Share\" All-Day Drop-Off",
+     "All-day events, open houses and hosts who want hands-off",
+     "No, add-on available",
+     "$300 for the day"
+    ],
+    [
+     "Telephone Audio Guest Book",
+     "Weddings, showers and milestone birthdays",
+     "Not needed",
+     "Request a quote"
+    ]
+   ],
+   "html": "<p>Texas taxes, travel fees and applicable service fees are additional. Every package can be customized with backdrops, props and branding.</p>"
+  }
+ ],
+ "faqs": [
+  {
+   "q": "Can I book more than one booth?",
+   "a": "Yes. You can pair the 360 booth with a selfie booth or the audio guest book. Request a quote listing everything you want and we will price it together."
+  },
+  {
+   "q": "Which booth is best for a wedding?",
+   "a": "We suggest the 360 booth for the dance floor and the audio guest book for the welcome table. The selfie booth fits cocktail hour or an all-day venue."
+  },
+  {
+   "q": "How far ahead should I book?",
+   "a": "As early as possible, especially for peak wedding and holiday seasons. Last-minute bookings are sometimes possible depending on our schedule."
+  }
+ ]
+}

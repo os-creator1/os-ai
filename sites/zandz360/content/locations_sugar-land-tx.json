@@ -1,0 +1,34 @@
+{
+ "kind": "city",
+ "city": "Sugar Land",
+ "hero_img": "motion-blur-360",
+ "near": [
+  "houston-tx",
+  "katy-tx",
+  "pearland-tx"
+ ],
+ "bands": [
+  {
+   "t": "split",
+   "eyebrow": "Sugar Land photo booths",
+   "h2": "Hotel ballrooms and Town Square celebrations",
+   "html": "<p>Sugar Land hosts plan everything from hotel receptions to country club banquets. The Houston Marriott Sugar Land lists a large ballroom area, Sugar Creek Country Club lists a ballroom for groups of 50 to 600, and Sugar Land Town Square is a favorite setting for weddings.</p><p>In ballrooms like these, a 360 photo booth gives the dance floor a focal point, while a selfie booth beside the registration table gives guests something to do while they wait for dinner.</p>"
+  },
+  {
+   "t": "split",
+   "eyebrow": "Planning in Sugar Land",
+   "h2": "Corporate events and receptions",
+   "html": "<p>Sugar Land's hotels and event halls also host company events. For those, a branded overlay with your logo and colors turns every photo and 360 video into marketing your attendees share for you. The all-day selfie drop-off suits open houses and festivals.</p><p>Milano Event Center in Lake Pointe is listed for up to 250 seated guests, a size where a single 360 booth and a selfie booth together can keep up with the crowd.</p>"
+  }
+ ],
+ "faqs": [
+  {
+   "q": "Do you rent photo booths in Sugar Land?",
+   "a": "Yes. ZandZ360 serves Houston and surrounding areas including Sugar Land. Share your venue and date for a quote, and note that travel fees can apply."
+  },
+  {
+   "q": "What does a photo booth rental in Sugar Land cost?",
+   "a": "The Signature 360 Photo Booth is $300 for 2 hours, the hourly Selfie Booth Experience is $200 for 2 hours and the all-day selfie drop-off is $300. Texas taxes, travel fees and applicable service fees are additional."
+  }
+ ]
+}

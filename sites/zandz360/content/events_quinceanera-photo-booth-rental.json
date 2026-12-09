@@ -1,0 +1,70 @@
+{
+ "kind": "event",
+ "name": "Quinceañera Photo Booth Rental",
+ "hero_img": "dance-360-b",
+ "topics": [
+  "quinceañera"
+ ],
+ "bands": [
+  {
+   "t": "split",
+   "eyebrow": "Quinceañeras",
+   "h2": "Step into adulthood with a booth made for the occasion",
+   "html": "<p>A quinceañera is a cultural milestone with a court, a waltz, a dress and a family that has waited years for the day. ZandZ360 adds glamour and flair to the celebration with a 360 booth and selfie booth that fit the energy of the party.</p><p>Backdrops and props can reflect the quinceañera's own style, from the colors of the dress to the theme of the court, so the photos feel like hers.</p>"
+  },
+  {
+   "t": "media",
+   "img": "dance-360",
+   "eyebrow": "On the dance floor",
+   "h2": "A 360 booth for the court and the guests",
+   "html": "<p>The [[360-photo-booth-rental|360 photo booth]] gives the court and friends a place to dance in front of a camera. Friends and family can pile onto the platform together, and the videos make easy social posts afterwards.</p><p>For the family table, a [[selfie-booth-rental|selfie booth]] with a custom overlay carries the quinceañera's name and date on every photo, GIF and boomerang.</p>"
+  },
+  {
+   "t": "checks",
+   "eyebrow": "Made for her day",
+   "h2": "How we customize a quinceañera booking",
+   "items": [
+    [
+     "Custom backdrop and props.",
+     "Pick colors and props that reflect her style."
+    ],
+    [
+     "Overlay with her name and date.",
+     "Every photo, GIF and video carries the celebration's details."
+    ],
+    [
+     "Instant sharing.",
+     "Guests receive their photos by text, email or QR code so the party keeps moving."
+    ],
+    [
+     "Attendant on site.",
+     "A dedicated attendant helps guests use the booth throughout the event."
+    ]
+   ]
+  },
+  {
+   "t": "split",
+   "eyebrow": "Planning",
+   "h2": "Quinceañera photo booth planning tips",
+   "html": "<p>Think about the flow of the evening. The waltz and the surprise dance are the high points, so schedule the 360 booth to open right after them, while the guests are energized and dressed to impress.</p><p>Add an [[audio-guest-book-rental|audio guest book]] so family can record birthday wishes in their own voices, and consider a [[add-ons|red carpet entrance]] for the grand arrival.</p><p>Venues for quinceañeras vary widely, so tell us where yours is. Our [[locations|service area pages]] list event spaces and vendors we suggest around Houston.</p>"
+  }
+ ],
+ "faqs": [
+  {
+   "q": "Can the booth match my quinceañera theme?",
+   "a": "Yes. Customizable backdrops and props let the booth reflect the quinceañera's unique style, and overlays can carry her name and date."
+  },
+  {
+   "q": "Which booth is best for a quinceañera?",
+   "a": "The 360 booth is a favorite for dancing and video clips, while the selfie booth suits family photos and photo strips. You can book both."
+  },
+  {
+   "q": "Do guests get their photos right away?",
+   "a": "Yes. Guests can receive photos and videos quickly by text, email or QR code."
+  },
+  {
+   "q": "Which areas do you serve?",
+   "a": "We primarily serve Houston and surrounding areas, including quinceañeras at halls and banquet venues. Farther venues may carry an additional fee, so send your venue address with your quote request."
+  }
+ ]
+}

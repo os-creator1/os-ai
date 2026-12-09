@@ -1,0 +1,70 @@
+{
+ "kind": "event",
+ "name": "Baby Shower Photo Booth Rental",
+ "hero_img": "audio-guest-book",
+ "topics": [
+  "baby shower"
+ ],
+ "bands": [
+  {
+   "t": "split",
+   "eyebrow": "Baby showers",
+   "h2": "Take the baby shower up ten notches",
+   "html": "<p>A baby shower is an afternoon of games, gifts and family. A photo booth turns it into something guests actively take part in, with props, poses and videos that become keepsakes for the new parents.</p><p>One baby shower host said ZandZ360 took the shower \"up 10 notches\", and that the team was on time, professional and entertaining.</p>"
+  },
+  {
+   "t": "media",
+   "img": "audio-guest-book",
+   "eyebrow": "Messages for the parents",
+   "h2": "Let guests leave advice and wishes",
+   "html": "<p>An [[audio-guest-book-rental|audio guest book]] suits a shower perfectly. Guests pick up the telephone, wait for the beep and leave advice, jokes or wishes for the parents-to-be and the baby, with each recording running up to 2.5 minutes.</p><p>Pair it with the [[selfie-booth-rental|selfie booth]], where a custom overlay carries the baby's name or the shower theme.</p>"
+  },
+  {
+   "t": "checks",
+   "eyebrow": "Shower details",
+   "h2": "Making the booth fit your shower",
+   "items": [
+    [
+     "Colors and theme.",
+     "Backdrop, props and overlay to match the palette."
+    ],
+    [
+     "Props.",
+     "A curated prop assortment that suits a family crowd."
+    ],
+    [
+     "Instant sharing.",
+     "Guests get their photos by text, email or QR code."
+    ],
+    [
+     "Booth length.",
+     "Book hours around the main part of the shower."
+    ]
+   ]
+  },
+  {
+   "t": "split",
+   "eyebrow": "Planning",
+   "h2": "Baby shower photo booth planning tips",
+   "html": "<p>Showers often happen in smaller rooms, so tell us the size of the space and where the gift table and food will sit. The selfie booth needs a clear 5 ft x 5 ft space, which is easier to find than a spot for a full platform.</p><p>Book a few weeks ahead if you can. We also sometimes handle last-minute dates, depending on our schedule.</p>"
+  }
+ ],
+ "faqs": [
+  {
+   "q": "Is a photo booth good for a baby shower?",
+   "a": "Yes. Guests get props, poses and videos to share, and the parents get keepsakes. An audio guest book adds spoken advice and wishes."
+  },
+  {
+   "q": "How long should I book for a shower?",
+   "a": "Book hours around the main part of the shower. The hourly selfie booth is $200 for 2 hours, and extra hours are $100 each."
+  },
+  {
+   "q": "Do you serve my area?",
+   "a": "We primarily serve Houston and surrounding areas, and may travel farther for an additional fee."
+  },
+  {
+   "q": "Do I need an attendant?",
+   "a": "The hourly experiences include one when part of your package, and the all-day drop-off can add one."
+  }
+ ]
+}

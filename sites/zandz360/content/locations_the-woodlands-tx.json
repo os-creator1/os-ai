@@ -1,0 +1,34 @@
+{
+ "kind": "city",
+ "city": "The Woodlands",
+ "hero_img": "ballroom-360",
+ "near": [
+  "houston-tx",
+  "katy-tx",
+  "sugar-land-tx"
+ ],
+ "bands": [
+  {
+   "t": "split",
+   "eyebrow": "The Woodlands photo booths",
+   "h2": "Resorts, conventions and estate weddings",
+   "html": "<p>The Woodlands is known for resort and convention venues. The Woodlands Resort is listed for up to 800 guests with indoor and outdoor space, and the Waterway Marriott Hotel & Convention Center is listed for up to 4,900.</p><p>At that scale, an event can use more than one booth. We can place a 360 booth on the dance floor and a selfie booth near the registration area, and add an audio guest book at the head table.</p>"
+  },
+  {
+   "t": "split",
+   "eyebrow": "Planning in The Woodlands",
+   "h2": "Weddings at estate venues",
+   "html": "<p>Wedding venues such as The Peach Orchard Venue, The Homestead and Iron Manor by Walters Wedding Estates give couples a more intimate, estate-style setting. A booth with a backdrop that matches the color palette and a red carpet entrance suits that look.</p><p>Because The Woodlands is farther north of our Houston base, a travel fee may apply, and your quote will list it. Call 346-327-6119 with your venue address to confirm.</p>"
+  }
+ ],
+ "faqs": [
+  {
+   "q": "Do you travel to The Woodlands?",
+   "a": "Yes. ZandZ360 serves Houston and surrounding areas including The Woodlands, where a travel fee may apply. Your quote shows the final total."
+  },
+  {
+   "q": "What does a photo booth rental in The Woodlands cost?",
+   "a": "The Signature 360 Photo Booth is $300 for 2 hours, the hourly Selfie Booth Experience is $200 for 2 hours and the all-day selfie drop-off is $300. Texas taxes, travel fees and applicable service fees are additional."
+  }
+ ]
+}

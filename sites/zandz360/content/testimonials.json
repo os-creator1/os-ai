@@ -1,0 +1,24 @@
+{
+ "kind": "reviews",
+ "name": "Reviews",
+ "hero_img": "dance-360-b",
+ "topics": [],
+ "bands": [
+  {
+   "t": "split",
+   "eyebrow": "What hosts say",
+   "h2": "Reviews from ZandZ360 clients and guests",
+   "html": "<p>Reviews are the best way to judge a photo booth company before you book. These are the words of past hosts and guests, quoted exactly, with their names. Reviews marked Google were left on our Google profile.</p><p>When you read any photo booth company's reviews, look for the same things hosts mention here: arriving on time, a friendly attendant who joins the fun, quality photos and videos, and quick access to the results.</p>"
+  },
+  {
+   "t": "allreviews"
+  },
+  {
+   "t": "split",
+   "eyebrow": "Your turn",
+   "h2": "Booked with us? Leave a review",
+   "html": "<p>If we photographed your event, a Google review helps the next host find us. Tell people what you booked, how the attendant helped your guests and how quickly you received your photos.</p><p>Ready to plan your own date? Browse our [[services|photo booth rentals]] or [[contact-us|contact us]] to check availability.</p>"
+  }
+ ],
+ "faqs": []
+}

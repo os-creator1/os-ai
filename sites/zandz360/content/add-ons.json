@@ -1,0 +1,77 @@
+{
+ "kind": "service",
+ "name": "Photo Booth Add-Ons",
+ "hero_img": "red-carpet",
+ "topics": [
+  "add-on"
+ ],
+ "bands": [
+  {
+   "t": "split",
+   "eyebrow": "Customize your booking",
+   "h2": "Backdrops, props and overlays that make it yours",
+   "html": "<p>Every ZandZ360 event is different, so the booth can be dressed to match. Add-ons turn a photo booth into part of your event's design: the colors of your backdrop, the words on your overlay, the props in your guests' hands.</p><p>Let us know your preferences when you request a quote, and we will tailor a package for your event.</p>"
+  },
+  {
+   "t": "checks",
+   "eyebrow": "What you can customize",
+   "h2": "Add-ons and customization options",
+   "items": [
+    [
+     "Backdrops.",
+     "A selection of backdrops is part of our packages, and the selfie booth experience includes a sequin backdrop."
+    ],
+    [
+     "Props.",
+     "A curated prop assortment: sunglasses, signs and more for guests to hold."
+    ],
+    [
+     "Custom overlays and filters.",
+     "Your event name, date, logo or message on every photo, GIF, boomerang or 360 video."
+    ],
+    [
+     "Template designs.",
+     "Browse our collection of customizable templates so your overlay does not start from a blank page."
+    ],
+    [
+     "Branding.",
+     "Company logos and brand colors for corporate events and product launches."
+    ],
+    [
+     "Booth attendant.",
+     "A professional attendant can be added to the all-day selfie drop-off."
+    ]
+   ]
+  },
+  {
+   "t": "media",
+   "id": "red-carpet",
+   "img": "red-carpet",
+   "eyebrow": "Red carpet experience",
+   "h2": "Elevate your event's entrance",
+   "html": "<p>A red carpet, gold stanchions and velvet ropes turn the walk to the photo booth into an entrance. Guests step onto the carpet and pose between the ropes as if arriving at a premiere, and the 360 platform waits at the end of the runway.</p><p>It works for any celebration where you want the photo area to feel like part of the show: a [[events_wedding-photo-booth-rental|wedding]] grand entrance, a [[events_quinceanera-photo-booth-rental|quinceañera]], a milestone [[events_birthday-photo-booth-rental|birthday]] or a [[events_corporate-photo-booth-rental|corporate gala]]. Ask us about the red carpet when you request your quote.</p>"
+  },
+  {
+   "t": "media",
+   "img": "props-table",
+   "flip": true,
+   "eyebrow": "Props",
+   "h2": "A prop table guests actually use",
+   "html": "<p>Props give shy guests something to do with their hands. Our prop assortment sits on a draped table beside the booth, with signs, sunglasses and photo accessories for every age.</p><p>Tell us your theme and we will help you choose props that fit it, whether that is black and gold, a school color scheme or a baby shower palette.</p>"
+  }
+ ],
+ "faqs": [
+  {
+   "q": "What add-ons can I choose?",
+   "a": "Backdrops, props, custom overlays and filters, branding, template designs, a red carpet entrance and, with the all-day drop-off, a booth attendant."
+  },
+  {
+   "q": "Can the overlay match my event theme?",
+   "a": "Yes. Overlays and filters can show your event name, date, logo or a special message, and our template collection gives you a starting point."
+  },
+  {
+   "q": "How much do add-ons cost?",
+   "a": "Add-on pricing depends on your event and package, so request a quote or call 346-327-6119 and we will itemize it."
+  }
+ ]
+}
