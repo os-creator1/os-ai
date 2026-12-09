@@ -159,7 +159,7 @@
                                     <div class="mgw-chips" data-summary-chips>
                                         @foreach ($answerFields as $field)
                                             @php $picked = in_array($field['key'], $conf->summary, true); @endphp
-                                            <button type="button" class="mgw-pick {{ $picked ? 'is-on' : '' }}" data-key="{{ $field['key'] }}" aria-pressed="{{ $picked ? 'true' : 'false' }}">@include('customer.business.forms._icon', ['n' => 'check', 'style' => 'width:13px;height:13px']){{ $field['label'] }}</button>
+                                            <button type="button" class="mgw-pick {{ $picked ? 'is-on' : '' }}" data-key="{{ $field['key'] }}" title="{{ $field['label'] }}" aria-pressed="{{ $picked ? 'true' : 'false' }}">@include('customer.business.forms._icon', ['n' => 'check', 'style' => 'width:13px;height:13px']){{ $field['label'] }}</button>
                                         @endforeach
                                     </div>
                                     <div data-summary-inputs>
@@ -257,7 +257,7 @@
                 [].forEach.call(inputs.querySelectorAll('input'), function (inp, i) {
                     var chip = f.querySelector('.mgw-pick[data-key="' + inp.value + '"]');
                     if (!chip) { return; }
-                    var r = el('div', 'mgw-ty-row'); r.appendChild(el('span', '', chip.textContent.trim())); r.appendChild(document.createTextNode(examples[i % examples.length])); rowsEl.appendChild(r);
+                    var r = el('div', 'mgw-ty-row'); r.appendChild(el('span', '', chip.textContent.trim().slice(0, 24))); r.appendChild(document.createTextNode(examples[i % examples.length])); rowsEl.appendChild(r);
                 });
                 var n = 0;
                 steps.forEach(function (s) {
