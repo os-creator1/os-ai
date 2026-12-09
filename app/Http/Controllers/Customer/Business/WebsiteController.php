@@ -564,59 +564,11 @@ class WebsiteController extends CustomerBaseController
 
         abort_unless($page !== null, 404);
 
-        $media = app(\App\Library\Website\Media\WebsiteMediaPayload::class);
-        $assetsByUid = $website->assets()->get()->keyBy('uid')->map(fn ($asset) => $media->forAsset($asset))->all();
-
-        $formsByUid = $website->forms()->get()->keyBy('uid')->map(fn ($form) => [
-            'uid' => $form->uid,
-            'name' => $form->name,
-            'fields' => $form->fields,
-            'submit_label' => $form->submit_label,
-        ])->all();
-
-        // Contract §19 — preview renders the CURRENT DRAFT, never the
-        // published revision. Normalized to the exact same shape the
-        // public renderer feeds public.website.page (contract §7.3's
-        // resolved contact_details values are intentionally NOT
-        // pre-resolved here — preview shows live Business state exactly
-        // as it will be resolved at the NEXT publish, per §7.3).
-        return view('public.website.page', [
-            'website' => $website,
-            'websiteMeta' => ['name' => $website->name, 'theme' => $website->theme ?? []],
-            'page' => (object) [
-                'uid' => $page->uid,
-                'slug' => $page->slug,
-                'title' => $page->title,
-                'seo' => (object) [
-                    'seo_title' => $page->seo_title,
-                    'meta_description' => $page->meta_description,
-                    'noindex' => $page->noindex,
-                ],
-            ],
-            'sections' => $media->enrichSections($this->catalogReferences->resolveSections($page->sections ?? [], (int) $website->business_id)),
-            'assetsByUid' => $assetsByUid,
-            'formsByUid' => $formsByUid,
-            'isPreview' => true,
-            'navigationPages' => $website->pages()->orderBy('sort_order')->orderBy('id')->get()->map(fn ($candidate) => [
-                'uid' => $candidate->uid,
-                'title' => $candidate->title,
-                'is_home' => $candidate->is_home,
-                'slug' => $candidate->slug,
-                'has_form' => collect($candidate->sections ?? [])->contains(fn ($section) =>
-                    ($section['type'] ?? null) === 'form' ||
-                    (($section['type'] ?? null) === 'forms_module_form' &&
-                        app(\App\Library\Website\Forms\WebsiteFormsModuleReferences::class)
-                            ->renderable((array) ($section['data'] ?? []), $website, true) !== null)
-                ),
-                'service_uid' => ($candidate->page_intent['service_uid'] ?? null)
-                    ?: (str_starts_with((string) $candidate->slug, 'service-')
-                        ? collect($candidate->sections ?? [])->map(fn ($section) => $section['data']['service_uid'] ?? null)->filter()->first()
-                        : null),
-                'role' => $candidate->page_role,
-                'place' => $candidate->page_role === 'location' ? ($candidate->page_intent['place'] ?? null) : null,
-                'url' => route('customer.workspaces.businesses.website.preview', [$workspaceUid, $businessUid, $candidate->uid]),
-            ])->all(),
-        ]);
+        return view('public.website.page', app(\App\Library\Website\Preview\WebsiteDraftView::class)->data(
+            $website,
+            $page,
+            fn ($candidate) => route('customer.workspaces.businesses.website.preview', [$workspaceUid, $businessUid, $candidate->uid]),
+        ));
     }
 
     public function generate(Request $request, string $workspaceUid, string $businessUid): RedirectResponse

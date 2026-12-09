@@ -48,6 +48,7 @@ class TrustHosts extends Middleware
         return array_filter([
             $this->allSubdomainsOfApplicationUrl(),
             ...$this->photoBoothHostPatterns(),
+            ...$this->previewHostPatterns(),
             ...$this->activeCustomDomainPatterns(),
         ]);
     }
@@ -64,6 +65,18 @@ class TrustHosts extends Middleware
             fn (string $host) => '^'.preg_quote($host, '#').'$',
             \App\Library\FreeTools\Context::landingHosts(),
         );
+    }
+
+    /**
+     * The website preview host (config app.website_preview_host, and its www form): an exact, operator-configured name, never taken from a request.
+     *
+     * @return array<int, string>
+     */
+    private function previewHostPatterns(): array
+    {
+        $host = strtolower(trim((string) config('app.website_preview_host')));
+
+        return $host === '' ? [] : ['^'.preg_quote($host, '#').'$', '^'.preg_quote('www.'.$host, '#').'$'];
     }
 
     /**

@@ -82,7 +82,41 @@ class Website extends Model
             if (empty($website->public_id)) {
                 $website->public_id = (string) Str::uuid();
             }
+            if (empty($website->preview_code)) {
+                $website->preview_code = static::newPreviewCode();
+            }
         });
+    }
+
+    /**
+     * A fresh, unused numeric preview code: five digits, and one more digit only when five-digit codes keep colliding (a quarter hundred
+     * random tries per length), so the address stays short for as long as it can.
+     */
+    public static function newPreviewCode(?\Closure $isTaken = null): string
+    {
+        $isTaken ??= fn (string $code): bool => static::where('preview_code', $code)->exists();
+
+        for ($digits = 5; $digits <= 12; $digits++) {
+            for ($try = 0; $try < 25; $try++) {
+                $code = str_pad((string) random_int(0, (int) (10 ** $digits) - 1), $digits, '0', STR_PAD_LEFT);
+                if (! $isTaken($code)) {
+                    return $code;
+                }
+            }
+        }
+
+        throw new \RuntimeException('No free website preview code.');
+    }
+
+    /** The public, login-free address of this site's draft, or null when it has a real domain (that domain is its address then). */
+    public function previewUrl(?string $slug = null): ?string
+    {
+        $host = (string) config('app.website_preview_host');
+        if ($host === '' || $this->preview_code === null || $this->activePrimaryDomain() !== null) {
+            return null;
+        }
+
+        return 'https://'.$host.'/preview'.$this->preview_code.($slug === null || $slug === '' ? '' : '/'.$slug);
     }
 
     public function business(): BelongsTo
