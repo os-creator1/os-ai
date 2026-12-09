@@ -177,7 +177,9 @@ class SeoAuditBoundaryTest extends TestCase
             'duplicate_meta_description',
             'page_marked_noindex',
             'asset_missing_alt',
-        ], SeoAuditRuleRegistry::ruleKeys(), 'Contract 18 §8.7 fixes the v1 rule inventory exactly.');
+            // Rule set v2: area pages that read the same once the place names are set aside (doorway pages).
+            'place_page_near_duplicate',
+        ], SeoAuditRuleRegistry::ruleKeys(), 'Contract 18 §8.7 fixes the rule inventory exactly (v1 eight + the v2 area-page rule).');
     }
 
     public function test_every_rule_template_uses_only_that_rules_declared_facts(): void
