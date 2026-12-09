@@ -19,25 +19,25 @@
         display: flex;
         flex-wrap: wrap;
         gap: .25rem;
-        border-bottom: 1px solid var(--color-border, #E5E1DA);
+        border-bottom: 1px solid #E9E4DF;
     }
 
     .calendar-subnav-link {
         display: inline-flex;
         align-items: center;
-        gap: .375rem;
-        padding: .5rem .25rem;
+        gap: .5rem;
+        padding: .75rem .25rem;
         margin-bottom: -1px;
-        font-size: .8125rem;
-        font-weight: 500;
-        color: var(--color-text-muted, #6F6D67);
+        font-size: .90625rem;
+        font-weight: 600;
+        color: #6B625E;
         border-bottom: 2px solid transparent;
         text-decoration: none;
         white-space: nowrap;
     }
 
     .calendar-subnav-link + .calendar-subnav-link {
-        margin-left: 1rem;
+        margin-left: 1.5rem;
     }
 
     .calendar-subnav-link:hover {
@@ -46,8 +46,8 @@
     }
 
     .calendar-subnav-link.is-active {
-        color: var(--color-primary, #B5524C);
-        border-bottom-color: var(--color-primary, #B5524C);
+        color: #8F3B35;
+        border-bottom-color: #B4514A;
     }
 
     .calendar-change-location {
@@ -632,63 +632,75 @@
        Booking types — list cards, colour picker, live summary
     --------------------------------------------------------------- */
     .calendar-module-head-actions[hidden] { display: none !important; }
+    .calendar-module-header .text-page-title { font-size: 1.75rem; font-weight: 800; letter-spacing: -.02em; color: #1F1A19; }
+    .calendar-module-header .text-caption { font-size: .875rem; color: #6B625E; }
+    .calendar-module-head-actions .btn { min-height: 44px; padding: 0 1rem; border-radius: .625rem; font-weight: 600; background: #B4514A; border-color: #B4514A; color: #fff; }
+    .calendar-module-head-actions .btn:hover { background: #8F3B35; border-color: #8F3B35; color: #fff; }
 
-    .bt-intro {
-        margin: 0 0 1rem;
-        max-width: 44rem;
-        font-size: .8125rem;
-        color: var(--color-text-muted, #6F6D67);
-    }
-    .bt-intro strong { color: var(--color-text-primary, #262522); }
+    .bt-wrap { display: flex; flex-direction: column; gap: 1rem; }
+    .bt-intro { margin: 0; font-size: .90625rem; color: #4A4340; }
+    .bt-intro strong { font-weight: 700; color: #1F1A19; }
+    .bt-intro-note { font-size: .78rem; color: #6B625E; }
 
-    .bt-card {
-        position: relative;
-        overflow: hidden;
-        padding-left: .25rem;
+    .bt-warn {
+        display: flex; align-items: center; gap: .75rem; padding: .75rem 1rem;
+        border-radius: 1rem; background: #FFFBF2; border: 1px solid #F0DDB4; font-size: .875rem; color: #1F1A19;
     }
-    .bt-card::before {
-        content: "";
-        position: absolute;
-        top: .875rem;
-        bottom: .875rem;
-        left: .625rem;
-        width: .25rem;
-        border-radius: var(--radius-full, 999px);
-        background: var(--bt-accent, var(--color-border-strong, var(--color-border)));
+    .bt-warn > .ds-icon { flex: none; color: #7A4A05; }
+    .bt-warn-text { flex: 1; min-width: 0; }
+    .bt-warn-link { font-size: .84rem; font-weight: 700; color: #8F3B35; text-decoration: none; white-space: nowrap; }
+    .bt-warn-link:hover { color: #B4514A; text-decoration: underline; }
+
+    .bt-list { background: #fff; border: 1px solid #E9E4DF; border-radius: 1rem; overflow: hidden; }
+    .bt-row {
+        display: grid; grid-template-columns: 6px minmax(0, 1fr) auto; gap: 1rem; align-items: center;
+        padding: 1rem 1.125rem 1rem 0; border-top: 1px solid #F0EBE6;
     }
-    .bt-card-top {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: .5rem 1rem;
-        padding: .875rem 1.125rem .875rem 1.25rem;
+    .bt-row:first-child { border-top: 0; }
+    .bt-bar { align-self: stretch; border-radius: 0 4px 4px 0; background: var(--bt-accent, #D6CFC8); }
+    .bt-main { display: flex; flex-direction: column; gap: .5rem; min-width: 0; }
+    .bt-title { display: flex; flex-wrap: wrap; align-items: center; gap: .625rem; }
+    .bt-card-name { margin: 0; font-size: 1rem; font-weight: 700; color: #1F1A19; overflow-wrap: anywhere; }
+    .bt-pill { display: inline-flex; align-items: center; height: 24px; padding: 0 .6rem; border-radius: 999px; font-size: .75rem; font-weight: 700; background: #F1EDE9; color: #5E5652; }
+    .bt-pill.is-on { background: #E3F3EA; color: #17693F; }
+    .bt-facts { display: flex; flex-wrap: wrap; gap: .25rem 1rem; font-size: .84rem; color: #5E5652; }
+    .bt-facts > span { display: inline-flex; align-items: center; gap: .375rem; }
+    .bt-notready { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; font-size: .84rem; color: #7A4A05; }
+    .bt-notready > .ds-icon { flex: none; }
+    .bt-inactive { margin: 0; font-size: .84rem; color: #6B625E; }
+    .bt-actions { display: flex; align-items: center; gap: .5rem; }
+    .bt-link {
+        display: flex; align-items: center; gap: .5rem; height: 34px; padding: 0 .25rem 0 .75rem; border-radius: .6rem;
+        background: #F6F4F1; font-size: .8rem; color: #5E5652; max-width: 22.5rem; min-width: 0;
     }
-    .bt-card-name { margin: 0 0 .3125rem; font-size: .9375rem; font-weight: 600; color: var(--color-text-primary, #262522); overflow-wrap: anywhere; }
-    .bt-card-facts { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem .75rem; font-size: .75rem; color: var(--color-text-muted, #6F6D67); }
-    .bt-card-facts > span { display: inline-flex; align-items: center; gap: .25rem; }
-    .bt-card-bottom { padding: 0 1.125rem .875rem 1.25rem; }
-    .bt-link-row {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: .5rem .75rem;
-        padding: .5rem .5rem .5rem .75rem;
-        border-radius: var(--radius-md, .625rem);
-        background: var(--color-surface-secondary, #FBFAF7);
-        border: 1px solid var(--color-border-subtle, var(--color-border));
+    .bt-link > .ds-icon { flex: none; color: #8A817C; }
+    .bt-link > span:not(.bt-copied) { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: ui-monospace, Menlo, monospace; font-size: .78rem; }
+    .bt-copied { font-size: .72rem; font-weight: 700; color: #17693F; white-space: nowrap; }
+    .bt-ib {
+        width: 38px; height: 38px; border-radius: .6rem; border: 1px solid #E1DBD5; background: #fff; color: #4A4340;
+        display: inline-flex; align-items: center; justify-content: center; padding: 0; flex: none; cursor: pointer; list-style: none;
     }
-    .bt-link-url {
-        display: inline-flex;
-        align-items: center;
-        gap: .375rem;
-        flex: 1 1 14rem;
-        min-width: 0;
-        font-size: .75rem;
-        color: var(--color-text-secondary, var(--color-text-muted));
+    .bt-ib:hover { background: #FBF9F7; color: #1F1A19; }
+    .bt-ib.is-bare { width: 28px; height: 28px; border: 0; background: transparent; }
+    .bt-ib::-webkit-details-marker { display: none; }
+    .bt-edit {
+        display: inline-flex; align-items: center; justify-content: center; min-height: 38px; padding: 0 .875rem; border-radius: .6rem;
+        border: 1px solid #E1DBD5; background: #fff; font-size: .875rem; font-weight: 600; color: #2E2826; text-decoration: none;
     }
-    .bt-link-url > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .bt-link-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+    .bt-edit:hover { background: #FBF9F7; color: #1F1A19; text-decoration: none; }
+    .bt-more { position: relative; }
+    .bt-menu {
+        position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; min-width: 12rem; padding: .25rem;
+        background: #fff; border: 1px solid #E9E4DF; border-radius: .75rem; box-shadow: 0 8px 24px rgba(31, 26, 25, .12);
+    }
+    .bt-menu button { width: 100%; min-height: 40px; padding: 0 .75rem; border: 0; border-radius: .5rem; background: none; text-align: left; font-size: .875rem; font-weight: 600; color: #2E2826; cursor: pointer; }
+    .bt-menu button:hover { background: #FBF0EE; color: #8F3B35; }
+    .bt-foot { margin: 0; display: flex; align-items: center; gap: .375rem; font-size: .78rem; color: #6B625E; }
+    @media (max-width: 860px) {
+        .bt-row { grid-template-columns: 6px minmax(0, 1fr); }
+        .bt-actions { grid-column: 2; flex-wrap: wrap; }
+        .bt-link { flex: 1 1 100%; max-width: none; }
+    }
 
     .bt-colors { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
     .bt-swatch {
