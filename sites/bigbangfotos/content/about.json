@@ -1,0 +1,82 @@
+{
+ "type": "plain",
+ "hero": "logo",
+ "lead": "Big Bang Fotos is an Atlanta photo booth company that makes you the star. We are the sidekick.",
+ "bands": [
+  {
+   "h": "About Big Bang Fotos",
+   "p": [
+    "Big Bang Fotos provides stylish, interactive and customizable photo booth rentals for weddings, parties, corporate events, school events and celebrations throughout Atlanta and the surrounding areas. Our line is simple: you're the star, we're the sidekick.",
+    "We offer six booth experiences, a roaming photographer, event photography and keepsake stations: print, digital, 360, AI, glam and roamer booths, plus keychains and trading cards. Every one is designed around your event, with custom photo designs, premium backdrops and a professional attendant."
+   ]
+  },
+  {
+   "h": "Who we work with",
+   "p": [
+    "We have worked with organizations and families across Atlanta. Our clients have included Six Flags Over Georgia, MARTA, Waymo, Georgia Tech, Nagarro, Footlocker Atlanta, Grady Hospital and Home Chef, along with weddings, birthdays, school events and reunions. You can see prints from many of these events in our gallery."
+   ]
+  },
+  {
+   "h": "Why hosts choose us",
+   "p": [
+    "Hosts book Big Bang Fotos for a few simple reasons: a professional attendant at every booth, custom designs for every event, instant sharing, and a booking process with four clear steps. We are based in Atlanta and travel up to 75 miles for events."
+   ],
+   "cards": [
+    [
+     "Professional attendants",
+     "Your booth is run by a person who helps guests and keeps things moving."
+    ],
+    [
+     "Custom designs",
+     "Photo strips, overlays and layouts made for your event."
+    ],
+    [
+     "Instant sharing",
+     "Guests get their photos and videos right away."
+    ],
+    [
+     "Clear booking",
+     "Select, book, sign and pay the retainer."
+    ]
+   ]
+  },
+  {
+   "h": "Where to find us",
+   "p": [
+    "Big Bang Fotos is at 650 Ponce De Leon Ave NE Ste. 300 2647, Atlanta, GA 30308. We are open from 7am to 2am. Call (404) 918-1205 or email contactus@bigbangfotos.com to check your date."
+   ],
+   "links": [
+    [
+     "contact",
+     "Contact Big Bang Fotos in Atlanta",
+     ""
+    ],
+    [
+     "get-a-quote",
+     "Get a photo booth quote in Atlanta",
+     ""
+    ],
+    [
+     "locations",
+     "Photo booth rental locations near Atlanta",
+     ""
+    ]
+   ]
+  }
+ ],
+ "faq": [
+  [
+   "How do I book a photo booth with Big Bang Fotos?",
+   "Booking takes four steps: select your experience, complete the booking form, sign the contract and pay the retainer. Start with the quote form on this page or call (404) 918-1205 and we will check your date."
+  ],
+  [
+   "How much does a photo booth rental cost?",
+   "Photo booth rentals start at $175 per hour. The final price depends on the experience you choose, the hours you need and the add-ons you pick, so send us your date and location and we will quote it."
+  ],
+  [
+   "How far do you travel?",
+   "We are based in Atlanta and travel up to 75 miles for events. If your venue is farther away, ask us and we will tell you what is possible."
+  ]
+ ],
+ "gallery": []
+}
