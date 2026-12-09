@@ -8,6 +8,12 @@ on:
       - 'app/Library/GoogleBusinessProfile/**'
       - 'app/Library/GoogleBusinessProfilePerformance/**'
       - 'app/Http/Controllers/Customer/Business/GoogleBusinessProfileController.php'
+      - 'app/Http/Controllers/Customer/Business/GbpPublishingController.php'
+      - 'app/Library/GbpPublishing/**'
+      - 'app/Jobs/GbpPublishing/**'
+      - 'app/Models/GbpPublishItem.php'
+      - 'app/Enums/GoogleBusinessProfile/**'
+      - 'tests/Feature/GbpPublishing/**'
       - 'resources/views/customer/business/googleBusinessProfile/**'
       - 'tests/Feature/GoogleBusinessProfile/**'
       - 'tests/Feature/Security/GoogleBusinessProfileSecurityTest.php'
@@ -80,3 +86,5 @@ jobs:
           tests/Feature/GoogleBusinessProfile/GoogleBusinessProfileTenancyTest.php
           tests/Feature/GoogleBusinessProfile/GoogleBusinessProfileBindingTest.php
           tests/Feature/Security/GoogleBusinessProfileSecurityTest.php
+          tests/Feature/GbpPublishing
+          tests/Unit/GoogleAds/GoogleAdsEnumPinsTest.php

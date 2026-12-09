@@ -1303,6 +1303,18 @@
         });
 
         /*
+        | Google publishing queue (docs/product/GBP-PUBLISHING.md) — its own group, deliberately outside the contracted
+        | `gbp.` route set: posts, photo uploads and review replies wait here until a person approves each item.
+        */
+        Route::prefix('{workspaceUid}/businesses/{businessUid}/gbp-queue')->name('businesses.gbp-queue.')->group(function () {
+            Route::get('/', 'Business\GbpPublishingController@queue')->name('index');
+            Route::post('/approve', 'Business\GbpPublishingController@approve')->middleware('throttle:30,1')->name('approve');
+            Route::post('/reject', 'Business\GbpPublishingController@reject')->middleware('throttle:30,1')->name('reject');
+            Route::post('/draft', 'Business\GbpPublishingController@draft')->middleware('throttle:6,1')->name('draft');
+            Route::post('/{itemUid}/update', 'Business\GbpPublishingController@update')->middleware('throttle:60,1')->name('update');
+        });
+
+        /*
         |----------------------------------------------------------------------
         | Business Email (Settings → Email) — the Business's own connected
         | Google / Microsoft mailbox and a manual send to a Contact.

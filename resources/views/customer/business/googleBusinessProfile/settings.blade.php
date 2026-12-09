@@ -120,7 +120,7 @@
                         Connect your Google account to view and compare your Business Profile listing.
                     @endif
                 </span>
-                <span class="gbps-readonly"><x-ds-icon name="lock-keyhole" :size="14" /> Read-only access to your Business Profile</span>
+                <span class="gbps-readonly"><x-ds-icon name="lock-keyhole" :size="14" /> {{ config('google_business_profile.publishing.enabled') ? 'Changes only the posts, photos and replies you approve' : 'Read-only access to your Business Profile' }}</span>
             </div>
             @if($isActive && ! empty($canManageGoogle) && count($bindings) > 0)
                 <form method="POST" action="{{ $refreshUrl }}">
