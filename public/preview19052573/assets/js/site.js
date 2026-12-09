@@ -59,6 +59,18 @@
     document.body.style.overflow = "hidden";
     show(i);
   }
+  // videos: the round play button starts the clip and then hands over to the browser's own controls
+  $$("video[data-poster]").forEach(function (v) { v.poster = v.getAttribute("data-poster"); });
+  $$(".frame-play").forEach(function (btn) {
+    var v = btn.parentNode.querySelector("video");
+    btn.addEventListener("click", function () {
+      v.controls = true;
+      btn.hidden = true;
+      var p = v.play();
+      if (p && p.catch) p.catch(function () { btn.hidden = false; });
+    });
+    v.addEventListener("ended", function () { v.controls = false; btn.hidden = false; });
+  });
   $$("[data-zoom]").forEach(function (b) {
     b.addEventListener("click", function () {
       var grid = $$("[data-zoom]", b.closest(".gallery") || document).filter(function (x) { return !x.closest("[hidden]"); });
