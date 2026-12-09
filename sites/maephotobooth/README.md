@@ -29,6 +29,7 @@ tools/
   extract.py     saved maephotobooth.com pages -> content/*.json
   media.py       downloaded originals -> site/media + content/_media.json
   name_media.py  renames media files after their alt text (descriptive file names)
+  preview.py     copies the site into a noindex preview folder (e.g. public/preview62741288 for the client preview)
   build.py       content -> site/**/index.html
   seo_check.py   re-runs the SEO audit on the built site (exit 1 if a fixable issue is found)
 ```
