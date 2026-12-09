@@ -85,6 +85,7 @@
                             <th scope="col">Reviews asked (30 days)</th>
                             <th scope="col">Website</th>
                             <th scope="col">To do</th>
+                            <th scope="col"><span class="visually-hidden">Report</span></th>
                         </tr>
                     </thead>
                     <tbody>
@@ -97,6 +98,7 @@
                                 <td>{{ $f['reviews_30d'] }}{{ $f['auto_reviews'] ? ' · automatic' : '' }}</td>
                                 <td>{{ ! $f['website_published'] ? 'Not published' : ($f['audit_critical'] > 0 ? $f['audit_critical'].' critical issues' : 'Live') }}</td>
                                 <td>{{ count($row['actions']) }}</td>
+                                <td><a href="{{ route('customer.workspaces.agency.seo.report', [$agencyWorkspace->uid, $row['business']->uid]) }}" data-report-link>Monthly report</a></td>
                             </tr>
                         @endforeach
                     </tbody>

@@ -22,8 +22,10 @@ Route: `customer.workspaces.agency.seo.index` / `.approve`.
 |---|---|---|
 | 100 | Connect their Google Business Profile | no active Business Profile connection |
 | 90 | Finish Google verification | connected, but no bound location has Voice of Merchant |
+| 85 | Their main Google category is "X": change it to "Photo booth rental service" | a photo-booth client whose **fresh** Google mirror has a main category without "photo booth" in it |
 | 80 | "<keyword>" fell from #x to #y on the map | a tracked local keyword's newest position is 3+ places worse than the one before, or left the map results |
 | 70 | Approve N Google posts and replies | drafts waiting in the publishing queue |
+| 65 | "<keyword>" is #n on the map: a post, photos and two reviews naming that city can lift it into the top 3 | a tracked map keyword's newest check is #4–#10 (best 3 per client; a keyword that just dropped is reported as a drop instead) |
 | 60 | Add venue and photos for N finished events | pending "After every event" follow-ups |
 | 55 | Save their Google review link | no location review link saved |
 | 50 | Turn on automatic review requests | link saved, automation off |
@@ -46,3 +48,45 @@ activity, new reviews, then website and citations. Change them here and nowhere 
   client Businesses.
 * **Rank data** comes from the existing rank tracking (`seo_rank_observations`, local checks, the last 45 days). The board never
   calls a rank provider.
+
+## Starter keywords
+
+Each client's keywords page already offers the niche's suggested keywords for its own cities and services, and adds and
+tracks all of them in one click ("Track all suggestions"). The board's "Start tracking" action sends the agency there. Rank
+checks are paid, so the board never starts tracking for clients in bulk.
+
+## Monthly client report
+
+`GET {agency}/agency/seo/{business}/report?month=YYYY-MM` (default: last month) is a standalone, printable page.
+"Print or save as PDF" gives a clean page to send to the client. It shows:
+
+* the agency's white-label name and accent colour (the agency name when white label is off);
+* what was done that month: Google posts, photos and review replies published, review requests sent, and events added to the
+  website;
+* each tracked map search's position at the start and end of the month (the newest check before each edge);
+* the client's current top 5 "this week" actions as next month's plan, worded for the client ("your", not "their").
+
+The authority is the same as the board's. A Business that is not a current client, or a future month, is a 404.
+(`AgencySeoReport`.)
+
+## Weekly alert
+
+`SendAgencySeoDigest` runs on Mondays. Each eligible Agency's owner gets **one** in-app notification that sums up what needs
+them:
+
+* map drops;
+* wrong main Google categories;
+* clients with no review requests in 30 days;
+* wrong directory details;
+* Google drafts to approve;
+* searches just outside the top 3.
+
+Each line names up to three clients. When every client is on track, nothing is sent. At most one alert goes out per Agency per
+ISO week, however often the job runs.
+
+## Not built (and why)
+
+* **"Google profile changed" alerts**: the Google mirror is kept only when retention is turned on (off by default), so there
+  is usually nothing to compare against.
+* **Search Console "almost ranking" queries**: Search Console query data is not stored. "Almost top 3" uses rank tracking
+  instead.

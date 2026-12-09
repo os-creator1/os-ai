@@ -5,8 +5,10 @@ namespace App\Library\LocalSeo;
 use App\Enums\GoogleBusinessProfile\GoogleConnectionProduct;
 use App\Enums\GoogleBusinessProfile\GoogleConnectionState;
 use App\Enums\Seo\SeoAuditRunStatus;
+use App\Enums\Business\BusinessIndustry;
 use App\Enums\Website\WebsiteStatus;
 use App\Models\Business;
+use App\Models\BusinessGoogleLocation;
 use App\Models\BusinessEventFollowUp;
 use App\Models\GbpPublishItem;
 use App\Models\Workspace;
@@ -25,6 +27,14 @@ final class AgencySeoBoard
 {
     /** A local position this many places worse than the previous check is a drop worth acting on. */
     public const RANK_DROP_PLACES = 3;
+
+    /** Map positions just outside the 3-pack: the cheapest wins, so they get their own action. */
+    public const ALMOST_FROM = 4;
+
+    public const ALMOST_TO = 10;
+
+    /** At most this many "almost top 3" keywords per client, best first, so the list stays a to-do list. */
+    public const MAX_ALMOST = 3;
 
     private const MAX_BUSINESSES = 300;
 
@@ -74,7 +84,9 @@ final class AgencySeoBoard
 
         $ids = array_map(fn (Business $business): int => (int) $business->id, $businesses);
         $workspaceUids = Workspace::query()->whereIn('id', array_unique(array_map(fn (Business $b): int => (int) $b->workspace_id, $businesses)))->pluck('uid', 'id');
-        $facts = $this->facts($ids, $now);
+        $photoBooth = array_values(array_map(fn (Business $b): int => (int) $b->id, array_filter($businesses,
+            fn (Business $b): bool => $b->industry === BusinessIndustry::PhotoBoothService)));
+        $facts = $this->facts($ids, $photoBooth, $now);
         $rows = [];
 
         foreach ($businesses as $business) {
@@ -113,8 +125,16 @@ final class AgencySeoBoard
             $add('verify_google', 90, 'Their Google location is not verified: finish verification on Google');
         }
 
+        if (($f['gbp_category'] ?? null) !== null) {
+            $add('gbp_category', 85, 'Their main Google category is "' . $f['gbp_category'] . '": change it to "Photo booth rental service" on Google');
+        }
+
         foreach ($f['rank_drops'] as $drop) {
             $add('rank_drop', 80, '"' . $drop['phrase'] . '" fell from #' . $drop['from'] . ' to #' . $drop['to'] . ' on the map');
+        }
+
+        foreach ($f['almost_top3'] ?? [] as $near) {
+            $add('almost_top3', 65, '"' . $near['phrase'] . '" is #' . $near['position'] . ' on the map: a post, photos and two reviews naming that city can lift it into the top 3');
         }
 
         if ($f['gbp_drafts'] > 0) {
@@ -158,7 +178,7 @@ final class AgencySeoBoard
      * @param  list<int>  $ids
      * @return array<int, array<string, mixed>>
      */
-    private function facts(array $ids, Carbon $now): array
+    private function facts(array $ids, array $photoBoothIds, Carbon $now): array
     {
         $count = fn (string $table, callable $scope): array => $scope(DB::table($table)->whereIn('business_id', $ids))
             ->groupBy('business_id')->pluck(DB::raw('count(*)'), 'business_id')->map(fn ($n): int => (int) $n)->all();
@@ -180,7 +200,8 @@ final class AgencySeoBoard
         $citationsWrong = $count('seo_citations', fn ($q) => $q->where('status', 'needs_correction'));
         $tracked = $count('seo_rank_targets', fn ($q) => $q->where('tracking_state', 'tracking'));
         $audit = $this->latestAuditCritical($ids);
-        $drops = $this->rankDrops($ids);
+        [$drops, $almost] = $this->rankSignals($ids, $now);
+        $categories = $this->wrongCategories($photoBoothIds, $now);
 
         $facts = [];
         foreach ($ids as $id) {
@@ -197,6 +218,8 @@ final class AgencySeoBoard
                 'citations_wrong' => $citationsWrong[$id] ?? 0,
                 'tracked_keywords' => $tracked[$id] ?? 0,
                 'rank_drops' => $drops[$id] ?? [],
+                'almost_top3' => $almost[$id] ?? [],
+                'gbp_category' => $categories[$id] ?? null,
                 'best_local_position' => null,
             ];
         }
@@ -224,42 +247,87 @@ final class AgencySeoBoard
     }
 
     /**
-     * Per tracked map (local) keyword: its newest two found positions. A drop is the newest being RANK_DROP_PLACES or
-     * more places worse, or the keyword leaving the map results it was in.
+     * Per tracked map (local) keyword, from its newest two checks in the last 45 days:
+     *  - a DROP is the newest being RANK_DROP_PLACES or more places worse, or the keyword leaving the map results it was in;
+     *  - ALMOST TOP 3 is the newest check finding it at ALMOST_FROM..ALMOST_TO (and not a drop: that is reported once).
      *
      * @param  list<int>  $ids
-     * @return array<int, list<array{phrase: string, from: int, to: int|string}>>
+     * @return array{0: array<int, list<array{phrase: string, from: int, to: int|string}>>, 1: array<int, list<array{phrase: string, position: int}>>}
      */
-    private function rankDrops(array $ids): array
+    private function rankSignals(array $ids, Carbon $now): array
     {
         $observations = DB::table('seo_rank_observations as o')
             ->join('seo_rank_targets as t', 't.id', '=', 'o.seo_rank_target_id')
             ->join('seo_keywords as k', 'k.id', '=', 't.seo_keyword_id')
             ->whereIn('o.business_id', $ids)->where('o.check_type', 'local')->where('t.tracking_state', 'tracking')
-            ->where('o.checked_at', '>=', now()->subDays(45))
+            ->where('o.checked_at', '>=', $now->copy()->subDays(45))
             ->orderBy('o.seo_rank_target_id')->orderByDesc('o.checked_at')->orderByDesc('o.id')
             ->limit(5000)
             ->get(['o.business_id', 'o.seo_rank_target_id', 'o.status', 'o.position', 'k.phrase']);
 
         $drops = [];
+        $almost = [];
         foreach ($observations->groupBy('seo_rank_target_id') as $series) {
             [$newest, $previous] = [$series->get(0), $series->get(1)];
+            $phrase = mb_substr((string) $newest->phrase, 0, 80);
+            $found = $newest->status === 'found' && $newest->position !== null;
 
-            if ($newest === null || $previous === null || $previous->status !== 'found' || $previous->position === null) {
+            if ($previous !== null && $previous->status === 'found' && $previous->position !== null
+                && (! $found || (int) $newest->position - (int) $previous->position >= self::RANK_DROP_PLACES)) {
+                $drops[(int) $newest->business_id][] = ['phrase' => $phrase, 'from' => (int) $previous->position, 'to' => $found ? (int) $newest->position : 'not shown'];
+
                 continue;
             }
 
-            $lost = $newest->status !== 'found' || $newest->position === null;
-            if ($lost || (int) $newest->position - (int) $previous->position >= self::RANK_DROP_PLACES) {
-                $drops[(int) $newest->business_id][] = [
-                    'phrase' => mb_substr((string) $newest->phrase, 0, 80),
-                    'from' => (int) $previous->position,
-                    'to' => $lost ? 'not shown' : (int) $newest->position,
-                ];
+            if ($found && (int) $newest->position >= self::ALMOST_FROM && (int) $newest->position <= self::ALMOST_TO) {
+                $almost[(int) $newest->business_id][] = ['phrase' => $phrase, 'position' => (int) $newest->position];
             }
         }
 
-        return $drops;
+        foreach ($almost as $id => $list) {
+            usort($list, fn (array $a, array $b): int => [$a['position'], $a['phrase']] <=> [$b['position'], $b['phrase']]);
+            $almost[$id] = array_slice($list, 0, self::MAX_ALMOST);
+        }
+
+        return [$drops, $almost];
+    }
+
+    /**
+     * Photo-booth clients whose Google profile (fresh read-only mirror only: an expired mirror is never shown as current)
+     * has a main category that is not a photo-booth one. The main category is the single strongest map-pack relevance
+     * signal Google has. Returns the current category name, by Business id.
+     *
+     * @param  list<int>  $ids
+     * @return array<int, string>
+     */
+    private function wrongCategories(array $ids, Carbon $now): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+
+        $wrong = [];
+        $bindings = BusinessGoogleLocation::query()->whereIn('business_id', $ids)->where('mirror_expires_at', '>', $now)
+            ->orderBy('id')->get(['id', 'business_id', 'profile_mirror', 'mirror_fetched_at', 'mirror_expires_at']);
+
+        foreach ($bindings as $binding) {
+            if (! $binding->mirrorIsFresh($now)) {
+                continue;
+            }
+
+            $category = trim((string) (((array) $binding->profile_mirror)['primary_category_name'] ?? ''));
+
+            if ($category !== '' && ! self::isPhotoBoothCategory($category)) {
+                $wrong[(int) $binding->business_id] ??= mb_substr($category, 0, 80);
+            }
+        }
+
+        return $wrong;
+    }
+
+    public static function isPhotoBoothCategory(string $category): bool
+    {
+        return (bool) preg_match('/photo\s*booth/i', $category);
     }
 
     /**
