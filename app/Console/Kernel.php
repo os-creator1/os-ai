@@ -297,6 +297,8 @@
             $schedule->job(new SweepGoogleBusinessProfilePerformance())->dailyAt('03:30');
             // Google publishing queue (docs/product/GBP-PUBLISHING.md): drafts daily, sends only approved items; no-op while off.
             $schedule->job(new \App\Jobs\GbpPublishing\ProcessGbpPublishing())->everyTenMinutes()->withoutOverlapping();
+            // Agency → Client SEO weekly alert: one in-app notification per Agency, only when a client needs it.
+            $schedule->job(new \App\Jobs\LocalSeo\SendAgencySeoDigest())->weeklyOn(1, '7:40')->withoutOverlapping();
 
             // Platform Automations: state-based triggers every 15 minutes, and the
             // announcement lifecycle (publish due / expire lapsed) every minute.

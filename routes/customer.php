@@ -1050,6 +1050,12 @@
         // White Label → Analytics: the Agency's own landing-page funnel (read-only, same authority as the other tabs).
         Route::get('{workspaceUid}/agency/white-label/analytics', 'Agency\AgencyWebsiteAnalyticsController@show')
             ->name('agency.white-label.analytics');
+        // Client SEO (docs/product/AGENCY-SEO-BOARD.md): every managed client's SEO on one page, and bulk approval of their
+        // Google drafts. Same Agency authority as Clients (404 otherwise).
+        Route::get('{workspaceUid}/agency/seo', 'Agency\AgencySeoBoardController@index')->name('agency.seo.index');
+        Route::get('{workspaceUid}/agency/seo/{businessUid}/report', 'Agency\AgencySeoBoardController@report')->name('agency.seo.report');
+        Route::post('{workspaceUid}/agency/seo/approve', 'Agency\AgencySeoBoardController@approve')
+            ->middleware('throttle:30,1')->name('agency.seo.approve');
         Route::post('{workspaceUid}/agency/white-label', 'Agency\AgencyWhiteLabelController@update')
             ->middleware('throttle:30,1')->name('agency.white-label.update');
         Route::post('{workspaceUid}/agency/white-label/domain', 'Agency\AgencyWhiteLabelController@attachDomain')
