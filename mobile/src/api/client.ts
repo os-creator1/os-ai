@@ -34,6 +34,16 @@ type Deps = {
 };
 
 /** Thin typed client for /api/mobile/v1. Every call is bounded by a timeout; errors are ApiError. */
+/** What to say when the server's reply isn't in our error format (a crash, a proxy page, a missing route). Never just "Request failed". */
+export function fallbackMessage(status: number, serverMessage?: unknown): string {
+  const text = typeof serverMessage === 'string' && serverMessage.trim() !== '' ? serverMessage.trim() : null;
+  if (status >= 500) return `The server hit an error (HTTP ${status}). Try again; if it keeps happening, tell support.`;
+  if (status === 404) return 'The server does not have this feature yet (HTTP 404). It may need updating.';
+  if (status === 429) return 'Too many tries. Wait a minute and try again.';
+  if (status === 413) return 'That file is too large to send (HTTP 413).';
+  return text ? `${text} (HTTP ${status})` : `Request failed (HTTP ${status}).`;
+}
+
 export function createApi({ baseUrl, getToken, onUnauthorized, fetchImpl }: Deps) {
   const f = fetchImpl ?? fetch;
 
@@ -52,7 +62,7 @@ export function createApi({ baseUrl, getToken, onUnauthorized, fetchImpl }: Deps
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
         if (res.status === 401 && auth) onUnauthorized();
-        throw new ApiError(res.status, json?.error?.code ?? 'error', json?.error?.message ?? 'Request failed', json?.error?.retryable === true, json?.error?.send_uid ?? null, json?.error?.slots ?? null);
+        throw new ApiError(res.status, json?.error?.code ?? 'error', json?.error?.message ?? fallbackMessage(res.status, json?.message), json?.error?.retryable === true, json?.error?.send_uid ?? null, json?.error?.slots ?? null);
       }
       return raw || json.data === undefined ? json : json.data;
     } catch (e) {
