@@ -199,6 +199,7 @@ function roleOfProperty(prop) {
 const usage = new Map();   // --name -> Set('bg' | 'text' | 'border')
 const defs = new Map();    // --name -> literal colour of its first definition
 const mixed = new Set();   // used as more than one role (e.g. a brand ink that is a link colour AND a hover fill)
+const inline = new Map();  // --name -> Set(role) for uses in inline style="" attributes, which this script cannot rewrite
 
 function roleOfVariable(name) {
     const n = name.toLowerCase();
@@ -206,11 +207,37 @@ function roleOfVariable(name) {
     if (/(brand|primary|accent)$/.test(n)) return null;
     const roles = usage.get(n);
     if (roles && roles.size === 1) return [...roles][0];
-    if (roles && roles.size > 1) return null; // mixed: rewritten at each use site instead (see ruleToDark)
+    // mixed: rewritten at each use site instead (see ruleToDark) — unless an inline style="" consumer exists, which
+    // can't be rewritten, so the definition follows that consumer and the other uses are restated at their site.
+    if (roles && roles.size > 1) return inlinePrimary(n);
     // never referenced in a colour property: fall back to its name
     if (/(line|border|rule|ring|divider|hair|stroke|outline)/.test(n)) return 'border';
     if (/(bg|wash|soft|surface|tint|track|skel|fill|neutral|card|panel|chip|hover|tile|well|pill|zebra|stripe|bar|sunk|canvas|field)/.test(n)) return 'bg';
     return 'text';
+}
+
+function inlinePrimary(name) {
+    const r = inline.get(name);
+    if (!r) return null;
+    return r.has('text') ? 'text' : [...r][0];
+}
+
+/** inline style="..." attributes in a Blade file's markup (the <style> blocks are handled separately) */
+function collectInlineUsage(php) {
+    const markup = maskBlade(php.replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, ''));
+    for (const m of markup.matchAll(/\bstyle\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)) {
+        for (const d of splitDeclarations(m[1] ?? m[2] ?? '')) {
+            const role = roleOfProperty(d.prop);
+            if (!role || d.prop.startsWith('--')) continue;
+            for (const v of d.value.matchAll(/var\(\s*(--[\w-]+)/g)) {
+                const k = v[1].toLowerCase();
+                if (!inline.has(k)) inline.set(k, new Set());
+                inline.get(k).add(role);
+                if (!usage.has(k)) usage.set(k, new Set());
+                usage.get(k).add(role);
+            }
+        }
+    }
 }
 
 function collectUsage(nodes) {
@@ -341,16 +368,44 @@ function ruleToDark(selector, body) {
                 const key = name.toLowerCase();
                 const lit = mixed.has(key) && defs.get(key);
                 const c = lit && parseColor(lit);
-                const mapped = c && mapColor(role, c);
-                return mapped || m;
+                if (!c) return m;
+                const primary = inlinePrimary(key);
+                if (primary) return role === primary ? m : (mapColor(role, c) || lit); // definition follows the inline consumer
+                return mapColor(role, c) || m;
             });
             if (swapped !== base) rewritten = swapped;
         }
         if (rewritten === null) continue;
         out.push(`${d.prop}: ${rewritten}${important ? ' !important' : ''}`);
     }
+    // Every generated selector gains `html.dark-layout` (+0,1,1), so a base rule's dark override now outranks a source
+    // state rule such as `.bk-dy.on`. When this rule is a more specific variant of a rule that was overridden for the same
+    // property, restate its own (unchanged) value at the same raised specificity so the state keeps winning.
+    const changedNow = out.length > 0;
+    const ownClasses = selectors.map((x) => lastCompoundClasses(x));
+    for (const d of decls) {
+        const role = roleOfProperty(d.prop);
+        if (!role || d.prop.startsWith('--')) continue;
+        if (out.some((o) => family(o.slice(0, o.indexOf(':')).trim()) === family(d.prop))) continue;
+        const shadowed = overridden.some((e) => e.props.has(family(d.prop)) && e.selector !== selector &&
+            e.classes.some((ec) => ec.size && ownClasses.some((oc) => [...ec].every((c) => oc.has(c)) && oc.size > ec.size)));
+        if (shadowed) out.push(`${d.prop}: ${d.value}`);
+    }
+    if (!restating && changedNow) {
+        const props = new Set(out.map((o) => family(o.slice(0, o.indexOf(':')).trim())));
+        overridden.push({ selector, props, classes: ownClasses });
+    }
     audit(selector, decls, out);
     return out.length ? `${selectors.join(',\n')} { ${out.join('; ')}; }` : '';
+}
+
+/** shorthand and longhand colour properties fight each other (`border` vs `border-color`): compare by family */
+const family = (prop) => (/^background(-color)?$/.test(prop) ? 'background' : /^border/.test(prop) || /^outline/.test(prop) ? 'border' : prop);
+let overridden = [];     // rules (of the current file) that received a dark override, with the properties they set
+let restating = false;   // pass B: state rules restate their own values
+function lastCompoundClasses(sel) {
+    const last = sel.replace(/^html\.dark-layout\s+/, '').split(/\s*[\s>+~]\s*(?![^(]*\))/).filter(Boolean).pop() || '';
+    return new Set([...last.matchAll(/\.([\w-]+)/g)].map((m) => m[1]));
 }
 
 const warnings = [];
@@ -442,9 +497,13 @@ function generate() {
     }
     // pass 1: how is each custom property used?  pass 2: emit the dark counterparts
     for (const f of files) for (const b of f.blocks) collectUsage(b);
+    for (const { file, kind } of collect()) if (kind === 'blade') collectInlineUsage(readFileSync(file, 'utf8'));
     for (const [name, roles] of usage) if (roles.size > 1) mixed.add(name);
     for (const { rel, blocks } of files) {
         currentFile = rel;
+        overridden = []; restating = false;
+        blocks.forEach((b) => walk(b));          // pass A: which base rules get an override (and for which properties)
+        restating = true;
         const rules = blocks.flatMap((b) => walk(b));
         if (rules.length) sections.push(`/* ${rel} */\n${rules.join('\n')}`);
     }
