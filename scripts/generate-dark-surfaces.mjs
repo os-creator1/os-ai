@@ -142,7 +142,11 @@ function mapColor(role, c) {
     const { h, s, l } = toHsl(c);
     const neutral = chroma(c) < (role === 'text' ? TEXT_NEUTRAL : SURFACE_NEUTRAL);
     // Translucent white is an overlay designed for dark fills (spinners, glass, hover wash): already right.
-    if (c.r > 245 && c.g > 245 && c.b > 245 && (c.a < 1 || role === 'border')) return null;
+    if (c.r > 245 && c.g > 245 && c.b > 245) {
+        // a mostly-opaque white fill is a light page surface (a footer strip), not an overlay: give it a faint light wash
+        if (role === 'bg' && c.a >= 0.5 && c.a < 1) return `rgb(255 255 255 / ${(c.a * 0.12).toFixed(3)})`;
+        if (c.a < 1 || role === 'border') return null;
+    }
     // Translucent dark wash (hover/zebra rows): invert to a translucent light wash.
     if (role === 'bg' && c.a <= 0.12 && neutral && l < 0.3) return `rgb(255 255 255 / ${Math.min(0.14, c.a * 1.2).toFixed(3)})`;
     const wrap = (out) => (c.a < 1 ? `color-mix(in srgb, ${out} ${Math.round(c.a * 100)}%, transparent)` : out);
@@ -353,7 +357,8 @@ function ruleToDark(selector, body) {
     // A fill that keeps its (light) colour in dark mode — e.g. a yellow badge — keeps its dark text too.
     const lightFillStays = hasBgFill && bgColor.a >= 0.9 && toHsl(bgColor).l >= 0.5 && mapColor('bg', bgColor) === null;
 
-    for (const d of decls) {
+    const changed = new Map(); // declaration index -> dark value
+    for (const [idx, d] of decls.entries()) {
         const role = roleOfProperty(d.prop);
         if (!role) continue;
         if (role === 'text' && !d.prop.startsWith('--') && lightFillStays) continue;
@@ -376,7 +381,7 @@ function ruleToDark(selector, body) {
             if (swapped !== base) rewritten = swapped;
         }
         if (rewritten === null) continue;
-        out.push(`${d.prop}: ${rewritten}${important ? ' !important' : ''}`);
+        changed.set(idx, `${d.prop}: ${rewritten}${important ? ' !important' : ''}`);
     }
     // Every generated selector gains `html.dark-layout` (+0,1,1), so an override of a base rule would outrank any source
     // rule that sets the same property and was not itself overridden (`.bk-dy.on`, or a standalone `.nt-btn-primary`
@@ -384,14 +389,13 @@ function ruleToDark(selector, body) {
     // cascade is replicated instead: in a file where a property family is overridden anywhere, every unchanged
     // declaration of that family is restated verbatim at the same raised specificity, in source order.
     if (!restating) {
-        for (const o of out) touched.add(family(o.slice(0, o.indexOf(':')).trim()));
-    } else {
-        for (const d of decls) {
-            const role = roleOfProperty(d.prop);
-            if (!role || d.prop.startsWith('--') || !touched.has(family(d.prop))) continue;
-            if (out.some((o) => family(o.slice(0, o.indexOf(':')).trim()) === family(d.prop))) continue;
-            out.push(`${d.prop}: ${d.value}`);
-        }
+        for (const text of changed.values()) touched.add(family(text.slice(0, text.indexOf(':')).trim()));
+    }
+    // Emit in SOURCE ORDER: a shorthand followed by a longhand (`border: 0; border-bottom: 2px solid transparent`) must
+    // keep that order, so changed declarations and restated ones are interleaved exactly as they were written.
+    for (const [idx, d] of decls.entries()) {
+        if (changed.has(idx)) out.push(changed.get(idx));
+        else if (restating && roleOfProperty(d.prop) && !d.prop.startsWith('--') && touched.has(family(d.prop))) out.push(`${d.prop}: ${d.value}`);
     }
     audit(selector, decls, out);
     return out.length ? `${selectors.join(',\n')} { ${out.join('; ')}; }` : '';
