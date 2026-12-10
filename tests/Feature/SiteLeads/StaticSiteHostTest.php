@@ -89,7 +89,8 @@ class StaticSiteHostTest extends TestCase
      */
     private function fetch(string $url): TestResponse
     {
-        $response = $this->get($url);
+        // call(), not get(): get() trims the trailing slash that the clean folder URLs depend on.
+        $response = $this->call('GET', $url);
 
         if (! $response->baseResponse instanceof BinaryFileResponse) {
             return $response;
