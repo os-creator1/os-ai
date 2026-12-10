@@ -1,4 +1,0 @@
-{
- "_note": "Where quote requests go. Empty = the form opens the visitor's text app to the business phone. To send leads to a MotionGrove business, paste the embed address of that business's form deployment here, e.g. https://getmotiongrove.com/forms/<deployment uuid>?embed=1 (MotionGrove: Forms > the form > Deployments > Copy embed code; take the iframe src). Then run tools/build.py. The page that shows the form must be saved as a website origin on that form's deployment (MotionGrove: the deployment's embed settings > Your website): https://motiongrovebooth.com for the preview, https://zandz360.com for the live site.",
- "motiongrove_form_url": "https://getmotiongrove.com/forms/87bc152b-0c6b-4e81-9927-4d94dcc20fb4?embed=1"
-}

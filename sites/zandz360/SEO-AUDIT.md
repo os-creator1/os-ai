@@ -32,7 +32,7 @@ Audited on 9 Dec 2026 with `python3 -I tools/seo_check.py`: **23 pages, 0 FIX, 1
 ## What still needs the owner
 
 - Target cities (Houston, Katy, Sugar Land, The Woodlands, Pearland) were chosen from 'Houston and surrounding areas'. Confirm them, and give travel fees by city.
-- Quote form: no form-service endpoint exists, so it opens the visitor's messaging app addressed to 346-327-6119. Add an action URL to use a form service.
+- Quote form: leads post straight into the MotionGrove business with phone +13463276119 (registry entry in sites/site-leads.json); if that business is not found they fall back to email. Confirm the first real lead appears in the account.
 - Two uploaded poster files are byte-identical (the Signature 360 poster) and two are near-copies (the group on the platform); all are kept as asked. 12.jpg (a flyer with a QR code that does not scan) and 1.jpg (the logo) are not used.
 - Prices for the audio guest book, red carpet, backdrops and attendant add-on are not published anywhere. The poster says $150/hr for the 360 booth but the booking page says $300 for 2 hours plus $99 for each extra hour; the site uses the booking page.
 - Hours: the old site lists customer service Mon-Fri 8:00 AM-7:00 PM. Confirm they match the Google profile hours, and add holiday hours if any.
