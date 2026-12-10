@@ -131,9 +131,9 @@ class StaticSiteHostTest extends TestCase
     public function test_inner_pages_use_clean_folder_urls(): void
     {
         $this->fetch('https://alpha.example/services/')->assertOk()->assertSee('ALPHA services', false);
-        $this->fetch('https://alpha.example/services')->assertStatus(301)->assertHeader('Location', 'https://alpha.example/services/');
-        $this->fetch('https://alpha.example/services/index.html')->assertStatus(301)->assertHeader('Location', 'https://alpha.example/services/');
-        $this->fetch('https://alpha.example/index.html?x=1')->assertStatus(301)->assertHeader('Location', 'https://alpha.example/?x=1');
+        $this->fetch('https://alpha.example/services')->assertStatus(301)->assertHeader('Location', '/services/');
+        $this->fetch('https://alpha.example/services/index.html')->assertStatus(301)->assertHeader('Location', '/services/');
+        $this->fetch('https://alpha.example/index.html?x=1')->assertStatus(301)->assertHeader('Location', '/?x=1');
     }
 
     public function test_robots_txt_is_per_site(): void
