@@ -1,7 +1,7 @@
 {
  "slug": "digital-photo-booth-rental",
- "title": "Digital Photo Booth Rental | MAE Photo Booths LLC",
- "description": "Digital Photo Booth Rental: The Modern Standard for Illinois Events When you host a celebration in 2026, you aren’t just booking a venue; you are curating",
+ "title": "DSLR Digital Photo Booth Rental | MAE Photo Booths LLC",
+ "description": "DSLR Digital Photo Booth Rental: The Modern Standard for Illinois Events When you host a celebration in 2026, you aren’t just booking a venue; you are curating",
  "bands": [
   {
    "t": "band",
@@ -15,11 +15,21 @@
         {
          "t": "heading",
          "tag": "h2",
-         "text": "Digital Photo Booth Rental: The Modern Standard for Illinois Events"
+         "text": "DSLR Digital Photo Booth Rental: The Modern Standard for Illinois Events"
         },
         {
          "t": "html",
          "html": "<p>When you host a celebration in 2026, you aren’t just booking a venue; you are curating a digital legacy. A photo booth rental for parties has transitioned from a “nice-to-have” add-on to the central entertainment hub of modern Illinois events. Whether it is the milestone energy of a birthday party, the seasonal glow of a holiday event, or the deep nostalgia of a family or school reunion, Mae Photo Booth provides the interactive spark that turns guests into content creators. Based in Montgomery, IL, we provide white-glove service to Naperville, Aurora, Chicago, and the surrounding Fox Valley area.</p>"
+        },
+        {
+         "t": "html",
+         "html": "<p>Our <strong>DSLR Digital photo booth</strong> shoots on a professional mirrorless camera, not a tablet or phone camera. That means noticeably better picture quality: sharper detail, truer skin tones and cleaner photos in dim venues, on every print and every digital share.</p>"
+        },
+        {
+         "t": "img",
+         "src": "owner:2026-12/banquet-hall.jpg",
+         "alt": "",
+         "href": null
         },
         {
          "t": "html",
@@ -190,7 +200,7 @@
         },
         {
          "t": "html",
-         "html": "<ul><li><strong>The Sky 360 (High-Energy):<br></strong>An overhead camera orbits your guests while they dance and pose, creating high-definition slow-motion videos. This is the #1 choice for office reunions and milestone birthdays.</li></ul><ul><li><strong>The Magic Mirror (Elegant): <br></strong>A full-length, interactive mirror that interacts with guests using voice guidance and animations. It is the gold standard for formal holiday galas and milestone anniversaries.</li></ul><ul><li><strong>The Digital “Selfie” Station: <br></strong>Perfect for backyard parties in Oswego or Yorkville. This booth is compact, wireless, and delivers unlimited GIFs and Boomerangs straight to your guests’ devices.<br><br></li></ul><p><strong><em>Recommendation: A close-up of a guest holding their smartphone, showing a branded digital photo they just received via SMS. This highlights the “instant sharing” feature.</em></strong></p>"
+         "html": "<ul><li><strong>The Sky 360 (High-Energy):<br></strong>An overhead camera orbits your guests while they dance and pose, creating high-definition slow-motion videos. This is the #1 choice for office reunions and milestone birthdays.</li></ul><ul><li><strong>The Magic Mirror (Elegant): <br></strong>A full-length, interactive mirror that interacts with guests using voice guidance and animations. It is the gold standard for formal holiday galas and milestone anniversaries.</li></ul><ul><li><strong>The DSLR Digital Booth: <br></strong>Perfect for backyard parties in Oswego or Yorkville. This booth is compact, wireless, and delivers unlimited GIFs and Boomerangs straight to your guests’ devices. It shoots on a professional mirrorless camera, so photos come out sharper, with truer colour and better detail in dim venues than a tablet or phone-camera booth.<br><br></li></ul><p><strong><em>Recommendation: A close-up of a guest holding their smartphone, showing a branded digital photo they just received via SMS. This highlights the “instant sharing” feature.</em></strong></p>"
         }
        ]
       },
@@ -255,7 +265,7 @@
        "items": [
         {
          "q": "How much space does a photo booth rental for a birthday party need?",
-         "a": "<p>For our standard Mirror or Digital booths, we recommend an 8’x8’ area. Our Sky 360 booth requires a 12’x12’ footprint to ensure safety and enough room for your guests to move.</p>"
+         "a": "<p>For our standard Mirror or DSLR Digital booths, we recommend an 8’x8’ area. Our Sky 360 booth requires a 12’x12’ footprint to ensure safety and enough room for your guests to move.</p>"
         },
         {
          "q": "Can we customize the photo design for our school reunion?",

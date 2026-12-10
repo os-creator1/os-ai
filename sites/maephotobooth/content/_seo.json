@@ -1,7 +1,7 @@
 {
  "home": {
   "title": "Photo Booth Rental in Montgomery & Chicagoland | Mae Photo Booths LLC",
-  "description": "Mirror, 360, Sky 360 and digital photo booth rental from a Montgomery, IL team. Weddings, corporate events, grad parties and birthdays across Chicagoland."
+  "description": "Mirror, 360, Sky 360 and DSLR digital photo booth rental from a Montgomery, IL team. Weddings, corporate events, grad parties and birthdays across Chicagoland."
  },
  "360-photo-booth-rental": {
   "title": "360 Photo Booth Rental in Illinois | Mae Photo Booths LLC",
@@ -16,8 +16,8 @@
   "description": "Magic mirror photo booth rental for Illinois weddings, galas and corporate events. Full-length touch-screen mirror, DSLR-quality prints and a trained attendant."
  },
  "digital-photo-booth-rental": {
-  "title": "Digital Photo Booth Rental in Illinois | Mae Photo Booths LLC",
-  "description": "Digital photo booth rental with ring light, GIFs, boomerangs and instant QR sharing: a sleek, paperless booth for Illinois parties, weddings and work events."
+  "title": "DSLR Digital Photo Booth Rental in Illinois | Mae Photo Booths",
+  "description": "DSLR digital photo booth rental with a mirrorless camera for better picture quality, plus GIFs, boomerangs and instant QR sharing for Illinois events."
  },
  "unlimited-photo-booth-rental": {
   "title": "Unlimited Photo Booth Rental in Illinois | Mae Photo Booths LLC",
@@ -30,10 +30,10 @@
   "description": "Every Mae Photo Booths rental includes a trained attendant who runs the queue, helps guests, restocks props and fixes issues in real time, start to finish."
  },
  "services_photo-booths": {
-  "title": "Compare Our Photo Booths: Mirror, 360, Sky 360 & Digital",
-  "h1": "Compare Our Photo Booths: Mirror, 360, Sky 360 & Digital",
-  "sub": "Mirror, 360, Sky 360 and digital booths side by side: what each one does, what it costs to add on, and which events it suits.",
-  "description": "Compare mirror, 360, Sky 360 and digital photo booths: features, packages and the events each suits, plus the Confession PhotoBooth. Get a quote today."
+  "title": "Compare Our Photo Booths: Mirror, 360, Sky 360 & DSLR Digital",
+  "h1": "Compare Our Photo Booths: Mirror, 360, Sky 360 & DSLR Digital",
+  "sub": "Mirror, 360, Sky 360 and DSLR digital booths side by side: what each one does, what it costs to add on, and which events it suits.",
+  "description": "Compare mirror, 360, Sky 360 and DSLR digital photo booths: features, packages and the events each suits, plus the Confession PhotoBooth. Get a quote today."
  },
  "services_backdrops": {
   "title": "Photo Booth Backdrop Styles Collection | Mae Photo Booths LLC",
@@ -48,7 +48,7 @@
  "services": {
   "title": "Photo Booth & Backdrop Rental Services | Mae Photo Booths LLC",
   "h1": "Photo Booth & Backdrop Rental Services",
-  "description": "Every Mae Photo Booths service in one place: mirror, 360, Sky 360 and digital photo booths, attendants, unlimited packages and backdrop rental across Illinois."
+  "description": "All Mae Photo Booths services: mirror, 360, Sky 360 and DSLR digital photo booths, attendants, unlimited packages and backdrop rental across Illinois."
  },
  "events": {
   "title": "Photo Booth Rental for Events in Illinois | Mae Photo Booths LLC",
@@ -65,7 +65,7 @@
  },
  "events_photo-booth-for-graduation-parties": {
   "title": "Graduation Party Photo Booth Rental | Mae Photo Booths LLC",
-  "description": "Graduation party photo booth rental for the Class of 2026: Sky 360, mirror and digital booths with school-color templates. Book early, May and June fill fast."
+  "description": "Graduation party photo booth rental for the Class of 2026: Sky 360, mirror and DSLR digital booths with school colors. Book early: May and June fill fast."
  },
  "events_party-photo-booth-rental": {
   "title": "Party & Birthday Photo Booth Rental | Mae Photo Booths LLC",
@@ -80,11 +80,11 @@
  },
  "locations_montgomery-il": {
   "title": "Photo Booths for Montgomery, IL Events | Mae Photo Booths LLC",
-  "description": "Our home base. Photo booth rental in Montgomery, IL for weddings, parties and graduations: mirror, 360, Sky 360 and digital booths from a local team."
+  "description": "Our home base. Photo booth rental in Montgomery, IL for weddings, parties and graduations: mirror, 360, Sky 360 and DSLR digital booths from a local team."
  },
  "locations_aurora-il": {
   "title": "Photo Booth Rental Aurora, IL | Mae Photo Booths LLC",
-  "description": "Photo booth rental in Aurora, IL for weddings, grad parties and corporate events. Mirror, 360, Sky 360 and digital booths from our nearby Montgomery base."
+  "description": "Photo booth rental in Aurora, IL for weddings, grad parties and corporate events. Mirror, 360, Sky 360 and DSLR digital booths from our nearby Montgomery base."
  },
  "locations_naperville-il": {
   "title": "Photo Booth Rental Naperville, IL | Mae Photo Booths LLC",
@@ -92,15 +92,15 @@
  },
  "locations_oswego-il": {
   "title": "Photo Booth Rental Oswego, IL | Mae Photo Booths LLC",
-  "description": "Oswego photo booth rentals for weddings, birthdays and school events, minutes from our Montgomery base. Mirror, 360, Sky 360 and digital booths available."
+  "description": "Oswego photo booth rentals for weddings, birthdays and school events, minutes from our Montgomery base. Mirror, 360, Sky 360 and DSLR digital booths available."
  },
  "locations_plainfield-il": {
   "title": "Photo Booth Rental Plainfield, IL | Mae Photo Booths LLC",
-  "description": "Plainfield, IL photo booth rental for weddings, birthdays and graduation parties. Mirror, 360, Sky 360 and digital booths, set up and run by our attendant."
+  "description": "Plainfield, IL photo booth rental for weddings, birthdays and graduation parties. Mirror, 360, Sky 360 and DSLR digital booths, set up and run by our attendant."
  },
  "locations_joliet-il": {
   "title": "Photo Booth Rental Joliet, IL | Mae Photo Booths LLC",
-  "description": "Photo booths for Joliet weddings, galas and grad parties. Mirror, 360, Sky 360 and digital booths with custom print designs and an attendant. Free quote."
+  "description": "Photo booths for Joliet weddings, galas and grad parties. Mirror, 360, Sky 360 and DSLR digital booths with custom print designs and an attendant. Free quote."
  },
  "locations_chicago-il": {
   "title": "Photo Booth Rental Chicago, IL | Mae Photo Booths LLC",
@@ -109,12 +109,12 @@
  "locations_downers-grove-il": {
   "title": "Photo Booth Rental Downers Grove, IL | Mae Photo Booths LLC",
   "h1": "Photo Booth Rental in Downers Grove, IL",
-  "description": "Photo booth rental in Downers Grove, IL for office-park corporate events, DuPage County weddings and celebrations. Mirror, 360, Sky 360 and digital booths."
+  "description": "Photo booth rental in Downers Grove, IL for office-park corporate events, DuPage County weddings and celebrations. Mirror, 360, Sky 360 and DSLR digital booths."
  },
  "about-us": {
   "title": "About Our Montgomery, IL Photo Booth Team | Mae Photo Booths LLC",
   "h1": "About Mae Photo Booths – Montgomery, IL",
-  "sub": "A Montgomery-based team bringing mirror, 360, Sky 360 and digital photo booths to events across Chicagoland.",
+  "sub": "A Montgomery-based team bringing mirror, 360, Sky 360 and DSLR digital photo booths to events across Chicagoland.",
   "description": "Meet Mae Photo Booths LLC, a Montgomery, IL photo booth and backdrop rental company serving weddings, galas, corporate events and birthdays across Illinois."
  },
  "testimonials": {

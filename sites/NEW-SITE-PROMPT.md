@@ -21,6 +21,7 @@ Build a complete, local-SEO-audited static website for the business below. Use t
 - **Business name, exactly as on the Google Business Profile:**
 - **Google Business Profile link** (share link or Maps URL):
 - **Current website URL:**
+- **The business's own domain** (e.g. `brightsmilebooths.com`; it is connected only when I ask, see section 12):
 - **Permission:** I own this business's text, photos and reviews, or have the owner's permission to reuse them: **yes**
 - **Address / phone / email:**
 - **Hours** (incl. holidays):
@@ -42,7 +43,7 @@ Build a complete, local-SEO-audited static website for the business below. Use t
   - Do **not** ask where to host it.
   - Do **not** set up GitHub Pages, Netlify, Cloudflare or the client's own domain or host.
   - Do **not** ask for any login.
-  - Moving the site to the client's own domain later is my job, outside this task.
+  - Connecting the business's own domain is a separate step, done only when I ask (section 12). In this task, give the registry entry no `hosts`.
 - **Files:** only `sites/<folder name>/`, `public/preview<8 random digits>/`, and this site's own entry in `sites/site-leads.json`. No application code, routes, config, migrations or dependencies: the MotionGrove lead endpoint already exists (`app/Library/SiteLeads`, `POST /site-leads/{key}`).
 - **Database:** none. No production data, credentials or deployment.
 - **Verification** (commands run from `sites/<folder name>/`):
@@ -240,5 +241,40 @@ Look at every screenshot. Fix layout bugs, uneven columns, overflow, missing med
   - the owner questions;
   - the preview link `https://motiongrovebooth.com/preview<digits>/index.html`;
   - a **Sources** list of the websites used for the venue and vendor research.
+
+## 12. Connect the business's own domain (only when I ask)
+
+Do this only when I say something like "connect <domain>". The same MotionGrove server then serves the site at the root of that domain, from `sites/<folder name>/site`. No new server, host or Forge site is needed. This is how `zandz360.com` went live: the `hosts` list in `sites/site-leads.json` is read by `app/Library/SiteLeads/StaticSiteHosts.php` and served by `app/Http/Middleware/ServeStaticSiteHost.php`. Read both before starting.
+
+This is a new task under route 3 of `CLAUDE.md`: branch, PR and merge as in section 2. **Files:** only this site's entry in `sites/site-leads.json`, `tests/Feature/SiteLeads/StaticSiteHostTest.php`, and `sites/<folder name>/` plus its `public/preview<digits>/` if the canonical domain changes. No application code.
+
+1. **Check the domain first.** Use the bare domain (the apex, no `www.`):
+   - **DNS:** with Python's `socket.gethostbyname`, the apex and `www.<apex>` must resolve to the same IP as `motiongrovebooth.com`.
+   - **HTTPS:** `curl -sS -o /dev/null -w "%{http_code}" https://<apex>/`.
+     - The MotionGrove "400 Bad Request" page means DNS and HTTPS are ready, and only the registration is missing. Carry on.
+     - A 200 showing this site's own canonical means it's already connected. Just report that.
+     - A certificate error means HTTPS isn't set up for the domain.
+     - Anything else means it isn't pointed at the server.
+   - If DNS or HTTPS isn't ready, stop. Change nothing, and tell me exactly what to do:
+     - an `A` record for `@` and for `www`, both pointing to that IP, at the domain's registrar;
+     - in Forge, on the MotionGrove site: add `<apex>` and `www.<apex>` as domain aliases, then add a Let's Encrypt certificate that covers them.
+   - If this sandbox can't reach the domain at all, say so and continue. The CI test below is then the proof.
+2. **Register it.** In this site's entry only, add `"hosts": ["<apex>"]`, the apex only: `www` redirects to it automatically. Make sure `origins` includes `https://<apex>` and `https://www.<apex>`. Keep the file's existing format, and touch no other entry.
+3. **Make the apex the canonical address.** `ORIGIN` in `tools/build.py` must be exactly `https://<apex>`, with no `www`, because `www` redirects to the apex. If it changed: rebuild, run the checker until it reports 0 FIX, and regenerate the existing `public/preview<digits>/` with the same digits.
+4. **No clashes with `public/`.** None of the top-level names in `sites/<folder name>/site/` may also exist in `public/`, such as `css`, `js`, `images`, `fonts`, `vendor` or `preview…`. nginx would serve MotionGrove's file instead. Rename any clash in the site, then rebuild.
+5. **Update the test.** In `StaticSiteHostTest::test_the_real_zandz360_registration_serves_the_real_site`, remove this domain from the "not confirmed yet" `assertNull` lines. Add a test for this site in the same shape, checking:
+   - the home page's canonical;
+   - the CSS;
+   - one inner page;
+   - `robots.txt`;
+   - that a missing page returns 404;
+   - that `www` returns 301 to the apex.
+6. **Verify, PR, merge.** The "Static site lead intake (PHP + MySQL)" GitHub check runs these tests. It must pass on the final HEAD with a positive test count. Merge as in section 2.
+7. **After I deploy `main` on Forge**, check it live:
+   - `https://<apex>/` returns 200 with the site's own canonical;
+   - `https://www.<apex>/` returns 301 to the apex;
+   - one inner page returns 200.
+   - If the live check isn't possible yet, say "merged; live after the next Forge deploy of `main`".
+8. **Report:** the PR link, final HEAD and merge SHA, the test count, and the live check result. Also include the line "Leads from <apex> go to the MotionGrove business with phone <phone>".
 
 ====================================================================================================

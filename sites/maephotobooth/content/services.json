@@ -58,7 +58,7 @@
         {
          "t": "heading",
          "tag": "h3",
-         "text": "Digital Photo Booth Rental"
+         "text": "DSLR Digital Photo Booth Rental"
         },
         {
          "t": "html",
@@ -76,7 +76,7 @@
        "children": [
         {
          "t": "img",
-         "src": "https://maephotobooth.com/wp-content/uploads/2025/09/mirro.webp",
+         "src": "owner:2026-12/banquet-hall.jpg",
          "alt": "Modern digital photo booth rental with ring light and QR code, perfect for weddings, parties, and corporate events.",
          "href": null
         }
