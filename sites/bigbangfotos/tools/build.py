@@ -37,10 +37,11 @@ BIZ = {
     "instagram": "https://www.instagram.com/bigbangfotosatl",
     "rating": "4.9", "reviews": "86",
     "category": "Party equipment rental service",
-    # Where quote-form leads are posted. Paste the business's CRM inbound-webhook URL here (see README, "Leads").
-    # Empty = the form falls back to opening the visitor's email app.
-    "lead_endpoint": "",
 }
+# Leads: the quote form posts into the business's MotionGrove account (sites/site-leads.json, app/Library/SiteLeads).
+SITE_KEY = os.path.basename(ROOT)
+_leads = json.load(open(os.path.join(ROOT, "..", "site-leads.json"), encoding="utf-8"))
+LEAD_ENDPOINT = (_leads["endpoint"] + SITE_KEY) if SITE_KEY in _leads.get("sites", {}) else ""
 EMAIL = BIZ["email"]
 
 ALIAS = {  # short names used in content/*.json -> original media id
@@ -266,13 +267,13 @@ def form_html(ctx):
             '<p>Tell us the date, the place and the kind of event. Rentals start at $175 per hour, and we reply with a quote for your date.</p>'
             '<ul class="checks"><li>Select your experience</li><li>Complete the booking form</li><li>Sign the contract</li><li>Pay the retainer</li></ul>'
             '<p>Prefer to talk? Call <a href="tel:%s"><strong>%s</strong></a> or email <a href="mailto:%s">%s</a>.</p></div>'
-            '<form class="form" data-quote="%s"%s method="post" aria-label="Photo booth quote request">'
-            '<label>Name<input name="Name" required autocomplete="name"></label><label>Email<input type="email" name="Email" required autocomplete="email"></label>'
-            '<label>Phone<input type="tel" name="Phone" autocomplete="tel"></label><label>Event date<input type="date" name="Event date"></label>'
-            '<label>Event type<select name="Event type"><option>Wedding</option><option>Corporate event</option><option>Birthday</option><option>School event</option><option>Other</option></select></label>'
-            '<label class="hp" aria-hidden="true" style="position:absolute;left:-9999px">Leave empty<input name="website" tabindex="-1" autocomplete="off"></label>'
+            '<form class="form" data-quote="%s" data-lead-endpoint="%s" method="post" aria-label="Photo booth quote request">'
+            '<label>Name<input name="name" required autocomplete="name"></label><label>Phone<input type="tel" name="phone" required autocomplete="tel"></label>'
+            '<label>Email<input type="email" name="email" autocomplete="email"></label><label>Event date<input type="date" name="event_date"></label>'
+            '<label class="full">Event type<select name="service"><option>Wedding</option><option>Corporate event</option><option>Birthday</option><option>School event</option><option>Other</option></select></label>'
+            '<label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>'
             '<button class="btn btn--red full" type="submit">Check my date</button><p class="form-msg full" role="status" aria-live="polite"></p></form></div></section>'
-            % (BIZ["tel"], BIZ["phone"], BIZ["email"], BIZ["email"], EMAIL, ' data-endpoint="%s"' % esc(BIZ["lead_endpoint"]) if BIZ["lead_endpoint"] else ""))
+            % (BIZ["tel"], BIZ["phone"], BIZ["email"], BIZ["email"], EMAIL, esc(LEAD_ENDPOINT)))
 
 
 # --------------------------------------------------------------------------- structured data

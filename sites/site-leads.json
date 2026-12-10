@@ -7,6 +7,12 @@
       "phone": "+16302334716",
       "business_uid": null,
       "origins": ["https://motiongrovebooth.com", "https://www.motiongrovebooth.com", "https://maephotobooth.com", "https://www.maephotobooth.com"]
+    },
+    "bigbangfotos": {
+      "business_name": "Big Bang Fotos",
+      "phone": "+14049181205",
+      "business_uid": null,
+      "origins": ["https://motiongrovebooth.com", "https://www.motiongrovebooth.com", "https://bigbangfotos.com", "https://www.bigbangfotos.com"]
     }
   }
 }

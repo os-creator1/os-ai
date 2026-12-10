@@ -19,6 +19,10 @@ from urllib.parse import urldefrag
 from bs4 import BeautifulSoup
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# Leads must reach the business's MotionGrove account: the registry entry and the endpoint every quote form posts to.
+LEADS = json.load(open(os.path.join(ROOT, "..", "site-leads.json"), encoding="utf-8"))
+LEAD_ENTRY = LEADS.get("sites", {}).get(os.path.basename(ROOT))
+LEAD_ENDPOINT = LEADS.get("endpoint", "") + os.path.basename(ROOT)
 SITE = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "site")
 NAME = "Big Bang Fotos"
 SHORT = "Big Bang Fotos"
@@ -167,6 +171,12 @@ for path, (f, s) in pages.items():
             issue("FIX", path, "city page has no photos")
         if "Venues &amp; vendors we recommend" not in str(main) and "Venues & vendors we recommend" not in text:
             issue("FIX", path, "no local venue and vendor recommendations")
+    for form in s.select("form[data-quote]"):
+        if form.get("data-lead-endpoint") != LEAD_ENDPOINT:
+            issue("FIX", path, "quote form does not post leads to MotionGrove (%s)" % LEAD_ENDPOINT)
+        names = {el.get("name") for el in form.select("[name]")}
+        if not {"name", "phone", "email", "website"} <= names:
+            issue("FIX", path, "quote form lacks the standard lead fields (name, phone, email, website honeypot)")
     if path == "/contact":
         if not main.find("iframe"):
             issue("FIX", path, "no map on the contact page")
@@ -222,6 +232,13 @@ if sims:
               "nearby areas, reviews) are added. Rewriting the template copy per city, or adding city-tagged reviews "
               "and photos, would lower this" % (med * 100, sims[0][0] * 100, sims[0][1], sims[0][2]))
 
+if not LEAD_ENTRY:
+    issue("FIX", "sites/site-leads.json", "no registry entry for %s: leads cannot reach MotionGrove" % os.path.basename(ROOT))
+else:
+    if re.sub(r"\D", "", LEAD_ENTRY.get("phone") or "") [-10:] != "4049181205" and not LEAD_ENTRY.get("business_uid"):
+        issue("FIX", "sites/site-leads.json", "registry phone %r differs from the site's phone" % LEAD_ENTRY.get("phone"))
+    if "https://motiongrovebooth.com" not in (LEAD_ENTRY.get("origins") or []):
+        issue("FIX", "sites/site-leads.json", "registry origins lack https://motiongrovebooth.com (the preview)")
 fix = [i for i in issues if i[0] == "FIX"]
 for kind, page, msg in sorted(issues):
     print("%-5s %-60s %s" % (kind, page[:60], msg))
