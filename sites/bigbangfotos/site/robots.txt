@@ -1,3 +1,3 @@
 User-agent: *
 Allow: /
-Sitemap: https://www.bigbangfotos.com/sitemap.xml
+Sitemap: https://bigbangfotos.com/sitemap.xml
