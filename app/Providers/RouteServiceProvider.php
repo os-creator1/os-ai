@@ -204,6 +204,11 @@
          */
         protected function configureRateLimiting()
         {
+            // Mobile app (signed in). Each limiter has its OWN key per person: unnamed `throttle:N,1` limits all share one
+            // counter per user, so ordinary screen loads used up the small "write" allowance and saves/sends failed with 429.
+            RateLimiter::for('mobile-read', fn (Request $request) => Limit::perMinute(1200)->by('mobile-read|' . ($request->user()?->getAuthIdentifier() ?? $request->ip())));
+            RateLimiter::for('mobile-write', fn (Request $request) => Limit::perMinute(600)->by('mobile-write|' . ($request->user()?->getAuthIdentifier() ?? $request->ip())));
+
             RateLimiter::for('api', function (Request $request) {
                 return Limit::perMinute(config('app.api_rate_limit'))->by(optional($request->user())->id ?: $request->ip());
             });
