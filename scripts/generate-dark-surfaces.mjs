@@ -378,22 +378,20 @@ function ruleToDark(selector, body) {
         if (rewritten === null) continue;
         out.push(`${d.prop}: ${rewritten}${important ? ' !important' : ''}`);
     }
-    // Every generated selector gains `html.dark-layout` (+0,1,1), so a base rule's dark override now outranks a source
-    // state rule such as `.bk-dy.on`. When this rule is a more specific variant of a rule that was overridden for the same
-    // property, restate its own (unchanged) value at the same raised specificity so the state keeps winning.
-    const changedNow = out.length > 0;
-    const ownClasses = selectors.map((x) => lastCompoundClasses(x));
-    for (const d of decls) {
-        const role = roleOfProperty(d.prop);
-        if (!role || d.prop.startsWith('--')) continue;
-        if (out.some((o) => family(o.slice(0, o.indexOf(':')).trim()) === family(d.prop))) continue;
-        const shadowed = overridden.some((e) => e.props.has(family(d.prop)) && e.selector !== selector &&
-            e.classes.some((ec) => ec.size && ownClasses.some((oc) => [...ec].every((c) => oc.has(c)) && oc.size > ec.size)));
-        if (shadowed) out.push(`${d.prop}: ${d.value}`);
-    }
-    if (!restating && changedNow) {
-        const props = new Set(out.map((o) => family(o.slice(0, o.indexOf(':')).trim())));
-        overridden.push({ selector, props, classes: ownClasses });
+    // Every generated selector gains `html.dark-layout` (+0,1,1), so an override of a base rule would outrank any source
+    // rule that sets the same property and was not itself overridden (`.bk-dy.on`, or a standalone `.nt-btn-primary`
+    // sitting on the same element as `.nt-btn`). Which elements share a rule cannot be known statically, so the source
+    // cascade is replicated instead: in a file where a property family is overridden anywhere, every unchanged
+    // declaration of that family is restated verbatim at the same raised specificity, in source order.
+    if (!restating) {
+        for (const o of out) touched.add(family(o.slice(0, o.indexOf(':')).trim()));
+    } else {
+        for (const d of decls) {
+            const role = roleOfProperty(d.prop);
+            if (!role || d.prop.startsWith('--') || !touched.has(family(d.prop))) continue;
+            if (out.some((o) => family(o.slice(0, o.indexOf(':')).trim()) === family(d.prop))) continue;
+            out.push(`${d.prop}: ${d.value}`);
+        }
     }
     audit(selector, decls, out);
     return out.length ? `${selectors.join(',\n')} { ${out.join('; ')}; }` : '';
@@ -401,12 +399,8 @@ function ruleToDark(selector, body) {
 
 /** shorthand and longhand colour properties fight each other (`border` vs `border-color`): compare by family */
 const family = (prop) => (/^background(-color)?$/.test(prop) ? 'background' : /^border/.test(prop) || /^outline/.test(prop) ? 'border' : prop);
-let overridden = [];     // rules (of the current file) that received a dark override, with the properties they set
-let restating = false;   // pass B: state rules restate their own values
-function lastCompoundClasses(sel) {
-    const last = sel.replace(/^html\.dark-layout\s+/, '').split(/\s*[\s>+~]\s*(?![^(]*\))/).filter(Boolean).pop() || '';
-    return new Set([...last.matchAll(/\.([\w-]+)/g)].map((m) => m[1]));
-}
+let touched = new Set(); // property families that receive a dark override somewhere in the current file
+let restating = false;   // pass B: unchanged declarations of those families are restated
 
 const warnings = [];
 let currentFile = '';
@@ -501,7 +495,7 @@ function generate() {
     for (const [name, roles] of usage) if (roles.size > 1) mixed.add(name);
     for (const { rel, blocks } of files) {
         currentFile = rel;
-        overridden = []; restating = false;
+        touched = new Set(); restating = false;
         blocks.forEach((b) => walk(b));          // pass A: which base rules get an override (and for which properties)
         restating = true;
         const rules = blocks.flatMap((b) => walk(b));
