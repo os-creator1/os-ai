@@ -20,7 +20,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CONTENT = os.path.join(ROOT, "content")
 OUT = os.path.join(ROOT, "site")
-ORIGIN = "https://www.bigbangfotos.com"
+ORIGIN = "https://bigbangfotos.com"
 
 # Facts from the Google Business Profile (place ID ChIJL1LL2Qv99IgRe17MRVaPn48, read 9 Dec 2026) and the owner.
 PLACE_ID = "ChIJL1LL2Qv99IgRe17MRVaPn48"

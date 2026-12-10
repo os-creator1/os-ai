@@ -268,7 +268,6 @@ class StaticSiteHostTest extends TestCase
 
         $this->assertSame('zandz360', app(StaticSiteHosts::class)->resolve('zandz360.com')['key']);
         // Hosts that are not confirmed yet stay unmapped.
-        $this->assertNull(app(StaticSiteHosts::class)->resolve('bigbangfotos.com'));
         $this->assertNull(app(StaticSiteHosts::class)->resolve('maephotobooth.com'));
 
         $home = $this->fetch('https://zandz360.com/');
@@ -284,5 +283,26 @@ class StaticSiteHostTest extends TestCase
         // Another site's page does not exist here.
         $this->fetch('https://zandz360.com/blog/')->assertNotFound();
         $this->fetch('https://www.zandz360.com/services/')->assertStatus(301)->assertHeader('Location', 'https://zandz360.com/services/');
+    }
+
+    public function test_the_real_bigbangfotos_registration_serves_the_real_site(): void
+    {
+        config([
+            'site_leads.static_root' => base_path('sites'),
+            'site_leads.sites' => json_decode((string) file_get_contents(base_path('sites/site-leads.json')), true)['sites'],
+        ]);
+
+        $this->assertSame('bigbangfotos', app(StaticSiteHosts::class)->resolve('bigbangfotos.com')['key']);
+
+        $home = $this->fetch('https://bigbangfotos.com/');
+        $home->assertOk();
+        $home->assertSee('<link rel="canonical" href="https://bigbangfotos.com/">', false);
+        $home->assertSee('Big Bang Fotos', false);
+
+        $this->fetch('https://bigbangfotos.com/assets/css/site.css')->assertOk();
+        $this->fetch('https://bigbangfotos.com/photo-booth-rental/')->assertOk()->assertSee('https://bigbangfotos.com/photo-booth-rental/', false);
+        $this->fetch('https://bigbangfotos.com/robots.txt')->assertOk()->assertSee('Sitemap: https://bigbangfotos.com/sitemap.xml', false);
+        $this->fetch('https://bigbangfotos.com/no-such-page/')->assertNotFound();
+        $this->fetch('https://www.bigbangfotos.com/photo-booth-rental/')->assertStatus(301)->assertHeader('Location', 'https://bigbangfotos.com/photo-booth-rental/');
     }
 }
