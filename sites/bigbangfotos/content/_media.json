@@ -273,6 +273,13 @@
   "src": "media/shehni-fabulous-50-birthday-gold-photo-strip-three-guests.webp",
   "w": 1600
  },
+ "home_video_360_rooftop": {
+  "h": 1024,
+  "kind": "video",
+  "poster": "media/360-booth-two-women-on-rooftop-platform-poster.webp",
+  "src": "media/360-booth-two-women-on-rooftop-platform.mp4",
+  "w": 576
+ },
  "home_video_bw_30th": {
   "h": 1024,
   "kind": "video",
@@ -306,6 +313,13 @@
   "kind": "video",
   "poster": "media/video-25th-reunion-guests-gold-frame-poster.webp",
   "src": "media/video-25th-reunion-guests-gold-frame.mp4",
+  "w": 576
+ },
+ "home_video_roamer": {
+  "h": 768,
+  "kind": "video",
+  "poster": "media/roamer-booth-attendant-photographing-guests-in-graduation-robes-poster.webp",
+  "src": "media/roamer-booth-attendant-photographing-guests-in-graduation-robes.mp4",
   "w": 576
  },
  "home_video_swoop": {
