@@ -99,7 +99,7 @@ class ServeStaticSiteHost
 
         $file = $this->inside($site['root'], $relative);
 
-        return $file === null ? $this->notFound($site['root'], $request) : $this->file($file, 200, $request);
+        return $file === null ? $this->notFound($site['root'], $request) : $this->file($file, $request);
     }
 
     /** Control characters (NUL included), backslashes, any ".." segment and any dotfile or dot-folder segment are never served. */
@@ -138,16 +138,21 @@ class ServeStaticSiteHost
             return new Response('Not Found', 404, ['Content-Type' => 'text/plain; charset=utf-8']);
         }
 
-        return $this->file($page, 404, $request);
+        // A plain Response, not BinaryFileResponse: Symfony sends no file body for a non-2xx binary response.
+        return new Response((string) file_get_contents($page), 404, [
+            'Content-Type' => self::TYPES['html'],
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'no-cache',
+        ]);
     }
 
-    private function file(string $path, int $status, Request $request): Response
+    private function file(string $path, Request $request): Response
     {
         $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
-        $response = new BinaryFileResponse($path, $status, [], false);
+        $response = new BinaryFileResponse($path, 200, [], false);
         $response->headers->set('Content-Type', self::TYPES[$extension] ?? 'application/octet-stream');
         $response->headers->set('X-Content-Type-Options', 'nosniff');
-        $response->headers->set('Cache-Control', $status === 200 ? ($extension === 'html' ? 'public, max-age=300' : 'public, max-age=86400') : 'no-cache');
+        $response->headers->set('Cache-Control', $extension === 'html' ? 'public, max-age=300' : 'public, max-age=86400');
         $response->setAutoEtag();
         $response->setAutoLastModified();
 
