@@ -16,6 +16,12 @@ SITE = os.path.join(ROOT, "site")
 CONTENT = os.path.join(ROOT, "content")
 ORIGIN = "https://zandz360.com"
 
+# Leads must reach the business's MotionGrove account: the registry entry and the endpoint every quote form posts to.
+LEADS = json.load(open(os.path.join(ROOT, "..", "site-leads.json"), encoding="utf-8"))
+LEAD_KEY = os.path.basename(ROOT)
+LEAD_ENTRY = LEADS.get("sites", {}).get(LEAD_KEY)
+LEAD_ENDPOINT = LEADS.get("endpoint", "") + LEAD_KEY
+
 NAME = "Z and Z 360 Photobooth Rentals"     # exact name on the Google Business Profile
 SHORT = "ZandZ360"
 LEGAL = "Z and Z 360 LLC"
@@ -59,6 +65,7 @@ class Page(HTMLParser):
         self.h1_classes = []
         self.display_p = False
         self.review_cards = 0
+        self.forms, self._form = [], None
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
@@ -96,6 +103,11 @@ class Page(HTMLParser):
             self.videos[-1]["src"] = a.get("src", "")
         elif tag == "iframe":
             self.iframes.append(a)
+        elif tag == "form":
+            self._form = {"attrs": a, "names": set()}
+            self.forms.append(self._form)
+        elif tag in ("input", "select", "textarea") and a.get("name") and self._form is not None:
+            self._form["names"].add(a["name"])
         elif tag == "details":
             self.details += 1
         elif tag == "blockquote":
@@ -105,6 +117,8 @@ class Page(HTMLParser):
             self.display_p = True
 
     def handle_endtag(self, tag):
+        if tag == "form":
+            self._form = None
         while self._stack:
             t, h = self._stack.pop()
             if h:
@@ -267,6 +281,16 @@ def main():
         for fr in pg.iframes:
             if fr.get("loading") != "lazy":
                 fix(slug, "iframe is not lazy-loaded")
+        # leads: every quote form posts into the business's MotionGrove account
+        quote_forms = [f for f in pg.forms if "data-quote" in f["attrs"]]
+        if slug != "404" and not quote_forms:
+            fix(slug, "no quote form on the page")
+        for f in quote_forms:
+            if f["attrs"].get("data-lead-endpoint") != LEAD_ENDPOINT:
+                fix(slug, "quote form does not post leads to MotionGrove (%s)" % LEAD_ENDPOINT)
+            missing = {"name", "phone", "email", "event_date", "venue", "guests", "service", "message", "website"} - f["names"]
+            if missing:
+                fix(slug, "quote form lacks standard lead fields: %s" % ", ".join(sorted(missing)))
         # links
         seen_anchor = {}
         for l in pg.links:
@@ -423,6 +447,17 @@ def main():
         if m["kind"] == "image" and max(m["w"], m["h"]) > 1600:
             fix("media", "%s wider than 1600 px" % k)
 
+    # ---- leads registry (sites/site-leads.json)
+    if not LEAD_ENTRY:
+        fix("sites/site-leads.json", "no registry entry for %s: leads cannot reach MotionGrove" % LEAD_KEY)
+    else:
+        if re.sub(r"\D", "", LEAD_ENTRY.get("phone") or "") != "1" + re.sub(r"\D", "", PHONE) and not LEAD_ENTRY.get("business_uid"):
+            fix("sites/site-leads.json", "registry phone %r differs from the site's phone %s" % (LEAD_ENTRY.get("phone"), PHONE))
+        origins = LEAD_ENTRY.get("origins") or []
+        for o in ("https://motiongrovebooth.com", ORIGIN):
+            if o not in origins:
+                fix("sites/site-leads.json", "registry origins lack %s" % o)
+
     # ---- things only the business can answer
     owner("site", "Street address: none is published (the profile is a service-area listing and the old site shows only 'Houston, TX 77045', while the Maps pin is in north Houston). Confirm what the profile shows and whether to publish an address.")
     owner("site", "Hours: the old site lists customer service Mon-Fri 8:00 AM-7:00 PM. Confirm they match the Google profile hours, and add holiday hours if any.")
@@ -431,7 +466,7 @@ def main():
         owner("testimonials", "Only %d real reviews could be collected (from the old website; 3 are labelled Google reviews). Send more, word for word with names, to _reviews.json." % len(reviews))
     owner("pricing", "Prices for the audio guest book, red carpet, backdrops and attendant add-on are not published anywhere. The poster says $150/hr for the 360 booth but the booking page says $300 for 2 hours plus $99 for each extra hour; the site uses the booking page.")
     owner("social", "Two Instagram handles exist: @360_photobooth_rental_htx (old site, flyer) and @zandz360 (booking page). The site links the first. Confirm which is live.")
-    owner("forms", "Quote form: no form-service endpoint exists, so it opens the visitor's messaging app addressed to %s. Add an action URL to use a form service." % PHONE)
+    owner("forms", "Leads go to the MotionGrove business with phone %s (registry entry zandz360, business_uid null). If that business is not found, or has no Forms access on its plan, the form falls back to email to %s. Confirm the first real lead appears in the account." % (PHONE, EMAIL))
     owner("areas", "Target cities (Houston, Katy, Sugar Land, The Woodlands, Pearland) were chosen from 'Houston and surrounding areas'. Confirm them, and give travel fees by city.")
     owner("urls", "The old Site123 site was a single page, so there are no old page URLs to keep. Confirm zandz360.com will serve this site, so the canonical URLs are right.")
     owner("media", "Two uploaded poster files are byte-identical (the Signature 360 poster) and two are near-copies (the group on the platform); all are kept as asked. 12.jpg (a flyer with a QR code that does not scan) and 1.jpg (the logo) are not used.")
