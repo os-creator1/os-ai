@@ -260,5 +260,59 @@
   "kind": "image",
   "src": "media/ai-booth-watercolor-portrait-three-smiling-women-cowboy-hats.webp",
   "w": 832
+ },
+ "home_ai_watercolor_five_women": {
+  "h": 1600,
+  "kind": "image",
+  "src": "media/ai-booth-watercolor-portrait-five-smiling-women-cowboy-hats.webp",
+  "w": 1074
+ },
+ "home_shehni_50th_photo_strip": {
+  "h": 1076,
+  "kind": "image",
+  "src": "media/shehni-fabulous-50-birthday-gold-photo-strip-three-guests.webp",
+  "w": 1600
+ },
+ "home_video_bw_30th": {
+  "h": 1024,
+  "kind": "video",
+  "poster": "media/video-two-women-black-white-birthday-photo-glam-poster.webp",
+  "src": "media/video-two-women-black-white-birthday-photo-glam.mp4",
+  "w": 576
+ },
+ "home_video_dfcs": {
+  "h": 864,
+  "kind": "video",
+  "poster": "media/video-holiday-luncheon-guests-thanksgiving-frame-poster.webp",
+  "src": "media/video-holiday-luncheon-guests-thanksgiving-frame.mp4",
+  "w": 576
+ },
+ "home_video_nike_green_wall": {
+  "h": 1024,
+  "kind": "video",
+  "poster": "media/video-guest-posing-green-branded-step-and-repeat-wall-poster.webp",
+  "src": "media/video-guest-posing-green-branded-step-and-repeat-wall.mp4",
+  "w": 576
+ },
+ "home_video_one_word": {
+  "h": 704,
+  "kind": "video",
+  "poster": "media/video-in-one-word-message-red-backdrop-poster.webp",
+  "src": "media/video-in-one-word-message-red-backdrop.mp4",
+  "w": 480
+ },
+ "home_video_reunion": {
+  "h": 768,
+  "kind": "video",
+  "poster": "media/video-25th-reunion-guests-gold-frame-poster.webp",
+  "src": "media/video-25th-reunion-guests-gold-frame.mp4",
+  "w": 576
+ },
+ "home_video_swoop": {
+  "h": 768,
+  "kind": "video",
+  "poster": "media/video-two-students-ready-set-swoop-gold-glitter-frame-poster.webp",
+  "src": "media/video-two-students-ready-set-swoop-gold-glitter-frame.mp4",
+  "w": 576
  }
 }
