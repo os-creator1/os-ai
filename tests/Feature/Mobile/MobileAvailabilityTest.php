@@ -49,6 +49,16 @@ class MobileAvailabilityTest extends CalendarJourneyTestCase
         ]);
     }
 
+    public function test_saving_still_works_after_many_ordinary_reads_in_the_same_minute(): void
+    {
+        // Reads and writes used to share one per-user counter (unnamed throttles), so a busy app got 429 "Too many tries" on Save.
+        for ($i = 0; $i < 45; $i++) {
+            $this->api('GET', 'calendar/availability')->assertOk();
+        }
+
+        $this->api('PUT', 'calendar/availability/week', ['week' => ['6' => []]])->assertOk();
+    }
+
     public function test_the_weekly_hours_can_be_read_and_replaced_and_bad_hours_are_refused(): void
     {
         $this->api('GET', 'calendar/availability')->assertOk()->assertJsonCount(7, 'data.weekly')->assertJsonPath('data.weekly.0.day', 1);
