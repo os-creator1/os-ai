@@ -267,8 +267,6 @@ def form_html(ctx):
             '<label>Name<input name="Name" required autocomplete="name"></label><label>Email<input type="email" name="Email" required autocomplete="email"></label>'
             '<label>Phone<input type="tel" name="Phone" autocomplete="tel"></label><label>Event date<input type="date" name="Event date"></label>'
             '<label>Event type<select name="Event type"><option>Wedding</option><option>Corporate event</option><option>Birthday</option><option>School event</option><option>Other</option></select></label>'
-            '<label>Booth you like<select name="Booth"><option>Not sure yet</option><option>Print photo booth</option><option>Digital photo booth</option><option>360 photo booth</option><option>Glam black and white booth</option><option>Roamer photo booth</option><option>AI photo booth</option></select></label>'
-            '<label class="full">Venue and city<input name="Venue and city"></label><label class="full">Message<textarea name="Message"></textarea></label>'
             '<button class="btn btn--red full" type="submit">Check my date</button></form></div></section>'
             % (BIZ["tel"], BIZ["phone"], BIZ["email"], BIZ["email"], EMAIL))
 
