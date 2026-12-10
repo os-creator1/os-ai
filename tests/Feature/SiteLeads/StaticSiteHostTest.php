@@ -4,6 +4,8 @@ namespace Tests\Feature\SiteLeads;
 
 use App\Http\Middleware\TrustHosts;
 use App\Library\SiteLeads\StaticSiteHosts;
+use Illuminate\Contracts\Http\Kernel as HttpKernel;
+use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Testing\TestResponse;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -89,8 +91,10 @@ class StaticSiteHostTest extends TestCase
      */
     private function fetch(string $url): TestResponse
     {
-        // call(), not get(): get() trims the trailing slash that the clean folder URLs depend on.
-        $response = $this->call('GET', $url);
+        // Through the kernel directly: the test client's get()/call() trim the trailing slash that clean folder URLs depend on.
+        $response = TestResponse::fromBaseResponse(
+            $this->app->make(HttpKernel::class)->handle(Request::create($url, 'GET'))
+        );
 
         if (! $response->baseResponse instanceof BinaryFileResponse) {
             return $response;
