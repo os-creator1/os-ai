@@ -4,6 +4,9 @@ namespace Tests\Feature\SiteLeads;
 
 use App\Http\Middleware\TrustHosts;
 use App\Library\SiteLeads\StaticSiteHosts;
+use Illuminate\Http\Response;
+use Illuminate\Testing\TestResponse;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Tests\TestCase;
 
 /**
@@ -81,15 +84,29 @@ class StaticSiteHostTest extends TestCase
         }
     }
 
+    /**
+     * GET with file bodies inlined, so content assertions work: BinaryFileResponse has no in-memory content.
+     */
+    private function fetch(string $url): TestResponse
+    {
+        $response = $this->get($url);
+
+        if (! $response->baseResponse instanceof BinaryFileResponse) {
+            return $response;
+        }
+
+        return TestResponse::fromBaseResponse(new Response($response->streamedContent(), $response->getStatusCode(), $response->headers->all()));
+    }
+
     public function test_home_page_is_the_hosts_own_site(): void
     {
-        $this->get('https://alpha.example/')
+        $this->fetch('https://alpha.example/')
             ->assertOk()
             ->assertSee('ALPHA home', false)
             ->assertDontSee('BETA', false)
             ->assertHeader('X-Content-Type-Options', 'nosniff');
 
-        $this->get('https://beta.example/')->assertOk()->assertSee('BETA home', false);
+        $this->fetch('https://beta.example/')->assertOk()->assertSee('BETA home', false);
     }
 
     public function test_assets_are_served_with_their_content_type(): void
@@ -108,31 +125,31 @@ class StaticSiteHostTest extends TestCase
 
     public function test_inner_pages_use_clean_folder_urls(): void
     {
-        $this->get('https://alpha.example/services/')->assertOk()->assertSee('ALPHA services', false);
-        $this->get('https://alpha.example/services')->assertStatus(301)->assertRedirect('https://alpha.example/services/');
-        $this->get('https://alpha.example/services/index.html')->assertStatus(301)->assertRedirect('https://alpha.example/services/');
-        $this->get('https://alpha.example/index.html?x=1')->assertStatus(301)->assertRedirect('https://alpha.example/?x=1');
+        $this->fetch('https://alpha.example/services/')->assertOk()->assertSee('ALPHA services', false);
+        $this->fetch('https://alpha.example/services')->assertStatus(301)->assertRedirect('https://alpha.example/services/');
+        $this->fetch('https://alpha.example/services/index.html')->assertStatus(301)->assertRedirect('https://alpha.example/services/');
+        $this->fetch('https://alpha.example/index.html?x=1')->assertStatus(301)->assertRedirect('https://alpha.example/?x=1');
     }
 
     public function test_robots_txt_is_per_site(): void
     {
-        $this->get('https://alpha.example/robots.txt')->assertOk()->assertSee('Sitemap: https://alpha.example/sitemap.xml', false);
-        $this->get('https://beta.example/robots.txt')->assertOk()->assertSee('Disallow: /private', false)->assertDontSee('alpha.example', false);
+        $this->fetch('https://alpha.example/robots.txt')->assertOk()->assertSee('Sitemap: https://alpha.example/sitemap.xml', false);
+        $this->fetch('https://beta.example/robots.txt')->assertOk()->assertSee('Disallow: /private', false)->assertDontSee('alpha.example', false);
     }
 
     public function test_missing_paths_return_the_sites_own_404(): void
     {
-        $this->get('https://alpha.example/nope/')->assertNotFound()->assertSee('ALPHA not found', false);
-        $this->get('https://beta.example/nope')->assertNotFound()->assertSee('BETA not found', false);
-        $this->get('https://alpha.example/login')->assertNotFound()->assertSee('ALPHA not found', false);
-        $this->get('https://alpha.example/api/v1/anything')->assertNotFound()->assertSee('ALPHA not found', false);
+        $this->fetch('https://alpha.example/nope/')->assertNotFound()->assertSee('ALPHA not found', false);
+        $this->fetch('https://beta.example/nope')->assertNotFound()->assertSee('BETA not found', false);
+        $this->fetch('https://alpha.example/login')->assertNotFound()->assertSee('ALPHA not found', false);
+        $this->fetch('https://alpha.example/api/v1/anything')->assertNotFound()->assertSee('ALPHA not found', false);
     }
 
     public function test_a_host_cannot_reach_another_sites_files(): void
     {
-        $this->get('https://alpha.example/only-beta.txt')->assertNotFound()->assertSee('ALPHA not found', false);
-        $this->get('https://beta.example/assets/css/site.css')->assertNotFound()->assertSee('BETA not found', false);
-        $this->get('https://beta.example/services/')->assertNotFound();
+        $this->fetch('https://alpha.example/only-beta.txt')->assertNotFound()->assertSee('ALPHA not found', false);
+        $this->fetch('https://beta.example/assets/css/site.css')->assertNotFound()->assertSee('BETA not found', false);
+        $this->fetch('https://beta.example/services/')->assertNotFound();
     }
 
     public function test_traversal_dotfiles_and_symlink_escapes_are_refused(): void
@@ -150,7 +167,7 @@ class StaticSiteHostTest extends TestCase
             '/%00',
             '/index.html%00.txt',
         ] as $path) {
-            $response = $this->get('https://alpha.example'.$path);
+            $response = $this->fetch('https://alpha.example'.$path);
 
             $this->assertContains($response->getStatusCode(), [301, 404], $path);
             $this->assertStringNotContainsString('SECRET=1', (string) $response->getContent(), $path);
@@ -167,7 +184,7 @@ class StaticSiteHostTest extends TestCase
 
     public function test_www_redirects_to_the_apex_keeping_path_and_query(): void
     {
-        $this->get('https://www.alpha.example/services/?a=1')->assertStatus(301)->assertRedirect('https://alpha.example/services/?a=1');
+        $this->fetch('https://www.alpha.example/services/?a=1')->assertStatus(301)->assertRedirect('https://alpha.example/services/?a=1');
     }
 
     public function test_unregistered_hosts_are_not_resolved(): void
@@ -210,7 +227,7 @@ class StaticSiteHostTest extends TestCase
 
     public function test_the_platform_host_still_reaches_the_application(): void
     {
-        $response = $this->get('/robots.txt');
+        $response = $this->fetch('/robots.txt');
 
         $this->assertStringNotContainsString('ALPHA', (string) $response->getContent());
     }
@@ -249,18 +266,18 @@ class StaticSiteHostTest extends TestCase
         $this->assertNull(app(StaticSiteHosts::class)->resolve('bigbangfotos.com'));
         $this->assertNull(app(StaticSiteHosts::class)->resolve('maephotobooth.com'));
 
-        $home = $this->get('https://zandz360.com/');
+        $home = $this->fetch('https://zandz360.com/');
         $home->assertOk();
         $home->assertSee('<link rel="canonical" href="https://zandz360.com/">', false);
         $home->assertSee('Z and Z 360', false);
 
-        $this->get('https://zandz360.com/assets/css/site.css')->assertOk();
-        $this->get('https://zandz360.com/services/')->assertOk()->assertSee('https://zandz360.com/services/', false);
-        $this->get('https://zandz360.com/robots.txt')->assertOk()->assertSee('zandz360.com', false);
-        $this->get('https://zandz360.com/sitemap.xml')->assertOk();
-        $this->get('https://zandz360.com/no-such-page/')->assertNotFound();
+        $this->fetch('https://zandz360.com/assets/css/site.css')->assertOk();
+        $this->fetch('https://zandz360.com/services/')->assertOk()->assertSee('https://zandz360.com/services/', false);
+        $this->fetch('https://zandz360.com/robots.txt')->assertOk()->assertSee('zandz360.com', false);
+        $this->fetch('https://zandz360.com/sitemap.xml')->assertOk();
+        $this->fetch('https://zandz360.com/no-such-page/')->assertNotFound();
         // Another site's page does not exist here.
-        $this->get('https://zandz360.com/blog/')->assertNotFound();
-        $this->get('https://www.zandz360.com/services/')->assertStatus(301)->assertRedirect('https://zandz360.com/services/');
+        $this->fetch('https://zandz360.com/blog/')->assertNotFound();
+        $this->fetch('https://www.zandz360.com/services/')->assertStatus(301)->assertRedirect('https://zandz360.com/services/');
     }
 }
