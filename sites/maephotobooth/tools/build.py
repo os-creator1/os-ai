@@ -83,8 +83,15 @@ SECTION = {"events": ("events", "Events"), "locations": ("locations", "Locations
            "services": ("services", "Services"), "blogs": ("blog", "Blog")}
 BOOTH_SLUGS = {s for s, _ in BOOTHS[:6]}
 
-LOGO = ('<svg viewBox="0 0 100 100" fill="none" stroke="#E9CFA4" stroke-width="2.4" aria-hidden="true">'
-        '<path d="M50 4 96 50 50 96 4 50Z"/><path d="M50 16 84 50 50 84 16 50Z"/><path d="M50 28 72 50 50 72 28 50Z"/></svg>')
+# The brand mark from the owner's logo files: three equal diamonds stacked 10% apart, in the logo's red
+# (lifted from #871627 to #B22438 so it reads on the dark plum background).
+MARK_PATHS = '<path d="M50 7 86 43 50 79 14 43Z"/><path d="M50 14 86 50 50 86 14 50Z"/><path d="M50 21 86 57 50 93 14 57Z"/>'
+LOGO = '<svg viewBox="0 0 100 100" fill="none" stroke="#B22438" stroke-width="3.6" aria-hidden="true">' + MARK_PATHS + '</svg>'
+# The full logo (mark + wordmark), cut from the owner's files onto a transparent background:
+# logo-dark.webp (light wordmark) for this dark site, logo-light.png (dark wordmark) for white backgrounds such as Google.
+LOGO_FULL = '<img src="%s" width="260" height="231" alt="%s logo">'
+CHAMBERS = ["Oswego Area Chamber of Commerce", "Batavia Chamber of Commerce",
+            "Plano, IL Chamber of Commerce", "Sandwich, IL Chamber of Commerce"]
 
 EMOJI = re.compile("[\U0001F000-\U0001FFFF☀-➿⬀-⯿️]+")
 WARN = set()
@@ -611,14 +618,15 @@ def footer_html(ctx):
 
     addr = "%s, %s, %s %s" % (BIZ["street"], BIZ["city"], BIZ["region"], BIZ["zip"])
     return ('<footer class="site-footer"><div class="foot-grid"><div class="foot-brand">'
-            '<a class="logo" href="%s" aria-label="%s home">%s<span>%s</span></a>'
+            '<a class="logo logo--full" href="%s" aria-label="%s home">%s</a>'
             '<p>Let’s make your event unforgettable with %s — rated %s from %s Google reviews for photo booth and backdrop rental across Illinois.</p>'
             '<ul><li><a href="tel:%s">%s</a></li><li><a href="mailto:%s">%s</a></li>'
             '<li><a href="%s" rel="noopener">%s</a></li><li>Hours: %s</li>'
             '<li><a href="%s" rel="noopener">Find us on Google</a> · <a href="%s" rel="noopener">Google reviews</a> · '
-            '<a href="%s" rel="noopener">Facebook</a></li></ul></div>'
+            '<a href="%s" rel="noopener">Facebook</a></li>'
+            '<li>Proud member of the Oswego Area, Batavia, Plano and Sandwich, IL chambers of commerce</li></ul></div>'
             '%s%s%s%s</div><div class="foot-bottom"><span>%s · %s · %s</span><span>© 2026 %s. All rights reserved.</span></div></footer>'
-            % (ctx.url("home"), esc(BIZ["short"]), LOGO, esc(BIZ["short"]), esc(BIZ["name"]), BIZ["rating"], BIZ["reviews"],
+            % (ctx.url("home"), esc(BIZ["short"]), LOGO_FULL % (ctx.asset("assets/logo-dark.webp"), esc(BIZ["name"])), esc(BIZ["name"]), BIZ["rating"], BIZ["reviews"],
                BIZ["tel"], BIZ["phone"], BIZ["email"], BIZ["email"], esc(BIZ["gbp"]), addr, BIZ["hours"],
                esc(BIZ["gbp"]), esc(BIZ["gbp_reviews"]), esc(BIZ["facebook"]),
                col("Booths", BOOTHS[:6]), col("Events", EVENTS[:4] + BACKDROPS[:2]), col("Locations", LOCATIONS),
@@ -629,7 +637,7 @@ LB_ID = ORIGIN + "/#localbusiness"
 LOCAL_BUSINESS = {
     "@context": "https://schema.org", "@type": "LocalBusiness", "@id": LB_ID,
     "name": BIZ["name"], "url": ORIGIN + "/", "telephone": "+1-630-233-4716", "email": BIZ["email"],
-    "logo": ORIGIN + "/assets/favicon.svg",
+    "logo": ORIGIN + "/assets/logo-light.png",
     "image": ORIGIN + "/" + MEDIA["https://maephotobooth.com/wp-content/uploads/2026/02/image-6-1.webp"]["src"],
     "description": "Mirror, 360, Sky 360 and digital photo booth and backdrop rental from Montgomery, IL, serving Chicagoland.",
     "address": {"@type": "PostalAddress", "streetAddress": BIZ["street"], "addressLocality": BIZ["city"],
@@ -641,6 +649,7 @@ LOCAL_BUSINESS = {
     "hasMap": BIZ["gbp"],
     "areaServed": [{"@type": "City", "name": c + ", IL"} for c in CITIES],
     "sameAs": [BIZ["gbp"], BIZ["facebook"]],
+    "memberOf": [{"@type": "Organization", "name": c} for c in CHAMBERS],
 }
 
 
@@ -1171,7 +1180,7 @@ def build_404():
 def main():
     with open(os.path.join(OUT, "assets", "favicon.svg"), "w") as f:
         f.write('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#1C0710"/>'
-                '<g fill="none" stroke="#E9CFA4" stroke-width="5"><path d="M50 8 92 50 50 92 8 50Z"/><path d="M50 26 74 50 50 74 26 50Z"/></g></svg>')
+                '<g fill="none" stroke="#C42A40" stroke-width="5.5">' + MARK_PATHS + '</g></svg>')
     build_home()
     for slug, page in PAGES.items():
         if slug == "home":
