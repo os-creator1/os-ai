@@ -92,7 +92,7 @@ a:hover { opacity: .85; }
 .site-header .nav { display: flex; gap: 34px; font-size: 12px; letter-spacing: .24em; text-transform: uppercase; align-items: center; }
 .site-header .nav--right { justify-content: flex-end; }
 .logo { display: flex; flex-direction: column; align-items: center; gap: 6px; }
-.logo svg { width: 54px; height: 54px; }
+.logo svg { width: 64px; height: 64px; }
 .logo span { font-size: 10px; letter-spacing: .34em; text-transform: uppercase; color: var(--gold); }
 .dd { position: relative; }
 .dd > button, .dd > a { background: none; border: 0; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; padding: 8px 0; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
@@ -252,6 +252,7 @@ figure.frame { margin: 0; }
 .foot-grid ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 .foot-brand p { margin: 18px 0; max-width: 360px; }
 .foot-brand .logo { align-items: flex-start; }
+.logo--full img { display: block; width: 220px; height: auto; }
 .foot-bottom { max-width: var(--max); margin: 64px auto 0; padding: 36px 0; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 12px 40px; justify-content: space-between; font-size: 13px; color: var(--muted); letter-spacing: .06em; }
 
 /* ------------------------------------------------------------ blog */

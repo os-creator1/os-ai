@@ -1843,5 +1843,36 @@
   "kind": "image",
   "src": "media/graduates-throwing-caps-air-outdoor-ceremony.webp",
   "w": 947
+ },
+ "owner:2026-12/alyssa-print-2.jpg": {
+  "h": 1067,
+  "kind": "image",
+  "src": "media/alyssa-birthday-party-photo-print-kids-pink-balloons.webp",
+  "w": 1600
+ },
+ "owner:2026-12/banquet-hall.jpg": {
+  "h": 1200,
+  "kind": "image",
+  "src": "media/ring-light-digital-photo-booth-printer-banquet-hall.webp",
+  "w": 1600
+ },
+ "owner:2026-12/gala-video.mp4": {
+  "h": 850,
+  "kind": "video",
+  "poster": "media/gold-standard-gala-casa-kendall-county-photo-booth-video-poster.webp",
+  "src": "media/gold-standard-gala-casa-kendall-county-photo-booth-video.mp4",
+  "w": 478
+ },
+ "owner:2026-12/party-set-up.jpg": {
+  "h": 1200,
+  "kind": "image",
+  "src": "media/ring-light-photo-booth-sparkle-backdrop-prop-table-party.webp",
+  "w": 1600
+ },
+ "owner:2026-12/venue-set-up.jpg": {
+  "h": 1200,
+  "kind": "image",
+  "src": "media/360-photo-booth-mirror-booth-prop-table-lodge-event-room-windows.webp",
+  "w": 1600
  }
 }
