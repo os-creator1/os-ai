@@ -135,6 +135,11 @@
    "file": "25.jpg",
    "id": "guest-on-audio-guest-book",
    "alt": "Smiling guest in a black dress holding the receiver of the gold telephone audio guest book at a candlelit reception"
+  },
+  {
+   "file": "28.jpg",
+   "id": "selfie-group-holiday",
+   "alt": "Five laughing guests in evening wear posing in front of a ring-light selfie booth in a wood-paneled room decorated with garlands and candles"
   }
  ],
  "_note_added": "Photos the owner sent later (added with tools/add_media.py). 19.jpg has a headline baked into the image, so it appears in the gallery and as a full-width image, not as a cropped hero. 24.jpg and 25.jpg replace the old-site audio guest book video, whose white telephone the owner no longer has."
