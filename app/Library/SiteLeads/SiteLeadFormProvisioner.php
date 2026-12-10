@@ -56,7 +56,7 @@ final class SiteLeadFormProvisioner
                 : null;
 
             if ($form !== null) {
-                return $this->existingDeployment($form, $location);
+                return $this->existingDeployment($business, $form, $location);
             }
 
             $form = $this->forms->create($business, [
@@ -76,18 +76,27 @@ final class SiteLeadFormProvisioner
         });
     }
 
-    private function existingDeployment(Form $form, BusinessLocation $location): FormDeployment
+    /**
+     * The lead always lands at the location the resolver picked (the primary one). A link the owner switched off there
+     * is respected even if another location's link is on; a location that never had a link (say, a new primary) gets one.
+     */
+    private function existingDeployment(Business $business, Form $form, BusinessLocation $location): FormDeployment
     {
         if (! $form->isActive()) {
             throw new SiteLeadUnavailableException('form_switched_off');
         }
 
-        return FormDeployment::query()
+        $deployment = FormDeployment::query()
             ->where('form_id', $form->id)
+            ->where('business_location_id', $location->id)
             ->where('source', FormDeploymentSource::DirectLink->value)
-            ->where('is_enabled', true)
-            ->orderByRaw('business_location_id = ? desc', [$location->id])
-            ->orderBy('id')
-            ->first() ?? throw new SiteLeadUnavailableException('form_switched_off');
+            ->first();
+
+        if ($deployment !== null) {
+            return $deployment->is_enabled ? $deployment : throw new SiteLeadUnavailableException('form_switched_off');
+        }
+
+        return $this->forms->setDeployment($business, $form, $location, true, FormDeploymentSource::DirectLink)
+            ?? throw new SiteLeadUnavailableException('deployment_failed');
     }
 }

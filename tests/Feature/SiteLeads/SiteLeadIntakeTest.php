@@ -197,6 +197,36 @@ class SiteLeadIntakeTest extends TestCase
         $this->assertSame(1, FormSubmission::query()->count());
     }
 
+    public function test_a_link_switched_off_at_the_resolved_location_is_respected_even_if_another_location_is_on(): void
+    {
+        [$business, $downtown] = $this->business();
+        $uptown = $this->formsLocation($business, 'Uptown');
+        $this->register('harbor', []);
+        $this->lead()->assertOk();
+
+        $form = Form::query()->sole();
+        $manager = app(FormManager::class);
+        $manager->setDeployment($business, $form, $uptown, true);
+        $manager->setDeployment($business, $form, $downtown, false);
+
+        $this->lead()->assertStatus(503);
+        $this->assertSame(1, FormSubmission::query()->count());
+    }
+
+    public function test_a_new_primary_location_gets_its_own_link_and_receives_the_lead(): void
+    {
+        [$business, $downtown] = $this->business();
+        $this->register('harbor', []);
+        $this->lead()->assertOk();
+
+        $uptown = $this->formsLocation($business, 'Uptown');
+        $uptown->forceFill(['is_primary' => true])->save();
+
+        $this->lead()->assertOk();
+        $this->assertSame(1, Form::query()->count());
+        $this->assertSame([$downtown->id, $uptown->id], FormSubmission::query()->orderBy('id')->pluck('business_location_id')->map(fn ($id) => (int) $id)->all());
+    }
+
     public function test_an_owner_added_required_question_falls_back_to_email_instead_of_a_field_error(): void
     {
         [$business] = $this->business();
