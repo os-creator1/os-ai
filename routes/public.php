@@ -69,6 +69,14 @@
         ->whereUuid('deploymentUid')->middleware(['throttle:60,1', 'forms.frame'])->name('public.forms.thanks');
 
     /*
+    | A static site built under sites/<key>/ and registered in sites/site-leads.json posts its quote form here; the
+    | lead is filed as a submission of that business's "Website quote request" form (SiteLeadController). Same
+    | 10/minute bound as the public form POST.
+    */
+    Route::post('site-leads/{siteKey}', 'Public\SiteLeadController@store')
+        ->where('siteKey', '[a-z0-9][a-z0-9_-]{1,63}')->middleware('throttle:10,1')->name('public.site-leads.store');
+
+    /*
     | Implementation Contract 17 §6.3 — the secure document link.
     |
     | Two segments, and the split is load-bearing: {uid} LOCATES the row and

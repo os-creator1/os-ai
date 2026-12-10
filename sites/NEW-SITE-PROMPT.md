@@ -1,0 +1,244 @@
+# Reusable prompt: build a local-SEO website for a new business
+
+The same process as the Mae Photo Booths site (`sites/maephotobooth/`), packaged for a new business.
+
+**How to use it**
+
+1. Start a new Claude Code session on the `os-creator1/os-ai` repository, so the new chat can reuse the Mae tools.
+2. Attach the Claude Design export for the new business: the HTML zip and the PDF.
+3. Copy everything between the two `====` lines below. Fill in section 1, paste it, and send.
+
+Blank fields are fine. Claude takes them from the current website or the Google profile, and lists anything it couldn't find instead of making it up.
+
+====================================================================================================
+
+Build a complete, local-SEO-audited static website for the business below. Use the attached Claude Design export for the look. Use the page layout of the finished reference site in this repo, `sites/maephotobooth/`. Use only this business's own information.
+
+## 1. The business (filled in by me)
+
+- **Folder name** (short, lowercase, e.g. `brightsmilebooths`):
+- **MotionGrove business ID** (optional, the business's uid; blank = found by the Google profile phone number):
+- **Business name, exactly as on the Google Business Profile:**
+- **Google Business Profile link** (share link or Maps URL):
+- **Current website URL:**
+- **Permission:** I own this business's text, photos and reviews, or have the owner's permission to reuse them: **yes**
+- **Address / phone / email:**
+- **Hours** (incl. holidays):
+- **Logo, brand colours, fonts** (blank = take from the design):
+- **Social links:**
+- **Every service they sell** (for each: what's included, length, packages/add-ons):
+- **Prices** (or "don't publish"):
+- **The services that make the most money** (built first and best):
+- **Event/customer types served, and which they want more of:**
+- **Home city, target cities in priority order, travel radius and fees:**
+- **Venues they have actually worked at, per city** (optional):
+- **Photos and videos** (attached folder/zip of originals, or "use the current website"):
+- **Photos of the team and equipment, short videos** (optional):
+
+## 2. Task contract (the scope of this one task)
+
+- **Branch:** the development branch this session is assigned. If none is assigned, create `claude/<folder name>-site` from the latest `main`. Work only there.
+- **Where it goes live: always the MotionGrove preview link, nowhere else.** The site is published as a hidden, no-login folder `public/preview<8 random digits>/` in this repo. The MotionGrove server (Forge, web root `public/`) serves it at `https://motiongrovebooth.com/preview<digits>/index.html` once `main` is deployed. This is how the Mae site went live (`public/preview62741288/`).
+  - Do **not** ask where to host it.
+  - Do **not** set up GitHub Pages, Netlify, Cloudflare or the client's own domain or host.
+  - Do **not** ask for any login.
+  - Moving the site to the client's own domain later is my job, outside this task.
+- **Files:** only `sites/<folder name>/`, `public/preview<8 random digits>/`, and this site's own entry in `sites/site-leads.json`. No application code, routes, config, migrations or dependencies: the MotionGrove lead endpoint already exists (`app/Library/SiteLeads`, `POST /site-leads/{key}`).
+- **Database:** none. No production data, credentials or deployment.
+- **Verification** (commands run from `sites/<folder name>/`):
+  - `python3 -I tools/build.py` builds every page.
+  - `python3 -I tools/seo_check.py` reports **0 FIX** and a positive page count.
+  - A Playwright pass over the pages finds no 4xx responses and no script errors.
+- **PR:** open a PR to `main`. Merge it once GitHub reports it mergeable and the checks above pass on the exact final HEAD. Merge with the expected head SHA and confirm `merged: true`.
+- I authorize this one task only, under route 3 of `CLAUDE.md`. It creates no standing authority.
+
+## 3. Start from the reference implementation
+
+Read `sites/maephotobooth/` before writing anything: `README.md`, `SEO-AUDIT.md`, `tools/build.py`, `tools/seo_check.py`, `tools/preview.py`, `tools/name_media.py` and the `content/` files. Copy its structure and tools into `sites/<folder name>/`, then adapt them:
+
+- Replace every Mae-specific value:
+  - the `BIZ` block, cities, `NEARBY`, the service list and `REVIEW_TOPICS`;
+  - the `NAME`, `SHORT`, `GBP` and `CITIES` constants in `seo_check.py`;
+  - the home-page copy.
+- Keep the mechanics: content JSON, then a generator, then a static `site/`, then the checker.
+- Never carry over any of Mae's text, photos, reviews, venues or vendors.
+
+## 4. Design: the Claude Design export
+
+- Unzip the export into a fresh scratch folder and read its HTML and CSS. Take from it:
+  - the colour tokens, type scale and fonts (self-host the fonts as WOFF2, with their licences);
+  - spacing, buttons, cards, nav, footer and band styles;
+  - the hero treatment and decorative details.
+- Build `site/assets/css/site.css` from it. The site must look like the design, not like Mae's site.
+- Keep the design's own section copy only where it is true for this business. Replace placeholder text with the business's real content.
+- Responsive down to 360 px; nothing may overflow horizontally.
+
+## 5. Content: only the business's own information
+
+- **Current website:**
+  - Save every page.
+  - Extract each page's content into `content/<slug>.json`.
+  - Download every photo and video.
+  - Keep the existing URLs, so rankings carry over.
+- **Google Business Profile, without a login:** open `https://maps.google.com/maps?q=<business name + city>&output=embed`. Take from it:
+  - the exact name, address, phone, category, rating and review count, coordinates and place ID;
+  - the CID link and the write-review link (`https://search.google.com/local/writereview?placeid=<place ID>`).
+  The profile wins over the website when they disagree.
+- **Reviews:**
+  - Use only real reviews, word for word, with the reviewer's name, from the current site's review widget or what I supply.
+  - Never write, paraphrase or invent a review.
+  - Google hides the review list from signed-out visitors. If only a few reviews can be collected, say so in the report.
+- **Never invent** prices, past jobs, awards, team members, statistics or guarantees. Anything missing goes in the report as an owner question.
+- **One business name:** the exact profile name as the formal name, plus one short form. Normalise every other variant in the page text, but leave review quotes as written.
+
+## 6. Layout: the same page set and modules as the reference site
+
+**Pages** (keep the current site's URLs where they exist):
+
+- **Home**
+- **One page per service or product type**, e.g. each booth type
+- **One page per event or customer type**
+- **Services overview, and a comparison page if several services overlap**
+- **Backdrops / add-ons**, if sold
+- **Locations hub, plus one page per target city**
+- **Gallery** (24 items shown, a "Show more" button for the rest)
+- **Testimonials**
+- **About**
+- **Contact**
+- **Blog index and posts**, if the current site has them
+- **404**
+
+**Home-page modules, in this order:**
+
+1. Hero. The H1 is styled as the small eyebrow line: "<service> in <city>, <state> & <region>". The big display slogan is a `<p>`. Buttons: quote and call.
+2. Introduction (the business in a paragraph, with the main keyword and city).
+3. The collection: one row per main service, with a photo or video, a short description and a link.
+4. Availability call-out (book ahead, check your date).
+5. Included with every booking.
+6. Why choose us (their real reasons).
+7. Every occasion, plus an event-type link list.
+8. Gallery strip linking to the gallery.
+9. Reviews (rating and count, 3–6 real reviews, links to "all reviews" and "write a review" on Google).
+10. Locations (home city, region, links to every city page).
+11. FAQ (their real questions and answers).
+12. The booking/quote section, and a footer with full name, address, phone, hours, Google profile link, social links and every city.
+
+**Service and event pages:** hero with a keyword H1, then the page's own content bands, 2–3 reviews, an FAQ if there is one, and the booking section.
+
+**City pages:** hero ("<service> in <city>, <state>"), then the page's own content. Before the closing call-out, add:
+
+- booth/service cards with photos, if the page has none;
+- **"Venues & vendors we recommend in <city>"**:
+  - 3–6 real local venues and 2–4 vendors (florists, bakeries and similar), each with a one-line description, in `content/_local.json`;
+  - research them on the web and check that each one exists and is open;
+  - add the line "Independent businesses we suggest… we are not affiliated with them";
+  - never claim the business worked there unless I listed it in section 1;
+- 2–3 reviews;
+- a map: for the home city, the profile listing (`…&output=embed`); for any other city, the route from the business address (`https://maps.google.com/maps?saddr=<address>&daddr=<city>&output=embed`);
+- "<city> and nearby areas" with keyword links to 3–4 neighbouring city pages.
+
+## 7. Local SEO rules (Darren Shaw / Whitespark) to build in
+
+- **Titles:** 30–70 characters, unique, keyword + city + business name. Home: "<Service> in <City> & <Region> | <Business name>".
+- **Meta descriptions:** 120–160 characters, unique, written for the page (not a page fragment).
+- **H1s:**
+  - exactly one per page, unique;
+  - containing the service keyword;
+  - city pages also name the city;
+  - no generic H1s like "Gallery" or "Contact Us".
+- **Titles, descriptions, H1s and subtitles:** keep them in `content/_seo.json`.
+- **NAP** identical to the profile on every page (footer), with hours. The contact page has the full NAP, hours, the profile map, the service area and links to every city.
+- **Google profile links:** "Find us on Google", "Google reviews" and "Write a Google review" go straight to Google.
+- **Structured data (JSON-LD):**
+  - `LocalBusiness` with the profile name, address, phone, `geo`, `openingHoursSpecification`, `image`, `logo`, `hasMap`, and `sameAs` (profile and socials). **No `aggregateRating`.**
+  - `Service` on service and event pages.
+  - `BreadcrumbList` on every inner page.
+  - `FAQPage` where there are FAQs.
+- **Anchors** say where they go ("Mirror photo booth rental", "Photo booth rental in Aurora, IL"). Never "Learn more", "Read more" or "Explore".
+- **Images:**
+  - convert to WebP, max 1600 px, with width and height set;
+  - videos as H.264 MP4 with a poster; the first 4 videos on a page get `poster`, the rest a `data-poster` set by script when they come into view;
+  - write alt text by looking at each image (`content/_alt.json`), never from file names;
+  - rename every file after what it shows (`tools/name_media.py`);
+  - no camera-number file names.
+- **Pages:**
+  - 300+ words per page, except the contact and gallery pages;
+  - no filler, drafting labels or typos;
+  - a canonical tag on every page;
+  - `sitemap.xml`, `robots.txt` and a designed `404.html`.
+- **Reviews** on every service, event and city page: a random 2–3 from the real reviews, seeded by the page slug so rebuilds stay stable. Topic pages lead with one matching review.
+- **Speed:** home on mobile under about 20 requests and 1 MB; lazy-load below the fold.
+
+## 7a. Leads go straight into the business's MotionGrove account (do all of it yourself)
+
+The quote form files every lead into this business in MotionGrove, as a Contact, an Opportunity and a form submission. Nobody clicks anything in MotionGrove. The endpoint already exists in this repo; you only register the site and wire the form, exactly like `sites/maephotobooth`:
+
+1. **Register the site.** Add one entry to `sites/site-leads.json`, keyed by the folder name:
+   - `business_name`: the exact Google profile name;
+   - `phone`: the Google profile phone in E.164 form, e.g. `+14045551234`;
+   - `business_uid`: the MotionGrove business ID from section 1, or `null`;
+   - `origins`: `https://motiongrovebooth.com`, `https://www.motiongrovebooth.com`, and the business's own domain with and without `www`.
+   Touch no other entry, and keep the JSON valid.
+2. **Wire the form.** In `build.py`, read the endpoint from the registry the way Mae's `LEAD_ENDPOINT` does. Every quote form gets `data-lead-endpoint="https://getmotiongrove.com/site-leads/<folder name>"` and `data-quote="<business email>"`. It uses exactly these field names:
+   - `name` (required), `phone` (required), `email`, `event_date` (`type="date"`), `venue`, `guests`, `service` (the booth/service choice), `message`;
+   - a hidden honeypot `<label class="hp" aria-hidden="true">` holding `<input name="website" tabindex="-1" autocomplete="off">`, plus `<p class="form-msg" role="status">`.
+   Copy the quote-form handler from `sites/maephotobooth/site/assets/js/site.js`, and the `.hp` and `.form-msg` CSS. The handler:
+   - posts with `fetch` and adds `source_page`;
+   - on 200, shows a thank-you;
+   - on 422, shows the first field error;
+   - on anything else (or offline), falls back to the visitor's email app, so a lead is never lost.
+3. **Test it in the browser.** In Playwright, intercept the endpoint with `page.route` and submit the form three times. On `200 {"ok":true}`, the thank-you shows and the form clears. On `422 {"ok":false,"errors":{"phone":["…"]}}`, the phone error shows. On `503`, it falls back to a `mailto:` link to the business email. Also check that the posted body has the standard field names and `source_page`.
+4. **After the merge and deploy**, the first real lead creates the form "Website quote request (<folder name>)" in that business's MotionGrove account. Every later lead lands there too.
+
+The business is matched by its `business_uid`, or else by the phone number. If no business, or more than one, matches, the server refuses and the page falls back to email. The same happens if the business has no Forms access on its plan. Say this in the report as a single line: "Leads go to the MotionGrove business with phone <phone>; if it isn't found, they fall back to email."
+
+## 8. Self-check, audit and fix loop
+
+1. Adapt `tools/seo_check.py` to this business. It prints every issue tagged **FIX** (fixable in the site) or **OWNER** (needs the business), and exits 1 on any FIX. It must cover every rule in sections 6 and 7:
+   - titles, descriptions and H1s;
+   - name variants, alt text and file names;
+   - gallery size, generic anchors and broken links;
+   - all JSON-LD;
+   - profile link, hours, map, nearby links, venue/vendor recommendations and reviews;
+   - thin pages, duplicates, and city-page text similarity (word-level, with city names replaced);
+   - leads, exactly as Mae's checker does: every quote form posts to the registered endpoint and has the standard fields; the registry entry exists, its phone matches the site's phone, and its origins include `https://motiongrovebooth.com`.
+2. Run the build, then the checker, and fix everything tagged FIX. Repeat until **0 FIX**. Only things that need the owner may remain, as OWNER.
+3. Write `SEO-AUDIT.md`:
+   - a status table (finding, what was done);
+   - the business's profile facts;
+   - what still needs the owner;
+   - the original findings with each rule and its source.
+4. Write `README.md`: the folder layout, how to rebuild, how to update reviews and recommendations, how leads reach MotionGrove (section 7a), and what to do before going live (reviews, profile changes).
+
+## 9. Visual check
+
+Serve `site/` locally and use the pre-installed Playwright to screenshot the following, at 1440 px and 390 px:
+
+- home;
+- one service page;
+- one city page, including its recommendations and map sections;
+- gallery and contact.
+
+Look at every screenshot. Fix layout bugs, uneven columns, overflow, missing media and contrast problems, then rebuild and re-check.
+
+## 10. Client preview link (always; this is how the site goes live)
+
+1. Pick 8 random digits. From `sites/<folder name>/`, run `python3 -I tools/preview.py ../../public/preview<digits>`. The preview copy is noindex, with folder links pointing at `index.html`, and without 404, robots or sitemap files.
+2. Serve `public/` locally and click through the preview path with Playwright: no 4xx, no script errors.
+3. Delete any stray screenshots before committing. Nothing else may land in `public/`.
+4. Commit the folder in the same PR. After the merge, the link is `https://motiongrovebooth.com/preview<digits>/index.html`, live once `main` is deployed on Forge.
+5. Check it once with `curl`. If it returns 404, say "merged; live after the next Forge deploy of `main`". That is the only hosting step, and it is mine.
+
+## 11. Finish
+
+- Commit with the attribution lines the session asks for, push, open the PR, and merge as in section 2.
+- End with one short report:
+  - the PR link, final HEAD and merge SHA;
+  - pages built and the checker result;
+  - what you couldn't get (e.g. only N reviews collectable);
+  - where leads go (the business matched, by ID or phone) and that the form was tested in the browser;
+  - the owner questions;
+  - the preview link `https://motiongrovebooth.com/preview<digits>/index.html`;
+  - a **Sources** list of the websites used for the venue and vendor research.
+
+====================================================================================================
