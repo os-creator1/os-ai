@@ -69,7 +69,10 @@ jobs:
       - name: Registry parses and every entry is usable
         run: |
           php -r '$r = json_decode(file_get_contents("sites/site-leads.json"), true); if (!is_array($r["sites"] ?? null) || $r["sites"] === []) { fwrite(STDERR, "sites/site-leads.json has no sites\n"); exit(1); } foreach ($r["sites"] as $k => $s) { if (!preg_match("/^[a-z0-9][a-z0-9_-]{1,63}$/", $k) || !is_dir("sites/$k") || empty($s["origins"])) { fwrite(STDERR, "bad entry $k\n"); exit(1); } } echo count($r["sites"]), " site(s) ok\n";'
-      - name: Run site lead tests (positive test count required)
+      - name: Run site lead tests (positive test count required, no failures)
+        shell: bash
         run: |
+          set -o pipefail
           php artisan test tests/Feature/SiteLeads tests/Feature/Forms/FormSubmissionServiceTest.php --stop-on-failure | tee out.txt
           grep -Eq 'Tests:.*[1-9][0-9]* passed' out.txt
+          ! grep -Eq 'Tests:.*[0-9]+ failed' out.txt
