@@ -83,7 +83,7 @@ class SiteLeadIntakeTest extends TestCase
         $this->assertNotNull($submission->contact_id);
         $this->assertNotNull($submission->crm_opportunity_id);
         $this->assertSame('Naper Settlement', $submission->values['venue']);
-        $this->assertSame('Ada', Contacts::query()->findOrFail($submission->contact_id)->first_name);
+        $this->assertSame('Ada', Contacts::query()->findOrFail($submission->contact_id)->getValueByTag('FIRST_NAME'));
 
         $this->assertSame((int) $form->id, SiteLeadForm::query()->where('site_key', 'harbor')->sole()->form_id);
     }
