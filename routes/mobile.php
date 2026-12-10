@@ -3,6 +3,7 @@
 use App\Http\Controllers\Mobile\MobileActivityController;
 use App\Http\Controllers\Mobile\MobileAuthController;
 use App\Http\Controllers\Mobile\MobileBusinessController;
+use App\Http\Controllers\Mobile\MobileAvailabilityController;
 use App\Http\Controllers\Mobile\MobileCalendarController;
 use App\Http\Controllers\Mobile\MobileCallingController;
 use App\Http\Controllers\Mobile\MobileEmailController;
@@ -68,6 +69,13 @@ Route::middleware(['auth:sanctum', EnsureMobileToken::class])->group(function ()
         Route::match(['get', 'put'], 'notification-preferences', [MobileActivityController::class, 'preferences'])->name('notification-preferences');
         Route::get('calendar/locations', [MobileCalendarController::class, 'locations'])->name('calendar.locations');
         Route::get('calendar/appointments', [MobileCalendarController::class, 'appointments'])->name('calendar.appointments');
+        Route::get('calendar/availability', [MobileAvailabilityController::class, 'show'])->name('calendar.availability');
+        Route::put('calendar/availability/week', [MobileAvailabilityController::class, 'updateWeek'])->middleware('throttle:30,1')->name('calendar.availability.week');
+        Route::get('calendar/availability/days', [MobileAvailabilityController::class, 'days'])->name('calendar.availability.days');
+        Route::put('calendar/availability/days/{date}', [MobileAvailabilityController::class, 'setDay'])->middleware('throttle:30,1')->name('calendar.availability.day.set');
+        Route::delete('calendar/availability/days/{date}', [MobileAvailabilityController::class, 'resetDay'])->middleware('throttle:30,1')->name('calendar.availability.day.reset');
+        Route::post('calendar/availability/time-off', [MobileAvailabilityController::class, 'storeTimeOff'])->middleware('throttle:30,1')->name('calendar.availability.timeoff.store');
+        Route::delete('calendar/availability/time-off/{id}', [MobileAvailabilityController::class, 'destroyTimeOff'])->whereNumber('id')->middleware('throttle:30,1')->name('calendar.availability.timeoff.destroy');
         Route::prefix('calendar/locations/{locationUid}')->group(function () {
             Route::get('booking-types', [MobileCalendarController::class, 'bookingTypes'])->name('calendar.booking-types');
             Route::get('contacts', [MobileCalendarController::class, 'contacts'])->name('calendar.contacts');

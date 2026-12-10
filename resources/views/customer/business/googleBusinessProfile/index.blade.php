@@ -72,7 +72,7 @@
                 <h1 class="gbp-h1">Google Business Profile</h1>
                 @if($isActive)
                     <div class="gbp-meta">
-                        <span class="gbp-pill"><span class="gbp-pill-dot" aria-hidden="true"></span>Connected &middot; read-only</span>
+                        <span class="gbp-pill"><span class="gbp-pill-dot" aria-hidden="true"></span>Connected &middot; {{ config('google_business_profile.publishing.enabled') ? 'changes only what you approve' : 'read-only' }}</span>
                         @if($connection->google_account_email)
                             <span>{{ $connection->google_account_email }}</span>
                         @endif
@@ -158,7 +158,7 @@
                 @endif
 
                 <div class="gbp-connect-foot">
-                    <p class="gbp-connect-note"><x-ds-icon name="lock" :size="14" /> Read-only. Nothing on Google changes unless you do it.</p>
+                    <p class="gbp-connect-note"><x-ds-icon name="lock" :size="14" /> {{ config('google_business_profile.publishing.enabled') ? 'Nothing on Google changes unless you approve it.' : 'Read-only. Nothing on Google changes unless you do it.' }}</p>
                     {{-- Contract §25.9 — REQUIRED consent disclosure, available before every Connect. It is a factual
                          statement of a Google constraint: it must not be softened or removed, only kept out of the way. --}}
                     <details class="gbp-more" data-role="gbp-permission-disclosure">

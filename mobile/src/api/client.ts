@@ -20,7 +20,7 @@ export class ApiError extends Error {
 import type { AcceptedInvite, CallInvite, LiveCall, PlaceTarget, VoiceSession } from './voice';
 import type { CallNumber, CallRow } from './calls';
 import type { Board, Deal, DealStatus, Pipeline } from './opportunities';
-import type { Appointment, BookingType, CalendarLocation, SlotDay } from './calendar';
+import type { Appointment, Availability, AvailabilityChange, BookingType, CalendarLocation, DayAvailability, SlotDay, TimeOffKind, Window } from './calendar';
 import type { ActivityCategory, ActivityItem, Preferences } from './activity';
 
 export type DeviceInfo = { installation_id: string; platform: 'ios' | 'android'; name?: string; app_version?: string };
@@ -34,6 +34,16 @@ type Deps = {
 };
 
 /** Thin typed client for /api/mobile/v1. Every call is bounded by a timeout; errors are ApiError. */
+/** What to say when the server's reply isn't in our error format (a crash, a proxy page, a missing route). Never just "Request failed". */
+export function fallbackMessage(status: number, serverMessage?: unknown): string {
+  const text = typeof serverMessage === 'string' && serverMessage.trim() !== '' ? serverMessage.trim() : null;
+  if (status >= 500) return `The server hit an error (HTTP ${status}). Try again; if it keeps happening, tell support.`;
+  if (status === 404) return 'The server does not have this feature yet (HTTP 404). It may need updating.';
+  if (status === 429) return 'Too many tries. Wait a minute and try again.';
+  if (status === 413) return 'That file is too large to send (HTTP 413).';
+  return text ? `${text} (HTTP ${status})` : `Request failed (HTTP ${status}).`;
+}
+
 export function createApi({ baseUrl, getToken, onUnauthorized, fetchImpl }: Deps) {
   const f = fetchImpl ?? fetch;
 
@@ -52,7 +62,7 @@ export function createApi({ baseUrl, getToken, onUnauthorized, fetchImpl }: Deps
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
         if (res.status === 401 && auth) onUnauthorized();
-        throw new ApiError(res.status, json?.error?.code ?? 'error', json?.error?.message ?? 'Request failed', json?.error?.retryable === true, json?.error?.send_uid ?? null, json?.error?.slots ?? null);
+        throw new ApiError(res.status, json?.error?.code ?? 'error', json?.error?.message ?? fallbackMessage(res.status, json?.message), json?.error?.retryable === true, json?.error?.send_uid ?? null, json?.error?.slots ?? null);
       }
       return raw || json.data === undefined ? json : json.data;
     } catch (e) {
@@ -152,7 +162,7 @@ export function createApi({ baseUrl, getToken, onUnauthorized, fetchImpl }: Deps
       call<ContactHit[]>('GET', `${base(s)}/calendar/locations/${encodeURIComponent(locationUid)}/contacts?search=${encodeURIComponent(search)}`),
     slots: (s: Scope, locationUid: string, bookingTypeUid: string, date: string) =>
       call<SlotDay>('GET', `${base(s)}/calendar/locations/${encodeURIComponent(locationUid)}/slots?booking_type_uid=${encodeURIComponent(bookingTypeUid)}&date=${date}`),
-    bookAppointment: (s: Scope, locationUid: string, b: { booking_type_uid: string; contact_uid: string; date: string; time: string }) =>
+    bookAppointment: (s: Scope, locationUid: string, b: { booking_type_uid?: string; contact_uid: string; date: string; time: string; title?: string; notes?: string; address?: string; duration_minutes?: number }) =>
       call<Appointment>('POST', `${base(s)}/calendar/locations/${encodeURIComponent(locationUid)}/appointments`, b),
     rescheduleAppointment: (s: Scope, locationUid: string, uid: string, b: { date: string; time: string }) =>
       call<Appointment>('POST', `${base(s)}/calendar/locations/${encodeURIComponent(locationUid)}/appointments/${encodeURIComponent(uid)}/reschedule`, b),
@@ -162,6 +172,15 @@ export function createApi({ baseUrl, getToken, onUnauthorized, fetchImpl }: Deps
       call<Appointment>('POST', `${base(s)}/calendar/locations/${encodeURIComponent(locationUid)}/appointments/${encodeURIComponent(uid)}/complete`, {}),
     noShowAppointment: (s: Scope, locationUid: string, uid: string) =>
       call<Appointment>('POST', `${base(s)}/calendar/locations/${encodeURIComponent(locationUid)}/appointments/${encodeURIComponent(uid)}/no-show`, {}),
+    availability: (s: Scope) => call<Availability>('GET', `${base(s)}/calendar/availability`),
+    availabilityDays: (s: Scope, from: string, to: string) => call<{ data: DayAvailability[]; meta: { timezone: string } }>('GET', `${base(s)}/calendar/availability/days?from=${from}&to=${to}`, undefined, true, true).then((r) => r.data),
+    setWeek: (s: Scope, week: Record<string, Window[]>) => call<Availability>('PUT', `${base(s)}/calendar/availability/week`, { week }),
+    setDayHours: (s: Scope, date: string, windows: Window[], note?: string) =>
+      call<{ date: string; windows: Window[]; bookings_outside: number }>('PUT', `${base(s)}/calendar/availability/days/${date}`, { windows, ...(note ? { note } : {}) }),
+    resetDayHours: (s: Scope, date: string) => call<{ date: string }>('DELETE', `${base(s)}/calendar/availability/days/${date}`),
+    addTimeOff: (s: Scope, b: { kind: TimeOffKind; start_date: string; end_date?: string; start_time?: string; end_time?: string; note?: string; repeat_weeks?: number }) =>
+      call<AvailabilityChange & { existing_bookings: number }>('POST', `${base(s)}/calendar/availability/time-off`, b),
+    removeTimeOff: (s: Scope, id: string) => call<{ id: number }>('DELETE', `${base(s)}/calendar/availability/time-off/${encodeURIComponent(id)}`),
     pipelines: (s: Scope) => call<Pipeline[]>('GET', `${base(s)}/opportunities/pipelines`),
     board: (s: Scope, pipelineUid: string | undefined, status: DealStatus | 'all', q: string) =>
       call<Board>('GET', `${base(s)}/opportunities?status=${status}${pipelineUid ? `&pipeline=${encodeURIComponent(pipelineUid)}` : ''}${q ? `&q=${encodeURIComponent(q)}` : ''}`),

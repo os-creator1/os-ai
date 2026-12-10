@@ -371,6 +371,25 @@ class MobileApiTest extends TestCase
         $this->as($this->login($this->a))->getJson($this->url($this->tenantPath($this->a, 'conversations')))->assertStatus(404);
     }
 
+    public function test_a_contact_returns_its_custom_field_values_such_as_scraped_google_maps_data(): void
+    {
+        $biz = $this->a[1];
+        $group = DB::table('contact_groups')->insertGetId(['uid' => (string) Str::uuid(), 'customer_id' => $biz->customer_id, 'business_id' => $biz->id, 'name' => 'g', 'created_at' => now(), 'updated_at' => now()]);
+        $contact = DB::table('contacts')->insertGetId(['uid' => $uid = (string) Str::uuid(), 'customer_id' => $biz->customer_id, 'business_id' => $biz->id, 'group_id' => $group, 'phone' => 15557770000, 'status' => 'subscribe', 'created_at' => now(), 'updated_at' => now()]);
+        $def = fn (string $key, string $label, string $type, int $pos) => DB::table('custom_field_definitions')->insertGetId(['uid' => (string) Str::uuid(), 'business_id' => $biz->id, 'entity' => 'contact', 'key' => $key, 'label' => $label, 'type' => $type, 'position' => $pos, 'created_at' => now(), 'updated_at' => now()]);
+        $val = fn (int $d, array $v) => DB::table('custom_field_values')->insert(['business_id' => $biz->id, 'definition_id' => $d, 'contact_id' => $contact, 'created_at' => now(), 'updated_at' => now()] + $v);
+        $val($def('website', 'Website URL', 'text', 1), ['value_text' => 'https://party.example.test']);
+        $val($def('rating', 'Google rating', 'number', 2), ['value_number' => 4.8]);
+        $val($def('has_website', 'Has website', 'boolean', 3), ['value_bool' => true]);
+        $val($def('empty', 'Empty', 'text', 4), ['value_text' => '']);
+
+        $r = $this->as($this->login($this->a))->getJson($this->url($this->tenantPath($this->a, 'contacts/' . $uid)))->assertOk();
+        $this->assertSame(
+            [['key' => 'website', 'value' => 'https://party.example.test'], ['key' => 'rating', 'value' => '4.8'], ['key' => 'has_website', 'value' => 'Yes']],
+            collect($r->json('data.custom'))->map(fn ($c) => ['key' => $c['key'], 'value' => $c['value']])->all(),
+        );
+    }
+
     public function test_a_contact_of_another_business_is_not_found(): void
     {
         $contactId = fn (array $t) => DB::table('contacts')->insertGetId([

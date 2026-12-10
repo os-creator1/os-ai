@@ -99,7 +99,7 @@ describe('bottom tabs', () => {
       .mockResolvedValue({ data: [row('c1', 'Ann Lee', false)], meta: { page: 1, next_page: null } });
     await signedIn(<NavigationContainer><MainTabsNavigator /></NavigationContainer>, fakeApi({ conversations }));
     await waitFor(() => screen.getByTestId('tab-unread-badge'));
-    expect(screen.getByLabelText('Conversations, unread messages')).toBeTruthy();
+    expect(screen.getByLabelText('Inbox, unread messages')).toBeTruthy();
     await act(async () => { await screen.getByTestId('conversation-list').props.refreshControl.props.onRefresh(); });
     await waitFor(() => expect(screen.queryByTestId('tab-unread-badge')).toBeNull());
   });

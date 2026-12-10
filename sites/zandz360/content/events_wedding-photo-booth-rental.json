@@ -1,0 +1,77 @@
+{
+ "kind": "event",
+ "name": "Wedding Photo Booth Rental",
+ "hero_img": "wedding-couple-360",
+ "topics": [
+  "wedding"
+ ],
+ "bands": [
+  {
+   "t": "split",
+   "eyebrow": "Weddings",
+   "h2": "Your wedding day deserves perfection",
+   "html": "<p>A wedding is full of moments no photographer can be everywhere for: the grandmother laughing with the groomsmen, the bridesmaids spinning on the dance floor, the friends who only get a minute with the couple. A ZandZ360 booth gives every guest a way to be part of the photo story.</p><p>Our 360 and selfie booths are set against elegant backdrops with personalized props that complement your wedding theme, so the photo corner looks like part of the décor instead of an afterthought.</p>"
+  },
+  {
+   "t": "media",
+   "img": "ballroom-360",
+   "eyebrow": "Choose your booth",
+   "h2": "The right booth for each part of the day",
+   "html": "<p>The [[360-photo-booth-rental|360 photo booth]] belongs near the dance floor, where energy is highest. Guests step onto the platform in pairs or groups and leave with a slow-motion video they can post before the song ends.</p><p>The [[selfie-booth-rental|selfie booth]] suits cocktail hour and dinner, when guests are mingling and want something to do. Both can carry your names, date and a custom overlay.</p><p>Add an [[audio-guest-book-rental|audio guest book]] on the welcome table so guests leave spoken wishes for the couple.</p>"
+  },
+  {
+   "t": "checks",
+   "eyebrow": "Made for your day",
+   "h2": "How we tailor a wedding booking",
+   "items": [
+    [
+     "Backdrop to match your palette.",
+     "Choose from our selection of backdrops, including sequin."
+    ],
+    [
+     "Overlay with your names and date.",
+     "Custom video overlays and photo filters carry your wedding details."
+    ],
+    [
+     "Props that suit the mood.",
+     "From playful to elegant, the prop selection is adjusted to your theme."
+    ],
+    [
+     "A dedicated attendant.",
+     "Someone guides guests through the booth so you never have to."
+    ]
+   ]
+  },
+  {
+   "t": "video",
+   "id": "video-wedding",
+   "eyebrow": "From a ZandZ360 wedding",
+   "h2": "A wedding 360 video",
+   "html": "<p>A bride and groom celebrating in a 360 video with a floral frame and a wedding hashtag overlay, one of the custom looks hosts can choose.</p>"
+  },
+  {
+   "t": "split",
+   "eyebrow": "Planning",
+   "h2": "Wedding photo booth planning tips",
+   "html": "<p>Book early. Peak wedding season fills quickly, and we recommend reserving as soon as your date and venue are set. A deposit secures your date, with the balance due before or on the day.</p><p>Tell your venue about the booth. Ask where the photo area can go, where the power is and whether the booth can sit near the dance floor. Then add a [[add-ons|red carpet entrance or backdrop]] to make the corner a feature.</p><p>Looking for a venue? Our [[locations_houston-tx|Houston page]] lists ballrooms and event spaces we suggest.</p>"
+  }
+ ],
+ "faqs": [
+  {
+   "q": "How far ahead should I book a wedding photo booth?",
+   "a": "As early as possible, especially during peak wedding and holiday seasons. We can sometimes take last-minute bookings depending on our schedule."
+  },
+  {
+   "q": "Can the booth match my wedding colors?",
+   "a": "Yes. Backdrops, props and overlays can be customized to your theme."
+  },
+  {
+   "q": "Do I need to pay a deposit?",
+   "a": "We typically require a deposit to secure your date, with the remaining balance due before or on the day of the event."
+  },
+  {
+   "q": "Which areas do you serve?",
+   "a": "ZandZ360 primarily serves Houston and surrounding areas for weddings. A venue outside that area may be possible for an additional fee, so call 346-327-6119 with your venue address and date."
+  }
+ ]
+}

@@ -1,0 +1,126 @@
+{
+ "type": "event",
+ "hero": "cards",
+ "lead": "Add hours, prints, a custom wrap, a keychain station, trading cards and more to build the booth experience you want.",
+ "bands": [
+  {
+   "h": "Photo booth add-ons in Atlanta",
+   "p": [
+    "Every booking can be extended with add-ons. Pick a few to match your event, or ask us to build a package around your goals. Photo booth rentals start at $175 per hour."
+   ],
+   "cards": [
+    [
+     "Additional event hours",
+     "Keep the booth running longer for a bigger celebration."
+    ],
+    [
+     "Unlimited prints",
+     "Let guests print as often as they like during your booked service period."
+    ],
+    [
+     "Custom booth wrap",
+     "Branded graphics on the booth itself for a full activation."
+    ],
+    [
+     "Extra attendants",
+     "More hands for large crowds and busy lines."
+    ],
+    [
+     "Roaming photo booth",
+     "A photographer who walks the event capturing candid moments."
+    ],
+    [
+     "Green screen",
+     "Place guests in any scene, from a stadium to a skyline."
+    ],
+    [
+     "Animated overlays",
+     "Moving graphics layered on photos, GIFs and videos."
+    ],
+    [
+     "Branded props",
+     "Props that carry your logo, hashtag or theme."
+    ],
+    [
+     "Same-day gallery",
+     "A gallery of your event photos ready the day of your event."
+    ],
+    [
+     "Social sharing hub",
+     "A place for guests to share and collect their captures."
+    ],
+    [
+     "AI photo booth",
+     "Transform guests with AI into any theme you choose."
+    ],
+    [
+     "Keychain and trading card stations",
+     "Keepsakes guests can carry everywhere."
+    ]
+   ]
+  },
+  {
+   "h": "Keychain station",
+   "p": [
+    "Turn event photos into a keepsake guests can carry everywhere. Guests pose, and their photo becomes a printed keychain that goes straight onto their keys or bag. Children and teens love them, and they work well as wedding and party favors."
+   ]
+  },
+  {
+   "h": "Trading card experience",
+   "p": [
+    "Put your guests in the spotlight with personalized trading cards worth keeping. Each guest's portrait is placed on a custom card, and a fan of cards makes a great table display or sports-themed party favor."
+   ],
+   "links": [
+    [
+     "print-photo-booth-1",
+     "Print photo booth rental in Atlanta",
+     ""
+    ],
+    [
+     "digital-photo-booth",
+     "Digital photo booth rental in Atlanta",
+     ""
+    ],
+    [
+     "360-photo-booth",
+     "360 photo booth rental in Atlanta",
+     ""
+    ],
+    [
+     "photo-booth-rental",
+     "Photo booth rental in Atlanta",
+     ""
+    ]
+   ]
+  },
+  {
+   "h": "Ask for a custom package",
+   "p": [
+    "Tell us your date, your guest count and the add-ons you like, and we will quote them together. Add-ons are listed as options on every booking, so you only pay for what your event needs."
+   ]
+  }
+ ],
+ "faq": [
+  [
+   "How much does a photo booth rental cost?",
+   "Photo booth rentals start at $175 per hour. The final price depends on the experience you choose, the hours you need and the add-ons you pick, so send us your date and location and we will quote it."
+  ],
+  [
+   "How do I book a photo booth with Big Bang Fotos?",
+   "Booking takes four steps: select your experience, complete the booking form, sign the contract and pay the retainer. Start with the quote form on this page or call (404) 918-1205 and we will check your date."
+  ],
+  [
+   "Can you customize the photos with our event name or logo?",
+   "Yes. We design overlays, photo strips and layouts with names, dates, company logos, colors and themes, so every photo matches your event."
+  ],
+  [
+   "Is a booth attendant included?",
+   "Yes. A professional attendant runs your booth, helps guests and keeps the experience moving. Extra attendants are available as an add-on."
+  ]
+ ],
+ "gallery": [
+  "cards",
+  "mancards",
+  "keychain"
+ ]
+}

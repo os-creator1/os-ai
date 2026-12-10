@@ -1,0 +1,17 @@
+<?php
+
+namespace App\Library\GbpPublishing;
+
+/**
+ * The few review facts the queue uses. Reviewer identity is not carried at all.
+ */
+final class GbpReview
+{
+    public function __construct(
+        public readonly string $resourceName,
+        public readonly int $rating,
+        public readonly string $comment,
+        public readonly bool $hasReply,
+    ) {
+    }
+}

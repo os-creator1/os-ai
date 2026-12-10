@@ -1,0 +1,95 @@
+{
+ "type": "booth",
+ "hero": "family-gold",
+ "lead": "Give your guests a classic photo booth experience with unlimited prints, custom designs and memories they can take home.",
+ "bands": [
+  {
+   "h": "What makes our print photo booth special?",
+   "p": [
+    "The print photo booth brings people together with studio-quality photos and instant keepsakes. From personalized photo strips to fun group pictures, guests leave with a memory they can hold onto long after your event ends.",
+    "Our most-booked experience is the photo booth with prints. Guests step in, strike a pose and watch their photo strip come out while the party carries on around them. It works because it is simple: everyone understands it, and everyone wants to take theirs home."
+   ],
+   "cards": [
+    [
+     "Unlimited photo prints",
+     "Guests can capture their favorite moments and enjoy printed keepsakes throughout the booked service period, according to your package terms."
+    ],
+    [
+     "Custom photo strips",
+     "Personalize your prints with names, event dates, company logos, colors and custom designs."
+    ],
+    [
+     "Professional booth attendant",
+     "An attendant keeps the line moving, helps with props and makes sure every guest gets a great photo."
+    ],
+    [
+     "Premium lighting",
+     "Flattering, even light so skin tones and outfits look their best in every print."
+    ]
+   ]
+  },
+  {
+   "h": "Prints that match your event",
+   "p": [
+    "Every print is designed for you. Wedding hosts add the couple's names and date. Companies add a logo and campaign colors. Birthday and school events get a theme, a name and a year. You can see real examples in our gallery: a Georgia Tech class of 2023 strip, a Six Flags Over Georgia grand opening print, a Halloween Treat Street layout and a Sneaker Ball frame.",
+    "Choose a classic strip with several frames or a larger single print. We will help you pick the layout that suits your guest list and the keepsake you want people to carry out the door."
+   ]
+  },
+  {
+   "h": "Take it. Print it. Keep it.",
+   "p": [
+    "Instant sharing, custom branding and printed memories come together in one booth. If you also want photos on phones, ask us to add digital sharing so guests have both a print and a link.",
+    "Pair the print booth with a backdrop that fits your event, such as a gold sequin wall, and with branded props. For corporate events, a printed photo with your logo doubles as a small branded giveaway that guests keep on their desks and fridges."
+   ]
+  },
+  {
+   "h": "Print photo booth rental for weddings and events",
+   "p": [
+    "Print booths suit weddings and celebrations, corporate events and brand activations, and birthdays and private events. See our pages on wedding photo booths, corporate photo booths and private events for ideas, or add a second experience such as a 360 photo booth if you want something louder."
+   ],
+   "links": [
+    [
+     "wedding-photo-booth",
+     "Wedding photo booth rental in Atlanta",
+     ""
+    ],
+    [
+     "corporate-photo-booth",
+     "Corporate photo booth rental in Atlanta",
+     ""
+    ],
+    [
+     "private-events",
+     "Private event photo booth rental in Atlanta",
+     ""
+    ]
+   ]
+  }
+ ],
+ "faq": [
+  [
+   "How much does a photo booth rental cost?",
+   "Photo booth rentals start at $175 per hour. The final price depends on the experience you choose, the hours you need and the add-ons you pick, so send us your date and location and we will quote it."
+  ],
+  [
+   "Are prints really unlimited?",
+   "Prints are unlimited throughout the booked service period, according to your package terms. If you want more booth time, additional event hours are available as an add-on."
+  ],
+  [
+   "Can you customize the photos with our event name or logo?",
+   "Yes. We design overlays, photo strips and layouts with names, dates, company logos, colors and themes, so every photo matches your event."
+  ],
+  [
+   "Is a booth attendant included?",
+   "Yes. A professional attendant runs your booth, helps guests and keeps the experience moving. Extra attendants are available as an add-on."
+  ]
+ ],
+ "gallery": [
+  "georgia",
+  "coaster",
+  "treat",
+  "sneaker",
+  "princess",
+  "changemakers"
+ ]
+}

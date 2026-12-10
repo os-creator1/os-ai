@@ -1,0 +1,35 @@
+{
+ "kind": "city",
+ "city": "Houston",
+ "hero_img": "ballroom-360",
+ "near": [
+  "katy-tx",
+  "sugar-land-tx",
+  "the-woodlands-tx",
+  "pearland-tx"
+ ],
+ "bands": [
+  {
+   "t": "split",
+   "eyebrow": "Houston photo booths",
+   "h2": "Houston is home base",
+   "html": "<p>ZandZ360 is a Houston company, so a booking here needs no long haul. The booth travels to you, whether your event is in a downtown ballroom, a hotel in the Energy Corridor or a backyard in your own neighborhood.</p><p>Weddings, quinceañeras, birthdays, graduations, baby showers and company parties all call for a photo experience that feels personal, and a booth from a Houston-based team can be tailored to your venue, your guest list and your date.</p>"
+  },
+  {
+   "t": "split",
+   "eyebrow": "Planning in Houston",
+   "h2": "Big rooms, big guest lists",
+   "html": "<p>Houston ballrooms are generous in size, so a 360 platform has room to turn and a line of guests has room to wait. The Ballroom at Bayou Place in the Theater District, for example, is listed for up to 600 guests. At that scale, book extra hours and tell us the expected headcount so the booth keeps pace.</p><p>Hotels and event halls usually have rules about vendor load-in, so share your venue's contact when you request a quote. We will plan around it.</p>"
+  }
+ ],
+ "faqs": [
+  {
+   "q": "Is ZandZ360 based in Houston?",
+   "a": "Yes. ZandZ360 is a Houston photo booth company serving Houston and surrounding areas. Call 346-327-6119 or request a quote with your date and venue."
+  },
+  {
+   "q": "What does a photo booth rental in Houston cost?",
+   "a": "The Signature 360 Photo Booth is $300 for 2 hours, the hourly Selfie Booth Experience is $200 for 2 hours and the all-day selfie drop-off is $300. Texas taxes, travel fees and applicable service fees are additional."
+  }
+ ]
+}

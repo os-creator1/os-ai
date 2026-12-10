@@ -83,4 +83,19 @@ return [
         'retention_days' => env('GOOGLE_BUSINESS_PROFILE_LEDGER_RETENTION_DAYS'),
     ],
 
+    /*
+     * Google publishing queue (docs/product/GBP-PUBLISHING.md): posts, photo uploads and review replies,
+     * each published only after a person approves that item. OFF until the v4.9 calls have been verified
+     * against a real, verified listing; while off, the queue page says so and nothing is drafted or sent.
+     */
+    'publishing' => [
+        'enabled' => (bool) env('GBP_PUBLISHING_ENABLED', false),
+        // Google allows 10 edits per minute per profile and will not raise it; stay well under.
+        'max_items_per_location_per_run' => 4,
+        // A Business gets at most one drafted photo post per location in this many days.
+        'post_every_days' => 7,
+        // Review text kept for the approver is dropped after this many days (Google content cap: 30).
+        'review_text_days' => 30,
+    ],
+
 ];

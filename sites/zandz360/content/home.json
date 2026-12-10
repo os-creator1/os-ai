@@ -1,0 +1,114 @@
+{
+ "kind": "home",
+ "intro_h2": "Houston photo booth rental for the moments you want to keep",
+ "intro": "<p>ZandZ360 is a Houston photo booth company. We rent a Signature 360 photo booth, a digital selfie booth, a telephone audio guest book and the backdrops, props and red carpet that dress them, for weddings, quinceañeras, birthdays, graduations, baby showers and corporate events across Houston and surrounding areas.</p><p>Every booking is customized to the event, from the overlay that carries your names to the backdrop that matches your colors, and a dedicated attendant guides guests when one is part of your package.</p>",
+ "collection": [
+  {
+   "slug": "360-photo-booth-rental",
+   "n": "01",
+   "title": "360 Photo Booth",
+   "media": "video-wedding",
+   "price": "$300 for 2 hours",
+   "html": "<p>Slow-motion and spin videos on a lit platform, with studio ring lighting, a custom overlay and an attendant on site.</p>",
+   "anchor": "360 photo booth rental in Houston"
+  },
+  {
+   "slug": "selfie-booth-rental",
+   "n": "02",
+   "title": "Selfie Booth",
+   "media": "selfie-ring-light",
+   "price": "$200 for 2 hours or $300 all day",
+   "html": "<p>Ring-light portraits, GIFs and boomerangs sent to guests by text, email or QR code. Book it hourly or as an all-day drop-off.</p>",
+   "anchor": "Selfie booth rental in Houston"
+  },
+  {
+   "slug": "audio-guest-book-rental",
+   "n": "03",
+   "title": "Audio Guest Book",
+   "media": "guest-on-audio-guest-book",
+   "price": "Request a quote",
+   "html": "<p>A vintage-style telephone where guests wait for the beep and leave a message up to 2.5 minutes long.</p>",
+   "anchor": "Audio guest book rental in Houston"
+  },
+  {
+   "slug": "add-ons",
+   "n": "04",
+   "title": "Red Carpet & Backdrops",
+   "media": "red-carpet",
+   "price": "Request a quote",
+   "html": "<p>Gold stanchions, a red carpet, sequin backdrops and props to dress the photo corner.</p>",
+   "anchor": "Backdrop, prop and red carpet add-ons"
+  }
+ ],
+ "avail_h2": "Check your date before it goes",
+ "avail": "Peak wedding and holiday dates fill early, so book as soon as you know your date and venue. Check our online calendar or call us. Last-minute bookings are sometimes possible depending on our schedule.",
+ "included_h2": "Included with your booking",
+ "included": [
+  [
+   "Setup and teardown.",
+   "We handle both."
+  ],
+  [
+   "Unlimited photo sessions.",
+   "For the length of your rental."
+  ],
+  [
+   "Digital copies.",
+   "Instant sharing plus a gallery link for the event."
+  ],
+  [
+   "A dedicated attendant.",
+   "Included with attended packages; add-on for the all-day drop-off."
+  ]
+ ],
+ "why_h2": "Why Houston hosts choose ZandZ360",
+ "why": [
+  [
+   "Four experiences, one team",
+   "Dance on the 360 platform, pose at the selfie booth and leave a message on the telephone, all booked together."
+  ],
+  [
+   "A host on the floor",
+   "One guest reported that the attendant \"didn't just stand there\" but danced with guests and got the kids on the platform."
+  ],
+  [
+   "Customized to your event",
+   "Overlays, filters, backdrops, props and branding are matched to your theme."
+  ],
+  [
+   "Simple booking",
+   "Check our calendar online, secure your date with a deposit and let us handle setup and teardown."
+  ]
+ ],
+ "events_h2": "Celebrate with Houston's best",
+ "faqs": [
+  {
+   "q": "What areas do you serve?",
+   "a": "We primarily serve the Houston, Texas area. We may be able to accommodate events outside of this area for an additional fee. Please contact us for more information."
+  },
+  {
+   "q": "How much does a photo booth rental cost?",
+   "a": "The Signature 360 Photo Booth is $300 for 2 hours. The hourly Selfie Booth Experience is $200 for 2 hours, and the all-day selfie drop-off is $300. Texas taxes, travel fees and applicable service fees are additional."
+  },
+  {
+   "q": "How far in advance should I book?",
+   "a": "We recommend booking as early as possible to ensure availability, especially during peak wedding and holiday seasons. We can often accommodate last-minute bookings depending on our schedule."
+  },
+  {
+   "q": "What is included in your packages?",
+   "a": "Our packages typically include rental of our 360 and selfie booths, setup and teardown, unlimited photo sessions, digital copies of photos and a dedicated attendant."
+  },
+  {
+   "q": "Do you provide on-site support during the event?",
+   "a": "Yes. Attended packages include a dedicated attendant who assists with setup, guides guests in using the booths and makes sure everything runs smoothly."
+  },
+  {
+   "q": "Can I customize my package?",
+   "a": "Yes. We offer customization for backdrops, props, branding and more. Let us know your preferences and we will tailor a package to suit your needs."
+  },
+  {
+   "q": "Do you require a deposit?",
+   "a": "Yes, we typically require a deposit to secure a booking, with the remaining balance due before or on the day of the event."
+  }
+ ]
+}

@@ -25,6 +25,7 @@ class StaffTimeOff extends Model
         'start_at',
         'end_at',
         'reason',
+        'kind',
         'created_by_user_id',
     ];
 

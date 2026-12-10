@@ -1,0 +1,128 @@
+{
+ "kind": "service",
+ "name": "Selfie Booth Rental",
+ "hero_img": "selfie-group-ballroom",
+ "topics": [
+  "selfie"
+ ],
+ "bands": [
+  {
+   "t": "media",
+   "img": "selfie-kiosk-ballroom",
+   "eyebrow": "Digital selfie booth",
+   "h2": "A selfie booth that runs itself or with an attendant",
+   "html": "<p>ZandZ360's digital selfie booth is a ring-light booth with a touchscreen. Guests tap to start, strike a pose and get their photo, GIF or boomerang sent straight to their phone by text, email or QR code. It is easy enough for guests of all ages to use on their own.</p><p>You can book it two ways: as an hourly selfie booth experience with a professional booth attendant, or as the all-day \"Snap &amp; Share\" drop-off, where we deliver the booth, set it up and come back to collect it.</p>",
+   "btns": [
+    [
+     "Request a quote",
+     "#book"
+    ],
+    [
+     "See the all-day drop-off",
+     "#dropoff"
+    ]
+   ]
+  },
+  {
+   "t": "table",
+   "eyebrow": "Two ways to book",
+   "h2": "Selfie booth rental pricing in Houston",
+   "head": [
+    "Option",
+    "Price",
+    "Attendant"
+   ],
+   "rows": [
+    [
+     "Selfie Booth Experience (hourly)",
+     "$200 for 2 hours, +$100 per additional hour",
+     "Professional booth attendant when included with your package"
+    ],
+    [
+     "\"Snap & Share\" All-Day Drop-Off",
+     "$300 for the day",
+     "None. An attendant add-on is available."
+    ],
+    [
+     "Texas taxes, travel fees, service fees",
+     "Extra where they apply",
+     "Your quote shows the final total."
+    ]
+   ]
+  },
+  {
+   "t": "checks",
+   "eyebrow": "Hourly booking",
+   "h2": "What the Selfie Booth Experience includes",
+   "items": [
+    [
+     "Digital selfie booth with unlimited photo sessions",
+     "for the length of your rental."
+    ],
+    [
+     "Professional LED and ring lighting",
+     "so skin tones and outfits look their best."
+    ],
+    [
+     "Custom digital overlay and personalized filters",
+     "with your event name, date or message."
+    ],
+    [
+     "Instant sharing",
+     "by text, email and QR code, plus a digital event gallery link."
+    ],
+    [
+     "Professional setup and breakdown",
+     "handled by ZandZ360."
+    ]
+   ]
+  },
+  {
+   "t": "checks",
+   "id": "dropoff",
+   "eyebrow": "All-day drop-off",
+   "h2": "\"Snap & Share\" All-Day Drop-Off",
+   "intro": "<p>An entire day of unlimited photo, GIF and boomerang captures, delivered to guests' phones with no attendant needed. We drop it off and pick it up at your convenience, with complimentary setup and breakdown. A personalized digital filter carries your event name, date, logo or message, and you receive a link to the whole event's gallery afterwards.</p>",
+   "items": [
+    [
+     "A clear 5 ft x 5 ft space",
+     "for the booth."
+    ],
+    [
+     "A standard 120V, 15A outlet",
+     "within 10 feet of the setup area."
+    ],
+    [
+     "A stable WiFi connection",
+     "at the venue, so instant sharing works."
+    ]
+   ]
+  },
+  {
+   "t": "media",
+   "img": "photo-strip-printer",
+   "flip": true,
+   "eyebrow": "Prints",
+   "h2": "Unlimited prints and photo strips",
+   "html": "<p>Our all-day selfie flyer shows the booth beside a printer and promises unlimited prints, and a print booth is one of the services we list. Photo strips that guests carry home are a favorite for [[events_birthday-photo-booth-rental|birthdays]] and [[events_graduation-photo-booth-rental|graduations]]. Ask when you request your quote how prints are added to your booth.</p>"
+  }
+ ],
+ "faqs": [
+  {
+   "q": "How much is a selfie booth rental in Houston?",
+   "a": "The hourly Selfie Booth Experience is $200 for 2 hours plus $100 for each additional hour. The all-day \"Snap & Share\" drop-off is $300. Texas taxes, travel fees and applicable service fees are additional."
+  },
+  {
+   "q": "Does the selfie booth need an attendant?",
+   "a": "No. The all-day drop-off is designed so guests operate it themselves, and a photo booth attendant add-on is available. The hourly experience includes a professional booth attendant when it is part of your package."
+  },
+  {
+   "q": "What do I need to provide for the drop-off?",
+   "a": "A clear 5 ft x 5 ft space, a standard 120V, 15A outlet within 10 feet and a stable WiFi connection at the venue."
+  },
+  {
+   "q": "How do guests get their photos?",
+   "a": "Guests can receive their photos, GIFs and boomerangs instantly by text, email or QR code. You also get a link to the digital gallery for the whole event."
+  }
+ ]
+}

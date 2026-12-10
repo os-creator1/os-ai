@@ -39,8 +39,7 @@ describe('Appointment time zone', () => {
   it("shows the time in the phone's zone, not the location's", async () => {
     zone.deviceZone.mockReturnValue('America/New_York');
     await open(appt({ timezone: 'Europe/Vilnius' })); // 16:00Z
-    expect(screen.getByText('11:00 AM – 12:00 PM · 60 min')).toBeTruthy();
-    expect(screen.getByText('Times shown in your time zone')).toBeTruthy();
+    expect(screen.getByText('Mon, Mar 1 · 11:00 AM – 12:00 PM')).toBeTruthy();
   });
 });
 

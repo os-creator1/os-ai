@@ -1,0 +1,79 @@
+{
+ "kind": "plain",
+ "name": "About",
+ "hero_img": "motion-blur-360",
+ "bands": [
+  {
+   "t": "split",
+   "eyebrow": "Our story",
+   "h2": "A Houston photo booth company for your celebration",
+   "html": "<p>ZandZ360 rents 360 photo booths, selfie booths, a telephone audio guest book and the backdrops, props and red carpet that dress them. We are based in Houston, Texas, and primarily serve Houston and surrounding areas.</p><p>Our work is simple: we help you capture life's most cherished moments in innovative and immersive ways, whether the occasion is a wedding, a birthday, a corporate event or any other special gathering.</p><p>Every package can be customized, so the booth matches the event instead of the other way around.</p>"
+  },
+  {
+   "t": "checks",
+   "eyebrow": "How a booking works",
+   "h2": "From quote to teardown",
+   "items": [
+    [
+     "Check your date.",
+     "Our online booking calendar shows availability, and you can call 346-327-6119 for last-minute dates."
+    ],
+    [
+     "Choose and customize.",
+     "Pick a booth, then tell us your backdrop, props, overlay and branding preferences."
+    ],
+    [
+     "Secure the date.",
+     "We typically require a deposit, with the remaining balance due before or on the day of the event."
+    ],
+    [
+     "We set up and run it.",
+     "Setup and teardown are part of our packages, and a dedicated attendant guides guests when one is included."
+    ]
+   ]
+  },
+  {
+   "t": "vendors",
+   "eyebrow": "Friends of ZandZ360",
+   "h2": "Preferred vendors",
+   "items": [
+    [
+     "Twice as Nice",
+     "Party favors and rentals",
+     "https://twiceasnicehtx.com/"
+    ],
+    [
+     "Event Ninety7",
+     "Balloon decor and event styling",
+     "https://eventninety7.wixsite.com/event-ninety7"
+    ],
+    [
+     "Skailive Events",
+     "Event company",
+     "https://www.instagram.com/skailive/"
+    ],
+    [
+     "Tending2U",
+     "Event service",
+     "https://www.tending2u.com/"
+    ],
+    [
+     "Bookie's Brookies",
+     "Brookies and desserts",
+     "https://www.zayssignaturecreations.com/bookies-brookies"
+    ]
+   ],
+   "html": "<p>These Houston businesses are on our own preferred-vendor list. They are independent businesses, and we are not affiliated with them.</p>"
+  }
+ ],
+ "faqs": [
+  {
+   "q": "Where is ZandZ360 based?",
+   "a": "ZandZ360 is based in Houston, Texas, and primarily serves Houston and surrounding areas."
+  },
+  {
+   "q": "Do you require a deposit?",
+   "a": "Yes, we typically require a deposit to secure your booking, with the remaining balance due before or on the day of the event."
+  }
+ ]
+}

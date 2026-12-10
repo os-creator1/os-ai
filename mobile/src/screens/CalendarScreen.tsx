@@ -3,14 +3,15 @@ import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-n
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { Appointment } from '../api/calendar';
+import { AwaySheet, BlockTimeSheet, QuickAddSheet } from './AvailabilitySheets';
 import { useAuth } from '../auth/AuthContext';
-import { EmptyState, ErrorState, IconButton, LargeTitle, Pill, SegmentedControl, SkeletonList, Text } from '../components';
+import { EmptyState, ErrorState, Icon, IconButton, LargeTitle, Pill, SegmentedControl, SkeletonList, Text } from '../components';
 import { addDays, dayOfMonth, longDay, minutesIntoDay, monthName, timeInZone, todayInZone, weekdayShort, weekDays, ymdInZone } from '../format/zone';
 import type { RootStack } from '../navigation/types';
 import { colors, radius, space } from '../theme';
 import { useTopInset } from './ui';
 
-type Mode = 'agenda' | 'day' | 'past';
+type Mode = 'agenda' | 'day';
 const FALLBACK_TZ = 'UTC';
 
 /** Calendar tab (design "Agenda" and "Day"): real appointments across the Locations this person may reach, in the BUSINESS time zone. */
@@ -20,6 +21,7 @@ export function CalendarScreen() {
   const top = useTopInset();
   const [tz, setTz] = useState(FALLBACK_TZ);
   const [mode, setMode] = useState<Mode>('agenda');
+  const [sheet, setSheet] = useState<'quick' | 'block' | 'away' | null>(null);
   const [selected, setSelected] = useState(() => todayInZone(FALLBACK_TZ));
   const [items, setItems] = useState<Appointment[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -39,10 +41,9 @@ export function CalendarScreen() {
         zoned.current = true;
         if (mine === seq.current) { setTz(zone); setSelected(todayInZone(zone)); }
       }
-      const base = mode === 'day' ? selected : todayInZone(zone);
-      const r = mode === 'past'
-        ? await api.appointments(scope, addDays(base, -30), base)
-        : await api.appointments(scope, mode === 'day' ? weekDays(base)[0] : base, mode === 'day' ? weekDays(base)[6] : addDays(base, 30));
+      // The week strip is always visible (it needs the week's dots); the agenda also reaches 30 days on from the selected day.
+      const week = weekDays(selected);
+      const r = await api.appointments(scope, week[0], mode === 'day' ? week[6] : addDays(selected, 30));
       if (mine === seq.current) setItems(r.data);
     } catch (e) {
       if (mine === seq.current) setError(e instanceof Error ? e.message : 'Could not load the calendar.');
@@ -54,77 +55,63 @@ export function CalendarScreen() {
 
   const open = (a: Appointment) => nav.navigate('AppointmentDetail', { uid: a.uid, locationUid: a.location_uid });
   const live = (items ?? []).filter((a) => a.status !== 'cancelled');
-  // Past = already ended, newest first. Fetched for the last 30 days.
-  const past = live.filter((a) => new Date(a.end_at).getTime() <= Date.now()).sort((x, y) => y.start_at.localeCompare(x.start_at));
   const today = todayInZone(tz);
+  const dots = new Set(live.map((a) => ymdInZone(a.start_at, tz)));
 
   return (
     <View testID="calendar-screen" style={[s.wrap, { paddingTop: top + space.sm }]}>
       <View style={s.titleRow}>
-        <LargeTitle>Calendar</LargeTitle>
-        <IconButton icon="plus" accessibilityLabel="New appointment" filled color={colors.onBrand} onPress={() => nav.navigate('NewAppointment', { date: selected })} testID="new-appointment" />
+        <Text size={28} weight="800" accessibilityRole="header">{monthName(selected)}</Text>
+        <View style={s.headerActions}>
+          <IconButton icon="clock" accessibilityLabel="My availability" testID="calendar-availability" onPress={() => nav.navigate('MyAvailability')} style={s.plusBtn} />
+          <Pressable accessibilityRole="button" accessibilityLabel="Today" testID="calendar-today" onPress={() => setSelected(today)} style={s.todayBtn}><Text size={15} weight="700">Today</Text></Pressable>
+          {mode === 'agenda' ? <IconButton icon="plus" accessibilityLabel="New appointment" testID="new-appointment" onPress={() => nav.navigate('NewAppointment', { date: selected })} style={s.plusBtn} /> : null}
+        </View>
       </View>
-      <View style={s.seg}><SegmentedControl<Mode> options={[{ value: 'agenda', label: 'Agenda' }, { value: 'day', label: 'Day' }, { value: 'past', label: 'Past' }]} value={mode} onChange={setMode} testID="calendar-mode" /></View>
-
-      {mode === 'day' ? <WeekStrip selected={selected} today={today} onSelect={setSelected} /> : null}
+      <WeekStrip selected={selected} today={today} onSelect={setSelected} dots={dots} />
+      <View style={s.seg}><SegmentedControl<Mode> options={[{ value: 'agenda', label: 'Agenda' }, { value: 'day', label: 'Day' }]} value={mode} onChange={setMode} testID="calendar-mode" /></View>
 
       {error && items === null ? <ErrorState message={error} onRetry={() => void load()} /> : items === null ? <SkeletonList rows={5} /> : (
         <ScrollView refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />} contentContainerStyle={s.content}>
-          {mode === 'past' ? <Past items={past} tz={tz} onOpen={open} /> : mode === 'agenda' ? <Agenda items={live} tz={tz} today={today} onOpen={open} onNew={() => nav.navigate('NewAppointment', { date: today })} /> : <DayView items={live.filter((a) => ymdInZone(a.start_at, tz) === selected)} tz={tz} day={selected} onOpen={open} />}
+          {mode === 'agenda' ? <Agenda items={live.filter((a) => ymdInZone(a.start_at, tz) >= selected)} tz={tz} today={today} onOpen={open} onNew={() => nav.navigate('NewAppointment', { date: today })} /> : <DayView items={live.filter((a) => ymdInZone(a.start_at, tz) === selected)} tz={tz} day={selected} onOpen={open} />}
         </ScrollView>
       )}
+      {mode === 'day' ? <IconButton icon="plus" accessibilityLabel="New appointment" testID="new-appointment-fab" filled color={colors.onBrand} size={26} onPress={() => setSheet('quick')} style={s.fab} /> : null}
+      {sheet === 'quick' ? <QuickAddSheet onClose={() => setSheet(null)} onNew={() => { setSheet(null); nav.navigate('NewAppointment', { date: selected }); }} onBlock={() => setSheet('block')} onAway={() => setSheet('away')} onHours={() => { setSheet(null); nav.navigate('DayHours', { date: selected }); }} /> : null}
+      {sheet === 'block' ? <BlockTimeSheet date={selected} onClose={() => setSheet(null)} onDone={() => { setSheet(null); void load(); }} /> : null}
+      {sheet === 'away' ? <AwaySheet date={selected} onClose={() => setSheet(null)} onDone={() => { setSheet(null); void load(); }} /> : null}
     </View>
   );
 }
 
-function WeekStrip({ selected, today, onSelect }: { selected: string; today: string; onSelect: (d: string) => void }) {
+function WeekStrip({ selected, today, onSelect, dots }: { selected: string; today: string; onSelect: (d: string) => void; dots: Set<string> }) {
   const days = weekDays(selected);
   return (
-    <View style={s.strip}>
-      <View style={s.stripHead}>
-        <IconButton icon="chevron-left" accessibilityLabel="Previous week" onPress={() => onSelect(addDays(selected, -7))} />
-        <Text variant="headline">{monthName(selected)} {selected.slice(0, 4)}</Text>
-        <IconButton icon="chevron-right" accessibilityLabel="Next week" onPress={() => onSelect(addDays(selected, 7))} />
-      </View>
-      <View style={s.days}>
-        {days.map((d) => (
-          <Pressable key={d} accessibilityRole="button" accessibilityState={{ selected: d === selected }} accessibilityLabel={longDay(d)} onPress={() => onSelect(d)} style={[s.day, d === selected && s.daySel]}>
-            <Text size={11} weight="600" color={d === selected ? colors.onBrand : colors.textSecondary}>{weekdayShort(d)}</Text>
-            <Text size={17} weight="700" color={d === selected ? colors.onBrand : d === today ? colors.brandPressed : colors.textPrimary}>{dayOfMonth(d)}</Text>
-          </Pressable>
-        ))}
-      </View>
+    <View style={s.days} testID="week-strip">
+      {days.map((d) => (
+        <Pressable key={d} accessibilityRole="button" accessibilityState={{ selected: d === selected }} accessibilityLabel={longDay(d)} onPress={() => onSelect(d)} style={[s.day, d === selected && s.daySel]}>
+          <Text size={12} weight="600" color={d === selected ? colors.onBrand : colors.textSecondary}>{weekdayShort(d)}</Text>
+          <Text size={20} weight="800" color={d === selected ? colors.onBrand : colors.textPrimary}>{dayOfMonth(d)}</Text>
+          <View style={[s.dot, dots.has(d) ? { backgroundColor: d === selected ? colors.onBrand : colors.brand } : null]} />
+        </Pressable>
+      ))}
     </View>
   );
 }
 
 function Card({ a, tz, onOpen }: { a: Appointment; tz: string; onOpen: (a: Appointment) => void }) {
+  const where = a.meeting?.label ?? a.location_name;
+  const title = a.contact?.name ? `${a.title} · ${a.contact.name}` : a.title;
   return (
     <Pressable testID={`appt-${a.uid}`} accessibilityRole="button" accessibilityLabel={`${a.title}, ${timeInZone(a.start_at, tz)}`} onPress={() => onOpen(a)} style={s.card}>
       <View style={[s.bar, { backgroundColor: a.color ?? colors.brand }]} />
-      <View style={{ flex: 1 }}>
-        <Text weight="700" numberOfLines={1}>{a.title}</Text>
-        <Text size={13.5} color={colors.textSecondary} numberOfLines={1}>{timeInZone(a.start_at, tz)} – {timeInZone(a.end_at, tz)}{a.contact?.name ? ` · ${a.contact.name}` : ''}</Text>
+      <View style={{ flex: 1, gap: 3 }}>
+        <Text size={13} weight="600" color={colors.textSecondary}>{timeInZone(a.start_at, tz)} – {timeInZone(a.end_at, tz)}</Text>
+        <Text size={17} weight="800">{title}</Text>
+        {where ? <View style={s.where}><Icon name="map-pin" size={13} color={colors.textSecondary} /><Text size={14} color={colors.textSecondary} numberOfLines={1}>{where}</Text></View> : null}
       </View>
-      {a.status !== 'scheduled' ? <Pill label={a.status === 'no_show' ? 'No-show' : 'Completed'} tone={a.status === 'no_show' ? 'danger' : 'success'} /> : null}
-      {a.status === 'scheduled' && new Date(a.end_at).getTime() <= Date.now() ? <Pill label="Set outcome" tone="warning" /> : null}
+      <Pill label={a.status === 'no_show' ? 'No-show' : a.status === 'completed' ? 'Completed' : 'Confirmed'} tone={a.status === 'no_show' ? 'danger' : 'success'} />
     </Pressable>
-  );
-}
-
-function Past({ items, tz, onOpen }: { items: Appointment[]; tz: string; onOpen: (a: Appointment) => void }) {
-  if (items.length === 0) return <EmptyState icon="calendar" title="No past meetings" message="Meetings from the last 30 days will show here." />;
-  const groups = new Map<string, Appointment[]>();
-  items.forEach((a) => { const k = ymdInZone(a.start_at, tz); groups.set(k, [...(groups.get(k) ?? []), a]); });
-  return (
-    <>
-      {[...groups.entries()].map(([day, list]) => (
-        <View key={day} style={s.group}>
-          <Text size={12} weight="700" color={colors.textSecondary} style={s.groupTitle}>{longDay(day).toUpperCase()}</Text>
-          {list.map((a) => <Card key={a.uid} a={a} tz={tz} onOpen={onOpen} />)}
-        </View>
-      ))}
-    </>
   );
 }
 
@@ -176,17 +163,21 @@ function DayView({ items, tz, day, onOpen }: { items: Appointment[]; tz: string;
 
 const s = StyleSheet.create({
   wrap: { flex: 1, backgroundColor: colors.background },
-  titleRow: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.md },
+  titleRow: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.md },
   seg: { paddingHorizontal: space.md, paddingVertical: space.sm },
   content: { padding: space.md, paddingBottom: space.xl },
-  strip: { paddingHorizontal: space.md },
-  stripHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  days: { flexDirection: 'row', justifyContent: 'space-between', paddingBottom: space.sm },
-  day: { width: 44, minHeight: 56, alignItems: 'center', justifyContent: 'center', borderRadius: radius.md, gap: 2 },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  todayBtn: { height: 40, paddingHorizontal: 16, borderRadius: 20, borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  plusBtn: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: colors.surface },
+  days: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: space.md, paddingTop: space.sm, paddingBottom: space.sm },
+  day: { width: 46, minHeight: 66, alignItems: 'center', justifyContent: 'center', borderRadius: 14, gap: 2 },
+  dot: { width: 5, height: 5, borderRadius: 3, backgroundColor: 'transparent' },
   daySel: { backgroundColor: colors.brand },
   group: { marginBottom: space.md, gap: space.sm },
   groupTitle: { letterSpacing: 0.6 },
   card: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 64, padding: space.md, backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.borderSoft },
+  where: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  fab: { position: 'absolute', right: 20, bottom: 24, width: 56, height: 56, borderRadius: 28, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 5 },
   bar: { width: 4, alignSelf: 'stretch', borderRadius: 2 },
   hourRow: { position: 'absolute', left: 0, right: 0, height: HOUR_H, flexDirection: 'row' },
   hourLabel: { width: 48, marginTop: -7 },

@@ -56,6 +56,7 @@ export type ContactProfile = {
   email: string | null;
   subscribed: boolean;
   fields: { tag: string; label: string; value: string | null }[];
+  custom?: { key: string; label: string; type: string; value: string | null }[];
   created_at: string | null;
 };
 export type CallingCapability = { available: boolean; reason: string | null; phase: string };

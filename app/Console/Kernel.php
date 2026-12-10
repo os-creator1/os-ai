@@ -295,6 +295,10 @@
             $schedule->job(new SweepGoogleBusinessProfileRefreshes())->daily();
             // Google performance numbers (cached 24 hours, see config google_business_profile.performance): daily and staggered too.
             $schedule->job(new SweepGoogleBusinessProfilePerformance())->dailyAt('03:30');
+            // Google publishing queue (docs/product/GBP-PUBLISHING.md): drafts daily, sends only approved items; no-op while off.
+            $schedule->job(new \App\Jobs\GbpPublishing\ProcessGbpPublishing())->everyTenMinutes()->withoutOverlapping();
+            // Agency → Client SEO weekly alert: one in-app notification per Agency, only when a client needs it.
+            $schedule->job(new \App\Jobs\LocalSeo\SendAgencySeoDigest())->weeklyOn(1, '7:40')->withoutOverlapping();
 
             // Platform Automations: state-based triggers every 15 minutes, and the
             // announcement lifecycle (publish due / expire lapsed) every minute.
@@ -311,6 +315,8 @@
             $schedule->job(new \App\Jobs\Seo\PruneSeoRankObservations())->dailyAt('03:40');
             // SEO Backlinks — the hourly tick only QUEUES a bounded, safe public-page check per Business that has one due.
             $schedule->job(new \App\Jobs\Seo\ScheduleSeoBacklinkChecks())->hourlyAt(17)->withoutOverlapping();
+            // Local SEO "After every event" — record finished events, nudge the owner, schedule and send review requests.
+            $schedule->job(new \App\Jobs\LocalSeo\ProcessLocalSeoEvents())->hourlyAt(23)->withoutOverlapping();
             $schedule->command('seo:rank-sync-locations')->weeklyOn(1, '04:20')->withoutOverlapping();
             // Self-heal: a country with no cached cities (first deploy, a failed sync, a newly supported
             // country) is loaded within a day. A no-op with no provider call once every country is cached.

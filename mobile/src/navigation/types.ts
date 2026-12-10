@@ -19,7 +19,9 @@ export type RootStack = {
   Activity: undefined;
   NotificationPreferences: undefined;
   NotificationsExplainer: undefined;
-  AppointmentDetail: { uid: string; locationUid: string };
+  AppointmentDetail: { uid: string; locationUid: string; textFailed?: boolean };
+  DayHours: { date?: string; weekday?: number };
+  MyAvailability: undefined;
   NewAppointment: { date?: string; rescheduleUid?: string; locationUid?: string; bookingTypeName?: string; contact?: { uid: string; name: string | null; phone: string } } | undefined;
   OpportunityDetail: { uid: string };
   NewOpportunity: { pipelineUid?: string; contact?: { uid: string; name: string | null; phone: string } } | undefined;

@@ -1,0 +1,70 @@
+{
+ "kind": "event",
+ "name": "Corporate Photo Booth Rental",
+ "hero_img": "motion-blur-360",
+ "topics": [
+  "corporate"
+ ],
+ "bands": [
+  {
+   "t": "split",
+   "eyebrow": "Corporate events",
+   "h2": "Impress clients and colleagues",
+   "html": "<p>A photo booth gives a corporate event something people talk about. Our 360 and selfie booths offer a modern twist on networking and brand promotion, which is why they fit team-building retreats, client appreciation events, holiday parties and galas.</p><p>Customize the experience with branding options, so the logo, colors and message of your company appear on every photo, GIF, boomerang and 360 video.</p>"
+  },
+  {
+   "t": "media",
+   "img": "motion-blur-360",
+   "eyebrow": "Brand in motion",
+   "h2": "A 360 video with your brand on it",
+   "html": "<p>The [[360-photo-booth-rental|360 photo booth]] includes a custom video overlay and a curated music track, so attendees leave with a branded video they will want to post. The platform creates a natural crowd and conversation.</p><p>For events that run all day, such as open houses and festivals, the [[selfie-booth-rental|\"Snap & Share\" drop-off]] gives attendees unlimited captures, a branded filter and a gallery link for the whole event.</p>"
+  },
+  {
+   "t": "checks",
+   "eyebrow": "Corporate details",
+   "h2": "Branding options for corporate bookings",
+   "items": [
+    [
+     "Logo and brand colors.",
+     "On overlays and filters for every capture."
+    ],
+    [
+     "Event gallery link.",
+     "A digital gallery of all the content from your event."
+    ],
+    [
+     "Instant sharing.",
+     "Attendees post to social media while the event is still going."
+    ],
+    [
+     "Attendant on site.",
+     "Your team can focus on guests instead of the booth."
+    ]
+   ]
+  },
+  {
+   "t": "split",
+   "eyebrow": "Planning",
+   "h2": "Corporate photo booth planning tips",
+   "html": "<p>Send us the logo files and any brand guidelines when you book so the overlay is ready. Tell us where attendees will gather, such as the reception area or beside the registration desk, and we will plan the booth around that.</p><p>Last-minute events happen. One client booked a holiday party the same week and said we \"delivered as promised even with the time crunch\", though availability always depends on our schedule, so call early.</p>"
+  }
+ ],
+ "faqs": [
+  {
+   "q": "Can the booth carry our company logo?",
+   "a": "Yes. Overlays and filters can carry your logo, brand colors and message."
+  },
+  {
+   "q": "Which booth is best for a corporate event?",
+   "a": "The 360 booth creates a crowd at receptions and galas, and the all-day selfie drop-off suits open houses and festivals."
+  },
+  {
+   "q": "Do you handle setup and teardown?",
+   "a": "Yes. Setup and breakdown are part of our packages."
+  },
+  {
+   "q": "Which areas do you serve?",
+   "a": "Our primary service area for company events is Houston and surrounding areas. Events outside it may be possible for an additional fee, so tell us the venue when you inquire."
+  }
+ ]
+}

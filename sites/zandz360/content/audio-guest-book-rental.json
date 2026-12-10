@@ -1,0 +1,70 @@
+{
+ "kind": "service",
+ "name": "Audio Guest Book Rental",
+ "hero_img": "audio-guest-book-phone",
+ "topics": [
+  "audio"
+ ],
+ "bands": [
+  {
+   "t": "media",
+   "img": "guest-on-audio-guest-book",
+   "eyebrow": "Telephone audio guest book",
+   "h2": "Let guests leave a message after the tone",
+   "html": "<p>A written guest book gets a signature and maybe a line. A telephone audio guest book gets the laugh, the advice and the \"I'm so happy for you\" in your guests' own voices. Our vintage-style telephone sits on a table at your event, and guests simply pick up the receiver, wait for the beep and say what is on their mind.</p><p>It is one of the easiest additions to any celebration, because guests need no instructions. They have been leaving voicemails their whole lives.</p>",
+   "btns": [
+    [
+     "Request a quote",
+     "#book"
+    ]
+   ]
+  },
+  {
+   "t": "checks",
+   "eyebrow": "How it works",
+   "h2": "What the audio guest book includes",
+   "items": [
+    [
+     "Our official telephone setup.",
+     "Guests pick up, wait for the beep and share their thoughts."
+    ],
+    [
+     "Custom voicemail message.",
+     "Your greeting plays before the beep, so the phone sounds like your event."
+    ],
+    [
+     "Unlimited recordings.",
+     "Each recording can run up to 2.5 minutes, so guests are not rushed."
+    ],
+    [
+     "Instant online booking.",
+     "Reserve the telephone online, with the date checked against our calendar."
+    ]
+   ]
+  },
+  {
+   "t": "split",
+   "eyebrow": "Where it fits",
+   "h2": "Planning an audio guest book for your event",
+   "html": "<p>Place the telephone where guests naturally slow down: near the welcome table, beside the cake or at the edge of the dance floor, where conversation can be heard clearly. A small sign saying \"Leave a message after the tone\" helps guests find it.</p><p>Audio guest books suit [[events_wedding-photo-booth-rental|weddings]], [[events_quinceanera-photo-booth-rental|quinceañeras]], [[events_baby-shower-photo-booth-rental|baby showers]] and milestone [[events_birthday-photo-booth-rental|birthdays]], where the voices matter as much as the faces. For a graduation open house, the recordings become messages the graduate can play back for years.</p><p>You can pair the telephone with a [[360-photo-booth-rental|360 photo booth]] so guests have one station for video and one for voice.</p>"
+  }
+ ],
+ "faqs": [
+  {
+   "q": "What is an audio guest book?",
+   "a": "It is a telephone that records voicemail-style messages. Guests pick up the receiver, wait for the beep and speak, so you keep your guests' voices instead of written notes."
+  },
+  {
+   "q": "How long can each message be?",
+   "a": "Each recording can run up to 2.5 minutes, and the number of recordings is unlimited."
+  },
+  {
+   "q": "Can the greeting be customized?",
+   "a": "Yes. The package includes custom voicemail messages, so guests hear your own greeting before the beep."
+  },
+  {
+   "q": "How do I book the telephone audio guest book?",
+   "a": "You can book it online through our booking calendar or call 346-327-6119 and we will add it to your date."
+  }
+ ]
+}

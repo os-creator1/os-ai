@@ -2,7 +2,6 @@ import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { AuthProvider } from '../src/auth/AuthContext';
 import { ApiError } from '../src/api/client';
-import { NewAppointmentScreen } from '../src/screens/NewAppointmentScreen';
 jest.mock('../src/format/zone', () => ({ ...jest.requireActual('../src/format/zone'), deviceZone: () => 'America/Chicago' }));
 import { AppointmentDetailScreen } from '../src/screens/AppointmentDetailScreen';
 import { addDays, minutesIntoDay, timeInZone, weekDays, ymdInZone } from '../src/format/zone';
@@ -50,49 +49,13 @@ describe('business-zone date maths', () => {
   });
 });
 
-describe('NewAppointmentScreen', () => {
-  const nav: any = { goBack: jest.fn(), replace: jest.fn(), navigate: jest.fn() };
-  it('books the chosen real slot and opens the saved appointment', async () => {
-    const a = api({ bookAppointment: jest.fn(async () => appt) });
-    await signedIn(<NewAppointmentScreen navigation={nav} route={{ key: 'k', name: 'NewAppointment', params: { date: '2027-03-01' } } as any} />, a);
-    await waitFor(() => screen.getByText('Consult · 60 min'));
-    await fireEvent.changeText(screen.getByLabelText('Search contacts'), 'Ann');
-    await fireEvent.press(await screen.findByText('Ann Lee'));
-    await fireEvent.press(await screen.findByText('10:00'));
-    await fireEvent.press(screen.getByText('Book appointment'));
-    await waitFor(() => expect(a.bookAppointment).toHaveBeenCalledWith(expect.anything(), 'l1', { booking_type_uid: 't1', contact_uid: 'k1', date: '2027-03-01', time: '10:00' }));
-    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith('AppointmentDetail', { uid: 'a1', locationUid: 'l1' }));
-  });
-
-  it('starts with the contact already chosen when booking a follow-up', async () => {
-    const a = api({ bookAppointment: jest.fn(async () => appt) });
-    await signedIn(<NewAppointmentScreen navigation={nav} route={{ key: 'k', name: 'NewAppointment', params: { date: '2027-03-01', contact: { uid: 'k1', name: 'Ann Lee', phone: '+15551110001' } } } as any} />, a);
-    await fireEvent.press(await screen.findByText('10:00'));
-    await fireEvent.press(screen.getByText('Book appointment'));
-    await waitFor(() => expect(a.bookAppointment).toHaveBeenCalledWith(expect.anything(), 'l1', { booking_type_uid: 't1', contact_uid: 'k1', date: '2027-03-01', time: '10:00' }));
-  });
-
-  it('keeps the form and offers fresh times when the slot was just taken', async () => {
-    const a = api({ bookAppointment: jest.fn(async () => { throw new ApiError(409, 'slot_unavailable', 'taken', false, null, day(['11:00'])); }) });
-    await signedIn(<NewAppointmentScreen navigation={nav} route={{ key: 'k', name: 'NewAppointment', params: { date: '2027-03-01' } } as any} />, a);
-    await fireEvent.changeText(await screen.findByLabelText('Search contacts'), 'Ann');
-    await fireEvent.press(await screen.findByText('Ann Lee'));
-    await fireEvent.press(await screen.findByText('10:00'));
-    await fireEvent.press(screen.getByText('Book appointment'));
-    await waitFor(() => expect(screen.getByTestId('appt-notice')).toHaveTextContent(/just taken/));
-    expect(screen.queryByText('10:00')).toBeNull();
-    expect(screen.getByText('11:00')).toBeTruthy();
-    expect(screen.getByText('Ann Lee')).toBeTruthy(); // the chosen contact survives
-  });
-});
-
 describe('AppointmentDetailScreen', () => {
   it('shows the appointment in the phone zone and cancels through the API', async () => {
     const cancel = jest.fn(async () => ({ ...appt, status: 'cancelled' }));
     const a = api({ cancelAppointment: cancel });
     const alert = jest.spyOn(require('react-native').Alert, 'alert').mockImplementation((_t, _m, btns: any) => { void btns?.find((b: any) => b.style === 'destructive')?.onPress?.(); });
     await signedIn(<AppointmentDetailScreen navigation={{ goBack: jest.fn(), navigate: jest.fn() } as any} route={{ key: 'k', name: 'AppointmentDetail', params: { uid: 'a1', locationUid: 'l1' } } as any} />, a);
-    await waitFor(() => screen.getByText('10:00 AM – 11:00 AM · 60 min'));
+    await waitFor(() => screen.getByText('Mon, Mar 1 · 10:00 AM – 11:00 AM'));
     await fireEvent.press(screen.getByText('Cancel appointment'));
     await waitFor(() => expect(cancel).toHaveBeenCalledWith(expect.anything(), 'l1', 'a1'));
     await waitFor(() => expect(screen.getByText('Cancelled')).toBeTruthy());

@@ -1050,6 +1050,12 @@
         // White Label → Analytics: the Agency's own landing-page funnel (read-only, same authority as the other tabs).
         Route::get('{workspaceUid}/agency/white-label/analytics', 'Agency\AgencyWebsiteAnalyticsController@show')
             ->name('agency.white-label.analytics');
+        // Client SEO (docs/product/AGENCY-SEO-BOARD.md): every managed client's SEO on one page, and bulk approval of their
+        // Google drafts. Same Agency authority as Clients (404 otherwise).
+        Route::get('{workspaceUid}/agency/seo', 'Agency\AgencySeoBoardController@index')->name('agency.seo.index');
+        Route::get('{workspaceUid}/agency/seo/{businessUid}/report', 'Agency\AgencySeoBoardController@report')->name('agency.seo.report');
+        Route::post('{workspaceUid}/agency/seo/approve', 'Agency\AgencySeoBoardController@approve')
+            ->middleware('throttle:30,1')->name('agency.seo.approve');
         Route::post('{workspaceUid}/agency/white-label', 'Agency\AgencyWhiteLabelController@update')
             ->middleware('throttle:30,1')->name('agency.white-label.update');
         Route::post('{workspaceUid}/agency/white-label/domain', 'Agency\AgencyWhiteLabelController@attachDomain')
@@ -1303,6 +1309,18 @@
         });
 
         /*
+        | Google publishing queue (docs/product/GBP-PUBLISHING.md) — its own group, deliberately outside the contracted
+        | `gbp.` route set: posts, photo uploads and review replies wait here until a person approves each item.
+        */
+        Route::prefix('{workspaceUid}/businesses/{businessUid}/gbp-queue')->name('businesses.gbp-queue.')->group(function () {
+            Route::get('/', 'Business\GbpPublishingController@queue')->name('index');
+            Route::post('/approve', 'Business\GbpPublishingController@approve')->middleware('throttle:30,1')->name('approve');
+            Route::post('/reject', 'Business\GbpPublishingController@reject')->middleware('throttle:30,1')->name('reject');
+            Route::post('/draft', 'Business\GbpPublishingController@draft')->middleware('throttle:6,1')->name('draft');
+            Route::post('/{itemUid}/update', 'Business\GbpPublishingController@update')->middleware('throttle:60,1')->name('update');
+        });
+
+        /*
         |----------------------------------------------------------------------
         | Business Email (Settings → Email) — the Business's own connected
         | Google / Microsoft mailbox and a manual send to a Contact.
@@ -1390,6 +1408,14 @@
             // writes manage_seo; both need the SeoModule entitlement (Planned
             // until Sub-slice H, so 404 today). Every record is addressed by uid
             // and resolved through the Business; no redirect or click-tracking.
+            // Local SEO "After every event": finished events, the owner's venue/city/photos, and the switch for automatic
+            // review requests. view_seo reads, manage_seo writes; SeoModule entitlement; follow-ups by uid inside the Business.
+            Route::get('/events', 'Business\LocalSeoEventsController@events')->name('events.index');
+            Route::post('/events/settings', 'Business\LocalSeoEventsController@saveSettings')->middleware('throttle:30,1')->name('events.settings');
+            Route::post('/events/sync', 'Business\LocalSeoEventsController@sync')->middleware('throttle:10,1')->name('events.sync');
+            Route::post('/events/{followUpUid}/complete', 'Business\LocalSeoEventsController@complete')->middleware('throttle:30,1')->name('events.complete');
+            Route::post('/events/{followUpUid}/skip', 'Business\LocalSeoEventsController@skip')->middleware('throttle:30,1')->name('events.skip');
+
             Route::get('/reviews', 'Business\SeoReviewsController@reviews')->name('reviews.index');
             Route::put('/reviews/locations/{locationUid}/link', 'Business\SeoReviewsController@saveLink')->middleware('throttle:30,1')->name('reviews.link.save');
             Route::post('/reviews/locations/{locationUid}/link/clear', 'Business\SeoReviewsController@clearLink')->middleware('throttle:30,1')->name('reviews.link.clear');

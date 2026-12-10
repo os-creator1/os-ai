@@ -1,0 +1,40 @@
+{
+ "kind": "hub",
+ "name": "Photo Booth Rentals for Every Event",
+ "hero_img": "motion-blur-360",
+ "bands": [
+  {
+   "t": "split",
+   "eyebrow": "Every occasion",
+   "h2": "Photo booth rental for Houston weddings, birthdays and more",
+   "html": "<p>From a quinceañera to a company holiday party, ZandZ360 shapes each booking around the event. Every package can be customized with backdrops, props and branding, and a dedicated attendant guides guests through the booth when one is part of your package.</p><p>Pick your event below to see which booth we suggest, what hosts usually add and how to plan the photo area.</p>"
+  },
+  {
+   "t": "eventlinks",
+   "eyebrow": "Pick your event",
+   "h2": "Photo booths for your occasion"
+  },
+  {
+   "t": "split",
+   "eyebrow": "How to choose",
+   "h2": "Matching a booth to your event",
+   "html": "<p>Start with the guest list and the room. A crowd that loves to dance wants the [[360-photo-booth-rental|360 photo booth]], which is $300 for two hours. A mixed-age crowd, or an event that runs through the afternoon, suits the [[selfie-booth-rental|selfie booth]], which guests can use without help.</p><p>Then think about what you want to keep. The [[audio-guest-book-rental|audio guest book]] keeps voices, the selfie booth keeps photo strips and galleries, and the 360 booth keeps videos. Many events use two of the three.</p>"
+  },
+  {
+   "t": "split",
+   "eyebrow": "Not on the list?",
+   "h2": "Proms, galas, holiday parties and festivals",
+   "html": "<p>The same booths suit proms, galas, holiday parties, open houses and festivals. Our all-day selfie drop-off is a natural fit for open houses and festivals, where guests arrive and leave at different times.</p><p>Call 346-327-6119 or request a quote and tell us what you are planning. We will recommend a booth and price it for your date.</p>"
+  }
+ ],
+ "faqs": [
+  {
+   "q": "What events do you serve?",
+   "a": "Weddings, quinceañeras, birthdays, graduations, baby showers, corporate events, proms, galas, holiday parties and more across Houston and surrounding areas."
+  },
+  {
+   "q": "Can the booth match my event's theme?",
+   "a": "Yes. Backdrops, props, overlays and branding can all be customized for your event."
+  }
+ ]
+}

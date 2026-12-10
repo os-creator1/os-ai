@@ -314,6 +314,8 @@
                 // app()->instance(), exactly as the Usage and
                 // AgencyProspecting suites do.
                 \App\Library\GoogleBusinessProfile\Contracts\GoogleBusinessProfileReadClient::class => \App\Library\GoogleBusinessProfile\HttpGoogleBusinessProfileReadClient::class,
+                // Google publishing queue: a SEPARATE seam, so the Slice A read client stays read-only.
+                \App\Library\GbpPublishing\Contracts\GbpPublishingClient::class => \App\Library\GbpPublishing\HttpGbpPublishingClient::class,
                 \App\Repositories\Contracts\BusinessGoogleConnectionRepository::class => \App\Repositories\Eloquent\EloquentBusinessGoogleConnectionRepository::class,
                 \App\Repositories\Contracts\BusinessGoogleLocationRepository::class => \App\Repositories\Eloquent\EloquentBusinessGoogleLocationRepository::class,
                 \App\Repositories\Contracts\BusinessGoogleOperationRepository::class => \App\Repositories\Eloquent\EloquentBusinessGoogleOperationRepository::class,

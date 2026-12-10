@@ -1,0 +1,288 @@
+{
+ "checked": "9 December 2026",
+ "note": "Listings checked in the Zola, The Knot and Here Comes the Guide directories and the City of Sandy Springs site; capacities are the listings' own figures. Re-check yearly and before going live.",
+ "cities": {
+  "atlanta": {
+   "venues": [
+    [
+     "Atlanta Botanical Garden",
+     "Midtown garden venue that The Knot lists among Atlanta's most picturesque wedding settings.",
+     "https://theknot.com/content/wedding-venues-in-atlanta"
+    ],
+    [
+     "The Wimbish House",
+     "A Midtown mansion from 1906 used for weddings and private events.",
+     "https://atlantastyleweddings.com/?p=389774"
+    ],
+    [
+     "Park Tavern",
+     "An event venue set inside Piedmont Park.",
+     "https://www.herecomestheguide.com/wedding-ideas/10-atlanta-wedding-venues-midtown-mile/"
+    ],
+    [
+     "Loews Atlanta Hotel",
+     "Midtown hotel for meetings, weddings and social events.",
+     "https://www.herecomestheguide.com/wedding-ideas/10-atlanta-wedding-venues-midtown-mile/"
+    ],
+    [
+     "Renaissance Atlanta Midtown",
+     "A Midtown hotel that hosts weddings of all sizes.",
+     "https://www.herecomestheguide.com/wedding-ideas/10-atlanta-wedding-venues-midtown-mile/"
+    ]
+   ],
+   "vendors": [
+    [
+     "Peachtree Petals",
+     "Midtown florist with same-day delivery across metro Atlanta.",
+     "https://www.peerspace.com/resources/?p=144874"
+    ],
+    [
+     "Flux Floral Design",
+     "Atlanta wedding florist known for seasonal, luxe designs.",
+     "https://zola.com/wedding-vendors/search/atlanta-ga--wedding-venues--urban-locations"
+    ]
+   ]
+  },
+  "smyrna": {
+   "venues": [
+    [
+     "Barn South",
+     "Barn venue near Smyrna listed for up to 250 guests.",
+     "https://www.zola.com/wedding-vendors/search/smyrna-ga--wedding-venues"
+    ],
+    [
+     "Cold Creek Farm",
+     "Farm venue serving Smyrna, listed for up to 250 guests.",
+     "https://www.zola.com/wedding-vendors/search/smyrna-ga--wedding-venues"
+    ],
+    [
+     "The Whitlock Inn",
+     "Historic inn with gardens, listed for up to 150 guests.",
+     "https://www.zola.com/wedding-vendors/search/smyrna-ga--wedding-venues--parks-gardens"
+    ]
+   ],
+   "vendors": [
+    [
+     "Flourish and Bloom",
+     "Mother-and-daughter florists serving Smyrna.",
+     "https://www.zola.com/wedding-vendors/search/smyrna-ga?page=6"
+    ],
+    [
+     "Gaspar Flowers",
+     "Florist serving Smyrna weddings and events.",
+     "https://www.zola.com/wedding-vendors/search/smyrna-ga?page=6"
+    ],
+    [
+     "Camellia's Florals & Events",
+     "Floral and event design serving Smyrna.",
+     "https://www.zola.com/wedding-vendors/search/smyrna-ga?page=6"
+    ]
+   ]
+  },
+  "marietta": {
+   "venues": [
+    [
+     "Boxwood Social Hall",
+     "Indoor event hall listed for up to 150 guests.",
+     "https://www.zola.com/wedding-vendors/search/marietta-ga--wedding-venues"
+    ],
+    [
+     "LG's Gala Event Venue",
+     "Fully accessible event venue listed for up to 120 guests.",
+     "https://www.zola.com/wedding-vendors/search/marietta-ga--wedding-venues"
+    ],
+    [
+     "The Whitlock Inn",
+     "Historic Victorian-style inn with period furnishings and gardens.",
+     "https://www.zola.com/wedding-vendors/search/marietta-ga--wedding-venues"
+    ],
+    [
+     "Barn South",
+     "Barn venue with a mountain backdrop, listed for up to 250 guests.",
+     "https://www.zola.com/wedding-vendors/search/marietta-ga--wedding-venues"
+    ]
+   ],
+   "vendors": [
+    [
+     "Sugar Kisses Bakery",
+     "Cake bakery serving Marietta weddings and parties.",
+     "https://zola.com/wedding-vendors/search/marietta-ga--wedding-cakes-desserts?page=4"
+    ],
+    [
+     "Shannon Turner Cakes",
+     "Custom cakes serving Marietta.",
+     "https://zola.com/wedding-vendors/search/marietta-ga--wedding-cakes-desserts?page=4"
+    ],
+    [
+     "Sisu Floral Design",
+     "Full-service floral design for Marietta and metro Atlanta.",
+     "https://www.zola.com/wedding-vendors/search/marietta-ga--wedding-florists--florist-service-level-full-service-floral-design"
+    ],
+    [
+     "Pick A Bloom",
+     "Florist specializing in preserved and dried flowers.",
+     "https://www.zola.com/wedding-vendors/search/marietta-ga--wedding-florists--florist-service-level-full-service-floral-design"
+    ]
+   ]
+  },
+  "sandy-springs": {
+   "venues": [
+    [
+     "Ashton Gardens Atlanta",
+     "Garden venue in Sandy Springs listed for up to 400 guests.",
+     "https://www.zola.com/wedding-vendors/search/sandy-springs-ga--wedding-venues--museums-galleries--preference-zoos"
+    ],
+    [
+     "Sandy Springs Historic Site and Park",
+     "City-run site that hosts community and private events, with limited availability.",
+     "https://www.sandyspringsga.gov/recreation-facilities-rentals"
+    ],
+    [
+     "City of Sandy Springs park pavilions and buildings",
+     "Park pavilions and buildings that the city rents for events.",
+     "https://www.sandyspringsga.gov/recreation-facilities-rentals"
+    ]
+   ],
+   "vendors": [
+    [
+     "Sisu Floral Design",
+     "Full-service florist serving Sandy Springs.",
+     "https://zola.com/wedding-vendors/search/sandy-springs-ga--wedding-florists?page=4"
+    ],
+    [
+     "Elizabeth And Leigh",
+     "Florists focused on elevated, personal events.",
+     "https://zola.com/wedding-vendors/search/sandy-springs-ga--wedding-florists?page=4"
+    ],
+    [
+     "Shuman Koutory Event and Design-Planning",
+     "Planner that also offers floral and venue design.",
+     "https://zola.com/wedding-vendors/search/sandy-springs-ga--wedding-florists?page=4"
+    ]
+   ]
+  },
+  "roswell": {
+   "venues": [
+    [
+     "Primrose Cottage",
+     "Indoor and outdoor venue listed for up to 275 guests.",
+     "https://www.zola.com/wedding-vendors/search/roswell-ga--wedding-venues"
+    ],
+    [
+     "Roswell Mill Club",
+     "Event venue listed for up to 180 seated guests.",
+     "https://zola.com/wedding-vendors/wedding-venues/roswell-mill-club"
+    ],
+    [
+     "Roswell Historic Hall",
+     "Historic hall listed for up to 340 guests.",
+     "https://www.zola.com/wedding-vendors/search/roswell-ga--wedding-venues"
+    ]
+   ],
+   "vendors": [
+    [
+     "Rosewood Studio",
+     "Roswell florist for weddings and events.",
+     "https://www.zola.com/wedding-vendors/search/roswell-ga--wedding-florists"
+    ],
+    [
+     "Something Borrowed Blooms",
+     "Florist specializing in silk florals.",
+     "https://www.zola.com/wedding-vendors/search/roswell-ga--wedding-florists"
+    ],
+    [
+     "Sisu Floral Design",
+     "Full-service floral design serving Roswell.",
+     "https://www.zola.com/wedding-vendors/search/roswell-ga--wedding-florists"
+    ]
+   ]
+  },
+  "alpharetta": {
+   "venues": [
+    [
+     "Occasions On Main",
+     "Event venue on Main Street in Alpharetta.",
+     "https://zola.com/wedding-vendors/search/alpharetta-ga--wedding-venues"
+    ],
+    [
+     "The Chapel on Sycamore",
+     "Venue praised for its helpful staff.",
+     "https://zola.com/wedding-vendors/search/alpharetta-ga--wedding-venues"
+    ],
+    [
+     "The Hotel at Avalon",
+     "Hotel venue for weddings and receptions.",
+     "https://zola.com/wedding-vendors/search/alpharetta-ga--wedding-venues"
+    ],
+    [
+     "Rocky's Lake Estate",
+     "Lakeside estate described as one of North Georgia's most scenic venues.",
+     "https://zola.com/wedding-vendors/search/alpharetta-ga--wedding-venues"
+    ]
+   ],
+   "vendors": [
+    [
+     "Simply Sweet Desserts",
+     "Cottage bakery making cakes and desserts from scratch.",
+     "https://www.zola.com/wedding-vendors/search/alpharetta-ga?page=5"
+    ],
+    [
+     "Lydia's Lavender Lane",
+     "Florist serving Alpharetta.",
+     "https://www.zola.com/wedding-vendors/search/alpharetta-ga?page=5"
+    ],
+    [
+     "The Flower Garden Shop",
+     "Florist serving Alpharetta weddings.",
+     "https://www.zola.com/wedding-vendors/search/alpharetta-ga?page=18"
+    ],
+    [
+     "JJ's Flower Shop",
+     "Local flower shop with a 5.0 rating on Zola.",
+     "https://www.zola.com/wedding-vendors/search/alpharetta-ga"
+    ]
+   ]
+  },
+  "cumming": {
+   "venues": [
+    [
+     "Summit Farm Weddings",
+     "Farm venue listed for up to 125 guests.",
+     "https://zola.com/wedding-vendors/search/cumming-ga"
+    ],
+    [
+     "Silver City Farm",
+     "Indoor and outdoor rustic venue for up to 200 guests.",
+     "https://zola.com/wedding-vendors/search/cumming-ga"
+    ],
+    [
+     "Shiloh Gardens Special Events Venue",
+     "Garden and barn venue for up to 250 guests.",
+     "https://zola.com/wedding-vendors/search/cumming-ga"
+    ],
+    [
+     "Astro Celebrations",
+     "Indoor and outdoor venue listed for up to 500 guests.",
+     "https://zola.com/wedding-vendors/search/cumming-ga"
+    ]
+   ],
+   "vendors": [
+    [
+     "Sweet Peach Confections",
+     "Husband-and-wife bakery in Cumming making wedding cakes.",
+     "https://www.zola.com/wedding-vendors/wedding-cakes-desserts/sweet-peach-confections"
+    ],
+    [
+     "Agape' Floral Creations",
+     "Florist serving Cumming.",
+     "https://www.zola.com/wedding-vendors/search/cumming-ga--wedding-florists"
+    ],
+    [
+     "Zell's Cottage Bakery",
+     "Cumming-area dessert bakery.",
+     "https://www.zola.com/wedding-vendors/search/cumming-ga"
+    ]
+   ]
+  }
+ }
+}

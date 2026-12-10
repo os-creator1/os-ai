@@ -82,6 +82,14 @@ final class SeoAuditEvaluator
             }
         }
 
+        foreach (SeoPlacePageSimilarity::nearDuplicates($reachable) as $key => $match) {
+            $drafts[] = SeoAuditFindingDraft::make(
+                SeoAuditRuleRegistry::PLACE_PAGE_NEAR_DUPLICATE,
+                $key,
+                ['similar_to' => $match['similar_to'], 'similarity_percent' => $match['similarity_percent']],
+            );
+        }
+
         if ($site->imagesMissingAlt > 0) {
             // Site-level: attributing these to a page would be a guess. One
             // honest finding with a count instead of N unactionable ones.

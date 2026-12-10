@@ -1,0 +1,117 @@
+{
+ "kind": "service",
+ "name": "360 Photo Booth Rental",
+ "hero_img": "wedding-couple-360",
+ "topics": [
+  "360"
+ ],
+ "bands": [
+  {
+   "t": "media",
+   "img": "dance-360-b",
+   "eyebrow": "Signature 360 Photo Booth",
+   "h2": "Step onto the platform",
+   "html": "<p>The Signature 360 Photo Booth is built for guests who want to be the main character. Guests step onto a round, lit platform, strike a pose or dance, and a ring-light camera arm circles them to capture smooth slow-motion and dynamic spin videos with studio lighting. Because the arm travels all the way around, every video shows the guests from every side and the party behind them.</p><p>Instant sharing means guests can post their clip while the event is still going. A ZandZ360 attendant runs the booth, so you never have to explain how it works to a line of guests.</p>",
+   "btns": [
+    [
+     "Request a quote",
+     "#book"
+    ],
+    [
+     "Compare all our booths",
+     "services"
+    ]
+   ]
+  },
+  {
+   "t": "checks",
+   "eyebrow": "What you get",
+   "h2": "Included with the Signature 360 booking",
+   "items": [
+    [
+     "Dedicated on-site 360 booth.",
+     "A booth and attendant reserved for your event."
+    ],
+    [
+     "Signature 360° platform.",
+     "Professional ring and studio lighting on a platform that glows at the base."
+    ],
+    [
+     "Custom video overlay or branding.",
+     "Plus a curated music track for your videos."
+    ],
+    [
+     "A guest sharing station.",
+     "An instant sharing station for guests."
+    ],
+    [
+     "Full digital video gallery.",
+     "Delivered after the event, so you can relive every spin."
+    ]
+   ]
+  },
+  {
+   "t": "videos",
+   "eyebrow": "Real guests, real videos",
+   "h2": "360 videos from ZandZ360 events",
+   "ids": [
+    "video-wedding",
+    "video-formal",
+    "video-party"
+   ],
+   "html": "<p>These clips come from past ZandZ360 events. Each one shows the custom overlay a host can choose, from floral frames to leaf borders to a logo in the corner.</p>"
+  },
+  {
+   "t": "table",
+   "eyebrow": "Pricing",
+   "h2": "360 photo booth pricing in Houston",
+   "head": [
+    "Package",
+    "Price",
+    "Notes"
+   ],
+   "rows": [
+    [
+     "Signature 360 Photo Booth",
+     "$300 for 2 hours",
+     "That works out to $150 an hour. Two hours is the minimum booking."
+    ],
+    [
+     "Each additional hour",
+     "+$99",
+     "Add hours when you book to keep the booth running through your whole program."
+    ],
+    [
+     "Texas taxes, travel fees, service fees",
+     "Extra",
+     "These are added where they apply. Your quote shows the final total."
+    ]
+   ],
+   "html": "<p>A 360 booth earns its keep when it runs while guests are in the mood to dance, so think about booking it for the stretch right after dinner. Tell us your event hours and we will recommend how long to book.</p>"
+  },
+  {
+   "t": "split",
+   "eyebrow": "Planning",
+   "h2": "Planning your 360 photo booth",
+   "html": "<p>Tell us your venue when you request a quote so we can plan space, power and where guests will queue. A 360 booth works best in a spot that is open on every side, because the arm needs room to travel around the platform and guests like to gather around it.</p><p>Pair the 360 booth with a [[add-ons|backdrop, props and a red carpet entrance]] to give the area a finished look. If you also want prints or a digital gallery for the whole event, add a [[selfie-booth-rental|selfie booth rental]] beside it.</p><p>Hosting a [[events_wedding-photo-booth-rental|wedding]], a [[events_quinceanera-photo-booth-rental|quinceañera]] or a [[events_birthday-photo-booth-rental|birthday]]? Each event page has booth-specific tips.</p>"
+  }
+ ],
+ "faqs": [
+  {
+   "q": "How much does a 360 photo booth rental cost in Houston?",
+   "a": "The Signature 360 Photo Booth is $300 for the 2-hour minimum, which is $150 an hour, plus $99 for each additional hour. Texas taxes, travel fees and applicable service fees are added where they apply."
+  },
+  {
+   "q": "Is an attendant included with the 360 booth?",
+   "a": "Yes. The Signature 360 booking comes with a dedicated on-site 360 booth and attendant who runs it for your guests."
+  },
+  {
+   "q": "What do guests receive?",
+   "a": "Guests can share their video instantly, and you receive the full digital video gallery after the event."
+  },
+  {
+   "q": "Can the videos be branded for my event?",
+   "a": "Yes. The booking includes a custom video overlay or branding and a curated music track, so the videos carry your event name, colors or logo."
+  }
+ ]
+}

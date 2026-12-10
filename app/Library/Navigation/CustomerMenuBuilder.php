@@ -446,11 +446,18 @@ final class CustomerMenuBuilder
             $this->entitled('google_business_profile_module', $this->item($user, 'gbp', 'Google Business Profile', 'map-pin', ['view_google_business_profile'], 'customer.workspaces.businesses.gbp.index', $scoped, $current, [
                 'customer.workspaces.businesses.gbp.', 'customer.gbp.',
             ])),
+            // Google publishing queue: shown only once publishing is switched on (docs/product/GBP-PUBLISHING.md).
+            config('google_business_profile.publishing.enabled') ? $this->entitled('google_business_profile_module', $this->item($user, 'gbp-queue', 'Google posts', 'megaphone', ['view_google_business_profile'], 'customer.workspaces.businesses.gbp-queue.index', $scoped, $current, [
+                'customer.workspaces.businesses.gbp-queue.',
+            ])) : null,
             $this->entitled('seo_module', $this->item($user, 'seo-citations', 'Citations', 'list', ['view_seo'], 'customer.workspaces.businesses.seo.citations.index', $scoped, $current, [
                 'customer.workspaces.businesses.seo.citations.',
             ])),
             $this->entitled('seo_module', $this->item($user, 'seo-reviews', 'Reviews', 'star', ['view_seo'], 'customer.workspaces.businesses.seo.reviews.index', $scoped, $current, [
                 'customer.workspaces.businesses.seo.reviews.',
+            ])),
+            $this->entitled('seo_module', $this->item($user, 'seo-events', 'After events', 'camera', ['view_seo'], 'customer.workspaces.businesses.seo.events.index', $scoped, $current, [
+                'customer.workspaces.businesses.seo.events.',
             ])),
             $this->entitled('seo_module', $this->item($user, 'seo-backlinks', 'Backlinks', 'link', ['view_seo'], 'customer.workspaces.businesses.seo.backlinks.index', $scoped, $current, [
                 'customer.workspaces.businesses.seo.backlinks.',
@@ -577,6 +584,10 @@ final class CustomerMenuBuilder
         // Same reading authority as the Settings hub's own SaaS entries
         // (hasAgencyAuthority()); every write stays owner-only inside the managers.
         if ($agency->hasAgencyAuthority()) {
+            // Client SEO: every managed client's local-SEO to-do list on one page.
+            $items[] = $this->item($user, 'agency-seo', 'Client SEO', 'trending-up', ['access_backend'], 'customer.workspaces.agency.seo.index', [$agency->uid], $current, [
+                'customer.workspaces.agency.seo.',
+            ]);
             $items[] = $this->item($user, 'agency-saas-plans', 'SaaS Plans', 'list', ['access_backend'], 'customer.workspaces.agency.saas.plans', [$agency->uid], $current, [
                 'customer.workspaces.agency.saas.plans', 'customer.workspaces.agency.saas.plans.',
             ]);
