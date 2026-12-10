@@ -50,7 +50,8 @@
 
   // Click-to-play videos (keeps pages light: nothing downloads until asked)
   document.querySelectorAll(".frame-play").forEach(function (b) {
-    b.addEventListener("click", function () {
+    b.addEventListener("click", function (e) {
+      e.preventDefault(); e.stopPropagation(); // never follow a surrounding link: the click means "play"
       var v = b.parentElement.querySelector("video");
       v.setAttribute("controls", "");
       v.preload = "auto";
