@@ -160,13 +160,13 @@
        "children": [
         {
          "t": "img",
-         "src": "https://maephotobooth.com/wp-content/uploads/2025/09/mirro.webp",
+         "src": "owner:2026-12/banquet-hall.jpg",
          "alt": ""
         },
         {
          "t": "heading",
          "tag": "h3",
-         "text": "Digital Photo Booth"
+         "text": "DSLR Digital Photo Booth"
         },
         {
          "t": "html",
@@ -174,7 +174,7 @@
         },
         {
          "t": "btn",
-         "text": "Digital Photo Booth rental",
+         "text": "DSLR Digital Photo Booth rental",
          "href": "https://maephotobooth.com/digital-photo-booth-rental/"
         }
        ]

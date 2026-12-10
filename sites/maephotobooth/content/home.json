@@ -302,11 +302,11 @@
         {
          "t": "heading",
          "tag": "h3",
-         "text": "Digital Photo booth Rental"
+         "text": "DSLR Digital Photo booth Rental"
         },
         {
          "t": "html",
-         "html": "<p>The most versatile and highest-throughput option. Touchscreen interface, instant prints, animated GIFs, and QR-code digital sharing — all in a compact setup that works in any venue, any room size, any event. If you need a booth that handles 200 guests efficiently and leaves everyone with a physical takeaway, this is it.</p><p>Best for: Graduation parties • Birthday celebrations • Backyard events • School and community events</p>"
+         "html": "<p>The most versatile and highest-throughput option. It shoots on a professional mirrorless camera, so photos come out sharper, with truer colour and better detail in dim venues than a tablet or phone-camera booth. Touchscreen interface, instant prints, animated GIFs, and QR-code digital sharing — all in a compact setup that works in any venue, any room size, any event. If you need a booth that handles 200 guests efficiently and leaves everyone with a physical takeaway, this is it.</p><p>Best for: Graduation parties • Birthday celebrations • Backyard events • School and community events</p>"
         },
         {
          "t": "btn",
@@ -320,7 +320,7 @@
        "children": [
         {
          "t": "img",
-         "src": "https://maephotobooth.com/wp-content/uploads/2025/09/mirro.webp",
+         "src": "owner:2026-12/banquet-hall.jpg",
          "alt": "Modern digital photo booth rental with ring light and QR code, perfect for weddings, parties, and corporate events.",
          "href": null
         }

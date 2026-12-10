@@ -57,7 +57,7 @@ BOOTHS = [
     ("mirror-photo-booth-rental", "Mirror Photo Booth Rental"),
     ("360-photo-booth-rental", "360 Photo Booth Rental"),
     ("sky-360-photo-booth-rental", "Sky 360 Photo Booth Rental"),
-    ("digital-photo-booth-rental", "Digital Photo Booth Rental"),
+    ("digital-photo-booth-rental", "DSLR Digital Photo Booth Rental"),
     ("unlimited-photo-booth-rental", "Unlimited Photo Booth Rental"),
     ("photo-booth-attendant-service", "Photo Booth Attendant Service"),
     ("services_photo-booths", "All Photo Booths"),
@@ -602,7 +602,7 @@ def book_html(ctx, heading="Reserve your date",
             '<label>Venue or city<input name="venue"></label>'
             '<label>Guest count<input name="guests" inputmode="numeric"></label>'
             '<label class="full">Booth<select name="service"><option value="">Not sure yet — recommend one</option>'
-            '<option>Mirror</option><option>360</option><option>Sky 360</option><option>Digital</option><option>Backdrop only</option></select></label>'
+            '<option>Mirror</option><option>360</option><option>Sky 360</option><option>DSLR Digital</option><option>Backdrop only</option></select></label>'
             '<label class="full">Message<textarea name="message"></textarea></label>'
             '<label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>'
             '<div class="btns full"><button class="btn btn--solid" type="submit">Request my quote</button></div>'
@@ -639,7 +639,7 @@ LOCAL_BUSINESS = {
     "name": BIZ["name"], "url": ORIGIN + "/", "telephone": "+1-630-233-4716", "email": BIZ["email"],
     "logo": ORIGIN + "/assets/logo-light.png",
     "image": ORIGIN + "/" + MEDIA["https://maephotobooth.com/wp-content/uploads/2026/02/image-6-1.webp"]["src"],
-    "description": "Mirror, 360, Sky 360 and digital photo booth and backdrop rental from Montgomery, IL, serving Chicagoland.",
+    "description": "Mirror, 360, Sky 360 and DSLR digital photo booth and backdrop rental from Montgomery, IL, serving Chicagoland.",
     "address": {"@type": "PostalAddress", "streetAddress": BIZ["street"], "addressLocality": BIZ["city"],
                 "addressRegion": BIZ["region"], "postalCode": BIZ["zip"], "addressCountry": "US"},
     "geo": {"@type": "GeoCoordinates", "latitude": BIZ["lat"], "longitude": BIZ["lng"]},
@@ -779,7 +779,7 @@ COLLECTION = [  # booth, page, card photo, heading on the home page whose "Best 
     ("Mirror", "mirror-photo-booth-rental", "2025/09/mirror-1.webp", "Mirror Photo booth Service"),
     ("360", "360-photo-booth-rental", "2025/09/360.webp", "360 Photo booth Service"),
     ("Sky 360", "sky-360-photo-booth-rental", "2025/09/360-1.webp", "Sky 360 Photobooth"),
-    ("Digital", "digital-photo-booth-rental", "2025/09/mirro.webp", "Digital Photo booth Rental"),
+    ("DSLR Digital", "digital-photo-booth-rental", "owner:2026-12/banquet-hall.jpg", "DSLR Digital Photo booth Rental"),
 ]
 UPLOADS = ORIGIN + "/wp-content/uploads/"
 
@@ -798,7 +798,7 @@ def city_booths_band(ctx, slug):
         city = city_of(slug)
         cards = "".join('<div class="card">%s<h3 class="h4">%s Photo Booth</h3><p class="bestfor" style="margin:0">Best for · %s</p>'
                         '<div class="btns"><a class="textlink" href="%s">%s photo booth rental in %s <span aria-hidden="true">→</span></a></div></div>'
-                        % (media_html(UPLOADS + img, ctx, "", "frame--4x3"), name, esc(best_for(h)), ctx.url(page), name, city)
+                        % (media_html(img if img.startswith("owner:") else UPLOADS + img, ctx, "", "frame--4x3"), name, esc(best_for(h)), ctx.url(page), name, city)
                         for name, page, img, h in COLLECTION)
         return ('<section class="band%s"><div class="wrap stack"><div><p class="eyebrow">Our booths</p>'
                 '<h2 class="h2">Photo booths we bring to %s</h2></div><div class="cards">%s</div></div></section>'
@@ -1016,7 +1016,7 @@ def build_home():
     hero = ('<section class="hero" id="top"><div class="hero-bg">%s</div><div class="hero-inner">'
             '<h1 class="eyebrow" style="margin:0">Photo booth rental in Montgomery, IL &amp; Chicagoland</h1>'
             '<p class="h1">Every night <em>deserves</em> a close-up.</p>'
-            '<p class="lead">Mirror, 360, Sky 360 and digital booths, hosted by a trained attendant across Illinois.</p>'
+            '<p class="lead">Mirror, 360, Sky 360 and DSLR digital booths, hosted by a trained attendant across Illinois.</p>'
             '<div class="btns"><a class="btn btn--solid" href="#book">Get your quote</a>'
             '<a class="hero-meta" href="%s">%s ★ · %s Google reviews</a></div></div></section>'
             % (re.sub(r'^<figure[^>]*>|</figure>$', "", media_html(U + "2026/02/image-6-1.webp", ctx,
@@ -1040,8 +1040,8 @@ def build_home():
          "360 photo booth with ring light and birthday backdrop"),
         ("III", "Sky 360", "sky-360-photo-booth-rental", U + "2025/09/360-1.webp", "Sky 360 Photobooth",
          "Sky 360 photo booth with overhead rotating arm and lighting"),
-        ("IV", "Digital", "digital-photo-booth-rental", U + "2025/09/mirro.webp", "Digital Photo booth Rental",
-         "Modern digital photo booth with ring light and QR code sharing"),
+        ("IV", "DSLR Digital", "digital-photo-booth-rental", "owner:2026-12/banquet-hall.jpg", "DSLR Digital Photo booth Rental",
+         "DSLR digital photo booth with a mirrorless camera"),
     ]
     rows = []
     for i, (num, name, slug, img, src_heading, alt) in enumerate(collection):
