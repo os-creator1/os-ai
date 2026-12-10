@@ -150,7 +150,7 @@ def media_html(mid, ctx, eager=False, zoom=False, cls="", ratio=None):
             img = '<button type="button" data-zoom aria-label="Enlarge photo: %s">%s</button>' % (esc(alt), img)
         if m["h"] > m["w"] * 1.2:
             cls += " portrait"
-        return '<figure class="frame %s">%s</figure>' % (cls, img)
+        return '<figure class="frame %s" style="--ar:%d/%d">%s</figure>' % (cls, m["w"], m["h"], img)
     ctx.videos += 1
     pattr = "poster" if ctx.videos <= 4 else "data-poster"
     return ('<figure class="frame %s"><video playsinline preload="none" %s="%s" width="%d" height="%d" aria-label="%s">'
@@ -426,7 +426,7 @@ def page_hero(ctx, h1, sub, img, buttons=None):
 # --------------------------------------------------------------------- city modules
 def city_cards_band(ctx):
     items = [("360-photo-booth-rental", "360 Photo Booth", "$300 for 2 hours, with an attendant.", "wedding-couple-360"),
-             ("selfie-booth-rental", "Selfie Booth", "$200 for 2 hours, or $300 all day.", "selfie-ring-light"),
+             ("selfie-booth-rental", "Selfie Booth", "$200 for 2 hours, or $300 all day.", "selfie-group-holiday"),
              ("audio-guest-book-rental", "Audio Guest Book", "Guests leave messages after the tone.", "audio-guest-book")]
     city = ctx.city
     cards = "".join('<a class="svc" href="%s"><div class="svc-img">%s</div><div class="svc-body"><div class="svc-head"><h3 class="h3">%s</h3><span class="num">%02d</span></div><p>%s</p>'
