@@ -65,8 +65,8 @@ ALIAS = {  # short names used in content/*.json -> original media id
     "phone": "3dd59f_ccaf9b4a096c45e1a2894a183ef5956c", "sneaker": "3dd59f_d565e5d3b99843b1884f6df401746a60",
     "peace": "3dd59f_d61e9784b76f4bf6a6159f6b6b49534a", "bwstrip": "3dd59f_f699485c11164688b1d1ce5c65cd2b27",
     "bwfather": "3dd59f_f95d0d32ea87441eb10e60b915338360", "keychain": "3dd59f_fee1303eeef44b97b157ee9e96ba0bcd",
-    "360wed": "3dd59f_216167993a36467d8073693f1f4fd9d8", "360-wedding": "3dd59f_216167993a36467d8073693f1f4fd9d8",
-    "360couple": "3dd59f_57907876a9c146cab882884cbee93736", "roamer": "3dd59f_5e04b7f8af33499c94885c95f31b7589",
+    "360wed": "3dd59f_216167993a36467d8073693f1f4fd9d8", "360-wedding": "home_video_360_rooftop", "360rooftop": "home_video_360_rooftop",
+    "360couple": "3dd59f_57907876a9c146cab882884cbee93736", "roamer": "home_video_roamer", "360sparkle": "3dd59f_5e04b7f8af33499c94885c95f31b7589",
     "summer": "3dd59f_88862c392713480ab415608a1a95f7c3", "digital-video": "3dd59f_88862c392713480ab415608a1a95f7c3",
     "glam-bw": "3dd59f_6eb7f85052f4461ca68811d3519de337",
 }
@@ -74,7 +74,7 @@ GALLERY_ALL = ["georgia", "coaster", "treat", "bwwed", "princess", "weddingstrip
                "santa", "bwwed2", "mother", "women", "reunion", "pha", "loveletter", "bdayfalcon", "barmitzvah", "backtoback",
                "waymo", "bwfather", "family-gold", "cards", "keychain", "treat2", "coaster2", "bwcouple", "bwstrip", "besties",
                "fifth", "peace", "360formal", "illus", "ai-illus", "mancards", "purple", "phone"]
-GALLERY_VIDEOS = ["360wed", "360couple", "summer", "roamer"]
+GALLERY_VIDEOS = ["360rooftop", "360wed", "360couple", "summer", "roamer", "360sparkle"]
 GALLERY_FIRST = 24
 
 BOOTHS = [("print-photo-booth-1", "Print photo booth rental in Atlanta", "Print booth"),
@@ -135,10 +135,12 @@ class Ctx:
         return self.pre + p
 
 
-def media(alias, ctx, cls="frame--natural", eager=False, zoom=False, play=True):
+def media(alias, ctx, cls="frame--natural", eager=False, zoom=False, play=True, still=False):
     key = mid(alias)
     m = MEDIA[key]
     alt = ALT[key]
+    if still and m["kind"] == "video":  # inside a link: a still of the video, so a click goes to the page instead of playing
+        return '<figure class="frame %s"><img src="%s" width="%d" height="%d" alt="%s" loading="lazy" decoding="async"></figure>' % (cls, ctx.asset(m["poster"]), m["w"], m["h"], esc(alt))
     if m["kind"] == "image":
         attrs = 'fetchpriority="high"' if eager else 'loading="lazy" decoding="async"'
         img = '<img src="%s" width="%d" height="%d" alt="%s" %s>' % (ctx.asset(m["src"]), m["w"], m["h"], esc(alt), attrs)
@@ -393,10 +395,10 @@ def build_home():
              ("digital-photo-booth", "ringlight", "Digital booth", "Photo moments with instant digital sharing."),
              ("roamer-photo-booth", "roamer", "Roamer booth", "Candid photos brought directly to your guests."),
              ("glam-photo-booth", "bwwed", "Glam black and white", "Black and white glam photos with the look of a red carpet."),
-             ("360-photo-booth", "360wed", "360 booth", "Slow-motion videos that spin around your guests."),
+             ("360-photo-booth", "360rooftop", "360 booth", "Slow-motion videos that spin around your guests."),
              ("ai-photo-booth", "ai-illus", "AI booth", "Imaginative photo transformations.")]
     tiles = '<div class="tiles">%s</div>' % "".join(
-        '<a class="tile" href="%s" title="%s">%s<h3>%s</h3><p>%s</p></a>' % (ctx.url(sl), esc(ANCHOR[sl]), media(m, ctx, "frame--3x4"), esc(n), esc(d)) for sl, m, n, d in picks)
+        '<a class="tile" href="%s" title="%s">%s<h3>%s</h3><p>%s</p></a>' % (ctx.url(sl), esc(ANCHOR[sl]), media(m, ctx, "frame--3x4 frame--fit" if m == "bwwed" else "frame--3x4", still=True), esc(n), esc(d)) for sl, m, n, d in picks)
     collection = '<section class="band" id="booths"><div class="wrap stack"><p class="eyebrow">The experience your guests will love</p><h2 class="h2">Choose your photo booth</h2>%s</div></section>' % tiles
     extras = band(info_cards([("Event photography", "Capture the people, energy and standout moments that make your event yours."), ("Keychain station", "Turn event photos into a keepsake guests can carry everywhere."), ("Trading card experience", "Put your guests in the spotlight with personalized trading cards worth keeping.")])
                   + '<div class="btns"><a class="btn" href="%s">%s</a></div>' % (ctx.url("photo-booth-add-ons"), esc(ANCHOR["photo-booth-add-ons"])), "cream")
