@@ -422,11 +422,14 @@ def build_home():
         '<div class="step"><b>0%d</b><div>%s</div></div>' % (i + 1, t) for i, t in enumerate(["Select your experience", "Complete the booking form", "Sign the contract", "Pay the retainer"])), "")
     trusted = band('<p class="eyebrow">Trusted by</p><div class="names">%s</div>' % "".join("<span>%s</span>" % n for n in ["Six Flags Over Georgia", "MARTA", "Waymo", "Georgia Tech", "Nagarro", "Footlocker Atlanta", "Grady Hospital", "Home Chef"]), "cream")
     gal = gallery_strip(["georgia", "bwwed", "treat", "sneaker", "princess", "changemakers"], ctx, "See it in action")
+    fresh = band('<p class="eyebrow">Fresh from recent events</p><h2 class="h2">Real guests, real photo booth moments</h2>'
+                 + '<div class="gallery">%s</div>' % "".join(media(v, ctx) for v in (
+                     "home_video_swoop", "home_shehni_50th_photo_strip", "home_video_reunion", "home_ai_watercolor_five_women", "home_video_dfcs", "home_video_nike_green_wall", "home_video_one_word")), "ink")
     rev = reviews_band(ctx, 3, "cream")
     loc = band('<p class="eyebrow">Service area</p><h2 class="h2">Atlanta, and wherever the party is</h2>' + paras(["We are based in Atlanta, at 650 Ponce De Leon Ave NE, and travel up to 75 miles for your event. Find your city below."]) +
                '<div class="chips">%s</div>' % "".join('<a href="%s">Photo booth rental in %s, GA</a>' % (ctx.url("locations_%s-ga" % k), n) for k, n in CITIES), "")
     faq = band('<p class="eyebrow">Frequently asked questions</p><h2 class="h2">Photo booth rental questions</h2>' + faq_html(HOME_FAQ, ctx), "cream")
-    write("home", page_html(ctx, hero + trio + strip + intro + collection + extras + avail + included + why + occ + steps + trusted + gal + rev + loc + faq + form_html(ctx)))
+    write("home", page_html(ctx, hero + trio + strip + intro + collection + extras + avail + included + why + occ + steps + trusted + gal + fresh + rev + loc + faq + form_html(ctx)))
 
 
 def build_service(slug):
