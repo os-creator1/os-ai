@@ -44,7 +44,7 @@ Preview locally with `cd site && python3 -m http.server 8000`.
 
 ## Before going live
 
-- **Quote form:** a static host has no server, so the form opens the visitor's email app addressed to contactus@bigbangfotos.com. For direct submissions give `<form data-quote>` an `action` URL from a form service.
+- **Leads:** the quote form posts to `BIZ["lead_endpoint"]` in `tools/build.py`. Create an **Inbound Webhook** trigger in the business's CRM (for GoHighLevel: Automation > Workflows > new workflow > trigger "Inbound Webhook"; the workflow then creates the contact/opportunity and notifies the team), paste its URL there, rebuild and republish. The form sends Name, Email, Phone, Event date, Event type and the page the lead came from; a hidden honeypot field blocks bots. Until the URL is set the form opens the visitor's email app addressed to contactus@bigbangfotos.com. Never put a CRM API token in the site: the webhook URL is the public, send-only door.
 - **Reviews:** add real reviews (see above).
 - **Google Business Profile:** confirm the exact profile name (Maps shows "Big Bang Fotos | Photo Booth Rental Atlanta"; the site uses "Big Bang Fotos"), the hours and the Facebook page, then keep the site's NAP identical.
 - **Domain:** canonical URLs and the sitemap point to https://www.bigbangfotos.com. The preview copy is noindex.

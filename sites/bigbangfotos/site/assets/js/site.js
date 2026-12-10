@@ -103,13 +103,31 @@
     items.forEach(function (b, i) { b.addEventListener("click", function () { openLightbox(items, i); }); });
   });
 
-  // Quote form: no server on a static host, so hand the details to the visitor's email app.
+  // Quote form: with a lead endpoint (the business's CRM webhook) the lead is posted there;
+  // without one, hand the details to the visitor's email app.
   document.querySelectorAll("form[data-quote]").forEach(function (f) {
     f.addEventListener("submit", function (e) {
       if (f.getAttribute("action")) return; // a real form endpoint is configured
       e.preventDefault();
-      var d = new FormData(f), lines = [];
+      var d = new FormData(f), lines = [], msg = f.querySelector(".form-msg");
+      if (d.get("website")) return; // honeypot: bots fill it in
+      d.delete("website");
       d.forEach(function (v, k) { if (v) lines.push(k + ": " + v); });
+      var endpoint = f.dataset.endpoint;
+      if (endpoint) {
+        var body = new URLSearchParams();
+        d.forEach(function (v, k) { body.append(k, v); });
+        body.append("Source page", location.href);
+        var btn = f.querySelector("button[type=submit]");
+        btn.disabled = true;
+        fetch(endpoint, { method: "POST", mode: "no-cors", body: body }).then(function () {
+          f.reset();
+          if (msg) msg.textContent = "Thank you! We received your request and will reply with a quote for your date.";
+        }).catch(function () {
+          if (msg) msg.textContent = "Sorry, that did not send. Please call (404) 918-1205 or email contactus@bigbangfotos.com.";
+        }).then(function () { btn.disabled = false; });
+        return;
+      }
       var subject = "Photo booth quote request" + (d.get("Event date") ? " — " + d.get("Event date") : "");
       location.href = "mailto:" + f.dataset.quote + "?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(lines.join("\n"));
     });
