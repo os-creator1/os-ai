@@ -195,13 +195,43 @@ function roleOfProperty(prop) {
     return null; // box-shadow, filters etc. are left to the shell
 }
 
+// How each custom property is actually used, across every scanned source (filled by collectUsage()).
+const usage = new Map();   // --name -> Set('bg' | 'text' | 'border')
+const defs = new Map();    // --name -> literal colour of its first definition
+const mixed = new Set();   // used as more than one role (e.g. a brand ink that is a link colour AND a hover fill)
+
 function roleOfVariable(name) {
     const n = name.toLowerCase();
     // The brand colour itself is a fill as often as it is text (buttons, links): leave it to the runtime theme tokens.
     if (/(brand|primary|accent)$/.test(n)) return null;
+    const roles = usage.get(n);
+    if (roles && roles.size === 1) return [...roles][0];
+    if (roles && roles.size > 1) return null; // mixed: rewritten at each use site instead (see ruleToDark)
+    // never referenced in a colour property: fall back to its name
     if (/(line|border|rule|ring|divider|hair|stroke|outline)/.test(n)) return 'border';
-    if (/(bg|wash|soft|surface|tint|track|skel|fill|neutral|card|panel|chip|hover|tile|well|pill|zebra|stripe|bar)/.test(n)) return 'bg';
+    if (/(bg|wash|soft|surface|tint|track|skel|fill|neutral|card|panel|chip|hover|tile|well|pill|zebra|stripe|bar|sunk|canvas|field)/.test(n)) return 'bg';
     return 'text';
+}
+
+function collectUsage(nodes) {
+    for (const n of nodes) {
+        if (n.children) { collectUsage(n.children); continue; }
+        if (n.selector === undefined) continue;
+        for (const d of splitDeclarations(n.body)) {
+            if (d.prop.startsWith('--')) {
+                const lit = /^(#[0-9a-fA-F]{3,8}|rgba?\([^)]*\))$/.exec(d.value.trim());
+                if (lit && !defs.has(d.prop)) defs.set(d.prop, lit[1]);
+                continue;
+            }
+            const role = roleOfProperty(d.prop);
+            if (!role) continue;
+            for (const m of d.value.matchAll(/var\(\s*(--[\w-]+)/g)) {
+                const k = m[1].toLowerCase();
+                if (!usage.has(k)) usage.set(k, new Set());
+                usage.get(k).add(role);
+            }
+        }
+    }
 }
 
 /** declarations of one rule, minus anything carrying Blade syntax */
@@ -265,6 +295,11 @@ function prefixSelector(sel) {
     parts.push(cur);
     return parts.map((p) => p.trim()).filter(Boolean).map((p) => {
         if (/__BLD\d+__|dark-layout|html\.dark|\biframe\b/.test(p)) return null; // iframes show the customer's own email/page: stay light
+        // `html body .page-root { ...tokens }` is a page-scoped rule written with a specificity boost: keep it, re-rooted.
+        if (/^(html|body)\s+\S/i.test(p) && !/^(html|body)[.#:\[]/i.test(p)) {
+            const rest = p.replace(/^(?:html\s+)?(?:body\s+)?/i, '');
+            return rest && !/^(html|body|:root)\b/i.test(rest) ? `html.dark-layout ${rest}` : null;
+        }
         if (/^(html|body|:root)\b/.test(p)) return null; // global rules belong to the shell
         if (/^\d+%|^from$|^to$/.test(p)) return null;    // keyframe steps
         return `html.dark-layout ${p}`;
@@ -298,7 +333,19 @@ function ruleToDark(selector, body) {
         if (decorative && role === 'bg') continue; // toggle knobs, dots and radio ticks keep their colour
         const important = /\s*!important\s*$/i.test(d.value);
         const val = d.value.replace(/\s*!important\s*$/i, '');
-        const rewritten = rewriteValue(role, val);
+        let rewritten = rewriteValue(role, val);
+        if (!d.prop.startsWith('--')) {
+            // A variable used as both a fill and a text/border colour keeps its definition; each use is re-coloured here.
+            const base = rewritten === null ? val : rewritten;
+            const swapped = base.replace(/var\(\s*(--[\w-]+)\s*\)/g, (m, name) => {
+                const key = name.toLowerCase();
+                const lit = mixed.has(key) && defs.get(key);
+                const c = lit && parseColor(lit);
+                const mapped = c && mapColor(role, c);
+                return mapped || m;
+            });
+            if (swapped !== base) rewritten = swapped;
+        }
         if (rewritten === null) continue;
         out.push(`${d.prop}: ${rewritten}${important ? ' !important' : ''}`);
     }
@@ -384,14 +431,21 @@ function collect() {
 
 function generate() {
     const sections = [];
+    const files = [];
     for (const { file, kind } of collect()) {
         const rel = relative(ROOT, file);
         if (EXCLUDE.some((re) => re.test(rel))) continue;
-        currentFile = rel;
         const raw = readFileSync(file, 'utf8');
         if (SKIP_IF_HAS_DARK.test(raw)) continue;
         const css = kind === 'blade' ? styleBlocks(raw) : [raw];
-        const rules = css.flatMap((c) => walk(parseBlocks(stripComments(c))));
+        files.push({ rel, blocks: css.map((c) => parseBlocks(stripComments(c))) });
+    }
+    // pass 1: how is each custom property used?  pass 2: emit the dark counterparts
+    for (const f of files) for (const b of f.blocks) collectUsage(b);
+    for (const [name, roles] of usage) if (roles.size > 1) mixed.add(name);
+    for (const { rel, blocks } of files) {
+        currentFile = rel;
+        const rules = blocks.flatMap((b) => walk(b));
         if (rules.length) sections.push(`/* ${rel} */\n${rules.join('\n')}`);
     }
     const header = `/*
