@@ -4,6 +4,7 @@ namespace Tests\Feature\SiteLeads;
 
 use App\Library\Forms\FormManager;
 use App\Library\SiteLeads\SiteLeadBusinessResolver;
+use App\Library\SiteLeads\SiteLeadFormProvisioner;
 use App\Models\Business;
 use App\Models\BusinessLocation;
 use App\Models\Contacts;
@@ -193,6 +194,25 @@ class SiteLeadIntakeTest extends TestCase
 
         $this->lead()->assertStatus(503);
         $this->assertSame(1, Form::query()->count());
+        $this->assertSame(1, FormSubmission::query()->count());
+    }
+
+    public function test_an_owner_added_required_question_falls_back_to_email_instead_of_a_field_error(): void
+    {
+        [$business] = $this->business();
+        $this->register('harbor', []);
+        $this->lead()->assertOk();
+
+        $form = Form::query()->sole();
+        app(FormManager::class)->update($business, $form, [
+            'name' => $form->name,
+            'create_opportunity' => true,
+            'fields' => array_merge(SiteLeadFormProvisioner::FIELDS, [
+                ['key' => 'budget', 'label' => 'Budget', 'type' => 'text', 'required' => true],
+            ]),
+        ]);
+
+        $this->lead()->assertStatus(503)->assertJson(['ok' => false])->assertJsonMissingPath('errors');
         $this->assertSame(1, FormSubmission::query()->count());
     }
 

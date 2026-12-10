@@ -25,8 +25,9 @@ use Illuminate\Validation\ValidationException;
  * The page posts a plain urlencoded body with fetch() from its own origin, so there is no preflight; the reply carries
  * Access-Control-Allow-Origin for that origin only, and only when it is one the registry lists for the site. A post
  * from any other origin, or with none, is refused before anything is read. A filled honeypot (`website`) is answered
- * like a success and stores nothing. Refusals the visitor cannot fix answer 503 `{ok:false}`; the page then falls back
- * to the visitor's email app, so a lead is never silently lost.
+ * like a success and stores nothing. A 422 carries only errors on the page's own fields. Refusals the visitor cannot
+ * fix (no business, form switched off, or edited by the owner into something the page cannot answer) answer 503
+ * `{ok:false}`; the page then falls back to the visitor's email app, so a lead is never silently lost.
  */
 class SiteLeadController extends Controller
 {
@@ -66,10 +67,24 @@ class SiteLeadController extends Controller
         try {
             [$business, $location] = $this->businesses->resolve($site);
             $deployment = $this->provisioner->deploymentFor($site, $business, $location);
-            $this->submissions->submit((string) $deployment->uid, $this->answers($request) + [
+            $result = $this->submissions->submit((string) $deployment->uid, $this->answers($request) + [
                 FormSubmissionService::TOKEN_FIELD => FormOperationToken::issue($deployment),
             ]);
+
+            // The owner turned the form into a questionnaire: the static page cannot answer later pages, and nothing
+            // was recorded. Treat it as unavailable so the page falls back to email instead of reporting success.
+            if (! $result->isFinal()) {
+                throw new SiteLeadUnavailableException('form_incompatible');
+            }
         } catch (ValidationException $e) {
+            // Only errors on fields the page actually has are the visitor's to fix. An error on any other question
+            // (the owner added a required one) can never be answered here: fall back to email rather than lose the lead.
+            if (array_diff(array_keys($e->errors()), array_column(SiteLeadFormProvisioner::FIELDS, 'key')) !== []) {
+                Log::warning('site_leads.refused', ['site' => $site->key, 'reason' => 'form_incompatible']);
+
+                return $reply(['ok' => false], 503);
+            }
+
             return $reply(['ok' => false, 'errors' => $e->errors()], 422);
         } catch (SiteLeadUnavailableException|FormUnavailableException $e) {
             Log::warning('site_leads.refused', ['site' => $site->key, 'reason' => $e->getMessage()]);
