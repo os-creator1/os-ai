@@ -151,6 +151,15 @@ class SiteLeadIntakeTest extends TestCase
         $this->assertSame(0, Form::query()->where('business_id', $first->id)->count());
     }
 
+    public function test_a_malformed_explicit_uid_is_refused_instead_of_falling_back_to_the_phone(): void
+    {
+        $this->business('Harbor Lane Studios', '(415) 555-0199');
+        $this->register('harbor', ['business_uid' => 'not a uid!', 'phone' => '+14155550199']);
+
+        $this->lead()->assertNotFound();
+        $this->assertSame(0, FormSubmission::query()->count());
+    }
+
     public function test_a_phone_shared_by_two_businesses_is_refused_unless_the_name_settles_it(): void
     {
         $this->business('Harbor Lane Studios', '+1 415 555 0199');
