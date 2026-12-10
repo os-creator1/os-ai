@@ -1,0 +1,71 @@
+{
+ "title": "",
+ "description": "",
+ "bands": [
+  {
+   "children": [
+    {
+     "t": "heading",
+     "tag": "h1",
+     "text": "Wedding planner & DJ service areas"
+    },
+    {
+     "t": "html",
+     "html": "<p>Weddings and Events by Daniel is based in Victorville in the High Desert and works across San Bernardino and Riverside counties, Los Angeles, Orange County, San Diego and Las Vegas.</p>"
+    },
+    {
+     "t": "btn",
+     "text": "Request a quote",
+     "href": "#book"
+    },
+    {
+     "t": "btn",
+     "text": "Call or text 909-929-2017",
+     "href": "tel:+19099292017"
+    }
+   ]
+  },
+  {
+   "children": [
+    {
+     "t": "heading",
+     "tag": "h2",
+     "text": "Cities we serve"
+    },
+    {
+     "t": "list",
+     "items": [
+      {
+       "text": "Wedding planner and DJ in Victorville, CA",
+       "href": "/locations/victorville-ca/"
+      },
+      {
+       "text": "Wedding planner and DJ in Hesperia, CA",
+       "href": "/locations/hesperia-ca/"
+      },
+      {
+       "text": "Wedding planner and DJ in Apple Valley, CA",
+       "href": "/locations/apple-valley-ca/"
+      },
+      {
+       "text": "Wedding planner and DJ in San Bernardino, CA",
+       "href": "/locations/san-bernardino-ca/"
+      },
+      {
+       "text": "Wedding planner and DJ in Riverside, CA",
+       "href": "/locations/riverside-ca/"
+      },
+      {
+       "text": "Wedding planner and DJ in San Diego, CA",
+       "href": "/locations/san-diego-ca/"
+      }
+     ]
+    },
+    {
+     "t": "html",
+     "html": "<p>Daniel's sites also list Adelanto, Yucca Valley, Palm Springs, Los Angeles, Orange County and Las Vegas. If your venue isn't listed, call 909-929-2017 with the address: the team travels for weddings, quinceañeras and company events, and it is always worth asking. Every city gets the same services: planning and day-of coordination, the wedding officiant, the DJ and MC, photo booths and the 360 booth, uplighting and monograms, and cold sparks and dancing on a cloud.</p>"
+    }
+   ]
+  }
+ ]
+}

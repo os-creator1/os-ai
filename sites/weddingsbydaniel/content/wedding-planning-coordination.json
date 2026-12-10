@@ -1,0 +1,122 @@
+{
+ "title": "",
+ "description": "",
+ "bands": [
+  {
+   "children": [
+    {
+     "t": "heading",
+     "tag": "h1",
+     "text": "Wedding planning & day-of coordination"
+    },
+    {
+     "t": "html",
+     "html": "<p>Daniel is a special events planner and coordinator. He has worked in events since 1996, first as a DJ, and in 2008 he took classes in San Diego with members of ABC, the Association of Bridal Consultants. Today he plans and coordinates weddings, quinceañeras and company events from the High Desert.</p>"
+    },
+    {
+     "t": "btn",
+     "text": "Request a quote",
+     "href": "#book"
+    },
+    {
+     "t": "btn",
+     "text": "Call or text 909-929-2017",
+     "href": "tel:+19099292017"
+    }
+   ]
+  },
+  {
+   "children": [
+    {
+     "t": "box",
+     "children": [
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "img",
+         "src": "https://your-elitedj.com/wp-content/uploads/2017/01/Photo-Mar-21-6-11-38-PM.jpg",
+         "alt": ""
+        }
+       ]
+      },
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "heading",
+         "tag": "h2",
+         "text": "One planner, one vision"
+        },
+        {
+         "t": "html",
+         "html": "<p>Working as a DJ, Daniel saw the same thing at event after event: couples stressed over dealing with many people who each had a different view of the plan, and vendors who didn't work together toward the same outcome. Planning and coordination is his answer. Over the years he has built a team of event professionals, and he has worked alongside lighting and décor companies, caterers and other planners, so your day runs on one plan instead of five.</p>"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "children": [
+    {
+     "t": "heading",
+     "tag": "h2",
+     "text": "What coordination looks like in practice"
+    },
+    {
+     "t": "html",
+     "html": "<p>The couples who wrote to us describe it best. For the Contreras wedding on 24 November 2018, Daniel organized the wedding party entrance, made sure every announcement was made, arranged the rehearsal four days before the wedding and helped the couple choose their music. On the day, Tammy from his team stayed with the bride from start to finish, from walking in to fixing her dress.</p><p>Whatever your style, Daniel and his team work with you to build that once-in-a-lifetime moment, and they would love to plan and coordinate your day.</p>"
+    },
+    {
+     "t": "list",
+     "items": [
+      {
+       "text": "Day-of wedding planner in the Full Service wedding package",
+       "href": "/wedding-services/"
+      },
+      {
+       "text": "Wedding officiant: your ceremony written for you",
+       "href": "/ceremony/"
+      },
+      {
+       "text": "Wedding DJ and master of ceremonies",
+       "href": "/wedding-dj-mc/"
+      },
+      {
+       "text": "Uplighting, monograms and gobo lighting",
+       "href": "/uplighting-monogram-gobo/"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "children": [
+    {
+     "t": "heading",
+     "tag": "h2",
+     "text": "Questions about planning"
+    },
+    {
+     "t": "faq",
+     "items": [
+      {
+       "q": "Do you plan only weddings?",
+       "a": "<p>No. Daniel plans and coordinates weddings, quinceañeras and company events, and the team also covers formal, school and private events.</p>"
+      },
+      {
+       "q": "Is planning available on its own?",
+       "a": "<p>Yes, and it is also part of the Full Service wedding package, which combines a day-of wedding planner with the wedding officiant, VIP wedding DJ service and photo booth time. Call 909-929-2017 for current pricing.</p>"
+      },
+      {
+       "q": "Where does Daniel work?",
+       "a": "<p>From the High Desert across San Bernardino and Riverside counties, Los Angeles, Orange County, San Diego and Las Vegas. See <a href=\"/locations/\">all service areas</a>.</p>"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

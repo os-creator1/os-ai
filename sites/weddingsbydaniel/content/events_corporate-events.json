@@ -1,0 +1,92 @@
+{
+ "title": "",
+ "description": "",
+ "bands": [
+  {
+   "children": [
+    {
+     "t": "heading",
+     "tag": "h1",
+     "text": "Corporate event DJ, sound & planning"
+    },
+    {
+     "t": "html",
+     "html": "<p>Company events are one of Daniel's three specialties. His team brings planning and coordination, a DJ who also MCs, live sound engineers and lighting for parties, galas, banquets and formal company dinners.</p>"
+    },
+    {
+     "t": "btn",
+     "text": "Request a quote",
+     "href": "#book"
+    },
+    {
+     "t": "btn",
+     "text": "Call or text 909-929-2017",
+     "href": "tel:+19099292017"
+    }
+   ]
+  },
+  {
+   "children": [
+    {
+     "t": "box",
+     "children": [
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "img",
+         "src": "https://your-elitedj.com/wp-content/uploads/2017/01/Photo-Oct-05-3-13-54-PM.jpg",
+         "alt": ""
+        }
+       ]
+      },
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "heading",
+         "tag": "h2",
+         "text": "Sound and lighting for big rooms"
+        },
+        {
+         "t": "html",
+         "html": "<p>Large rooms need sound that reaches the back tables and speeches everyone can hear. The team includes live sound engineers and lighting engineers, with wireless microphones, a projector and screen, custom projection and uplighting available for presentations and award moments.</p>"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "children": [
+    {
+     "t": "heading",
+     "tag": "h2",
+     "text": "Why companies book one team"
+    },
+    {
+     "t": "html",
+     "html": "<p>Your Elite DJ is a fully licensed and insured DJ company, and its DJs perform in formal attire, arrive early and set up and break down on their own time. A pre-planning meeting, in person, by phone or by video call, covers your run of show, the speeches and the music before the day.</p><p>Add a photo booth or a 360 booth with your logo on the template for an activity guests share on social media, or karaoke for the after-party.</p>"
+    },
+    {
+     "t": "list",
+     "items": [
+      {
+       "text": "Photo booth and 360 booth rental",
+       "href": "/photo-booth-360-booth/"
+      },
+      {
+       "text": "Uplighting, monogram and gobo lighting",
+       "href": "/uplighting-monogram-gobo/"
+      },
+      {
+       "text": "Event planning and coordination",
+       "href": "/wedding-planning-coordination/"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

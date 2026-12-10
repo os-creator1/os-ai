@@ -1,0 +1,129 @@
+{
+ "title": "",
+ "description": "",
+ "bands": [
+  {
+   "children": [
+    {
+     "t": "heading",
+     "tag": "h1",
+     "text": "Uplighting, monogram & gobo lighting"
+    },
+    {
+     "t": "html",
+     "html": "<p>Lighting changes a room more than anything else you can rent. Daniel's team includes lighting engineers, and wireless uplighting, monograms and gobo projections are among the services couples mention most.</p>"
+    },
+    {
+     "t": "btn",
+     "text": "Request a quote",
+     "href": "#book"
+    },
+    {
+     "t": "btn",
+     "text": "Call or text 909-929-2017",
+     "href": "tel:+19099292017"
+    }
+   ]
+  },
+  {
+   "children": [
+    {
+     "t": "box",
+     "children": [
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "img",
+         "src": "https://your-elitedj.com/wp-content/uploads/2020/12/Best-wedding-quinceanera-dj-and-photo-booth-for-birthdays-party-san-bernardino-victorville-apple-valley-riverside-san-diego-LA-OC-green-screen-uplights-with-yourelitedjcom-2.jpg",
+         "alt": ""
+        }
+       ]
+      },
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "heading",
+         "tag": "h2",
+         "text": "Uplighting in your colours"
+        },
+        {
+         "t": "html",
+         "html": "<p>Wireless uplights wash walls, drapes and columns in the colour of your choice, from soft blue and purple to deep red, and need no cables across the floor. A wireless light design package or a DMX light package can be added for a fully programmed room.</p>"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "children": [
+    {
+     "t": "box",
+     "children": [
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "img",
+         "src": "https://your-elitedj.com/wp-content/uploads/2017/01/IMG_1126.jpg",
+         "alt": ""
+        }
+       ]
+      },
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "heading",
+         "tag": "h2",
+         "text": "Monograms and custom gobos"
+        },
+        {
+         "t": "html",
+         "html": "<p>A monogram or custom gobo projects your names, initials or design onto a wall, the dance floor or your backdrop. The Butlers called their custom gobo amazing off their backdrop, and Patrick and Nancy said their uplighting and gobo design came out spectacular.</p>"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "children": [
+    {
+     "t": "heading",
+     "tag": "h2",
+     "text": "Rooms we have lit"
+    },
+    {
+     "t": "gallery",
+     "images": [
+      {
+       "src": "https://your-elitedj.com/wp-content/uploads/2017/01/IMG_1133.jpg",
+       "alt": ""
+      },
+      {
+       "src": "https://your-elitedj.com/wp-content/uploads/2017/01/Photo-Oct-05-3-13-54-PM.jpg",
+       "alt": ""
+      },
+      {
+       "src": "https://your-elitedj.com/wp-content/uploads/2017/01/Photo-Sep-19-7-13-03-PM.jpg",
+       "alt": ""
+      },
+      {
+       "src": "https://your-elitedj.com/wp-content/uploads/2017/01/Photo-Oct-05-3-14-06-PM.jpg",
+       "alt": ""
+      }
+     ]
+    },
+    {
+     "t": "html",
+     "html": "<p>From hotel ballrooms and banquet halls to school gyms, the same lights transform very different rooms. Ask about lighting with your <a href=\"/wedding-dj-mc/\">wedding DJ and MC</a> booking or on its own.</p>"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,119 @@
+{
+ "title": "",
+ "description": "",
+ "bands": [
+  {
+   "children": [
+    {
+     "t": "heading",
+     "tag": "h1",
+     "text": "Photo booth & 360 booth rental"
+    },
+    {
+     "t": "html",
+     "html": "<p>The photo booth and the 360 booth sit on Daniel's own list of services, next to the DJ, cold sparks and the officiant. Booths come from Your Elite DJ, so they can share the evening's timeline, power and set-up crew with your DJ instead of arriving as another vendor.</p>"
+    },
+    {
+     "t": "btn",
+     "text": "Request a quote",
+     "href": "#book"
+    },
+    {
+     "t": "btn",
+     "text": "Call or text 909-929-2017",
+     "href": "tel:+19099292017"
+    }
+   ]
+  },
+  {
+   "children": [
+    {
+     "t": "box",
+     "children": [
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "img",
+         "src": "https://your-elitedj.com/wp-content/uploads/2017/01/TiffanyAdam566.jpg",
+         "alt": ""
+        }
+       ]
+      },
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "heading",
+         "tag": "h2",
+         "text": "Booth styles"
+        },
+        {
+         "t": "list",
+         "items": [
+          {
+           "text": "360 photo booth with a custom video template"
+          },
+          {
+           "text": "Open-air photo booth"
+          },
+          {
+           "text": "Standard enclosed booth"
+          },
+          {
+           "text": "Mirror photo booth"
+          },
+          {
+           "text": "Green-screen photo booth"
+          },
+          {
+           "text": "Inflatable LED photo booth"
+          }
+         ]
+        },
+        {
+         "t": "html",
+         "html": "<p>Every booth is run by an onsite technician and comes with a custom photo template, social media sharing and a wide variety of props.</p>"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "children": [
+    {
+     "t": "heading",
+     "tag": "h2",
+     "text": "Designed with you"
+    },
+    {
+     "t": "html",
+     "html": "<p>You plan the design with the team by email, phone or video call, using an easy photo template kit, so your names, date and colours are on every print. As one couple, the Butlers, put it after their reception: the photo booth was perfect and had the guests coming back for more.</p><p>A booth is part of most of Daniel's combinations. The Full Service wedding package includes four hours of photo booth service and four hours of 360 photo booth service, alongside the day-of planner, the officiant and the VIP wedding DJ.</p>"
+    },
+    {
+     "t": "list",
+     "items": [
+      {
+       "text": "Full Service wedding package",
+       "href": "/wedding-services/"
+      },
+      {
+       "text": "Wedding DJ and MC",
+       "href": "/wedding-dj-mc/"
+      },
+      {
+       "text": "Quinceañera DJ, lighting and photo booth",
+       "href": "/events/quinceaneras/"
+      },
+      {
+       "text": "Birthdays and private parties",
+       "href": "/events/birthdays-private-parties/"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,113 @@
+{
+ "title": "",
+ "description": "",
+ "bands": [
+  {
+   "children": [
+    {
+     "t": "heading",
+     "tag": "h1",
+     "text": "Quinceañera DJ, planning & lighting"
+    },
+    {
+     "t": "html",
+     "html": "<p>Quinceañeras are one of the three event types Daniel specializes in, alongside weddings and company events. His team brings the planning, the DJ and MC, the lighting and the photo booth for the whole celebration.</p>"
+    },
+    {
+     "t": "btn",
+     "text": "Request a quote",
+     "href": "#book"
+    },
+    {
+     "t": "btn",
+     "text": "Call or text 909-929-2017",
+     "href": "tel:+19099292017"
+    }
+   ]
+  },
+  {
+   "children": [
+    {
+     "t": "box",
+     "children": [
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "img",
+         "src": "https://your-elitedj.com/wp-content/uploads/2020/12/Best-wedding-quinceanera-dj-and-photo-booth-for-birthdays-party-san-bernardino-victorville-apple-valley-riverside-san-diego-LA-OC-green-screen-uplights-with-yourelitedjcom-30.jpg",
+         "alt": ""
+        }
+       ]
+      },
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "heading",
+         "tag": "h2",
+         "text": "From the entrance to the last dance"
+        },
+        {
+         "t": "html",
+         "html": "<p>The court's entrance, the waltz, the surprise dance and the toast all need music cued at the right second and an MC who keeps the evening on time. Your Elite DJ's DJs MC in formal attire, and announcements can be made in Spanish and English, as couples have asked for at their weddings.</p>"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "children": [
+    {
+     "t": "heading",
+     "tag": "h2",
+     "text": "Make the hall yours"
+    },
+    {
+     "t": "gallery",
+     "images": [
+      {
+       "src": "https://your-elitedj.com/wp-content/uploads/2017/01/Photo-Oct-05-3-14-06-PM.jpg",
+       "alt": ""
+      },
+      {
+       "src": "https://your-elitedj.com/wp-content/uploads/2017/01/Photo-Oct-05-3-14-03-PM.jpg",
+       "alt": ""
+      },
+      {
+       "src": "https://your-elitedj.com/wp-content/uploads/2017/01/Photo-Oct-05-3-14-08-PM.jpg",
+       "alt": ""
+      }
+     ]
+    },
+    {
+     "t": "html",
+     "html": "<p>Uplighting in your colours, a monogram with the quinceañera's name, dancing on a cloud for the waltz and cold sparks for the entrance turn a banquet hall into the room you pictured. Add a photo booth or a 360 booth so guests take the night home.</p>"
+    },
+    {
+     "t": "list",
+     "items": [
+      {
+       "text": "Uplighting, monogram and gobo lighting",
+       "href": "/uplighting-monogram-gobo/"
+      },
+      {
+       "text": "Cold sparks and dancing on a cloud",
+       "href": "/cold-sparks-dancing-on-a-cloud/"
+      },
+      {
+       "text": "Photo booth and 360 booth rental",
+       "href": "/photo-booth-360-booth/"
+      },
+      {
+       "text": "Event planning and coordination",
+       "href": "/wedding-planning-coordination/"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

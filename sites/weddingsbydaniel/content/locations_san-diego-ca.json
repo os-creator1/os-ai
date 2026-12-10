@@ -1,0 +1,75 @@
+{
+ "title": "",
+ "description": "",
+ "bands": [
+  {
+   "children": [
+    {
+     "t": "heading",
+     "tag": "h1",
+     "text": "Wedding planner & DJ in San Diego, CA"
+    },
+    {
+     "t": "html",
+     "html": "<p>San Diego is where Daniel trained in 2008 with members of the Association of Bridal Consultants, and it is on the list of areas he serves. The team travels down for weddings, quinceañeras and company events.</p>"
+    },
+    {
+     "t": "btn",
+     "text": "Request a quote",
+     "href": "#book"
+    },
+    {
+     "t": "btn",
+     "text": "Call or text 909-929-2017",
+     "href": "tel:+19099292017"
+    }
+   ]
+  },
+  {
+   "children": [
+    {
+     "t": "box",
+     "children": [
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "img",
+         "src": "https://your-elitedj.com/wp-content/uploads/2017/01/IMG_9181-X2.jpg",
+         "alt": ""
+        }
+       ]
+      },
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "heading",
+         "tag": "h2",
+         "text": "Planning a San Diego wedding from the Inland Empire"
+        },
+        {
+         "t": "html",
+         "html": "<p>San Diego weddings range from bayfront hotels and Balboa Park to estates and gardens in the north county. Popular venues book a year or more ahead, so lock in the venue first and the DJ and planner right after. Outdoor ceremonies by the water need a sound system that cuts through the wind: both officiant packages include one, with two wireless microphones and a ceremony audio recording.</p>"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "children": [
+    {
+     "t": "heading",
+     "tag": "h2",
+     "text": "Booking ahead for San Diego"
+    },
+    {
+     "t": "html",
+     "html": "<p>Coastal venues in San Diego, from bayfront hotels to La Jolla clubhouses with ocean views and Fallbrook garden estates, are some of the most requested in California. Confirm the venue's rules on sound levels and end times early, and give the team the load-in details, because the crew travels down from the Inland Empire for your day.</p>"
+    }
+   ]
+  }
+ ]
+}

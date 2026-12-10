@@ -1,0 +1,138 @@
+{
+ "title": "",
+ "description": "",
+ "bands": [
+  {
+   "children": [
+    {
+     "t": "heading",
+     "tag": "h1",
+     "text": "Wedding planner, officiant & DJ"
+    },
+    {
+     "t": "html",
+     "html": "<p>From the first planning call to the sparkler exit, Daniel and his team can cover your wedding: day-of coordination, the ceremony, the reception DJ and MC, the photo booth and the lighting.</p>"
+    },
+    {
+     "t": "btn",
+     "text": "Request a quote",
+     "href": "#book"
+    },
+    {
+     "t": "btn",
+     "text": "Call or text 909-929-2017",
+     "href": "tel:+19099292017"
+    }
+   ]
+  },
+  {
+   "children": [
+    {
+     "t": "box",
+     "children": [
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "img",
+         "src": "https://your-elitedj.com/wp-content/uploads/2017/01/Photo-Mar-21-7-29-26-PM.jpg",
+         "alt": ""
+        }
+       ]
+      },
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "heading",
+         "tag": "h2",
+         "text": "Your day, one team"
+        },
+        {
+         "t": "html",
+         "html": "<p>Daniel started as a DJ in 1996 and trained with members of the Association of Bridal Consultants in 2008, because couples kept telling him the hardest part was getting every vendor to work toward the same vision. His answer is one team: he plans and coordinates, writes and officiates the ceremony, and his DJs, lighting engineers and booth technicians come from Your Elite DJ.</p>"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "children": [
+    {
+     "t": "heading",
+     "tag": "h2",
+     "text": "Wedding services"
+    },
+    {
+     "t": "list",
+     "items": [
+      {
+       "text": "Wedding planning and day-of coordination",
+       "href": "/wedding-planning-coordination/"
+      },
+      {
+       "text": "Wedding officiant service",
+       "href": "/ceremony/"
+      },
+      {
+       "text": "Wedding DJ and MC",
+       "href": "/wedding-dj-mc/"
+      },
+      {
+       "text": "Photo booth and 360 booth rental",
+       "href": "/photo-booth-360-booth/"
+      },
+      {
+       "text": "Uplighting, monogram and gobo lighting",
+       "href": "/uplighting-monogram-gobo/"
+      },
+      {
+       "text": "Cold sparks and dancing on a cloud",
+       "href": "/cold-sparks-dancing-on-a-cloud/"
+      }
+     ]
+    },
+    {
+     "t": "html",
+     "html": "<p>The Full Service wedding package puts the day-of planner, wedding officiant, VIP wedding DJ and four hours each of photo booth and 360 booth into one booking. <a href=\"/wedding-services/\">See wedding services and packages</a>.</p>"
+    }
+   ]
+  },
+  {
+   "children": [
+    {
+     "t": "heading",
+     "tag": "h2",
+     "text": "Reception moments"
+    },
+    {
+     "t": "gallery",
+     "images": [
+      {
+       "src": "https://your-elitedj.com/wp-content/uploads/2017/01/IMG_9290-X2.jpg",
+       "alt": ""
+      },
+      {
+       "src": "https://your-elitedj.com/wp-content/uploads/2017/01/IMG_7196-X2.jpg",
+       "alt": ""
+      },
+      {
+       "src": "https://your-elitedj.com/wp-content/uploads/2017/01/IMG_7914-X2.jpg",
+       "alt": ""
+      },
+      {
+       "src": "https://your-elitedj.com/wp-content/uploads/2017/01/TiffanyAdam573-1.jpg",
+       "alt": ""
+      }
+     ]
+    },
+    {
+     "t": "html",
+     "html": "<p>Grand entrance, first dance, toasts, the cake, the shoe game and the bouquet toss: your MC keeps the timeline moving and the floor full.</p>"
+    }
+   ]
+  }
+ ]
+}

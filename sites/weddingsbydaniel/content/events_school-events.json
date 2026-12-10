@@ -1,0 +1,105 @@
+{
+ "title": "",
+ "description": "",
+ "bands": [
+  {
+   "children": [
+    {
+     "t": "heading",
+     "tag": "h1",
+     "text": "School dance & prom DJ with lighting"
+    },
+    {
+     "t": "html",
+     "html": "<p>School events have their own category in Daniel's instant quote. His team turns gyms and multipurpose rooms into dance floors with a DJ, dance lighting, uplighting and photo booths.</p>"
+    },
+    {
+     "t": "btn",
+     "text": "Request a quote",
+     "href": "#book"
+    },
+    {
+     "t": "btn",
+     "text": "Call or text 909-929-2017",
+     "href": "tel:+19099292017"
+    }
+   ]
+  },
+  {
+   "children": [
+    {
+     "t": "box",
+     "children": [
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "img",
+         "src": "https://your-elitedj.com/wp-content/uploads/2017/01/Photo-Sep-19-7-13-03-PM.jpg",
+         "alt": ""
+        }
+       ]
+      },
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "heading",
+         "tag": "h2",
+         "text": "A gym that doesn't look like a gym"
+        },
+        {
+         "t": "html",
+         "html": "<p>Coloured uplights along the walls, glowing light columns and party lighting over the floor change the room before the first song plays. The DJ keeps the music right for the crowd and the school, and handles announcements and contests.</p>"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "children": [
+    {
+     "t": "heading",
+     "tag": "h2",
+     "text": "For schools and organizers"
+    },
+    {
+     "t": "html",
+     "html": "<p>Your Elite DJ is fully licensed and insured, and its DJs arrive early and set up and break down on their own time, so the room is ready when the doors open. A pre-planning meeting covers the music, the schedule and any rules the school sets.</p><p>Add a green-screen, open-air or 360 photo booth with the school's name and date on every print. Your Elite DJ also offers fundraiser packages; ask about them when you call.</p>"
+    },
+    {
+     "t": "gallery",
+     "images": [
+      {
+       "src": "https://your-elitedj.com/wp-content/uploads/2017/01/Photo-Sep-19-8-53-30-PM.jpg",
+       "alt": ""
+      },
+      {
+       "src": "https://your-elitedj.com/wp-content/uploads/2017/01/Photo-Sep-19-9-43-54-PM.jpg",
+       "alt": ""
+      },
+      {
+       "src": "https://your-elitedj.com/wp-content/uploads/2017/01/Photo-Oct-04-9-12-02-PM.jpg",
+       "alt": ""
+      }
+     ]
+    },
+    {
+     "t": "list",
+     "items": [
+      {
+       "text": "Photo booth and 360 booth rental",
+       "href": "/photo-booth-360-booth/"
+      },
+      {
+       "text": "Uplighting, monogram and gobo lighting",
+       "href": "/uplighting-monogram-gobo/"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

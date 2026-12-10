@@ -1,0 +1,125 @@
+{
+ "title": "",
+ "description": "",
+ "bands": [
+  {
+   "children": [
+    {
+     "t": "heading",
+     "tag": "h1",
+     "text": "Birthday & private party DJ"
+    },
+    {
+     "t": "html",
+     "html": "<p>Non-formal events have their own packages: a DJ, a professional sound system, a wireless microphone, dance lighting and the fog machine on request, with photo booth time in some combinations.</p>"
+    },
+    {
+     "t": "btn",
+     "text": "Request a quote",
+     "href": "#book"
+    },
+    {
+     "t": "btn",
+     "text": "Call or text 909-929-2017",
+     "href": "tel:+19099292017"
+    }
+   ]
+  },
+  {
+   "children": [
+    {
+     "t": "box",
+     "children": [
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "img",
+         "src": "https://your-elitedj.com/wp-content/uploads/2017/01/IMG_0046-2-X2.jpg",
+         "alt": ""
+        }
+       ]
+      },
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "heading",
+         "tag": "h2",
+         "text": "Your party, your playlist"
+        },
+        {
+         "t": "html",
+         "html": "<p>Plan your music online before the party and the DJ will play it, take requests on the night and hand the microphone to the guest who wants to perform. The Butlers wrote that it can be scary to give the mic to a guest, but at their party it was perfect.</p>"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "children": [
+    {
+     "t": "heading",
+     "tag": "h2",
+     "text": "Add-ons that make the party"
+    },
+    {
+     "t": "list",
+     "items": [
+      {
+       "text": "Karaoke"
+      },
+      {
+       "text": "Photo booth or 360 booth"
+      },
+      {
+       "text": "Uplighting"
+      },
+      {
+       "text": "Projector and screen"
+      },
+      {
+       "text": "Fog machine on request"
+      }
+     ]
+    },
+    {
+     "t": "html",
+     "html": "<p>Birthdays, anniversaries, graduations and backyard parties all work. Tell us the date, the place and how many guests you expect, and we will suggest the right set-up.</p>"
+    },
+    {
+     "t": "list",
+     "items": [
+      {
+       "text": "Photo booth and 360 booth rental",
+       "href": "/photo-booth-360-booth/"
+      },
+      {
+       "text": "Wedding DJ and MC",
+       "href": "/wedding-dj-mc/"
+      }
+     ]
+    },
+    {
+     "t": "gallery",
+     "images": [
+      {
+       "src": "https://your-elitedj.com/wp-content/uploads/2017/01/Photo-Aug-10-8-01-50-PM.jpg",
+       "alt": ""
+      },
+      {
+       "src": "https://your-elitedj.com/wp-content/uploads/2017/01/Photo-Jul-19-8-02-46-PM.jpg",
+       "alt": ""
+      },
+      {
+       "src": "https://your-elitedj.com/wp-content/uploads/2017/01/IMG_9272-X2.jpg",
+       "alt": ""
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

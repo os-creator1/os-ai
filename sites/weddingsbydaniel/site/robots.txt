@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://weddingsandeventsbydaniel.com/sitemap.xml

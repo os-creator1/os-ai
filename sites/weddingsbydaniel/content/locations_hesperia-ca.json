@@ -1,0 +1,75 @@
+{
+ "title": "",
+ "description": "",
+ "bands": [
+  {
+   "children": [
+    {
+     "t": "heading",
+     "tag": "h1",
+     "text": "Wedding planner & DJ in Hesperia, CA"
+    },
+    {
+     "t": "html",
+     "html": "<p>Hesperia is right next door to Daniel's Victorville base, so Hesperia weddings, quinceañeras and parties get the full team without long travel: planning, the officiant, the DJ and MC, the lighting and the booths.</p>"
+    },
+    {
+     "t": "btn",
+     "text": "Request a quote",
+     "href": "#book"
+    },
+    {
+     "t": "btn",
+     "text": "Call or text 909-929-2017",
+     "href": "tel:+19099292017"
+    }
+   ]
+  },
+  {
+   "children": [
+    {
+     "t": "box",
+     "children": [
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "img",
+         "src": "https://your-elitedj.com/wp-content/uploads/2017/01/Photo-Aug-10-8-01-50-PM.jpg",
+         "alt": ""
+        }
+       ]
+      },
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "heading",
+         "tag": "h2",
+         "text": "Hesperia and Oak Hills celebrations"
+        },
+        {
+         "t": "html",
+         "html": "<p>Many Hesperia events are outdoors, on ranch properties in Oak Hills and at parks around the lake, where wind, sun and power all need a plan. Daniel's team brings its own sound system for outdoor ceremonies, so vows are heard at the back row, and wireless uplights need no cables across a patio. For a desert ceremony, ask about timing around the sunset.</p>"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "children": [
+    {
+     "t": "heading",
+     "tag": "h2",
+     "text": "Outdoor ceremonies in Hesperia"
+    },
+    {
+     "t": "html",
+     "html": "<p>Desert evenings cool down quickly after sunset and the wind can pick up, so plan a ceremony time, a warm spot for older guests and a backup for the cocktail hour. Wireless microphones keep the officiant's voice clear in the open air, and the ceremony audio recording that comes with both officiant packages means you keep every word.</p>"
+    }
+   ]
+  }
+ ]
+}

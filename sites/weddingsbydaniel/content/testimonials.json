@@ -1,0 +1,56 @@
+{
+ "title": "",
+ "description": "",
+ "bands": [
+  {
+   "children": [
+    {
+     "t": "heading",
+     "tag": "h1",
+     "text": "Wedding planner & DJ reviews from couples"
+    },
+    {
+     "t": "html",
+     "html": "<p>What couples wrote after their weddings, word for word. Weddings by Daniel is also rated 5.0 on WeddingWire.</p>"
+    }
+   ]
+  },
+  {
+   "children": [
+    {
+     "t": "reviews"
+    }
+   ]
+  },
+  {
+   "children": [
+    {
+     "t": "heading",
+     "tag": "h2",
+     "text": "Planning your own day?"
+    },
+    {
+     "t": "html",
+     "html": "<p>These couples booked different combinations: one had the DJ, photo booth, uplighting and a custom gobo; another had Daniel organize the entrance, announcements and rehearsal; a third had a bilingual ceremony and a sparkler exit. Tell us what you have in mind and Daniel will put the right services together.</p>"
+    },
+    {
+     "t": "list",
+     "items": [
+      {
+       "text": "Wedding services and packages",
+       "href": "/wedding-services/"
+      },
+      {
+       "text": "Wedding officiant service",
+       "href": "/ceremony/"
+      },
+      {
+       "text": "Wedding DJ and MC",
+       "href": "/wedding-dj-mc/"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
