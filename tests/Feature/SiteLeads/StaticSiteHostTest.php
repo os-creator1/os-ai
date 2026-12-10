@@ -131,9 +131,9 @@ class StaticSiteHostTest extends TestCase
     public function test_inner_pages_use_clean_folder_urls(): void
     {
         $this->fetch('https://alpha.example/services/')->assertOk()->assertSee('ALPHA services', false);
-        $this->fetch('https://alpha.example/services')->assertStatus(301)->assertRedirect('https://alpha.example/services/');
-        $this->fetch('https://alpha.example/services/index.html')->assertStatus(301)->assertRedirect('https://alpha.example/services/');
-        $this->fetch('https://alpha.example/index.html?x=1')->assertStatus(301)->assertRedirect('https://alpha.example/?x=1');
+        $this->fetch('https://alpha.example/services')->assertStatus(301)->assertHeader('Location', 'https://alpha.example/services/');
+        $this->fetch('https://alpha.example/services/index.html')->assertStatus(301)->assertHeader('Location', 'https://alpha.example/services/');
+        $this->fetch('https://alpha.example/index.html?x=1')->assertStatus(301)->assertHeader('Location', 'https://alpha.example/?x=1');
     }
 
     public function test_robots_txt_is_per_site(): void
@@ -189,7 +189,7 @@ class StaticSiteHostTest extends TestCase
 
     public function test_www_redirects_to_the_apex_keeping_path_and_query(): void
     {
-        $this->fetch('https://www.alpha.example/services/?a=1')->assertStatus(301)->assertRedirect('https://alpha.example/services/?a=1');
+        $this->fetch('https://www.alpha.example/services/?a=1')->assertStatus(301)->assertHeader('Location', 'https://alpha.example/services/?a=1');
     }
 
     public function test_unregistered_hosts_are_not_resolved(): void
@@ -283,6 +283,6 @@ class StaticSiteHostTest extends TestCase
         $this->fetch('https://zandz360.com/no-such-page/')->assertNotFound();
         // Another site's page does not exist here.
         $this->fetch('https://zandz360.com/blog/')->assertNotFound();
-        $this->fetch('https://www.zandz360.com/services/')->assertStatus(301)->assertRedirect('https://zandz360.com/services/');
+        $this->fetch('https://www.zandz360.com/services/')->assertStatus(301)->assertHeader('Location', 'https://zandz360.com/services/');
     }
 }
