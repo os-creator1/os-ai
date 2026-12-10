@@ -17,6 +17,7 @@
     use App\Http\Middleware\ResolveCustomDomainWebsite;
     use App\Http\Middleware\ResolveCustomerContext;
     use App\Http\Middleware\ServeMarketingPricingToGuests;
+    use App\Http\Middleware\ServeStaticSiteHost;
     use App\Http\Middleware\SubAccountRestriction;
     use App\Http\Middleware\TrimStrings;
     use App\Http\Middleware\TrustHosts;
@@ -59,6 +60,9 @@
             TrustHosts::class,
             HandleCors::class,
             PreventRequestsDuringMaintenance::class,
+            // Registered customer hostnames (sites/site-leads.json "hosts") are answered with their static site
+            // from sites/<key>/site; every other host falls through untouched.
+            ServeStaticSiteHost::class,
             // Website Generation + Hosting Slice B (contract §40.1) — must
             // run after TrustHosts above (host validation already applied)
             // and is itself a GLOBAL, not route-group, middleware: a real

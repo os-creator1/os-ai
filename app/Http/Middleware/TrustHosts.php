@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Enums\Website\WebsiteDomainStatus;
+use App\Library\SiteLeads\StaticSiteHosts;
 use App\Models\WebsiteDomain;
 use Illuminate\Http\Middleware\TrustHosts as Middleware;
 use Illuminate\Support\Facades\Cache;
@@ -48,6 +49,7 @@ class TrustHosts extends Middleware
         return array_filter([
             $this->allSubdomainsOfApplicationUrl(),
             ...$this->photoBoothHostPatterns(),
+            ...app(StaticSiteHosts::class)->trustedHostPatterns(),
             ...$this->activeCustomDomainPatterns(),
         ]);
     }
