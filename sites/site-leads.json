@@ -1,0 +1,12 @@
+{
+  "_note": "Static sites whose quote form posts into a MotionGrove business. Key = the site's folder under sites/. The form posts to <endpoint><key>; the lead becomes a submission of that business's 'Website quote request' form (created on the first lead), with a Contact and an Opportunity. The business is found by business_uid when set, otherwise by the phone number (E.164, as on the Google Business Profile), narrowed by business_name if several businesses share the phone. origins: the exact https origins the site is served from; posts from anywhere else are refused. See sites/NEW-SITE-PROMPT.md and app/Library/SiteLeads.",
+  "endpoint": "https://getmotiongrove.com/site-leads/",
+  "sites": {
+    "maephotobooth": {
+      "business_name": "Mae Photo Booths LLC",
+      "phone": "+16302334716",
+      "business_uid": null,
+      "origins": ["https://motiongrovebooth.com", "https://www.motiongrovebooth.com", "https://maephotobooth.com", "https://www.maephotobooth.com"]
+    }
+  }
+}

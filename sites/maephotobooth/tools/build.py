@@ -116,7 +116,12 @@ MEDIA = load("_media")
 REVIEWS = load("_reviews")
 SEO = load("_seo")      # per-page title, description, h1 and subtitle
 ALT = load("_alt")
-LOCAL = load("_local")  # venues and vendors recommended on each city page      # alt text for every photo and video, written from the images
+LOCAL = load("_local")
+
+# Leads: the quote form posts into the business's MotionGrove account (sites/site-leads.json, app/Library/SiteLeads).
+SITE_KEY = os.path.basename(ROOT)
+_leads = json.load(open(os.path.join(ROOT, "..", "site-leads.json"), encoding="utf-8"))
+LEAD_ENDPOINT = (_leads["endpoint"] + SITE_KEY) if SITE_KEY in _leads.get("sites", {}) else ""  # venues and vendors recommended on each city page      # alt text for every photo and video, written from the images
 PAGES = {f[:-5]: load(f[:-5]) for f in sorted(os.listdir(CONTENT)) if f.endswith(".json") and not f.startswith("_")}
 
 
@@ -582,20 +587,22 @@ def book_html(ctx, heading="Reserve your date",
     return ('<section class="book" id="book"><div class="center wrap">%s<h2 class="h2 h2--cta">%s</h2>'
             '<p class="lead">%s</p><div class="btns" style="justify-content:center">'
             '<a class="btn btn--solid" href="tel:%s">%s</a><a class="btn" href="mailto:%s">%s</a></div>'
-            '<form class="form" data-quote="%s" method="post">'
-            '<label>Name<input name="Name" autocomplete="name" required></label>'
-            '<label>Phone<input name="Phone" type="tel" autocomplete="tel" required></label>'
-            '<label>Email<input name="Email" type="email" autocomplete="email" required></label>'
-            '<label>Event date<input name="Event date" type="date"></label>'
-            '<label>Venue or city<input name="Venue"></label>'
-            '<label>Guest count<input name="Guests" inputmode="numeric"></label>'
-            '<label class="full">Booth<select name="Booth"><option value="">Not sure yet — recommend one</option>'
+            '<form class="form" data-quote="%s" data-lead-endpoint="%s" method="post">'
+            '<label>Name<input name="name" autocomplete="name" required></label>'
+            '<label>Phone<input name="phone" type="tel" autocomplete="tel" required></label>'
+            '<label>Email<input name="email" type="email" autocomplete="email" required></label>'
+            '<label>Event date<input name="event_date" type="date"></label>'
+            '<label>Venue or city<input name="venue"></label>'
+            '<label>Guest count<input name="guests" inputmode="numeric"></label>'
+            '<label class="full">Booth<select name="service"><option value="">Not sure yet — recommend one</option>'
             '<option>Mirror</option><option>360</option><option>Sky 360</option><option>Digital</option><option>Backdrop only</option></select></label>'
-            '<label class="full">Message<textarea name="Message"></textarea></label>'
+            '<label class="full">Message<textarea name="message"></textarea></label>'
+            '<label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>'
             '<div class="btns full"><button class="btn btn--solid" type="submit">Request my quote</button></div>'
+            '<p class="form-msg full" role="status" aria-live="polite"></p>'
             '<p class="form-note">If you\'d rather talk first: call or text us directly at %s. We answer quickly because we\'re local.</p>'
             '</form></div></section>'
-            % (LOGO, esc(heading), esc(text), BIZ["tel"], BIZ["phone"], BIZ["email"], BIZ["email"], BIZ["email"], BIZ["phone"]))
+            % (LOGO, esc(heading), esc(text), BIZ["tel"], BIZ["phone"], BIZ["email"], BIZ["email"], BIZ["email"], esc(LEAD_ENDPOINT), BIZ["phone"]))
 
 
 def footer_html(ctx):

@@ -103,15 +103,53 @@
     items.forEach(function (b, i) { b.addEventListener("click", function () { openLightbox(items, i); }); });
   });
 
-  // Quote form: no server on a static host, so hand the details to the visitor's email app.
+  // Quote form: posted into the business's MotionGrove account (data-lead-endpoint, see sites/site-leads.json).
+  // If that is not possible (no endpoint, offline, refused), the details go to the visitor's email app instead.
   document.querySelectorAll("form[data-quote]").forEach(function (f) {
+    var msg = f.querySelector(".form-msg"), btn = f.querySelector("button[type=submit]");
+    function say(t) { if (msg) msg.textContent = t; }
+    function labelled() {
+      var lines = [];
+      f.querySelectorAll("input[name], select[name], textarea[name]").forEach(function (el) {
+        if (el.name === "website" || el.name === "source_page" || !el.value) return;
+        var l = el.closest("label");
+        lines.push((l ? l.firstChild.textContent.trim() : el.name) + ": " + el.value);
+      });
+      return lines;
+    }
+    function email() {
+      var date = f.querySelector("[name=event_date]");
+      var subject = "Photo booth quote request" + (date && date.value ? " — " + date.value : "");
+      location.href = "mailto:" + f.dataset.quote + "?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(labelled().join("\n"));
+    }
     f.addEventListener("submit", function (e) {
-      if (f.getAttribute("action")) return; // a real form endpoint is configured
+      if (f.getAttribute("action")) return;
       e.preventDefault();
-      var d = new FormData(f), lines = [];
-      d.forEach(function (v, k) { if (v) lines.push(k + ": " + v); });
-      var subject = "Photo booth quote request" + (d.get("Event date") ? " — " + d.get("Event date") : "");
-      location.href = "mailto:" + f.dataset.quote + "?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(lines.join("\n"));
+      var endpoint = f.dataset.leadEndpoint;
+      if (!endpoint || !window.fetch) { email(); return; }
+      var body = new URLSearchParams(new FormData(f));
+      body.set("source_page", location.href);
+      btn.disabled = true;
+      say("Sending…");
+      fetch(endpoint, { method: "POST", body: body }).then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, body: j }; });
+      }).then(function (res) {
+        if (res.status === 200 && res.body.ok) {
+          f.reset();
+          say("Thank you! We received your request and will send your quote within 24 hours.");
+        } else if (res.status === 422 && res.body.errors) {
+          var first = Object.keys(res.body.errors)[0];
+          var el = f.querySelector("[name=" + first + "]");
+          say("Please check " + (el && el.closest("label") ? el.closest("label").firstChild.textContent.trim().toLowerCase() : "the form") + ": " + res.body.errors[first][0]);
+          if (el) el.focus();
+        } else {
+          say("Opening your email app to send the request…");
+          email();
+        }
+      }).catch(function () {
+        say("Opening your email app to send the request…");
+        email();
+      }).then(function () { btn.disabled = false; });
     });
   });
 

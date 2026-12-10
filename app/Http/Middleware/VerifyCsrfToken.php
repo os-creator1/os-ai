@@ -71,6 +71,9 @@
             // An agency's own-Telnyx voice events: channel resolved from the opaque uid + HMAC token, then Ed25519-verified
             // against that agency's own key in AgencyByoTelnyxVoiceWebhookController before anything is applied.
             'webhooks/voice/*',
+            // A registered static site's quote form posts from the site's own domain with no session. Refused unless the
+            // Origin is one the committed registry lists for that site; see SiteLeadController.
+            'site-leads/*',
         ];
 
         /**

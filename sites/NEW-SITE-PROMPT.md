@@ -17,6 +17,7 @@ Build a complete, local-SEO-audited static website for the business below. Use t
 ## 1. The business (filled in by me)
 
 - **Folder name** (short, lowercase, e.g. `brightsmilebooths`):
+- **MotionGrove business ID** (optional, the business's uid; blank = found by the Google profile phone number):
 - **Business name, exactly as on the Google Business Profile:**
 - **Google Business Profile link** (share link or Maps URL):
 - **Current website URL:**
@@ -42,7 +43,7 @@ Build a complete, local-SEO-audited static website for the business below. Use t
   - Do **not** set up GitHub Pages, Netlify, Cloudflare or the client's own domain or host.
   - Do **not** ask for any login.
   - Moving the site to the client's own domain later is my job, outside this task.
-- **Files:** only `sites/<folder name>/` and `public/preview<8 random digits>/`. No application code, routes, config, migrations or dependencies.
+- **Files:** only `sites/<folder name>/`, `public/preview<8 random digits>/`, and this site's own entry in `sites/site-leads.json`. No application code, routes, config, migrations or dependencies: the MotionGrove lead endpoint already exists (`app/Library/SiteLeads`, `POST /site-leads/{key}`).
 - **Database:** none. No production data, credentials or deployment.
 - **Verification** (commands run from `sites/<folder name>/`):
   - `python3 -I tools/build.py` builds every page.
@@ -168,6 +169,29 @@ Read `sites/maephotobooth/` before writing anything: `README.md`, `SEO-AUDIT.md`
 - **Reviews** on every service, event and city page: a random 2–3 from the real reviews, seeded by the page slug so rebuilds stay stable. Topic pages lead with one matching review.
 - **Speed:** home on mobile under about 20 requests and 1 MB; lazy-load below the fold.
 
+## 7a. Leads go straight into the business's MotionGrove account (do all of it yourself)
+
+The quote form files every lead into this business in MotionGrove, as a Contact, an Opportunity and a form submission. Nobody clicks anything in MotionGrove. The endpoint already exists in this repo; you only register the site and wire the form, exactly like `sites/maephotobooth`:
+
+1. **Register the site.** Add one entry to `sites/site-leads.json`, keyed by the folder name:
+   - `business_name`: the exact Google profile name;
+   - `phone`: the Google profile phone in E.164 form, e.g. `+14045551234`;
+   - `business_uid`: the MotionGrove business ID from section 1, or `null`;
+   - `origins`: `https://motiongrovebooth.com`, `https://www.motiongrovebooth.com`, and the business's own domain with and without `www`.
+   Touch no other entry, and keep the JSON valid.
+2. **Wire the form.** In `build.py`, read the endpoint from the registry the way Mae's `LEAD_ENDPOINT` does. Every quote form gets `data-lead-endpoint="https://getmotiongrove.com/site-leads/<folder name>"` and `data-quote="<business email>"`. It uses exactly these field names:
+   - `name` (required), `phone` (required), `email`, `event_date` (`type="date"`), `venue`, `guests`, `service` (the booth/service choice), `message`;
+   - a hidden honeypot `<label class="hp" aria-hidden="true">` holding `<input name="website" tabindex="-1" autocomplete="off">`, plus `<p class="form-msg" role="status">`.
+   Copy the quote-form handler from `sites/maephotobooth/site/assets/js/site.js`, and the `.hp` and `.form-msg` CSS. The handler:
+   - posts with `fetch` and adds `source_page`;
+   - on 200, shows a thank-you;
+   - on 422, shows the first field error;
+   - on anything else (or offline), falls back to the visitor's email app, so a lead is never lost.
+3. **Test it in the browser.** In Playwright, intercept the endpoint with `page.route` and submit the form three times. On `200 {"ok":true}`, the thank-you shows and the form clears. On `422 {"ok":false,"errors":{"phone":["…"]}}`, the phone error shows. On `503`, it falls back to a `mailto:` link to the business email. Also check that the posted body has the standard field names and `source_page`.
+4. **After the merge and deploy**, the first real lead creates the form "Website quote request (<folder name>)" in that business's MotionGrove account. Every later lead lands there too.
+
+The business is matched by its `business_uid`, or else by the phone number. If no business, or more than one, matches, the server refuses and the page falls back to email. The same happens if the business has no Forms access on its plan. Say this in the report as a single line: "Leads go to the MotionGrove business with phone <phone>; if it isn't found, they fall back to email."
+
 ## 8. Self-check, audit and fix loop
 
 1. Adapt `tools/seo_check.py` to this business. It prints every issue tagged **FIX** (fixable in the site) or **OWNER** (needs the business), and exits 1 on any FIX. It must cover every rule in sections 6 and 7:
@@ -176,14 +200,15 @@ Read `sites/maephotobooth/` before writing anything: `README.md`, `SEO-AUDIT.md`
    - gallery size, generic anchors and broken links;
    - all JSON-LD;
    - profile link, hours, map, nearby links, venue/vendor recommendations and reviews;
-   - thin pages, duplicates, and city-page text similarity (word-level, with city names replaced).
+   - thin pages, duplicates, and city-page text similarity (word-level, with city names replaced);
+   - leads, exactly as Mae's checker does: every quote form posts to the registered endpoint and has the standard fields; the registry entry exists, its phone matches the site's phone, and its origins include `https://motiongrovebooth.com`.
 2. Run the build, then the checker, and fix everything tagged FIX. Repeat until **0 FIX**. Only things that need the owner may remain, as OWNER.
 3. Write `SEO-AUDIT.md`:
    - a status table (finding, what was done);
    - the business's profile facts;
    - what still needs the owner;
    - the original findings with each rule and its source.
-4. Write `README.md`: the folder layout, how to rebuild, how to update reviews and recommendations, and what to do before going live (quote form endpoint, reviews, profile changes).
+4. Write `README.md`: the folder layout, how to rebuild, how to update reviews and recommendations, how leads reach MotionGrove (section 7a), and what to do before going live (reviews, profile changes).
 
 ## 9. Visual check
 
@@ -211,6 +236,7 @@ Look at every screenshot. Fix layout bugs, uneven columns, overflow, missing med
   - the PR link, final HEAD and merge SHA;
   - pages built and the checker result;
   - what you couldn't get (e.g. only N reviews collectable);
+  - where leads go (the business matched, by ID or phone) and that the form was tested in the browser;
   - the owner questions;
   - the preview link `https://motiongrovebooth.com/preview<digits>/index.html`;
   - a **Sources** list of the websites used for the venue and vendor research.
