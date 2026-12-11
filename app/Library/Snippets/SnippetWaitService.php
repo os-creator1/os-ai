@@ -87,7 +87,7 @@ class SnippetWaitService
      * @return array{status: string, missing?: list<array{token: string, label: string, reason: string}>, problem?: string}
      *         status: not_found | not_waiting | still_missing | problem | resumed
      */
-    public function recheck(Business $business, int $enrollmentId): array
+    public function recheck(Business $business, int $enrollmentId, ?int $expectedNodeId = null, ?int $taskId = null): array
     {
         $enrollment = AutomationEnrollment::query()->where('business_id', (int) $business->id)->whereKey($enrollmentId)->first();
 
@@ -95,9 +95,27 @@ class SnippetWaitService
             return ['status' => 'not_found'];
         }
 
+        // A task-driven recheck is only for the step THAT task was raised for: the enrollment must still be waiting at
+        // that node, on that node's waiting run, and the task itself must still be this Business's open fill-values task.
+        if ($taskId !== null) {
+            $open = DB::table('contact_tasks')
+                ->where('id', $taskId)->where('business_id', (int) $business->id)
+                ->where('enrollment_id', (int) $enrollment->getKey())->where('node_id', $expectedNodeId)
+                ->where('kind', self::TASK_KIND)->where('status', 'open')->exists();
+
+            if (! $open) {
+                return ['status' => 'not_waiting'];
+            }
+        }
+
+        if ($expectedNodeId !== null && (int) $enrollment->current_node_id !== $expectedNodeId) {
+            return ['status' => 'not_waiting'];
+        }
+
         $run = $this->waitingRun($enrollment);
 
-        if ($run === null || $enrollment->status !== EnrollmentStatus::Waiting || $enrollment->resume_at !== null) {
+        if ($run === null || $enrollment->status !== EnrollmentStatus::Waiting || $enrollment->resume_at !== null
+            || ($expectedNodeId !== null && (int) $run->node_id !== $expectedNodeId)) {
             return ['status' => 'not_waiting'];
         }
 
@@ -129,11 +147,17 @@ class SnippetWaitService
             ->where('status', EnrollmentStatus::Waiting->value)
             ->whereNull('resume_at')
             ->where('current_node_id', (int) $run->node_id)
+            ->whereExists(fn ($q) => $q->select(DB::raw(1))->from((new AutomationStepRun())->getTable())
+                ->where('id', (int) $run->getKey())->where('enrollment_id', (int) $enrollment->getKey())
+                ->where('node_id', (int) $run->node_id)->where('status', 'waiting')->where('wait_reason', 'missing_values'))
             ->update(['status' => EnrollmentStatus::Active->value, 'last_advanced_at' => now(), 'updated_at' => now()]);
 
-        if ($woken === 1) {
-            AdvanceWorkflowEnrollment::dispatch((int) $enrollment->getKey());
+        // A lost race (repeat click, a concurrent wake, the step moved on) is NOT "resumed" and queues nothing.
+        if ($woken !== 1) {
+            return ['status' => 'not_waiting'];
         }
+
+        AdvanceWorkflowEnrollment::dispatch((int) $enrollment->getKey());
 
         return ['status' => 'resumed'];
     }

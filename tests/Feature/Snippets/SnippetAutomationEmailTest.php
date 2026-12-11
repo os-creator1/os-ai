@@ -172,7 +172,8 @@ class SnippetAutomationEmailTest extends TestCase
         [$business, $contact] = $this->readyTenant('Pat');
         $sender = app(\App\Library\BusinessEmail\BusinessEmailSender::class);
 
-        foreach ([['Hi {{contact_first_name}}', 'Fine body', null], ['Fine subject', 'Body {{deposit_amount}}', null], ['Fine', 'Body', '<p>{{x}}</p>']] as $i => [$subject, $body, $html]) {
+        $long = '{{' . str_repeat('y', 500) . '}}';
+        foreach ([['Hi ' . $long, 'Fine body', null], ['Fine subject', 'Body ' . $long, null], ['Fine', 'Body', '<p>' . $long . '</p>'], ['Hi {{contact_first_name}}', 'Fine body', null], ['Fine subject', 'Body {{deposit_amount}}', null], ['Fine', 'Body', '<p>{{x}}</p>']] as $i => [$subject, $body, $html]) {
             $request = new \App\DTO\BusinessEmail\BusinessEmailSendRequest($business, $contact, $subject, $body, 'direct-' . $i, bodyHtml: $html);
 
             try {

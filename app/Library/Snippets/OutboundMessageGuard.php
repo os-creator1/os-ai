@@ -15,7 +15,8 @@ namespace App\Library\Snippets;
  */
 final class OutboundMessageGuard
 {
-    private const ANY_TOKEN = '/\{\{[^{}]{0,200}\}\}/';
+    // Same rule as the composer (public/js/snippets/composer.js): any "{{ … }}" with no braces inside, of ANY length.
+    private const ANY_TOKEN = '/\{\{[^{}]*\}\}/';
 
     /** @return list<string> the unresolved tokens found, each once */
     public static function unresolved(?string ...$parts): array

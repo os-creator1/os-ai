@@ -5,7 +5,7 @@
     var S = window.MGSnippets, cfg = window.MG_SNIPPETS;
     if (!S || !cfg) { return; }
 
-    var ta, form, bar, picker, menu, mirror, paint;
+    var ta, form, bar, picker, menu, mirror, paint, picked = null, list = [], menuList = [], menuIdx = 0, menuRange = null;
     var state = { conv: '', snippetUid: '', snippetName: '', values: [], labels: {}, bookings: [], booking: '' };
     var ANY = /\{\{[^{}]*\}\}/;
 
@@ -17,7 +17,19 @@
         return fetch(u, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': cfg.csrf, 'X-Requested-With': 'XMLHttpRequest' }, body: JSON.stringify(body) })
             .then(function (r) { return r.json().then(function (j) { j._status = r.status; return j; }); });
     }
-    function resetIfOtherConversation() { if (state.conv && state.conv !== convId()) { state = { conv: '', snippetUid: '', snippetName: '', values: [], labels: {}, bookings: [], booking: '' }; } }
+    // Every async result is bound to the conversation AND the draft box that asked for it. Opening another chat
+    // replaces the textarea and changes .chat_id, so either difference means the answer belongs to someone else.
+    function ticket() { bind(); return { conv: convId(), ta: ta, booking: bookingSeq, load: loadSeq }; }
+    function live(t) { bind(); return t.conv === convId() && t.ta === ta && ta.isConnected; }
+    var bookingSeq = 0, loadSeq = 0;
+    function wipeConversation() {
+        state = { conv: '', snippetUid: '', snippetName: '', values: [], labels: {}, bookings: [], booking: '' };
+        bookingSeq++; loadSeq++; list = []; picked = null; menuList = [];
+        if (picker) { picker.hidden = true; picker.querySelector('[data-role="pk-list"]').innerHTML = ''; picker.querySelector('[data-role="pk-detail"]').innerHTML = ''; }
+        if (menu) { menu.hidden = true; }
+        if (bar) { bar.hidden = true; bar.innerHTML = ''; }
+    }
+    function resetIfOtherConversation() { if (state.conv && state.conv !== convId()) { wipeConversation(); } }
 
     function unresolvedTokens() {
         var out = [], m, re = /\{\{\s*([^{}]*?)\s*\}\}/g;
@@ -34,7 +46,9 @@
     function bind() {
         var cur = document.getElementById('message');
         if (!cur || (cur === ta && ta.isConnected)) { return; }
+        var switched = !!ta && cur !== ta;
         ta = cur;
+        if (switched) { wipeConversation(); }
         installMirror();
         if (!ta.__mgsBound) { ta.__mgsBound = true; attach(ta); }
         syncSend();
@@ -66,7 +80,9 @@
     }
 
     // ---- insertion
-    function applyRender(res, range) {
+    function applyRender(res, range, rangeText, t) {
+        // A "/shortcut" range is only trusted while that exact text is still there; otherwise insert at the cursor.
+        if (range && ta.value.slice(range[0], range[1]) !== rangeText) { range = null; }
         var text = res.text || '', start = range ? range[0] : ta.selectionStart, end = range ? range[1] : ta.selectionEnd;
         if (start == null) { start = end = ta.value.length; }
         ta.value = ta.value.slice(0, start) + text + ta.value.slice(end); // existing text is kept
@@ -74,16 +90,17 @@
         state.conv = convId(); state.snippetUid = res.snippet.uid; state.snippetName = res.snippet.name;
         state.values = state.values.concat(Object.keys(res.filled || {}).map(function (k) { return res.filled[k]; }));
         (res.unresolved || []).forEach(function (u) { state.labels[u.token] = u.label; });
-        state.bookings = res.bookings || []; state.booking = res.booking ? res.booking.uid : state.booking;
+        state.bookings = res.bookings || []; if (res.booking && t.booking === bookingSeq) { state.booking = res.booking.uid; }
         ta.dispatchEvent(new Event('input', { bubbles: true }));
         render();
     }
     function insert(uid, range) {
-        bind();
         resetIfOtherConversation();
+        var t = ticket(), rangeText = range ? ta.value.slice(range[0], range[1]) : '';
         return post(url(cfg.render, uid), { booking: state.booking }).then(function (res) {
+            if (!live(t)) { return; } // the operator moved to another chat: this answer is not theirs
             if (res.status !== 'success') { S.toast(res.message || 'That snippet is not available.'); return; }
-            applyRender(res, range); closeAll();
+            applyRender(res, range, rangeText, t); closeAll();
         });
     }
 
@@ -98,7 +115,10 @@
     function refresh() {
         bind();
         if (!state.snippetUid) { return; }
+        var t = ticket();
         post(url(cfg.render, state.snippetUid), { booking: state.booking }).then(function (res) {
+            // Wrong chat, or the operator picked a different booking since: an older answer never overwrites a newer choice.
+            if (!live(t) || t.booking !== bookingSeq) { return; }
             if (res.status !== 'success') { S.toast(res.message || 'That snippet is no longer available.'); return; }
             // Only values that are STILL unfilled in the draft are replaced; everything the operator typed stays.
             var left = unresolvedTokens(), filled = res.filled || {}, n = 0;
@@ -137,7 +157,6 @@
     }
 
     // ---- picker (Snippets button)
-    var picked = null, list = [];
     function openPicker() {
         bind();
         resetIfOtherConversation(); closeMenu(); picker.hidden = false;
@@ -145,7 +164,9 @@
     }
     function closeAll() { picker.hidden = true; closeMenu(); }
     function load(q) {
+        loadSeq++; var t = ticket();
         get(url(cfg.list) + '?q=' + encodeURIComponent(q) + (state.booking ? '&booking=' + encodeURIComponent(state.booking) : '')).then(function (res) {
+            if (!live(t) || t.load !== loadSeq) { return; } // another chat, or a newer search, owns the picker now
             list = res.snippets || []; picked = list[0] || null; drawPicker(res.manageUrl);
         });
     }
@@ -166,7 +187,6 @@
     }
 
     // ---- "/" shortcut menu
-    var menuList = [], menuIdx = 0, menuRange = null;
     function slashContext() {
         var pos = ta.selectionStart, before = ta.value.slice(0, pos), m = /(^|\s)\/([a-z0-9_-]*)$/i.exec(before);
         return m ? { q: m[2], range: [pos - m[2].length - 1, pos] } : null;
@@ -174,8 +194,9 @@
     var searchSlash = S.debounce(function () {
         var c = slashContext(); if (!c || !isSms()) { closeMenu(); return; }
         menuRange = c.range;
+        loadSeq++; var t = ticket();
         get(url(cfg.list) + '?q=' + encodeURIComponent(c.q)).then(function (res) {
-            if (!slashContext()) { return; }
+            if (!live(t) || t.load !== loadSeq || !slashContext()) { return; }
             menuList = res.snippets || []; menuIdx = 0; drawMenu();
         });
     }, 120);
@@ -248,7 +269,7 @@
             if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); var row = e.target.closest('[data-token]'); if (row) { setValue(row.getAttribute('data-token'), e.target.value); } }
         });
         bar.addEventListener('change', function (e) {
-            if (e.target.tagName === 'SELECT') { state.booking = e.target.value; if (state.booking) { refresh(); } }
+            if (e.target.tagName === 'SELECT') { bookingSeq++; state.booking = e.target.value; if (state.booking) { refresh(); } }
         });
         document.addEventListener('click', function (e) { if (!picker.hidden && !picker.contains(e.target) && !e.target.closest('[data-role="snippets-open"]')) { closeAll(); } });
         if (window.jQuery) { window.jQuery(document).ajaxComplete(function () { setTimeout(function () { bind(); paint(); if (!ta.value) { state.values = []; state.snippetUid = ''; } render(); }, 0); }); }

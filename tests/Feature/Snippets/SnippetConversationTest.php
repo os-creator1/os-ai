@@ -182,6 +182,21 @@ class SnippetConversationTest extends TestCase
         $this->assertSame(0, DB::table('chat_box_messages')->where('direction', 'outgoing')->count());
     }
 
+    public function test_a_very_long_unknown_token_in_a_direct_sms_is_refused_with_no_transport_call(): void
+    {
+        [, $business, $workspace] = $this->tenant1();
+        $this->contact($business, '+' . self::PERSON, 'Dana');
+        $box = $this->box($business);
+        $long = '{{' . str_repeat('x', 400) . '}}';
+
+        $this->reply($workspace, $business, $box, 'Hi ' . $long . ' bye')->assertStatus(422);
+
+        $this->assertCount(0, $this->fakeAdapter->sentRequests);
+        $this->assertSame(0, DB::table('chat_box_messages')->where('direction', 'outgoing')->count());
+        $this->assertNotSame([], \App\Library\Snippets\OutboundMessageGuard::unresolved($long));
+        $this->assertSame([], \App\Library\Snippets\OutboundMessageGuard::unresolved('Total $0 {single} and {{ }'));
+    }
+
     public function test_a_resolved_reply_still_sends_exactly_once_as_plain_text_and_zero_is_ordinary_text(): void
     {
         [, $business, $workspace] = $this->tenant1();

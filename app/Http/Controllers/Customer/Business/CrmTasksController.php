@@ -73,7 +73,7 @@ class CrmTasksController extends CustomerBaseController
         $enrollment = $waits->enrollmentForTask($business, $task);
         abort_if($enrollment === null, 404);
 
-        $result = $waits->recheck($business, (int) $enrollment->getKey());
+        $result = $waits->recheck($business, (int) $enrollment->getKey(), (int) $task->node_id, (int) $task->id);
 
         $message = match ($result['status']) {
             'resumed' => 'Everything is filled in. The message is being sent.',
