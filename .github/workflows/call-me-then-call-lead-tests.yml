@@ -18,6 +18,8 @@ on:
       - 'routes/mobile.php'
       - 'tests/Feature/Automations/**'
       - 'tests/Feature/Mobile/**'
+      - 'tests/Feature/Snippets/**'
+      - 'app/Library/Snippets/**'
       - 'tests/Local/**'
       - '.github/workflows/call-me-then-call-lead-tests.yml'
 
@@ -80,5 +82,7 @@ jobs:
         run: >-
           vendor/bin/phpunit tests/Feature/Automations
           --exclude-filter 'the_builder_feature_owned_sql_is_within_budget|the_builder_feature_owned_sql_does_not_grow_with_reference_count|the_builder_still_refuses_foreign_references_at_the_same_cost|test_rows_show_status_scope_updated_time_and_open_route|test_import_path_has_no_automation_dispatch_and_contacts_has_no_model_hook|test_runtime_authority_does_not_depend_on_who_is_signed_in_or_viewing_as'
+      - name: Email & SMS snippets suite
+        run: php artisan test tests/Feature/Snippets
       - name: Mobile API suite
         run: php artisan test tests/Feature/Mobile

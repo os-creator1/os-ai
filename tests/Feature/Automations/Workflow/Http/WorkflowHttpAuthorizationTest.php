@@ -169,6 +169,33 @@ class WorkflowHttpAuthorizationTest extends TestCase
             ->assertJsonPath('workflow.uid', $tenant['workflow']->uid);
     }
 
+    /** The builder's snippet picker endpoint: the builder permission reads only THIS Business's snippets, for a workflow it owns. */
+    public function test_the_snippets_endpoint_serves_only_this_business_to_an_authorized_builder_user(): void
+    {
+        $tenant = $this->tenantWithWorkflow();
+        $other = $this->tenantWithWorkflow();
+        $mine = app(\App\Library\Snippets\MessageSnippetManager::class)->create($tenant['business'], ['name' => 'Mine', 'shortcut' => 'mine', 'sms_enabled' => 1, 'sms_body' => 'Hi {{contact_first_name}}']);
+        app(\App\Library\Snippets\MessageSnippetManager::class)->create($other['business'], ['name' => 'Foreign', 'shortcut' => 'foreign', 'sms_enabled' => 1, 'sms_body' => 'Secret']);
+        $url = $this->routeUrl('snippets', $tenant['workspace'], $tenant['business'], $tenant['workflow']);
+
+        $this->authenticateAsCustomer($tenant['customer']);
+        $ok = $this->callJson('GET', $url)->assertOk();
+        $this->assertSame([$mine->uid], array_column($ok->json('snippets'), 'uid'));
+        $this->assertStringNotContainsString('Secret', $ok->getContent());
+
+        // Without the builder permission: denied, nothing leaked.
+        $this->authenticateAsCustomer($tenant['customer'], []);
+        $denied = $this->callJson('GET', $url);
+        $this->assertSame(401, $denied->status());
+        $this->assertStringNotContainsString('Mine', $denied->getContent());
+
+        // Another Business's workflow addressed through this Business: 404, nothing leaked.
+        $this->authenticateAsCustomer($tenant['customer']);
+        $foreign = $this->callJson('GET', $this->routeUrl('snippets', $tenant['workspace'], $tenant['business'], $other['workflow']));
+        $this->assertSame(404, $foreign->status());
+        $this->assertStringNotContainsString('Foreign', $foreign->getContent());
+    }
+
     public function test_an_active_admin_member_is_allowed(): void
     {
         $tenant = $this->tenantWithWorkflow();
