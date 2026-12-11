@@ -285,9 +285,11 @@ class MobileConversationController extends MobileController
 
         $reason = $bubble?->send_failure_reason !== null ? ConversationSendFailureReason::tryFrom((string) $bubble->send_failure_reason) : null;
         $optedOut = ($payload->reason ?? null) === 'opted_out';
+        // A text still holding a "{{variable}}" is refused before any provider (ConversationSender): say so plainly, never as a failed bubble.
+        $unresolved = ($payload->reason ?? null) === 'unresolved_variable';
 
         return response()->json(['error' => [
-            'code' => $optedOut ? 'opted_out' : ($reason?->value ?? 'send_refused'),
+            'code' => $optedOut ? 'opted_out' : ($unresolved ? 'unresolved_variable' : ($reason?->value ?? 'send_refused')),
             // The desktop's own refusal text (blacklist, coverage, balance…) is already customer-safe and specific: keep it.
             'message' => ($payload->message ?? null) ?: ($reason?->customerMessage() ?? 'This message could not be sent.'),
             'retryable' => $bubble !== null && ManagedSendStateMachine::isRetryEligible($bubble->send_status),

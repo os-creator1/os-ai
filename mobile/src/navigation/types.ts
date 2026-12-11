@@ -20,6 +20,8 @@ export type RootStack = {
   NotificationPreferences: undefined;
   NotificationsExplainer: undefined;
   AppointmentDetail: { uid: string; locationUid: string; textFailed?: boolean };
+  Snippets: undefined;
+  SnippetEdit: { uid?: string } | undefined;
   DayHours: { date?: string; weekday?: number };
   MyAvailability: undefined;
   NewAppointment: { date?: string; rescheduleUid?: string; locationUid?: string; bookingTypeName?: string; contact?: { uid: string; name: string | null; phone: string } } | undefined;
