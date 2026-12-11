@@ -23,6 +23,8 @@ import { CalendarScreen } from '../screens/CalendarScreen';
 import { AppointmentDetailScreen } from '../screens/AppointmentDetailScreen';
 import { NewAppointmentScreen } from '../screens/NewAppointmentScreen';
 import { DayHoursScreen } from '../screens/DayHoursScreen';
+import { SnippetsScreen } from '../screens/SnippetsScreen';
+import { SnippetEditScreen } from '../screens/SnippetEditScreen';
 import { MyAvailabilityScreen } from '../screens/MyAvailabilityScreen';
 import { PipelineScreen } from '../screens/PipelineScreen';
 import { OpportunityDetailScreen } from '../screens/OpportunityDetailScreen';
@@ -142,6 +144,8 @@ export function Navigation() {
             <Stack.Screen name="AppointmentDetail" component={AppointmentDetailScreen} />
             <Stack.Screen name="NewAppointment" component={NewAppointmentScreen} options={{ presentation: 'modal' }} />
             <Stack.Screen name="DayHours" component={DayHoursScreen} options={{ presentation: 'modal' }} />
+            <Stack.Screen name="Snippets" component={SnippetsScreen} />
+            <Stack.Screen name="SnippetEdit" component={SnippetEditScreen} options={{ presentation: 'modal' }} />
             <Stack.Screen name="MyAvailability" component={MyAvailabilityScreen} />
             <Stack.Screen name="OpportunityDetail" component={OpportunityDetailScreen} />
             <Stack.Screen name="NewOpportunity" component={NewOpportunityScreen} options={{ presentation: 'modal' }} />
