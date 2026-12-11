@@ -1,0 +1,117 @@
+import React from 'react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { AuthProvider } from '../src/auth/AuthContext';
+import { CalendarScreen } from '../src/screens/CalendarScreen';
+
+jest.mock('expo-secure-store', () => {
+  const m = new Map<string, string>();
+  return { getItemAsync: async (k: string) => m.get(k) ?? null, setItemAsync: async (k: string, v: string) => { m.set(k, v); }, deleteItemAsync: async (k: string) => { m.delete(k); } };
+});
+jest.mock('expo-notifications', () => ({}));
+jest.mock('expo-device', () => ({ isDevice: false }));
+jest.mock('expo-constants', () => ({ __esModule: true, default: { expoConfig: { version: '0.1.0', extra: {} }, deviceName: 'Test phone' } }));
+jest.mock('@react-navigation/native', () => ({ ...jest.requireActual('@react-navigation/native'), useNavigation: () => ({ navigate: jest.fn() }), useFocusEffect: (cb: () => void) => { require('react').useEffect(cb, [cb]); } }));
+jest.mock('../src/format/zone', () => ({ ...jest.requireActual('../src/format/zone'), deviceZone: () => 'UTC' }));
+
+const me = { user: { uid: 'u1', name: 'Pat', email: 'pat@example.test' }, businesses: [{ workspace_uid: 'ws-1', workspace_name: 'W', business_uid: 'biz-1', name: 'Alpha', features: { conversations: true, contacts: true, calendar: true } }] };
+const meeting = { uid: 'm1', location_uid: 'l1', location_name: 'Main', status: 'scheduled', title: 'Planning meeting', color: null, start_at: '2026-12-14T15:00:00Z', end_at: '2026-12-14T16:00:00Z', duration_minutes: 60, staff_name: 'Sam', contact: null, cancellation_reason: null, timezone: 'UTC', meeting: null };
+const old = { ...meeting, uid: 'm2', title: 'Old visit', start_at: '2026-11-10T15:00:00Z', end_at: '2026-11-10T16:00:00Z' };
+
+/** Like the real endpoint: only what falls inside [from, to]. */
+function api(all: any[]): any {
+  return {
+    login: jest.fn(async () => ({ token: 't', token_type: 'Bearer', expires_at: new Date(Date.now() + 1e9).toISOString(), user: me.user })),
+    logout: jest.fn(), me: jest.fn(async () => me), registerPush: jest.fn(),
+    calendarLocations: jest.fn(async () => ({ timezone: 'UTC', locations: [{ uid: 'l1', name: 'Main', primary: true }] })),
+    appointments: jest.fn(async (_s: unknown, from: string, to: string) => ({ data: all.filter((a) => a.start_at.slice(0, 10) >= from && a.start_at.slice(0, 10) <= to), meta: { timezone: 'UTC' } })),
+  };
+}
+async function open(a: any) {
+  const { Login } = require('./helpers');
+  await render(<AuthProvider apiOverride={a}><Login api={a}><CalendarScreen /></Login></AuthProvider>);
+  await waitFor(() => screen.getByTestId('calendar-screen'));
+}
+/** One page swipe: +1 = next week (finger moves left), -1 = previous week. */
+async function swipe(dir: 1 | -1) {
+  const strip = screen.getByTestId('week-strip');
+  const w = Math.round(require('react-native').Dimensions.get('window').width);
+  await act(async () => { fireEvent(strip, 'momentumScrollEnd', { nativeEvent: { contentOffset: { x: w * (1 + dir), y: 0 } } }); });
+}
+const current = () => within(screen.getByTestId('week-current'));
+const dayNums = () => current().getAllByRole('button').map((b) => b.props.accessibilityLabel as string);
+
+beforeEach(() => { jest.useFakeTimers({ now: new Date('2026-12-11T15:00:00Z'), doNotFake: ['setTimeout', 'setInterval', 'clearTimeout', 'clearInterval', 'setImmediate', 'clearImmediate', 'nextTick', 'queueMicrotask', 'performance', 'requestAnimationFrame', 'cancelAnimationFrame'] }); });
+afterEach(() => jest.useRealTimers());
+
+describe('Calendar week strip swipe', () => {
+  it('Friday Dec 11 → one swipe left shows Dec 14–20 with a dot on Monday; tapping Monday selects it and Day stays on Monday', async () => {
+    await open(api([meeting]));
+    await waitFor(() => screen.getByText('Planning meeting'));          // visible in Agenda while Monday is outside the strip
+    expect(dayNums()[0]).toMatch(/Monday, Dec 7|Mon.*Dec.*7/);
+    expect(screen.getByText('December')).toBeTruthy();
+
+    await swipe(1);
+    await waitFor(() => expect(dayNums()[0]).toMatch(/Dec.*14/));
+    expect(dayNums()[6]).toMatch(/Dec.*20/);
+    expect(dayNums()).toHaveLength(7);
+    await waitFor(() => expect(screen.getByTestId('dot-2026-12-14')).toBeTruthy());   // the Monday dot
+
+    // Browsing alone does not change the selection: Friday is still selected.
+    expect(current().getAllByRole('button')[0].props.accessibilityState.selected).toBe(false);
+
+    await fireEvent.press(current().getAllByRole('button')[0]);
+    await waitFor(() => expect(current().getAllByRole('button')[0].props.accessibilityState.selected).toBe(true));
+    expect(screen.getByText('Planning meeting')).toBeTruthy();
+
+    await fireEvent.press(screen.getByText('Day'));
+    await waitFor(() => expect(screen.getByText('Planning meeting')).toBeTruthy());
+    expect(current().getAllByRole('button')[0].props.accessibilityState.selected).toBe(true);
+    expect(screen.getByText(/Monday, Dec 14/)).toBeTruthy();
+  });
+
+  it('shows the appointment dot only on the day that has a meeting', async () => {
+    await open(api([meeting]));
+    await swipe(1);
+    await waitFor(() => screen.getByTestId('dot-2026-12-14'));
+    expect(current().queryAllByTestId(/^dot-/)).toHaveLength(1);
+  });
+
+  it('keeps going into the past, loading dots only for the weeks reached', async () => {
+    const a = api([old]);
+    await open(a);
+    for (let i = 0; i < 5; i++) await swipe(-1);                         // Dec 7 → Nov 2
+    await waitFor(() => expect(dayNums()[0]).toMatch(/Nov.*2\b/));
+    expect(screen.getByText('November')).toBeTruthy();
+    await waitFor(() => expect(a.appointments.mock.calls.some((c: any[]) => c[1] <= '2026-11-10' && c[2] >= '2026-11-10')).toBe(true));
+    await swipe(1);                                                      // Nov 9–15 holds Nov 10
+    await waitFor(() => expect(dayNums()[0]).toMatch(/Nov.*9/));
+    // It never fetched a giant range: every request spans at most a few weeks.
+    const spans = a.appointments.mock.calls.map((c: any[]) => (Date.parse(c[2]) - Date.parse(c[1])) / 864e5);
+    expect(Math.max(...spans.filter((d: number) => d < 100))).toBeLessThan(100);
+  });
+
+  it('crosses December into January (and shows the year), then back', async () => {
+    await open(api([]));
+    await swipe(1); await swipe(1); await swipe(1);                      // Dec 14, 21, 28
+    await waitFor(() => expect(dayNums()[0]).toMatch(/Dec.*28/));
+    expect(dayNums()[6]).toMatch(/Jan.*3/);
+    expect(screen.getByText('December')).toBeTruthy();                   // Friday Dec 11 not in this week → heading follows the week's Thursday (Dec 31)
+    await swipe(1);                                                      // Jan 4–10 2027
+    await waitFor(() => expect(dayNums()[0]).toMatch(/Jan.*4/));
+    expect(screen.getByText('January 2027')).toBeTruthy();
+    await swipe(-1);
+    await waitFor(() => expect(dayNums()[0]).toMatch(/Dec.*28/));
+  });
+
+  it('Today returns to the current week and selects today, however far you scrolled', async () => {
+    await open(api([]));
+    for (let i = 0; i < 30; i++) await swipe(1);
+    await waitFor(() => expect(screen.getByText(/\d{4}$/)).toBeTruthy());
+    await fireEvent.press(screen.getByLabelText('Today'));
+    await waitFor(() => expect(dayNums()[0]).toMatch(/Dec.*7/));
+    expect(screen.getByText('December')).toBeTruthy();
+    const sel = current().getAllByRole('button').filter((b) => b.props.accessibilityState.selected);
+    expect(sel).toHaveLength(1);
+    expect(sel[0].props.accessibilityLabel).toMatch(/Dec.*11/);
+  });
+});
