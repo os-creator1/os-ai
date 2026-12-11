@@ -23,7 +23,7 @@ tools/
   preview.py     noindex copy of the site for the client preview folder under public/
 ```
 
-25 pages: home, photo booth rental overview, six booth pages (print, digital, 360, AI, glam, roamer), wedding / corporate / private event pages, add-ons, gallery, about, FAQ, contact, get-a-quote, a locations hub and seven city pages (Atlanta, Smyrna, Marietta, Sandy Springs, Roswell, Alpharetta, Cumming), plus a 404. URLs of the old Wix site are kept (for example `/360-photo-booth/`, `/print-photo-booth-1/`, `/private-events/`).
+26 pages: home, photo booth rental overview, six booth pages (print, digital, 360, AI, glam, roamer), wedding / corporate / private event pages, an event photographer page (own menu item, sample photos in `site/media`), add-ons, gallery, about, FAQ, contact, get-a-quote, a locations hub and seven city pages (Atlanta, Smyrna, Marietta, Sandy Springs, Roswell, Alpharetta, Cumming), plus a 404. URLs of the old Wix site are kept (for example `/360-photo-booth/`, `/print-photo-booth-1/`, `/private-events/`).
 
 ## Rebuild
 
