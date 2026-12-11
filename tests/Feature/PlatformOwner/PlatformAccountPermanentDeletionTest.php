@@ -49,11 +49,11 @@ class PlatformAccountPermanentDeletionTest extends TestCase
         return app(PlatformAccountAssessor::class)->assess($user)['fingerprint'];
     }
 
-    private function permanentlyDelete(User $user, ?string $typed = null, ?string $fingerprint = null)
+    private function permanentlyDelete(User $user, ?string $typed = null, ?string $fingerprint = null, ?string $reason = null)
     {
         return $this->post(route('admin.platform-users.permanent-destroy', $user->uid), [
             'confirm_email' => $typed ?? $user->email,
-            'reason' => 'False signup holding a real client email',
+            'reason' => $reason ?? 'False signup holding a real client email',
             'fingerprint' => $fingerprint ?? $this->fingerprint($user),
         ]);
     }
@@ -116,7 +116,7 @@ class PlatformAccountPermanentDeletionTest extends TestCase
         ];
     }
 
-    /** @return array<int, string> "table.column" holding the address anywhere, tombstone excluded */
+    /** @return array<int, string> "table.column" holding the value anywhere, the closure record included */
     private function residualIdentity(string $needle): array
     {
         $found = [];
@@ -126,10 +126,6 @@ class PlatformAccountPermanentDeletionTest extends TestCase
         );
 
         foreach ($columns as $column) {
-            if ($column->t === 'platform_account_closures' && in_array($column->c, ['user_email', 'user_name'], true)) {
-                continue;
-            }
-
             if (DB::table($column->t)->where($column->c, 'like', '%' . $needle . '%')->exists()) {
                 $found[] = $column->t . '.' . $column->c;
             }
@@ -224,14 +220,36 @@ class PlatformAccountPermanentDeletionTest extends TestCase
         $b = $this->subscribedWorkspace(WorkspacePlanTier::Growth, 14);
         $bUser = $b['customer']->user;
         $a = $this->falseSignup($shared);
+        $a->forceFill(['first_name' => 'Zora', 'last_name' => 'Quillfeather'])->save();
+        $financials = $this->financials();
 
-        $this->permanentlyDelete($a)->assertSessionHas('status', 'success');
+        // The reason the operator typed quotes the person; it is redacted too.
+        $this->permanentlyDelete($a, null, null, 'False signup by Zora Quillfeather using ' . $shared)->assertSessionHas('status', 'success');
         $this->assignEmailThroughAccountUpdate($bUser, $shared);
         $this->seedResetLink($shared, 'fresh-token-for-b');
+
+        // The closure record no longer holds the original identity, but keeps the
+        // audit facts: uid, actor, timestamps and outcome.
+        $closure = PlatformAccountClosure::where('user_uid', $a->uid)->firstOrFail();
+        $this->assertNotSame($shared, $closure->user_email);
+        $this->assertStringNotContainsStringIgnoringCase('reassigned@', (string) $closure->user_email);
+        $this->assertNull($closure->user_name);
+        $this->assertStringNotContainsStringIgnoringCase($shared, (string) $closure->reason);
+        $this->assertStringNotContainsStringIgnoringCase('Quillfeather', (string) $closure->reason);
+        $this->assertNotEmpty($closure->uid);
+        $this->assertSame((int) $this->admin->id, (int) $closure->requested_by_user_id);
+        $this->assertSame('deleted', $closure->outcome);
+        $this->assertSame('deleted', $closure->state->value);
+        $this->assertNotNull($closure->created_at);
+        $this->assertNotNull($closure->released_at);
+        $this->assertNotNull($closure->completed_at);
+        $this->assertSame([], $this->residualIdentity('Quillfeather'));
+        $this->assertSame([], array_values(array_filter($this->residualIdentity($shared), fn ($c) => ! str_starts_with($c, 'users.') && ! str_starts_with($c, 'password_re'))), 'only the new holder (B) carries the address');
 
         $figures = $this->ownerFigures();
         $audit = DB::table('platform_admin_actions')->count();
         $bRow = DB::table('users')->where('id', $bUser->id)->first();
+        $closureRow = DB::table('platform_account_closures')->where('id', $closure->id)->first();
 
         // Repeat the owner request for A (double click, stale tab), with A's old
         // address typed again, and press Retry. Both are scoped to A's uid.
@@ -240,8 +258,10 @@ class PlatformAccountPermanentDeletionTest extends TestCase
 
         $this->assertEquals($bRow, DB::table('users')->where('id', $bUser->id)->first());
         $this->assertSame($figures, $this->ownerFigures());
+        $this->assertEquals($closureRow, DB::table('platform_account_closures')->where('id', $closure->id)->first());
         $this->assertTrue($this->resetLinkWorksFor($bUser->fresh(), 'fresh-token-for-b'), 'a retry must not delete reset links by email');
         $this->assertSame(1, DB::table('platform_subscriptions')->where('workspace_id', $b['workspace']->id)->count());
+        $this->assertSame($financials, $this->financials(), 'financial totals stay intact');
         $this->assertSame($audit, DB::table('platform_admin_actions')->count());
         $this->assertSame(1, PlatformAccountClosure::where('user_uid', $a->uid)->count());
     }
@@ -281,6 +301,15 @@ class PlatformAccountPermanentDeletionTest extends TestCase
         $this->get(route('admin.platform-users.index'))->assertSee('Permanent deletion not finished');
         $this->get(route('admin.platform-users.show', $a->uid))->assertRedirect(route('admin.platform-users.deletion', $a->uid));
 
+        // The pending deletion is identifiable without showing the released address.
+        $closure->refresh();
+        $this->assertNotSame($shared, $closure->user_email);
+        $this->assertNull($closure->user_name);
+        $short = substr($a->uid, 0, 8);
+        foreach ([route('admin.platform-users.deletion', $a->uid), route('admin.platform-users.index')] as $url) {
+            $this->get($url)->assertOk()->assertSee($short)->assertDontSee($shared);
+        }
+
         // The email goes to B while the cleanup is still pending.
         $this->assignEmailThroughAccountUpdate($bUser, $shared);
         $this->seedResetLink($shared, 'b-token');
@@ -313,11 +342,25 @@ class PlatformAccountPermanentDeletionTest extends TestCase
         $keeper = $this->subscribedWorkspace(WorkspacePlanTier::Growth, 14);
 
         $fixture = $this->subscribedWorkspace(WorkspacePlanTier::Growth);
-        $this->addBusiness($fixture['customer'], $fixture['workspace'], 'Billed Studio');
+        $business = $this->addBusiness($fixture['customer'], $fixture['workspace'], 'Billed Studio');
         $user = $fixture['customer']->user;
         $user->forceFill(['email' => $email, 'first_name' => 'Casey', 'last_name' => 'Closed'])->save();
         $workspaceId = (int) $fixture['workspace']->id;
         $this->seedResetLink($email);
+
+        // Financial history (a cost reconciliation whose provider error quotes the
+        // address) and legal evidence (an acceptance whose free-text offer reference does).
+        $reconciliation = DB::table('messaging_cost_reconciliations')->insertGetId([
+            'business_id' => $business->id, 'operation_id' => 1, 'direction' => 'outbound', 'provider_message_id' => 'msg_fake_1',
+            'billed_micro' => 12000, 'carrier_cost_micro' => 8000, 'surcharge_micro' => 1000, 'expected_micro' => 9000, 'adjustment_micro' => 250, 'settled_micro' => 9250,
+            'revision' => 2, 'attempts' => 1, 'status' => 'settled', 'last_error' => 'bounced for ' . $email, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $acceptedAt = now()->startOfSecond();
+        $acceptance = DB::table('legal_acceptances')->insertGetId([
+            'user_id' => $user->id, 'workspace_id' => $workspaceId, 'document_slug' => 'terms', 'document_version' => '2026-01', 'snapshot_id' => 7,
+            'context' => 'signup', 'offer_ref' => 'offer for ' . $email, 'accepted_at' => $acceptedAt,
+        ]);
+        $reconBefore = DB::table('messaging_cost_reconciliations')->where('id', $reconciliation)->first();
 
         // Close it first (the existing flow), so this is an already-closed account.
         $this->post(route('admin.platform-users.destroy', $user->uid), [
@@ -344,7 +387,18 @@ class PlatformAccountPermanentDeletionTest extends TestCase
         $this->assertNotNull($retained);
         $this->assertSame($fixture['provider_subscription_id'], $retained->provider_subscription_id);
 
-        // The person is gone from everything that remains.
+        // The cost reconciliation and the acceptance event are retained; only the
+        // free text that quoted the person is gone.
+        $reconAfter = DB::table('messaging_cost_reconciliations')->where('id', $reconciliation)->first();
+        $this->assertNull($reconAfter->last_error);
+        $this->assertEquals(array_diff_key((array) $reconBefore, ['last_error' => 1, 'updated_at' => 1]), array_diff_key((array) $reconAfter, ['last_error' => 1, 'updated_at' => 1]));
+        $legal = DB::table('legal_acceptances')->where('id', $acceptance)->first();
+        $this->assertNull($legal->offer_ref);
+        $this->assertSame([(int) $user->id, $workspaceId, 'terms', '2026-01', 7, 'signup', (string) $acceptedAt], [(int) $legal->user_id, (int) $legal->workspace_id, $legal->document_slug, $legal->document_version, (int) $legal->snapshot_id, $legal->context, (string) \Carbon\Carbon::parse($legal->accepted_at)]);
+        $this->assertNotSame($email, $closure->fresh()->user_email);
+        $this->assertNull($closure->fresh()->user_name);
+
+        // The person is gone from everything that remains, the closure record included.
         $this->assertSame([], $this->residualIdentity($email));
         $this->assertSame([], $this->residualIdentity('Casey'));
         $row = DB::table('users')->where('id', $user->id)->first();

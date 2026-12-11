@@ -472,6 +472,34 @@ final class AccountRecordGraph
     }
 
     /**
+     * Retained-by-reference records have no foreign key, so they are not in the
+     * selection. Their identity-bearing columns are blanked by stable id:
+     *  - legal_acceptances keeps who (the user id, now anonymized), which
+     *    document/version/snapshot, context and when. `offer_ref` is a free-text
+     *    caller reference that is not needed for that evidence, so it is blanked.
+     *  - messaging_cost_reconciliations keeps every amount, status and the
+     *    provider message id. `last_error` is provider free text (it can quote a
+     *    phone number or address) and is not needed, so it is blanked.
+     *
+     * @param  array<int, int>  $workspaceIds  retained Workspaces
+     * @param  array<int, int>  $businessIds  retained Businesses
+     */
+    public function scrubRetainedReferences(int $userId, array $workspaceIds, array $businessIds): void
+    {
+        DB::table('legal_acceptances')->where(function ($q) use ($userId, $workspaceIds) {
+            $q->where('user_id', $userId);
+
+            if ($workspaceIds !== []) {
+                $q->orWhereIn('workspace_id', $workspaceIds);
+            }
+        })->update(['offer_ref' => null]);
+
+        foreach (array_chunk($businessIds, self::CHUNK) as $chunk) {
+            DB::table('messaging_cost_reconciliations')->whereIn('business_id', $chunk)->update(['last_error' => null]);
+        }
+    }
+
+    /**
      * The part of a selection that is NOT retained.
      *
      * @param  array<string, array<int, bool>>  $keep

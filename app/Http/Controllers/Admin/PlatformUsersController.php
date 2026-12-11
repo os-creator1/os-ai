@@ -46,7 +46,7 @@ class PlatformUsersController extends Controller
             'users' => $this->directory->paginate($filters),
             // Permanent deletions whose login is already released but whose cleanup is not finished.
             'pendingDeletions' => PlatformAccountClosure::query()->where('mode', 'permanent')->whereNotNull('released_at')
-                ->where('state', AccountClosureState::Closing->value)->orderBy('id')->get(['user_uid', 'user_email', 'pending_items']),
+                ->where('state', AccountClosureState::Closing->value)->orderBy('id')->get(['uid', 'user_uid', 'created_at', 'pending_items']),
             'filters' => $filters,
             'breadcrumbs' => [['link' => url(config('app.admin_path') . '/platform-owner'), 'name' => 'Home'], ['name' => 'Users']],
         ]);
@@ -242,7 +242,9 @@ class PlatformUsersController extends Controller
 
         if ($closure !== null && $closure->state === AccountClosureState::Deleted) {
             throw new \Illuminate\Http\Exceptions\HttpResponseException(
-                redirect()->route('admin.platform-users.index')->with(['status' => 'warning', 'message' => __(':e was already deleted.', ['e' => $closure->user_email])])
+                redirect()->route('admin.platform-users.index')->with(['status' => 'warning', 'message' => $closure->released_at !== null
+                    ? __('That account was already permanently deleted.')
+                    : __(':e was already deleted.', ['e' => $closure->user_email])])
             );
         }
 

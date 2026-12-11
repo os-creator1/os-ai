@@ -107,9 +107,20 @@ Workspace and Business lists); revenue and ledger history is not filtered. The
 legacy `all_customers` cache is forgotten at release. All other owner figures are
 live queries (nothing is precomputed).
 
-Limit: the tombstone row (`platform_account_closures.user_email`) keeps the
-address the owner typed, as the operator's own record; no analytics or lookup
-reads it.
+The closure record is scrubbed in the same transaction that releases the login:
+`user_email` becomes `released-<closure uid>@deleted.invalid`, `user_name` is
+cleared, and the operator's typed reason, the audit rows for the account and any
+Agency termination note have the original email and name redacted. It keeps its
+uid, the actor id, timestamps, outcome and the stable-id scope. The owner UI
+identifies a pending deletion by the first 8 characters of the account uid, the
+request date and the closure reference, never by the released email.
+
+Retained-by-reference records, checked column by column: `legal_acceptances`
+keeps the user id (now anonymized), document, version, snapshot, context and
+time, and `offer_ref` (free text, not needed) is cleared;
+`messaging_cost_reconciliations` keeps every amount, status and the provider
+message id, and `last_error` (provider free text that can quote a phone or
+address) is cleared.
 
 ## Known limits (not hidden)
 

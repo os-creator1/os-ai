@@ -7,7 +7,8 @@
         @include('admin.partials.flash')
 
         <div class="card border-danger">
-            <div class="card-header"><h4 class="card-title text-danger">Permanent deletion: {{ $closure->user_email }}</h4></div>
+            <div class="card-header"><h4 class="card-title text-danger">Permanent deletion: account {{ \Illuminate\Support\Str::limit($closure->user_uid, 8, '') }}@if (! $closure->released_at) ({{ $closure->user_email }})@endif</h4>
+                <p class="text-muted small mb-0 mt-50">Requested {{ $closure->created_at?->toDayDateTimeString() }} · reference {{ $closure->uid }}</p></div>
             <div class="card-body">
                 @if ($closure->state->value === 'deleted')
                     <p><span class="badge badge-light-danger">Permanently deleted</span> The login and email address were released and the cleanup finished.</p>

@@ -8,7 +8,7 @@
 
         @foreach ($pendingDeletions as $pending)
             <div class="alert alert-warning" role="status"><div class="alert-body">
-                <strong>Permanent deletion not finished</strong> for {{ $pending->user_email }}: {{ implode(' ', $pending->pending_items ?? []) }}
+                <strong>Permanent deletion not finished</strong> for account {{ \Illuminate\Support\Str::limit($pending->user_uid, 8, '') }} (requested {{ $pending->created_at?->toFormattedDateString() }}): {{ implode(' ', $pending->pending_items ?? []) }}
                 <a href="{{ route('admin.platform-users.deletion', $pending->user_uid) }}">Review and retry</a>
             </div></div>
         @endforeach

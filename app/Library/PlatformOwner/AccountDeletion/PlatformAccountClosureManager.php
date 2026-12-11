@@ -731,7 +731,7 @@ class PlatformAccountClosureManager
             ->get();
 
         foreach ($relationships as $relationship) {
-            $repository->markTerminated($relationship, $actorId, 'Account closure: ' . $closure->user_email);
+            $repository->markTerminated($relationship, $actorId, 'Account closure ' . $closure->user_uid);
         }
     }
 
@@ -916,7 +916,10 @@ class PlatformAccountClosureManager
         $email = (string) $user->email;
 
         try {
-            DB::transaction(function () use ($closure, $userId, $uid, $email) {
+            $name = trim((string) $closure->user_name);
+            $identity = array_values(array_filter([$email, $name], fn ($v) => $v !== ''));
+
+            DB::transaction(function () use ($closure, $userId, $uid, $email, $identity) {
                 $held = PlatformAccountClosure::query()->whereKey($closure->id)->where('claim_token', $closure->claim_token)->lockForUpdate()->exists();
 
                 if (! $held) {
@@ -943,8 +946,24 @@ class PlatformAccountClosureManager
                     $files = $this->graph->files($doomed);
                     $this->graph->purge($selection, $doomed);
                     $this->graph->anonymize($keep, $uid);
+                    $this->graph->scrubRetainedReferences($userId, array_keys($keep['workspaces'] ?? []), array_keys($keep['businesses'] ?? []));
                     $this->excludeFromAnalytics($closure, $keep);
                     $outcome = 'deleted_anonymized';
+                }
+
+                if (! $retain) {
+                    $this->graph->scrubRetainedReferences($userId, [], []);
+                }
+
+                // A retained Agency relationship's termination note may quote the
+                // address. Only rows of THIS account's Workspaces are touched.
+                if ($workspaceIds !== []) {
+                    foreach ($identity as $needle) {
+                        DB::table('agency_client_workspace_relationships')
+                            ->where(fn ($q) => $q->whereIn('agency_workspace_id', $workspaceIds)->orWhereIn('client_workspace_id', $workspaceIds))
+                            ->where('termination_reason', 'like', '%' . addcslashes($needle, '%_\\') . '%')
+                            ->update(['termination_reason' => 'Account closure ' . $uid]);
+                    }
                 }
 
                 // The address is free from this instant. Anything that could
@@ -957,13 +976,19 @@ class PlatformAccountClosureManager
                 }
 
                 // The audit trail keeps what was done, not who the person was.
+                $redacted = $this->redact((string) $closure->reason, $identity);
                 DB::table('platform_admin_actions')->where('subject_type', 'user')->where('subject_ref', $uid)
-                    ->update(['summary' => 'Account action (identity removed)']);
+                    ->update(['summary' => 'Account action (identity removed)', 'reason' => $redacted]);
 
                 $scope = $closure->scope ?? [];
                 $scope['files'] = array_values(array_unique(array_map('json_encode', $files)));
 
+                // The closure record keeps its uid, the actor, timestamps and the
+                // outcome; the original email and name are removed with the login.
                 $this->write($closure, [
+                    'user_email' => 'released-' . $closure->uid . '@deleted.invalid',
+                    'user_name' => null,
+                    'reason' => $redacted,
                     'outcome' => $outcome,
                     'scope' => $scope,
                     'user_id' => $retain ? $userId : null,
@@ -983,6 +1008,18 @@ class PlatformAccountClosureManager
         PermanentlyDeletedAccounts::forgetCachedTotals();
         $this->record($closure, 'release', 'done', 'Login and email address released; account data erased or anonymized.');
         $this->completeRelease($closure->refresh());
+    }
+
+    /**
+     * @param  array<int, string>  $needles
+     */
+    private function redact(string $text, array $needles): string
+    {
+        foreach ($needles as $needle) {
+            $text = str_ireplace($needle, '[removed]', $text);
+        }
+
+        return $text;
     }
 
     /**
