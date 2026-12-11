@@ -386,7 +386,7 @@ def build_home():
             '<p class="display">You\u2019re the star.<br><em>We\u2019re the sidekick.</em></p>'
             '<p class="lede">The premier photo booth experience: unlimited printing, black and white glam filters, premium backdrops and custom branding, for events that deserve the spotlight.</p>'
             '<div class="btns"><a class="btn btn--solid" href="#quote">Check availability</a><a class="btn" href="#booths">Explore booths</a></div></div></section>')
-    trio = '<section class="wrap trio">%s%s%s</section>' % (media("backtoback", ctx, "", eager=True), media("family-gold", ctx, "", eager=True), media("peace", ctx, ""))
+    trio = '<section class="wrap trio">%s%s</section>' % (media("backtoback", ctx, "", eager=True), media("peace", ctx, "", eager=True))
     strip = '<section class="strip-band"><span>Unlimited printing</span><i>✦</i><span>Black &amp; white glam</span><i>✦</i><span>Premium backdrops</span><i>✦</i><span>Custom branding</span></section>'
     intro = band('<p class="eyebrow">Big moments. Beautifully captured.</p><h2 class="h2">Atlanta\'s photo booth for events guests talk about</h2>'
                  + paras(["Big Bang Fotos provides stylish, interactive and customizable photo booth rental in Atlanta, GA and the north metro, from Smyrna and Marietta to Sandy Springs, Roswell, Alpharetta and Cumming. Our booths combine studio-quality photos, custom photo designs and premium backdrops to bring your vision, and your brand, to life.",
