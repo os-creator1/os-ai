@@ -73,7 +73,8 @@ class OutreachScheduler
         $at = $inbound->created_at instanceof Carbon ? $inbound->created_at : Carbon::now();
         $hint = OutreachAreaCodeZones::forPhone((string) $eligible->prospect->phone);
         $target = $this->calendar->resolve($eligible->workspace, $url);
-        $zoneGuess = (string) ($state['tz'] ?? $hint ?? $target?->timezone ?? config('app.timezone', 'UTC'));
+        $locationZone = OutreachLocationZones::forProspect($eligible->prospect);
+        $zoneGuess = (string) ($state['tz'] ?? $locationZone ?? $hint ?? $target?->timezone ?? config('app.timezone', 'UTC'));
         $request = OutreachSchedulingParser::parse($body, $at, $zoneGuess);
         $email = OutreachSchedulingParser::email($body);
 
@@ -98,7 +99,10 @@ class OutreachScheduler
             return null;
         }
 
-        $ctx = new class($member, $inbound, $eligible, $target, $at, $hint, $state) {
+        // While a clarification is pending, "tomorrow" keeps meaning tomorrow RELATIVE TO THE ORIGINAL message, however late the answer comes.
+        $originAt = in_array($phase, ['clarify_date', 'clarify_tz'], true) && isset($state['origin_at']) ? Carbon::parse((string) $state['origin_at']) : $at;
+
+        $ctx = new class($member, $inbound, $eligible, $target, $at, $hint, $state, (int) ($state['rev'] ?? 0), $originAt) {
             public ?string $tz = null;
 
             public bool $certain = false;
@@ -111,6 +115,9 @@ class OutreachScheduler
                 public Carbon $at,
                 public ?string $hint,
                 public array $state,
+                /** The scheduling-state revision this worker started from: every write is compare-and-set against it. */
+                public int $baseRev,
+                public Carbon $originAt,
             ) {
             }
         };
@@ -119,11 +126,14 @@ class OutreachScheduler
             return $this->surface($ctx, 'calendar_unavailable', 'the scheduling calendar is not bookable right now');
         }
 
-        // Zone: what the prospect said, else what we saved, else the area-code HINT, else the calendar's own zone.
+        // Zone, in order: what the prospect said, a zone we saved from their own answer, the business location already
+        // on file (an unambiguous state), then the area-code HINT; the calendar's own zone is only a label fallback.
         if ($request->timezone !== null) {
             [$ctx->tz, $ctx->certain] = [$request->timezone, true];
         } elseif (($state['tz_certain'] ?? false) === true && isset($state['tz'])) {
             [$ctx->tz, $ctx->certain] = [(string) $state['tz'], true];
+        } elseif ($locationZone !== null) {
+            [$ctx->tz, $ctx->certain] = [$locationZone, true];
         } else {
             [$ctx->tz, $ctx->certain] = [$hint ?? $target->timezone, false];
         }
@@ -145,13 +155,13 @@ class OutreachScheduler
 
     // ------------------------------------------------------------------ phases
 
-    private function propose(object $ctx, OutreachTimeRequest $request, ?string $email, bool $lost = false): OutreachSchedulingResult
+    private function propose(object $ctx, OutreachTimeRequest $request, ?string $email, ?string $note = null): OutreachSchedulingResult
     {
         if ($this->manualBooking($ctx)) {
             return new OutreachSchedulingResult('manual_booking');
         }
 
-        $local = $ctx->at->copy()->setTimezone($ctx->tz);
+        $local = $ctx->originAt->copy()->setTimezone($ctx->tz);
 
         // "Tomorrow morning" a few minutes after midnight: the prospect may mean the morning that is about to start.
         if ($request->relative === 'tomorrow' && $local->hour < 4 && ! ($ctx->state['date_clarified'] ?? false)) {
@@ -160,20 +170,25 @@ class OutreachScheduler
             return $this->ask($ctx, 'clarify_date', sprintf(
                 'Quick check: by "tomorrow" do you mean today, %s, or tomorrow, %s?',
                 $today->format('l M j'), $today->copy()->addDay()->format('l M j')
-            ), ['request' => $request->toArray(), 'date_clarified' => true]);
+            ), ['request' => $request->toArray(), 'date_clarified' => true] + $this->origin($ctx));
         }
 
-        // An area code is only a hint: when it would put the same wall-clock time at a different instant than the
-        // calendar's own zone, ask once which zone they mean instead of booking the wrong hour.
-        if (! $ctx->certain && $ctx->hint !== null && $ctx->hint !== $ctx->target->timezone
-            && in_array($request->kind, [OutreachTimeRequest::EXACT, OutreachTimeRequest::RANGE, OutreachTimeRequest::WINDOW], true)
-            && ! ($ctx->state['tz_asked'] ?? false)) {
-            $probe = ($request->date ?? $local->toDateString()) . ' 12:00';
+        // An exact local time with no reliable zone at all (nothing stated, saved, on file or hinted by the number) would
+        // be a guess in the calendar's zone: ask once. An area code alone is only a hint: ask once when it would put the
+        // same wall-clock time at a different instant than the calendar's own zone.
+        if (! $ctx->certain && ! ($ctx->state['tz_asked'] ?? false)) {
+            $ask = $ctx->hint === null && $request->kind === OutreachTimeRequest::EXACT;
 
-            if (Carbon::parse($probe, $ctx->hint)->utcOffset() !== Carbon::parse($probe, $ctx->target->timezone)->utcOffset()) {
+            if (! $ask && $ctx->hint !== null && $ctx->hint !== $ctx->target->timezone
+                && in_array($request->kind, [OutreachTimeRequest::EXACT, OutreachTimeRequest::RANGE, OutreachTimeRequest::WINDOW], true)) {
+                $probe = ($request->date ?? $local->toDateString()) . ' 12:00';
+                $ask = Carbon::parse($probe, $ctx->hint)->utcOffset() !== Carbon::parse($probe, $ctx->target->timezone)->utcOffset();
+            }
+
+            if ($ask) {
                 return $this->ask($ctx, 'clarify_tz', 'Quick check: what time zone are you in? I want to book the right time.', [
                     'request' => $request->toArray(), 'tz_asked' => true, 'date_clarified' => $ctx->state['date_clarified'] ?? false,
-                ]);
+                ] + $this->origin($ctx));
             }
         }
 
@@ -189,7 +204,8 @@ class OutreachScheduler
         $specific = $request->kind === OutreachTimeRequest::EXACT;
 
         $text = match (true) {
-            $lost => "Sorry, that time was just taken. I can do {$label} instead. Does that work?",
+            $note === 'lost' => "Sorry, that time was just taken. I can do {$label} instead. Does that work?",
+            $note === 'changed' => "Our calendar was just updated, so I checked it again. I can do {$label}. Does that work?",
             $kind === 'exact' => "{$label} works for me. Want me to book it?",
             $kind === 'alternative' => "Nothing is open then. The next opening I have is {$label}. Does that work?",
             $specific => "I'm not open at that exact time, but I can do {$label}. Does that work?",
@@ -203,20 +219,36 @@ class OutreachScheduler
         ]));
     }
 
+    /**
+     * The ORIGINAL inbound (timestamp and words) a clarification is about, kept so the answer can recalculate relative
+     * dates from when the prospect actually wrote, in the zone they confirm.
+     *
+     * @return array<string, string>
+     */
+    private function origin(object $ctx): array
+    {
+        return [
+            'origin_at' => (string) ($ctx->state['origin_at'] ?? $ctx->at->toIso8601String()),
+            'origin_body' => (string) ($ctx->state['origin_body'] ?? $ctx->inbound->body),
+        ];
+    }
+
     private function onOffered(object $ctx, OutreachTimeRequest $request, ?string $email): ?OutreachSchedulingResult
     {
         $offered = Carbon::parse((string) ($ctx->state['slot']['start'] ?? ''))->utc();
 
+        // A different time is a new proposal that needs its own yes ("9:30 won't work, but 10 would" checks 10).
         if ($request->isProposal() && ! $this->matches($request, $offered, $ctx->tz)) {
             return $this->propose($ctx, $request, $email);
         }
 
-        if ($request->isProposal() || OutreachSchedulingParser::affirms((string) $ctx->inbound->body) || $email !== null) {
-            return $this->confirm($ctx, $email);
-        }
-
+        // Only an affirmative agreement books. Naming the offered time again is not agreement ("No, 9:30 won't work").
         if (OutreachSchedulingParser::declines((string) $ctx->inbound->body)) {
             return $this->ask($ctx, 'asking', 'No problem. What day and time work best for you?', []);
+        }
+
+        if (OutreachSchedulingParser::affirms((string) $ctx->inbound->body)) {
+            return $this->confirm($ctx, $email);
         }
 
         // Unclear: leave the offer standing and let the normal answers handle whatever this is.
@@ -230,6 +262,10 @@ class OutreachScheduler
         // The time changed along with (or instead of) the email: check the new proposal, keep any email given.
         if ($request->isProposal() && ! $this->matches($request, $offered, $ctx->tz)) {
             return $this->propose($ctx, $request, $email);
+        }
+
+        if (OutreachSchedulingParser::declines((string) $ctx->inbound->body)) {
+            return $this->ask($ctx, 'asking', 'No problem. What day and time work best for you?', []);
         }
 
         if ($email === null) {
@@ -263,6 +299,12 @@ class OutreachScheduler
             }
 
             [$ctx->tz, $ctx->certain] = [$zone, true];
+
+            // Recalculate "tomorrow" / "Monday" from the ORIGINAL message's timestamp in the confirmed zone: the guess made
+            // before the zone was known may have landed on the wrong local date.
+            if (isset($ctx->state['origin_body'], $ctx->state['origin_at'])) {
+                $pending = OutreachSchedulingParser::parse((string) $ctx->state['origin_body'], Carbon::parse((string) $ctx->state['origin_at']), $zone);
+            }
         }
 
         // `relative` is cleared above for a resolved date, so the same ambiguity is never asked twice.
@@ -313,6 +355,12 @@ class OutreachScheduler
 
         $start = Carbon::parse((string) $slot['start'])->utc();
 
+        // The yes was given to a slot on ONE booking type. If the campaign's calendar changed since, never book the
+        // replacement on the old yes: check the same request on the current calendar and ask again.
+        if ((int) ($slot['booking_type_id'] ?? 0) !== $ctx->target->bookingTypeId) {
+            return $this->propose($ctx, $this->sameTimeRequest($start, $ctx->tz), $email, 'changed');
+        }
+
         if ($ctx->eligible->prospect->email !== $email) {
             AgencyProspect::query()->whereKey($ctx->eligible->prospect->id)->update(['email' => $email]);
         }
@@ -322,6 +370,7 @@ class OutreachScheduler
             ->contains(fn (Carbon $open): bool => $open->equalTo($start));
 
         $appointment = null;
+        $stale = false;
 
         if ($stillOpen) {
             try {
@@ -338,6 +387,14 @@ class OutreachScheduler
                         throw new OutreachAlreadyBookedException('already_booked');
                     }
 
+                    // The offer this yes confirmed must be exactly what is stored NOW: a newer offer, a clarification or a
+                    // different slot / booking type published while this worker ran rolls the appointment back.
+                    if ((int) ($current['rev'] ?? 0) !== $ctx->baseRev
+                        || ($current['slot']['start'] ?? null) !== ($slot['start'] ?? null)
+                        || (int) ($current['slot']['booking_type_id'] ?? 0) !== (int) ($slot['booking_type_id'] ?? -1)) {
+                        throw new OutreachStaleSchedulingStateException('offer_changed');
+                    }
+
                     // Same transaction as the appointment: the agreed slot and the booking can never disagree.
                     $locked->update([
                         'scheduling_state' => $this->mergeState($ctx, 'booked', ['slot' => $slot, 'email' => $email, 'appointment_uid' => $uid]),
@@ -346,6 +403,8 @@ class OutreachScheduler
                 });
             } catch (OutreachAlreadyBookedException) {
                 $appointment = null;
+            } catch (OutreachStaleSchedulingStateException) {
+                $stale = true;
             } catch (OutreachSlotUnavailableException) {
                 $appointment = null;
             }
@@ -361,15 +420,21 @@ class OutreachScheduler
             return $this->sendBooked($ctx, $state);
         }
 
-        // Someone took it: offer a fresh slot near the original request and wait for a fresh yes.
-        $original = new OutreachTimeRequest(
-            OutreachTimeRequest::EXACT,
-            $start->copy()->setTimezone($ctx->tz)->toDateString(),
-            $start->copy()->setTimezone($ctx->tz)->hour * 60 + $start->copy()->setTimezone($ctx->tz)->minute,
-            $start->copy()->setTimezone($ctx->tz)->hour * 60 + $start->copy()->setTimezone($ctx->tz)->minute,
-        );
+        // A newer operation owns the conversation now: this older worker publishes nothing and says nothing.
+        if ($stale) {
+            return new OutreachSchedulingResult('stale_scheduling_state');
+        }
 
-        return $this->propose($ctx, $original, $email, true);
+        // Someone took it: offer a fresh slot near the original request and wait for a fresh yes.
+        return $this->propose($ctx, $this->sameTimeRequest($start, $ctx->tz), $email, 'lost');
+    }
+
+    private function sameTimeRequest(Carbon $start, string $tz): OutreachTimeRequest
+    {
+        $local = $start->copy()->setTimezone($tz);
+        $minute = (int) $local->format('G') * 60 + (int) $local->format('i');
+
+        return new OutreachTimeRequest(OutreachTimeRequest::EXACT, $local->toDateString(), $minute, $minute);
     }
 
     /** @param  array<string, mixed>  $state */
@@ -415,7 +480,7 @@ class OutreachScheduler
     {
         $tz = $ctx->tz;
         $now = Carbon::now('UTC');
-        $today = $ctx->at->copy()->setTimezone($tz)->startOfDay();
+        $today = $ctx->originAt->copy()->setTimezone($tz)->startOfDay();
         $first = $request->date !== null && $request->date > $today->toDateString() ? Carbon::parse($request->date, $tz)->startOfDay() : $today;
         $cache = [];
         $day = function (string $date) use ($ctx, $tz, $now, &$cache): array {
@@ -577,6 +642,7 @@ class OutreachScheduler
     {
         return array_replace(array_filter([
             'phase' => $phase,
+            'rev' => $ctx->baseRev + 1,
             'tz' => $ctx->tz,
             'tz_certain' => $ctx->certain,
             'tz_asked' => $ctx->state['tz_asked'] ?? null,
@@ -614,10 +680,22 @@ class OutreachScheduler
         $member = $ctx->member->fresh() ?? $ctx->member;
         $previous = $member->scheduling_state;
 
-        AgencyProspectCampaignMember::query()->whereKey($member->id)->update([
-            'scheduling_state' => json_encode($newState),
-            'followup_cancelled_at' => DB::raw('COALESCE(followup_cancelled_at, NOW())'),
-        ]);
+        // Compare-and-set against the revision this worker read: an older worker can never publish over a newer offer.
+        $published = DB::transaction(function () use ($member, $ctx, $newState): bool {
+            $locked = AgencyProspectCampaignMember::query()->whereKey($member->id)->lockForUpdate()->first();
+
+            if ($locked === null || (int) (($locked->scheduling_state ?? [])['rev'] ?? 0) !== $ctx->baseRev) {
+                return false;
+            }
+
+            $locked->update(['scheduling_state' => $newState, 'followup_cancelled_at' => $locked->followup_cancelled_at ?? now()]);
+
+            return true;
+        });
+
+        if (! $published) {
+            return new OutreachSchedulingResult('stale_scheduling_state');
+        }
 
         $result = $this->pipeline->run($member->id, new OutreachSendPlan(
             operationKey: 'outreach:reply:' . $ctx->inbound->id,
@@ -638,7 +716,15 @@ class OutreachScheduler
         $reason = $this->reason($result);
 
         if ($reason !== null) {
-            AgencyProspectCampaignMember::query()->whereKey($member->id)->update(['scheduling_state' => $previous === null ? null : json_encode($previous)]);
+            // Put the previous state back ONLY while our own offer is still the stored one: a newer offer or a booking
+            // that landed meanwhile is never overwritten by an older worker's cleanup.
+            DB::transaction(function () use ($member, $newState, $previous): void {
+                $locked = AgencyProspectCampaignMember::query()->whereKey($member->id)->lockForUpdate()->first();
+
+                if ($locked !== null && (int) (($locked->scheduling_state ?? [])['rev'] ?? 0) === (int) $newState['rev']) {
+                    $locked->update(['scheduling_state' => $previous]);
+                }
+            });
         }
 
         return new OutreachSchedulingResult($reason);

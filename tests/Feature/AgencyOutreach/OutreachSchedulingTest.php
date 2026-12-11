@@ -56,16 +56,16 @@ class OutreachSchedulingTest extends TestCase
      *
      * @return array{0: Business, 1: AgencyProspectCampaignMember, 2: AgencyProspect, 3: AgencyProspectCampaign}
      */
-    private function invited(?string $email = null): array
+    private function invited(?string $email = null, string $phone = self::PHONE, array $prospectOverrides = []): array
     {
         [, $business, $workspace] = $this->agency();
         $this->saveScript($workspace);
         $campaign = $this->managedCampaign($workspace);
-        $prospect = $this->prospect($workspace, self::PHONE, ['email' => $email]);
+        $prospect = $this->prospect($workspace, $phone, ['email' => $email] + $prospectOverrides);
         $member = $this->enroll($workspace, $campaign, $prospect);
 
-        $this->inbound($business, 'yes sure', self::PHONE);
-        $this->inbound($business, 'ok', self::PHONE);
+        $this->inbound($business, 'yes sure', $phone);
+        $this->inbound($business, 'ok', $phone);
         $this->assertSame('Great. Can we do a quick call about it?', $this->sentBodies()[1]);
         $this->assertSame(3, $this->member($member)->stage->value);
 
@@ -443,5 +443,160 @@ class OutreachSchedulingTest extends TestCase
 
         $this->assertSame('Book a quick call here: https://cal.example.test/snap', $this->last());
         $this->assertSame([], $this->state($member));
+    }
+
+    // ------------------------------------------------------------------ review round 2
+
+    public function test_a_refusal_of_the_offered_time_never_books_even_with_a_known_email(): void
+    {
+        [$business, $member] = $this->invited('known@maple.test');
+        $this->calendar->open(['2026-12-12 15:30:00', '2026-12-12 16:00:00']);
+        $this->inbound($business, self::SCREENSHOT, self::PHONE);
+        $before = count($this->sentBodies());
+
+        $this->inbound($business, "No, 9:30 AM won't work", self::PHONE);
+
+        $this->assertSame([], $this->calendar->booked);
+        $this->assertSame('No problem. What day and time work best for you?', $this->last());
+        $this->assertCount($before + 1, $this->sentBodies());
+        $this->assertStringNotContainsString("You're booked", implode("\n", $this->sentBodies()));
+        $this->assertSame('asking', $this->state($member)['phase']);
+        $this->assertSame(5, $this->member($member)->stage->value);
+    }
+
+    public function test_a_refusal_with_a_correction_checks_the_new_time_and_waits_for_a_fresh_yes(): void
+    {
+        [$business, $member] = $this->invited('known@maple.test');
+        $this->calendar->open(['2026-12-12 15:30:00', '2026-12-12 16:00:00']);
+        $this->inbound($business, self::SCREENSHOT, self::PHONE);
+
+        $this->inbound($business, "9:30 won't work, but 10 would", self::PHONE);
+
+        $this->assertSame('Saturday, Dec 12 at 10:00 AM CST works for me. Want me to book it?', $this->last());
+        $this->assertSame([], $this->calendar->booked);
+        $this->assertSame('2026-12-12T16:00:00Z', $this->state($member)['slot']['start']);
+
+        $this->inbound($business, 'yes', self::PHONE);
+        $this->assertCount(1, $this->calendar->booked);
+        $this->assertSame('2026-12-12T16:00:00Z', $this->calendar->booked[0]['start']);
+    }
+
+    public function test_an_unmapped_number_with_a_far_away_host_asks_for_the_zone_then_recalculates_tomorrow_from_the_original_timestamp(): void
+    {
+        $this->calendar->timezone = 'Europe/Vilnius';
+        [$business, $member] = $this->invited(null, '18005551000');
+        // Original message: Saturday 2026-12-12 02:00 UTC (Vilnius 04:00 Saturday). Guessed in Vilnius "tomorrow" would be Sunday the 13th.
+        Carbon::setTestNow('2026-12-12 02:00:00 UTC');
+        $this->calendar->open(['2026-12-12 17:30:00', '2026-12-13 07:30:00']);
+        $this->inbound($business, 'Sure, tomorrow at 9:30am works', '18005551000');
+
+        $this->assertSame('Quick check: what time zone are you in? I want to book the right time.', $this->last());
+        $this->assertSame('clarify_tz', $this->state($member)['phase']);
+        $this->assertSame([], $this->calendar->booked);
+        $sent = count($this->sentBodies());
+
+        // The answer arrives later; the date is still relative to the ORIGINAL message, in the confirmed zone.
+        Carbon::setTestNow('2026-12-12 02:30:00 UTC');
+        $this->inbound($business, 'Pacific', '18005551000');
+
+        // Original instant = Friday Dec 11 18:00 Pacific, so "tomorrow 9:30am" is Saturday Dec 12 09:30 PST = 17:30 UTC.
+        $this->assertSame('Saturday, Dec 12 at 9:30 AM PST works for me. Want me to book it?', $this->last());
+        $this->assertCount($sent + 1, $this->sentBodies());
+        $state = $this->state($member);
+        $this->assertSame('2026-12-12T17:30:00Z', $state['slot']['start']);
+        $this->assertSame('America/Los_Angeles', $state['tz']);
+        $this->assertTrue($state['tz_certain']);
+    }
+
+    public function test_a_known_prospect_location_is_used_without_asking_and_beats_a_conflicting_area_code(): void
+    {
+        $this->calendar->timezone = 'Europe/Vilnius';
+        // An unmapped number, but the prospect is on file in California (one zone).
+        [$business, $member] = $this->invited(null, '18005551000', ['city' => 'Fresno', 'state' => 'CA']);
+        $this->calendar->open(['2026-12-12 17:30:00']);
+
+        $this->inbound($business, 'Sure, tomorrow at 9:30am works', '18005551000');
+
+        $this->assertSame('Saturday, Dec 12 at 9:30 AM PST works for me. Want me to book it?', $this->last());
+        $this->assertSame('offered', $this->state($member)['phase']);
+        $this->assertSame('America/Los_Angeles', $this->state($member)['tz']);
+    }
+
+    public function test_a_split_state_is_not_a_reliable_location_so_an_unmapped_number_still_asks(): void
+    {
+        $this->calendar->timezone = 'Europe/Vilnius';
+        [$business, $member] = $this->invited(null, '18005551000', ['city' => 'Houston', 'state' => 'TX']);
+
+        $this->inbound($business, 'Sure, tomorrow at 9:30am works', '18005551000');
+
+        $this->assertSame('clarify_tz', $this->state($member)['phase']);
+    }
+
+    public function test_an_older_worker_that_finishes_last_cannot_book_over_a_newer_offer(): void
+    {
+        [$business, $member] = $this->invited('known@maple.test');
+        $this->calendar->open(['2026-12-12 15:30:00', '2026-12-12 16:00:00']);
+        $this->inbound($business, self::SCREENSHOT, self::PHONE);
+        $offerRev = $this->state($member)['rev'];
+        $sent = count($this->sentBodies());
+
+        // Worker A ("yes" to 9:30) is inside the booking write when a newer operation publishes a 10:00 offer.
+        $this->calendar->onBook = function () use ($member, $offerRev): void {
+            AgencyProspectCampaignMember::query()->whereKey($member->id)->update(['scheduling_state' => json_encode([
+                'phase' => 'offered', 'rev' => $offerRev + 1, 'tz' => 'America/Chicago', 'tz_certain' => false,
+                'slot' => ['start' => '2026-12-12T16:00:00Z', 'label' => 'Saturday, Dec 12 at 10:00 AM CST', 'booking_type_id' => 7],
+            ])]);
+        };
+        $this->inbound($business, 'yes', self::PHONE);
+
+        $this->assertSame([], $this->calendar->booked, 'The appointment rolled back: the confirmed offer had changed.');
+        $this->assertCount($sent, $this->sentBodies(), 'The stale worker says nothing.');
+        $state = $this->state($member);
+        $this->assertSame($offerRev + 1, $state['rev'], 'The newer state survives.');
+        $this->assertSame('2026-12-12T16:00:00Z', $state['slot']['start']);
+        $this->assertSame('stale_scheduling_state', $this->inboundRow($member)->failure_reason);
+    }
+
+    public function test_an_older_worker_cannot_publish_or_restore_an_offer_over_a_newer_one(): void
+    {
+        [$business, $member] = $this->invited('known@maple.test');
+        $this->calendar->open(['2026-12-12 15:30:00', '2026-12-12 16:00:00']);
+        $sent = count($this->sentBodies());
+
+        // Worker A is checking availability for its offer when worker B finishes and publishes a newer offer.
+        $this->calendar->onSlots = function () use ($member): void {
+            AgencyProspectCampaignMember::query()->whereKey($member->id)->update(['scheduling_state' => json_encode([
+                'phase' => 'offered', 'rev' => 1, 'tz' => 'America/Chicago', 'tz_certain' => false,
+                'slot' => ['start' => '2026-12-12T16:00:00Z', 'label' => 'Saturday, Dec 12 at 10:00 AM CST', 'booking_type_id' => 7],
+            ])]);
+        };
+        $this->inbound($business, self::SCREENSHOT, self::PHONE);
+
+        $this->assertCount($sent, $this->sentBodies(), 'The older worker published nothing.');
+        $state = $this->state($member);
+        $this->assertSame(1, $state['rev']);
+        $this->assertSame('2026-12-12T16:00:00Z', $state['slot']['start'], 'B\'s offer is untouched, not restored or overwritten.');
+    }
+
+    public function test_a_yes_is_bound_to_the_booking_type_it_was_offered_on_when_the_calendar_changes(): void
+    {
+        [$business, $member] = $this->invited('known@maple.test');
+        // Both booking types (7 and 8) are free at the same instant.
+        $this->calendar->open(['2026-12-12 15:30:00']);
+        $this->inbound($business, self::SCREENSHOT, self::PHONE);
+        $this->assertSame(7, $this->state($member)['slot']['booking_type_id']);
+
+        // The campaign's calendar is re-pointed to another booking type before the yes arrives.
+        $this->calendar->typeId = 8;
+        $this->inbound($business, 'yes', self::PHONE);
+
+        $this->assertSame([], $this->calendar->booked, 'The replacement type is never booked on the old yes.');
+        $this->assertSame('Our calendar was just updated, so I checked it again. I can do Saturday, Dec 12 at 9:30 AM CST. Does that work?', $this->last());
+        $this->assertSame(8, $this->state($member)['slot']['booking_type_id']);
+        $this->assertStringNotContainsString("You're booked", implode("\n", $this->sentBodies()));
+
+        $this->inbound($business, 'yes', self::PHONE);
+        $this->assertCount(1, $this->calendar->booked);
+        $this->assertSame(8, $this->calendar->booked[0]['type']);
     }
 }

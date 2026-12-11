@@ -84,7 +84,22 @@ final class OutreachSchedulingParser
 
     public static function declines(string $body): bool
     {
-        return preg_match(self::DECLINE, OutreachIntentClassifier::normalise($body)) === 1;
+        $text = preg_replace('/\b(no problem|no worries|not a problem|no issue)\b/', ' ', OutreachIntentClassifier::normalise($body)) ?? '';
+
+        return preg_match(self::DECLINE, $text) === 1;
+    }
+
+    /**
+     * "9:30 won't work, but 10 would": the part AFTER the contrast word is what the prospect now proposes; the part
+     * before it is the refusal. Null when the reply is not a refusal followed by a correction.
+     */
+    private static function correction(string $text): ?string
+    {
+        if (preg_match('/^(.*?)\b(?:but|instead|rather|how about|what about|however)\b(.*)$/', $text, $m) !== 1) {
+            return null;
+        }
+
+        return self::declines($m[1]) ? $m[2] : null;
     }
 
     public static function email(string $body): ?string
@@ -122,7 +137,17 @@ final class OutreachSchedulingParser
         $zone = self::timezoneMention($body);
         $local = Carbon::instance($at)->setTimezone($zone ?? $timezone);
 
-        [$date, $relative, $text] = self::date($text, $local);
+        $segment = self::correction($text);
+
+        if ($segment !== null) {
+            [$date, $relative, $text] = self::date($segment, $local);
+
+            if ($date === null) {
+                [$date, $relative] = array_slice(self::date(OutreachIntentClassifier::normalise($body), $local), 0, 2);
+            }
+        } else {
+            [$date, $relative, $text] = self::date($text, $local);
+        }
 
         $part = null;
         if (preg_match('/\b(morning|first thing|before noon)\b/', $text) === 1) {
@@ -174,6 +199,8 @@ final class OutreachSchedulingParser
         } elseif (preg_match('/\b(\d{1,2}):(\d{2})\b/', $text, $m) === 1) {
             $exact = self::minute((int) $m[1], (int) $m[2], $hint, true);
         } elseif (preg_match('/\b(?:at|around|about|by)\s+(\d{1,2})\b/', $text, $m) === 1) {
+            $exact = self::minute((int) $m[1], 0, $hint, true);
+        } elseif (preg_match('/\b(\d{1,2})\s+(?:would|works?|is better|is good|is fine|instead|please)\b/', $text, $m) === 1) {
             $exact = self::minute((int) $m[1], 0, $hint, true);
         }
 

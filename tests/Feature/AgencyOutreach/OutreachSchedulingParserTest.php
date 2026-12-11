@@ -93,6 +93,18 @@ class OutreachSchedulingParserTest extends TestCase
         $this->assertNull(OutreachSchedulingParser::email('no email here'));
     }
 
+    public function test_a_refusal_followed_by_a_correction_reads_the_corrected_time_not_the_refused_one(): void
+    {
+        $fix = $this->parse("9:30 won't work, but 10 would");
+        $this->assertSame([OutreachTimeRequest::EXACT, 600], [$fix->kind, $fix->from]);
+        $this->assertTrue(OutreachSchedulingParser::declines("No, 9:30 AM won't work"));
+        $this->assertFalse(OutreachSchedulingParser::declines('No problem, 9:30 works'));
+        $this->assertFalse(OutreachSchedulingParser::declines('I will not be available until tomorrow morning, around 9:30am.'));
+
+        $dated = $this->parse("tomorrow 9:30 won't work, but 11 would");
+        $this->assertSame(['2026-12-12', 660], [$dated->date, $dated->from]);
+    }
+
     public function test_an_area_code_is_only_a_hint(): void
     {
         $this->assertSame('America/Chicago', OutreachAreaCodeZones::forPhone('12145551000'));
