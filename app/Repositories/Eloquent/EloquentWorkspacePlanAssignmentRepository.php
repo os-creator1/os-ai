@@ -3,6 +3,7 @@
 namespace App\Repositories\Eloquent;
 
 use App\Enums\Entitlement\WorkspacePlanAssignmentStatus;
+use App\Library\PlatformOwner\AccountDeletion\PermanentlyDeletedAccounts;
 use App\Models\WorkspacePlanAssignment;
 use App\Repositories\Contracts\WorkspacePlanAssignmentRepository;
 use Carbon\CarbonInterface;
@@ -159,7 +160,7 @@ class EloquentWorkspacePlanAssignmentRepository extends EloquentBaseRepository i
 
     public function countByStatus(): array
     {
-        return $this->query()
+        return $this->counted()
             ->toBase()
             ->selectRaw('status, COUNT(*) AS aggregate')
             ->groupBy('status')
@@ -170,7 +171,7 @@ class EloquentWorkspacePlanAssignmentRepository extends EloquentBaseRepository i
 
     public function countRecordedLifecycle(): array
     {
-        $row = $this->query()
+        $row = $this->counted()
             ->toBase()
             ->where('status', WorkspacePlanAssignmentStatus::Active->value)
             ->selectRaw('SUM(trial_ends_at IS NOT NULL AND grace_started_at IS NULL AND locked_at IS NULL) AS trial')
@@ -187,7 +188,7 @@ class EloquentWorkspacePlanAssignmentRepository extends EloquentBaseRepository i
 
     public function countByTier(): array
     {
-        return $this->query()
+        return $this->counted()
             ->toBase()
             ->join('workspace_plan_catalog', 'workspace_plan_catalog.id', '=', 'workspace_plan_assignments.workspace_plan_catalog_id')
             ->selectRaw('workspace_plan_catalog.tier AS tier, COUNT(*) AS aggregate')
@@ -199,7 +200,7 @@ class EloquentWorkspacePlanAssignmentRepository extends EloquentBaseRepository i
 
     public function recentBlocked(int $limit): Collection
     {
-        return $this->query()
+        return $this->counted()
             ->where(function ($query) {
                 $query->where('status', '!=', WorkspacePlanAssignmentStatus::Active->value)
                     ->orWhereNotNull('locked_at');
@@ -208,5 +209,18 @@ class EloquentWorkspacePlanAssignmentRepository extends EloquentBaseRepository i
             ->orderByDesc('id')
             ->limit(max(1, min($limit, 50)))
             ->get();
+    }
+
+    /**
+     * The base of every owner-facing aggregate: a permanently deleted account's
+     * retained assignment (kept only for financial history) is excluded by its
+     * stable Workspace id, never by anything an email could match.
+     */
+    private function counted()
+    {
+        $query = $this->query();
+        PermanentlyDeletedAccounts::withoutWorkspaces($query, 'workspace_plan_assignments.workspace_id');
+
+        return $query;
     }
 }

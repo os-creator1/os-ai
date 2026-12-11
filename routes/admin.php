@@ -844,6 +844,9 @@
         Route::get('platform-users/{uid}', 'PlatformUsersController@show')->name('platform-users.show');
         Route::get('platform-users/{uid}/delete', 'PlatformUsersController@confirmDelete')->name('platform-users.delete');
         Route::post('platform-users/{uid}/delete', 'PlatformUsersController@destroy')->name('platform-users.destroy');
+        Route::get('platform-users/{uid}/permanent-delete', 'PlatformUsersController@confirmPermanentDelete')->name('platform-users.permanent-delete');
+        Route::post('platform-users/{uid}/permanent-delete', 'PlatformUsersController@destroyPermanent')->name('platform-users.permanent-destroy');
+        Route::get('platform-users/{uid}/deletion', 'PlatformUsersController@deletionStatus')->name('platform-users.deletion');
         Route::post('platform-users/{uid}/closure/retry', 'PlatformUsersController@retryClosure')->name('platform-users.closure.retry');
         Route::post('platform-users/{uid}/{action}', 'PlatformUsersController@act')
             ->where('action', 'password-reset|resend-verification|suspend|reactivate|revoke-sessions')->name('platform-users.act');

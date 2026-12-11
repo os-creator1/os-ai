@@ -172,6 +172,7 @@ class PlatformBillingController extends Controller
     private function metrics(): array
     {
         $byStatus = PlatformSubscription::query()
+            ->tap(fn ($q) => \App\Library\PlatformOwner\AccountDeletion\PermanentlyDeletedAccounts::withoutWorkspaces($q, 'platform_subscriptions.workspace_id'))
             ->select('status', DB::raw('count(*) as total'))
             ->groupBy('status')
             ->pluck('total', 'status');
@@ -186,6 +187,7 @@ class PlatformBillingController extends Controller
         // a platform subscriber's). Reporting may read every lane; it may not
         // present one lane's accounts as another's.
         $graceOrLocked = WorkspacePlanAssignment::query()
+            ->tap(fn ($q) => \App\Library\PlatformOwner\AccountDeletion\PermanentlyDeletedAccounts::withoutWorkspaces($q, 'workspace_plan_assignments.workspace_id'))
             ->where('is_complimentary', false)
             ->whereIn('workspace_id', PlatformSubscription::query()->select('workspace_id'))
             ->whereNotIn('workspace_id', AgencyClientSubscription::query()
@@ -203,13 +205,13 @@ class PlatformBillingController extends Controller
             'trialing' => (int) ($byStatus[PlatformSubscriptionStatus::Trialing->value] ?? 0),
             'active' => (int) ($byStatus[PlatformSubscriptionStatus::Active->value] ?? 0),
             'past_due' => (int) ($byStatus[PlatformSubscriptionStatus::PastDue->value] ?? 0),
-            'canceling' => (int) PlatformSubscription::query()->where('cancel_at_period_end', true)
+            'canceling' => (int) PlatformSubscription::query()->tap(fn ($q) => \App\Library\PlatformOwner\AccountDeletion\PermanentlyDeletedAccounts::withoutWorkspaces($q, 'platform_subscriptions.workspace_id'))->where('cancel_at_period_end', true)
                 ->whereNotIn('status', [PlatformSubscriptionStatus::Canceled->value])->count(),
             'canceled' => (int) ($byStatus[PlatformSubscriptionStatus::Canceled->value] ?? 0),
             'pending' => (int) ($byStatus[PlatformSubscriptionStatus::Pending->value] ?? 0),
             'grace' => (int) ($graceOrLocked->grace ?? 0),
             'locked' => (int) ($graceOrLocked->locked ?? 0),
-            'complimentary' => (int) WorkspacePlanAssignment::query()->where('is_complimentary', true)->count(),
+            'complimentary' => (int) WorkspacePlanAssignment::query()->tap(fn ($q) => \App\Library\PlatformOwner\AccountDeletion\PermanentlyDeletedAccounts::withoutWorkspaces($q, 'workspace_plan_assignments.workspace_id'))->where('is_complimentary', true)->count(),
         ];
     }
 
@@ -226,6 +228,7 @@ class PlatformBillingController extends Controller
         return DB::table('platform_subscriptions')
             ->join('workspaces', 'workspaces.id', '=', 'platform_subscriptions.workspace_id')
             ->leftJoin('workspace_plan_assignments', 'workspace_plan_assignments.workspace_id', '=', 'platform_subscriptions.workspace_id')
+            ->tap(fn ($q) => \App\Library\PlatformOwner\AccountDeletion\PermanentlyDeletedAccounts::withoutWorkspaces($q, 'platform_subscriptions.workspace_id'))
             ->whereIn('platform_subscriptions.status', [
                 PlatformSubscriptionStatus::PastDue->value,
                 PlatformSubscriptionStatus::Unpaid->value,
@@ -256,6 +259,7 @@ class PlatformBillingController extends Controller
         return DB::table('platform_subscriptions')
             ->join('workspaces', 'workspaces.id', '=', 'platform_subscriptions.workspace_id')
             ->join('workspace_plan_catalog', 'workspace_plan_catalog.id', '=', 'platform_subscriptions.workspace_plan_catalog_id')
+            ->tap(fn ($q) => \App\Library\PlatformOwner\AccountDeletion\PermanentlyDeletedAccounts::withoutWorkspaces($q, 'platform_subscriptions.workspace_id'))
             ->orderByDesc('platform_subscriptions.id')
             ->limit(100)
             ->get([
