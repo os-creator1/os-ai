@@ -1,0 +1,103 @@
+<?php
+
+namespace Tests\Feature\AgencyOutreach\Support;
+
+use App\Library\AgencyOutreach\OutreachBookedAppointment;
+use App\Library\AgencyOutreach\OutreachCalendar;
+use App\Library\AgencyOutreach\OutreachCalendarTarget;
+use App\Library\AgencyOutreach\OutreachSlotUnavailableException;
+use App\Models\AgencyProspect;
+use App\Models\Workspace;
+use Illuminate\Support\Carbon;
+
+/**
+ * The calendar boundary for Outreach scheduling tests: a list of open UTC starts, no database, no
+ * invitation, no calendar write. `booked` records every appointment the scheduler asked for.
+ */
+final class FakeOutreachCalendar extends OutreachCalendar
+{
+    /** @var list<Carbon> */
+    public array $open = [];
+
+    /** @var list<array{start: string, email: string, phone: string, uid: string}> */
+    public array $booked = [];
+
+    public bool $configured = true;
+
+    public bool $ready = true;
+
+    public bool $throwOnSlots = false;
+
+    public bool $hasManualBooking = false;
+
+    /** Starts that vanish from the engine at write time (someone booked them after the last look). */
+    public array $takenAtWrite = [];
+
+    public int $slotQueries = 0;
+
+    public function __construct()
+    {
+    }
+
+    /** @param  list<string>  $utcStarts */
+    public function open(array $utcStarts): self
+    {
+        $this->open = array_map(static fn (string $start): Carbon => Carbon::parse($start, 'UTC')->utc(), $utcStarts);
+
+        return $this;
+    }
+
+    public function configured(Workspace $workspace, ?string $bookingUrl): bool
+    {
+        return $this->configured;
+    }
+
+    public function resolve(Workspace $workspace, ?string $bookingUrl): ?OutreachCalendarTarget
+    {
+        return $this->configured && $this->ready
+            ? new OutreachCalendarTarget(7, 'Intro call', 'America/Chicago', 30, 'Zoom', null)
+            : null;
+    }
+
+    public function hasUpcomingAppointment(OutreachCalendarTarget $target, AgencyProspect $prospect): bool
+    {
+        return $this->hasManualBooking;
+    }
+
+    public function slotsForDay(Workspace $workspace, OutreachCalendarTarget $target, string $date, string $prospectTimezone): array
+    {
+        $this->slotQueries++;
+
+        if ($this->throwOnSlots) {
+            throw new \RuntimeException('calendar down');
+        }
+
+        return array_values(array_filter(
+            $this->open,
+            static fn (Carbon $slot): bool => $slot->copy()->setTimezone($prospectTimezone)->toDateString() === $date,
+        ));
+    }
+
+    public function book(Workspace $workspace, OutreachCalendarTarget $target, Carbon $start, AgencyProspect $prospect, string $email, ?callable $afterInsert = null): OutreachBookedAppointment
+    {
+        foreach ($this->takenAtWrite as $taken) {
+            if (Carbon::parse($taken)->equalTo($start)) {
+                throw new OutreachSlotUnavailableException('taken');
+            }
+        }
+
+        foreach ($this->booked as $existing) {
+            if ($existing['start'] === $start->toIso8601ZuluString()) {
+                throw new OutreachSlotUnavailableException('taken');
+            }
+        }
+
+        $uid = 'appt-' . (count($this->booked) + 1);
+        // The real engine runs this inside its transaction: a throw here rolls the appointment back.
+        $afterInsert?->__invoke($uid);
+        $this->booked[] = ['start' => $start->toIso8601ZuluString(), 'email' => $email, 'phone' => (string) $prospect->phone, 'uid' => $uid];
+        $this->open = array_values(array_filter($this->open, static fn (Carbon $slot): bool => ! $slot->equalTo($start)));
+
+        return new OutreachBookedAppointment($uid, $start);
+    }
+}

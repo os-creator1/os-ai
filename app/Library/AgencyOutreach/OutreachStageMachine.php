@@ -14,7 +14,7 @@ use App\Enums\AgencyProspecting\AgencyProspectStage;
  *   3  CALL_ASK    reply -> message 3 (the calendar link) -> stage 4, one follow-up scheduled
  *   4  BOOKING     no scripted message: answer a FAQ only; a scheduling/time reply gets the
  *                  link once more (once ever)
- *   5              reserved (conversational scheduling is not part of V1): nothing
+ *   5              conversational scheduling in progress (OutreachScheduler): answer a FAQ only
  *   6 / 99         terminal: never replies
  *
  * Opt-out and rejection are decided here too, so there is exactly one place that
@@ -60,6 +60,14 @@ final class OutreachStageMachine
         }
 
         $answer = $reply->hasFaq() || $faqMatched;
+
+        // Conversational scheduling is in progress (the OutreachScheduler owns it): the scripted sequence stays
+        // quiet, but an ordinary question is still answered from the approved answers.
+        if ($current === AgencyProspectStage::SchedulingConfirmation->value) {
+            return $answer
+                ? new OutreachDecision(OutreachDecision::ANSWER_ONLY, $current, $current, null, true)
+                : new OutreachDecision(OutreachDecision::NONE, $current, $current, reason: 'scheduling_in_progress');
+        }
 
         if ($sequence !== null) {
             return self::sequenced($current, $reply, $sequence, $sent, $answer);
