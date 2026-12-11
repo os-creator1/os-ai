@@ -69,6 +69,7 @@ final class AccountRecordGraph
         'file_campaign_data.user_id',
         'invoices.user_id',
         'keywords.user_id',
+        'mobile_devices.user_id',
         'notifications.user_id',
         'phone_numbers.user_id',
         'plans.user_id',
@@ -111,6 +112,9 @@ final class AccountRecordGraph
         'subscriptions.end_by',
         'website_guided_generation_attempts.created_by_user_id',
         'website_revisions.created_by',
+        'workspace_membership_removals.reinstated_by_user_id',
+        'workspace_membership_removals.removed_by_user_id',
+        'workspace_membership_removals.user_id',
         'workspace_plan_catalog_pricing_changes.actor_user_id',
     ];
 
@@ -251,11 +255,18 @@ final class AccountRecordGraph
      * Delete every selected row, children before parents. Caller supplies the
      * transaction. Throws (so the transaction rolls back) rather than guess.
      */
-    public function purge(AccountRecordSelection $selection): void
+    public function purge(AccountRecordSelection $selection, ?AccountRecordSelection $only = null): void
     {
-        if ($selection->blockers !== [] || $selection->unsupported !== []) {
+        // Blockers are rows elsewhere that name the USER. When only a subset is
+        // purged the user row is retained (anonymized), so they are not in the way.
+        if (($selection->blockers !== [] && $only === null) || $selection->unsupported !== []) {
             throw new RuntimeException('Refusing to purge an account whose graph has blockers.');
         }
+
+        // $only restricts the row deletes to a subset of the selection (the
+        // rows that are NOT retained); operational rows that hang off a
+        // Business by a plain column are still removed for every Business.
+        $doomed = $only ?? $selection;
 
         foreach (ProtectedAccountRecords::ownedByReference() as $table => $columns) {
             foreach ($columns as $column => $root) {
@@ -267,10 +278,10 @@ final class AccountRecordGraph
 
         $tables = array_keys($selection->ids);
 
-        $this->detachNullableReferences($selection, $tables);
+        $this->detachNullableReferences($doomed, $tables);
 
         foreach ($this->deletionOrder($tables) as $table) {
-            foreach (array_chunk($selection->ids[$table] ?? [], self::CHUNK) as $chunk) {
+            foreach (array_chunk($doomed->ids[$table] ?? [], self::CHUNK) as $chunk) {
                 DB::table($table)->whereIn('id', $chunk)->delete();
             }
         }
@@ -282,6 +293,198 @@ final class AccountRecordGraph
                 }
             }
         }
+    }
+
+
+    /**
+     * The rows of the selection that must SURVIVE because protected financial
+     * history hangs off them: every protected row, every row it depends on
+     * (followed upward through the foreign keys, so no constraint is ever
+     * weakened), the user, and any Workspace or Business a no-foreign-key
+     * retained record names. Everything else in the selection may be erased.
+     *
+     * @return array<string, array<int, bool>> table => id => true
+     */
+    public function retainedRows(AccountRecordSelection $selection): array
+    {
+        $keep = ['users' => array_fill_keys($selection->idsOf('users'), true)];
+        $queue = [];
+
+        $retain = function (string $table, int $id) use (&$keep, &$queue): void {
+            if (! isset($keep[$table][$id])) {
+                $keep[$table][$id] = true;
+                $queue[$table][] = $id;
+            }
+        };
+
+        foreach (ProtectedAccountRecords::definitions() as $table => [, $predicate]) {
+            foreach (array_chunk($selection->idsOf($table), self::CHUNK) as $chunk) {
+                $query = DB::table($table)->whereIn('id', $chunk);
+
+                if ($predicate !== null) {
+                    $predicate($query);
+                }
+
+                foreach ($query->pluck('id') as $id) {
+                    $retain($table, (int) $id);
+                }
+            }
+        }
+
+        foreach (ProtectedAccountRecords::retainedByReference() as $table => [, $columns]) {
+            foreach ($columns as $column => $root) {
+                foreach (array_chunk($selection->idsOf($root), self::CHUNK) as $chunk) {
+                    foreach (DB::table($table)->whereIn($column, $chunk)->distinct()->pluck($column) as $id) {
+                        $retain($root, (int) $id);
+                    }
+                }
+            }
+        }
+
+        while ($queue !== []) {
+            $table = array_key_first($queue);
+            $ids = $queue[$table];
+            unset($queue[$table]);
+
+            foreach ($this->foreignKeys() as $fk) {
+                if ($fk['child'] !== $table || $fk['rule'] === 'SET NULL' || ! isset($selection->ids[$fk['parent']])) {
+                    continue;
+                }
+
+                foreach (array_chunk($ids, self::CHUNK) as $chunk) {
+                    foreach (DB::table($table)->whereIn('id', $chunk)->get($fk['columns']) as $row) {
+                        $tuple = array_map(fn (string $c) => $row->{$c}, $fk['columns']);
+
+                        if (in_array(null, $tuple, true)) {
+                            continue;
+                        }
+
+                        $parent = DB::table($fk['parent']);
+
+                        foreach ($fk['parent_columns'] as $i => $column) {
+                            $parent->where($column, $tuple[$i]);
+                        }
+
+                        foreach ($parent->pluck('id') as $id) {
+                            if (in_array((int) $id, $selection->idsOf($fk['parent']), true)) {
+                                $retain($fk['parent'], (int) $id);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        return $keep;
+    }
+
+    /**
+     * Retained rows that carry a person's identity, and the columns to blank.
+     * A nullable column becomes NULL; a NOT NULL one gets a per-row placeholder
+     * (so unique keys stay unique). Only rows in the retained set are touched,
+     * addressed by primary key, never by email.
+     *
+     * @var array<string, array<int, string>>
+     */
+    private const IDENTITY_COLUMNS = [
+        'customers' => ['contact_id', 'company', 'website', 'address', 'city', 'postcode', 'financial_address', 'financial_city', 'financial_postcode', 'tax_number', 'state', 'country', 'phone'],
+        'businesses' => ['industry_other', 'description', 'email', 'phone', 'website_url', 'canonical_domain', 'google_business_profile_url', 'facebook_url', 'instagram_url'],
+        'additional_business_slot_agreements' => ['requesting_customer_email_snapshot'],
+        'additional_business_slot_renewal_charges' => ['requesting_customer_email_snapshot'],
+        'business_billing_contacts' => ['contact_email'],
+        'business_funding_attempts' => ['billing_contact_email_snapshot'],
+        'platform_private_offer_redemptions' => ['accepted_email'],
+        'platform_private_offers' => ['customer_email'],
+        'platform_trial_claims' => ['email_key'],
+        'business_documents' => ['recipient_email_snapshot', 'recipient_phone_snapshot'],
+    ];
+
+    /**
+     * Remove the person from the rows that had to be kept: the user (login,
+     * name, email, tokens), the account owner's profile, the Workspace and
+     * Business names, and identity snapshots on retained financial rows.
+     * Amounts, ids, dates, statuses and provider references are untouched.
+     *
+     * @param  array<string, array<int, bool>>  $keep
+     */
+    public function anonymize(array $keep, string $userUid): void
+    {
+        foreach (array_keys($keep['users'] ?? []) as $id) {
+            DB::table('users')->where('id', $id)->update([
+                'email' => 'deleted-' . $userUid . '@deleted.invalid',
+                'first_name' => 'Deleted',
+                'last_name' => null,
+                'password' => bin2hex(random_bytes(32)),
+                'password_changed_at' => now(),
+                'status' => false,
+                'is_customer' => false,
+                'email_verified_at' => null,
+                'image' => null,
+                'api_token' => null,
+                'remember_token' => null,
+                'invitation_token' => null,
+                'provider' => null,
+                'provider_id' => null,
+                'two_factor' => false,
+                'two_factor_code' => null,
+                'two_factor_expires_at' => null,
+                'two_factor_backup_code' => null,
+                'webhook_url' => null,
+                'dlt_entity_id' => null,
+                'dlt_telemarketer_id' => null,
+                'updated_at' => now(),
+            ]);
+        }
+
+        foreach (array_chunk(array_keys($keep['workspaces'] ?? []), self::CHUNK) as $chunk) {
+            DB::table('workspaces')->whereIn('id', $chunk)->update(['name' => 'Deleted account', 'updated_at' => now()]);
+        }
+
+        foreach (array_chunk(array_keys($keep['businesses'] ?? []), self::CHUNK) as $chunk) {
+            DB::table('businesses')->whereIn('id', $chunk)->update(['name' => 'Deleted business', 'updated_at' => now()]);
+        }
+
+        foreach (self::IDENTITY_COLUMNS as $table => $columns) {
+            $ids = array_keys($keep[$table] ?? []);
+
+            if ($ids === []) {
+                continue;
+            }
+
+            foreach (array_chunk($ids, self::CHUNK) as $chunk) {
+                foreach ($chunk as $id) {
+                    $set = [];
+
+                    foreach ($columns as $column) {
+                        if (! $this->hasColumn($table, $column)) {
+                            continue;
+                        }
+
+                        $set[$column] = $this->isNullable($table, $column) ? null : 'removed-' . $id . '@deleted.invalid';
+                    }
+
+                    if ($set !== []) {
+                        DB::table($table)->where('id', $id)->update($set);
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * The part of a selection that is NOT retained.
+     *
+     * @param  array<string, array<int, bool>>  $keep
+     */
+    public function withoutRetained(AccountRecordSelection $selection, array $keep): AccountRecordSelection
+    {
+        $ids = [];
+
+        foreach ($selection->ids as $table => $list) {
+            $ids[$table] = array_values(array_filter($list, fn (int $id) => ! isset($keep[$table][$id])));
+        }
+
+        return new AccountRecordSelection($ids, $selection->specs, $selection->blockers, $selection->unsupported);
     }
 
     /**

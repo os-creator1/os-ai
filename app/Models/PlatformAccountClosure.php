@@ -22,10 +22,12 @@ class PlatformAccountClosure extends Model
         'preflight' => 'array',
         'steps' => 'array',
         'pending_items' => 'array',
+        'scope' => 'array',
         'attempts' => 'integer',
         'claimed_at' => 'datetime',
         'last_attempt_at' => 'datetime',
         'completed_at' => 'datetime',
+        'released_at' => 'datetime',
     ];
 
     public function generateUid(): void

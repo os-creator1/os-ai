@@ -2,6 +2,7 @@
 
 namespace App\Library\PlatformOwner;
 
+use App\Library\PlatformOwner\AccountDeletion\PermanentlyDeletedAccounts;
 use App\Models\PlatformAccountClosure;
 use App\Models\User;
 use App\Models\Workspace;
@@ -31,7 +32,8 @@ class PlatformUserDirectory
      */
     public function paginate(array $filters = []): LengthAwarePaginator
     {
-        $query = User::query()->select(self::COLUMNS)->where('is_admin', false);
+        $query = User::query()->select(self::COLUMNS)->where('is_admin', false)
+            ->tap(fn ($q) => PermanentlyDeletedAccounts::withoutUsers($q));
 
         $q = trim((string) ($filters['q'] ?? ''));
 
@@ -61,7 +63,8 @@ class PlatformUserDirectory
 
     public function find(string $uid): ?User
     {
-        $user = User::query()->select(self::COLUMNS)->where('is_admin', false)->where('uid', $uid)->first();
+        $user = User::query()->select(self::COLUMNS)->where('is_admin', false)->where('uid', $uid)
+            ->tap(fn ($q) => PermanentlyDeletedAccounts::withoutUsers($q))->first();
 
         if ($user) {
             $this->attachMemberships(collect([$user]));

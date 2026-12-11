@@ -222,7 +222,8 @@ class EloquentBusinessRepository extends EloquentBaseRepository implements Busin
         $filters = Arr::only($filters, ['search', 'status', 'industry']);
         $perPage = max(1, min($perPage, self::MAX_ADMIN_PER_PAGE));
 
-        $query = $this->query()->with(['customer.user', 'workspace:id,uid,name']);
+        $query = $this->query()->with(['customer.user', 'workspace:id,uid,name'])
+            ->tap(fn ($q) => \App\Library\PlatformOwner\AccountDeletion\PermanentlyDeletedAccounts::withoutBusinesses($q, 'businesses.id'));
 
         if (filled($filters['search'] ?? null)) {
             $search = trim((string) $filters['search']);

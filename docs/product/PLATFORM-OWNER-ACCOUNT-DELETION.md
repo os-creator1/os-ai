@@ -76,6 +76,41 @@ owned. `PlatformAccountDeletionTest` pins all of this against the live schema
 (every FK into `users` classified, every `workspace_id`/`business_id` table
 covered, the whole reachable graph orderable).
 
+## Permanently delete account
+
+Danger zone → **Permanently delete account…** (`PlatformAccountClosureManager::requestPermanent()`)
+works on an active account and on one that was already closed. One confirmation
+names the target email and everything that is removed or retained. It keeps
+every refusal above (administrators, the acting user, typed email, stale review,
+provider cancellation before anything else) and then:
+
+1. **Releases the login and the email address in one transaction.** With no
+   protected history every account-owned row is erased. With protected
+   financial/provider history, the user, Workspaces, Businesses and every row
+   those depend on are *kept* (no constraint is weakened) but **anonymized**:
+   the email becomes `deleted-<uid>@deleted.invalid`, names, tokens, profile and
+   contact snapshots are blanked, and amounts, ids, dates and provider ids are
+   untouched. Everything else is erased. Password-reset links keyed by the freed
+   address are deleted in the same transaction.
+2. **Stored files** are removed by the paths recorded in the closure's own scope.
+   If one cannot be removed the closure stays *Closing* with that blocker and a
+   Retry; "Permanently deleted" is shown only once nothing remains.
+
+Stable ids, never the email: the closure records `scope` (user, Workspace and
+Business ids), and retained rows are listed in `platform_account_exclusions`.
+`PermanentlyDeletedAccounts` is the one helper that applies them. Once released,
+every step and retry reads ids, never the address, so a retry after the email
+was given to another account cannot touch that account, and that account counts
+normally. Exclusions are applied to the owner's signup/customer/trial/conversion
+reads (overview, billing metrics, assignment aggregates, Users list and search,
+Workspace and Business lists); revenue and ledger history is not filtered. The
+legacy `all_customers` cache is forgotten at release. All other owner figures are
+live queries (nothing is precomputed).
+
+Limit: the tombstone row (`platform_account_closures.user_email`) keeps the
+address the owner typed, as the operator's own record; no analytics or lookup
+reads it.
+
 ## Known limits (not hidden)
 
 * **Messaging numbers** held at the carrier have no automatic release path for
