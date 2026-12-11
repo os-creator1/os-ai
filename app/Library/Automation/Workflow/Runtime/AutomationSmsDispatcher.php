@@ -4,6 +4,7 @@ namespace App\Library\Automation\Workflow\Runtime;
 
 use App\Library\Automation\Workflow\Contracts\NodeExecutionOutcome;
 use App\Library\Messaging\BusinessMessagingIdentityResolver;
+use App\Library\Snippets\OutboundMessageGuard;
 use App\Library\Messaging\BusinessSmsSendingPath;
 use App\Library\Messaging\DTO\LocationSendContext;
 use App\Library\Messaging\Exceptions\MessagingIdentityConflictException;
@@ -95,6 +96,11 @@ class AutomationSmsDispatcher
         Contacts $contact,
         string $message,
     ): NodeExecutionOutcome {
+        // THE FINAL SEND BOUNDARY. Whatever the step said, a text that still holds a "{{…}}" never goes out.
+        if (OutboundMessageGuard::unresolved($message) !== []) {
+            return NodeExecutionOutcome::failed('unresolved_variable');
+        }
+
         // A contact who has left a Location-limited journey's Location is never
         // texted under it, and the action never uses the Contact's NEW Location.
         $violation = PinnedRunLocation::violation($enrollment, $contact);

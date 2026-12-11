@@ -129,6 +129,7 @@
 
 @section('page-style')
     <link rel="stylesheet" href="{{ asset(mix('css/base/pages/automations-workflow-builder.css')) }}">
+    <link rel="stylesheet" href="{{ asset('css/snippets/snippets.css') }}?v=1">
 @endsection
 
 @section('content')
@@ -317,6 +318,8 @@
     <script src="{{ asset('js/merge-fields/insert-field.js') }}"></script>
     <script src="{{ asset('js/newsletters/email-editor.js') }}"></script>
     <script src="{{ asset('js/newsletters/automation-email.js') }}"></script>
+    <script src="{{ asset('js/snippets/core.js') }}?v=1"></script>
+    <script src="{{ asset('js/snippets/automation-step.js') }}?v=1"></script>
     <script src="{{ asset(mix('js/automations/workflow-builder.js')) }}"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function () {

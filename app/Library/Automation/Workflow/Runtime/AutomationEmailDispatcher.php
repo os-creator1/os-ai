@@ -8,6 +8,7 @@ use App\Enums\BusinessEmail\BusinessEmailSource;
 use App\Exceptions\BusinessEmail\BusinessEmailSendRefusedException;
 use App\Library\Automation\Workflow\Contracts\NodeExecutionOutcome;
 use App\Library\BusinessEmail\BusinessEmailSender;
+use App\Library\Snippets\OutboundMessageGuard;
 use App\Models\AutomationEnrollment;
 use App\Models\AutomationWorkflowNode;
 use App\Models\Business;
@@ -81,6 +82,11 @@ class AutomationEmailDispatcher
         string $body,
         ?string $bodyHtml = null,
     ): NodeExecutionOutcome {
+        // THE FINAL SEND BOUNDARY. Subject, text and html are all checked: nothing with a "{{…}}" in it goes out.
+        if (OutboundMessageGuard::unresolved($subject, $body, $bodyHtml) !== []) {
+            return NodeExecutionOutcome::failed('unresolved_variable');
+        }
+
         $stepRunId = ClaimedStepRun::idFor($node, $enrollment);
 
         if ($stepRunId === null) {

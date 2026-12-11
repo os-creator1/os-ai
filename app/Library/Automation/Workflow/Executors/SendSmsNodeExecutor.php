@@ -7,6 +7,8 @@ use App\Library\Automation\Workflow\Contracts\NodeExecutionOutcome;
 use App\Library\Automation\Workflow\Contracts\NodeExecutor;
 use App\Library\Automation\Workflow\Runtime\AutomationSmsDispatcher;
 use App\Library\Automation\Workflow\Runtime\ContactMergeFields;
+use App\Library\Snippets\SnippetStepContent;
+use App\Library\Snippets\SnippetStepRunner;
 use App\Models\AutomationEnrollment;
 use App\Models\AutomationWorkflowNode;
 use App\Models\Business;
@@ -45,6 +47,18 @@ class SendSmsNodeExecutor implements NodeExecutor
         Contacts $contact,
     ): NodeExecutionOutcome {
         $config = is_array($node->config) ? $node->config : [];
+
+        // "Write new" / "Use a snippet" steps: rendered and checked by the snippet engine (a value the
+        // contact lacks holds the step instead of sending). Steps saved before that have no `source`
+        // and keep the path below untouched.
+        if (SnippetStepContent::isSnippetAware($config)) {
+            $prepared = app(SnippetStepRunner::class)->prepare($node, $enrollment, $business, $contact, 'sms');
+
+            return $prepared instanceof NodeExecutionOutcome
+                ? $prepared
+                : $this->sms->send($node, $enrollment, $business, $contact, $prepared['body']);
+        }
+
         $body = is_string($config['body'] ?? null) ? trim((string) $config['body']) : '';
 
         if ($body === '') {

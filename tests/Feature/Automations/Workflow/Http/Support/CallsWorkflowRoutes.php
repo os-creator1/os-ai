@@ -43,6 +43,7 @@ trait CallsWorkflowRoutes
             ['POST', 'discard-draft', true, false],
             ['POST', 'simulate', true, false],
             ['GET', 'test-contacts', true, false],
+            ['GET', 'snippets', true, false],
             ['POST', 'stop-all', true, false],
             ['GET', 'enrollments.index', true, false],
             ['GET', 'enrollments.logs', true, true],

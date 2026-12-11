@@ -30,6 +30,8 @@ final readonly class NodeExecutionOutcome
         public ?Carbon $resumeAt = null,
         public ?string $safeResultSummary = null,
         public ?string $safeErrorSummary = null,
+        public ?string $waitReason = null,
+        public ?array $waitDetail = null,
     ) {
     }
 
@@ -49,6 +51,18 @@ final readonly class NodeExecutionOutcome
     public static function waitUntil(Carbon $resumeAt): self
     {
         return new self(StepRunStatus::Waiting, resumeAt: $resumeAt);
+    }
+
+    /**
+     * Hold the journey AT this step until something it needs is supplied (a snippet
+     * value the contact does not have yet). No `resume_at`: the wake sweep never
+     * picks it up; a recheck re-claims the same step run once the value exists.
+     *
+     * @param array<string, mixed> $detail what is missing, for the operator
+     */
+    public static function waitForValues(string $reason, array $detail): self
+    {
+        return new self(StepRunStatus::Waiting, safeResultSummary: isset($detail['message']) ? (string) $detail['message'] : null, waitReason: $reason, waitDetail: $detail);
     }
 
     /** The step failed. The advancer applies the version's failure policy. */

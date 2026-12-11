@@ -316,8 +316,39 @@ class NodeTypeRegistry
         return $errors;
     }
 
+    /**
+     * Shape of a "Use a snippet" step (Send SMS / Send email). Whether the snippet still exists and
+     * has the channel is the publish-time verifier's question (it needs the Business).
+     *
+     * @return list<string>|null null when the step is not a snippet step
+     */
+    private function validateSnippetReference(array $config, string $channel): ?array
+    {
+        if (! \App\Library\Snippets\SnippetStepContent::usesSnippet($config)) {
+            return null;
+        }
+
+        if (! is_string($config['snippet_uid'] ?? null) || trim($config['snippet_uid']) === '') {
+            return ['Choose a snippet, or switch to writing the message here.'];
+        }
+
+        if (! \App\Library\Snippets\SnippetStepContent::staysSynced($config)) {
+            $snapshot = \App\Library\Snippets\SnippetStepContent::snapshot($config);
+
+            if (! is_array($snapshot[$channel] ?? null)) {
+                return ['This step has no saved copy of the snippet for this channel. Turn on "Stay synced" or choose the snippet again.'];
+            }
+        }
+
+        return [];
+    }
+
     private function validateSendSms(array $config): array
     {
+        if (($reference = $this->validateSnippetReference($config, 'sms')) !== null) {
+            return $reference;
+        }
+
         $body = $config['body'] ?? null;
 
         if (! is_string($body) || trim($body) === '') {
@@ -333,6 +364,10 @@ class NodeTypeRegistry
 
     private function validateSendEmail(array $config): array
     {
+        if (($reference = $this->validateSnippetReference($config, 'email')) !== null) {
+            return $reference;
+        }
+
         $errors = [];
         $subject = $config['subject'] ?? null;
         $body = $config['body'] ?? null;

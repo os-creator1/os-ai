@@ -57,6 +57,8 @@ class WorkflowActionVerifier
                 WorkflowNodeType::SendQuestionnaire => $this->formLink($business, $config, $references, true),
                 WorkflowNodeType::CreateSendProposal => $this->proposal($business, $config, $references),
                 WorkflowNodeType::RequestPayment => $this->payment($business, $config, $trigger, $references),
+                WorkflowNodeType::SendSms => $this->snippetStep($business, $config, 'sms'),
+                WorkflowNodeType::SendEmail => $this->snippetStep($business, $config, 'email'),
                 default => [],
             };
 
@@ -66,6 +68,23 @@ class WorkflowActionVerifier
         }
 
         return $errors;
+    }
+
+    /**
+     * A "Use a snippet" step: the snippet must be THIS Business's and have content for the step's channel
+     * (a synced step reads it live; a saved-copy step needs its copy). Surfaced here, before any delivery.
+     *
+     * @return list<string>
+     */
+    private function snippetStep(Business $business, array $config, string $channel): array
+    {
+        if (! \App\Library\Snippets\SnippetStepContent::usesSnippet($config)) {
+            return [];
+        }
+
+        $found = app(\App\Library\Snippets\SnippetStepContent::class)->resolve($config, $business, $channel);
+
+        return $found['problem'] === null ? [] : [\App\Library\Snippets\SnippetStepContent::describe($found['problem'])];
     }
 
     /** @return list<string> */
