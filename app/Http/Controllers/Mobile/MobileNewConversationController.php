@@ -172,7 +172,7 @@ class MobileNewConversationController extends MobileController
             $payload = $response?->getData();
 
             return response()->json(['error' => [
-                'code' => ($payload->reason ?? null) === 'opted_out' ? 'opted_out' : ($bubble?->send_failure_reason ?? 'send_refused'),
+                'code' => ($payload->reason ?? null) === 'opted_out' ? 'opted_out' : (($payload->reason ?? null) === 'unresolved_variable' ? 'unresolved_variable' : ($bubble?->send_failure_reason ?? 'send_refused')),
                 'message' => ($payload->message ?? null) ?: 'This message could not be sent.',
                 'retryable' => false,
                 'send_uid' => $bubble?->send_uid,
