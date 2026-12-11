@@ -21,6 +21,12 @@
       "business_uid": null,
       "origins": ["https://motiongrovebooth.com", "https://www.motiongrovebooth.com", "https://zandz360.com", "https://www.zandz360.com"],
       "hosts": ["zandz360.com"]
+    },
+    "weddingsbydaniel": {
+      "business_name": "Weddings and Events by Daniel",
+      "phone": "+19099292017",
+      "business_uid": null,
+      "origins": ["https://motiongrovebooth.com", "https://www.motiongrovebooth.com", "https://weddingsandeventsbydaniel.com", "https://www.weddingsandeventsbydaniel.com"]
     }
   }
 }

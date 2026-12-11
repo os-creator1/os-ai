@@ -1,0 +1,67 @@
+{
+ "title": "",
+ "description": "",
+ "bands": [
+  {
+   "children": [
+    {
+     "t": "heading",
+     "tag": "h1",
+     "text": "Event planning, DJ & lighting for every event"
+    },
+    {
+     "t": "html",
+     "html": "<p>Daniel specializes in weddings, quinceañeras and company events, and his team also DJs formal events, school dances and private parties. The same planning, sound and lighting adapt to each.</p>"
+    },
+    {
+     "t": "btn",
+     "text": "Request a quote",
+     "href": "#book"
+    },
+    {
+     "t": "btn",
+     "text": "Call or text 909-929-2017",
+     "href": "tel:+19099292017"
+    }
+   ]
+  },
+  {
+   "children": [
+    {
+     "t": "heading",
+     "tag": "h2",
+     "text": "Choose your event"
+    },
+    {
+     "t": "list",
+     "items": [
+      {
+       "text": "Weddings: planning, officiant, DJ and lighting",
+       "href": "/events/weddings/"
+      },
+      {
+       "text": "Quinceañeras: court dance, DJ and lighting",
+       "href": "/events/quinceaneras/"
+      },
+      {
+       "text": "Company and corporate events",
+       "href": "/events/corporate-events/"
+      },
+      {
+       "text": "School dances, proms and school events",
+       "href": "/events/school-events/"
+      },
+      {
+       "text": "Birthdays and private parties",
+       "href": "/events/birthdays-private-parties/"
+      }
+     ]
+    },
+    {
+     "t": "html",
+     "html": "<p>Not sure which fits? Tell us your date, venue and guest count and Daniel will put the right services together. Weddings and Events by Daniel works from the High Desert across Southern California and Las Vegas, and the instant-quote categories on Daniel's own site follow the same split: non-formal events, formal events, school events, company events, wedding officiant and event planner. Whichever you choose, the booking starts with a planning conversation, and the DJ, sound, lighting and booths come from one company, Your Elite DJ, so nobody is meeting the other vendors for the first time at your event.</p>"
+    }
+   ]
+  }
+ ]
+}

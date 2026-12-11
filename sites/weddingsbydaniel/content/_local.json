@@ -1,0 +1,197 @@
+{
+ "Victorville": {
+  "venues": [
+   [
+    "Emperador Banquet Hall",
+    "Banquet hall at 15010 Circle Drive for weddings, Sweet 16s and quinceañeras."
+   ],
+   [
+    "Holiday Inn Victorville",
+    "Hotel with banquet space for large receptions and smaller rooms for showers and rehearsal dinners."
+   ],
+   [
+    "City of Victorville facility rentals",
+    "City-run recreation rooms and halls that families rent for parties and celebrations."
+   ]
+  ],
+  "vendors": [
+   [
+    "Flowers By Gina Jones",
+    "Florist",
+    "Victorville wedding florist listed on The Knot and WeddingWire."
+   ],
+   [
+    "Lydia's Edible Art",
+    "Cakes",
+    "Victorville baker who makes custom specialty wedding cakes."
+   ]
+  ]
+ },
+ "Hesperia": {
+  "venues": [
+   [
+    "Nimari Sky Event Center",
+    "Private event property on Foley Road in Oak Hills for ceremonies, receptions and parties."
+   ],
+   [
+    "Courtyard Victorville Hesperia",
+    "Marriott hotel that caters weddings and quinceañeras and holds room blocks for guests."
+   ],
+   [
+    "Hesperia Lake Park",
+    "Picnic areas run by the Hesperia Recreation and Park District for casual outdoor celebrations."
+   ]
+  ],
+  "vendors": [
+   [
+    "Sweet Addictions Cakery",
+    "Cakes",
+    "Hesperia cake maker that couples recommend for wedding cakes."
+   ],
+   [
+    "Flowers By Gina Jones",
+    "Florist",
+    "Wedding florist in neighbouring Victorville, listed on The Knot and WeddingWire."
+   ]
+  ]
+ },
+ "Apple Valley": {
+  "venues": [
+   [
+    "Blue Barn Events",
+    "Rustic barn and ranch venue on Esaws Avenue on the edge of Apple Valley."
+   ],
+   [
+    "Apple Valley Golf Course",
+    "Town golf course whose weddings room seats up to 120 guests, with food made on site."
+   ],
+   [
+    "James A. Woody Community Center",
+    "Town-run auditorium for up to 200 dining guests, often booked for quinceañeras."
+   ],
+   [
+    "Apple Valley Conference Center",
+    "The town's largest rental room, for up to 200 guests at tables."
+   ]
+  ],
+  "vendors": [
+   [
+    "Flowers By Gina Jones",
+    "Florist",
+    "High Desert wedding florist based in neighbouring Victorville."
+   ],
+   [
+    "Lydia's Edible Art",
+    "Cakes",
+    "Custom specialty wedding cakes from neighbouring Victorville."
+   ]
+  ]
+ },
+ "San Bernardino": {
+  "venues": [
+   [
+    "The 320 Premier Hall",
+    "Downtown banquet hall in one of San Bernardino's oldest and grandest buildings."
+   ],
+   [
+    "Uptowner Banquet Hall",
+    "All-inclusive banquet hall for receptions of up to 350 guests."
+   ],
+   [
+    "Hilltop View Banquet Hall",
+    "Hall and restaurant overlooking the San Bernardino Valley, for ceremonies and receptions."
+   ],
+   [
+    "DoubleTree by Hilton San Bernardino",
+    "Hotel with more than 10,000 square feet of event space."
+   ]
+  ],
+  "vendors": [
+   [
+    "Casa De Flores",
+    "Florist",
+    "San Bernardino bridal and flower shop that travels for weddings."
+   ],
+   [
+    "A. Martinez Flowers",
+    "Florist",
+    "Wedding flowers on North Waterman Avenue."
+   ],
+   [
+    "Sugarbee Custom Bake Shop",
+    "Cakes",
+    "Custom cakes for events large and small, in nearby Redlands."
+   ]
+  ]
+ },
+ "Riverside": {
+  "venues": [
+   [
+    "The Mission Inn Hotel & Spa",
+    "Historic downtown hotel with the St. Francis of Assisi chapel and several reception rooms."
+   ],
+   [
+    "Riverside Art Museum",
+    "Gallery venue in the historic Mission Inn district for up to 150 guests."
+   ],
+   [
+    "My Love Wedding Chapel",
+    "Small Riverside chapel for intimate ceremonies of up to 80 guests."
+   ]
+  ],
+  "vendors": [
+   [
+    "Riverside Mission Florist",
+    "Florist",
+    "Riverside wedding florist known for working with every budget."
+   ],
+   [
+    "Stephy's Cakery",
+    "Cakes",
+    "Riverside wedding cakes in many styles and sizes."
+   ],
+   [
+    "Wonderland Bake Shop",
+    "Bakery",
+    "Bake shop in the heart of downtown Riverside."
+   ]
+  ]
+ },
+ "San Diego": {
+  "venues": [
+   [
+    "The Prado at Balboa Park",
+    "Spanish Revival restaurant and event rooms in the middle of Balboa Park."
+   ],
+   [
+    "Hilton San Diego Bayfront",
+    "Bayfront hotel with ballrooms and terraces over San Diego Bay."
+   ],
+   [
+    "The Cuvier Club",
+    "La Jolla event venue with Pacific Ocean views."
+   ],
+   [
+    "Grand Tradition Estate & Gardens",
+    "Fallbrook estate with gardens and waterfalls, hosting weddings for 40 years."
+   ]
+  ],
+  "vendors": [
+   [
+    "Liz's Flowers",
+    "Florist",
+    "San Diego florist of over three decades, with delivery and set-up across the county."
+   ],
+   [
+    "Twiggs Bakery",
+    "Cakes",
+    "Wedding cakes and dessert buffets for San Diego, La Jolla and Coronado."
+   ],
+   [
+    "The French Gourmet",
+    "Bakery",
+    "Bakery and caterer making wedding cakes since 1979."
+   ]
+  ]
+ }
+}

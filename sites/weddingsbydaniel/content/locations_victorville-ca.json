@@ -1,0 +1,75 @@
+{
+ "title": "",
+ "description": "",
+ "bands": [
+  {
+   "children": [
+    {
+     "t": "heading",
+     "tag": "h1",
+     "text": "Wedding planner & DJ in Victorville, CA"
+    },
+    {
+     "t": "html",
+     "html": "<p>Victorville is home. Weddings and Events by Daniel is based here in the High Desert, which makes Victorville receptions the easiest for the team to plan: the DJ, the sound, the lighting and the booth all come from just up the road, and Daniel can meet you in person to plan.</p>"
+    },
+    {
+     "t": "btn",
+     "text": "Request a quote",
+     "href": "#book"
+    },
+    {
+     "t": "btn",
+     "text": "Call or text 909-929-2017",
+     "href": "tel:+19099292017"
+    }
+   ]
+  },
+  {
+   "children": [
+    {
+     "t": "box",
+     "children": [
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "img",
+         "src": "https://your-elitedj.com/wp-content/uploads/2017/01/IMG_6938-X2.jpg",
+         "alt": ""
+        }
+       ]
+      },
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "heading",
+         "tag": "h2",
+         "text": "Planning a Victorville wedding or quinceañera"
+        },
+        {
+         "t": "html",
+         "html": "<p>Victorville celebrations often take place in banquet halls and hotel ballrooms along the I-15 corridor, and many families book the hall, the DJ, the lighting and the photo booth for the same weekend. Uplighting and a monogram change a plain banquet room more than any other rental, and a full dance floor is what guests remember. Book the DJ early for spring and fall Saturdays.</p>"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "children": [
+    {
+     "t": "heading",
+     "tag": "h2",
+     "text": "Local planning, face to face"
+    },
+    {
+     "t": "html",
+     "html": "<p>Being based in Victorville means planning meetings can be face to face, and the rehearsal is an easy drive for the team: for the Contreras wedding, Daniel arranged the rehearsal four days before the big day. High Desert summers are hot, so outdoor ceremonies here usually start in the early evening, with the DJ, sound and uplights set and tested before the first guest arrives.</p>"
+    }
+   ]
+  }
+ ]
+}

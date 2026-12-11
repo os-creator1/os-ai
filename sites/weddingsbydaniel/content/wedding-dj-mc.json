@@ -1,0 +1,115 @@
+{
+ "title": "",
+ "description": "",
+ "bands": [
+  {
+   "children": [
+    {
+     "t": "heading",
+     "tag": "h1",
+     "text": "Wedding DJ & MC services"
+    },
+    {
+     "t": "html",
+     "html": "<p>Daniel started in events as a DJ in 1996, and the DJ is still at the heart of what his team does. Weddings by Daniel is part of Your Elite DJ, so your DJ, sound and lighting come from the same company that plans your day.</p>"
+    },
+    {
+     "t": "btn",
+     "text": "Request a quote",
+     "href": "#book"
+    },
+    {
+     "t": "btn",
+     "text": "Call or text 909-929-2017",
+     "href": "tel:+19099292017"
+    }
+   ]
+  },
+  {
+   "children": [
+    {
+     "t": "box",
+     "children": [
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "img",
+         "src": "https://static.wixstatic.com/media/0c9cdf_ea6be51fb6374b2a994741c6aae7baa0~mv2.jpg",
+         "alt": ""
+        }
+       ]
+      },
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "heading",
+         "tag": "h2",
+         "text": "More than a DJ: your master of ceremonies"
+        },
+        {
+         "t": "html",
+         "html": "<p>Your Elite DJ's DJs perform in formal attire and act as your personal master of ceremonies: grand entrance, announcements, toasts, games and the last dance. They arrive early and set up and break down on their own time, and every booking starts with a pre-planning meeting, face to face, by phone or by video call, to go over your event and match you to your DJ.</p>"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "children": [
+    {
+     "t": "heading",
+     "tag": "h2",
+     "text": "What comes with your DJ"
+    },
+    {
+     "t": "list",
+     "items": [
+      {
+       "text": "Professional sound system and wireless microphones"
+      },
+      {
+       "text": "Dance lighting, with uplighting and monograms on request"
+      },
+      {
+       "text": "A wide variety of music, planned with you through online planning tools"
+      },
+      {
+       "text": "A pre-planning meeting before the event"
+      },
+      {
+       "text": "Formal attire and a DJ who also MCs"
+      },
+      {
+       "text": "A fully licensed and insured company"
+      }
+     ]
+    },
+    {
+     "t": "html",
+     "html": "<p>Add-ons include wireless and DMX light design, karaoke, custom projection, a projector and screen, a fog machine and dancing on a cloud. See <a href=\"/cold-sparks-dancing-on-a-cloud/\">cold sparks and dancing on a cloud</a>.</p>"
+    }
+   ]
+  },
+  {
+   "children": [
+    {
+     "t": "heading",
+     "tag": "h2",
+     "text": "See the energy"
+    },
+    {
+     "t": "video",
+     "src": "https://video.wixstatic.com/video/0c9cdf_c9c1981ea6944c38b90efa9ad0212f3b/720p/mp4/file.mp4"
+    },
+    {
+     "t": "html",
+     "html": "<p>A highlight reel from Daniel's receptions. Couples write about the same thing again and again: the floor stays full. Patrick and Nancy said the only thing that stopped the dancing was the sparkler exit.</p>"
+    }
+   ]
+  }
+ ]
+}

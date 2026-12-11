@@ -1,0 +1,75 @@
+{
+ "title": "",
+ "description": "",
+ "bands": [
+  {
+   "children": [
+    {
+     "t": "heading",
+     "tag": "h1",
+     "text": "Wedding planner & DJ in Apple Valley, CA"
+    },
+    {
+     "t": "html",
+     "html": "<p>Apple Valley sits a short drive from Daniel's Victorville base. Weddings, quinceañeras and company events here get the same planning, ceremony, DJ, lighting and booth services as everywhere else, from a team that works the High Desert every weekend.</p>"
+    },
+    {
+     "t": "btn",
+     "text": "Request a quote",
+     "href": "#book"
+    },
+    {
+     "t": "btn",
+     "text": "Call or text 909-929-2017",
+     "href": "tel:+19099292017"
+    }
+   ]
+  },
+  {
+   "children": [
+    {
+     "t": "box",
+     "children": [
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "img",
+         "src": "https://your-elitedj.com/wp-content/uploads/2017/01/Photo-Mar-21-6-11-47-PM.jpg",
+         "alt": ""
+        }
+       ]
+      },
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "heading",
+         "tag": "h2",
+         "text": "Apple Valley venues and parties"
+        },
+        {
+         "t": "html",
+         "html": "<p>Apple Valley has town-run halls that families rent for quinceañeras and receptions, a golf course with a wedding room and rustic barn properties on the edge of town. Town halls are plain rooms, and that is where uplighting, a monogram and a lit dance floor make the biggest difference. Ask the venue about security, decoration rules and end times before you book the DJ.</p>"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "children": [
+    {
+     "t": "heading",
+     "tag": "h2",
+     "text": "Booking a town hall in Apple Valley"
+    },
+    {
+     "t": "html",
+     "html": "<p>The Town of Apple Valley's rental packages require security guards, billed separately, and leave out linens, chair covers and table decorations. That makes lighting and a monogram the quickest way to dress a town hall, because they change the whole room without anything on the tables. Bring the hall's end time to your planning meeting so the DJ can build the timeline around it.</p>"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,75 @@
+{
+ "title": "",
+ "description": "",
+ "bands": [
+  {
+   "children": [
+    {
+     "t": "heading",
+     "tag": "h1",
+     "text": "Wedding planner & DJ in Riverside, CA"
+    },
+    {
+     "t": "html",
+     "html": "<p>Riverside is on the list of areas Daniel serves on both of his sites. From downtown's historic Mission Inn district to banquet halls and chapels across the city, the team brings planning, the officiant, the DJ and MC, lighting and booths.</p>"
+    },
+    {
+     "t": "btn",
+     "text": "Request a quote",
+     "href": "#book"
+    },
+    {
+     "t": "btn",
+     "text": "Call or text 909-929-2017",
+     "href": "tel:+19099292017"
+    }
+   ]
+  },
+  {
+   "children": [
+    {
+     "t": "box",
+     "children": [
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "img",
+         "src": "https://your-elitedj.com/wp-content/uploads/2017/01/Photo-Apr-02-8-57-04-PM.jpg",
+         "alt": ""
+        }
+       ]
+      },
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "heading",
+         "tag": "h2",
+         "text": "Weddings in historic Riverside"
+        },
+        {
+         "t": "html",
+         "html": "<p>Riverside's downtown venues are historic buildings with their own rules on candles, effects and load-in, so a planner who coordinates with the venue matters. Ask early whether cold sparks or fog are allowed, and plan the timeline around the venue's end time. Riverside's museums and chapels also suit smaller ceremonies with a reception elsewhere.</p>"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "children": [
+    {
+     "t": "heading",
+     "tag": "h2",
+     "text": "Chapels and the Mission Inn"
+    },
+    {
+     "t": "html",
+     "html": "<p>The Mission Inn has its own chapel, St. Francis of Assisi, and the Riverside Art Museum next to it hosts receptions of up to about 150 guests. When the ceremony and reception are in different buildings, a coordinator and an MC keep guests moving and the timeline on track, and the officiant's sound system goes wherever the vows are said.</p>"
+    }
+   ]
+  }
+ ]
+}

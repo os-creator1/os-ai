@@ -1,0 +1,184 @@
+{
+ "title": "",
+ "description": "",
+ "bands": [
+  {
+   "children": [
+    {
+     "t": "heading",
+     "tag": "h1",
+     "text": "Wedding officiant service"
+    },
+    {
+     "t": "html",
+     "html": "<p>Your ceremony is a once-in-a-lifetime moment that needs to be perfect. Daniel works with you to create the ceremony of your dreams. He likes to get to know you a few months before, so he can write a ceremony that fits your values and any special items you would like to add.</p>"
+    },
+    {
+     "t": "btn",
+     "text": "Request a quote",
+     "href": "#book"
+    },
+    {
+     "t": "btn",
+     "text": "Call or text 909-929-2017",
+     "href": "tel:+19099292017"
+    }
+   ]
+  },
+  {
+   "children": [
+    {
+     "t": "box",
+     "children": [
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "img",
+         "src": "https://static.wixstatic.com/media/0c9cdf_5ea1ff97bc6544c5b9a76834fec96db4~mv2.png",
+         "alt": ""
+        }
+       ]
+      },
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "heading",
+         "tag": "h2",
+         "text": "Both officiant packages come with"
+        },
+        {
+         "t": "list",
+         "items": [
+          {
+           "text": "Officiant service"
+          },
+          {
+           "text": "Sound system"
+          },
+          {
+           "text": "2 wireless microphones"
+          },
+          {
+           "text": "Ceremony audio recording"
+          }
+         ]
+        },
+        {
+         "t": "html",
+         "html": "<p>Every word of your ceremony is heard by your guests, and you keep a recording of it afterwards.</p>"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "children": [
+    {
+     "t": "heading",
+     "tag": "h2",
+     "text": "Choose your ceremony package"
+    },
+    {
+     "t": "box",
+     "children": [
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "heading",
+         "tag": "h3",
+         "text": "Ceremony & Cocktail"
+        },
+        {
+         "t": "html",
+         "html": "<p>Daniel officiates and plans the ceremony, and the package adds ceremony music and one hour of cocktail music. The cocktail hour must be at the same location as the ceremony.</p>"
+        }
+       ]
+      },
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "heading",
+         "tag": "h3",
+         "text": "Elite Package"
+        },
+        {
+         "t": "html",
+         "html": "<p>Ceremony officiant, cocktail music and your reception DJ in one booking. The reception DJ price is added to the grand total, so your whole day, from vows to last dance, has one team behind it.</p>"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "t": "html",
+     "html": "<p>Call or text 909-929-2017 for current prices, or <a href=\"#book\">request a quote</a> with your date.</p>"
+    }
+   ]
+  },
+  {
+   "children": [
+    {
+     "t": "box",
+     "children": [
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "img",
+         "src": "https://static.wixstatic.com/media/0c9cdf_c8b9e7e4a77a4530b192ff58f52ff4d5~mv2.jpg",
+         "alt": ""
+        }
+       ]
+      },
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "heading",
+         "tag": "h2",
+         "text": "Ceremonies in any setting"
+        },
+        {
+         "t": "html",
+         "html": "<p>Daniel has married couples under a wooden arch in the open desert and in a garden gazebo, and he brings the sound system with him, so an outdoor ceremony sounds as clear as one indoors. When both families need it, the ceremony can be translated: at Patrick and Nancy's wedding, DJ Ivan translated the ceremony and made announcements in Spanish and English.</p>"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "children": [
+    {
+     "t": "heading",
+     "tag": "h2",
+     "text": "Officiant questions"
+    },
+    {
+     "t": "faq",
+     "items": [
+      {
+       "q": "When should we book the officiant?",
+       "a": "<p>Early. Daniel likes to get to know you a few months before the wedding, so he has time to write a ceremony around your values and any special items you want to include.</p>"
+      },
+      {
+       "q": "Can the officiant also be our DJ?",
+       "a": "<p>Yes. The Elite Package combines the ceremony officiant, cocktail music and the reception DJ; the reception DJ price is added to the grand total.</p>"
+      },
+      {
+       "q": "Do we get a recording of the ceremony?",
+       "a": "<p>Yes. Both packages include a ceremony audio recording, along with the sound system and two wireless microphones.</p>"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,75 @@
+{
+ "title": "",
+ "description": "",
+ "bands": [
+  {
+   "children": [
+    {
+     "t": "heading",
+     "tag": "h1",
+     "text": "Wedding planner & DJ in San Bernardino, CA"
+    },
+    {
+     "t": "html",
+     "html": "<p>Daniel's own site names San Bernardino among the areas he serves, and his About page calls him a wedding planner for the High Desert and San Bernardino. Down the Cajon Pass, San Bernardino weddings and quinceañeras get the full team.</p>"
+    },
+    {
+     "t": "btn",
+     "text": "Request a quote",
+     "href": "#book"
+    },
+    {
+     "t": "btn",
+     "text": "Call or text 909-929-2017",
+     "href": "tel:+19099292017"
+    }
+   ]
+  },
+  {
+   "children": [
+    {
+     "t": "box",
+     "children": [
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "img",
+         "src": "https://your-elitedj.com/wp-content/uploads/2017/01/Photo-Oct-05-3-14-03-PM.jpg",
+         "alt": ""
+        }
+       ]
+      },
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "heading",
+         "tag": "h2",
+         "text": "San Bernardino banquet halls and ballrooms"
+        },
+        {
+         "t": "html",
+         "html": "<p>San Bernardino has some of the Inland Empire's largest banquet halls, from historic downtown buildings to halls on the hills above the valley. Big rooms need sound that reaches every table and lighting that fills the walls: the team includes live sound engineers and lighting engineers for exactly that. Two-language announcements are available, as couples have asked for.</p>"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "children": [
+    {
+     "t": "heading",
+     "tag": "h2",
+     "text": "Down the pass to San Bernardino"
+    },
+    {
+     "t": "html",
+     "html": "<p>From the team's Victorville base, San Bernardino is a drive down the Cajon Pass on Interstate 15, so the crew plans load-in time around traffic on the pass. Downtown halls such as The 320 Premier Hall sit in historic buildings, and hillside halls overlook the valley; both suit the large guest lists of family weddings and quinceañeras.</p>"
+    }
+   ]
+  }
+ ]
+}

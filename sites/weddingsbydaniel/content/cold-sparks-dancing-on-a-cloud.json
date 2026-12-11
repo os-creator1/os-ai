@@ -1,0 +1,96 @@
+{
+ "title": "",
+ "description": "",
+ "bands": [
+  {
+   "children": [
+    {
+     "t": "heading",
+     "tag": "h1",
+     "text": "Cold sparks & dancing on a cloud"
+    },
+    {
+     "t": "html",
+     "html": "<p>For the first dance, the grand entrance or the last song, a few special effects make the moment. Daniel's services include cold sparks, and Your Elite DJ offers dancing on a cloud, a fog machine on request and a fog geyser.</p>"
+    },
+    {
+     "t": "btn",
+     "text": "Request a quote",
+     "href": "#book"
+    },
+    {
+     "t": "btn",
+     "text": "Call or text 909-929-2017",
+     "href": "tel:+19099292017"
+    }
+   ]
+  },
+  {
+   "children": [
+    {
+     "t": "box",
+     "children": [
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "img",
+         "src": "https://your-elitedj.com/wp-content/uploads/2020/12/Best-dj-near-me-wedding-quinceanera-dj-and-photo-booth-for-birthdays-party-san-bernardino-victorville-apple-valley-riverside-san-diego-LA-OC-green-screen-uplights-with-dj-near-me.jpg#cropped",
+         "alt": ""
+        }
+       ]
+      },
+      {
+       "t": "box",
+       "children": [
+        {
+         "t": "heading",
+         "tag": "h2",
+         "text": "Dancing on a cloud"
+        },
+        {
+         "t": "html",
+         "html": "<p>A thick, low layer of fog covers the dance floor so the two of you look like you are dancing on a cloud. It stays low, so photos show your faces and your dress clearly, and it pairs well with cold spark fountains on either side of the floor.</p>"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "children": [
+    {
+     "t": "heading",
+     "tag": "h2",
+     "text": "Cold sparks"
+    },
+    {
+     "t": "html",
+     "html": "<p>Cold spark fountains add a shower of sparks for entrances and first dances, indoors or out; ask your venue about its rules when you book. Couples love a send-off too: at Patrick and Nancy's wedding, the only thing that stopped the dancing was the sparkler exit.</p><p>Effects are add-ons to a DJ booking or a package. Tell us your venue and the moment you have in mind, and we will tell you what fits.</p>"
+    },
+    {
+     "t": "list",
+     "items": [
+      {
+       "text": "Wedding DJ and MC",
+       "href": "/wedding-dj-mc/"
+      },
+      {
+       "text": "Uplighting, monograms and gobo lighting",
+       "href": "/uplighting-monogram-gobo/"
+      },
+      {
+       "text": "Weddings",
+       "href": "/events/weddings/"
+      },
+      {
+       "text": "Quinceañeras",
+       "href": "/events/quinceaneras/"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
