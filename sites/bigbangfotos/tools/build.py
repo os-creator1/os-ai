@@ -90,8 +90,9 @@ EVENTS = [("wedding-photo-booth", "Wedding photo booth rental in Atlanta", "Wedd
 CITIES = [("atlanta", "Atlanta"), ("smyrna", "Smyrna"), ("marietta", "Marietta"), ("sandy-springs", "Sandy Springs"),
           ("roswell", "Roswell"), ("alpharetta", "Alpharetta"), ("cumming", "Cumming")]
 CITY_NAME = dict(CITIES)
+PHOTO = ("event-photographer", "Event photographer in Atlanta, GA", "Photography")
 ANCHOR = {s: t for s, t, _ in BOOTHS + EVENTS}
-ANCHOR.update({"photo-booth-rental": "Photo booth rental in Atlanta", "gallery": "Photo booth gallery from Atlanta events",
+ANCHOR.update({PHOTO[0]: PHOTO[1], "photo-booth-rental": "Photo booth rental in Atlanta", "gallery": "Photo booth gallery from Atlanta events",
                "locations": "Photo booth rental locations near Atlanta", "contact": "Contact Big Bang Fotos in Atlanta",
                "get-a-quote": "Get a photo booth quote in Atlanta", "about": "About Big Bang Fotos", "faq": "Photo booth rental FAQ"})
 for k, n in CITIES:
@@ -227,10 +228,10 @@ def header_html(ctx):
     event_items = "".join('<li><a href="%s">%s</a></li>' % (ctx.url(s), esc(t)) for s, t, _ in EVENTS)
     city_items = '<li><a href="%s">All service areas</a></li>' % ctx.url("locations")
     mobile = ('<a href="%s">Home</a><a href="%s">Photo booth rental</a><div class="sub">%s</div><a href="%s">Events</a><div class="sub">%s</div>'
-              '<a href="%s">Locations</a><a href="%s">Gallery</a><a href="%s">About</a><a href="%s">FAQ</a><a href="%s">Contact</a><a href="%s">Get a quote</a>'
+              '<a href="%s">Event photographer</a><a href="%s">Locations</a><a href="%s">Gallery</a><a href="%s">About</a><a href="%s">FAQ</a><a href="%s">Contact</a><a href="%s">Get a quote</a>'
               % (ctx.url("home"), ctx.url("photo-booth-rental"), "".join('<a href="%s">%s</a>' % (ctx.url(s), esc(n)) for s, _, n in BOOTHS),
                  ctx.url("private-events"), "".join('<a href="%s">%s</a>' % (ctx.url(s), esc(n)) for s, _, n in EVENTS),
-                 ctx.url("locations"), ctx.url("gallery"), ctx.url("about"), ctx.url("faq"), ctx.url("contact"), ctx.url("get-a-quote")))
+                 ctx.url(PHOTO[0]), ctx.url("locations"), ctx.url("gallery"), ctx.url("about"), ctx.url("faq"), ctx.url("contact"), ctx.url("get-a-quote")))
     return ('<a class="skip" href="#main">Skip to content</a>'
             '<div class="topbar">Atlanta, GA · Weddings · Corporate · Brand activations · <a href="tel:%s">%s</a></div>'
             '<header class="site-header"><div class="wrap head"><a class="logo" href="%s" aria-label="Big Bang Fotos home">'
@@ -238,12 +239,12 @@ def header_html(ctx):
             '<nav class="nav" aria-label="Main"><div class="dd"><button type="button" aria-expanded="false">Photo booths ▾</button><ul>'
             '<li><a href="%s">All photo booth rentals</a></li>%s</ul></div>'
             '<div class="dd"><button type="button" aria-expanded="false">Events ▾</button><ul>%s</ul></div>'
-            '<a href="%s">Locations</a><a href="%s">Gallery</a><a href="%s">About</a><a href="%s">FAQ</a><a href="%s">Contact</a>'
+            '<a href="%s">Photography</a><a href="%s">Locations</a><a href="%s">Gallery</a><a href="%s">About</a><a href="%s">FAQ</a><a href="%s">Contact</a>'
             '<a class="cta" href="%s">Get a quote</a></nav>'
             '<button type="button" class="menu-btn" data-menu aria-expanded="false" aria-controls="mobile-nav">Menu</button></div></header>'
             '<div class="mobile-nav" id="mobile-nav"><button type="button" class="menu-btn" data-menu aria-expanded="false">Close</button>%s</div>'
             % (BIZ["tel"], BIZ["phone"], ctx.url("home"), STAR, ctx.url("photo-booth-rental"), booth_items, event_items,
-               ctx.url("locations"), ctx.url("gallery"), ctx.url("about"), ctx.url("faq"), ctx.url("contact"), ctx.url("get-a-quote"), mobile))
+               ctx.url(PHOTO[0]), ctx.url("locations"), ctx.url("gallery"), ctx.url("about"), ctx.url("faq"), ctx.url("contact"), ctx.url("get-a-quote"), mobile))
 
 
 def footer_html(ctx):
@@ -259,7 +260,7 @@ def footer_html(ctx):
             % (ctx.url("home"), STAR, esc(addr), BIZ["tel"], BIZ["phone"], BIZ["email"], BIZ["email"], BIZ["hours"],
                esc(BIZ["gbp"]), esc(BIZ["gbp_reviews"]), esc(BIZ["review"]), esc(BIZ["instagram"]),
                col("Photo booths", [(s, t) for s, t, _ in BOOTHS]),
-               col("Events & more", [(s, n) for s, _, n in EVENTS] + [("gallery", "Gallery"), ("about", "About us"), ("faq", "FAQ"), ("contact", "Contact"), ("get-a-quote", "Get a quote")]),
+               col("Events & more", [(s, n) for s, _, n in EVENTS] + [PHOTO[0:1] + ("Event photographer",), ("gallery", "Gallery"), ("about", "About us"), ("faq", "FAQ"), ("contact", "Contact"), ("get-a-quote", "Get a quote")]),
                col("Service areas", [("locations_%s-ga" % k, n + ", GA") for k, n in CITIES]), esc(addr)))
 
 
@@ -304,6 +305,14 @@ def jsonld(ctx, extra):
         blocks.append({"@context": "https://schema.org", "@type": "FAQPage",
                        "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in ctx.faqs]})
     return "".join('<script type="application/ld+json">%s</script>' % json.dumps(b, ensure_ascii=False) for b in blocks)
+
+
+def photo_ld(slug):
+    s = SEO[slug]
+    return [{"@context": "https://schema.org", "@type": "Service", "name": s["h1"], "serviceType": "Event photography",
+             "description": s["description"], "url": ORIGIN + "/" + path_of(slug),
+             "provider": {"@type": "LocalBusiness", "@id": ORIGIN + "/#business", "name": BIZ["name"]},
+             "areaServed": {"@type": "State", "name": "Georgia"}}]
 
 
 def service_ld(slug):
@@ -443,11 +452,13 @@ def build_service(slug):
         vids = [a for a in p["gallery"] if MEDIA[mid(a)]["kind"] == "video"]
         if vids:
             body += band('<h2 class="h2">Watch it in action</h2><div class="videos">%s</div>' % "".join(media(a, ctx) for a in vids), "cream")
-    if p["type"] in ("booth", "event"):
+    for i, grp in enumerate(p.get("photos", [])):
+        body += band('<h2 class="h2">%s</h2><div class="gallery">%s</div>' % (esc(grp["h"]), "".join(media("evphoto_%02d" % n, ctx, "frame--natural", zoom=True) for n in grp["items"])), "ink" if i % 2 == 0 else "cream")
+    if p["type"] in ("booth", "event", "photo"):
         body += reviews_band(ctx, 2, "")
     body += mini_faq(ctx, p)
     body += form_html(ctx)
-    write(slug, page_html(ctx, body, service_ld(slug) if p["type"] in ("booth", "event") else []))
+    write(slug, page_html(ctx, body, photo_ld(slug) if p["type"] == "photo" else service_ld(slug) if p["type"] in ("booth", "event") else []))
 
 
 def build_quote():
