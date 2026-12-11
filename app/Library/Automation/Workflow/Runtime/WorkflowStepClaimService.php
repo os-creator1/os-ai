@@ -117,6 +117,28 @@ class WorkflowStepClaimService
                     (self::$afterClaimLocks)();
                 }
 
+                // (3b) A run HELD FOR A VALUE (a snippet step) is re-claimed, never re-inserted:
+                // the unique (enrollment, node) row is the one identity of this send, so the
+                // email operation key and the at-most-once guarantee are the same across the
+                // wait. One conditional UPDATE, so exactly one worker wins it.
+                $held = AutomationStepRun::query()
+                    ->where('enrollment_id', $locked->getKey())
+                    ->where('node_id', $node->getKey())
+                    ->where('status', StepRunStatus::Waiting->value)
+                    ->where('wait_reason', 'missing_values')
+                    ->update([
+                        'status' => StepRunStatus::Started->value,
+                        'wait_reason' => null,
+                        'wait_detail' => null,
+                        'started_at' => Carbon::now(),
+                        'completed_at' => null,
+                        'updated_at' => Carbon::now(),
+                    ]);
+
+                if ($held === 1) {
+                    return AutomationStepRun::query()->where('enrollment_id', $locked->getKey())->where('node_id', $node->getKey())->first();
+                }
+
                 // (4) The claim itself.
                 $stepRun = new AutomationStepRun([
                     'business_id' => $locked->business_id,

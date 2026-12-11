@@ -10,6 +10,8 @@ use App\Library\Automation\Workflow\Runtime\AutomationMergeContextFactory;
 use App\Library\Automation\Workflow\Runtime\ContactMergeFields;
 use App\Library\BusinessEmail\BusinessEmailContactResolver;
 use App\Library\Newsletters\EmailContent;
+use App\Library\Snippets\SnippetStepContent;
+use App\Library\Snippets\SnippetStepRunner;
 use App\Library\Newsletters\EmailRenderer;
 use App\Library\Newsletters\EmailSuppression;
 use App\Models\AutomationEnrollment;
@@ -83,6 +85,20 @@ class SendEmailNodeExecutor implements NodeExecutor
         Contacts $contact,
     ): NodeExecutionOutcome {
         $config = is_array($node->config) ? $node->config : [];
+
+        // "Write new" / "Use a snippet" steps: rendered and checked by the snippet engine, values escaped for
+        // the HTML part. Steps saved before that have no `source` and keep the paths below untouched.
+        // (A written step that carries a Simple/Designed email design keeps the designed-email path below.)
+        if (SnippetStepContent::isSnippetAware($config) && (SnippetStepContent::usesSnippet($config) || trim((string) ($config['email_json'] ?? '')) === '')) {
+            $prepared = app(SnippetStepRunner::class)->prepare($node, $enrollment, $business, $contact, 'email');
+
+            if ($prepared instanceof NodeExecutionOutcome) {
+                return $prepared;
+            }
+
+            return $this->email->send($node, $enrollment, $business, $contact, (string) $prepared['subject'], $prepared['body'], $prepared['htmlBody']);
+        }
+
         $subject = is_string($config['subject'] ?? null) ? trim((string) $config['subject']) : '';
 
         // Simple / Designed email: the step carries its OWN copy of the content

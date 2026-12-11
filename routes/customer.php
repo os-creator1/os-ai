@@ -1758,6 +1758,7 @@
             Route::get('/new', 'Business\AutomationWorkflowsController@create')->name('create');
             Route::get('/{workflowUid}', 'Business\AutomationWorkflowsController@show')->name('show');
             Route::get('/{workflowUid}/settings', 'Business\AutomationWorkflowsController@settings')->name('settings');
+            Route::get('/{workflowUid}/snippets', 'Business\AutomationWorkflowsController@snippets')->middleware('throttle:60,1')->name('snippets');
             Route::post('/{workflowUid}/pause', 'Business\AutomationWorkflowsController@pause')->name('pause');
             Route::post('/{workflowUid}/resume', 'Business\AutomationWorkflowsController@resume')->name('resume');
             Route::post('/{workflowUid}/archive', 'Business\AutomationWorkflowsController@archive')->name('archive');
@@ -1920,6 +1921,9 @@
             Route::post('/{uid}/notification', 'ChatBoxController@messagesWithNotification')->name('notification');
             Route::post('/{uid}/reply', 'ChatBoxController@reply')->name('reply');
             Route::post('/{uid}/retry', 'ChatBoxController@retry')->name('retry');
+            // Snippets for this conversation's SMS composer: the usable list (read-only) and one snippet rendered for its contact.
+            Route::get('/{uid}/snippets', 'ChatBoxController@snippets')->middleware('throttle:120,1')->name('snippets');
+            Route::post('/{uid}/snippets/{snippetUid}/render', 'ChatBoxController@snippetRender')->middleware('throttle:120,1')->name('snippets.render');
             Route::post('/{uid}/delete', 'ChatBoxController@delete')->name('delete');
             Route::post('/{uid}/block', 'ChatBoxController@block')->name('block');
             Route::post('/{uid}/pin', 'ChatBoxController@pin')->name('pin');
@@ -2033,6 +2037,7 @@
             // Call-task inbox (declared before the {opportunityUid} wildcard so "tasks" is never read as a uid).
             Route::get('/tasks', 'Business\CrmTasksController@list')->name('tasks.index');
             Route::post('/tasks/{taskUid}/complete', 'Business\CrmTasksController@complete')->name('tasks.complete');
+            Route::post('/tasks/{taskUid}/recheck', 'Business\CrmTasksController@recheck')->middleware('throttle:30,1')->name('tasks.recheck');
 
             Route::post('/pipelines', 'Business\CrmPipelinesController@store')->name('pipelines.store');
             Route::get('/pipelines/{pipelineUid}', 'Business\CrmPipelinesController@settings')->name('pipelines.settings');
@@ -2076,6 +2081,24 @@
             Route::post('/{fieldUid}/archive', 'Business\CustomFieldsController@archive')->name('archive');
             Route::post('/{fieldUid}/restore', 'Business\CustomFieldsController@restore')->name('restore');
             Route::post('/{fieldUid}/move', 'Business\CustomFieldsController@move')->name('move');
+        });
+
+        /*
+        |----------------------------------------------------------------
+        | Settings → Email & SMS snippets. Business-scoped; `chat_box`
+        | permission; a snippet uid of another Business is a 404.
+        |----------------------------------------------------------------
+        */
+        Route::prefix('{workspaceUid}/businesses/{businessUid}/settings/snippets')->name('businesses.snippets.')->group(function () {
+            Route::get('/', 'Business\MessageSnippetsController@listing')->name('index');
+            Route::get('/new', 'Business\MessageSnippetsController@create')->name('create');
+            Route::post('/', 'Business\MessageSnippetsController@store')->name('store');
+            Route::get('/contacts', 'Business\MessageSnippetsController@contacts')->middleware('throttle:60,1')->name('contacts');
+            Route::post('/preview', 'Business\MessageSnippetsController@preview')->middleware('throttle:120,1')->name('preview');
+            Route::get('/{snippetUid}', 'Business\MessageSnippetsController@edit')->name('edit');
+            Route::post('/{snippetUid}', 'Business\MessageSnippetsController@update')->name('update');
+            Route::post('/{snippetUid}/duplicate', 'Business\MessageSnippetsController@duplicate')->name('duplicate');
+            Route::post('/{snippetUid}/delete', 'Business\MessageSnippetsController@destroy')->name('destroy');
         });
 
         Route::prefix('{workspaceUid}/businesses/{businessUid}/tags')->name('businesses.tags.')->group(function () {

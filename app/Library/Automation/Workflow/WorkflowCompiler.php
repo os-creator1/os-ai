@@ -471,7 +471,10 @@ class WorkflowCompiler
         // The cross-domain actions are checked against what the account holds. A
         // workflow without one reads nothing extra: the Business is loaded only when
         // there is something to check.
-        $crossDomain = array_filter($flattened, fn (array $entry): bool => $entry['type']->isCrossDomainAction());
+        $crossDomain = array_filter($flattened, fn (array $entry): bool => $entry['type']->isCrossDomainAction()
+            || (in_array($entry['type'], [WorkflowNodeType::SendSms, WorkflowNodeType::SendEmail], true)
+                && is_array($entry['config'] ?? null)
+                && \App\Library\Snippets\SnippetStepContent::usesSnippet($entry['config'])));
 
         if ($crossDomain !== []) {
             $business = \App\Models\Business::query()->find($businessId);

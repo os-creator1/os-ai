@@ -410,6 +410,11 @@
                 return $back(__('locale.conversations.contact_opted_out'));
             }
 
+            // The same final check the reply path applies: a text still holding a "{{variable}}" is never sent.
+            if (($unresolved = \App\Library\Snippets\OutboundMessageGuard::unresolved((string) $request->input('message'))) !== []) {
+                return $back('This message still has an unfilled value (' . implode(', ', $unresolved) . '). Fill it in before sending.');
+            }
+
             if ($owner->customer->getOption('send_spam_message') == 'no') {
                 $spamWords = SpamWord::whereRaw("LOWER(?) LIKE CONCAT('%', LOWER(word), '%')", [$request->input('message')])->get();
                 if ($spamWords->isNotEmpty()) {
@@ -1261,6 +1266,80 @@
                 $request->hasFile('media_image') ? $request->file('media_image') : null,
                 $sendUid,
             );
+        }
+
+        /**
+         * Snippets for this conversation's SMS composer: the ones usable as a text (enabled AND written), searchable by
+         * name or shortcut, each with a preview filled in for the conversation's contact. Read-only; the contact is the
+         * one the conversation already shows, re-authorized for the actor's Locations. `booking` (a booking uid of that
+         * contact) settles which booking the event / payment values are about when there are several.
+         */
+        public function snippets(Request $request, string $workspaceUid, string $businessUid, string $uid): JsonResponse
+        {
+            $box = $this->resolveConversation($workspaceUid, $businessUid, $uid);
+
+            if ($box === null) {
+                return $this->notFound();
+            }
+
+            $business = $box->business;
+            $contact  = $this->snippetContact($box, $business);
+            $context  = \App\Library\Snippets\SnippetContext::forConversation($business, $contact, (string) $request->query('booking', ''));
+            $preview  = app(\App\Library\Snippets\SnippetPreviewService::class);
+
+            $rows = app(\App\Library\Snippets\MessageSnippetManager::class)
+                ->usable($business, 'sms', (string) $request->query('q', ''))
+                ->map(function ($snippet) use ($preview, $context): array {
+                    $rendered = $preview->renderSnippet($snippet, 'sms', $context);
+
+                    return [
+                        'uid'      => $snippet->uid,
+                        'name'     => $snippet->name,
+                        'shortcut' => $snippet->shortcut,
+                        'preview'  => $rendered,
+                    ];
+                })->all();
+
+            return response()->json([
+                'status'    => 'success',
+                'contact'   => $contact === null ? null : ['uid' => $contact->uid],
+                'snippets'  => $rows,
+                'manageUrl' => route('customer.workspaces.businesses.snippets.index', [$workspaceUid, $businessUid]),
+            ]);
+        }
+
+        /** One snippet rendered for this conversation's contact (and chosen booking) — what Insert puts in the box. */
+        public function snippetRender(Request $request, string $workspaceUid, string $businessUid, string $uid, string $snippetUid): JsonResponse
+        {
+            $box = $this->resolveConversation($workspaceUid, $businessUid, $uid);
+
+            if ($box === null) {
+                return $this->notFound();
+            }
+
+            $business = $box->business;
+            $snippet  = app(\App\Library\Snippets\MessageSnippetManager::class)->find($business, $snippetUid);
+
+            if ($snippet === null || ! $snippet->isReadyFor('sms')) {
+                return response()->json(['status' => 'error', 'message' => 'That snippet is not available as a text.'], 404);
+            }
+
+            $context = \App\Library\Snippets\SnippetContext::forConversation($business, $this->snippetContact($box, $business), (string) $request->input('booking', ''));
+
+            return response()->json([
+                'status'  => 'success',
+                'snippet' => ['uid' => $snippet->uid, 'name' => $snippet->name, 'shortcut' => $snippet->shortcut],
+            ] + app(\App\Library\Snippets\SnippetPreviewService::class)->renderSnippet($snippet, 'sms', $context));
+        }
+
+        /** The conversation's contact, only when the actor may reach it (Business + Location ACL). */
+        private function snippetContact(ChatBox $box, Business $business): ?Contacts
+        {
+            $contact = $box->resolveDisplayContact($business);
+
+            return $contact === null
+                ? null
+                : app(\App\Library\Contacts\ContactDirectory::class)->findForBusiness($business, (string) $contact->uid, (int) Auth::id());
         }
 
         /**

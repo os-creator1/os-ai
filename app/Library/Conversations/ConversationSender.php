@@ -12,6 +12,7 @@ use App\Models\CustomerBasedSendingServer;
 use App\Models\PhoneNumbers;
 use App\Models\SpamWord;
 use App\Models\User;
+use App\Library\Snippets\OutboundMessageGuard;
 use App\Library\Tool;
 use App\Repositories\Contracts\CampaignRepository;
 use Illuminate\Http\JsonResponse;
@@ -378,6 +379,19 @@ class ConversationSender
         // in that case. Any unsubscribed matching contact still prevents SMS,
         // even if another group lists that number as subscribed and no
         // blacklist row exists. Initial refusals create no failed bubble.
+        // THE FINAL SEND BOUNDARY for Conversations (web and mobile share this method): a text that still
+        // holds a "{{variable}}" — an unfilled snippet value, an unknown token, anything typed by hand —
+        // is refused before any provider is reached, whatever the page sent. Not a delivery failure, so
+        // no failed bubble is recorded (client_input_error).
+        if (($unresolved = OutboundMessageGuard::unresolved($message)) !== []) {
+            return [$input, response()->json([
+                'status'  => 'error',
+                'message' => 'This message still has an unfilled value (' . implode(', ', $unresolved) . '). Fill it in before sending.',
+                'client_input_error' => true,
+                'reason'  => 'unresolved_variable',
+            ], 422)];
+        }
+
         $recipient = ChatBoxBusinessBackfillV1::normalizeCounterparty((string) $box->to);
         $suppressed = $recipient !== '' && Contacts::query()
             ->where('business_id', (int) $business->id)

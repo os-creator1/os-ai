@@ -1733,6 +1733,7 @@
     </style>
     {{-- Approved Conversations designs: restyles the structure above; loaded last on purpose. --}}
     <link rel="stylesheet" href="{{ asset('css/crm/mgx-conversations.css') }}?v=1">
+    <link rel="stylesheet" href="{{ asset('css/snippets/snippets.css') }}?v=1">
 
 @endsection
 
@@ -1913,6 +1914,16 @@
     <!-- Page js files -->
     <script src="{{ asset(mix('js/scripts/pages/chat.js')) }}"></script>
     <script src="{{ asset(mix('js/scripts/sms-counter.js')) }}"></script>
+    {{-- Email & SMS snippets: the composer's Snippets button, "/" search and unresolved-value handling. --}}
+    <script>
+      window.MG_SNIPPETS = {
+        list: "{{ route('customer.workspaces.businesses.conversations.snippets', [$workspaceUid, $businessUid, '__UID__']) }}",
+        render: "{{ route('customer.workspaces.businesses.conversations.snippets.render', [$workspaceUid, $businessUid, '__UID__', '__SNIPPET__']) }}",
+        csrf: "{{ csrf_token() }}"
+      };
+    </script>
+    <script src="{{ asset('js/snippets/core.js') }}?v=1"></script>
+    <script src="{{ asset('js/snippets/composer.js') }}?v=1"></script>
     <script src="{{ asset(mix('vendors/js/extensions/sweetalert2.all.min.js')) }}"></script>
     @if(config('broadcasting.connections.pusher.app_id'))
         <script src="{{ asset(mix('js/scripts/echo.js')) }}"></script>
@@ -3041,6 +3052,12 @@
 
         if (composerState.channel === "email") {
           sendEmail();
+          return;
+        }
+
+        // A text that still holds an unfilled double-brace value is never sent (the server refuses it too).
+        if (window.MGSnippetsComposer && !window.MGSnippetsComposer.canSend()) {
+          toastr["warning"]("Fill in or replace the highlighted values first.", "{{ __('locale.labels.attention') }}");
           return;
         }
 

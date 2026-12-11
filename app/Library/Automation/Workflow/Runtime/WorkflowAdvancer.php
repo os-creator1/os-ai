@@ -166,6 +166,33 @@ class WorkflowAdvancer
             return false;
         }
 
+        // A step HELD FOR A VALUE (snippet variables a contact lacks): the step run goes
+        // `waiting` with what is missing and the journey parks AT this step, with no
+        // resume_at, in one transaction. Only an explicit recheck wakes it.
+        if ($outcome->status === StepRunStatus::Waiting && $outcome->waitReason !== null) {
+            return DB::transaction(function () use ($enrollment, $node, $stepRun, $outcome): bool {
+                $this->closeStep($stepRun, $outcome->status, null, null, $outcome->safeResultSummary);
+
+                AutomationStepRun::query()->whereKey($stepRun->getKey())->update([
+                    'wait_reason' => $outcome->waitReason,
+                    'wait_detail' => json_encode($outcome->waitDetail ?? []),
+                ]);
+
+                AutomationEnrollment::query()
+                    ->whereKey($enrollment->getKey())
+                    ->where('current_node_id', $node->getKey())
+                    ->where('status', EnrollmentStatus::Active->value)
+                    ->update([
+                        'status' => EnrollmentStatus::Waiting->value,
+                        'resume_at' => null,
+                        'last_advanced_at' => Carbon::now(),
+                        'updated_at' => Carbon::now(),
+                    ]);
+
+                return false;
+            });
+        }
+
         // A WAIT ARRIVES ATOMICALLY (§12). The step run becoming `waiting` and
         // the enrollment becoming `waiting` with its `resume_at` are one fact,
         // so they are one transaction. Split across two statements there is a
