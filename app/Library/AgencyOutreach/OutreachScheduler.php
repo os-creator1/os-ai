@@ -188,7 +188,7 @@ class OutreachScheduler
             if ($ask) {
                 return $this->ask($ctx, 'clarify_tz', 'Quick check: what time zone are you in? I want to book the right time.', [
                     'request' => $request->toArray(), 'tz_asked' => true, 'date_clarified' => $ctx->state['date_clarified'] ?? false,
-                ] + $this->origin($ctx));
+                ] + $this->origin($ctx) + (empty($ctx->state['date_selected']) ? [] : ['date_selected' => $ctx->state['date_selected']]));
             }
         }
 
@@ -279,7 +279,7 @@ class OutreachScheduler
     {
         $pending = OutreachTimeRequest::fromArray((array) ($ctx->state['request'] ?? []));
         $text = OutreachIntentClassifier::normalise((string) $ctx->inbound->body);
-        $local = $ctx->at->copy()->setTimezone($ctx->tz)->startOfDay();
+        $local = $ctx->originAt->copy()->setTimezone($ctx->tz)->startOfDay();
 
         if (($ctx->state['phase'] ?? null) === 'clarify_date') {
             if (preg_match('/\b(today|this morning|later today|tonight)\b/', $text) === 1) {
@@ -304,12 +304,22 @@ class OutreachScheduler
             // before the zone was known may have landed on the wrong local date.
             if (isset($ctx->state['origin_body'], $ctx->state['origin_at'])) {
                 $pending = OutreachSchedulingParser::parse((string) $ctx->state['origin_body'], Carbon::parse((string) $ctx->state['origin_at']), $zone);
+
+                // A calendar date the prospect explicitly selected ("this morning") is not a relative guess any more:
+                // it stays that date; only the zone can still move the wall-clock time.
+                if (! empty($ctx->state['date_selected'])) {
+                    $pending = $pending->withDate((string) $ctx->state['date_selected'], 'today');
+                }
             }
         }
 
         // `relative` is cleared above for a resolved date, so the same ambiguity is never asked twice.
         $ctx->state['tz'] = $ctx->tz;
         $ctx->state['tz_certain'] = $ctx->certain;
+
+        if (($ctx->state['phase'] ?? null) === 'clarify_date') {
+            $ctx->state['date_selected'] = $pending->date;
+        }
 
         return $this->propose($ctx, $pending, OutreachSchedulingParser::email((string) $ctx->inbound->body));
     }
@@ -716,18 +726,31 @@ class OutreachScheduler
         $reason = $this->reason($result);
 
         if ($reason !== null) {
-            // Put the previous state back ONLY while our own offer is still the stored one: a newer offer or a booking
-            // that landed meanwhile is never overwritten by an older worker's cleanup.
-            DB::transaction(function () use ($member, $newState, $previous): void {
-                $locked = AgencyProspectCampaignMember::query()->whereKey($member->id)->lockForUpdate()->first();
-
-                if ($locked !== null && (int) (($locked->scheduling_state ?? [])['rev'] ?? 0) === (int) $newState['rev']) {
-                    $locked->update(['scheduling_state' => $previous]);
-                }
-            });
+            $this->restoreState((int) $member->id, (int) $newState['rev'], $previous);
         }
 
         return new OutreachSchedulingResult($reason);
+    }
+
+    /**
+     * Put the prior business state back after a failed send, but ONLY while our own offer is still the stored one, and
+     * with a revision that keeps INCREASING: a worker that read an earlier revision stays stale even though the business
+     * content it saw has returned. Nothing a stale worker holds can match the restored revision.
+     *
+     * @param  array<string, mixed>|null  $previous
+     */
+    public function restoreState(int $memberId, int $publishedRev, ?array $previous): void
+    {
+        DB::transaction(function () use ($memberId, $publishedRev, $previous): void {
+            $locked = AgencyProspectCampaignMember::query()->whereKey($memberId)->lockForUpdate()->first();
+
+            if ($locked === null || (int) (($locked->scheduling_state ?? [])['rev'] ?? 0) !== $publishedRev) {
+                return;
+            }
+
+            // No prior exchange: a phase-less marker that only carries the revision forward.
+            $locked->update(['scheduling_state' => array_replace($previous ?? [], ['rev' => $publishedRev + 1])]);
+        });
     }
 
     private function reason(OutreachPipelineResult $result): ?string

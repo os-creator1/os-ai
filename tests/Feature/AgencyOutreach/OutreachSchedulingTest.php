@@ -599,4 +599,107 @@ class OutreachSchedulingTest extends TestCase
         $this->assertCount(1, $this->calendar->booked);
         $this->assertSame(8, $this->calendar->booked[0]['type']);
     }
+
+    // ------------------------------------------------------------------ review round 3
+
+    public function test_a_hedge_is_not_agreement_the_offer_stays_pending_and_a_later_clear_yes_books_exactly_once(): void
+    {
+        [$business, $member] = $this->invited('known@maple.test');
+        $this->calendar->open(['2026-12-12 15:30:00']);
+        $this->inbound($business, self::SCREENSHOT, self::PHONE);
+        $offer = $this->state($member);
+        $sent = count($this->sentBodies());
+
+        $this->inbound($business, 'Let me check if that works', self::PHONE);
+
+        $this->assertSame([], $this->calendar->booked);
+        $this->assertCount($sent, $this->sentBodies(), 'No confirmation and no other text.');
+        $this->assertSame('offered', $this->state($member)['phase']);
+        $this->assertSame($offer['slot'], $this->state($member)['slot'], 'The offer is still pending, unchanged.');
+
+        $this->inbound($business, 'Yes, that works', self::PHONE);
+
+        $this->assertCount(1, $this->calendar->booked);
+        $this->assertCount(1, array_filter($this->sentBodies(), static fn (string $body): bool => str_starts_with($body, "You're booked")));
+    }
+
+    public function test_an_explicitly_chosen_date_survives_a_later_timezone_answer(): void
+    {
+        // An unmapped number, host in Central: "tomorrow morning" at 00:06 is first a date question, then a zone question.
+        [$business, $member] = $this->invited(null, '18005551000');
+        $this->calendar->open(['2026-12-12 14:30:00', '2026-12-13 14:30:00']);
+
+        Carbon::setTestNow('2026-12-12 06:06:00 UTC'); // Saturday 00:06 Central
+        $this->inbound($business, 'Sure, tomorrow morning around 9:30', '18005551000');
+        $this->assertSame('Quick check: by "tomorrow" do you mean today, Saturday Dec 12, or tomorrow, Sunday Dec 13?', $this->last());
+
+        Carbon::setTestNow('2026-12-12 06:08:00 UTC');
+        $this->inbound($business, 'this morning', '18005551000');
+        $this->assertSame('Quick check: what time zone are you in? I want to book the right time.', $this->last());
+        $this->assertSame('clarify_tz', $this->state($member)['phase']);
+
+        Carbon::setTestNow('2026-12-12 06:10:00 UTC');
+        $this->inbound($business, 'Eastern', '18005551000');
+
+        // The date the prospect selected (Saturday the 12th), 9:30 in the zone they then confirmed.
+        $this->assertSame('Saturday, Dec 12 at 9:30 AM EST works for me. Want me to book it?', $this->last());
+        $this->assertSame('2026-12-12T14:30:00Z', $this->state($member)['slot']['start']);
+        $this->assertSame([], $this->calendar->booked);
+    }
+
+    public function test_the_revision_keeps_increasing_when_a_failed_send_restores_the_prior_offer_so_the_older_worker_stays_stale(): void
+    {
+        [$business, $member] = $this->invited('known@maple.test');
+        $this->calendar->open(['2026-12-12 15:30:00', '2026-12-12 16:00:00']);
+        $this->inbound($business, self::SCREENSHOT, self::PHONE);
+        $previous = $this->state($member);
+        $rev = $previous['rev'];
+        $sent = count($this->sentBodies());
+
+        // Worker A (the "yes" to 9:30) read revision $rev. Inside its booking write, worker B publishes a 10:00 offer
+        // (rev + 1), B's send fails, and B's cleanup restores the prior offer.
+        $this->calendar->onBook = function () use ($member, $previous, $rev): void {
+            AgencyProspectCampaignMember::query()->whereKey($member->id)->update(['scheduling_state' => json_encode(array_replace($previous, [
+                'rev' => $rev + 1, 'slot' => ['start' => '2026-12-12T16:00:00Z', 'label' => 'Saturday, Dec 12 at 10:00 AM CST', 'booking_type_id' => 7],
+            ]))]);
+            app(\App\Library\AgencyOutreach\OutreachScheduler::class)->restoreState((int) $member->id, $rev + 1, $previous);
+        };
+        $this->inbound($business, 'yes', self::PHONE);
+
+        $this->assertSame([], $this->calendar->booked, 'A stays stale: the restored content must not revive revision N.');
+        $this->assertCount($sent, $this->sentBodies());
+        $state = $this->state($member);
+        $this->assertSame($rev + 2, $state['rev'], 'The revision only ever goes up.');
+        $this->assertSame('2026-12-12T15:30:00Z', $state['slot']['start'], 'The business content is the prior offer again.');
+        $this->assertSame('stale_scheduling_state', $this->inboundRow($member)->failure_reason);
+
+        // A legitimate new reply reads the current revision and proceeds.
+        $this->inbound($business, 'yes', self::PHONE);
+        $this->assertCount(1, $this->calendar->booked);
+        $this->assertSame('2026-12-12T15:30:00Z', $this->calendar->booked[0]['start']);
+    }
+
+    public function test_an_older_worker_cannot_publish_after_a_failed_send_restored_no_prior_state_and_a_new_reply_still_can(): void
+    {
+        [$business, $member] = $this->invited('known@maple.test');
+        $this->calendar->open(['2026-12-12 15:30:00', '2026-12-12 16:00:00']);
+        $sent = count($this->sentBodies());
+
+        // A read "no state" (revision 0). B publishes revision 1, its send fails, and the restore leaves only a revision marker.
+        $this->calendar->onSlots = function () use ($member): void {
+            AgencyProspectCampaignMember::query()->whereKey($member->id)->update(['scheduling_state' => json_encode([
+                'phase' => 'offered', 'rev' => 1, 'tz' => 'America/Chicago', 'tz_certain' => false,
+                'slot' => ['start' => '2026-12-12T16:00:00Z', 'label' => 'x', 'booking_type_id' => 7],
+            ])]);
+            app(\App\Library\AgencyOutreach\OutreachScheduler::class)->restoreState((int) $member->id, 1, null);
+        };
+        $this->inbound($business, self::SCREENSHOT, self::PHONE);
+
+        $this->assertCount($sent, $this->sentBodies(), 'A publishes nothing.');
+        $this->assertSame(['rev' => 2], $this->state($member));
+
+        $this->inbound($business, self::SCREENSHOT, self::PHONE);
+        $this->assertSame('Saturday, Dec 12 at 9:30 AM CST works for me. Want me to book it?', $this->last());
+        $this->assertSame(3, $this->state($member)['rev']);
+    }
 }

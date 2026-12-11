@@ -75,11 +75,15 @@ final class OutreachSchedulingParser
         return self::accepts($body) || preg_match('/\b(available|availability|free|work|works|call|talk|speak|chat|meet|meeting|schedule|time|how about|what about|can we|could we|we can|i can|i could|i will|im|i m|let s|lets|until|after|before|around|at)\b/', $text) === 1;
     }
 
+    /** Wording that is not agreement yet: checking, wondering, conditional ("Let me check if that works"). */
+    private const HEDGE = '/\b(let me (check|see|look|think|ask|confirm)|ill (check|see|let you know|get back)|i will (check|see|let you know|get back)|need to (check|see|ask|confirm)|have to (check|see|ask)|checking|not sure|unsure|maybe|perhaps|i think|i guess|if|whether|depends|hopefully|might|possibly|probably|get back to you|let you know)\b/';
+
+    /** Clear agreement only: a hedge or a conditional ("let me check if that works") is not a yes. */
     public static function affirms(string $body): bool
     {
         $text = OutreachIntentClassifier::normalise($body);
 
-        return preg_match(self::AFFIRM, $text) === 1 && preg_match(self::DECLINE, $text) !== 1;
+        return preg_match(self::AFFIRM, $text) === 1 && preg_match(self::DECLINE, $text) !== 1 && preg_match(self::HEDGE, $text) !== 1;
     }
 
     public static function declines(string $body): bool

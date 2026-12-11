@@ -88,6 +88,9 @@ class OutreachSchedulingParserTest extends TestCase
         $this->assertTrue(OutreachSchedulingParser::affirms('Yes that works'));
         $this->assertTrue(OutreachSchedulingParser::affirms('sounds good, book it'));
         $this->assertFalse(OutreachSchedulingParser::affirms('that does not work for me'));
+        $this->assertFalse(OutreachSchedulingParser::affirms('Let me check if that works'));
+        $this->assertFalse(OutreachSchedulingParser::affirms("I'll let you know, maybe that works"));
+        $this->assertTrue(OutreachSchedulingParser::affirms('Yes, that works'));
         $this->assertTrue(OutreachSchedulingParser::declines('no, that time does not work'));
         $this->assertSame('dana@maple.test', OutreachSchedulingParser::email('Sure! Dana@Maple.test'));
         $this->assertNull(OutreachSchedulingParser::email('no email here'));
