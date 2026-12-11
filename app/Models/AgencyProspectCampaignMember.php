@@ -33,6 +33,7 @@ class AgencyProspectCampaignMember extends Model
         'sequence_sent_ids',
         'source_contact_id',
         'sequence_evidence',
+        'scheduling_state',
     ];
 
     protected $casts = [
@@ -48,6 +49,7 @@ class AgencyProspectCampaignMember extends Model
         'ai_paused_at' => 'datetime',
         'sequence_sent_ids' => 'array',
         'sequence_evidence' => 'array',
+        'scheduling_state' => 'array',
     ];
 
     public function workspace(): BelongsTo
@@ -63,6 +65,14 @@ class AgencyProspectCampaignMember extends Model
     public function prospect(): BelongsTo
     {
         return $this->belongsTo(AgencyProspect::class, 'prospect_id');
+    }
+
+    /** A scheduling exchange is in progress: generic follow-ups and sequence steps stay quiet until it ends. */
+    public function isScheduling(): bool
+    {
+        $state = $this->scheduling_state;
+
+        return is_array($state) && ($state['phase'] ?? null) !== null && ($state['phase'] ?? null) !== 'booked';
     }
 
     public function isAiPaused(): bool
