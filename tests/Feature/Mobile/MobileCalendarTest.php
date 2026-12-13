@@ -258,4 +258,37 @@ class MobileCalendarTest extends CalendarJourneyTestCase
     {
         $this->api('POST', 'calendar/locations/not-a-location/contacts', ['name' => 'A B', 'phone' => '+12125550182'])->assertNotFound();
     }
+
+    public function test_the_appointment_carries_the_customers_business_name_and_only_their_own_saved_directions(): void
+    {
+        $worker = $this->bookableStaff($this->locationA);
+        $this->typeWithStaff($this->locationA, $worker);
+        $loc = $this->locationA->uid;
+        $contactUid = $this->contactUidAt($this->locationA);
+        $contact = \Illuminate\Support\Facades\DB::table('contacts')->where('uid', $contactUid)->first();
+        $this->api('POST', "calendar/locations/{$loc}/appointments", ['contact_uid' => $contactUid, 'date' => '2027-03-01', 'time' => '10:00', 'address' => 'Our own booth, Round Rock'])->assertCreated();
+
+        // Nothing saved about the customer: no business name and NO directions (the meeting's own place name is never searched for).
+        $row = $this->api('GET', 'calendar/appointments?from=2027-03-01&to=2027-03-01')->assertOk()->json('data.0.contact');
+        $this->assertNull($row['company']);
+        $this->assertNull($row['directions_url']);
+
+        $field = \Illuminate\Support\Facades\DB::table('contact_group_fields')->insertGetId(['contact_group_id' => $contact->group_id, 'type' => 'text', 'label' => 'Company', 'tag' => 'COMPANY', 'required' => false, 'visible' => true, 'created_at' => now(), 'updated_at' => now()]);
+        \Illuminate\Support\Facades\DB::table('contacts_custom_field')->insert(['contact_id' => $contact->id, 'field_id' => $field, 'value' => 'Sunrise Photo Booths', 'created_at' => now(), 'updated_at' => now()]);
+        $def = fn (string $key) => \Illuminate\Support\Facades\DB::table('custom_field_definitions')->insertGetId(['uid' => (string) Str::uuid(), 'business_id' => $this->business->id, 'entity' => 'contact', 'key' => $key, 'label' => $key, 'type' => 'text', 'position' => 0, 'created_at' => now(), 'updated_at' => now()]);
+        $save = fn (string $key, string $value) => \Illuminate\Support\Facades\DB::table('custom_field_values')->insert(['business_id' => $this->business->id, 'definition_id' => $def($key), 'contact_id' => $contact->id, 'value_text' => $value, 'created_at' => now(), 'updated_at' => now()]);
+
+        $save('address', '12 Main St');
+        $save('city', 'Orlando');
+        $row = $this->api('GET', 'calendar/appointments?from=2027-03-01&to=2027-03-01')->json('data.0.contact');
+        $this->assertSame('Sunrise Photo Booths', $row['company']);
+        $this->assertSame('https://www.google.com/maps/search/?api=1&query=' . rawurlencode('12 Main St, Orlando'), $row['directions_url']);
+
+        $save('maps_url', 'https://www.google.com/maps/place/Sunrise+Photo+Booths/@28.5,-81.3,17z');
+        $row = $this->api('GET', 'calendar/appointments?from=2027-03-01&to=2027-03-01')->json('data.0.contact');
+        $this->assertSame('https://www.google.com/maps/place/Sunrise+Photo+Booths/@28.5,-81.3,17z', $row['directions_url'], 'The saved Maps link wins over a typed address.');
+
+        $this->api('GET', "calendar/locations/{$loc}/appointments/" . $this->api('GET', 'calendar/appointments?from=2027-03-01&to=2027-03-01')->json('data.0.uid'))
+            ->assertOk()->assertJsonPath('data.contact.company', 'Sunrise Photo Booths');
+    }
 }

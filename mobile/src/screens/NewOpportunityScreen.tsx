@@ -7,9 +7,11 @@ import { useAuth } from '../auth/AuthContext';
 import { Banner, Button, Chip, NavBar, SearchField, Text, TextField } from '../components';
 import type { RootStack } from '../navigation/types';
 import { colors, radius, space } from '../theme';
+import { useBottomInset } from '../theme/insets';
 
 /** New opportunity (design "New opportunity"): a real contact, a real pipeline and stage, an optional value. */
 export function NewOpportunityScreen({ navigation, route }: NativeStackScreenProps<RootStack, 'NewOpportunity'>) {
+  const bottom = useBottomInset();
   const { api, scope } = useAuth();
   const [pipelines, setPipelines] = useState<Pipeline[]>([]);
   const [pipelineUid, setPipelineUid] = useState<string | null>(route.params?.pipelineUid ?? null);
@@ -47,7 +49,7 @@ export function NewOpportunityScreen({ navigation, route }: NativeStackScreenPro
   return (
     <KeyboardAvoidingView style={s.wrap} behavior="padding" testID="new-opportunity-screen">
       <NavBar title="New opportunity" left="close" onLeft={() => navigation.goBack()} right={{ label: 'Create', onPress: () => void save(), disabled: !ready }} />
-      <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={[s.content, { paddingBottom: space.xl + bottom }]} keyboardShouldPersistTaps="handled">
         {error ? <Banner tone="error" title="Not created" message={error} testID="deal-error" /> : null}
         <TextField label="Title" value={title} onChangeText={setTitle} placeholder="e.g. Corporate gala booth" maxLength={150} />
         <TextField label="Value (optional)" value={value} onChangeText={setValue} keyboardType="decimal-pad" placeholder="0.00" />

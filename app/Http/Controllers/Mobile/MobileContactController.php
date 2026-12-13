@@ -70,7 +70,7 @@ class MobileContactController extends MobileController
 
         return response()->json(['data' => [
             'uid' => $contact->uid,
-            'display_name' => $name !== '' ? $name : null,
+            'display_name' => trim((string) ($byTag['COMPANY'] ?? '')) ?: ($name !== '' ? $name : null),
             'phone' => '+' . $contact->phone,
             'email' => $byTag['EMAIL'] ?? null,
             'subscribed' => $contact->status !== Contacts::STATUS_UNSUBSCRIBE,

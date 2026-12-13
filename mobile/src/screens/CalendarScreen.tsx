@@ -101,7 +101,8 @@ function WeekStrip({ selected, today, onSelect, dots }: { selected: string; toda
 
 function Card({ a, tz, onOpen }: { a: Appointment; tz: string; onOpen: (a: Appointment) => void }) {
   const where = a.meeting?.label ?? a.location_name;
-  const title = a.contact?.name ? `${a.title} · ${a.contact.name}` : a.title;
+  const who = a.contact?.company || a.contact?.name;
+  const title = who ? `${a.title} · ${who}` : a.title;
   return (
     <Pressable testID={`appt-${a.uid}`} accessibilityRole="button" accessibilityLabel={`${a.title}, ${timeInZone(a.start_at, tz)}`} onPress={() => onOpen(a)} style={s.card}>
       <View style={[s.bar, { backgroundColor: a.color ?? colors.brand }]} />
