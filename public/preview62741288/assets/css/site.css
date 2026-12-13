@@ -320,3 +320,6 @@ h1.eyebrow { font-family: var(--text); font-weight: 400; line-height: 1.65; }
 .nap a { border-bottom: 1px solid rgba(233,207,164,.35); }
 .announce a[rel] { color: inherit; }
 @media (max-width: 560px) { .nap > div { grid-template-columns: 1fr; gap: 4px; } }
+.dropoff { border-top: 1px solid var(--frame-line); padding-top: 40px; margin-top: 8px; }
+.dropoff p:last-child { margin: 0; max-width: 760px; }
+.dropoff-note { margin: 0; max-width: 820px; }
