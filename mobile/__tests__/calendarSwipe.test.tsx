@@ -31,11 +31,9 @@ async function open(a: any) {
   await render(<AuthProvider apiOverride={a}><Login api={a}><CalendarScreen /></Login></AuthProvider>);
   await waitFor(() => screen.getByTestId('calendar-screen'));
 }
-/** One page swipe: +1 = next week (finger moves left), -1 = previous week. */
+/** One swipe: +1 = next week (finger moves left), -1 = previous week. Uses the strip's accessibility action, the same path a swipe ends in. */
 async function swipe(dir: 1 | -1) {
-  const strip = screen.getByTestId('week-strip');
-  const w = Math.round(require('react-native').Dimensions.get('window').width);
-  await act(async () => { fireEvent(strip, 'momentumScrollEnd', { nativeEvent: { contentOffset: { x: w * (1 + dir), y: 0 } } }); });
+  await act(async () => { screen.getByTestId('week-strip').props.onAccessibilityAction({ nativeEvent: { actionName: dir === 1 ? 'increment' : 'decrement' } }); });
 }
 const current = () => within(screen.getByTestId('week-current'));
 const dayNums = () => current().getAllByRole('button').map((b) => b.props.accessibilityLabel as string);
@@ -113,5 +111,23 @@ describe('Calendar week strip swipe', () => {
     const sel = current().getAllByRole('button').filter((b) => b.props.accessibilityState.selected);
     expect(sel).toHaveLength(1);
     expect(sel[0].props.accessibilityLabel).toMatch(/Dec.*11/);
+  });
+
+  it('a real finger drag left moves to the next week, and a small nudge does not', async () => {
+    await open(api([]));
+    const strip = () => screen.getByTestId('week-strip');
+    let clock = 0;
+    const ev = (x: number, t: number) => ({ touchHistory: { indexOfSingleActiveTouch: 0, mostRecentTimeStamp: t, numberActiveTouches: 1, touchBank: [{ touchActive: true, startPageX: 300, startPageY: 100, startTimeStamp: clock, currentPageX: x, currentPageY: 100, currentTimeStamp: t, previousPageX: 300, previousPageY: 100, previousTimeStamp: t }] }, nativeEvent: {} });
+    const drag = async (toX: number) => {
+      clock += 1000;
+      await act(async () => { strip().props.onResponderGrant(ev(toX, clock + 50)); strip().props.onResponderMove(ev(toX, clock + 60)); strip().props.onResponderRelease(ev(toX, clock + 400)); });
+      for (let i = 0; i < 6; i++) await act(async () => { jest.advanceTimersByTime(60); await new Promise((r) => setTimeout(r, 20)); });   // let the 160 ms slide finish (Date is faked here)
+    };
+    await drag(290);                                                      // 10 px: a nudge
+    expect(dayNums()[0]).toMatch(/Dec.*7/);
+    await drag(60);                                                       // 240 px to the left
+    await waitFor(() => expect(dayNums()[0]).toMatch(/Dec.*14/));
+    await drag(560);                                                      // 260 px to the right
+    await waitFor(() => expect(dayNums()[0]).toMatch(/Dec.*7/));
   });
 });

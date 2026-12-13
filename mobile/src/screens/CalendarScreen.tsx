@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Dimensions, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Animated, Dimensions, type LayoutChangeEvent, PanResponder, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { Appointment } from '../api/calendar';
@@ -102,31 +102,49 @@ export function CalendarScreen() {
   );
 }
 
-function WeekStrip({ weekStart, selected, today, onSelect, onWeek, dots }: { weekStart: string; selected: string; today: string; onSelect: (d: string) => void; onWeek: (monday: string) => void; dots: Set<string> }) {
+function WeekStrip({ weekStart, selected, onSelect, onWeek, dots }: { weekStart: string; selected: string; today: string; onSelect: (d: string) => void; onWeek: (monday: string) => void; dots: Set<string> }) {
   const [width, setWidth] = useState(() => Dimensions.get('window').width);
-  const ref = useRef<React.ComponentRef<typeof ScrollView>>(null);
-  // Three pages (previous, this, next week); after a swipe the pages are re-centred around the new week, so the strip never runs out.
+  const tx = useRef(new Animated.Value(0)).current;
+  const busy = useRef(false);
+  const live = useRef({ weekStart, width, onWeek });
+  live.current = { weekStart, width, onWeek };
+  // Previous, this and next week sit side by side. A swipe slides to the neighbour, the week changes, and the strip re-centres
+  // on it, so there is always another week to swipe to, in either direction, across any month or year.
   const pages = [addDays(weekStart, -7), weekStart, addDays(weekStart, 7)];
-  useEffect(() => { ref.current?.scrollTo?.({ x: width, y: 0, animated: false }); }, [weekStart, width]);
-  const settle = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const page = Math.round(e.nativeEvent.contentOffset.x / (width || 1));
-    if (page !== 1) onWeek(addDays(weekStart, (page - 1) * 7));
-  };
+  useLayoutEffect(() => { tx.setValue(0); busy.current = false; }, [weekStart, tx]);
+  const go = (dir: 1 | -1) => live.current.onWeek(addDays(live.current.weekStart, dir * 7));
+  const pan = useRef(PanResponder.create({
+    onMoveShouldSetPanResponder: (_e, g) => !busy.current && Math.abs(g.dx) > 10 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
+    onPanResponderTerminationRequest: () => false,
+    onPanResponderMove: (_e, g) => { if (!busy.current) tx.setValue(g.dx); },
+    onPanResponderRelease: (_e, g) => {
+      const w = live.current.width;
+      const dir = g.dx < -w * 0.18 || g.vx < -0.45 ? 1 : g.dx > w * 0.18 || g.vx > 0.45 ? -1 : 0;
+      if (dir === 0) { Animated.spring(tx, { toValue: 0, useNativeDriver: false }).start(); return; }
+      busy.current = true;
+      Animated.timing(tx, { toValue: -dir * w, duration: 160, useNativeDriver: false }).start(() => go(dir));
+    },
+    onPanResponderTerminate: () => { if (!busy.current) Animated.spring(tx, { toValue: 0, useNativeDriver: false }).start(); },
+  })).current;
   const onLayout = (e: LayoutChangeEvent) => { const w = Math.round(e.nativeEvent.layout.width); if (w > 0 && w !== width) setWidth(w); };
   return (
-    <ScrollView ref={ref} testID="week-strip" horizontal pagingEnabled showsHorizontalScrollIndicator={false} onLayout={onLayout} contentOffset={{ x: width, y: 0 }} onMomentumScrollEnd={settle} scrollEventThrottle={16} style={s.strip}>
-      {pages.map((start) => (
-        <View key={start} testID={start === weekStart ? 'week-current' : undefined} style={[s.days, { width }]}>
-          {weekDays(start).map((d) => (
-            <Pressable key={d} accessibilityRole="button" accessibilityState={{ selected: d === selected }} accessibilityLabel={longDay(d)} onPress={() => onSelect(d)} style={[s.day, d === selected && s.daySel]}>
-              <Text size={12} weight="600" color={d === selected ? colors.onBrand : colors.textSecondary}>{weekdayShort(d)}</Text>
-              <Text size={20} weight="800" color={d === selected ? colors.onBrand : colors.textPrimary}>{dayOfMonth(d)}</Text>
-              <View testID={dots.has(d) ? `dot-${d}` : undefined} style={[s.dot, dots.has(d) ? { backgroundColor: d === selected ? colors.onBrand : colors.brand } : null]} />
-            </Pressable>
-          ))}
-        </View>
-      ))}
-    </ScrollView>
+    <View testID="week-strip" onLayout={onLayout} style={s.strip} {...pan.panHandlers} accessible={false}
+      accessibilityActions={[{ name: 'increment', label: 'Next week' }, { name: 'decrement', label: 'Previous week' }]}
+      onAccessibilityAction={(e) => { if (e.nativeEvent.actionName === 'increment') go(1); else if (e.nativeEvent.actionName === 'decrement') go(-1); }}>
+      <Animated.View style={{ width: width * 3, marginLeft: -width, flexDirection: 'row', transform: [{ translateX: tx }] }}>
+        {pages.map((start) => (
+          <View key={start} testID={start === weekStart ? 'week-current' : undefined} style={[s.days, { width }]}>
+            {weekDays(start).map((d) => (
+              <Pressable key={d} accessibilityRole="button" accessibilityState={{ selected: d === selected }} accessibilityLabel={longDay(d)} onPress={() => onSelect(d)} style={[s.day, d === selected && s.daySel]}>
+                <Text size={12} weight="600" color={d === selected ? colors.onBrand : colors.textSecondary}>{weekdayShort(d)}</Text>
+                <Text size={20} weight="800" color={d === selected ? colors.onBrand : colors.textPrimary}>{dayOfMonth(d)}</Text>
+                <View testID={dots.has(d) ? `dot-${d}` : undefined} style={[s.dot, dots.has(d) ? { backgroundColor: d === selected ? colors.onBrand : colors.brand } : null]} />
+              </Pressable>
+            ))}
+          </View>
+        ))}
+      </Animated.View>
+    </View>
   );
 }
 
@@ -200,7 +218,7 @@ const s = StyleSheet.create({
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   todayBtn: { height: 40, paddingHorizontal: 16, borderRadius: 20, borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
   plusBtn: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: colors.surface },
-  strip: { flexGrow: 0 },
+  strip: { flexGrow: 0, overflow: 'hidden' },
   days: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: space.md, paddingTop: space.sm, paddingBottom: space.sm },
   day: { width: 46, minHeight: 66, alignItems: 'center', justifyContent: 'center', borderRadius: 14, gap: 2 },
   dot: { width: 5, height: 5, borderRadius: 3, backgroundColor: 'transparent' },
