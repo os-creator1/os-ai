@@ -5,6 +5,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { ContactProfile } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
 import { Avatar, ErrorState, Icon, IconButton, ListGroup, ListRow, Pill, SectionHeader, Text, type IconName } from '../components';
+import { openConversationWith } from '../conversations/openConversation';
 import type { RootStack } from '../navigation/types';
 import { colors, radius, space } from '../theme';
 import { Loading, useBottomInset, useTopInset } from './ui';
@@ -48,7 +49,7 @@ export function ContactProfileScreen({ route, navigation }: Props) {
         </View>
 
         <View style={s.actions}>
-          <Action icon="message-circle" label="Message" onPress={() => navigation.goBack()} />
+          <Action icon="message-circle" label="Message" onPress={() => { if (scope) void openConversationWith(api, scope, navigation, { name: c.display_name, phone: c.phone }); }} />
           <Action icon="phone" label="Call" onPress={() => { if (calls && business?.features.calls) void calls.place({ contact_uid: c.uid }, { name: c.display_name, phone: c.phone }); else void Linking.openURL(`tel:${c.phone}`); }} />
           {c.email ? <Action icon="mail" label="Email" onPress={() => { void Linking.openURL(`mailto:${c.email}`); }} /> : null}
         </View>

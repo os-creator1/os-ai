@@ -7,6 +7,7 @@ import { Banner, DatePickerSheet, Icon, NavBar, SkeletonList, Text, TimePickerSh
 import { shortDay, weekdayShort } from '../format/zone';
 import type { RootStack } from '../navigation/types';
 import { colors, radius, space } from '../theme';
+import { useBottomInset } from '../theme/insets';
 
 const DAYS = ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays'];
 const DOW_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -24,6 +25,7 @@ type Edit = { index: number; side: 'start' | 'end' } | null;
  * cancelled; the ones that end up outside the new hours are counted and the person is told they stay booked.
  */
 export function DayHoursScreen({ navigation, route }: NativeStackScreenProps<RootStack, 'DayHours'>) {
+  const bottom = useBottomInset();
   const { api, scope } = useAuth();
   // The day being edited can be changed from this screen: pick another date, or (for the usual weekly hours) another weekday.
   const [date, setDate] = useState<string | undefined>(route.params.date);
@@ -116,7 +118,7 @@ export function DayHoursScreen({ navigation, route }: NativeStackScreenProps<Roo
     <View style={s.wrap} testID="day-hours-screen">
       <NavBar title={title} left="close" onLeft={() => navigation.goBack()} right={{ label: 'Save', onPress: () => void save(), disabled: busy || !valid || usual === null }} />
       {usual === null && !error ? <SkeletonList rows={3} /> : (
-        <ScrollView contentContainerStyle={s.content}>
+        <ScrollView contentContainerStyle={[s.content, { paddingBottom: space.xl + bottom }]}>
           {error ? <Banner tone="error" title="Not saved" message={error} /> : null}
           {date ? (
             <Pressable testID="change-day" accessibilityRole="button" accessibilityLabel="Change day" onPress={() => setPicking(true)} style={s.dayRow}>

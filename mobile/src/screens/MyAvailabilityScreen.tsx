@@ -8,6 +8,7 @@ import { ErrorState, Icon, IconButton, NavBar, SkeletonList, Text, clock12 } fro
 import { shortDay } from '../format/zone';
 import type { RootStack } from '../navigation/types';
 import { colors, radius, space } from '../theme';
+import { useBottomInset } from '../theme/insets';
 import { hoursSummary } from './DayHoursScreen';
 
 const NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -23,6 +24,7 @@ export function describeChange(c: AvailabilityChange): { title: string; sub: str
 
 /** "My availability" (design): upcoming changes (tap the bin to remove) and the usual weekly hours (tap a day to edit). */
 export function MyAvailabilityScreen({ navigation }: NativeStackScreenProps<RootStack, 'MyAvailability'>) {
+  const bottom = useBottomInset();
   const { api, scope } = useAuth();
   const [data, setData] = useState<Availability | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -50,7 +52,7 @@ export function MyAvailabilityScreen({ navigation }: NativeStackScreenProps<Root
     <View style={s.wrap} testID="my-availability">
       <NavBar title="My availability" onLeft={() => navigation.goBack()} />
       {error && !data ? <ErrorState message={error} onRetry={() => void load()} /> : !data ? <SkeletonList rows={5} /> : (
-        <ScrollView contentContainerStyle={s.content} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}>
+        <ScrollView contentContainerStyle={[s.content, { paddingBottom: space.xl + bottom }]} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}>
           <View style={s.headRow}>
             <Text size={12} weight="700" color={colors.textSecondary} style={s.cap}>UPCOMING CHANGES</Text>
             <IconButton icon="plus" accessibilityLabel="Add a change" onPress={() => navigation.navigate('DayHours', { date: new Date().toISOString().slice(0, 10) })} style={s.plus} />

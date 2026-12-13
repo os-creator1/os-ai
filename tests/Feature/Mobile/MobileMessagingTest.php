@@ -593,4 +593,31 @@ class MobileMessagingTest extends TestCase
 
         $this->assertTrue($this->mobile($token, 'GET', $this->path($workspace, $business, 'conversations'))->json('data.0.unread'));
     }
+
+    public function test_a_lead_with_only_a_business_name_is_listed_by_that_name_not_the_number(): void
+    {
+        [$customer, $business, $workspace] = $this->managedTenant();
+        $token = $this->tokenFor($customer);
+        $named = $this->conversation($business, '14155552671');
+        $bare = $this->conversation($business, '14155552672');
+
+        $groupId = DB::table('contact_groups')->insertGetId(['uid' => (string) Str::uuid(), 'customer_id' => $business->customer_id, 'business_id' => $business->id, 'name' => 'Leads', 'created_at' => now(), 'updated_at' => now()]);
+        $company = DB::table('contact_group_fields')->insertGetId(['contact_group_id' => $groupId, 'type' => 'text', 'label' => 'Company', 'tag' => 'COMPANY', 'required' => false, 'visible' => true, 'created_at' => now(), 'updated_at' => now()]);
+        $contactId = DB::table('contacts')->insertGetId(['uid' => (string) Str::uuid(), 'customer_id' => $business->customer_id, 'business_id' => $business->id, 'group_id' => $groupId, 'phone' => 14155552671, 'status' => 'subscribe', 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('contacts_custom_field')->insert(['contact_id' => $contactId, 'field_id' => $company, 'value' => 'Sunrise Photo Booths', 'created_at' => now(), 'updated_at' => now()]);
+
+        // A contact with a person's name and no business name: the name. Business name wins when both exist.
+        $person = $this->conversation($business, '14155552673');
+        $first = DB::table('contact_group_fields')->insertGetId(['contact_group_id' => $groupId, 'type' => 'text', 'label' => 'First name', 'tag' => 'FIRST_NAME', 'required' => false, 'visible' => true, 'created_at' => now(), 'updated_at' => now()]);
+        $personId = DB::table('contacts')->insertGetId(['uid' => (string) Str::uuid(), 'customer_id' => $business->customer_id, 'business_id' => $business->id, 'group_id' => $groupId, 'phone' => 14155552673, 'status' => 'subscribe', 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('contacts_custom_field')->insert(['contact_id' => $personId, 'field_id' => $first, 'value' => 'Ricardo', 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('contacts_custom_field')->insert(['contact_id' => $contactId, 'field_id' => $first, 'value' => 'Dana', 'created_at' => now(), 'updated_at' => now()]);
+
+        $rows = collect($this->mobile($token, 'GET', $this->path($workspace, $business, 'conversations'))->assertOk()->json('data'))->keyBy('uid');
+
+        $this->assertSame('Sunrise Photo Booths', $rows[$named->uid]['display_name']);
+        $this->assertSame('Ricardo', $rows[$person->uid]['display_name']);
+        $this->assertNull($rows[$bare->uid]['display_name'], 'No contact → the app shows the number; nothing is invented.');
+        $this->assertSame('Sunrise Photo Booths', $this->mobile($token, 'GET', $this->path($workspace, $business, "conversations/{$named->uid}"))->assertOk()->json('data.conversation.display_name'));
+    }
 }

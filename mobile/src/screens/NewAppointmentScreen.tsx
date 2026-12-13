@@ -11,6 +11,12 @@ import { deviceZone, todayInZone, ymdInZone } from '../format/zone';
 import { uuidv4 } from '../conversations/uuid';
 import type { RootStack } from '../navigation/types';
 import { colors, radius, space } from '../theme';
+import { useBottomInset } from '../theme/insets';
+
+/** The next :00 or :30 that has not passed yet. */
+function nextHalfHour(now = Date.now()): Date { return new Date(Math.ceil((now + 60_000) / 1_800_000) * 1_800_000); }
+/** A time already behind us moves to the next free half hour, so a date never opens on "already passed". */
+const notPast = (d: Date): Date => (d.getTime() <= Date.now() ? nextHalfHour() : d);
 
 const LENGTHS = [{ m: 15, label: '15 min' }, { m: 30, label: '30 min' }, { m: 60, label: '1 hr' }];
 
@@ -25,6 +31,7 @@ const firstName = (n: string | null | undefined) => (n ?? '').trim().split(/\s+/
  * The booking itself still runs through the real calendar engine (staff, hours, conflicts), in the business zone.
  */
 export function NewAppointmentScreen({ navigation, route }: NativeStackScreenProps<RootStack, 'NewAppointment'>) {
+  const bottom = useBottomInset();
   const { api, scope, business } = useAuth();
   const p = route.params;
   const reschedule = p?.rescheduleUid ?? null;
@@ -40,7 +47,7 @@ export function NewAppointmentScreen({ navigation, route }: NativeStackScreenPro
   const [title, setTitle] = useState(p?.bookingTypeName && !reschedule ? '' : '');
   const [length, setLength] = useState(30);
   // The chosen moment is the source of truth; the form shows it in whichever zone "When" is set to.
-  const [at, setAt] = useState<Date>(() => { const d = new Date(); d.setMinutes(0, 0, 0); d.setHours(d.getHours() + 1); return d; });
+  const [at, setAt] = useState<Date>(() => nextHalfHour());
   const [mode, setMode] = useState<'mine' | 'theirs'>('mine');
   const [picker, setPicker] = useState<null | 'date' | 'time' | 'zone' | 'review'>(null);
   const [adding, setAdding] = useState(false);
@@ -68,7 +75,7 @@ export function NewAppointmentScreen({ navigation, route }: NativeStackScreenPro
     api.calendarLocations(scope).then((r) => {
       setBizTz(r.timezone); setLocations(r.locations);
       setLocationUid((cur) => cur ?? r.locations.find((l) => l.primary)?.uid ?? r.locations[0]?.uid ?? null);
-      if (p?.date) setAt(instantInZone(p.date, '10:00', deviceZone(r.timezone)));
+      if (p?.date) setAt(notPast(instantInZone(p.date, '10:00', deviceZone(r.timezone))));
     }).catch((e) => setLoadError(e instanceof Error ? e.message : 'Could not load locations.'));
   }, [api, scope, p?.date]);
 
@@ -79,7 +86,7 @@ export function NewAppointmentScreen({ navigation, route }: NativeStackScreenPro
   }, [api, scope, locationUid, search, reschedule]);
 
   const formZone = mode === 'theirs' && theirZone ? theirZone : myZone;
-  const setDatePart = (d: string) => setAt(instantInZone(d, hhmmIn(at, formZone), formZone));
+  const setDatePart = (d: string) => setAt(notPast(instantInZone(d, hhmmIn(at, formZone), formZone)));
   const setTimePart = (t: string) => setAt(instantInZone(ymdInZone(at, formZone), t, formZone));
   const name1 = firstName(contact?.name);
   const mine = { time: clock12(hhmmIn(at, myZone)), day: `${dayLabel(at, myZone)} · ${zoneLabel(myZone)}` };
@@ -225,7 +232,7 @@ export function NewAppointmentScreen({ navigation, route }: NativeStackScreenPro
         </>) : null}
         {past ? <Text size={13} color={colors.danger}>That time has already passed. Choose a time in the future.</Text> : null}
       </ScrollView>
-      <View style={s.footer}>
+      <View style={[s.footer, { paddingBottom: space.md + bottom }]}>
         <Button title={reschedule ? 'Move appointment' : 'Review appointment'} disabled={!ready || past} loading={busy && !picker} onPress={() => (reschedule ? void book() : setPicker('review'))} />
       </View>
 
