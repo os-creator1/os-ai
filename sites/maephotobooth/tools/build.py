@@ -782,7 +782,8 @@ NEARBY = {
 }
 # The drop-off booth has no page of its own: it is offered next to every list of booths (Mae's own copy calls it the
 # "Drop-Off Package": the team brings the booth to the venue and sets it up).
-DROP_OFF = "We bring it to your venue and set it up for you. Ask about it when you request your quote."
+DROP_OFF = ("We deliver and set up the booth, show your point person how it works, and come back at the end to take it down. "
+            "A good fit for smaller, informal gatherings.")
 
 DROP_OFF_NOTE = ('<p class="dropoff-note"><strong>Also available: a drop-off booth.</strong> %s <a class="textlink" href="#book">Ask about it '
                  '<span aria-hidden="true">→</span></a></p>' % DROP_OFF)
@@ -1029,7 +1030,7 @@ def build_home():
     hero = ('<section class="hero" id="top"><div class="hero-bg">%s</div><div class="hero-inner">'
             '<h1 class="eyebrow" style="margin:0">Photo booth rental in Montgomery, IL &amp; Chicagoland</h1>'
             '<p class="h1">Every night <em>deserves</em> a close-up.</p>'
-            '<p class="lead">Mirror, 360, Sky 360 and DSLR digital booths, hosted by a trained attendant across Illinois, plus a drop-off booth.</p>'
+            '<p class="lead">Mirror, 360, Sky 360 and DSLR digital booths hosted by a trained attendant across Illinois, plus a drop-off booth for smaller gatherings.</p>'
             '<div class="btns"><a class="btn btn--solid" href="#book">Get your quote</a>'
             '<a class="hero-meta" href="%s">%s ★ · %s Google reviews</a></div></div></section>'
             % (re.sub(r'^<figure[^>]*>|</figure>$', "", media_html(U + "2026/02/image-6-1.webp", ctx,
@@ -1067,8 +1068,8 @@ def build_home():
     booths = ('<section class="band" id="booths" style="padding-bottom:40px"><div class="wrap--wide"><p class="eyebrow">The collection</p>'
               '<h2 class="h2 h2--xl" style="margin-bottom:30px">Four booths. One standard.</h2><div class="rows" style="border-bottom:0">%s</div>'
               '<div class="cta-strip dropoff"><div><p class="eyebrow">Also available</p><h3 class="h3">Drop-off booth</h3><p>%s</p></div>'
-              '<div class="btns"><a class="btn" href="#book">Ask about the drop-off booth</a></div></div></div></section>'
-              % ("".join(rows), esc(DROP_OFF)))
+              '<div class="btns"><a class="btn" href="#book">Ask about the drop-off booth</a><a class="textlink" href="%s">Attended or drop-off? <span aria-hidden="true">→</span></a></div></div></div></section>'
+              % ("".join(rows), esc(DROP_OFF), ctx.url("photo-booth-attendant-service")))
 
     # --- availability call-out (Kaleb: "Check availability for your event date")
     callout = ('<section class="band band--alt" style="padding-top:72px;padding-bottom:72px"><div class="wrap cta-strip">'
