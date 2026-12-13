@@ -50,6 +50,8 @@ export function CalendarScreen() {
   }, [api, scope, mode, selected]);
 
   useFocusEffect(useCallback(() => { void load(); return () => { seq.current++; }; }, [load]));
+  // Coming back to the tab (e.g. after cancelling or moving a booking) drops the cached dots so they are read afresh.
+  useFocusEffect(useCallback(() => { resetDots(); }, [])); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setItems(null); resetDots(); }, [scope?.businessUid]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function resetDots() { loadedWeeks.current = new Set(); setDotDays(new Set()); setDotsKey((k) => k + 1); }

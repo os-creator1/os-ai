@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { AuthProvider } from '../src/auth/AuthContext';
 import { CalendarScreen } from '../src/screens/CalendarScreen';
 
+const mockFocus = new Set<() => void>();
 jest.mock('expo-secure-store', () => {
   const m = new Map<string, string>();
   return { getItemAsync: async (k: string) => m.get(k) ?? null, setItemAsync: async (k: string, v: string) => { m.set(k, v); }, deleteItemAsync: async (k: string) => { m.delete(k); } };
@@ -10,7 +11,7 @@ jest.mock('expo-secure-store', () => {
 jest.mock('expo-notifications', () => ({}));
 jest.mock('expo-device', () => ({ isDevice: false }));
 jest.mock('expo-constants', () => ({ __esModule: true, default: { expoConfig: { version: '0.1.0', extra: {} }, deviceName: 'Test phone' } }));
-jest.mock('@react-navigation/native', () => ({ ...jest.requireActual('@react-navigation/native'), useNavigation: () => ({ navigate: jest.fn() }), useFocusEffect: (cb: () => void) => { require('react').useEffect(cb, [cb]); } }));
+jest.mock('@react-navigation/native', () => ({ ...jest.requireActual('@react-navigation/native'), useNavigation: () => ({ navigate: jest.fn() }), useFocusEffect: (cb: () => void) => { mockFocus.add(cb); require('react').useEffect(cb, [cb]); } }));
 jest.mock('../src/format/zone', () => ({ ...jest.requireActual('../src/format/zone'), deviceZone: () => 'UTC' }));
 
 const me = { user: { uid: 'u1', name: 'Pat', email: 'pat@example.test' }, businesses: [{ workspace_uid: 'ws-1', workspace_name: 'W', business_uid: 'biz-1', name: 'Alpha', features: { conversations: true, contacts: true, calendar: true } }] };
@@ -138,5 +139,16 @@ describe('Calendar week strip swipe', () => {
     // Friday Dec 11 → its week starts Mon Dec 7; the main query starts Dec 6 and the dot query reaches Nov 29 .. Dec 21
     expect(a.appointments.mock.calls.some((c: any[]) => c[1] === '2026-12-06')).toBe(true);
     expect(a.appointments.mock.calls.some((c: any[]) => c[1] === '2026-11-29' && c[2] === '2026-12-21')).toBe(true);
+  });
+
+  it('forgets the dot of a cancelled/moved booking when you come back to the tab', async () => {
+    const all = [meeting];
+    const a = api(all);
+    await open(a);
+    await swipe(1);
+    await waitFor(() => screen.getByTestId('dot-2026-12-14'));
+    all.length = 0;                                           // the booking was cancelled elsewhere
+    await act(async () => { mockFocus.forEach((cb) => cb()); });
+    await waitFor(() => expect(screen.queryByTestId('dot-2026-12-14')).toBeNull());
   });
 });
