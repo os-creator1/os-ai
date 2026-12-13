@@ -40,6 +40,12 @@
                                 @endif
                             </div>
                         </div>
+                        @if ($canManage && ($task->kind ?? '') === 'fill_values')
+                            <form method="POST" action="{{ route('customer.workspaces.businesses.crm.tasks.recheck', [$workspaceUid, $businessUid, $task->uid]) }}" data-role="crm-task-recheck" class="me-1">
+                                @csrf
+                                <x-button type="submit" variant="primary" size="sm">Recheck &amp; resume</x-button>
+                            </form>
+                        @endif
                         @if ($canManage)
                             <form method="POST" action="{{ route('customer.workspaces.businesses.crm.tasks.complete', [$workspaceUid, $businessUid, $task->uid]) }}" data-role="crm-task-complete">
                                 @csrf

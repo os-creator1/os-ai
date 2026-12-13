@@ -205,6 +205,12 @@ final class BusinessEmailSender
         $subject = trim((string) preg_replace('/[\x00-\x1F\x7F]+/', ' ', $request->subject));
         $body = trim(str_replace("\0", '', $request->bodyText));
 
+        // The one email send boundary (Conversations' email composer and every Automation share it): a subject,
+        // text or html part that still holds a "{{variable}}" is never sent.
+        if (\App\Library\Snippets\OutboundMessageGuard::unresolved($subject, $body, $request->bodyHtml) !== []) {
+            throw new BusinessEmailSendRefusedException(BusinessEmailFailureCategory::MessageInvalid);
+        }
+
         if ($subject === ''
             || $body === ''
             || mb_strlen($subject) > (int) config('business_email.send.max_subject_length', 200)

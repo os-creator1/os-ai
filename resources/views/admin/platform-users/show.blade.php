@@ -125,8 +125,10 @@
                         </div></div>
                         <form method="POST" action="{{ route('admin.platform-users.closure.retry', $user->uid) }}">@csrf
                             <button class="btn btn-outline-danger" type="submit">Retry now</button></form>
+                        <a class="btn btn-link" href="{{ route('admin.platform-users.permanent-delete', $user->uid) }}">Permanently delete account…</a>
                     @else
-                        <p class="text-muted mb-0">Protected financial, provider and audit records are retained for accounting. Nothing further can be done to this account here.</p>
+                        <p class="text-muted">Protected financial, provider and audit records are retained for accounting.</p>
+                        <a class="btn btn-outline-danger" href="{{ route('admin.platform-users.permanent-delete', $user->uid) }}">Permanently delete account…</a>
                     @endif
                 @elseif ($account['verdict'] === 'blocked')
                     <p class="mb-0"><span class="badge badge-light-danger">Deletion blocked</span> {{ implode(' ', $account['reasons']) }}</p>
@@ -134,6 +136,7 @@
                     <p class="text-muted">Review exactly what will be deleted, closed, retained or blocked before confirming.</p>
                     <a class="btn btn-outline-danger" href="{{ route('admin.platform-users.delete', $user->uid) }}">
                         {{ $account['verdict'] === 'delete' ? 'Delete customer account…' : 'Close customer account…' }}</a>
+                    <a class="btn btn-danger" href="{{ route('admin.platform-users.permanent-delete', $user->uid) }}">Permanently delete account…</a>
                 @endif
             </div>
         </div>

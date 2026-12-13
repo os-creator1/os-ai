@@ -11,7 +11,9 @@ use App\Library\AgencyOutreach\OutreachQuestionMatcher;
 use App\Library\AgencyOutreach\OutreachUnansweredQuestions;
 use App\Library\AgencyOutreach\OutreachReplyComposer;
 use App\Library\AgencyOutreach\OutreachFaq;
+use App\Library\AgencyOutreach\OutreachScheduler;
 use App\Library\AgencyOutreach\OutreachScript;
+use App\Library\AgencyOutreach\OutreachStopClassifier;
 use App\Library\AgencyOutreach\OutreachSequence;
 use App\Library\AgencyOutreach\OutreachSendPipeline;
 use App\Library\AgencyOutreach\OutreachSendPlan;
@@ -60,6 +62,7 @@ class OutreachRespondJob extends Base
         OutreachInboundLedger $ledger,
         OutreachQuestionMatcher $matcher,
         OutreachUnansweredQuestions $unansweredQueue,
+        OutreachScheduler $scheduler,
     ): void {
         $member = AgencyProspectCampaignMember::query()->where('id', $this->campaignMemberId)->first();
 
@@ -126,6 +129,20 @@ class OutreachRespondJob extends Base
             ->exists();
 
         $classification = OutreachClassification::of((string) $inbound->body, $linkRepeatUsed);
+
+        // A call invitation that was accepted, or answered with a time, is a scheduling exchange: it is handled here, against
+        // the Agency's real calendar, BEFORE FAQ matching, the unknown-question queue or another sales CTA. Anything that is
+        // not a scheduling reply (null) continues below exactly as before. A stop (opt-out / rejection) is never scheduling.
+        if ($classification->stop === OutreachStopClassifier::NONE) {
+            $scheduled = $scheduler->handle($member, $inbound, $eligible);
+
+            if ($scheduled !== null) {
+                $ledger->markHandled($inbound->id, OutreachScheduler::INTENT, $scheduled->reason);
+
+                return;
+            }
+        }
+
         $sequence = OutreachSequence::forCampaign($eligible->workspace, $eligible->campaign);
         $faq = OutreachFaq::forWorkspace($eligible->workspace);
         $campaignId = $member->campaign_id === null ? null : (int) $member->campaign_id;

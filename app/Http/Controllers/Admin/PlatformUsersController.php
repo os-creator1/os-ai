@@ -44,6 +44,9 @@ class PlatformUsersController extends Controller
 
         return view('admin.platform-users.index', [
             'users' => $this->directory->paginate($filters),
+            // Permanent deletions whose login is already released but whose cleanup is not finished.
+            'pendingDeletions' => PlatformAccountClosure::query()->where('mode', 'permanent')->whereNotNull('released_at')
+                ->where('state', AccountClosureState::Closing->value)->orderBy('id')->get(['uid', 'user_uid', 'created_at', 'pending_items']),
             'filters' => $filters,
             'breadcrumbs' => [['link' => url(config('app.admin_path') . '/platform-owner'), 'name' => 'Home'], ['name' => 'Users']],
         ]);
@@ -110,6 +113,67 @@ class PlatformUsersController extends Controller
         return $this->closureResponse($closure);
     }
 
+    /**
+     * "Permanently delete account": one confirmation naming the target email
+     * and everything that will be removed or retained.
+     */
+    public function confirmPermanentDelete(string $uid): View|RedirectResponse
+    {
+        $this->authorize('delete customer');
+
+        $user = $this->directory->find($uid) ?? $this->goneOr404($uid);
+
+        return view('admin.platform-users.confirm-permanent-delete', [
+            'user' => $user,
+            'account' => $this->assessor->assess($user),
+            'breadcrumbs' => [
+                ['link' => url(config('app.admin_path') . '/platform-owner'), 'name' => 'Home'],
+                ['link' => route('admin.platform-users.index'), 'name' => 'Users'],
+                ['link' => route('admin.platform-users.show', $user->uid), 'name' => $user->email],
+                ['name' => 'Permanently delete account'],
+            ],
+        ]);
+    }
+
+    public function destroyPermanent(Request $request, string $uid): RedirectResponse
+    {
+        $this->authorize('delete customer');
+
+        $data = $request->validate([
+            'confirm_email' => ['required', 'string', 'max:191'],
+            'reason' => ['required', 'string', 'min:3', 'max:500'],
+            'fingerprint' => ['required', 'string', 'size:64'],
+        ]);
+
+        try {
+            $closure = $this->closures->requestPermanent((int) Auth::id(), $uid, $data['confirm_email'], $data['reason'], $data['fingerprint']);
+        } catch (AccountClosureRefused $e) {
+            return back()->withInput($request->only('reason'))->with(['status' => 'error', 'message' => $e->getMessage()]);
+        }
+
+        return $this->closureResponse($closure);
+    }
+
+    /**
+     * Where a permanent deletion stands once the login is already released: the
+     * actual blocker (if any) and a retry. There is no user page to show.
+     */
+    public function deletionStatus(string $uid): View
+    {
+        $this->authorize('delete customer');
+
+        $closure = PlatformAccountClosure::query()->where('user_uid', $uid)->firstOrFail();
+
+        return view('admin.platform-users.deletion-status', [
+            'closure' => $closure,
+            'breadcrumbs' => [
+                ['link' => url(config('app.admin_path') . '/platform-owner'), 'name' => 'Home'],
+                ['link' => route('admin.platform-users.index'), 'name' => 'Users'],
+                ['name' => 'Permanent deletion'],
+            ],
+        ]);
+    }
+
     public function retryClosure(string $uid): RedirectResponse
     {
         $this->authorize('delete customer');
@@ -121,6 +185,10 @@ class PlatformUsersController extends Controller
 
     private function closureResponse(PlatformAccountClosure $closure): RedirectResponse
     {
+        if ($closure->mode === 'permanent') {
+            return $this->permanentResponse($closure);
+        }
+
         return match ($closure->state) {
             AccountClosureState::Deleted => redirect()->route('admin.platform-users.index')->with([
                 'status' => 'success',
@@ -137,6 +205,28 @@ class PlatformUsersController extends Controller
         };
     }
 
+    private function permanentResponse(PlatformAccountClosure $closure): RedirectResponse
+    {
+        if ($closure->state === AccountClosureState::Deleted) {
+            return redirect()->route('admin.platform-users.index')->with([
+                'status' => 'success',
+                'message' => $closure->outcome === 'deleted_anonymized'
+                    ? __('Permanently deleted. The login and email address are released; financial records are retained, anonymized.')
+                    : __('Permanently deleted. The login and email address are released and all account-owned data was erased.'),
+            ]);
+        }
+
+        $pending = implode(' ', $closure->pending_items ?? []) ?: __('a run is in progress.');
+        $target = $closure->released_at !== null
+            ? route('admin.platform-users.deletion', $closure->user_uid)
+            : route('admin.platform-users.show', $closure->user_uid);
+
+        return redirect($target)->with([
+            'status' => 'warning',
+            'message' => __('Not permanently deleted yet. Access is blocked, but cleanup is not finished: :p', ['p' => $pending]),
+        ]);
+    }
+
     /**
      * A user that no longer exists: if it was deleted through the lifecycle,
      * say so (the Platform Owner is not shown a bare 404 for work that
@@ -146,9 +236,15 @@ class PlatformUsersController extends Controller
     {
         $closure = PlatformAccountClosure::query()->where('user_uid', $uid)->first();
 
+        if ($closure !== null && $closure->mode === 'permanent' && $closure->state !== AccountClosureState::Deleted && $closure->released_at !== null) {
+            throw new \Illuminate\Http\Exceptions\HttpResponseException(redirect()->route('admin.platform-users.deletion', $closure->user_uid));
+        }
+
         if ($closure !== null && $closure->state === AccountClosureState::Deleted) {
             throw new \Illuminate\Http\Exceptions\HttpResponseException(
-                redirect()->route('admin.platform-users.index')->with(['status' => 'warning', 'message' => __(':e was already deleted.', ['e' => $closure->user_email])])
+                redirect()->route('admin.platform-users.index')->with(['status' => 'warning', 'message' => $closure->released_at !== null
+                    ? __('That account was already permanently deleted.')
+                    : __(':e was already deleted.', ['e' => $closure->user_email])])
             );
         }
 

@@ -85,6 +85,7 @@ final class CustomerMenuBuilder
         'locations' => 'Addresses and the areas this business serves.',
         'services' => 'What this business offers, and which service comes first.',
         'custom-fields' => 'The extra details you keep about contacts, like event date or venue.',
+        'snippets' => 'Messages you write once and use in Conversations and Automations.',
         'text-messaging' => 'This business’s number and whether texting is ready.',
         'email' => 'The mailbox this business sends and receives email from.',
         'payment-processing' => 'Connect the Stripe account that collects payments from your own clients.',
@@ -813,6 +814,11 @@ final class CustomerMenuBuilder
         // live with the Business's setup (Blueprint §25), not under Contacts.
         $setup[] = $this->item($user, 'custom-fields', 'Custom fields', 'sliders', ['view_contact'], 'customer.workspaces.businesses.custom-fields.index', $scoped, $current, [
             'customer.workspaces.businesses.custom-fields.',
+        ]);
+
+        // Reusable Email & SMS messages for Conversations and Automations. Business-scoped, `chat_box` permission.
+        $setup[] = $this->item($user, 'snippets', 'Email & SMS snippets', 'message-square', ['chat_box'], 'customer.workspaces.businesses.snippets.index', $scoped, $current, [
+            'customer.workspaces.businesses.snippets.',
         ]);
 
         // Owner product decision — the plain-language, read-only status

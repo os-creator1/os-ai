@@ -51,6 +51,13 @@ class OutreachFollowUpJob extends Base
             return;
         }
 
+        // A scheduling exchange owns this conversation: the generic nudge is suspended for good, never sent late.
+        if ($member->isScheduling() || $member->stage === \App\Enums\AgencyProspecting\AgencyProspectStage::SchedulingConfirmation) {
+            $this->cancel($member->id);
+
+            return;
+        }
+
         // Opener-only campaigns never send a follow-up: a timer that was armed (or a delayed job queued
         // before the mode was set) is closed here, before any message is composed.
         if ($member->campaign?->isOpenerOnly()) {

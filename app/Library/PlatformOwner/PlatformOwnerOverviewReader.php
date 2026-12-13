@@ -4,6 +4,7 @@ namespace App\Library\PlatformOwner;
 
 use App\Enums\PlatformBilling\PlatformSubscriptionStatus;
 use App\Enums\Usage\ProviderEventState;
+use App\Library\PlatformOwner\AccountDeletion\PermanentlyDeletedAccounts;
 use App\Models\Business;
 use App\Models\BusinessLocation;
 use App\Models\BusinessMessagingProvisioningIncident;
@@ -47,11 +48,13 @@ final class PlatformOwnerOverviewReader
     public function overview(): array
     {
         $workspaceTotals = Workspace::query()
+            ->tap(fn ($q) => PermanentlyDeletedAccounts::withoutWorkspaces($q, 'workspaces.id'))
             ->toBase()
             ->selectRaw('COUNT(*) AS total, SUM(is_active = 1) AS active')
             ->first();
 
         $businessesByStatus = Business::query()
+            ->tap(fn ($q) => PermanentlyDeletedAccounts::withoutBusinesses($q, 'businesses.id'))
             ->toBase()
             ->selectRaw('status, COUNT(*) AS aggregate')
             ->groupBy('status')
@@ -60,6 +63,7 @@ final class PlatformOwnerOverviewReader
             ->all();
 
         $locationsByState = BusinessLocation::query()
+            ->tap(fn ($q) => PermanentlyDeletedAccounts::withoutBusinesses($q, 'business_locations.business_id'))
             ->toBase()
             ->selectRaw('lifecycle_state, COUNT(*) AS aggregate')
             ->groupBy('lifecycle_state')
@@ -68,6 +72,7 @@ final class PlatformOwnerOverviewReader
             ->all();
 
         $subscriptionsByStatus = PlatformSubscription::query()
+            ->tap(fn ($q) => PermanentlyDeletedAccounts::withoutWorkspaces($q, 'platform_subscriptions.workspace_id'))
             ->toBase()
             ->selectRaw('status, COUNT(*) AS aggregate')
             ->groupBy('status')

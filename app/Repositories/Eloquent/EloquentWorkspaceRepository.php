@@ -156,6 +156,7 @@ class EloquentWorkspaceRepository extends EloquentBaseRepository implements Work
         $perPage = max(1, min($perPage, self::MAX_ADMIN_PER_PAGE));
 
         $query = $this->query()
+            ->tap(fn ($q) => \App\Library\PlatformOwner\AccountDeletion\PermanentlyDeletedAccounts::withoutWorkspaces($q, 'workspaces.id'))
             ->with('owner')
             ->withCount([
                 'businesses',

@@ -38,6 +38,21 @@ on:
       - 'app/Models/AgencyProspectCampaignMember.php'
       - 'database/migrations/*agency_prospect_campaign_members*'
       - 'tests/Feature/AgencyOutreach/OutreachSequenceContinuityTest.php'
+      - 'app/Library/AgencyOutreach/OutreachScheduler.php'
+      - 'app/Library/AgencyOutreach/OutreachScheduling*.php'
+      - 'app/Library/AgencyOutreach/OutreachTimeRequest.php'
+      - 'app/Library/AgencyOutreach/OutreachAreaCodeZones.php'
+      - 'app/Library/AgencyOutreach/OutreachLocationZones.php'
+      - 'app/Library/AgencyOutreach/OutreachCalendar*.php'
+      - 'app/Library/AgencyOutreach/OutreachBookedAppointment.php'
+      - 'app/Library/AgencyOutreach/OutreachSlotUnavailableException.php'
+      - 'app/Library/AgencyOutreach/OutreachAlreadyBookedException.php'
+      - 'app/Library/AgencyOutreach/OutreachStaleSchedulingStateException.php'
+      - 'tests/Feature/AgencyOutreach/OutreachSchedulingParserTest.php'
+      - 'tests/Feature/AgencyOutreach/OutreachSchedulingTest.php'
+      - 'tests/Feature/AgencyOutreach/OutreachCalendarAdapterTest.php'
+      - 'tests/Feature/AgencyOutreach/Support/FakeOutreachCalendar.php'
+      - 'tests/Feature/Calendar/Concerns/CreatesCalendarHttpFixtures.php'
       - '.github/workflows/outreach-sequence-continuity-tests.yml'
 
 permissions:
@@ -92,3 +107,8 @@ jobs:
         run: composer install --no-interaction --prefer-dist --no-progress
       - name: Test campaign contact-group snapshots and sender eligibility
         run: php artisan test tests/Feature/AgencyOutreach/OutreachSendPacingTest.php tests/Feature/AgencyOutreach/OutreachReplyTimingTest.php tests/Feature/AgencyOutreach/OutreachSequenceContinuityTest.php tests/Feature/AgencyOutreach/OutreachSequenceV2Test.php tests/Feature/AgencyOutreach/OutreachEngineTest.php tests/Feature/AgencyOutreach/OutreachSafetyTest.php tests/Feature/AgencyOutreach/OutreachClassifiersTest.php tests/Feature/AgencyOutreach/OutreachApprovedAnswerMatcherTest.php --stop-on-failure
+      - name: Call scheduling
+        run: |
+          set -o pipefail
+          php artisan test tests/Feature/AgencyOutreach/OutreachSchedulingParserTest.php tests/Feature/AgencyOutreach/OutreachSchedulingTest.php tests/Feature/AgencyOutreach/OutreachCalendarAdapterTest.php --stop-on-failure | tee call-scheduling-output.txt
+          if grep -q 'No tests found' call-scheduling-output.txt; then echo 'No tests found'; exit 1; fi

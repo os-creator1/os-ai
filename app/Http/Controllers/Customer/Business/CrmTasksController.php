@@ -57,6 +57,34 @@ class CrmTasksController extends CustomerBaseController
         return back()->with('status', 'Task marked done.');
     }
 
+    /**
+     * "Recheck & resume" for a task a Send SMS / Send email step raised because a value was missing: re-reads the
+     * contact and, only when everything now resolves, lets that ONE waiting step run (it sends once).
+     */
+    public function recheck(string $workspaceUid, string $businessUid, string $taskUid): RedirectResponse
+    {
+        $business = $this->business($workspaceUid, $businessUid);
+        $this->authorize(CrmOpportunitiesController::MANAGE_PERMISSION);
+
+        $task = $this->scoped($business)->where('t.uid', $taskUid)->first();
+        abort_if($task === null, 404);
+
+        $waits = app(\App\Library\Snippets\SnippetWaitService::class);
+        $enrollment = $waits->enrollmentForTask($business, $task);
+        abort_if($enrollment === null, 404);
+
+        $result = $waits->recheck($business, (int) $enrollment->getKey(), (int) $task->node_id, (int) $task->id);
+
+        $message = match ($result['status']) {
+            'resumed' => 'Everything is filled in. The message is being sent.',
+            'still_missing' => 'Still missing: '.implode(', ', array_map(fn (array $m): string => $m['label'], $result['missing'] ?? [])).'. Update the contact and check again.',
+            'problem' => (string) ($result['problem'] ?? 'The step cannot run yet.'),
+            default => 'This step is no longer waiting.',
+        };
+
+        return back()->with('status', $message);
+    }
+
     /** Workspace/Business tenancy + the CRM entitlement, exactly as the Opportunities board resolves them. */
     private function business(string $workspaceUid, string $businessUid): \App\Models\Business
     {

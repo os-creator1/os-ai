@@ -13,12 +13,13 @@
     enrollment stay with the workflow engine.
 --}}
 <template id="wf-node-form-send_email">
-    <div class="wf-field">
+    @include('customer.Automations.Workflows.partials.snippet-mode', ['channel' => 'email'])
+    <div class="wf-field" data-mgs-write>
         <label class="wf-field__label" for="wf-email-subject">{{ __('automations.v2.send_email_form.subject') }}</label>
         <input type="text" class="form-control" id="wf-email-subject" maxlength="200" data-field="subject" placeholder="{{ __('automations.v2.send_email_form.subject_placeholder') }}">
     </div>
 
-    <div data-role="ee-automation">
+    <div data-role="ee-automation" data-mgs-write>
         <div class="btn-group btn-group-sm mb-2" role="group" aria-label="Email style">
             <button type="button" class="btn btn-outline-primary" data-ee-style="plain" data-role="ee-style-plain">Plain text</button>
             <button type="button" class="btn btn-outline-primary" data-ee-style="simple" data-role="ee-style-simple">Simple email</button>
@@ -40,7 +41,7 @@
         </div>
     </div>
 
-    <div data-role="ee-plain">
+    <div data-role="ee-plain" data-mgs-write-plain>
         <div class="wf-field">
             <label class="wf-field__label" for="wf-email-body">{{ __('automations.v2.send_email_form.body') }}</label>
             <textarea class="form-control" id="wf-email-body" rows="8" maxlength="20000" data-field="body" placeholder="{{ __('automations.v2.send_email_form.placeholder') }}"></textarea>

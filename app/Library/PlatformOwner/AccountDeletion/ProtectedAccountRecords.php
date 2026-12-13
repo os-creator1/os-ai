@@ -102,6 +102,8 @@ final class ProtectedAccountRecords
             'seo_rank_provider_ledger' => ['Provider cost ledger', ['workspace_id' => 'workspaces']],
             'platform_automation_runs' => ['Platform automation runs', ['workspace_id' => 'workspaces', 'business_id' => 'businesses']],
             'platform_account_notes' => ['Platform Owner account notes', ['workspace_id' => 'workspaces', 'business_id' => 'businesses']],
+            'legal_acceptances' => ['Legal acceptance records', ['workspace_id' => 'workspaces']],
+            'messaging_cost_reconciliations' => ['Messaging cost reconciliations', ['business_id' => 'businesses']],
         ];
     }
 
@@ -114,6 +116,20 @@ final class ProtectedAccountRecords
     public static function ownedByReference(): array
     {
         return [
+            // Children first: recipients before the newsletters they belong to.
+            'newsletter_recipients' => ['business_id' => 'businesses'],
+            'newsletters' => ['business_id' => 'businesses'],
+            'automation_staff_alert_deliveries' => ['business_id' => 'businesses'],
+            'business_email_designs' => ['business_id' => 'businesses'],
+            'business_email_suppressions' => ['business_id' => 'businesses'],
+            'business_voice_browser_credentials' => ['business_id' => 'businesses'],
+            'chat_box_notes' => ['business_id' => 'businesses'],
+            'free_tool_requests' => ['business_id' => 'businesses'],
+            'mobile_activity_reads' => ['business_id' => 'businesses'],
+            'mobile_notification_preferences' => ['business_id' => 'businesses'],
+            'outreach_send_slots' => ['business_id' => 'businesses'],
+            'site_lead_forms' => ['business_id' => 'businesses'],
+            'website_analytics_campaigns' => ['workspace_id' => 'workspaces'],
             'business_google_operations' => ['business_id' => 'businesses'],
             'business_meta_operations' => ['business_id' => 'businesses'],
             'seo_audit_runs' => ['business_id' => 'businesses'],

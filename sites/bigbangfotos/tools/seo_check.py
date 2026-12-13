@@ -151,6 +151,13 @@ for path, (f, s) in pages.items():
             issue("FIX", path, "self-serving aggregateRating on LocalBusiness")
     if path != "/" and "BreadcrumbList" not in types:
         issue("FIX", path, "no BreadcrumbList markup")
+    if path == "/event-photographer":
+        if "Service" not in types:
+            issue("FIX", path, "event photographer page has no Service markup")
+        if not h1 or "event photographer" not in h1[0].lower():
+            issue("FIX", path, "event photographer page H1 lacks 'event photographer'")
+        if len(main.select(".gallery img")) < 12:
+            issue("FIX", path, "event photographer page has fewer than 12 sample photos")
     if SERVICE.match(path) and "Service" not in types:
         issue("FIX", path, "no Service markup")
     # --- local signals

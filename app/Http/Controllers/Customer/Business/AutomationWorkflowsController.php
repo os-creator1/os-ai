@@ -399,6 +399,22 @@ class AutomationWorkflowsController extends CustomerBaseController
         });
     }
 
+    /**
+     * The Business's Email & SMS snippets for the Send SMS / Send email "Use a snippet" picker. Fetched when a step is opened,
+     * not at builder load, so the builder's own query budget is unchanged.
+     */
+    public function snippets(string $workspaceUid, string $businessUid, string $workflowUid): mixed
+    {
+        return $this->respond(function () use ($workspaceUid, $businessUid, $workflowUid): mixed {
+            [, $business] = $this->resolveEntitledBusiness($workspaceUid, $businessUid);
+            $this->resolveWorkflow($business, $workflowUid);
+
+            return response()->json(['snippets' => app(\App\Library\Snippets\MessageSnippetManager::class)->list($business)
+                ->map(fn (\App\Models\MessageSnippet $snippet): array => ['uid' => $snippet->uid] + \App\Library\Snippets\SnippetStepContent::snapshotOf($snippet))
+                ->values()->all()]);
+        });
+    }
+
     public function pause(string $workspaceUid, string $businessUid, string $workflowUid): mixed
     {
         return $this->transition($workspaceUid, $businessUid, $workflowUid, fn (AutomationWorkflow $w) => $this->lifecycle->pause($w));

@@ -152,6 +152,101 @@ class PlatformAccountClosureManager
     }
 
     /**
+     * "Permanently delete account": the login and the email address are released
+     * and everything the account owns is erased. Where protected financial
+     * history exists it is retained, anonymized, and the account stops counting
+     * as a signup, customer, trial or conversion. Works on an active account and
+     * on one that was already closed.
+     *
+     * Every refusal that protects other people still applies (administrators,
+     * the acting user, a mismatched email, a stale review, a blocked graph), and
+     * outstanding provider obligations keep the closure PENDING with the actual
+     * blocker and a retry. Once the login has been released, every later step
+     * and every retry is scoped by the account's stable ids, so a retry after
+     * the email was given to another account cannot touch that account.
+     *
+     * @throws AccountClosureRefused  nothing was changed
+     */
+    public function requestPermanent(int $actorId, string $targetUid, string $typedEmail, string $reason, string $fingerprint): PlatformAccountClosure
+    {
+        $this->authority->assertAdministrator($actorId);
+
+        $reason = trim($reason);
+
+        if (mb_strlen($reason) < 3) {
+            throw new AccountClosureRefused(__('Say why (at least 3 characters).'));
+        }
+
+        $closure = PlatformAccountClosure::query()->where('user_uid', $targetUid)->first();
+
+        // The login is already released (or was erased by the earlier flow): only
+        // the remaining cleanup, if any, can still run. Nothing here reads an
+        // email, so it cannot reach whichever account holds that address now.
+        if ($closure !== null && ($closure->released_at !== null || $closure->state === AccountClosureState::Deleted)) {
+            return $this->advance($closure);
+        }
+
+        $user = User::query()->where('uid', $targetUid)->first();
+
+        if ($user === null) {
+            throw new AccountClosureRefused(__('That account no longer exists.'));
+        }
+
+        if ($user->is_admin || (int) $user->id === $actorId) {
+            throw new AccountClosureRefused(__('Administrator accounts, and your own account, can never be deleted here.'));
+        }
+
+        if (! hash_equals(mb_strtolower(trim($user->email)), mb_strtolower(trim($typedEmail)))) {
+            throw new AccountClosureRefused(__('The typed email does not match this account.'));
+        }
+
+        $assessment = $this->assessor->assess($user);
+
+        if ($assessment['verdict'] === PlatformAccountAssessor::VERDICT_BLOCKED) {
+            throw new AccountClosureRefused(__('Deletion is blocked for this account: :r', ['r' => implode(' ', $assessment['reasons'])]));
+        }
+
+        if (! hash_equals($assessment['fingerprint'], $fingerprint)) {
+            throw new AccountClosureRefused(__('This account changed after you reviewed it. Review the updated impact and confirm again.'));
+        }
+
+        $scope = $this->scopeOf($user);
+
+        if ($closure === null) {
+            $closure = $this->open($actorId, $user, $reason, $assessment, 'permanent', $scope);
+        } else {
+            // A closing or already-closed account being deleted for good.
+            DB::table('platform_account_closures')->where('id', $closure->id)->update([
+                'mode' => 'permanent',
+                'scope' => json_encode($scope),
+                'reason' => $reason,
+                'requested_by_user_id' => $actorId,
+                'state' => AccountClosureState::Closing->value,
+                'outcome' => null,
+                'completed_at' => null,
+                'updated_at' => now(),
+            ]);
+            $closure->refresh();
+            $this->audit->record($actorId, 'user.permanent_deletion_requested', 'user', $user->uid, 'Requested permanent deletion of an already ' . ($assessment['closure']['state'] ?? 'closing') . ' account', $reason);
+        }
+
+        return $this->advance($closure);
+    }
+
+    /**
+     * The account's stable ids, captured before anything is removed.
+     *
+     * @return array{user_id: int, workspace_ids: array<int, int>, business_ids: array<int, int>, files: array<int, array{disk: string, path: string}>}
+     */
+    private function scopeOf(User $user): array
+    {
+        $workspaceIds = DB::table('workspaces')->where('owner_user_id', $user->id)->orderBy('id')->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $businessIds = $workspaceIds === [] ? [] : DB::table('businesses')->whereIn('workspace_id', $workspaceIds)->orderBy('id')->pluck('id')->map(fn ($id) => (int) $id)->all();
+
+        return ['user_id' => (int) $user->id, 'workspace_ids' => $workspaceIds, 'business_ids' => $businessIds, 'files' => []];
+    }
+
+    /**
      * Resume an unfinished closure (the Retry button and the scheduled sweep).
      * $actorId null is the scheduled sweep, which acts under the authority of
      * whoever requested the closure, re-checked below.
@@ -214,6 +309,14 @@ class PlatformAccountClosureManager
         // Re-check authority and identity immediately before acting, every run.
         $this->authority->assertAdministrator((int) $closure->requested_by_user_id);
 
+        if ($closure->mode === 'permanent' && $closure->released_at !== null) {
+            // The login is already released. Only stored-file cleanup can remain,
+            // and it is driven by the paths recorded in the closure's own scope.
+            $this->completeRelease($closure);
+
+            return;
+        }
+
         $user = User::query()->where('uid', $closure->user_uid)->first();
 
         if ($user === null) {
@@ -238,7 +341,7 @@ class PlatformAccountClosureManager
         $this->finalize($closure, $user, $pending);
     }
 
-    private function open(int $actorId, User $user, string $reason, array $assessment): PlatformAccountClosure
+    private function open(int $actorId, User $user, string $reason, array $assessment, string $mode = 'close', ?array $scope = null): PlatformAccountClosure
     {
         try {
             $closure = PlatformAccountClosure::create([
@@ -249,6 +352,8 @@ class PlatformAccountClosureManager
                 'requested_by_user_id' => $actorId,
                 'reason' => $reason,
                 'state' => AccountClosureState::Closing,
+                'mode' => $mode,
+                'scope' => $scope,
                 'preflight' => $assessment,
                 'steps' => [],
                 'pending_items' => [],
@@ -264,7 +369,7 @@ class PlatformAccountClosureManager
             return $existing;
         }
 
-        $this->audit->record($actorId, 'user.deletion_requested', 'user', $user->uid, 'Requested deletion of ' . $user->email . ' (' . $assessment['verdict'] . ')', $reason, ['verdict' => $assessment['verdict']]);
+        $this->audit->record($actorId, $mode === 'permanent' ? 'user.permanent_deletion_requested' : 'user.deletion_requested', 'user', $user->uid, 'Requested ' . ($mode === 'permanent' ? 'permanent ' : '') . 'deletion of ' . $user->email . ' (' . $assessment['verdict'] . ')', $reason, ['verdict' => $assessment['verdict']]);
 
         return $closure;
     }
@@ -319,7 +424,7 @@ class PlatformAccountClosureManager
     {
         $row = $attributes;
 
-        foreach (['preflight', 'steps', 'pending_items'] as $json) {
+        foreach (['preflight', 'steps', 'pending_items', 'scope'] as $json) {
             if (array_key_exists($json, $row) && $row[$json] !== null) {
                 $row[$json] = json_encode($row[$json]);
             }
@@ -626,7 +731,7 @@ class PlatformAccountClosureManager
             ->get();
 
         foreach ($relationships as $relationship) {
-            $repository->markTerminated($relationship, $actorId, 'Account closure: ' . $closure->user_email);
+            $repository->markTerminated($relationship, $actorId, 'Account closure ' . $closure->user_uid);
         }
     }
 
@@ -701,6 +806,12 @@ class PlatformAccountClosureManager
 
             $this->record($closure, 'finalize', 'pending', 'Waiting on provider or accounting prerequisites.');
             $this->audit->record((int) $closure->requested_by_user_id, 'user.closure_pending', 'user', $user->uid, 'Closure of ' . $user->email . ' is pending: ' . count($pending) . ' item(s) outstanding');
+
+            return;
+        }
+
+        if ($closure->mode === 'permanent') {
+            $this->releasePermanently($closure, $user);
 
             return;
         }
@@ -787,6 +898,204 @@ class PlatformAccountClosureManager
 
         $this->record($closure, 'finalize', 'done', 'Account and all account-owned data erased.');
         $this->audit->record((int) $closure->requested_by_user_id, 'user.deleted', 'user', $uid, 'Deleted ' . $email . ' and all account-owned data', $closure->reason);
+    }
+
+    // -- permanent deletion -----------------------------------------------------
+
+    /**
+     * ONE transaction releases the login and the email address, erases what may
+     * be erased, anonymizes what must be retained, and records the account's
+     * stable ids as excluded from analytics. The closure is NOT marked Deleted
+     * here: that only happens in {@see completeRelease()}, once the stored files
+     * the account owned are really gone.
+     */
+    private function releasePermanently(PlatformAccountClosure $closure, User $user): void
+    {
+        $userId = (int) $user->id;
+        $uid = (string) $user->uid;
+        $email = (string) $user->email;
+
+        try {
+            $name = trim((string) $closure->user_name);
+            $identity = array_values(array_filter([$email, $name], fn ($v) => $v !== ''));
+
+            DB::transaction(function () use ($closure, $userId, $uid, $email, $identity) {
+                $held = PlatformAccountClosure::query()->whereKey($closure->id)->where('claim_token', $closure->claim_token)->lockForUpdate()->exists();
+
+                if (! $held) {
+                    throw new AccountClosureClaimLost();
+                }
+
+                $workspaceIds = DB::table('workspaces')->where('owner_user_id', $userId)->pluck('id')->map(fn ($id) => (int) $id)->all();
+                $selection = $this->graph->discover($userId, $workspaceIds);
+
+                if ($selection->unsupported !== []) {
+                    throw new AccountClosureRefused('The account owns data the deletion graph cannot enumerate safely (' . implode(', ', $selection->unsupported) . ').');
+                }
+
+                $retain = $this->graph->protectedRecords($selection) !== [] || $selection->blockers !== [];
+                $files = [];
+                $outcome = 'deleted';
+
+                if (! $retain) {
+                    $files = $this->graph->files($selection);
+                    $this->graph->purge($selection);
+                } else {
+                    $keep = $this->graph->retainedRows($selection);
+                    $doomed = $this->graph->withoutRetained($selection, $keep);
+                    $files = $this->graph->files($doomed);
+                    $this->graph->purge($selection, $doomed);
+                    $this->graph->anonymize($keep, $uid);
+                    $this->graph->scrubRetainedReferences($userId, array_keys($keep['workspaces'] ?? []), array_keys($keep['businesses'] ?? []));
+                    $this->excludeFromAnalytics($closure, $keep);
+                    $outcome = 'deleted_anonymized';
+                }
+
+                if (! $retain) {
+                    $this->graph->scrubRetainedReferences($userId, [], []);
+                }
+
+                // A retained Agency relationship's termination note may quote the
+                // address. Only rows of THIS account's Workspaces are touched.
+                if ($workspaceIds !== []) {
+                    foreach ($identity as $needle) {
+                        DB::table('agency_client_workspace_relationships')
+                            ->where(fn ($q) => $q->whereIn('agency_workspace_id', $workspaceIds)->orWhereIn('client_workspace_id', $workspaceIds))
+                            ->where('termination_reason', 'like', '%' . addcslashes($needle, '%_\\') . '%')
+                            ->update(['termination_reason' => 'Account closure ' . $uid]);
+                    }
+                }
+
+                // The address is free from this instant. Anything that could
+                // still let someone in through it goes in the same transaction:
+                // password-reset links keyed by the address this account held.
+                foreach (['password_resets', 'password_reset_tokens'] as $table) {
+                    if (Schema::hasTable($table)) {
+                        DB::table($table)->where('email', $email)->delete();
+                    }
+                }
+
+                // The audit trail keeps what was done, not who the person was.
+                $redacted = $this->redact((string) $closure->reason, $identity);
+                DB::table('platform_admin_actions')->where('subject_type', 'user')->where('subject_ref', $uid)
+                    ->update(['summary' => 'Account action (identity removed)', 'reason' => $redacted]);
+
+                $scope = $closure->scope ?? [];
+                $scope['files'] = array_values(array_unique(array_map('json_encode', $files)));
+
+                // The closure record keeps its uid, the actor, timestamps and the
+                // outcome; the original email and name are removed with the login.
+                $this->write($closure, [
+                    'user_email' => 'released-' . $closure->uid . '@deleted.invalid',
+                    'user_name' => null,
+                    'reason' => $redacted,
+                    'outcome' => $outcome,
+                    'scope' => $scope,
+                    'user_id' => $retain ? $userId : null,
+                    'released_at' => now(),
+                    'pending_items' => [],
+                    'last_error' => null,
+                    'preflight' => null,
+                ]);
+            }, 3);
+        } catch (AccountClosureRefused $e) {
+            $this->write($closure, ['pending_items' => [$e->getMessage()], 'last_error' => $e->getMessage()]);
+            $this->record($closure, 'finalize', 'pending', 'The account cannot be permanently deleted yet.');
+
+            return;
+        }
+
+        PermanentlyDeletedAccounts::forgetCachedTotals();
+        $this->record($closure, 'release', 'done', 'Login and email address released; account data erased or anonymized.');
+        $this->completeRelease($closure->refresh());
+    }
+
+    /**
+     * @param  array<int, string>  $needles
+     */
+    private function redact(string $text, array $needles): string
+    {
+        foreach ($needles as $needle) {
+            $text = str_ireplace($needle, '[removed]', $text);
+        }
+
+        return $text;
+    }
+
+    /**
+     * Stored files recorded in the closure's own scope, removed by path. A file
+     * that cannot be removed keeps the closure PENDING with a retry; the account
+     * is reported "Permanently deleted" only when nothing remains.
+     */
+    private function completeRelease(PlatformAccountClosure $closure): void
+    {
+        $this->heartbeat($closure);
+
+        $scope = $closure->scope ?? [];
+        $remaining = [];
+
+        foreach ($scope['files'] ?? [] as $encoded) {
+            $file = is_string($encoded) ? json_decode($encoded, true) : $encoded;
+
+            if (! is_array($file) || ! isset($file['disk'], $file['path'])) {
+                continue;
+            }
+
+            try {
+                Storage::disk($file['disk'])->delete($file['path']);
+
+                if (Storage::disk($file['disk'])->exists($file['path'])) {
+                    throw new \RuntimeException('file still present');
+                }
+            } catch (Throwable $e) {
+                Log::warning('account-closure.file-cleanup-failed', ['closure' => $closure->uid, 'disk' => $file['disk']]);
+                $remaining[] = is_string($encoded) ? $encoded : json_encode($file);
+            }
+        }
+
+        $scope['files'] = $remaining;
+
+        if ($remaining !== []) {
+            $pending = [count($remaining) . ' stored file(s) belonging to this account could not be deleted yet. The login and email address are already released; retry to finish.'];
+            $this->write($closure, ['scope' => $scope, 'pending_items' => $pending, 'last_error' => $pending[0]]);
+            $this->record($closure, 'cleanup', 'pending', 'Stored files remain.');
+
+            return;
+        }
+
+        $this->write($closure, [
+            'scope' => $scope,
+            'state' => AccountClosureState::Deleted,
+            'pending_items' => [],
+            'last_error' => null,
+            'completed_at' => now(),
+        ]);
+
+        $this->record($closure, 'cleanup', 'done', 'Permanently deleted.');
+        $this->audit->record((int) $closure->requested_by_user_id, 'user.permanently_deleted', 'user', (string) $closure->user_uid, 'Permanently deleted an account (' . $closure->outcome . ')', $closure->reason);
+    }
+
+    /**
+     * Record the retained rows' STABLE ids so the owner's signup, customer,
+     * trial and conversion figures stop counting them.
+     *
+     * @param  array<string, array<int, bool>>  $keep
+     */
+    private function excludeFromAnalytics(PlatformAccountClosure $closure, array $keep): void
+    {
+        $now = now();
+        $kinds = ['users' => PermanentlyDeletedAccounts::USER, 'workspaces' => PermanentlyDeletedAccounts::WORKSPACE, 'businesses' => PermanentlyDeletedAccounts::BUSINESS];
+
+        foreach ($kinds as $table => $type) {
+            foreach (array_keys($keep[$table] ?? []) as $id) {
+                DB::table('platform_account_exclusions')->insertOrIgnore([
+                    'closure_uid' => $closure->uid,
+                    'subject_type' => $type,
+                    'subject_id' => $id,
+                    'created_at' => $now,
+                ]);
+            }
+        }
     }
 
     // -- bookkeeping ------------------------------------------------------------
