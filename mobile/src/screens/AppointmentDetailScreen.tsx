@@ -6,7 +6,9 @@ import { useAuth } from '../auth/AuthContext';
 import { Avatar, Banner, Button, ErrorState, Icon, NavBar, Pill, SkeletonList, Text } from '../components';
 import { deviceZone, shortDay, timeInZone, ymdInZone } from '../format/zone';
 import type { RootStack } from '../navigation/types';
+import { openConversationWith } from '../conversations/openConversation';
 import { colors, space } from '../theme';
+import { useBottomInset } from '../theme/insets';
 
 const lengthLabel = (m: number) => (m % 60 === 0 ? `${m / 60} hour${m === 60 ? '' : 's'}` : `${m} min`);
 
@@ -18,6 +20,7 @@ export function AppointmentDetailScreen({ navigation, route }: NativeStackScreen
   const [tz, setTz] = useState('UTC');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const bottom = useBottomInset();
 
   const load = useCallback(async () => {
     if (!scope) return;
@@ -41,6 +44,9 @@ export function AppointmentDetailScreen({ navigation, route }: NativeStackScreen
   // Always show the appointment in the phone's own time zone (the zone the user lives in), not the business's.
   const me = deviceZone(tz);
   const place = a ? (a.address || a.location_name || null) : null;
+  // Directions go ONLY to the customer's own saved Maps link / address (server-built); never a search for our own place name.
+  const directions = a?.contact?.directions_url ?? null;
+  const who = a?.contact ? (a.contact.company || a.contact.name || a.contact.phone) : '';
   const active = a?.status === 'scheduled';
   const started = !!a && new Date(a.start_at).getTime() <= Date.now();
   const outcome = async (kind: 'complete' | 'no_show') => {
@@ -57,7 +63,7 @@ export function AppointmentDetailScreen({ navigation, route }: NativeStackScreen
     <View testID="appointment-detail" style={s.wrap}>
       <NavBar title="Appointment" onLeft={() => navigation.goBack()} />
       {error ? <ErrorState message={error} onRetry={() => void load()} /> : !a ? <SkeletonList rows={4} /> : (
-        <ScrollView contentContainerStyle={s.content}>
+        <ScrollView contentContainerStyle={[s.content, { paddingBottom: space.xl + bottom }]}>
           <View style={s.head}>
             <Pill label={a.status === 'scheduled' ? 'Confirmed' : a.status === 'cancelled' ? 'Cancelled' : a.status === 'completed' ? 'Completed' : 'No-show'} icon={a.status === 'scheduled' ? 'check' : undefined} tone={a.status === 'scheduled' ? 'success' : a.status === 'cancelled' ? 'danger' : 'neutral'} />
             <Text variant="title">{a.title}</Text>
@@ -69,12 +75,17 @@ export function AppointmentDetailScreen({ navigation, route }: NativeStackScreen
               <View style={[s.tile, { backgroundColor: colors.brandSoft }]}><Icon name="clock" size={17} color={colors.brand} /></View>
               <Text weight="600" style={{ flex: 1 }}>{`${shortDay(ymdInZone(a.start_at, me))} · ${timeInZone(a.start_at, me)} – ${timeInZone(a.end_at, me)}`}</Text>
             </View>
-            {place ? (
-              <Pressable accessibilityRole="button" accessibilityLabel="Directions" onPress={() => void Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}`).catch(() => undefined)} style={[s.row, s.rowTop]}>
+            {directions ? (
+              <Pressable accessibilityRole="button" accessibilityLabel="Directions" onPress={() => void Linking.openURL(directions).catch(() => undefined)} style={[s.row, s.rowTop]}>
                 <View style={[s.tile, { backgroundColor: colors.infoSoft }]}><Icon name="map-pin" size={17} color={colors.info} /></View>
-                <Text weight="600" style={{ flex: 1 }}>{place}</Text>
+                <Text weight="600" style={{ flex: 1 }}>{a.contact?.company || place || 'Customer location'}</Text>
                 <Text color={colors.textSecondary}>Directions</Text><Icon name="chevron-right" size={18} color={colors.textSecondary} />
               </Pressable>
+            ) : place ? (
+              <View style={[s.row, s.rowTop]}>
+                <View style={[s.tile, { backgroundColor: colors.infoSoft }]}><Icon name="map-pin" size={17} color={colors.info} /></View>
+                <Text weight="600" style={{ flex: 1 }}>{place}</Text>
+              </View>
             ) : null}
             {a.meeting ? (
               <View style={[s.row, s.rowTop]}>
@@ -88,11 +99,16 @@ export function AppointmentDetailScreen({ navigation, route }: NativeStackScreen
           </View>
           {a.contact ? (<>
             <Text size={12} weight="700" color={colors.textSecondary} style={s.cap}>CONTACT</Text>
-            <Pressable accessibilityRole="button" onPress={() => navigation.navigate('ContactProfile', { uid: a.contact!.uid })} style={[s.card, s.row, { padding: space.md }]}>
-              <Avatar name={a.contact.name ?? a.contact.phone} size={40} />
-              <View style={{ flex: 1 }}><Text weight="800">{a.contact.name ?? a.contact.phone}</Text>{a.contact.name ? <Text size={13} color={colors.textSecondary}>{a.contact.phone}</Text> : null}</View>
-              <View style={s.msgBtn}><Icon name="message-circle" size={18} /></View>
-            </Pressable>
+            <View style={[s.card, s.row, { padding: space.md }]}>
+              <Pressable accessibilityRole="button" accessibilityLabel={`Open contact ${who}`} testID="appt-contact" onPress={() => navigation.navigate('ContactProfile', { uid: a.contact!.uid })} style={s.contactMain}>
+                <Avatar name={who} size={40} />
+                <View style={{ flex: 1 }}>
+                  <Text weight="800">{who}</Text>
+                  <Text size={13} color={colors.textSecondary}>{[a.contact.company && a.contact.name ? a.contact.name : null, a.contact.phone].filter(Boolean).join(' · ')}</Text>
+                </View>
+              </Pressable>
+              <Pressable accessibilityRole="button" accessibilityLabel="Message" testID="appt-message" onPress={() => { if (scope) void openConversationWith(api, scope, navigation, { name: who, phone: a.contact!.phone }); }} style={s.msgBtn}><Icon name="message-circle" size={18} /></Pressable>
+            </View>
           </>) : null}
           {a.notes ? (<>
             <Text size={12} weight="700" color={colors.textSecondary} style={s.cap}>NOTES</Text>
@@ -129,6 +145,7 @@ const s = StyleSheet.create({
   rowTop: { borderTopWidth: 1, borderTopColor: colors.divider },
   tile: { width: 32, height: 32, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
   cap: { letterSpacing: 0.6, marginBottom: -6, marginLeft: 4 },
+  contactMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
   msgBtn: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: colors.borderStrong, alignItems: 'center', justifyContent: 'center' },
   actions: { gap: space.sm },
 });

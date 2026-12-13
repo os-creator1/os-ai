@@ -60,6 +60,16 @@ export function SettingsScreen({ navigation }: Props = {}) {
         </ListGroup>
       </View>
 
+      {business?.features?.conversations ? (
+        <View style={s.section}>
+          <SectionHeader title="Messaging" />
+          <ListGroup>
+            <ListRow icon={{ name: 'file-text' }} title="Email & SMS snippets" subtitle="Saved messages you insert with /shortcut" chevron testID="settings-snippets"
+              onPress={navigation ? () => navigation.navigate('Snippets') : undefined} />
+          </ListGroup>
+        </View>
+      ) : null}
+
       <View style={s.section}>
         <SectionHeader title="Notifications" />
         <ListGroup>

@@ -92,7 +92,7 @@ class MobileCalendarController extends MobileController
 
         foreach ($this->schedule->accessibleLocations($business, (int) $this->actor($request)->id) as $location) {
             $appointments = $this->schedule->appointmentsForRange($location, $from->copy()->utc(), $to->copy()->utc());
-            $contacts = $this->schedule->contactSummaries($business, $appointments);
+            $contacts = $this->summaries($business, $appointments);
 
             foreach ($appointments as $a) {
                 $rows->push($this->present($a, $location, $contacts[(int) $a->contact_id] ?? null));
@@ -111,7 +111,7 @@ class MobileCalendarController extends MobileController
             return $this->notFound();
         }
 
-        $contacts = $this->schedule->contactSummaries($business, collect([$appointment]));
+        $contacts = $this->summaries($business, collect([$appointment]));
 
         return response()->json(['data' => $this->present($appointment, $location, $contacts[(int) $appointment->contact_id] ?? null) + ['timezone' => $this->tz($business)]])
             ->header('Cache-Control', 'no-store');
@@ -274,7 +274,7 @@ class MobileCalendarController extends MobileController
         }
 
         $appointment->load(['bookingType', 'staff:id,first_name,last_name,email']);
-        $contacts = $this->schedule->contactSummaries($business, collect([$appointment]));
+        $contacts = $this->summaries($business, collect([$appointment]));
 
         return response()->json(['data' => $this->present($appointment, $location, $contacts[(int) $appointment->contact_id] ?? null)], 201)->header('Cache-Control', 'no-store');
     }
@@ -340,7 +340,7 @@ class MobileCalendarController extends MobileController
         }
 
         $fresh = $this->schedule->findAppointment($location, $appointmentUid);
-        $contacts = $this->schedule->contactSummaries($business, collect([$fresh]));
+        $contacts = $this->summaries($business, collect([$fresh]));
 
         return response()->json(['data' => $this->present($fresh, $location, $contacts[(int) $fresh->contact_id] ?? null)])->header('Cache-Control', 'no-store');
     }
@@ -360,6 +360,64 @@ class MobileCalendarController extends MobileController
             'date' => $date, 'timezone' => $this->tz($business), 'minutes' => (int) $type->duration_minutes, 'has_staff' => $staffIds !== [],
             'slots' => $this->availability->day($location, $type, $staffIds, $date, $this->tz($business)),
         ];
+    }
+
+    /**
+     * The calendar's contact summaries plus what the customer's own record knows: their business name (COMPANY) and a Directions link.
+     * The link is ONLY the customer's saved Google Maps URL, else their saved coordinates, else their saved street address. Never a guess
+     * from our own location's name and never the phone's position.
+     *
+     * @param  iterable<mixed>  $appointments
+     * @return array<int, array<string, mixed>>
+     */
+    private function summaries(\App\Models\Business $business, $appointments): array
+    {
+        $contacts = $this->schedule->contactSummaries($business, $appointments);
+
+        if ($contacts === []) {
+            return $contacts;
+        }
+
+        $ids = array_map('intval', array_keys($contacts));
+        $company = [];
+
+        foreach (DB::table('contacts_custom_field as value')->join('contact_group_fields as field', 'field.id', '=', 'value.field_id')
+            ->whereIn('value.contact_id', $ids)->where('field.tag', 'COMPANY')->orderBy('value.id')->get(['value.contact_id', 'value.value']) as $row) {
+            $company[(int) $row->contact_id] ??= trim((string) $row->value);
+        }
+
+        $custom = [];
+
+        foreach (DB::table('custom_field_values as v')->join('custom_field_definitions as d', 'd.id', '=', 'v.definition_id')
+            ->whereIn('v.contact_id', $ids)->where('d.business_id', $business->id)->whereNull('d.archived_at')
+            ->whereIn('d.key', ['maps_url', 'address', 'city', 'state', 'country', 'latitude', 'longitude'])
+            ->get(['v.contact_id', 'd.key', 'v.value_text', 'v.value_number']) as $r) {
+            $v = $r->value_text !== null && $r->value_text !== '' ? trim((string) $r->value_text) : ($r->value_number !== null ? rtrim(rtrim(number_format((float) $r->value_number, 6, '.', ''), '0'), '.') : '');
+
+            if ($v !== '') {
+                $custom[(int) $r->contact_id][$r->key] ??= $v;
+            }
+        }
+
+        foreach ($contacts as $id => $c) {
+            $f = $custom[(int) $id] ?? [];
+            $url = null;
+            $maps = isset($f['maps_url']) ? (preg_split('/\s+/', $f['maps_url'])[0] ?? '') : '';
+            $place = implode(', ', array_filter([$f['address'] ?? null, $f['city'] ?? null, $f['state'] ?? null, $f['country'] ?? null]));
+
+            if ($maps !== '' && preg_match('~^https?://~i', $maps) === 1) {
+                $url = $maps;
+            } elseif (isset($f['latitude'], $f['longitude']) && is_numeric($f['latitude']) && is_numeric($f['longitude'])) {
+                $url = 'https://www.google.com/maps/search/?api=1&query=' . $f['latitude'] . ',' . $f['longitude'];
+            } elseif (isset($f['address']) && $place !== '') {
+                $url = 'https://www.google.com/maps/search/?api=1&query=' . rawurlencode($place);
+            }
+
+            $contacts[$id]['company'] = ($company[(int) $id] ?? '') !== '' ? $company[(int) $id] : null;
+            $contacts[$id]['directions_url'] = $url;
+        }
+
+        return $contacts;
     }
 
     /** @return array<string, mixed> */
@@ -383,7 +441,7 @@ class MobileCalendarController extends MobileController
             'end_at' => $end->toIso8601String(),
             'duration_minutes' => (int) $start->diffInMinutes($end),
             'staff_name' => $a->staff === null ? null : trim($a->staff->first_name . ' ' . $a->staff->last_name),
-            'contact' => $contact === null ? null : ['uid' => $contact['uid'], 'name' => $contact['name'], 'phone' => '+' . ltrim((string) $contact['phone'], '+')],
+            'contact' => $contact === null ? null : ['uid' => $contact['uid'], 'name' => $contact['name'], 'phone' => '+' . ltrim((string) $contact['phone'], '+'), 'company' => $contact['company'] ?? null, 'directions_url' => $contact['directions_url'] ?? null],
             'cancellation_reason' => $a->cancellation_reason,
             'meeting' => $this->meeting($a),
         ];
