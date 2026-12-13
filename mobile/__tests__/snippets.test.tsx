@@ -307,6 +307,23 @@ describe('snippets in the conversation composer', () => {
     await screen.findByTestId('choose-booking-b1'); // asked again for this new message
   });
 
+  it('a snippet still rendering when the message is sent never lands in the next draft', async () => {
+    let release: (v: any) => void = () => undefined;
+    const slow = new Promise((resolve) => { release = resolve; });
+    const renderSnippet = jest.fn(() => slow);
+    const api = apiWith(renderSnippet as any);
+    await signedIn(thread('c1'), api);
+    await waitFor(() => screen.getByText('Hello there'));
+    await type('Hi /dep'); await cursorAt(7);
+    await waitFor(() => screen.getByTestId('slash-deposit'));
+    await fireEvent.press(screen.getByTestId('slash-deposit'));          // render starts and hangs
+    await fireEvent.press(screen.getByLabelText('Send'));                // the current text goes out meanwhile
+    await waitFor(() => expect(api.reply).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(msg().props.value).toBe(''));
+    await act(async () => { release({ snippet: { uid: 's1', name: 'x', shortcut: 'deposit' }, contact_uid: 'k1', render: render0('OLD SNIPPET') }); await Promise.resolve(); });
+    expect(msg().props.value).toBe('');
+  });
+
   it('a reply that arrives after switching to another contact is discarded and never touches that draft', async () => {
     let release: (v: any) => void = () => undefined;
     const slow = new Promise((resolve) => { release = resolve; });
