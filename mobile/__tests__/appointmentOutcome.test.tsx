@@ -75,7 +75,7 @@ describe('Outcome and follow-up from a past appointment', () => {
   });
 
   it('shows the design layout: Confirmed tag, service and length, place with Directions, contact and notes', async () => {
-    await detail(api({ appointment: jest.fn(async () => appt({ start_at: iso(-5), end_at: iso(-4), title: 'Martinez wedding', service: 'Classic booth', duration_minutes: 240, address: 'Round Rock Hall', notes: 'Guest book add-on.' })) }));
+    await detail(api({ appointment: jest.fn(async () => appt({ start_at: iso(-5), end_at: iso(-4), title: 'Martinez wedding', service: 'Classic booth', duration_minutes: 240, address: 'Round Rock Hall', notes: 'Guest book add-on.', contact: { uid: 'k1', name: 'Ann Lee', phone: '+15551110001', directions_url: 'https://maps.example.test/x' } })) }));
     expect(await screen.findByText('Confirmed')).toBeTruthy();
     expect(screen.getByText('Classic booth · 4 hours')).toBeTruthy();
     expect(screen.getByText('Round Rock Hall')).toBeTruthy();
