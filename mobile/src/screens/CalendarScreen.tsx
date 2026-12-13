@@ -41,7 +41,8 @@ export function CalendarScreen() {
     try {
       // The week strip is always visible (it needs the week's dots); the agenda also reaches 30 days on from the selected day.
       const week = weekDays(selected);
-      const r = await api.appointments(scope, week[0], mode === 'day' ? week[6] : addDays(selected, 30));
+      // The server reads from/to as BUSINESS-local dates but this screen groups by the phone's day, so ask one day wider each way and filter locally.
+      const r = await api.appointments(scope, addDays(week[0], -1), addDays(mode === 'day' ? week[6] : addDays(selected, 30), 1));
       if (mine === seq.current) setItems(r.data);
     } catch (e) {
       if (mine === seq.current) setError(e instanceof Error ? e.message : 'Could not load the calendar.');
@@ -62,7 +63,7 @@ export function CalendarScreen() {
     const from = wanted[0];
     const to = addDays(wanted[wanted.length - 1], 6);
     wanted.forEach((w) => marked.add(w));
-    api.appointments(scope, from, to).then((r) => {
+    api.appointments(scope, addDays(from, -1), addDays(to, 1)).then((r) => {
       if (marked !== loadedWeeks.current) return; // the business changed or the list was refreshed meanwhile
       setDotDays((prev) => { const n = new Set(prev); r.data.filter((a) => a.status !== 'cancelled').forEach((a) => n.add(ymdInZone(a.start_at, tz))); return n; });
     }).catch(() => { wanted.forEach((w) => marked.delete(w)); });

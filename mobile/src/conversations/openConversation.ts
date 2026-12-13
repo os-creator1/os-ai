@@ -12,7 +12,7 @@ type Nav = { navigate: (route: 'ConversationDetail' | 'NewConversation', params:
 export async function openConversationWith(api: Api, scope: Scope, nav: Nav, who: { name: string | null; phone: string }): Promise<void> {
   const want = digits(who.phone);
   try {
-    const r = await api.conversations(scope, { search: who.phone, filter: 'all' });
+    const r = await api.conversations(scope, { search: want, filter: 'all' });
     const hit = r.data.find((c) => (c.channel ?? 'sms') === 'sms' && digits(c.phone) === want);
     if (hit) { nav.navigate('ConversationDetail', { uid: hit.uid, title: hit.display_name ?? hit.phone ?? who.name ?? who.phone }); return; }
   } catch { /* fall through: opening a new message is still correct */ }

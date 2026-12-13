@@ -66,6 +66,7 @@ describe('Appointment: customer business, directions, message, contact', () => {
     ], meta: { page: 1, next_page: null } }));
     await detail(api({ appointment: jest.fn(async () => future({ contact: co })), conversations }));
     await fireEvent.press(await screen.findByTestId('appt-message'));
+    await waitFor(() => expect(conversations).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ search: '13525739572' })));
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('ConversationDetail', { uid: 'c-exact', title: 'Sunrise Photo Booths' }));
     mockNavigate.mockClear();
     await fireEvent.press(screen.getByTestId('appt-contact'));

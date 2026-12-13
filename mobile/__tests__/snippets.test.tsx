@@ -233,6 +233,33 @@ describe('snippets in the conversation composer', () => {
     await waitFor(() => expect(msg().props.value).toBe('Event Dec 20 for {{contact_first_name}}'));
   });
 
+  it('two snippets with different booking values: choosing a booking fills BOTH, not only the last one inserted', async () => {
+    const bookings = [{ uid: 'b1', label: 'Sat, Dec 12 · Wedding', location_uid: 'l1' }, { uid: 'b2', label: 'Sun, Dec 20 · Party', location_uid: 'l1' }];
+    const amb = (text: string, token: string, label: string) => render0(text, { unresolved: [{ token, label, reason: 'ambiguous' }], complete: false, booking_status: 'ambiguous', bookings });
+    const renderSnippet = jest.fn(async (_s: unknown, _u: string, snippetUid: string, booking?: string) => {
+      if (snippetUid === 's2') return { snippet: { uid: 's2', name: 'When', shortcut: 'when' }, contact_uid: 'k1', render: booking ? render0('Dec 20', { filled: { event_date: 'Dec 20' } }) : amb('{{event_date}}', 'event_date', 'Event date') };
+      return { snippet: { uid: 's3', name: 'Kind', shortcut: 'kind' }, contact_uid: 'k1', render: booking ? render0('Party', { filled: { event_type: 'Party' } }) : amb('{{event_type}}', 'event_type', 'Event type') };
+    });
+    const rows = [{ uid: 's2', name: 'When', shortcut: 'when', preview: render0('x') }, { uid: 's3', name: 'Kind', shortcut: 'kind', preview: render0('x') }];
+    await signedIn(thread('c1'), apiWith(renderSnippet as any, { conversationSnippets: jest.fn(async () => ({ contact_uid: 'k1', snippets: rows })) }));
+    await waitFor(() => screen.getByText('Hello there'));
+    await type('/when');
+    await cursorAt(5);
+    await waitFor(() => screen.getByTestId('slash-when'));
+    await fireEvent.press(screen.getByTestId('slash-when'));
+    await waitFor(() => expect(msg().props.value).toBe('{{event_date}}'));
+    await type('{{event_date}} /kind');
+    await cursorAt('{{event_date}} /kind'.length);
+    await waitFor(() => screen.getByTestId('slash-kind'));
+    await fireEvent.press(screen.getByTestId('slash-kind'));
+    await waitFor(() => expect(msg().props.value).toBe('{{event_date}} {{event_type}}'));
+    await waitFor(() => screen.getByTestId('choose-booking-b2'));
+    await fireEvent.press(screen.getByTestId('choose-booking-b2'));
+    await waitFor(() => expect(msg().props.value).toBe('Dec 20 Party'));
+    expect(screen.queryByTestId('missing-bar')).toBeNull();
+    expect(sendDisabled()).toBe(false);
+  });
+
   it('a reply that arrives after switching to another contact is discarded and never touches that draft', async () => {
     let release: (v: any) => void = () => undefined;
     const slow = new Promise((resolve) => { release = resolve; });

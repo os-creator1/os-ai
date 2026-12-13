@@ -130,4 +130,13 @@ describe('Calendar week strip swipe', () => {
     await drag(560);                                                      // 260 px to the right
     await waitFor(() => expect(dayNums()[0]).toMatch(/Dec.*7/));
   });
+
+  it('asks the server for a day more on each side, because it reads dates in the business zone and the screen shows the phone\'s day', async () => {
+    const a = api([]);
+    await open(a);
+    await waitFor(() => expect(a.appointments).toHaveBeenCalled());
+    // Friday Dec 11 → its week starts Mon Dec 7; the main query starts Dec 6 and the dot query reaches Nov 29 .. Dec 21
+    expect(a.appointments.mock.calls.some((c: any[]) => c[1] === '2026-12-06')).toBe(true);
+    expect(a.appointments.mock.calls.some((c: any[]) => c[1] === '2026-11-29' && c[2] === '2026-12-21')).toBe(true);
+  });
 });

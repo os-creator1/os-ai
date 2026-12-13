@@ -31,7 +31,7 @@ export function useSnippetDraft({ api, scope, uid, text, setText }: { api: Api; 
   const [meta, setMeta] = useState<Record<string, Meta>>({});
   const [bookings, setBookings] = useState<SnippetBooking[]>([]);
   const [booking, setBooking] = useState<SnippetBooking | null>(null);
-  const lastSnippet = useRef<string | null>(null);
+  const used = useRef<string[]>([]); // every snippet that contributed text to this draft, in order
   const [suggestions, setSuggestions] = useState<ConversationSnippet[] | null>(null);
   const [slash, setSlash] = useState<Slash | null>(null);
   const [insertError, setInsertError] = useState<string | null>(null);
@@ -55,7 +55,7 @@ export function useSnippetDraft({ api, scope, uid, text, setText }: { api: Api; 
   }, [api, scope, uid, text, sel.start, sel.end]);
 
   const remember = useCallback((r: SnippetRender, snippetUid: string) => {
-    lastSnippet.current = snippetUid;
+    if (!used.current.includes(snippetUid)) used.current.push(snippetUid);
     setFills((f) => [...new Set([...f, ...Object.values(r.filled)])]);
     setMeta((m) => ({ ...m, ...Object.fromEntries(r.unresolved.map((u) => [keyOf(u.token.startsWith('{{') ? u.token : `{{${u.token}}}`), { label: u.label, reason: u.reason }])) }));
     setBookings(r.bookings);
@@ -110,18 +110,21 @@ export function useSnippetDraft({ api, scope, uid, text, setText }: { api: Api; 
     suggestTicket.current++;
     bookingRef.current = b.uid;
     setBookingUid(b.uid);
-    const snippetUid = lastSnippet.current;
-    if (!snippetUid) return;
+    const uids = [...used.current];
+    if (uids.length === 0) return;
     setBusy(true); setInsertError(null);
     try {
-      const res = await api.renderSnippet(scope, uid, snippetUid, b.uid);
+      // Every snippet in the draft is rendered for the chosen booking, not only the last one inserted.
+      const results = await Promise.all(uids.map((u) => api.renderSnippet(scope, uid, u, b.uid)));
       if (!alive.current || mine !== renderTicket.current) return;
       let next = textRef.current;
-      for (const [key, value] of Object.entries(res.render.filled)) {
-        if (next.includes(`{{${key}}}`)) next = fillToken(next, `{{${key}}}`, value);
+      for (const res of results) {
+        for (const [key, value] of Object.entries(res.render.filled)) {
+          if (next.includes(`{{${key}}}`)) next = fillToken(next, `{{${key}}}`, value);
+        }
       }
       if (next !== textRef.current) setText(next);
-      remember(res.render, snippetUid);
+      results.forEach((res, i) => remember(res.render, uids[i]!));
     } catch (e) {
       if (alive.current && mine === renderTicket.current) setInsertError(e instanceof Error ? e.message : 'Could not use that booking.');
     } finally {
@@ -129,7 +132,7 @@ export function useSnippetDraft({ api, scope, uid, text, setText }: { api: Api; 
     }
   }, [api, scope, uid, remember, setText]);
 
-  const reset = useCallback(() => { setFills([]); setMeta({}); setBookings([]); setBooking(null); lastSnippet.current = null; setSuggestions(null); setInsertError(null); }, []);
+  const reset = useCallback(() => { setFills([]); setMeta({}); setBookings([]); setBooking(null); used.current = []; setSuggestions(null); setInsertError(null); }, []);
 
   return { cursor, slash, suggestions, insert, fills, missing, unresolved, fillMissing, bookings, booking, bookingUid, chooseBooking, insertError, busy, reset };
 }
