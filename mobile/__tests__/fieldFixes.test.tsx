@@ -73,6 +73,14 @@ describe('Appointment: customer business, directions, message, contact', () => {
     expect(mockNavigate).toHaveBeenCalledWith('ContactProfile', { uid: 'k1' });
   });
 
+  it('Message finds the customer\'s thread even when it is closed', async () => {
+    const closed = { uid: 'c-closed', display_name: 'Sunrise Photo Booths', phone: '+13525739572', channel: 'sms' };
+    const conversations = jest.fn(async (_s: unknown, q: { filter?: string }) => ({ data: q.filter === 'closed' ? [closed] : [], meta: { page: 1, next_page: null } }));
+    await detail(api({ appointment: jest.fn(async () => future({ contact: co })), conversations }));
+    await fireEvent.press(await screen.findByTestId('appt-message'));
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('ConversationDetail', { uid: 'c-closed', title: 'Sunrise Photo Booths' }));
+  });
+
   it('Message starts a new text to that number when there is no conversation yet', async () => {
     const conversations = jest.fn(async () => ({ data: [], meta: { page: 1, next_page: null } }));
     await detail(api({ appointment: jest.fn(async () => future({ contact: co })), conversations }));

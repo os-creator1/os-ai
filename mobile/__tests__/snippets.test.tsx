@@ -282,6 +282,31 @@ describe('snippets in the conversation composer', () => {
     expect(sendDisabled()).toBe(false);
   });
 
+  it('sending clears the chosen booking, so the next message starts without it', async () => {
+    const bookings = [{ uid: 'b1', label: 'Sat, Dec 12 · Wedding', location_uid: 'l1' }, { uid: 'b2', label: 'Sun, Dec 20 · Party', location_uid: 'l1' }];
+    const renderSnippet = jest.fn(async (_s: unknown, _u: string, _id: string, booking?: string) => ({
+      snippet: { uid: 's1', name: 'x', shortcut: 'deposit' }, contact_uid: 'k1',
+      render: booking ? render0('Dec 20', { filled: { event_date: 'Dec 20' }, booking: bookings[1], bookings }) : render0('{{event_date}}', { unresolved: [{ token: 'event_date', label: 'Event date', reason: 'ambiguous' }], complete: false, booking_status: 'ambiguous', bookings }),
+    }));
+    const api = apiWith(renderSnippet as any);
+    await signedIn(thread('c1'), api);
+    await waitFor(() => screen.getByText('Hello there'));
+    await type('/dep'); await cursorAt(4);
+    await waitFor(() => screen.getByTestId('slash-deposit'));
+    await fireEvent.press(screen.getByTestId('slash-deposit'));
+    await fireEvent.press(await screen.findByTestId('choose-booking-b2'));
+    await waitFor(() => expect(msg().props.value).toBe('Dec 20'));
+    await fireEvent.press(screen.getByLabelText('Send'));
+    await waitFor(() => expect(api.reply).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(msg().props.value).toBe(''));
+    await type('/dep'); await cursorAt(4);
+    await waitFor(() => screen.getByTestId('slash-deposit'));
+    await fireEvent.press(screen.getByTestId('slash-deposit'));
+    await waitFor(() => expect(renderSnippet.mock.calls.length).toBeGreaterThan(2));
+    expect(renderSnippet.mock.calls[renderSnippet.mock.calls.length - 1][3]).toBeUndefined();
+    await screen.findByTestId('choose-booking-b1'); // asked again for this new message
+  });
+
   it('a reply that arrives after switching to another contact is discarded and never touches that draft', async () => {
     let release: (v: any) => void = () => undefined;
     const slow = new Promise((resolve) => { release = resolve; });

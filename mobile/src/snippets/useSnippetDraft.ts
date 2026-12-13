@@ -132,7 +132,7 @@ export function useSnippetDraft({ api, scope, uid, text, setText }: { api: Api; 
     }
   }, [api, scope, uid, remember, setText]);
 
-  const reset = useCallback(() => { setFills([]); setMeta({}); setBookings([]); setBooking(null); used.current = []; setSuggestions(null); setInsertError(null); }, []);
+  const reset = useCallback(() => { bookingRef.current = undefined; setBookingUid(undefined); setFills([]); setMeta({}); setBookings([]); setBooking(null); used.current = []; setSuggestions(null); setInsertError(null); }, []);
 
   return { cursor, slash, suggestions, insert, fills, missing, unresolved, fillMissing, bookings, booking, bookingUid, chooseBooking, insertError, busy, reset };
 }
