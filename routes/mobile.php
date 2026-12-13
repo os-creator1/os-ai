@@ -11,6 +11,7 @@ use App\Http\Controllers\Mobile\MobileNewConversationController;
 use App\Http\Controllers\Mobile\MobileOpportunityController;
 use App\Http\Controllers\Mobile\MobileVoiceController;
 use App\Http\Controllers\Mobile\MobileRealtimeController;
+use App\Http\Controllers\Mobile\MobileSnippetsController;
 use App\Http\Controllers\Mobile\MobileContactController;
 use App\Http\Controllers\Mobile\MobileConversationActionsController;
 use App\Http\Controllers\Mobile\MobileConversationController;
@@ -49,6 +50,13 @@ Route::middleware(['auth:sanctum', EnsureMobileToken::class])->group(function ()
         Route::post('conversations/{uid}/read', [MobileConversationController::class, 'read'])->name('conversations.read');
         Route::post('conversations/{uid}/reply', [MobileConversationController::class, 'reply'])->middleware('throttle:mobile-write')->name('conversations.reply');
         Route::post('conversations/{uid}/retry', [MobileConversationController::class, 'retry'])->middleware('throttle:mobile-write')->name('conversations.retry');
+        // Email & SMS snippets: the same records and rules as the website's Settings → Email & SMS snippets (chat_box).
+        Route::get('snippets', [MobileSnippetsController::class, 'index'])->middleware('throttle:mobile-read')->name('snippets.index');
+        Route::post('snippets', [MobileSnippetsController::class, 'store'])->middleware('throttle:mobile-write')->name('snippets.store');
+        Route::get('snippets/{uid}', [MobileSnippetsController::class, 'show'])->middleware('throttle:mobile-read')->name('snippets.show');
+        Route::put('snippets/{uid}', [MobileSnippetsController::class, 'update'])->middleware('throttle:mobile-write')->name('snippets.update');
+        Route::get('conversations/{uid}/snippets', [MobileSnippetsController::class, 'forConversation'])->middleware('throttle:mobile-read')->name('conversations.snippets');
+        Route::post('conversations/{uid}/snippets/{snippetUid}/render', [MobileSnippetsController::class, 'render'])->middleware('throttle:mobile-read')->name('conversations.snippets.render');
         Route::post('conversations/{uid}/notes', [MobileConversationActionsController::class, 'storeNote'])->middleware('throttle:mobile-write')->name('conversations.notes');
         Route::post('conversations/{uid}/assign', [MobileConversationActionsController::class, 'assign'])->middleware('throttle:mobile-write')->name('conversations.assign');
         Route::post('conversations/{uid}/unread', [MobileConversationActionsController::class, 'unread'])->name('conversations.unread');

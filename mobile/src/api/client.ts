@@ -12,6 +12,8 @@ export class ApiError extends Error {
     public sendUid: string | null = null,
     /** Fresh availability the server attaches when a booking lost its slot (409 slot_unavailable). */
     public slots: SlotDay | null = null,
+    /** Field-by-field validation messages (a snippet's shortcut, its text…). */
+    public fields: Record<string, string[]> | null = null,
   ) {
     super(message);
   }
@@ -21,6 +23,8 @@ import type { AcceptedInvite, CallInvite, LiveCall, PlaceTarget, VoiceSession } 
 import type { CallNumber, CallRow } from './calls';
 import type { Board, Deal, DealStatus, Pipeline } from './opportunities';
 import type { Appointment, Availability, AvailabilityChange, BookingType, CalendarLocation, DayAvailability, SlotDay, TimeOffKind, Window } from './calendar';
+import type { ConversationSnippet, SnippetFull, SnippetInput, SnippetRender, SnippetRow, SnippetVariableGroup } from './snippets';
+import { normalizeRender } from './snippets';
 import type { ActivityCategory, ActivityItem, Preferences } from './activity';
 
 export type DeviceInfo = { installation_id: string; platform: 'ios' | 'android'; name?: string; app_version?: string };
@@ -62,7 +66,7 @@ export function createApi({ baseUrl, getToken, onUnauthorized, fetchImpl }: Deps
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
         if (res.status === 401 && auth) onUnauthorized();
-        throw new ApiError(res.status, json?.error?.code ?? 'error', json?.error?.message ?? fallbackMessage(res.status, json?.message), json?.error?.retryable === true, json?.error?.send_uid ?? null, json?.error?.slots ?? null);
+        throw new ApiError(res.status, json?.error?.code ?? 'error', json?.error?.message ?? fallbackMessage(res.status, json?.message), json?.error?.retryable === true, json?.error?.send_uid ?? null, json?.error?.slots ?? null, json?.error?.fields ?? null);
       }
       return raw || json.data === undefined ? json : json.data;
     } catch (e) {
@@ -127,6 +131,18 @@ export function createApi({ baseUrl, getToken, onUnauthorized, fetchImpl }: Deps
     setClosed: (s: Scope, uid: string, closed: boolean) =>
       call<{ uid: string; closed: boolean }>('POST', `${base(s)}/conversations/${encodeURIComponent(uid)}/${closed ? 'close' : 'reopen'}`),
     team: (s: Scope) => call<Person[]>('GET', `${base(s)}/team`),
+    // Email & SMS snippets: the same records the website uses.
+    snippets: (s: Scope, o: { channel?: 'sms' | 'email'; q?: string } = {}) => call<{ snippets: SnippetRow[]; variables: SnippetVariableGroup[] }>('GET', `${base(s)}/snippets?${new URLSearchParams({ ...(o.channel ? { channel: o.channel } : {}), ...(o.q ? { q: o.q } : {}) }).toString()}`),
+    snippet: (s: Scope, uid: string) => call<{ snippet: SnippetFull; variables: SnippetVariableGroup[] }>('GET', `${base(s)}/snippets/${encodeURIComponent(uid)}`),
+    createSnippet: (s: Scope, body: SnippetInput) => call<{ snippet: SnippetFull }>('POST', `${base(s)}/snippets`, body).then((r) => r.snippet),
+    updateSnippet: (s: Scope, uid: string, body: SnippetInput) => call<{ snippet: SnippetFull }>('PUT', `${base(s)}/snippets/${encodeURIComponent(uid)}`, body).then((r) => r.snippet),
+    /** Snippets usable as a text in this conversation, each previewed for ITS contact (and the chosen booking). */
+    conversationSnippets: (s: Scope, uid: string, o: { q?: string; booking?: string } = {}) =>
+      call<{ contact_uid: string | null; snippets: ConversationSnippet[] }>('GET', `${base(s)}/conversations/${encodeURIComponent(uid)}/snippets?${new URLSearchParams({ ...(o.q ? { q: o.q } : {}), ...(o.booking ? { booking: o.booking } : {}) }).toString()}`)
+        .then((r) => ({ ...r, snippets: r.snippets.map((x) => ({ ...x, preview: normalizeRender(x.preview) })) })),
+    renderSnippet: (s: Scope, uid: string, snippetUid: string, booking?: string) =>
+      call<{ snippet: { uid: string; name: string; shortcut: string }; contact_uid: string | null; render: SnippetRender }>('POST', `${base(s)}/conversations/${encodeURIComponent(uid)}/snippets/${encodeURIComponent(snippetUid)}/render`, booking ? { booking } : {})
+        .then((r) => ({ ...r, render: normalizeRender(r.render) })),
     templates: (s: Scope, search?: string) => call<SmsTemplate[]>('GET', `${base(s)}/templates${search ? `?search=${encodeURIComponent(search)}` : ''}`),
     searchContacts: (s: Scope, search: string) => call<ContactHit[]>('GET', `${base(s)}/contacts?search=${encodeURIComponent(search)}`),
     senders: (s: Scope) => call<SenderNumber[]>('GET', `${base(s)}/senders`),
