@@ -499,6 +499,7 @@ def render_box(box, ctx):
     boxes = [k for k in kids if k["t"] == "box"]
     # several cards side by side: booth cards, package tiles
     if len(boxes) >= 3 and len(boxes) == len(kids) and all(is_card(b) for b in boxes):
+        heads = " ".join(x.get("text", "") for b in boxes for x in leaves([b]) if x["t"] == "heading")
         cards = []
         for b in boxes:
             ls = leaves([b])
@@ -509,7 +510,11 @@ def render_box(box, ctx):
             ctx.heading = next((x["text"] for x in rest if x["t"] == "heading"), ctx.heading)
             m = media_html(med[0]["src"], ctx, med[0].get("alt"), "frame--4x3") if med[0]["t"] == "img" else ""
             cards.append('<div class="card">%s%s</div>' % (m, flow_html(rest, ctx, in_row=True)))
-        return '<div class="cards">%s</div>' % "".join(cards)
+        note = ""
+        if re.search(r"photo ?booth", heads, re.I) and not getattr(ctx, "drop_off_shown", False):
+            ctx.drop_off_shown = True  # once per page, under the first row of booth cards
+            note = DROP_OFF_NOTE
+        return '<div class="cards">%s</div>%s' % ("".join(cards), note)
     # a picture beside its text
     if len(kids) == 2 and len(boxes) >= 1:
         a, b = kids
@@ -602,7 +607,7 @@ def book_html(ctx, heading="Reserve your date",
             '<label>Venue or city<input name="venue"></label>'
             '<label>Guest count<input name="guests" inputmode="numeric"></label>'
             '<label class="full">Booth<select name="service"><option value="">Not sure yet — recommend one</option>'
-            '<option>Mirror</option><option>360</option><option>Sky 360</option><option>DSLR Digital</option><option>Backdrop only</option></select></label>'
+            '<option>Mirror</option><option>360</option><option>Sky 360</option><option>DSLR Digital</option><option>Drop-off booth</option><option>Backdrop only</option></select></label>'
             '<label class="full">Message<textarea name="message"></textarea></label>'
             '<label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>'
             '<div class="btns full"><button class="btn btn--solid" type="submit">Request my quote</button></div>'
@@ -775,6 +780,13 @@ NEARBY = {
     "Chicago": ["Downers Grove", "Naperville", "Joliet"],
     "Downers Grove": ["Naperville", "Chicago", "Aurora"],
 }
+# The drop-off booth has no page of its own: it is offered next to every list of booths (Mae's own copy calls it the
+# "Drop-Off Package": the team brings the booth to the venue and sets it up).
+DROP_OFF = "We bring it to your venue and set it up for you. Ask about it when you request your quote."
+
+DROP_OFF_NOTE = ('<p class="dropoff-note"><strong>Also available: a drop-off booth.</strong> %s <a class="textlink" href="#book">Ask about it '
+                 '<span aria-hidden="true">→</span></a></p>' % DROP_OFF)
+
 COLLECTION = [  # booth, page, card photo, heading on the home page whose "Best for" line describes it
     ("Mirror", "mirror-photo-booth-rental", "2025/09/mirror-1.webp", "Mirror Photo booth Service"),
     ("360", "360-photo-booth-rental", "2025/09/360.webp", "360 Photo booth Service"),
@@ -801,8 +813,9 @@ def city_booths_band(ctx, slug):
                         % (media_html(img if img.startswith("owner:") else UPLOADS + img, ctx, "", "frame--4x3"), name, esc(best_for(h)), ctx.url(page), name, city)
                         for name, page, img, h in COLLECTION)
         return ('<section class="band%s"><div class="wrap stack"><div><p class="eyebrow">Our booths</p>'
-                '<h2 class="h2">Photo booths we bring to %s</h2></div><div class="cards">%s</div></div></section>'
-                % (" band--alt" if tone else "", city, cards))
+                '<h2 class="h2">Photo booths we bring to %s</h2></div><div class="cards">%s</div>'
+                '%s</div></section>'
+                % (" band--alt" if tone else "", city, cards, DROP_OFF_NOTE))
     return band
 
 
@@ -1016,7 +1029,7 @@ def build_home():
     hero = ('<section class="hero" id="top"><div class="hero-bg">%s</div><div class="hero-inner">'
             '<h1 class="eyebrow" style="margin:0">Photo booth rental in Montgomery, IL &amp; Chicagoland</h1>'
             '<p class="h1">Every night <em>deserves</em> a close-up.</p>'
-            '<p class="lead">Mirror, 360, Sky 360 and DSLR digital booths, hosted by a trained attendant across Illinois.</p>'
+            '<p class="lead">Mirror, 360, Sky 360 and DSLR digital booths, hosted by a trained attendant across Illinois, plus a drop-off booth.</p>'
             '<div class="btns"><a class="btn btn--solid" href="#book">Get your quote</a>'
             '<a class="hero-meta" href="%s">%s ★ · %s Google reviews</a></div></div></section>'
             % (re.sub(r'^<figure[^>]*>|</figure>$', "", media_html(U + "2026/02/image-6-1.webp", ctx,
@@ -1052,8 +1065,10 @@ def build_home():
                     % (" row--flip" if i % 2 else "", media_html(img, ctx, alt, "frame--16x10"), num, name, rewrite_html(body, ctx),
                        '<p class="bestfor" style="margin:0">Best for · %s</p>' % esc(best) if best else "", ctx.url(slug), name))
     booths = ('<section class="band" id="booths" style="padding-bottom:40px"><div class="wrap--wide"><p class="eyebrow">The collection</p>'
-              '<h2 class="h2 h2--xl" style="margin-bottom:30px">Four booths. One standard.</h2><div class="rows" style="border-bottom:0">%s</div></div></section>'
-              % "".join(rows))
+              '<h2 class="h2 h2--xl" style="margin-bottom:30px">Four booths. One standard.</h2><div class="rows" style="border-bottom:0">%s</div>'
+              '<div class="cta-strip dropoff"><div><p class="eyebrow">Also available</p><h3 class="h3">Drop-off booth</h3><p>%s</p></div>'
+              '<div class="btns"><a class="btn" href="#book">Ask about the drop-off booth</a></div></div></div></section>'
+              % ("".join(rows), esc(DROP_OFF)))
 
     # --- availability call-out (Kaleb: "Check availability for your event date")
     callout = ('<section class="band band--alt" style="padding-top:72px;padding-bottom:72px"><div class="wrap cta-strip">'
