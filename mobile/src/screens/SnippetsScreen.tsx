@@ -8,11 +8,13 @@ import { EmptyState, ErrorState, Icon, NavBar, Pill, SearchField, SegmentedContr
 import type { RootStack } from '../navigation/types';
 import { TokenText } from '../snippets/Highlight';
 import { colors, radius, space } from '../theme';
+import { useBottomInset } from '../theme/insets';
 
 type Channel = 'all' | 'sms' | 'email';
 
 /** Settings → Email & SMS snippets (design "Settings · Email & SMS snippets"): the same saved snippets the website shows. */
 export function SnippetsScreen({ navigation }: NativeStackScreenProps<RootStack, 'Snippets'>) {
+  const bottom = useBottomInset();
   const { api, scope } = useAuth();
   const [rows, setRows] = useState<SnippetRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -44,7 +46,7 @@ export function SnippetsScreen({ navigation }: NativeStackScreenProps<RootStack,
         <SegmentedControl<Channel> testID="snippets-channel" options={[{ value: 'all', label: 'All' }, { value: 'sms', label: 'SMS' }, { value: 'email', label: 'Email' }]} value={channel} onChange={setChannel} />
       </View>
       {error && rows === null ? <ErrorState message={error} onRetry={() => void load()} /> : rows === null ? <SkeletonList rows={5} /> : (
-        <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled"
+        <ScrollView contentContainerStyle={[s.content, { paddingBottom: space.xl + bottom }]} keyboardShouldPersistTaps="handled"
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}>
           {rows.length === 0 ? (
             <EmptyState icon="file-text" title={q || channel !== 'all' ? 'No snippets match' : 'No snippets yet'} message={q || channel !== 'all' ? 'Try a different search.' : 'Save the messages you send again and again, then insert them with /shortcut.'} />
