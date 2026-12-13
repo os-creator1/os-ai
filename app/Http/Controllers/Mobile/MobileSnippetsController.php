@@ -105,7 +105,7 @@ class MobileSnippetsController extends MobileController
         }
 
         [$business, $contact] = $found;
-        $context = SnippetContext::forConversation($business, $contact, (string) $request->query('booking', ''));
+        $context = SnippetContext::forConversation($business, $contact, (string) $request->query('booking', ''), $this->locationIds($request, $business));
 
         $rows = $this->snippets->usable($business, MessageSnippet::CHANNEL_SMS, mb_substr((string) $request->query('q', ''), 0, 80))
             ->map(fn (MessageSnippet $s): array => ['uid' => $s->uid, 'name' => $s->name, 'shortcut' => $s->shortcut, 'preview' => $this->withLocations($business, $this->preview->renderSnippet($s, MessageSnippet::CHANNEL_SMS, $context))])
@@ -130,7 +130,7 @@ class MobileSnippetsController extends MobileController
             return $this->notFound();
         }
 
-        $context = SnippetContext::forConversation($business, $contact, (string) $request->input('booking', ''));
+        $context = SnippetContext::forConversation($business, $contact, (string) $request->input('booking', ''), $this->locationIds($request, $business));
 
         return response()->json(['data' => [
             'snippet' => ['uid' => $snippet->uid, 'name' => $snippet->name, 'shortcut' => $snippet->shortcut],
@@ -176,6 +176,18 @@ class MobileSnippetsController extends MobileController
         $resolved = $this->tenant($request, $workspaceUid, $businessUid, MobileBusinessAccess::FEATURE_CONVERSATIONS, 'chat_box');
 
         return $resolved === null ? null : $resolved[1];
+    }
+
+    /**
+     * The Locations this person may reach (same rule as the mobile calendar). A booking anywhere else is never offered and never
+     * contributes a value to the rendered text, even for a legacy contact that has no Location of its own.
+     *
+     * @return list<int>
+     */
+    private function locationIds(Request $request, Business $business): array
+    {
+        return app(\App\Library\Calendar\CalendarScheduleService::class)->accessibleLocations($business, (int) $this->actor($request)->id)
+            ->map(fn ($l) => (int) $l->id)->values()->all();
     }
 
     /** @return array{0: Business, 1: \App\Models\Contacts|null}|null */

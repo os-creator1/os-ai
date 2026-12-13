@@ -2,7 +2,11 @@
 
 namespace Tests\Feature\Mobile;
 
+use App\Enums\Workspace\LocationAccessScope;
+use App\Enums\Workspace\WorkspaceBusinessAccessScope;
+use App\Enums\Workspace\WorkspaceMembershipRole;
 use App\Library\Conversations\ConversationHistoryWriter;
+use App\Repositories\Contracts\WorkspaceMembershipLocationRepository;
 use App\Library\Snippets\MessageSnippetManager;
 use App\Models\Business;
 use App\Models\ChatBox;
@@ -280,5 +284,42 @@ class MobileSnippetsTest extends TestCase
         // A zero amount is a real value and sends.
         $this->api($token, $workspace, $business, 'POST', "conversations/{$box->uid}/reply", ['body' => 'Deposit $0.00 due. {not a token}', 'idempotency_key' => (string) Str::uuid()])->assertOk();
         $this->assertCount(1, $this->fakeAdapter->sentRequests);
+    }
+
+    public function test_a_location_limited_member_never_gets_values_from_a_booking_at_a_location_they_cannot_reach(): void
+    {
+        [, $business, $workspace] = $this->tenant();
+        $box = $this->conversation($business);
+        $contact = $this->contact($business, 'Ava'); // a legacy contact: no Location of its own
+        $granted = \App\Models\BusinessLocation::create(['business_id' => $business->id, 'name' => 'Granted', 'service_mode' => 'storefront', 'country_code' => 'US']);
+        $hidden = \App\Models\BusinessLocation::create(['business_id' => $business->id, 'name' => 'Hidden', 'service_mode' => 'storefront', 'country_code' => 'US']);
+        $book = function (\App\Models\BusinessLocation $at, string $type, int $days) use ($business, $contact): string {
+            $typeId = DB::table('booking_types')->insertGetId(['uid' => (string) Str::uuid(), 'public_booking_uuid' => (string) Str::uuid(), 'business_location_id' => $at->id, 'name' => $type, 'duration_minutes' => 30, 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
+            $uid = (string) Str::uuid();
+            DB::table('appointments')->insert(['uid' => $uid, 'business_location_id' => $at->id, 'booking_type_id' => $typeId, 'staff_user_id' => $business->customer_id, 'contact_id' => $contact->id, 'status' => 'scheduled', 'start_at' => now()->addDays($days), 'end_at' => now()->addDays($days)->addMinutes(30), 'created_at' => now(), 'updated_at' => now()]);
+
+            return $uid;
+        };
+        $mine = $book($granted, 'Wedding', 10);
+        $secret = $book($hidden, 'SecretGala', 5);
+        $s = $this->snippet($business, ['shortcut' => 'ev', 'sms_body' => 'See you for {{event_type}}.']);
+
+        $staff = $this->createCustomer();
+        $membership = $this->member($workspace, $staff->user, WorkspaceMembershipRole::Staff, WorkspaceBusinessAccessScope::All);
+        $membership->forceFill(['location_access_scope' => LocationAccessScope::Selected])->save();
+        app(WorkspaceMembershipLocationRepository::class)->assign($membership, $granted);
+        $staff->forceFill(['permissions' => json_encode(['access_backend', 'chat_box'])])->save();
+        $token = $this->token($staff);
+
+        // The hidden booking is the sooner one, yet only the reachable booking is considered: no ambiguity, no leak.
+        foreach ([[], ['booking' => $secret]] as $body) {
+            $r = $this->api($token, $workspace, $business, 'POST', "conversations/{$box->uid}/snippets/{$s->uid}/render", $body)->assertOk();
+            $r->assertJsonPath('data.render.text', 'See you for Wedding.');
+            $this->assertStringNotContainsString('SecretGala', (string) $r->getContent());
+            $this->assertStringNotContainsString($hidden->uid, (string) $r->getContent());
+        }
+        $list = $this->api($token, $workspace, $business, 'GET', "conversations/{$box->uid}/snippets")->assertOk();
+        $this->assertStringNotContainsString('SecretGala', (string) $list->getContent());
+        $this->assertNotSame($mine, $secret);
     }
 }

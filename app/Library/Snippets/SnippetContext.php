@@ -29,12 +29,15 @@ final class SnippetContext
         public readonly ?string $chosenBookingUid = null,
         public readonly ?int $triggerAppointmentId = null,
         public readonly ?int $triggerOpportunityId = null,
+        /** When set (the phone app), only bookings at these Business Location ids may be offered or rendered. Null = no extra limit (web, automations). */
+        public readonly ?array $allowedLocationIds = null,
     ) {
     }
 
-    public static function forConversation(Business $business, ?Contacts $contact, ?string $chosenBookingUid = null): self
+    /** @param list<int>|null $allowedLocationIds */
+    public static function forConversation(Business $business, ?Contacts $contact, ?string $chosenBookingUid = null, ?array $allowedLocationIds = null): self
     {
-        return new self($business, $contact, $chosenBookingUid);
+        return new self($business, $contact, $chosenBookingUid, null, null, $allowedLocationIds);
     }
 
     public static function forEnrollment(AutomationEnrollment $enrollment, Business $business, Contacts $contact): self
@@ -116,6 +119,7 @@ final class SnippetContext
             ->where('appointments.status', 'scheduled')
             ->where('appointments.start_at', '>=', now())
             ->whereIn('appointments.business_location_id', DB::table('business_locations')->where('business_id', (int) $this->business->id)->select('id'))
+            ->when($this->allowedLocationIds !== null, fn ($q) => $q->whereIn('appointments.business_location_id', $this->allowedLocationIds))
             ->with(['bookingType', 'location'])
             ->orderBy('appointments.start_at')
             ->orderBy('appointments.id')

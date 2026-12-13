@@ -260,6 +260,28 @@ describe('snippets in the conversation composer', () => {
     expect(sendDisabled()).toBe(false);
   });
 
+  it('after a booking is chosen, a value that is still ambiguous (two payment documents) is typed in, not asked again', async () => {
+    const bookings = [{ uid: 'b1', label: 'Sat, Dec 12 · Wedding', location_uid: 'l1' }, { uid: 'b2', label: 'Sun, Dec 20 · Party', location_uid: 'l1' }];
+    const unresolved = [{ token: 'deposit_amount', label: 'Deposit amount', reason: 'ambiguous' }];
+    const renderSnippet = jest.fn(async (_s: unknown, _u: string, _id: string, booking?: string) => ({
+      snippet: { uid: 's1', name: 'x', shortcut: 'deposit' }, contact_uid: 'k1',
+      render: render0('Deposit {{deposit_amount}}', { unresolved, complete: false, booking_status: booking ? 'selected' : 'ambiguous', bookings, booking: booking ? bookings[1] : null }),
+    }));
+    await signedIn(thread('c1'), apiWith(renderSnippet as any));
+    await waitFor(() => screen.getByText('Hello there'));
+    await type('/dep');
+    await cursorAt(4);
+    await waitFor(() => screen.getByTestId('slash-deposit'));
+    await fireEvent.press(screen.getByTestId('slash-deposit'));
+    await fireEvent.press(await screen.findByTestId('choose-booking-b2'));
+    await waitFor(() => screen.getByTestId('missing-input'));
+    expect(screen.queryByTestId('choose-booking-b2')).toBeNull();
+    await fireEvent.changeText(screen.getByTestId('missing-input'), '150');
+    await fireEvent.press(screen.getByTestId('missing-fill'));
+    await waitFor(() => expect(msg().props.value).toBe('Deposit $150'));
+    expect(sendDisabled()).toBe(false);
+  });
+
   it('a reply that arrives after switching to another contact is discarded and never touches that draft', async () => {
     let release: (v: any) => void = () => undefined;
     const slow = new Promise((resolve) => { release = resolve; });

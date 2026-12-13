@@ -108,7 +108,8 @@ export function MissingBar({ info, contactName, bookings, booking, onFill, onCho
   const [value, setValue] = useState('');
   const first = (contactName ?? '').trim().split(/\s+/)[0] || null;
   useEffect(() => { setValue(''); }, [info.token]);
-  const choose = info.reason === 'ambiguous' && bookings.length > 1;
+  // Only until a booking is chosen: a value that is still ambiguous afterwards (e.g. two payment documents) cannot be fixed by choosing again, so it is typed in.
+  const choose = info.reason === 'ambiguous' && bookings.length > 1 && !booking;
   return (
     <View style={s.miss} testID="missing-bar">
       <View style={s.missHead}>
