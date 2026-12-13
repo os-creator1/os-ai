@@ -35,7 +35,27 @@ account, which owns the EAS project in `app.config.ts`). Push additionally needs
   (installs via QR/ad-hoc), **or** locally `npx expo prebuild --platform ios && npx expo run:ios --device`.
 * Bundle id `com.motiongrove.mobile` (change in `mobile/app.config.ts` to one you own). Push needs the *Push Notifications*
   capability and an APNs key uploaded to Expo (not to this repo). `eas.json` profile `development-simulator` builds for the Simulator.
-* iOS builds cannot be produced on Linux; this branch ships the configuration only.
+* A local Xcode build needs a Mac; the cloud route is the section below.
+
+## iPhone, private install without the App Store (EAS Ad Hoc, `ios-internal`)
+A standalone **release** IPA (JS bundle inside; no Metro, no Expo Go, no TestFlight) that points at `https://getmotiongrove.com`.
+Built in Expo's cloud, so **no Mac is needed**; it needs a paid Apple Developer Program account and the `getmotiongrove` Expo account.
+Only iPhones whose UDID is in the provisioning profile at build time can install it (Apple limit: 100 devices per year).
+
+1. `cd mobile && npx eas-cli@latest login`
+2. Register each iPhone (opens a link/QR; open it **in Safari on the iPhone** and install the profile): `npx eas-cli@latest device:create`
+3. Build (first run asks you to sign in to Apple once so Expo can create the distribution certificate, ad hoc profile and Push
+   capability; sign in on Apple's own prompt, never share the password or code with anyone):
+   `npx eas-cli@latest build --platform ios --profile ios-internal`
+4. Open the install link from the finished build on the iPhone; turn on **Developer Mode** (Settings → Privacy & Security) and reboot when asked.
+
+Adding a phone later: `device:create`, then rebuild (or `eas build --non-interactive --refresh-ad-hoc-provisioning-profile` with a team
+App Store Connect API key) so the profile lists it.
+
+Installation blockers: Apple Developer membership, Expo login, a registered UDID, Developer Mode on the phone.
+Optional, configurable afterwards (the app installs and works without them): **push notifications** (an APNs key; EAS offers to
+create it during the first build) and **calls while the app is closed** (PushKit/CallKit + a VoIP push certificate; not built yet).
+Calls inside the open app, and an active call after locking the screen (`UIBackgroundModes: audio`), work without them.
 
 ## Verify on the phone
 Sign in (for a 2FA user: enter the emailed code; try a wrong code, *Send a new code*, *Use a backup code* and

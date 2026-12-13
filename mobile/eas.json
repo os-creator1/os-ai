@@ -12,6 +12,13 @@
       "ios": { "simulator": true }
     },
     "preview": { "distribution": "internal", "android": { "buildType": "apk" } },
+    "ios-internal": {
+      "distribution": "internal",
+      "developmentClient": false,
+      "autoIncrement": true,
+      "ios": { "simulator": false, "buildConfiguration": "Release" },
+      "env": { "EXPO_PUBLIC_API_URL": "https://getmotiongrove.com" }
+    },
     "production": {
       "autoIncrement": true,
       "env": { "EXPO_PUBLIC_API_URL": "https://getmotiongrove.com" }
