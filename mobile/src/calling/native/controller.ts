@@ -14,6 +14,7 @@ type Entry = {
   callUid: string | null;
   phase: 'waking' | 'ringing' | 'answering' | 'connected' | 'done';
   answerRequested: boolean;
+  declineRequested?: boolean;
   watch: unknown;
   deadline: unknown;
   offLeg: (() => void) | null;
@@ -31,6 +32,7 @@ export function createNativeCallController(deps: NativeDeps) {
   const { ui } = deps;
   const entries = new Map<string, Entry>();
   const seen = new Set<string>(); // wake-up ids already handled (a push can be redelivered)
+  const earlyEnds = new Set<string>(); // declined on the OS screen before this process read the wake-up
   const earlyAnswers = new Set<string>(); // answered on the OS screen before this process had even read the wake-up (Android cold start)
 
   const finish = (e: Entry, reason: Parameters<typeof ui.end>[1], opts: { hangupLeg?: boolean } = {}) => {
@@ -87,6 +89,7 @@ export function createNativeCallController(deps: NativeDeps) {
     if (!mine) { finish(e, 'unanswered'); return; } // never answer a leg the server does not say rings this person
     e.leg = leg; e.callUid = mine.id; e.phase = e.phase === 'waking' ? 'ringing' : e.phase;
     nativeCalls.own(mine.id);
+    if (e.declineRequested) { void e.api.declineCall(mine.id).catch(() => undefined); finish(e, 'declined_elsewhere', { hangupLeg: true }); return; }
     const number = mine.contact?.phone ?? mine.caller ?? 'Unknown caller';
     const who = mine.contact?.name ?? number;
     ui.updateDisplay(e.uuid, number, e.ctx.businessName ? `${who} · ${e.ctx.businessName}` : who);
@@ -108,6 +111,7 @@ export function createNativeCallController(deps: NativeDeps) {
     const e: Entry = { uuid: p.uuid, ctx, api: deps.createApi(ctx), client: null, leg: null, callUid: null, phase: 'waking', answerRequested: false, watch: null, deadline: null, offLeg: null };
     entries.set(p.uuid, e);
     if (earlyAnswers.delete(p.uuid)) e.answerRequested = true;
+    if (earlyEnds.delete(p.uuid)) e.declineRequested = true;
     e.deadline = deps.setTimeout(() => finish(e, 'unanswered', { hangupLeg: true }), WAIT_FOR_CALL_MS);
 
     try {
@@ -133,7 +137,7 @@ export function createNativeCallController(deps: NativeDeps) {
 
   ui.onEnd((uuid) => {
     const e = entries.get(uuid);
-    if (!e) return;
+    if (!e) { earlyEnds.add(uuid); if (earlyEnds.size > 10) earlyEnds.delete(earlyEnds.values().next().value as string); return; }
     if (e.callUid && e.phase === 'connected') void e.api.hangupCall(e.callUid).catch(() => undefined);
     else if (e.callUid && (e.phase === 'ringing' || e.phase === 'answering')) void e.api.declineCall(e.callUid).catch(() => undefined);
     finish(e, 'remote_ended', { hangupLeg: true });
@@ -152,7 +156,7 @@ export function createNativeCallController(deps: NativeDeps) {
         finish(e, 'failed', { hangupLeg: true });
       }
       nativeCalls.releaseAll();
-      seen.clear(); earlyAnswers.clear();
+      seen.clear(); earlyAnswers.clear(); earlyEnds.clear();
     },
     activeCount: () => entries.size,
   };

@@ -54,3 +54,10 @@ describe('native call registration', () => {
     expect(getNativeToken()).toBeNull();
   });
 });
+
+describe('session restore trusts the server on expiry', () => {
+  it('keeps a stored session whose sign-in-time expiry has passed (the server may have extended it); a dead token just gets a 401', async () => {
+    await store.saveSession('tok-1', new Date(Date.now() - 86_400_000).toISOString());
+    expect(await store.loadSession()).toEqual({ token: 'tok-1', expiresAt: expect.any(String) });
+  });
+});

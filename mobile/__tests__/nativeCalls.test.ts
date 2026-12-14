@@ -109,6 +109,14 @@ describe('native incoming call controller', () => {
     expect(t.api.answerCall).toHaveBeenCalledTimes(1);
   });
 
+  it('a decline pressed on the OS screen before the wake-up was read is honoured: the call is declined on the server, never re-shown as ringing', async () => {
+    const t = setup();
+    t.hangupFromOs(); await t.flush();
+    await t.ring();
+    expect(t.api.declineCall).toHaveBeenCalledWith(CALL.id);
+    expect(t.api.answerCall).not.toHaveBeenCalled();
+  });
+
   it('never answers a leg the server does not say is ringing this person (e.g. another Business, expired, not authorized)', async () => {
     const t = setup({ ringing: [] }); const { leg } = await t.ring();
     t.answer(); await t.flush();

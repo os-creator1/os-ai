@@ -7,7 +7,9 @@ export type Stored = { token: string; expiresAt: string } | null;
 
 export async function loadSession(): Promise<Stored> {
   const [token, expiresAt] = await Promise.all([SecureStore.getItemAsync(K.token), SecureStore.getItemAsync(K.expires)]);
-  if (!token || !expiresAt || new Date(expiresAt).getTime() <= Date.now()) return null;
+  // The SERVER is the authority on expiry: it slides the session of phones registered for closed-app calls (voice:renew-call-sessions),
+  // so the sign-in-time expiry cached here goes stale. A truly expired token simply gets a 401, which signs out.
+  if (!token || !expiresAt) return null;
   return { token, expiresAt };
 }
 export async function saveSession(token: string, expiresAt: string) {
