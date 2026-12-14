@@ -183,7 +183,7 @@
       var body = ta.value.trim(); if (!body || nb.disabled) { return; }
       token = token || uuid(); nb.disabled = true; ne.hidden = true; begin();
       post(cfg.noteUrl, { body: body, token: token }).then(function (res) {
-        if (res.ok) { prependActivity(res.html); ta.value = ''; fit(); token = null; end(true); }
+        if (res.ok) { prependActivity(res.html); if (ta.value.trim() === body) { ta.value = ''; fit(); } token = null; end(true); }
         else { var m = res.message || (res.errors && res.errors.body && res.errors.body[0]) || 'Could not save the note.'; ne.textContent = m + ' Your text is kept.'; ne.hidden = false; end(false, m); }
       }).catch(function () { ne.textContent = 'Network problem. Your text is kept — press Save to retry.'; ne.hidden = false; end(false, 'Network problem'); })
         .then(function () { nb.disabled = false; });
