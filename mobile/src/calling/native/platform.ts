@@ -55,7 +55,9 @@ export function createCallKeepUi(): NativeCallUi {
     }).catch(() => undefined);
   };
   return {
-    displayIncoming(uuid, handle, name) { try { K?.displayIncomingCall(uuid, handle, name, 'number', false); } catch { /* already shown by the native push handler */ } },
+    // Android: the calling account must be registered BEFORE a call is shown, and in a headless wake-up setup() may still be running.
+    // iOS already showed the call natively (PushKit handler), so this is a no-op there if setup is late.
+    displayIncoming(uuid, handle, name) { void setupCallScreen().then(() => { try { K?.displayIncomingCall(uuid, handle, name, 'number', false); } catch { /* already shown by the native push handler */ } }); },
     updateDisplay(uuid, handle, name) { try { K?.updateDisplay(uuid, name, handle); } catch { /* ignore */ } },
     end(uuid, reason) { try { K?.reportEndCallWithUUID(uuid, REASON[reason]); K?.endCall(uuid); } catch { /* already ended */ } },
     setCallConnected(uuid) { try { K?.setCurrentCallActive(uuid); } catch { /* ignore */ } },
