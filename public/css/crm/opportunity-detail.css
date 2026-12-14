@@ -105,7 +105,7 @@ button.od-qa{text-align:left}
 .od-ev-dot{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center}
 .od-ev-body{display:flex;flex-direction:column;gap:2px;padding-top:5px;min-width:0}
 .od-ev-body b{font-size:14px;font-weight:600}
-.od-accent{color:var(--od-brand-d);font-weight:600}
+.od-ev-body strong{color:var(--od-brand-d);font-weight:600}
 .od-ev-note{font-size:13px;color:var(--od-mut);white-space:pre-wrap;overflow-wrap:anywhere}
 .od-ev small{font-size:12.5px;color:#8A817C}
 .od-ev.is-new{animation:od-in .25s ease-out}

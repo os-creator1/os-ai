@@ -169,7 +169,7 @@ class CrmOpportunityDetailPageTest extends TestCase
         $url = $this->crmRoute('opportunities.move', $workspace, $business, [$deal->uid]);
 
         $res = $this->postJson($url, ['stage' => $qualified->uid, 'from_stage' => $deal->stage->uid])->assertOk()->assertJson(['ok' => true, 'moved' => true]);
-        $this->assertStringContainsString('<strong class="od-accent">Qualified</strong>', $res->json('activity'));
+        $this->assertStringContainsString('<strong>Qualified</strong>', $res->json('activity'));
         $this->assertSame($qualified->id, $deal->fresh()->stage_id);
 
         // Repeat of the same request: idempotent, no second history row.
