@@ -23,6 +23,10 @@ on:
       - 'app/Library/AgencyOutreach/OutreachCampaignDiagnostics.php'
       - 'app/Jobs/Outreach/**'
       - 'app/Listeners/Outreach/**'
+      - 'app/Console/Commands/Outreach/**'
+      - 'app/Library/AgencyOutreach/OutreachInboundGroup.php'
+      - 'app/Library/AgencyOutreach/OutreachInboundLedger.php'
+      - 'tests/Feature/AgencyOutreach/OutreachConsecutiveInboundTest.php'
       - 'app/Library/AgencyOutreach/OutreachReplyTiming.php'
       - 'app/Library/AgencyOutreach/OutreachSendBudget.php'
       - 'app/Library/AgencyOutreach/OutreachResumeService.php'
@@ -106,7 +110,7 @@ jobs:
       - name: Install dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
       - name: Test campaign contact-group snapshots and sender eligibility
-        run: php artisan test tests/Feature/AgencyOutreach/OutreachSendPacingTest.php tests/Feature/AgencyOutreach/OutreachReplyTimingTest.php tests/Feature/AgencyOutreach/OutreachSequenceContinuityTest.php tests/Feature/AgencyOutreach/OutreachSequenceV2Test.php tests/Feature/AgencyOutreach/OutreachEngineTest.php tests/Feature/AgencyOutreach/OutreachSafetyTest.php tests/Feature/AgencyOutreach/OutreachClassifiersTest.php tests/Feature/AgencyOutreach/OutreachApprovedAnswerMatcherTest.php --stop-on-failure
+        run: php artisan test tests/Feature/AgencyOutreach/OutreachSendPacingTest.php tests/Feature/AgencyOutreach/OutreachReplyTimingTest.php tests/Feature/AgencyOutreach/OutreachConsecutiveInboundTest.php tests/Feature/AgencyOutreach/OutreachSequenceContinuityTest.php tests/Feature/AgencyOutreach/OutreachSequenceV2Test.php tests/Feature/AgencyOutreach/OutreachEngineTest.php tests/Feature/AgencyOutreach/OutreachSafetyTest.php tests/Feature/AgencyOutreach/OutreachClassifiersTest.php tests/Feature/AgencyOutreach/OutreachApprovedAnswerMatcherTest.php --stop-on-failure
       - name: Call scheduling
         run: |
           set -o pipefail

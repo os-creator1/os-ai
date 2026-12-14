@@ -720,6 +720,7 @@ class OutreachScheduler
         ), fn () => AgencyProspectMessage::query()
             ->where('campaign_member_id', $member->id)
             ->where('direction', AgencyProspectMessage::DIRECTION_INBOUND)
+            ->where('status', '!=', OutreachInboundLedger::STATUS_HANDLED)
             ->where('id', '>', $ctx->inbound->id)
             ->exists() ? 'superseded_by_newer_inbound' : null);
 

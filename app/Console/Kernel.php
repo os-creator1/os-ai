@@ -67,6 +67,7 @@
             DiafaanDLR::class,
             CleanUpJobMonitors::class,
             \App\Console\Commands\Outreach\DispatchDueOutreachFollowUps::class,
+            \App\Console\Commands\Outreach\RecoverPendingOutreachReplies::class,
         ];
 
         /**
@@ -165,6 +166,10 @@
             // neither sent nor cancelled, so a lost delayed job still gets its one nudge. Idempotent
             // by the ledger key claimed under the member lock.
             $schedule->command('outreach:dispatch-due-followups')->everyFiveMinutes();
+
+            // Agency Outreach — re-queues the responder for an inbound message that was recorded but whose
+            // reply job was lost. Idempotent by the reply key; a per-message cache key stops a re-queue storm.
+            $schedule->command('outreach:recover-pending-replies')->everyMinute();
 
             // Booking Notifications V1 — queues due booking confirmations and reminders.
             // Every minute: a reminder's resolution is the minute. Bounded by --limit and

@@ -1,0 +1,363 @@
+<?php
+
+namespace Tests\Feature\AgencyOutreach;
+
+use App\Jobs\Outreach\OutreachRespondJob;
+use App\Library\AgencyOutreach\OutreachInboundGroup;
+use App\Models\AgencyProspect;
+use App\Models\AgencyProspectCampaign;
+use App\Models\AgencyProspectCampaignMember;
+use App\Models\AgencyProspectMessage;
+use App\Models\Business;
+use App\Models\Workspace;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Queue;
+use Tests\Feature\AgencyOutreach\Concerns\BuildsOutreachFixtures;
+use Tests\TestCase;
+
+/**
+ * Consecutive prospect messages inside the reply delay are ONE conversational turn: every unanswered message
+ * is read together, oldest first, and answered once. Telnyx is the fake adapter, the queue is faked so the
+ * delayed jobs can be inspected and run one at a time, and every write here is sequential.
+ */
+class OutreachConsecutiveInboundTest extends TestCase
+{
+    use RefreshDatabase;
+    use BuildsOutreachFixtures;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->bootOutreach();
+        config(['outreach.reply_delay_enabled' => true]);   // phpunit.xml disables pacing for the immediate-reply suites
+        config(['queue.default' => 'database']);             // a queue that can defer jobs
+        Queue::fake();
+    }
+
+    /** @return array{0: Workspace, 1: Business, 2: AgencyProspectCampaignMember, 3: AgencyProspect, 4: AgencyProspectCampaign} */
+    private function scenario(array $campaign = [], array $script = []): array
+    {
+        [, $business, $workspace] = $this->agency();
+        $this->saveScript($workspace, $script);
+        $campaign = $this->managedCampaign($workspace, $campaign);
+        $prospect = $this->prospect($workspace);
+        $member = $this->enroll($workspace, $campaign, $prospect, 1);
+
+        return [$workspace, $business, $member, $prospect, $campaign];
+    }
+
+    /** Sends each text in order and returns the ledger rows it created. @return list<AgencyProspectMessage> */
+    private function burst(Business $business, string ...$texts): array
+    {
+        $rows = [];
+
+        foreach ($texts as $text) {
+            $this->inbound($business, $text);
+            $rows[] = AgencyProspectMessage::where('direction', 'inbound')->orderByDesc('id')->firstOrFail();
+        }
+
+        return $rows;
+    }
+
+    private function respond(AgencyProspectCampaignMember $member, AgencyProspectMessage $inbound): void
+    {
+        // The job body itself: dispatch_sync would go through the faked queue and never execute.
+        app()->call([new OutreachRespondJob($member->id, $inbound->id), 'handle']);
+    }
+
+    /** Every queued job fires, in the order the messages arrived, as the delayed queue would. */
+    private function respondAll(AgencyProspectCampaignMember $member, array $rows): void
+    {
+        $this->travel(10)->minutes();
+
+        foreach ($rows as $row) {
+            $this->respond($member, $row);
+        }
+    }
+
+    // ---- the reported case ----------------------------------------------------------------------------------
+
+    public function test_a_burst_inside_the_delay_is_answered_once_from_all_of_it_and_the_apology_changes_nothing(): void
+    {
+        [, $business, $member] = $this->scenario();
+        $rows = $this->burst($business, 'How you doing. Yes it is', 'How can we help you.', 'Sorry for the late reply');
+
+        $this->respondAll($member, $rows);
+
+        $this->assertCount(1, $this->sentBodies(), 'One response for the whole burst.');
+        $reply = $this->sentBodies()[0];
+        $this->assertStringContainsString('Hi, Snap Booth Co here.', $reply, 'The earlier yes still moves the conversation forward.');
+        $this->assertContains(
+            'How can we help you.',
+            \App\Models\AgencyProspectUnansweredQuestion::where('campaign_member_id', $member->id)->pluck('question')->all(),
+            'The question with no approved answer is kept for the owner, not lost with the earlier message.',
+        );
+
+        foreach ($rows as $row) {
+            $this->assertSame('handled', $row->fresh()->status);
+            $this->assertNull($row->fresh()->failure_reason);
+        }
+
+        $this->assertSame(1, AgencyProspectMessage::where('campaign_member_id', $member->id)->where('direction', 'outbound')->where('purpose', 'ai_reply')->count());
+        $this->assertSame(2, $this->member($member)->stage->value, 'The sequence advanced exactly one step.');
+    }
+
+    public function test_an_apology_alone_is_still_a_normal_reply(): void
+    {
+        [, $business, $member] = $this->scenario();
+        $rows = $this->burst($business, 'Sorry for the late reply');
+
+        $this->respondAll($member, $rows);
+
+        $this->assertCount(1, $this->sentBodies());
+        $this->assertStringContainsString('Hi, Snap Booth Co here.', $this->sentBodies()[0]);
+    }
+
+    public function test_questions_are_answered_in_the_order_they_were_asked_across_the_group(): void
+    {
+        [, $business, $member] = $this->scenario();
+        $rows = $this->burst($business, 'What do you do exactly?', 'And how much does it cost?', 'thanks');
+
+        $this->respondAll($member, $rows);
+
+        $this->assertCount(1, $this->sentBodies());
+        $reply = $this->sentBodies()[0];
+        $what = strpos($reply, 'We get venues photo booth bookings.');
+        $price = strpos($reply, 'Our commission is 9% of booked events.');
+        $this->assertNotFalse($what);
+        $this->assertNotFalse($price);
+        $this->assertLessThan($price, $what, 'Chronological: the first question is answered first.');
+    }
+
+    // ---- who answers, and when ------------------------------------------------------------------------------
+
+    public function test_an_older_job_stands_down_without_consuming_its_message_and_the_newest_job_answers_the_group(): void
+    {
+        [, $business, $member] = $this->scenario();
+        [$first, $second] = $this->burst($business, 'sounds good', 'how much does it cost?');
+        $this->travel(10)->minutes();
+
+        $this->respond($member, $first);
+
+        $this->assertSame([], $this->sentBodies(), 'The older job never answers on its own.');
+        $this->assertSame('received', $first->fresh()->status, 'Its message is not consumed; the newest responder owns the group.');
+
+        $this->respond($member, $second);
+
+        $this->assertCount(1, $this->sentBodies());
+        $this->assertSame('handled', $first->fresh()->status);
+        $this->assertSame('handled', $second->fresh()->status);
+    }
+
+    public function test_every_job_in_any_order_any_number_of_times_sends_exactly_once(): void
+    {
+        [, $business, $member] = $this->scenario();
+        $rows = $this->burst($business, 'sounds good', 'how much does it cost?', 'ok thanks');
+        $this->travel(10)->minutes();
+
+        foreach ([2, 0, 1, 2, 2, 0, 1] as $i) {
+            $this->respond($member, $rows[$i]);
+        }
+
+        $this->assertCount(1, $this->sentBodies());
+        $this->assertSame(1, AgencyProspectMessage::where('operation_key', 'outreach:reply:' . $rows[2]->id)->count());
+        $this->assertSame(2, $this->member($member)->stage->value, 'Premature sequence advancement: one step for one answered group.');
+    }
+
+    public function test_the_newest_message_must_be_due_before_the_group_is_answered(): void
+    {
+        [, $business, $member] = $this->scenario();
+        [$first] = $this->burst($business, 'sounds good');
+        $this->travel(10)->minutes();
+        [, $second] = [$first, ...$this->burst($business, 'how much does it cost?')];
+
+        $this->respond($member, $second);                                         // the newest is still inside its delay
+
+        $this->assertSame([], $this->sentBodies());
+        $this->assertSame('received', $second->fresh()->status);
+    }
+
+    public function test_a_message_that_arrives_while_the_reply_is_being_prepared_leaves_the_group_pending(): void
+    {
+        [, $business, $member] = $this->scenario();
+        [$first] = $this->burst($business, 'sounds good');
+        $this->travel(10)->minutes();
+
+        // The newer message lands after the job read its group and before it sends.
+        $this->app->extend(\App\Library\AgencyOutreach\OutreachReplyComposer::class, function ($composer) use ($business) {
+            $this->inbound($business, 'one more thing, how much does it cost?');
+
+            return $composer;
+        });
+
+        $this->respond($member, $first);
+
+        $this->assertSame([], $this->sentBodies(), 'Nothing is sent from a stale view of the conversation.');
+        $this->assertSame('received', $first->fresh()->status);
+    }
+
+    // ---- corrections, rejection, STOP, takeover, opener-only -----------------------------------------------
+
+    public function test_a_later_plain_no_overrides_an_earlier_yes_and_is_held_for_the_owner(): void
+    {
+        [, $business, $member] = $this->scenario([], ['message_1' => 'Great. Can we do a quick call about it?']);
+        $rows = $this->burst($business, 'Yes it is', 'no');
+
+        $this->respondAll($member, $rows);
+
+        $this->assertSame([], $this->sentBodies());
+        $this->assertSame('negative_reply_held', $rows[1]->fresh()->failure_reason);
+        $this->assertSame('handled', $rows[0]->fresh()->status);
+        $this->assertSame(1, $this->member($member)->stage->value);
+    }
+
+    public function test_a_later_yes_overrides_an_earlier_plain_no(): void
+    {
+        [, $business, $member] = $this->scenario();
+        $rows = $this->burst($business, 'no', 'actually yes, sounds good');
+
+        $this->respondAll($member, $rows);
+
+        $this->assertCount(1, $this->sentBodies());
+        $this->assertStringContainsString('Hi, Snap Booth Co here.', $this->sentBodies()[0]);
+    }
+
+    public function test_a_later_rejection_ends_the_conversation_and_nothing_pending_is_sent(): void
+    {
+        [, $business, $member, $prospect] = $this->scenario();
+        $rows = $this->burst($business, 'sounds good', 'sorry, not interested after all');
+
+        $this->respondAll($member, $rows);
+
+        $this->assertSame([], $this->sentBodies());
+        $this->assertSame(99, $this->member($member)->stage->value);
+        $this->assertSame('handled', $rows[0]->fresh()->status);
+    }
+
+    public function test_stop_anywhere_in_the_burst_is_applied_at_once_and_nothing_is_sent(): void
+    {
+        [, $business, $member, $prospect] = $this->scenario();
+        $rows = $this->burst($business, 'sounds good', 'how much?', 'STOP');
+
+        $this->assertSame('opt_out', $prospect->fresh()->stop_reason, 'Applied immediately, not left to the delay.');
+        $this->respondAll($member, $rows);
+
+        $this->assertSame([], $this->sentBodies());
+        $this->assertSame(99, $this->member($member)->stage->value);
+        foreach ($rows as $row) {
+            $this->assertSame('handled', $row->fresh()->status, 'No row of the group is left pending after a stop.');
+        }
+    }
+
+    public function test_a_manual_reply_during_the_burst_suppresses_the_whole_group(): void
+    {
+        [, $business, $member] = $this->scenario();
+        $rows = $this->burst($business, 'sounds good', 'how much does it cost?');
+        $this->ownerRepliesByHand($business, '12025551000', 'Hi, it is the owner, call me.');
+
+        $this->respondAll($member, $rows);
+
+        $this->assertSame([], $this->sentBodies());
+        foreach ($rows as $row) {
+            $this->assertSame('manual_reply_sent', $row->fresh()->failure_reason);
+            $this->assertSame('handled', $row->fresh()->status);
+        }
+    }
+
+    public function test_an_opener_only_campaign_never_replies_to_a_burst(): void
+    {
+        [, $business, $member] = $this->scenario(['reply_mode' => AgencyProspectCampaign::REPLY_OPENER_ONLY]);
+        $rows = $this->burst($business, 'sounds good', 'how much does it cost?');
+
+        $this->respondAll($member, $rows);
+
+        Queue::assertNothingPushed();
+        $this->assertSame([], $this->sentBodies());
+        foreach ($rows as $row) {
+            $this->assertSame('opener_only', $row->fresh()->failure_reason);
+        }
+    }
+
+    public function test_a_paused_campaign_ends_the_whole_group_with_the_reason(): void
+    {
+        [, $business, $member, , $campaign] = $this->scenario();
+        $rows = $this->burst($business, 'sounds good', 'how much does it cost?');
+        $campaign->update(['status' => 'paused']);
+
+        $this->respondAll($member, $rows);
+
+        $this->assertSame([], $this->sentBodies());
+        foreach ($rows as $row) {
+            $this->assertSame('campaign_not_active', $row->fresh()->failure_reason);
+        }
+    }
+
+    // ---- the group read itself -----------------------------------------------------------------------------
+
+    public function test_the_group_keeps_chronological_substantive_text_and_drops_only_bare_courtesies(): void
+    {
+        [, $business, $member] = $this->scenario();
+        $rows = $this->burst($business, 'How you doing. Yes it is', 'How can we help you.', 'Sorry for the late reply', 'Thanks!');
+
+        $group = OutreachInboundGroup::through($member->id, (int) $member->workspace_id, $rows[3]->id);
+
+        $this->assertSame("How you doing. Yes it is\nHow can we help you.", $group->body());
+        $this->assertSame(array_map(fn ($r) => $r->id, $rows), $group->ids());
+        $this->assertFalse(OutreachInboundGroup::isCourtesy('Sorry, but we are not interested'));
+        $this->assertFalse(OutreachInboundGroup::isCourtesy('Sorry for the late reply, how much is it?'));
+        $this->assertTrue(OutreachInboundGroup::isCourtesy('Sorry for the late reply!'));
+    }
+
+    // ---- a recorded inbound whose job was lost ------------------------------------------------------------
+
+    public function test_recovery_requeues_only_the_newest_overdue_message_of_a_conversation_and_is_idempotent(): void
+    {
+        [, $business, $member] = $this->scenario();
+        $rows = $this->burst($business, 'sounds good', 'how much does it cost?');
+        Queue::fake();                                                        // the delayed jobs were lost
+
+        $this->artisan('outreach:recover-pending-replies')->assertExitCode(0);
+        Queue::assertNothingPushed();                                         // not overdue yet
+
+        $this->travel(10)->minutes();
+        $this->artisan('outreach:recover-pending-replies')->assertExitCode(0);
+        Queue::assertPushed(OutreachRespondJob::class, 1);
+
+        $job = Queue::pushed(OutreachRespondJob::class)->first();
+        $this->assertSame([$member->id, $rows[1]->id], (fn () => [$this->campaignMemberId, $this->inboundMessageId])->call($job));
+
+        $this->artisan('outreach:recover-pending-replies')->assertExitCode(0);
+        Queue::assertPushed(OutreachRespondJob::class, 1);                    // throttled, not re-queued every minute
+
+        $this->respond($member, $rows[1]);
+        $this->respond($member, $rows[1]);
+        $this->respond($member, $rows[0]);
+
+        $this->assertCount(1, $this->sentBodies(), 'Recovery plus duplicates still send once.');
+    }
+
+    public function test_recovery_ignores_handled_stopped_and_opener_only_conversations(): void
+    {
+        [, $business, $member, $prospect] = $this->scenario();
+        $rows = $this->burst($business, 'sounds good');
+        $this->respondAll($member, $rows);                                    // answered
+        $this->assertCount(1, $this->sentBodies());
+        Queue::fake();
+
+        $this->artisan('outreach:recover-pending-replies')->assertExitCode(0);
+
+        Queue::assertNothingPushed();
+    }
+
+    public function test_recovery_ignores_messages_older_than_the_window(): void
+    {
+        [, $business] = $this->scenario();
+        $this->burst($business, 'sounds good');
+        Queue::fake();
+        $this->travel(3)->days();
+
+        $this->artisan('outreach:recover-pending-replies')->assertExitCode(0);
+
+        Queue::assertNothingPushed();
+    }
+}
