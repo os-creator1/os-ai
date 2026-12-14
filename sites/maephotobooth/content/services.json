@@ -16,7 +16,7 @@
       },
       {
        "t": "html",
-       "html": "<p>At Mae Photo Booth LLC, we deliver unforgettable entertainment and stylish setups for every occasion. From photo booth rental and digital photo booth rental to mirror photo booth rental, 360 photo booth rental, sky 360 photo booth rental, and versatile backdrop rental, we offer premium services for weddings, parties, graduations, corporate events and galas.</p>"
+       "html": "<p>At Mae Photo Booth LLC, we deliver unforgettable entertainment and stylish setups for every occasion. From photo booth rental and digital photo booth rental to mirror photo booth rental, 360 photo booth rental and sky 360 photo booth rental, we offer premium services for weddings, parties, graduations, corporate events and galas.</p>"
       },
       {
        "t": "btn",
@@ -201,41 +201,6 @@
        "t": "box",
        "children": [
         {
-         "t": "heading",
-         "tag": "h2",
-         "text": "Backdrop Rental"
-        },
-        {
-         "t": "html",
-         "html": "<p>Complement any photo booth or create a standalone feature with our backdrop rental service. From wedding backdrop rentals, elegant floral walls, draped fabrics and shimmer panels — to party backdrop rentals bursting with colour and theme, plus corporate branded walls and custom designs, we have you covered.</p>"
-        },
-        {
-         "t": "btn",
-         "text": "Explore our backdrop collection and secure yours today.",
-         "href": "https://maephotobooth.com/contact-us/"
-        }
-       ]
-      },
-      {
-       "t": "box",
-       "children": [
-        {
-         "t": "img",
-         "src": "https://maephotobooth.com/wp-content/uploads/2025/10/Group-3-1.png",
-         "alt": "",
-         "href": null
-        }
-       ]
-      }
-     ]
-    },
-    {
-     "t": "box",
-     "children": [
-      {
-       "t": "box",
-       "children": [
-        {
          "t": "img",
          "src": "https://maephotobooth.com/wp-content/uploads/2025/08/Mask-group-6.png",
          "alt": "",
@@ -355,16 +320,12 @@
          "a": "Yes — we serve Montgomery, Aurora, Naperville, Oswego, Chicago, Joliet, Plainfield and surrounding suburbs."
         },
         {
-         "q": "Can I book just a backdrop?",
-         "a": "Yes — you can book backdrop rental for wedding, parties or corporate events without a photo booth, or combine with one for full effect."
-        },
-        {
          "q": "What events do you cover?",
          "a": "We specialise in photo booth for wedding, photo booth for corporate events, photo booth for graduation parties, photo booth for fundraisers and galas, and photo booth for birthday parties."
         },
         {
          "q": "How much does it cost?",
-         "a": "Pricing varies based on booth type, event duration and customisation. We provide clear quotes such as Price for Photo Booth Rental Aurora IL or backdrop rental in Montgomery, IL when requested."
+         "a": "Pricing varies based on booth type, event duration and customisation. We provide clear quotes such as Price for Photo Booth Rental Aurora IL when requested."
         },
         {
          "q": "Why are you the best choice?",

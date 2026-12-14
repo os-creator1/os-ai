@@ -1,6 +1,6 @@
 # Local SEO audit: Mae Photo Booths site (Midnight glam rebuild)
 
-**Scope:** the 36 pages in `site/`, as built on 9 Dec 2026. This audit covers only the website. The business profile itself (Google Business Profile), reviews, citations and links are mentioned only where the website depends on them.
+**Scope:** the 36 pages in `site/`, as built on 9 Dec 2026 (33 since the backdrop pages were removed on 14 Dec 2026). This audit covers only the website. The business profile itself (Google Business Profile), reviews, citations and links are mentioned only where the website depends on them.
 
 **Rules used:** Darren Shaw / Whitespark's published guidance:
 
@@ -16,6 +16,8 @@
 - A link check covered all 4,491 internal references.
 
 > **About the LSRF ranks quoted:** the map-pack ranks (#15, #17, #18, #20, #24) were read directly from Whitespark's page. The local-organic and AI-search top factors come from a summary of that very long page, so treat their exact positions as approximate.
+
+> **Update, 14 Dec 2026: backdrop rental removed.** Mae no longer offers backdrop rental as a service of its own. The two backdrop pages and the backdrop rental blog post were removed, so the site now has 33 pages. Their menu, footer and form entries, and every line selling backdrop rental, are gone too. Backdrops that come with a booth are still mentioned. The old URLs on maephotobooth.com should redirect when the domain moves (see "Needs the owner").
 
 ---
 
@@ -45,7 +47,7 @@ Run against the build from before the fixes, the same script reports **985 issue
 | **P1-4 One business name** | ✅ "Mae Photo Booths LLC", exactly as on the profile, in titles, the header and footer, and the structured data. "Mae Photo Booths" is used as the short form. The build normalises the old site's five variants. Customer review quotes are left as written. |
 | **P1-5 Hours, map, profile links** | ✅ Done:<br>• the hours are in the footer, the contact page and the structured data<br>• the profile map is on the contact and Montgomery pages<br>• "Find us on Google", "Google reviews" and "Write a Google review" links; the review link now goes straight to Google instead of through Trustindex<br>• the contact page has the full name, address and phone, the service area and a link to every city |
 | **P2-1 Missing pages** | ✅ The broken Party page is fixed: its URL held graduation copy, and the Graduation URL held digital-booth copy. The graduation copy moved to its own URL. The Party page was rebuilt from Mae's own party, birthday, Sweet 16 and quinceañera copy found elsewhere on the site.<br>➖ Separate Quinceañera, Gala, Confession booth and School/prom pages: not built, by the owner's decision. They stay covered as sections on the Party page and the photo-booth comparison page. |
-| **P2-2 Cannibalisation** | ✅ Each page now has a distinct target:<br>• `/services/photo-booths/` is "Compare Our Photo Booths"<br>• `/services/backdrops/` is "Backdrop Styles"<br>• `/services/backdrop-rental-for-events/` is the rental service page<br>• the Montgomery page is titled "Photo Booths for Montgomery, IL Events", so it doesn't compete with the home page |
+| **P2-2 Cannibalisation** | ✅ Each page now has a distinct target:<br>• `/services/photo-booths/` is "Compare Our Photo Booths"<br>• the backdrop pages were removed on 14 Dec 2026, when Mae stopped offering backdrop rental<br>• the Montgomery page is titled "Photo Booths for Montgomery, IL Events", so it doesn't compete with the home page |
 | **P2-3 H1s** | ✅ Every H1 names the service, the city or both. No generic H1s ("Gallery", "Contact Us") remain, and no two pages share an H1. |
 | **P2-4 Reviews** | ✅ 2–3 Google reviews are on every booth, event and city page. They are picked at random for each page from the real reviews, with the page as the seed so rebuilds stay stable; on the Party, Wedding and Mirror pages one review that matches the topic leads (the Sweet 16 review on Party). The rating and count are set in one place (`BIZ`).<br>❗ Only 8 of the 115 reviews can be collected: Google hides the review list from signed-out visitors, and the old site's Trustindex widget stores 8. More need the owner (below). No reviews are written or paraphrased. |
 | **P2-5 Structured data** | ✅ Done:<br>• LocalBusiness now has the profile name, `geo`, `openingHoursSpecification`, `image`, `logo`, `hasMap`, and the profile URL in `sameAs`; the self-serving `aggregateRating` was removed<br>• `Service` markup on the 11 booth and event pages<br>• `BreadcrumbList` on every inner page |
@@ -318,7 +320,7 @@ These come from the Location Landing Page guide, LSRF and Website Optimization B
 
 ## Already done well (keep)
 
-- **Dedicated pages:** one per booth (Mirror, 360, Sky 360, Digital), per event type (Wedding, Corporate, Graduation, Party), plus Attendant, Unlimited and Backdrops. This matches Shaw's #1 recommendation.
+- **Dedicated pages:** one per booth (Mirror, 360, Sky 360, Digital), per event type (Wedding, Corporate, Graduation, Party), plus Attendant and Unlimited. This matches Shaw's #1 recommendation.
 - **Hubs:** `/services/`, `/events/` and `/locations/` hub pages. The home page body links to the four booths, the four event types and all eight cities; menus and footer link every page in plain HTML. Every page is within 2 clicks of the home page.
 - **Contact details and calls to action:** the phone number in the header bar, in the booking band and as a tap-to-call link; a call to action high on every page and again at the end.
 - **Scannable content:** H2/H3 sections, bullet lists and FAQ accordions on service pages; no walls of text.
@@ -334,6 +336,7 @@ The profile answered the name, address, hours, map and landing-page questions. V
 |---|---|
 | City-specific copy, reviews and photos | P1-1 |
 | The full review list (only 8 of 115 are collectable) | P2-4 |
+| Redirect the old backdrop URLs (`/services/backdrops/`, `/services/backdrop-rental-for-events/`, `/blogs/backdrop-rental-ideas-that-wow-from-wedding-floral-walls-to-party-corporate-displays/`) to `/services/` when maephotobooth.com moves to this site | Backdrop rental removed, 14 Dec 2026 |
 
 ## Outside the website (for completeness)
 
