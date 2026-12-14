@@ -95,7 +95,8 @@
   var date = field('event_date');
   if (date) {
     var di = date.querySelector('input'), dl = date.querySelector('[data-od-date-label]'); saved.event_date = di.value;
-    var addHtml = dl.innerHTML;
+    // The empty state is fixed markup: the label on load may be a date that is later cleared.
+    var addHtml = '<svg class="od-ic" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> Add date';
     date.addEventListener('click', function () { if (di.showPicker) { try { di.showPicker(); } catch (x) { /* some browsers only open on a gesture inside the control */ } } });
     di.addEventListener('change', function () {
       var v = di.value;
