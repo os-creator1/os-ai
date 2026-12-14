@@ -201,7 +201,8 @@ class CrmOpportunityDetail
                 : ($locations->count() === 1 ? $locations->first() : null);
 
             if ($location !== null) {
-                $links['book'] = route('customer.workspaces.businesses.calendar.appointments.create', [...$scope, $location->uid]) . '?contact=' . urlencode((string) $contact['uid']);
+                $links['book'] = route('customer.workspaces.businesses.calendar.appointments.create', [...$scope, $location->uid]) . '?contact=' . urlencode((string) $contact['uid'])
+                    . '&opportunity=' . urlencode((string) $opportunity->uid);
             }
         }
 
@@ -288,7 +289,7 @@ class CrmOpportunityDetail
     {
         $fields = collect($submission->version?->fields ?? [])->filter(fn ($f) => is_array($f) && isset($f['key'], $f['type']) && (\App\Enums\Forms\FormFieldType::tryFrom((string) $f['type'])?->isInput() ?? false));
         $rows = [];
-        $phone = $contact['phone'] ?? null;
+        $phone = ($contact['phone'] ?? null) ? \App\Library\Contacts\ContactPhone::pretty((string) $contact['phone']) : null;
         $email = $contactModel === null ? null : app(ContactEmailIdentity::class)->status($contactModel)['email'];
         $longRows = [];
 
@@ -352,6 +353,18 @@ class CrmOpportunityDetail
             $entries[] = $this->historyEntry($h);
         }
 
+        $changes = \App\Models\CrmOpportunityFieldChange::query()
+            ->where('business_id', $business->id)
+            ->where('opportunity_id', $opportunity->id)
+            ->with('actor:id,first_name,last_name')
+            ->orderByDesc('id')
+            ->limit(200)
+            ->get();
+
+        foreach ($changes as $change) {
+            $entries[] = self::fieldChangeEntry($change);
+        }
+
         $notes = $opportunity->notes()->with('author:id,first_name,last_name')->limit(200)->get();
 
         foreach ($notes as $note) {
@@ -368,15 +381,28 @@ class CrmOpportunityDetail
             $entries[] = self::entry('quote', [[ucfirst($document->kind->value) . ' sent: '], [(string) $document->title, true]], null, $document->sent_at, 'd' . $document->id);
         }
 
-        $appointments = Appointment::query()->where('crm_opportunity_id', $opportunity->id)->limit(50)->get();
+        $appointments = Appointment::query()->where('crm_opportunity_id', $opportunity->id)
+            ->whereIn('business_location_id', $business->locations()->select('business_locations.id'))
+            ->limit(50)->get();
+
+        $zone = self::zone((string) $business->timezone);
 
         foreach ($appointments as $appointment) {
-            $entries[] = self::entry('appointment', [['Appointment booked for '], [(string) $appointment->start_at?->format('M j · g:i A'), true]], null, $appointment->created_at, 'a' . $appointment->id);
+            $entries[] = self::entry('appointment', [['Appointment booked for '], [(string) $appointment->start_at?->copy()->setTimezone($zone)->format('M j · g:i A'), true]], null, $appointment->created_at, 'a' . $appointment->id);
         }
 
         usort($entries, fn ($a, $b) => [$b['at'], $b['seq']] <=> [$a['at'], $a['seq']]);
 
         return $entries;
+    }
+
+    private static function zone(string $timezone): \DateTimeZone
+    {
+        try {
+            return new \DateTimeZone($timezone !== '' ? $timezone : (string) config('app.timezone', 'UTC'));
+        } catch (\Throwable) {
+            return new \DateTimeZone((string) config('app.timezone', 'UTC'));
+        }
     }
 
     /** @return array<string, mixed> */
@@ -394,6 +420,27 @@ class CrmOpportunityDetail
             CrmOpportunityHistoryEvent::Reopened => self::entry('reopened', $h->to_stage_name ? [['Reopened in '], [(string) $h->to_stage_name, true], [' (its stage was archived)']] : [['Reopened']], $actor, $at, $key),
             CrmOpportunityHistoryEvent::ContactStatusChanged => self::entry('contact', [['Contact status set to '], [CrmContactStatus::tryFrom((string) $h->to_value)?->label() ?? (string) $h->to_value, true]], $actor, $at, $key),
         };
+    }
+
+    /**
+     * "Value changed from $1,500.00 to $2,000.00", "Event date set to …", "Owner cleared (was Mae P.)".
+     *
+     * @return array<string, mixed>
+     */
+    public static function fieldChangeEntry(\App\Models\CrmOpportunityFieldChange $change): array
+    {
+        $actor = $change->actor ? trim($change->actor->first_name . ' ' . $change->actor->last_name) : null;
+        $name = ['value' => 'Value', 'event_date' => 'Event date', 'package' => 'Package', 'owner' => 'Owner'][$change->field] ?? ucfirst(str_replace('_', ' ', $change->field));
+        $from = $change->from_label;
+        $to = $change->to_label;
+
+        $segments = match (true) {
+            $from === null => [[$name . ' set to '], [(string) $to, true]],
+            $to === null => [[$name . ' cleared (was '], [$from, true], [')']],
+            default => [[$name . ' changed from '], [$from, true], [' to '], [$to, true]],
+        };
+
+        return self::entry('edit', $segments, $actor, $change->created_at, 'c' . $change->id);
     }
 
     /** @return array<string, mixed> */

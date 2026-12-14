@@ -7,6 +7,10 @@ on:
       - 'app/Library/Crm/**'
       - 'app/Models/CrmOpportunity*.php'
       - 'app/Http/Controllers/Customer/Business/CrmOpportunitiesController.php'
+      - 'app/Http/Controllers/Customer/Business/DocumentsController.php'
+      - 'app/Http/Controllers/Customer/Business/CalendarController.php'
+      - 'app/Library/Documents/Editor/DocumentContactDates.php'
+      - 'resources/views/customer/business/calendar/create.blade.php'
       - 'resources/views/customer/crm/**'
       - 'public/css/crm/opportunity-detail.css'
       - 'public/js/crm/opportunity-detail.js'
@@ -76,6 +80,13 @@ jobs:
           count=$(grep -Eo 'Tests: +[0-9]+' detail-test-output.txt | grep -Eo '[0-9]+' | tail -n 1)
           echo "Reported test count: ${count:-none} (expected 9)"
           test -n "$count" && test "$count" -eq 9
+      - name: Run opportunity detail integration tests
+        run: |
+          set -o pipefail
+          php artisan test tests/Feature/Crm/CrmOpportunityDetailIntegrationsTest.php 2>&1 | tee integration-test-output.txt
+          count=$(grep -Eo 'Tests: +[0-9]+' integration-test-output.txt | grep -Eo '[0-9]+' | tail -n 1)
+          echo "Reported test count: ${count:-none} (expected 6)"
+          test -n "$count" && test "$count" -eq 6
       - name: Run existing CRM opportunity regression tests
         run: |
           set -o pipefail

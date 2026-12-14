@@ -50,7 +50,7 @@
     return post(cfg.fieldUrl, { field: name, value: value }).then(function (res) {
       if (n !== seq[name]) { pending = Math.max(0, pending - 1); if (pending === 0) { setState('saved', 'Saved'); } return; } // a newer edit owns this field
       if (res.ok) {
-        saved[name] = value; ctx.done(res); end(true);
+        saved[name] = value; ctx.done(res); prependActivity(res.activity); end(true);
       } else {
         var msg = (res.errors && res.errors.value && res.errors.value[0]) || res.message || (res.__status === 403 || res.__status === 404 ? 'You can no longer edit this.' : 'Could not save — try again');
         ctx.fail(msg); end(false, msg);
@@ -86,7 +86,6 @@
           var cur = seg.querySelector('[data-value="' + r.contact_status + '"]'); if (cur) { set(cur); }
           var pill = root.querySelector('[data-od-contact-pill]');
           if (pill) { var inC = r.contact_status === 'in_contact'; pill.textContent = inC ? 'In contact' : 'No contact yet'; pill.classList.toggle('g', inC); pill.classList.toggle('a', !inC); }
-          prependActivity(r.activity);
         },
         fail: function () { if (prev) { set(prev); } }
       });
@@ -184,12 +183,13 @@
       var body = ta.value.trim(); if (!body || nb.disabled) { return; }
       token = token || uuid(); nb.disabled = true; ne.hidden = true; begin();
       post(cfg.noteUrl, { body: body, token: token }).then(function (res) {
-        if (res.ok) { prependActivity(res.html); ta.value = ''; token = null; end(true); }
+        if (res.ok) { prependActivity(res.html); ta.value = ''; fit(); token = null; end(true); }
         else { var m = res.message || (res.errors && res.errors.body && res.errors.body[0]) || 'Could not save the note.'; ne.textContent = m + ' Your text is kept.'; ne.hidden = false; end(false, m); }
       }).catch(function () { ne.textContent = 'Network problem. Your text is kept — press Save to retry.'; ne.hidden = false; end(false, 'Network problem'); })
         .then(function () { nb.disabled = false; });
     });
-    ta.addEventListener('input', function () { token = null; });
+    var fit = function () { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight + 2, 160) + 'px'; };
+    ta.addEventListener('input', function () { token = null; fit(); });
   }
 
   /* ---- one submit per outcome form ---- */

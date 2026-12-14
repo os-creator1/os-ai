@@ -177,6 +177,7 @@ class CrmOpportunitiesController extends CustomerBaseController
         $value = isset($data['value']) ? trim($data['value']) : null;
         $value = $value === '' ? null : $value;
         $actor = (int) Auth::id();
+        $change = null;
 
         try {
             switch ($data['field']) {
@@ -187,18 +188,18 @@ class CrmOpportunitiesController extends CustomerBaseController
                     if ($value !== null && ! preg_match('/^\d{1,3}(,?\d{3})*(\.\d{1,2})?$|^\d+(\.\d{1,2})?$/', $value)) {
                         throw new CrmRuleException('Enter a number like 1500 or 1500.50.');
                     }
-                    $this->opportunities->setValue($opportunity, CrmMoney::toMinor($value));
+                    $change = $this->opportunities->setValue($opportunity, CrmMoney::toMinor($value), $actor);
                     break;
                 case 'event_date':
-                    $this->opportunities->setEventDate($opportunity, $value);
+                    $change = $this->opportunities->setEventDate($opportunity, $value, $actor);
                     break;
                 case 'package':
                     $item = $value === null ? null : (CatalogItem::query()->where('business_id', $business->id)->where('type', 'package')->where('uid', $value)->first() ?? abort(404));
-                    $this->opportunities->setPackage($opportunity, $item);
+                    $change = $this->opportunities->setPackage($opportunity, $item, $actor);
                     break;
                 case 'owner':
                     $user = $value === null ? null : (User::query()->where('uid', $value)->first() ?? abort(404));
-                    $this->opportunities->setOwner($opportunity, $user?->id);
+                    $change = $this->opportunities->setOwner($opportunity, $user?->id, $actor);
                     break;
                 case 'contact_status':
                     $status = CrmContactStatus::tryFrom((string) $value) ?? throw new CrmRuleException('Choose a contact status.');
@@ -214,6 +215,9 @@ class CrmOpportunitiesController extends CustomerBaseController
 
         if ($data['field'] === 'contact_status') {
             $detail['activity'] = $this->latestActivityHtml($opportunity);
+        } elseif ($change !== null) {
+            $change->load('actor:id,first_name,last_name');
+            $detail['activity'] = view('customer.crm.opportunity._event', ['entry' => CrmOpportunityDetail::fieldChangeEntry($change)])->render();
         }
 
         return response()->json($detail + [

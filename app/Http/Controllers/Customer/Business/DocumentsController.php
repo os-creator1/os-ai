@@ -92,7 +92,7 @@ class DocumentsController extends CustomerBaseController
     public function store(Request $request, string $workspaceUid, string $businessUid): RedirectResponse
     {
         $business = $this->business($workspaceUid, $businessUid);
-        $data = $request->validate(['location_uid' => 'nullable|string|max:64', 'contact_uid' => 'required|string|max:64', 'opportunity_uid' => 'nullable|string|max:64', 'kind' => 'required|in:proposal,invoice', 'title' => 'required|string|max:200', 'via' => 'nullable|in:editor', 'template_uid' => 'nullable|string|max:64']);
+        $data = $request->validate(['location_uid' => 'nullable|string|max:64', 'contact_uid' => 'required|string|max:64', 'opportunity_uid' => 'nullable|string|max:64', 'kind' => 'required|in:proposal,invoice', 'title' => 'required|string|max:200', 'via' => 'nullable|in:editor', 'template_uid' => 'nullable|string|max:64', 'prefill' => 'nullable|in:opportunity']);
         $viaEditor = (($data['via'] ?? null) === 'editor') && $data['kind'] === 'proposal';
         // Contract 17B §7 — the New proposal flow names only the Contact; its Location is the contact's own. Every other path still states the Location.
         if (! $viaEditor && empty($data['location_uid'])) {
@@ -124,13 +124,25 @@ class DocumentsController extends CustomerBaseController
                 abort(404);
             }
         }
+        // Opportunity detail "Send quote": reopen the deal's own draft rather than start a duplicate,
+        // otherwise prefill exactly one priced line from the deal (CrmOpportunityQuotePrefill).
+        $prefill = $viaEditor && $template === null && $opportunity !== null && ($data['prefill'] ?? null) === 'opportunity'
+            ? app(\App\Library\Crm\CrmOpportunityQuotePrefill::class) : null;
+        if ($prefill !== null && ($draft = $prefill->existingDraft($business, $location, $opportunity)) !== null) {
+            return redirect()->route('customer.workspaces.businesses.documents.editor.edit', [$workspaceUid, $businessUid, $draft->uid]);
+        }
         // One transaction: a template that cannot be applied never leaves a half-created document behind.
         try {
-            $document = \Illuminate\Support\Facades\DB::transaction(function () use ($business, $location, $contact, $opportunity, $data, $viaEditor, $template) {
+            $document = \Illuminate\Support\Facades\DB::transaction(function () use ($business, $location, $contact, $opportunity, $data, $viaEditor, $template, $prefill) {
                 $document = $this->manager->create($business, $location, $contact, $opportunity, $data['kind'], $data['title'], Auth::user());
                 if ($viaEditor) {
                     // Block-ready from the first save: an empty block document, or the template's layout on a fresh draft for THIS contact.
-                    $template === null ? $this->manager->saveBlocks($document, []) : $this->templates()->instantiate($template, $document, Auth::user());
+                    if ($template !== null) {
+                        $this->templates()->instantiate($template, $document, Auth::user());
+                    } else {
+                        $lined = $prefill !== null && $prefill->apply($document, $opportunity, Auth::user());
+                        $this->manager->saveBlocks($document, $lined ? \App\Library\Crm\CrmOpportunityQuotePrefill::blocks() : []);
+                    }
                 }
                 return $document;
             });

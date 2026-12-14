@@ -11,7 +11,11 @@
 @section('title', $opportunity->title)
 
 @section('page-style')
-    <link rel="stylesheet" href="{{ asset('css/crm/opportunity-detail.css') }}?v=1">
+    {{-- The design's typeface, loaded the same way the CRM board and Catalog pages load it. --}}
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ asset('css/crm/opportunity-detail.css') }}?v=2">
 @endsection
 
 @section('content')
@@ -144,6 +148,7 @@
                                 <input type="hidden" name="via" value="editor">
                                 <input type="hidden" name="contact_uid" value="{{ $contact['uid'] }}">
                                 <input type="hidden" name="opportunity_uid" value="{{ $opportunity->uid }}">
+                                <input type="hidden" name="prefill" value="opportunity">
                                 <input type="hidden" name="title" value="{{ \Illuminate\Support\Str::limit('Proposal for '.$detail['name'], 190, '') }}">
                                 <button type="submit" class="od-qa" data-role="opp-quote" title="Creates a draft proposal for you to review — nothing is sent"><span class="od-qi" style="background:#EFE9F7;color:#5B3E8A">{!! $svg('<path d="M6 3.5h8l4 4v13H6zM14 3.5v4h4M9 12.5h6M9 16.5h6"/>') !!}</span>Send quote</button>
                             </form>
@@ -238,7 +243,7 @@
 
             <div class="od-col">
                 @if ($form)
-                    <section class="od-card od-pad" data-role="od-form-card">
+                    <section class="od-card od-pad od-formcard" data-role="od-form-card">
                         <div class="od-row"><b class="od-h">From the form</b>@if ($form['url'])<a class="od-view" href="{{ $form['url'] }}" data-role="od-view-submission">View submission</a>@endif</div>
                         @foreach ($form['rows'] as $row)
                             <div class="od-fa"><span>{{ $row['label'] }}</span><b class="{{ $row['long'] ? 'od-msg' : '' }}">{{ $row['value'] }}</b></div>
@@ -290,5 +295,5 @@
 @endsection
 
 @section('page-script')
-    <script src="{{ asset('js/crm/opportunity-detail.js') }}?v=1"></script>
+    <script src="{{ asset('js/crm/opportunity-detail.js') }}?v=2"></script>
 @endsection

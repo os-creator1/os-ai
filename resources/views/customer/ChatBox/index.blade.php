@@ -1923,7 +1923,7 @@
       };
     </script>
     <script src="{{ asset('js/snippets/core.js') }}?v=1"></script>
-    <script src="{{ asset('js/snippets/composer.js') }}?v=1"></script>
+    <script src="{{ asset('js/snippets/composer.js') }}?v=2"></script>
     <script src="{{ asset(mix('vendors/js/extensions/sweetalert2.all.min.js')) }}"></script>
     @if(config('broadcasting.connections.pusher.app_id'))
         <script src="{{ asset(mix('js/scripts/echo.js')) }}"></script>

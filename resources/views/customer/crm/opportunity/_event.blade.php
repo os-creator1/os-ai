@@ -10,10 +10,11 @@
         'won' => ['#E3F3EA', '#17693F', '<path d="M5 12.5l4.5 4.5L19 7.5"/>'],
         'lost' => ['#F1EDE9', '#5E5652', '<path d="M6 6l12 12M18 6L6 18"/>'],
         'reopened' => ['#E4EEF6', '#1F5682', '<path d="M4 12a8 8 0 1 0 3-6.2M4 4v4h4"/>'],
+        'edit' => ['#F1EDE9', '#4A4340', '<path d="M4 20h4L19 9l-4-4L4 16z"/>'],
     ];
     [$bg, $fg, $path] = $icons[$entry['kind']] ?? $icons['created'];
 @endphp
-@php $eventName = ['stage' => 'stage_changed', 'contact' => 'contact_status_changed'][$entry['kind']] ?? $entry['kind']; @endphp
+@php $eventName = ['stage' => 'stage_changed', 'contact' => 'contact_status_changed', 'edit' => 'field_changed'][$entry['kind']] ?? $entry['kind']; @endphp
 <li class="od-ev" data-role="crm-history-entry" data-event="{{ $eventName }}" data-key="{{ $entry['key'] }}">
     <span class="od-ev-dot" style="background:{{ $bg }};color:{{ $fg }}"><svg class="od-ic" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">{!! $path !!}</svg></span>
     <div class="od-ev-body">

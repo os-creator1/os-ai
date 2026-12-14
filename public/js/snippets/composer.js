@@ -271,7 +271,8 @@
         bar.addEventListener('change', function (e) {
             if (e.target.tagName === 'SELECT') { bookingSeq++; state.booking = e.target.value; if (state.booking) { refresh(); } }
         });
-        document.addEventListener('click', function (e) { if (!picker.hidden && !picker.contains(e.target) && !e.target.closest('[data-role="snippets-open"]')) { closeAll(); } });
+        // A click that re-drew the picker (choosing a snippet) leaves its target detached: that is not an outside click.
+        document.addEventListener('click', function (e) { if (!picker.hidden && e.target.isConnected && !picker.contains(e.target) && !e.target.closest('[data-role="snippets-open"]')) { closeAll(); } });
         if (window.jQuery) { window.jQuery(document).ajaxComplete(function () { setTimeout(function () { bind(); paint(); if (!ta.value) { state.values = []; state.snippetUid = ''; } render(); }, 0); }); }
         new MutationObserver(function () { bind(); }).observe(form, { childList: true, subtree: true });
         syncSend();

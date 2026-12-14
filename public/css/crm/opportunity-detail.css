@@ -1,14 +1,14 @@
 /* CRM opportunity detail — every rule is scoped under .od so no other page is restyled.
    Values come from the approved "Opportunity detail" design (1440 x 900). */
 .od{--od-brand:#B4514A;--od-brand-d:#8F3B35;--od-tint:#FBF0EE;--od-ring:#F3DCD8;--od-ink:#1F1A19;--od-ink2:#2E2826;--od-mut:#6B625E;--od-line:#E9E4DF;--od-line2:#E1DBD5;--od-soft:#F0EBE6;
-  font-family:'Figtree',system-ui,sans-serif;color:var(--od-ink);box-sizing:border-box;width:100%;padding:16px 32px 40px;display:flex;flex-direction:column;gap:14px;position:relative}
+  font-family:'Figtree',system-ui,sans-serif;color:var(--od-ink);box-sizing:border-box;width:100%;padding:16px 4px 40px;display:flex;flex-direction:column;gap:14px;position:relative;line-height:normal}
 .od *,.od *::before,.od *::after{box-sizing:border-box}
 .od a{color:inherit;text-decoration:none}.od a:hover{color:var(--od-brand-d)}
 .od button,.od input,.od select,.od textarea{font-family:inherit}
 .od button{cursor:pointer}
 .od .od-ic{flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.od-back{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;color:var(--od-brand-d)!important;font-size:13.5px;font-weight:600;min-height:32px}
-.od-live{position:absolute;right:32px;top:14px;font-size:12.5px;font-weight:600;color:var(--od-mut)}
+.od-back{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;color:var(--od-brand-d)!important;font-size:13.5px;font-weight:600;min-height:32px;margin:-8px 0}
+.od-live{position:absolute;right:4px;top:14px;font-size:12.5px;font-weight:600;color:var(--od-mut)}
 .od-live.is-err{color:#B3261E}
 .od-head{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
 .od-avatar{width:56px;height:56px;border-radius:50%;background:#F8E9E6;color:var(--od-brand-d);display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:800;flex:none}
@@ -69,7 +69,7 @@ button.od-qa{text-align:left}
 .od-saves svg{stroke:#17693F;stroke-width:2.4}
 .od-saves.is-saving svg{stroke:#8A817C}
 .od-saves.is-err{color:#B3261E}.od-saves.is-err svg{stroke:#B3261E}
-.od-kv{display:grid;grid-template-columns:150px minmax(0,1fr);align-items:center;gap:12px;min-height:52px;padding:0 20px;border-top:1px solid var(--od-soft);font-size:14.5px}
+.od-kv{display:grid;grid-template-columns:150px minmax(0,1fr);align-items:center;gap:12px;min-height:53px;padding:0 20px;border-top:1px solid var(--od-soft);font-size:14.5px}
 .od-kv>span:first-child{color:var(--od-mut)}
 .od-ed{position:relative;display:flex;align-items:center;gap:8px;min-height:38px;padding:0 10px;margin-left:-10px;border-radius:9px;border:1px solid transparent;justify-self:start;max-width:100%;cursor:pointer;color:var(--od-ink)}
 .od-ed:hover{border-color:var(--od-line2);background:#FBF9F7}
@@ -87,15 +87,17 @@ button.od-qa{text-align:left}
 .od-seg button.on{background:#fff;color:var(--od-ink);box-shadow:0 1px 3px rgba(31,26,25,.12)}
 .od-seg button:disabled{cursor:default}
 /* form card */
+.od-card.od-formcard{gap:0;padding-bottom:6px}.od-formcard>.od-row{margin-bottom:4px}
 .od-view{font-size:13px;font-weight:600;color:var(--od-brand-d)!important}
 .od-fa{display:flex;flex-direction:column;gap:2px;padding:12px 0;border-top:1px solid var(--od-soft)}
 .od-fa span{font-size:12.5px;color:var(--od-mut)}
 .od-fa b{font-size:14.5px;font-weight:600;overflow-wrap:anywhere;white-space:pre-line}
 .od-fa .od-msg{font-weight:500;color:var(--od-ink2)}
+.od-fa .od-msg::before{content:"\201C"}.od-fa .od-msg::after{content:"\201D"}
 /* activity */
 .od-activity{gap:14px}
 .od-note{display:flex;gap:8px;align-items:flex-start}
-.od-note textarea{flex:1;min-height:42px;max-height:160px;border:1px solid var(--od-line2);border-radius:10px;padding:10px 12px;font-size:14px;resize:vertical;outline:0;color:var(--od-ink)}
+.od-note textarea{flex:1;min-height:42px;max-height:160px;border:1px solid var(--od-line2);border-radius:10px;padding:10px 12px;font-size:14px;line-height:1.4;resize:none;overflow-y:auto;outline:0;color:var(--od-ink)}
 .od-note textarea:focus{border-color:var(--od-brand);box-shadow:0 0 0 3px var(--od-ring)}
 .od-err{margin:-6px 0 0;font-size:12.5px;color:#B3261E}
 .od-tl{list-style:none;margin:0;padding:0}
@@ -125,5 +127,10 @@ button.od-qa{text-align:left}
   .od-qa{flex-basis:100%}
   .od-actions .od-btn{flex:1}
   .od-stp button{min-width:128px}
-  .od-note{flex-direction:column}.od-note .od-btn{width:100%}
+  .od-note{flex-direction:column;align-items:stretch}.od-note .od-btn{width:100%}
+  .od-row{flex-wrap:wrap}.od-row .od-h{white-space:nowrap}
+  .od-actions{gap:6px;flex-wrap:nowrap}.od-actions .od-sep{display:none}
+  .od-actions>.od-lost,.od-actions>form{flex:1 1 0;min-width:0}
+  .od-actions>.od-lost>.od-btn,.od-actions>form>.od-btn{width:100%;padding:0 10px}
+  .od-actions{position:relative}.od-actions>.od-lost{position:static}.od-actions .od-pop{left:0;right:0;width:auto}
 }

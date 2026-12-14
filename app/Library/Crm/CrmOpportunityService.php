@@ -15,6 +15,7 @@ use App\Library\Crm\Exceptions\CrmRuleException;
 use App\Library\Crm\Exceptions\CrmStageConflictException;
 use App\Models\Business;
 use App\Models\CatalogItem;
+use App\Models\CrmOpportunityFieldChange;
 use App\Models\CrmOpportunityNote;
 use App\Models\User;
 use App\Models\WorkspaceMembership;
@@ -384,16 +385,16 @@ class CrmOpportunityService
         $this->writeColumns($opportunity, ['title' => $title]);
     }
 
-    public function setValue(CrmOpportunity $opportunity, ?int $valueMinor): void
+    public function setValue(CrmOpportunity $opportunity, ?int $valueMinor, ?int $actorUserId = null): ?CrmOpportunityFieldChange
     {
         if ($valueMinor !== null && ($valueMinor < 0 || $valueMinor > CrmMoney::MAX_MINOR)) {
             throw new CrmRuleException('Enter a value between 0 and ' . number_format(CrmMoney::MAX_MINOR / 100, 2) . '.');
         }
 
-        $this->writeColumns($opportunity, ['value_minor' => $valueMinor]);
+        return $this->writeTracked($opportunity, 'value', ['value_minor' => $valueMinor], $actorUserId);
     }
 
-    public function setEventDate(CrmOpportunity $opportunity, ?string $date): void
+    public function setEventDate(CrmOpportunity $opportunity, ?string $date, ?int $actorUserId = null): ?CrmOpportunityFieldChange
     {
         $parsed = null;
 
@@ -405,10 +406,10 @@ class CrmOpportunityService
             }
         }
 
-        $this->writeColumns($opportunity, ['event_date' => $parsed]);
+        return $this->writeTracked($opportunity, 'event_date', ['event_date' => $parsed], $actorUserId);
     }
 
-    public function setPackage(CrmOpportunity $opportunity, ?CatalogItem $item): void
+    public function setPackage(CrmOpportunity $opportunity, ?CatalogItem $item, ?int $actorUserId = null): ?CrmOpportunityFieldChange
     {
         if ($item !== null) {
             $isCurrent = (int) $opportunity->catalog_item_id === (int) $item->id;
@@ -418,16 +419,16 @@ class CrmOpportunityService
             }
         }
 
-        $this->writeColumns($opportunity, ['catalog_item_id' => $item?->id]);
+        return $this->writeTracked($opportunity, 'package', ['catalog_item_id' => $item?->id], $actorUserId);
     }
 
-    public function setOwner(CrmOpportunity $opportunity, ?int $userId): void
+    public function setOwner(CrmOpportunity $opportunity, ?int $userId, ?int $actorUserId = null): ?CrmOpportunityFieldChange
     {
         if ($userId !== null && ! $this->eligibleOwners($opportunity->business_id)->contains('id', $userId)) {
             throw new CrmRuleException('Choose a member of this Business.');
         }
 
-        $this->writeColumns($opportunity, ['owner_user_id' => $userId]);
+        return $this->writeTracked($opportunity, 'owner', ['owner_user_id' => $userId], $actorUserId);
     }
 
     /**
@@ -494,6 +495,55 @@ class CrmOpportunityService
 
             return $winner;
         }
+    }
+
+    /**
+     * Writes one tracked detail field and, when what it shows really changed,
+     * appends its Activity row in the same transaction (both or neither).
+     *
+     * @param  array<string, mixed>  $columns
+     */
+    private function writeTracked(CrmOpportunity $opportunity, string $field, array $columns, ?int $actorUserId): ?CrmOpportunityFieldChange
+    {
+        return DB::transaction(function () use ($opportunity, $field, $columns, $actorUserId): ?CrmOpportunityFieldChange {
+            $locked = $this->lock($opportunity);
+            $from = $this->fieldLabel($locked, $field);
+            $locked->forceFill($columns)->save();
+            $to = $this->fieldLabel($locked, $field);
+            $opportunity->setRawAttributes($locked->getAttributes(), true);
+
+            if ($from === $to) {
+                return null;
+            }
+
+            return CrmOpportunityFieldChange::create([
+                'business_id' => $locked->business_id,
+                'opportunity_id' => $locked->id,
+                'field' => $field,
+                'from_label' => $from,
+                'to_label' => $to,
+                'actor_user_id' => $actorUserId,
+            ]);
+        });
+    }
+
+    /** What the detail card shows for a tracked field, as frozen into its Activity row. */
+    private function fieldLabel(CrmOpportunity $opportunity, string $field): ?string
+    {
+        $label = match ($field) {
+            'value' => $opportunity->value_minor === null ? null
+                : CrmOpportunityDetail::symbol($opportunity->currency_code ?: Business::query()->whereKey($opportunity->business_id)->value('currency_code')) . number_format($opportunity->value_minor / 100, 2),
+            'event_date' => $opportunity->event_date?->format('M j, Y'),
+            'package' => $opportunity->catalog_item_id === null ? null : CatalogItem::query()->where('business_id', $opportunity->business_id)->whereKey($opportunity->catalog_item_id)->value('name'),
+            'owner' => $opportunity->owner_user_id === null ? null : (function () use ($opportunity): ?string {
+                $user = User::query()->whereKey($opportunity->owner_user_id)->first(['id', 'first_name', 'last_name', 'email']);
+
+                return $user === null ? null : (trim($user->first_name . ' ' . $user->last_name) ?: (string) $user->email);
+            })(),
+            default => throw new \InvalidArgumentException('Untracked field ' . $field),
+        };
+
+        return $label === null || $label === '' ? null : mb_substr((string) $label, 0, CrmOpportunityFieldChange::LABEL_MAX);
     }
 
     /** @param array<string, mixed> $columns */
