@@ -122,6 +122,8 @@
             // could not be confirmed. A no-op unless TELNYX_VOICE_CONNECTION_ID is configured.
             $schedule->command('voice:retry-number-assignments')->everyTenMinutes()->withoutOverlapping();
             $schedule->command('voice:expire-inbound-calls')->everyMinute()->withoutOverlapping();
+            // Phones registered for closed-app ringing keep their session and Telnyx credential alive (bounded by mobile.calls.max_session_days).
+            $schedule->command('voice:renew-call-sessions')->daily()->withoutOverlapping();
             // Zero-markup message billing: compare billed message charges with
             // Telnyx's final per-message record and settle each to retail base x
             // billable parts + the actual carrier surcharge. Idempotent, bounded

@@ -399,6 +399,9 @@ class MobileAuthController extends MobileController
                 'push_provider' => $carry?->push_provider,
                 'push_token' => $carry?->push_token,
                 'push_token_hash' => $carry?->push_token_hash,
+                // A refresh must not silently end closed-app ringing: carry the native call registration over too.
+                'voip_provider' => $carry?->voip_provider, 'voip_token' => $carry?->voip_token, 'voip_token_hash' => $carry?->voip_token_hash,
+                'voip_environment' => $carry?->voip_environment, 'voip_business_uid' => $carry?->voip_business_uid, 'voip_registered_at' => $carry?->voip_registered_at,
                 'last_seen_at' => now(),
             ]);
 

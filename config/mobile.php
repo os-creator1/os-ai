@@ -18,6 +18,14 @@ return [
         'event_followups' => (bool) env('MOBILE_PUSH_EVENT_FOLLOWUPS', false),
     ],
 
+    // Closed-app calling must outlive the phone being opened. A phone with a registered native call address keeps its session and its
+    // Telnyx credential alive server-side (voice:renew-call-sessions, daily) until the sign-in is this old, then the person must open the
+    // app and sign in again. A bounded sliding window, not forever: a lost phone cannot ring indefinitely.
+    'calls' => [
+        'max_session_days' => (int) env('MOBILE_CALLS_MAX_SESSION_DAYS', 180),
+        'renew_within_days' => 10,
+    ],
+
     // An inbound message older than this is history (an import, a replay), never a "new message" notification.
     'fresh_message_seconds' => 600,
 ];
