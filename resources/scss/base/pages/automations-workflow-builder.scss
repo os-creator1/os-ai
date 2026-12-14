@@ -1480,3 +1480,628 @@ $wf-panel-width: 24rem;
         max-width: 12rem;
     }
 }
+
+// ---------------------------------------------------------------------------
+// "Notify your team" step: the 460px inspector, its editor and its canvas card
+// (design export AutoNotifyTeam). Scoped to this step so no other panel changes.
+// ---------------------------------------------------------------------------
+
+$nt-brand: var(--color-primary, #b4514a);
+$nt-brand-deep: #8f3b35;
+$nt-brand-soft: #fbf0ee;
+$nt-brand-ring: #f3dcd8;
+$nt-ink: #1f1a19;
+$nt-ink-2: #2e2826;
+$nt-muted: #6b625e;
+$nt-line: #e9e4df;
+$nt-line-soft: #f0ebe6;
+
+.wf-card--internal_notification {
+    .wf-tone {
+        width: 2.25rem;
+        height: 2.25rem;
+        border-radius: 10px;
+    }
+
+    .wf-card__eyebrow {
+        font-size: 0.90625rem;
+        font-weight: 700;
+        letter-spacing: 0;
+        text-transform: none;
+        color: $nt-ink;
+    }
+
+    .wf-card__summary {
+        display: block;
+        font-size: 0.78125rem;
+        color: $nt-muted;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    &.is-selected {
+        border: 2px solid $nt-brand;
+        padding: calc(0.75rem - 1px) calc(0.5rem - 1px) calc(0.75rem - 1px) calc(0.75rem - 1px);
+        box-shadow: 0 0 0 4px $nt-brand-ring;
+    }
+}
+
+.wf-tone--internal_notification {
+    --wf-tone-fg: #5b3e8a;
+    --wf-tone-bg: #efe9f7;
+}
+
+.wf-workspace.has-panel:has(.wf-panel[data-step='internal_notification']:not([hidden])) {
+    grid-template-columns: minmax(0, 1fr) 460px;
+}
+
+.wf-panel[data-step='internal_notification'] {
+    // The 460px panel never grows the workspace past the canvas it sits beside.
+    min-width: 0;
+
+    .wf-panel__header {
+        align-items: center;
+        gap: 12px;
+        padding: 18px 20px;
+        border-bottom: 1px solid #eee9e4;
+    }
+
+    .wf-panel__icon .wf-tone {
+        width: 38px;
+        height: 38px;
+        border-radius: 11px;
+    }
+
+    .wf-panel__heading {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .wf-panel__title {
+        order: 1;
+        font-size: 1.0625rem;
+        font-weight: 700;
+        line-height: 1.3;
+        color: $nt-ink;
+    }
+
+    .wf-panel__eyebrow {
+        order: 2;
+        font-size: 0.78125rem;
+        font-weight: 400;
+        letter-spacing: 0;
+        text-transform: none;
+        color: $nt-muted;
+    }
+
+    .wf-panel__description {
+        display: none;
+    }
+
+    .wf-panel__body {
+        padding: 20px;
+    }
+
+    .wf-panel__footer {
+        gap: 10px;
+        padding: 14px 20px;
+        border-top: 1px solid #eee9e4;
+        background: #fff;
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            min-height: 44px;
+            padding: 0 16px;
+            border-radius: 10px;
+            font-size: 0.875rem;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        [data-role='wf-drawer-delete'] {
+            // Icon-only 42px square with the label kept for assistive tech (aria-label set by the drawer).
+            width: 42px;
+            min-height: 42px;
+            padding: 0;
+            font-size: 0;
+            border: 1px solid #e1dbd5;
+            border-radius: 11px;
+            background: #fff;
+            color: #a3352a;
+            border-color: #f0d3cf;
+
+            svg {
+                width: 17px;
+                height: 17px;
+                margin: 0;
+            }
+        }
+
+        [data-role='wf-drawer-cancel'] {
+            border: 1px solid #e1dbd5;
+            background: #fff;
+            color: $nt-ink-2;
+        }
+
+        [data-role='wf-drawer-save'] {
+            padding: 0 22px;
+            border: 0;
+            background: $nt-brand;
+            color: #fff;
+        }
+    }
+
+    .wf-icon-button {
+        width: 42px;
+        height: 42px;
+        border: 0;
+        border-radius: 11px;
+        color: #4a4340;
+    }
+}
+
+.wf-notify {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    color: $nt-ink;
+
+    &__section {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        min-width: 0;
+    }
+
+    &__row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    &__label {
+        flex: 1;
+        font-size: 0.84375rem;
+        font-weight: 700;
+        color: $nt-ink-2;
+    }
+
+    &__counter {
+        font-size: 0.78125rem;
+        color: $nt-muted;
+        font-variant-numeric: tabular-nums;
+    }
+
+    &__muted {
+        font-size: 0.78125rem;
+        color: $nt-muted;
+    }
+
+    &__note {
+        margin: 0;
+        font-size: 0.78125rem;
+        color: $nt-muted;
+
+        &--warn {
+            color: #7a4a05;
+        }
+    }
+
+    // Visually hidden but focusable: the real checkbox stays the control.
+    &__sr {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        margin: -1px;
+        padding: 0;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        border: 0;
+        white-space: nowrap;
+    }
+
+    // ----- message -----
+    &__editor {
+        border: 1.5px solid #e6dfd9;
+        border-radius: 12px;
+        background: #fff;
+        transition: border-color 0.15s, box-shadow 0.15s;
+
+        &:focus-within {
+            border-color: $nt-brand;
+            box-shadow: 0 0 0 3px $nt-brand-ring;
+        }
+    }
+
+    &__text {
+        min-height: 56px;
+        padding: 12px 14px;
+        font-size: 0.9375rem;
+        line-height: 1.7;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        outline: 0;
+
+        &.is-empty::before {
+            content: attr(data-placeholder);
+            color: #9a918b;
+            pointer-events: none;
+        }
+    }
+
+    &__toolbar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 10px;
+        border-top: 1px solid $nt-line-soft;
+        border-radius: 0 0 12px 12px;
+        background: #fbf9f7;
+
+        .merge-field-picker-wrap {
+            flex: none;
+        }
+
+        [data-role='merge-field-picker-button'] {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            min-height: 32px;
+            padding: 0 10px;
+            border: 1px solid #e1dbd5;
+            border-radius: 10px;
+            background: #fff;
+            color: $nt-ink-2;
+            font-size: 0.8125rem;
+            font-weight: 600;
+
+            &::before {
+                content: '';
+                width: 14px;
+                height: 14px;
+                background: currentColor;
+                // the design's { } braces glyph
+                mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 4c-2 0-3 1-3 3v2.5c0 1.3-.7 2.5-2 2.5 1.3 0 2 1.2 2 2.5V17c0 2 1 3 3 3M16 4c2 0 3 1 3 3v2.5c0 1.3.7 2.5 2 2.5-1.3 0-2 1.2-2 2.5V17c0 2-1 3-3 3'/%3E%3C/svg%3E") center / contain no-repeat;
+            }
+
+            &::after {
+                display: none;
+            }
+        }
+    }
+
+    &__hint {
+        flex: 1;
+        text-align: right;
+        font-size: 0.78125rem;
+        color: $nt-muted;
+    }
+
+    &__included {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+    }
+
+    &__inc {
+        display: inline-flex;
+        align-items: center;
+        height: 26px;
+        padding: 0 9px;
+        border-radius: 13px;
+        background: #f1ede9;
+        color: #4a4340;
+        font-size: 0.78125rem;
+        font-weight: 600;
+    }
+
+    // ----- channels -----
+    &__channels {
+        display: flex;
+        gap: 10px;
+    }
+
+    &__channel {
+        position: relative;
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 6px;
+        margin: 0;
+        padding: 12px;
+        border: 1.5px solid #e6dfd9;
+        border-radius: 12px;
+        background: #fff;
+        font-size: 0.875rem;
+        font-weight: 700;
+        color: $nt-ink;
+        cursor: pointer;
+        transition: border-color 0.15s, background 0.15s;
+
+        &:hover {
+            border-color: #d6cfc8;
+        }
+
+        &.is-on {
+            border-color: $nt-brand;
+            background: $nt-brand-soft;
+        }
+
+        &.is-focus {
+            box-shadow: 0 0 0 3px $nt-brand-ring;
+        }
+    }
+
+    &__channel-icon {
+        color: #6b625e;
+    }
+
+    &__channel.is-on &__channel-icon {
+        color: $nt-brand-deep;
+    }
+
+    &__check {
+        position: absolute;
+        top: 10px;
+        right: 10px;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        width: 18px;
+        height: 18px;
+        border-radius: 5px;
+        background: $nt-brand;
+        color: #fff;
+    }
+
+    &__channel.is-on &__check {
+        display: flex;
+    }
+
+    // ----- people -----
+    &__people {
+        border: 1px solid $nt-line;
+        border-radius: 12px;
+        overflow: hidden;
+
+        &:empty {
+            display: none;
+        }
+    }
+
+    &__member {
+        border-top: 1px solid $nt-line-soft;
+
+        &:first-child {
+            border-top: 0;
+        }
+
+        &.is-focus {
+            box-shadow: inset 0 0 0 2px $nt-brand-ring;
+        }
+    }
+
+    &__person {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin: 0;
+        padding: 12px 14px;
+        cursor: pointer;
+    }
+
+    &__cb {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex: none;
+        width: 20px;
+        height: 20px;
+        box-sizing: border-box;
+        border: 1.5px solid #c9c0ba;
+        border-radius: 6px;
+        background: #fff;
+        color: transparent;
+    }
+
+    &__member.is-on &__cb {
+        border-color: $nt-brand;
+        background: $nt-brand;
+        color: #fff;
+    }
+
+    &__avatar {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex: none;
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        background: #f8e9e6;
+        color: $nt-brand-deep;
+        font-size: 0.75rem;
+        font-weight: 800;
+    }
+
+    &__who {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+
+        b {
+            font-size: 0.90625rem;
+            font-weight: 600;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+    }
+
+    &__warnings:empty {
+        display: none;
+    }
+
+    &__warning {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 14px;
+        border-top: 1px solid $nt-line-soft;
+        background: #fffbf2;
+        font-size: 0.84375rem;
+        color: #4a3a1c;
+
+        svg {
+            flex: none;
+            color: #7a4a05;
+        }
+    }
+
+    &__warning-text {
+        flex: 1;
+        min-width: 0;
+    }
+
+    &__add {
+        flex: none;
+        font-weight: 700;
+        color: $nt-brand-deep;
+        text-decoration: none;
+
+        &:hover,
+        &:focus-visible {
+            text-decoration: underline;
+        }
+    }
+
+    // ----- preview -----
+    &__formats {
+        display: inline-flex;
+        gap: 2px;
+        padding: 3px;
+        border-radius: 11px;
+        background: #efebe7;
+    }
+
+    &__format {
+        height: 28px;
+        padding: 0 10px;
+        border: 0;
+        border-radius: 9px;
+        background: transparent;
+        color: #5e5652;
+        font-size: 0.78125rem;
+        font-weight: 600;
+
+        &.is-on {
+            background: #fff;
+            color: $nt-ink;
+            box-shadow: 0 1px 3px rgba(31, 26, 25, 0.12);
+        }
+    }
+
+    &__preview {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        padding: 12px 14px;
+        border-radius: 16px;
+        background: $nt-ink;
+        color: #fff;
+        overflow-wrap: anywhere;
+
+        &[data-format='sms'] {
+            border-radius: 16px 16px 16px 4px;
+        }
+    }
+
+    &__preview-meta {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 0.75rem;
+        color: #b9afa8;
+    }
+
+    &__brand {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex: none;
+        width: 18px;
+        height: 18px;
+        border-radius: 5px;
+        background: $nt-brand;
+    }
+
+    &__preview-title {
+        font-size: 0.875rem;
+        font-weight: 700;
+    }
+
+    &__preview-body {
+        font-size: 0.8125rem;
+        line-height: 1.45;
+        color: #d9d2cb;
+    }
+}
+
+// Inline merge-field chip (message editor)
+.wf-notify .wf-var {
+    display: inline-flex;
+    align-items: center;
+    height: 24px;
+    padding: 0 8px;
+    margin: 0 1px;
+    border-radius: 7px;
+    background: $nt-brand-soft;
+    color: $nt-brand-deep;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+    vertical-align: baseline;
+    user-select: all;
+
+    &.is-unknown {
+        background: #fdf1dc;
+        color: #7a4a05;
+    }
+}
+
+@media (max-width: 1023.98px) {
+    // Where the builder lets a step be edited on a narrow screen, the editor is the full width.
+    .wf-workspace .wf-panel[data-step='internal_notification'] {
+        position: fixed;
+        inset: 0;
+        z-index: 1050;
+        width: 100%;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .wf-panel[data-step='internal_notification'] {
+        .wf-panel__header,
+        .wf-panel__body,
+        .wf-panel__footer {
+            padding-left: 16px;
+            padding-right: 16px;
+        }
+    }
+
+    .wf-notify__channels {
+        gap: 8px;
+    }
+
+    .wf-notify__hint {
+        display: none;
+    }
+}

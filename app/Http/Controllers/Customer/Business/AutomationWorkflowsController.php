@@ -346,18 +346,34 @@ class AutomationWorkflowsController extends CustomerBaseController
     }
 
     /**
-     * @return list<array{id: int, name: string, has_email: bool, has_mobile: bool}>
+     * @return list<array{id: int, name: string, role: string, is_self: bool, has_email: bool, has_mobile: bool, add_number_url: ?string}>
      */
     private function staffRoster(\App\Models\Business $business): array
     {
         $out = [];
+        $recipients = app(\App\Library\Automation\Workflow\Executors\InternalNotificationNodeExecutor::class)->recipients($business);
 
-        foreach (app(\App\Library\Automation\Workflow\Executors\InternalNotificationNodeExecutor::class)->recipients($business) as $user) {
+        // Role as the team page words it: the Business owner, else the member's workspace role.
+        $roles = [];
+
+        if ($business->workspace !== null) {
+            foreach (app(\App\Repositories\Contracts\WorkspaceMembershipRepository::class)->activeForWorkspace($business->workspace) as $membership) {
+                $roles[(int) $membership->user_id] = ucfirst((string) ($membership->role instanceof \BackedEnum ? $membership->role->value : $membership->role));
+            }
+        }
+
+        foreach ($recipients as $user) {
+            $isSelf = (int) $user->id === (int) Auth::id();
+
             $out[] = [
                 'id' => (int) $user->id,
                 'name' => trim($user->first_name . ' ' . $user->last_name) ?: (string) $user->email,
+                'role' => (int) $user->id === (int) $business->customer_id ? 'Owner' : ($roles[(int) $user->id] ?? 'Team member'),
+                'is_self' => $isSelf,
                 'has_email' => trim((string) $user->email) !== '',
                 'has_mobile' => trim((string) ($user->customer?->phone ?? '')) !== '',
+                // A mobile number is the person's own account detail: only they can add theirs.
+                'add_number_url' => $isSelf ? route('user.account') : null,
             ];
         }
 

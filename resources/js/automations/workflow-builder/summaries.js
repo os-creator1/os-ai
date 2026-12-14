@@ -7,6 +7,7 @@
 // document and the Business catalogs the page was handed; it never shows an
 // identifier, and an unfinished step reads as the thing still to do.
 import { NODE_TYPES, CONTACT_SOURCE_LABELS, triggerTypeInfo } from './constants.js'
+import { channelSummary } from './notify-editor.js'
 import { businessFieldKey, customFieldId, describeCondition } from './conditions.js'
 
 const EXCERPT_LENGTH = 90
@@ -191,10 +192,19 @@ export function summarize(node, catalogs) {
                 ? { summary: `“${excerpt(config.body)}”`, incomplete: false }
                 : { summary: 'Write the message to send', incomplete: true }
 
-        case NODE_TYPES.INTERNAL_NOTIFICATION:
-            return config.message && String(config.message).trim() !== ''
-                ? { summary: `“${excerpt(config.message)}”`, incomplete: false }
-                : { summary: 'Write what your team should be told', incomplete: true }
+        case NODE_TYPES.INTERNAL_NOTIFICATION: {
+            if (!config.message || String(config.message).trim() === '') {
+                return { summary: 'Write what your team should be told', incomplete: true }
+            }
+
+            // A chosen alert reads as how and to whom ("In-app, email, text · 1 person"); a step saved before staff could
+            // be chosen still notifies the owner and members with access, in-app.
+            const alert = config.staff_alert
+
+            return alert && typeof alert === 'object'
+                ? { summary: channelSummary(alert, (catalogs.staff || []).map((member) => Number(member.id))), incomplete: false }
+                : { summary: 'In-app · owner and team', incomplete: false }
+        }
 
         case NODE_TYPES.CALL_ME_THEN_CALL_LEAD: {
             const who = callStaffName(catalogs, config.staff_user_id)
