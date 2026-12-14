@@ -144,7 +144,7 @@ class OutreachRespondJob extends Base
         // the Agency's real calendar, BEFORE FAQ matching, the unknown-question queue or another sales CTA. Anything that is
         // not a scheduling reply (null) continues below exactly as before. A stop (opt-out / rejection) is never scheduling.
         if ($classification->stop === OutreachStopClassifier::NONE) {
-            $scheduled = $scheduler->handle($member, $group->asSingleInbound(), $eligible);
+            $scheduled = $scheduler->handle($member, $group->asSchedulingInbound(), $eligible);
 
             if ($scheduled !== null) {
                 // A newer message arrived while the scheduling reply was prepared: its responder takes the group.
@@ -152,6 +152,9 @@ class OutreachRespondJob extends Base
                     return;
                 }
 
+                // The scheduling reply answers the newest message only. A request in an EARLIER message of the group
+                // was not addressed by it, so it goes to the owner's Unanswered questions instead of vanishing.
+                $unansweredQueue->record($member, $inbound, OutreachQuestionMatcher::requests($group->earlier()));
                 $handled(OutreachScheduler::INTENT, $scheduled->reason);
 
                 return;

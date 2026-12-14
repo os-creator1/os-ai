@@ -123,12 +123,30 @@ final class OutreachInboundGroup
         return $parts !== [] && OutreachStepTone::isBareNegative((string) end($parts));
     }
 
-    /** The newest row, carrying the group's text, for code that reads one inbound (scheduler, unanswered queue). In memory only. */
-    public function asSingleInbound(): AgencyProspectMessage
+    /** The newest meaningful message alone: what a later correction ("Actually 4pm") or a new time is read from. */
+    public function latest(): string
+    {
+        $parts = $this->substantive();
+
+        return $parts === [] ? '' : (string) end($parts);
+    }
+
+    /** Every meaningful message BEFORE the newest one, oldest first. */
+    public function earlier(): string
+    {
+        return implode("\n", array_slice($this->substantive(), 0, -1));
+    }
+
+    /**
+     * The newest row carrying only the newest meaningful message, for the scheduler, which reads ONE message
+     * (a time, a yes, an email). Flattening the group would let an earlier "3pm" beat a later "Actually 4pm".
+     * In memory only: nothing is saved.
+     */
+    public function asSchedulingInbound(): AgencyProspectMessage
     {
         /** @var AgencyProspectMessage $leader */
         $leader = clone $this->rows->firstWhere('id', $this->leaderId);
-        $leader->setAttribute('body', $this->body());
+        $leader->setAttribute('body', $this->latest());
 
         return $leader;
     }
