@@ -202,15 +202,19 @@ class OutreachConsecutiveInboundTest extends TestCase
         [$first] = $this->burst($business, 'what do you do exactly?');
         $this->travel(10)->minutes();
 
-        // While this responder composes, a newer responder answers the whole group and marks every row handled.
-        $this->app->extend(\App\Library\AgencyOutreach\OutreachReplyComposer::class, function ($composer) use ($first) {
-            AgencyProspectMessage::whereKey($first->id)->update(['status' => 'handled']);
-
-            return $composer;
+        // The moment the send pipeline takes the member lock (after composing, before its freshness guard), a newer
+        // responder finishes and marks every row of the group handled.
+        $fired = false;
+        \Illuminate\Support\Facades\DB::listen(function ($query) use (&$fired, $first) {
+            if (! $fired && str_contains($query->sql, 'for update')) {
+                $fired = true;
+                \Illuminate\Support\Facades\DB::table('agency_prospect_messages')->where('id', $first->id)->update(['status' => 'handled']);
+            }
         });
 
         $this->respond($member, $first);
 
+        $this->assertTrue($fired, 'The race was actually exercised.');
         $this->assertSame([], $this->sentBodies(), 'A stale responder never sends a second reply.');
     }
 
