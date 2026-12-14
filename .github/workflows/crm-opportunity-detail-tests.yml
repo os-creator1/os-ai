@@ -85,8 +85,8 @@ jobs:
           set -o pipefail
           php artisan test tests/Feature/Crm/CrmOpportunityDetailIntegrationsTest.php 2>&1 | tee integration-test-output.txt
           count=$(grep -Eo 'Tests: +[0-9]+' integration-test-output.txt | grep -Eo '[0-9]+' | tail -n 1)
-          echo "Reported test count: ${count:-none} (expected 6)"
-          test -n "$count" && test "$count" -eq 6
+          echo "Reported test count: ${count:-none} (expected 7)"
+          test -n "$count" && test "$count" -eq 7
       - name: Run existing CRM opportunity regression tests
         run: |
           set -o pipefail

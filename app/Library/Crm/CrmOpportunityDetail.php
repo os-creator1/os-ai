@@ -375,14 +375,19 @@ class CrmOpportunityDetail
             $entries[] = self::entry('form', [['Submitted '], [(string) ($submission->form?->name ?? 'a form'), true]], null, $submission->created_at, 'f' . $submission->id);
         }
 
-        $documents = BusinessDocument::query()->where('business_id', $business->id)->where('crm_opportunity_id', $opportunity->id)->whereNotNull('sent_at')->limit(50)->get();
+        // A Business-wide deal can collect documents and appointments at several Locations:
+        // show only those at Locations this viewer may access (as the form card does).
+        $reachable = app(LocationAccessGuard::class)->accessibleLocationIdsForBusiness((int) Auth::id(), $business);
+
+        $documents = BusinessDocument::query()->where('business_id', $business->id)->where('crm_opportunity_id', $opportunity->id)
+            ->whereIn('business_location_id', $reachable)->whereNotNull('sent_at')->limit(50)->get();
 
         foreach ($documents as $document) {
             $entries[] = self::entry('quote', [[ucfirst($document->kind->value) . ' sent: '], [(string) $document->title, true]], null, $document->sent_at, 'd' . $document->id);
         }
 
         $appointments = Appointment::query()->where('crm_opportunity_id', $opportunity->id)
-            ->whereIn('business_location_id', $business->locations()->select('business_locations.id'))
+            ->whereIn('business_location_id', $reachable)
             ->limit(50)->get();
 
         $zone = self::zone((string) $business->timezone);

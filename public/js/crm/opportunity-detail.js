@@ -65,7 +65,7 @@
     var commit = function () {
       var v = mi.value.trim(); if (v === (saved.value || '')) { return; }
       money.classList.remove('is-err');
-      save('value', v, { done: function (r) { mi.value = r.value; saved.value = r.value; }, fail: function () { money.classList.add('is-err'); } });
+      save('value', v, { done: function (r) { saved.value = r.value; if (mi.value.trim() === v) { mi.value = r.value; } }, fail: function () { money.classList.add('is-err'); } });
     };
     mi.addEventListener('blur', commit);
     mi.addEventListener('keydown', function (e) {

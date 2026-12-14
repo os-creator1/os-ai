@@ -14,6 +14,11 @@ use App\Models\CrmOpportunity;
 use App\Models\CrmOpportunityFieldChange;
 use App\Models\StaffAvailabilityRule;
 use App\Models\Workspace;
+use App\Enums\Workspace\LocationAccessScope;
+use App\Enums\Workspace\WorkspaceBusinessAccessScope;
+use App\Enums\Workspace\WorkspaceMembershipRole;
+use App\Repositories\Contracts\WorkspaceMembershipLocationRepository;
+use Illuminate\Support\Str;
 use App\Library\Documents\Editor\DocumentContactDates;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -246,5 +251,37 @@ class CrmOpportunityDetailIntegrationsTest extends TestCase
         $this->authenticateAs($customer, array_values(array_diff($this->allCustomerPermissions(), ['view_contact'])));
         $this->get(route('customer.workspaces.businesses.calendar.appointments.create', [$workspace->uid, $business->uid, $location->uid]) . '?contact=' . $contact->uid)->assertOk();
         $this->get($create . $deal->uid)->assertNotFound();
+    }
+
+    public function test_activity_shows_appointments_only_at_locations_the_viewer_may_access(): void
+    {
+        [$owner, $business, $workspace] = $this->crmTenant();
+        $mine = $this->location($business);
+        $theirs = $this->location($business);
+        $deal = $this->locatedDeal($business, $mine);
+        $deal->forceFill(['location_id' => null])->save(); // a Business-wide deal
+        $type = fn (BusinessLocation $at) => BookingType::create(['business_location_id' => $at->id, 'name' => 'Call', 'duration_minutes' => 30, 'is_active' => true]);
+        foreach ([[$mine, '2027-01-11 15:00:00'], [$theirs, '2027-01-12 16:00:00']] as [$at, $start]) {
+            DB::table('appointments')->insert([
+                'uid' => (string) Str::uuid(), 'business_location_id' => $at->id, 'booking_type_id' => $type($at)->id, 'staff_user_id' => $owner->user->id,
+                'contact_id' => $deal->contact_id, 'crm_opportunity_id' => $deal->id, 'status' => 'scheduled',
+                'start_at' => $start, 'end_at' => Carbon::parse($start)->addMinutes(30), 'created_at' => now(), 'updated_at' => now(),
+            ]);
+        }
+
+        $staff = $this->createCustomer();
+        $membership = $this->member($workspace, $staff->user, WorkspaceMembershipRole::Staff, WorkspaceBusinessAccessScope::All);
+        $membership->forceFill(['location_access_scope' => LocationAccessScope::Selected])->save();
+        app(WorkspaceMembershipLocationRepository::class)->assign($membership, $mine);
+        $this->authenticateAs($staff, ['view_contact', 'update_contact']);
+
+        $html = $this->get($this->crmRoute('opportunities.show', $workspace, $business, [$deal->uid]))->assertOk()->getContent();
+        $this->assertSame(1, substr_count($html, 'data-event="appointment"'));
+        $this->assertStringContainsString('Jan 11', $html);
+        $this->assertStringNotContainsString('Jan 12', $html);
+
+        // The owner reaches every Location and sees both.
+        $this->authenticateAs($owner);
+        $this->assertSame(2, substr_count($this->get($this->crmRoute('opportunities.show', $workspace, $business, [$deal->uid]))->getContent(), 'data-event="appointment"'));
     }
 }
