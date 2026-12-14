@@ -123,12 +123,18 @@ final class OutreachInboundGroup
         return $parts !== [] && OutreachStepTone::isBareNegative((string) end($parts));
     }
 
+    /** The newest meaningful row: the last one that is not a bare courtesy (the newest row when all of them are). */
+    private function latestRow(): AgencyProspectMessage
+    {
+        $meaningful = $this->rows->reject(static fn (AgencyProspectMessage $row): bool => self::isCourtesy((string) $row->body) || trim((string) $row->body) === '');
+
+        return $meaningful->isNotEmpty() ? $meaningful->last() : $this->rows->last();
+    }
+
     /** The newest meaningful message alone: what a later correction ("Actually 4pm") or a new time is read from. */
     public function latest(): string
     {
-        $parts = $this->substantive();
-
-        return $parts === [] ? '' : (string) end($parts);
+        return trim((string) $this->latestRow()->body);
     }
 
     /** Every meaningful message BEFORE the newest one, oldest first. */
@@ -139,14 +145,18 @@ final class OutreachInboundGroup
 
     /**
      * The newest row carrying only the newest meaningful message, for the scheduler, which reads ONE message
-     * (a time, a yes, an email). Flattening the group would let an earlier "3pm" beat a later "Actually 4pm".
+     * (a time, a yes, an email) at the time it was sent. Flattening the group would let an earlier "3pm" beat a later "Actually 4pm".
      * In memory only: nothing is saved.
      */
     public function asSchedulingInbound(): AgencyProspectMessage
     {
         /** @var AgencyProspectMessage $leader */
         $leader = clone $this->rows->firstWhere('id', $this->leaderId);
-        $leader->setAttribute('body', $this->latest());
+        $source = $this->latestRow();
+
+        // The words AND the moment they were written: "Monday at 3pm" is relative to when it was SENT, not to a later "Thanks!".
+        $leader->setAttribute('body', trim((string) $source->body));
+        $leader->setAttribute('created_at', $source->created_at);
 
         return $leader;
     }

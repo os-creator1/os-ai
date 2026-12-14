@@ -306,6 +306,22 @@ class OutreachConsecutiveInboundTest extends TestCase
         $this->assertFalse(OutreachInboundGroup::isCourtesy('Sorry, but we are not interested'));
     }
 
+    public function test_the_scheduling_view_carries_the_substantive_message_with_its_own_timestamp_and_the_leader_id(): void
+    {
+        [, $business, $member] = $this->scenario();
+        $rows = $this->burst($business, 'I can do Monday at 3pm');
+        $this->travel(2)->minutes();
+        $rows = array_merge($rows, $this->burst($business, 'Thanks!'));
+        AgencyProspectMessage::whereKey($rows[0]->id)->update(['created_at' => now()->subDays(1)]);
+
+        $view = OutreachInboundGroup::through($member->id, (int) $member->workspace_id, $rows[1]->id)->asSchedulingInbound();
+
+        $this->assertSame($rows[1]->id, $view->id, 'Reply ownership stays with the newest row.');
+        $this->assertSame('I can do Monday at 3pm', $view->body);
+        $this->assertTrue($view->created_at->equalTo($rows[0]->fresh()->created_at), 'The offered day is read from when "Monday" was written.');
+        $this->assertSame('Thanks!', $rows[1]->fresh()->body, 'Nothing is saved onto the real row.');
+    }
+
     // ---- greetings are not questions -----------------------------------------------------------------------
 
     /** @return list<string> */
