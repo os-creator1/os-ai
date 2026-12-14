@@ -21,6 +21,16 @@ final class OutreachCalendarBookings
     /** Calendar events run after commit, including public self-bookings. */
     public function handle(AppointmentScheduled|AppointmentRescheduled $event): void
     {
+        // A listener failure must not interrupt confirmations for an already committed booking.
+        try {
+            $this->sync($event);
+        } catch (\Throwable $error) {
+            report($error);
+        }
+    }
+
+    private function sync(AppointmentScheduled|AppointmentRescheduled $event): void
+    {
         $appointment = Appointment::query()->with(['location.business.workspace', 'contact'])
             ->whereKey($event->appointmentId)
             ->where('business_location_id', $event->businessLocationId)

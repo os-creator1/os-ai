@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\AgencyOutreach;
 
+use App\Library\AgencyOutreach\Analytics\AnalyticsFilters;
+use App\Library\AgencyOutreach\Analytics\OutreachAnalytics;
 use App\Library\AgencyOutreach\OutreachCalendar;
 use App\Library\AgencyOutreach\OutreachSlotUnavailableException;
 use App\Library\AgencyOutreach\OutreachCalendarBookings;
@@ -10,6 +12,7 @@ use App\Models\AgencyProspectCampaign;
 use App\Models\Appointment;
 use App\Models\BookingType;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Tests\Feature\Calendar\Concerns\CreatesCalendarHttpFixtures;
 use Tests\TestCase;
@@ -70,7 +73,14 @@ class OutreachCalendarAdapterTest extends TestCase
             'workspace_id' => $this->workspace->id, 'campaign_id' => $campaign->id,
             'stage' => 3, 'enrolled_at' => now(), 'followup_at' => now()->addHour(),
         ]);
+        $member->messages()->create([
+            'workspace_id' => $this->workspace->id, 'direction' => 'outbound', 'purpose' => 'initial',
+            'status' => 'sent', 'sent_at' => now()->subMinute(), 'body' => 'Hello',
+        ]);
+        $filters = AnalyticsFilters::fromRequest(Request::create('/', 'GET'));
+        $this->assertSame(0, (new OutreachAnalytics($this->workspace, $filters))->kpis()['booked']);
         $this->calendarBooking();
+        $this->assertSame(1, (new OutreachAnalytics($this->workspace, $filters))->kpis()['booked']);
         $this->assertSame('booked', $prospect->refresh()->status->value);
         $this->assertTrue($prospect->booked_at->equalTo(Appointment::sole()->created_at));
         $this->assertSame(6, $member->refresh()->stage->value);
