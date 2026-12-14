@@ -398,7 +398,7 @@ class CrmOpportunityService
         $parsed = null;
 
         if ($date !== null && $date !== '') {
-            $parsed = Carbon::createFromFormat('!Y-m-d', $date);
+            $parsed = preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) === 1 ? Carbon::createFromFormat('!Y-m-d', $date) : false;
 
             if ($parsed === false || $parsed->format('Y-m-d') !== $date || $parsed->year < 2000 || $parsed->year > 2100) {
                 throw new CrmRuleException('Choose a valid event date.');

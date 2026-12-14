@@ -29,6 +29,11 @@ class CrmOpportunityDetailPageTest extends TestCase
         return $this->postJson($this->crmRoute('opportunities.field', $workspace, $business, [$deal->uid]), ['field' => $name, 'value' => $value]);
     }
 
+    private function plainUser(string $label): User
+    {
+        return User::create(['first_name' => ucfirst($label), 'last_name' => 'Tester', 'email' => $label . '-' . uniqid('', true) . '@example.test', 'status' => true, 'is_admin' => false, 'is_customer' => true, 'active_portal' => 'customer']);
+    }
+
     private function package($business, string $name = 'Gold 360 package'): CatalogItem
     {
         return CatalogItem::query()->create(['business_id' => $business->id, 'type' => 'package', 'name' => $name, 'price_minor' => 50000, 'currency_code' => 'USD']);
@@ -141,7 +146,7 @@ class CrmOpportunityDetailPageTest extends TestCase
         [, $other] = $this->crmTenant('Other Studio', 'Other');
         $deal = $this->deal($business);
         $theirs = $this->package($other, 'Their package');
-        $stranger = User::factory()->create();
+        $stranger = $this->plainUser('stranger');
         $this->authenticateAs($customer);
 
         $this->field('package', $theirs->uid, $workspace, $business, $deal)->assertNotFound();
@@ -149,7 +154,7 @@ class CrmOpportunityDetailPageTest extends TestCase
         $this->assertNull($deal->fresh()->catalog_item_id);
         $this->assertNull($deal->fresh()->owner_user_id);
 
-        $member = User::factory()->create();
+        $member = $this->plainUser('member');
         WorkspaceMembership::query()->create(['workspace_id' => $workspace->id, 'user_id' => $member->id, 'role' => 'staff', 'business_access_scope' => 'all', 'is_active' => true]);
         $this->field('owner', $member->uid, $workspace, $business, $deal)->assertOk();
         $this->assertSame($member->id, $deal->fresh()->owner_user_id);
