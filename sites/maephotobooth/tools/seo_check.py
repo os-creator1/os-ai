@@ -33,7 +33,7 @@ GENERIC_ANCHORS = re.compile(r"(?i)^(explore more|learn more|read more|see more|
                              r"view details|get local pricing|explore|details|more|here)$")
 GENERIC_H1 = {"about us", "gallery", "contact us", "blog", "services", "testimonials", "events", "locations"}
 SERVICE = re.compile(r"^/(mirror|360|sky-360|digital|unlimited)-photo-booth-rental$|^/photo-booth-attendant-service$|"
-                     r"^/events/[^/]+$|^/services/backdrop-rental-for-events$")
+                     r"^/events/[^/]+$")
 
 issues = []
 
@@ -79,7 +79,7 @@ for path, (f, s) in pages.items():
         issue("FIX", path, "H1 has no keyword: %r" % h1[0])
     else:
         h1s.setdefault(h1[0].lower(), []).append(path)
-    if (SERVICE.match(path) or path.startswith("/locations/")) and h1 and not re.search(r"(?i)photo booth|backdrop", h1[0]):
+    if (SERVICE.match(path) or path.startswith("/locations/")) and h1 and not re.search(r"(?i)photo booth", h1[0]):
         issue("FIX", path, "service/city H1 lacks the service keyword: %r" % h1[0])
     if path.startswith("/locations/") and h1:
         city = next(c for c in CITIES if c.lower().replace(" ", "-") in path)

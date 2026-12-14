@@ -69,11 +69,7 @@ EVENTS = [
     ("events_party-photo-booth-rental", "Party Photo Booth Rental"),
     ("events", "All Events"),
 ]
-BACKDROPS = [
-    ("services_backdrops", "Backdrops"),
-    ("services_backdrop-rental-for-events", "Backdrop Rental for Events"),
-    ("services", "All Services"),
-]
+SERVICES_HUB = ("services", "All Services")
 CITIES = ["Montgomery", "Aurora", "Naperville", "Oswego", "Chicago", "Joliet", "Plainfield", "Downers Grove"]
 LOCATIONS = [("locations_%s-il" % c.lower().replace(" ", "-"), c + ", IL") for c in CITIES]
 COMPANY = [("about-us", "About Us"), ("testimonials", "Testimonials"), ("gallery", "Gallery"),
@@ -224,7 +220,7 @@ def media_html(url, ctx, alt="", cls="frame--natural", eager=False, zoom=False, 
 
 GENERIC_ANCHOR = re.compile(r"(?i)^(explore more|learn more|read more|see more|view more|more info|click here|"
                             r"view details|get local pricing|explore|details|more)$")
-ANCHOR = dict([(s, t) for s, t in BOOTHS[:6] + EVENTS[:4] + BACKDROPS[:2] + COMPANY] +
+ANCHOR = dict([(s, t) for s, t in BOOTHS[:6] + EVENTS[:4] + COMPANY] +
               [(s, "Photo booth rental in " + t) for s, t in LOCATIONS] +
               [("services_photo-booths", "Compare our photo booths"), ("events", "Photo booths for every event"),
                ("services", "All photo booth services"), ("locations", "All service areas"), ("home", "Home")])
@@ -577,10 +573,10 @@ def nav_html(ctx):
         links = "".join('<a href="%s">%s</a>' % (ctx.url(s), esc(t)) for s, t in items)
         return '<div class="dd"><button type="button" aria-expanded="false">%s</button><div class="dd-menu">%s</div></div>' % (label, links)
 
-    left = dd("Booths", BOOTHS) + dd("Events", EVENTS) + dd("Backdrops", BACKDROPS)
+    left = dd("Booths", BOOTHS) + dd("Events", EVENTS) + '<a href="%s">Services</a>' % ctx.url("services")
     right = dd("Locations", LOCATIONS + [("locations", "All Locations")]) + \
         '<a href="%s">Gallery</a><a class="btn btn--sm" href="%s">Get a quote</a>' % (ctx.url("gallery"), "#book")
-    groups = [("Booths", BOOTHS), ("Events", EVENTS), ("Backdrops", BACKDROPS),
+    groups = [("Booths", BOOTHS), ("Events", EVENTS + [SERVICES_HUB]),
               ("Locations", LOCATIONS + [("locations", "All Locations")]), ("Company", [("home", "Home")] + COMPANY)]
     mobile = "".join('<h2>%s</h2>%s' % (g, "".join('<a href="%s">%s</a>' % (ctx.url(s), esc(t)) for s, t in items))
                      for g, items in groups)
@@ -595,7 +591,7 @@ def nav_html(ctx):
 
 
 def book_html(ctx, heading="Reserve your date",
-              text="Tell us your event date, venue, and guest count. We'll recommend the right booth, pair it with the right backdrop if you need one, and send you an itemized quote within 24 hours."):
+              text="Tell us your event date, venue, and guest count. We'll recommend the right booth and send you an itemized quote within 24 hours."):
     return ('<section class="book" id="book"><div class="center wrap">%s<h2 class="h2 h2--cta">%s</h2>'
             '<p class="lead">%s</p><div class="btns" style="justify-content:center">'
             '<a class="btn btn--solid" href="tel:%s">%s</a><a class="btn" href="mailto:%s">%s</a></div>'
@@ -607,7 +603,7 @@ def book_html(ctx, heading="Reserve your date",
             '<label>Venue or city<input name="venue"></label>'
             '<label>Guest count<input name="guests" inputmode="numeric"></label>'
             '<label class="full">Booth<select name="service"><option value="">Not sure yet — recommend one</option>'
-            '<option>Mirror</option><option>360</option><option>Sky 360</option><option>DSLR Digital</option><option>Drop-off booth</option><option>Backdrop only</option></select></label>'
+            '<option>Mirror</option><option>360</option><option>Sky 360</option><option>DSLR Digital</option><option>Drop-off booth</option></select></label>'
             '<label class="full">Message<textarea name="message"></textarea></label>'
             '<label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>'
             '<div class="btns full"><button class="btn btn--solid" type="submit">Request my quote</button></div>'
@@ -624,7 +620,7 @@ def footer_html(ctx):
     addr = "%s, %s, %s %s" % (BIZ["street"], BIZ["city"], BIZ["region"], BIZ["zip"])
     return ('<footer class="site-footer"><div class="foot-grid"><div class="foot-brand">'
             '<a class="logo logo--full" href="%s" aria-label="%s home">%s</a>'
-            '<p>Let’s make your event unforgettable with %s — rated %s from %s Google reviews for photo booth and backdrop rental across Illinois.</p>'
+            '<p>Let’s make your event unforgettable with %s — rated %s from %s Google reviews for photo booth rental across Illinois.</p>'
             '<ul><li><a href="tel:%s">%s</a></li><li><a href="mailto:%s">%s</a></li>'
             '<li><a href="%s" rel="noopener">%s</a></li><li>Hours: %s</li>'
             '<li><a href="%s" rel="noopener">Find us on Google</a> · <a href="%s" rel="noopener">Google reviews</a> · '
@@ -634,7 +630,7 @@ def footer_html(ctx):
             % (ctx.url("home"), esc(BIZ["short"]), LOGO_FULL % (ctx.asset("assets/logo-dark.webp"), esc(BIZ["name"])), esc(BIZ["name"]), BIZ["rating"], BIZ["reviews"],
                BIZ["tel"], BIZ["phone"], BIZ["email"], BIZ["email"], esc(BIZ["gbp"]), addr, BIZ["hours"],
                esc(BIZ["gbp"]), esc(BIZ["gbp_reviews"]), esc(BIZ["facebook"]),
-               col("Booths", BOOTHS[:6]), col("Events", EVENTS[:4] + BACKDROPS[:2]), col("Locations", LOCATIONS),
+               col("Booths", BOOTHS[:6]), col("Events", EVENTS[:4] + [SERVICES_HUB]), col("Locations", LOCATIONS),
                col("Company", COMPANY), esc(BIZ["name"]), addr, BIZ["phone"], esc(BIZ["name"])))
 
 
@@ -644,7 +640,7 @@ LOCAL_BUSINESS = {
     "name": BIZ["name"], "url": ORIGIN + "/", "telephone": "+1-630-233-4716", "email": BIZ["email"],
     "logo": ORIGIN + "/assets/logo-light.png",
     "image": ORIGIN + "/" + MEDIA["https://maephotobooth.com/wp-content/uploads/2026/02/image-6-1.webp"]["src"],
-    "description": "Mirror, 360, Sky 360 and DSLR digital photo booth and backdrop rental from Montgomery, IL, serving Chicagoland.",
+    "description": "Mirror, 360, Sky 360 and DSLR digital photo booth rental from Montgomery, IL, serving Chicagoland.",
     "address": {"@type": "PostalAddress", "streetAddress": BIZ["street"], "addressLocality": BIZ["city"],
                 "addressRegion": BIZ["region"], "postalCode": BIZ["zip"], "addressCountry": "US"},
     "geo": {"@type": "GeoCoordinates", "latitude": BIZ["lat"], "longitude": BIZ["lng"]},
@@ -769,7 +765,6 @@ def page_hero(ctx, title, sub="", intro="", btns=None, image=None, eyebrow=""):
 
 # --------------------------------------------------------------------- local modules
 SERVICE_PAGES = {s: t for s, t in BOOTHS[:6] + EVENTS[:4]}
-SERVICE_PAGES["services_backdrop-rental-for-events"] = "Backdrop Rental for Events"
 NEARBY = {
     "Montgomery": ["Aurora", "Oswego", "Plainfield", "Naperville"],
     "Aurora": ["Montgomery", "Naperville", "Oswego", "Plainfield"],
@@ -1180,7 +1175,7 @@ def build_404():
     ctx.url = lambda slug, anchor="": "/" + path_of(slug) + anchor if slug != "home" else "/" + anchor
     links = "".join('<a href="%s"><span>%s</span><span class="arrow" aria-hidden="true">→</span></a>' % (ctx.url(s), esc(t))
                     for s, t in [("services_photo-booths", "Compare our photo booths"), ("events", "Photo booths for every event"),
-                                 ("services_backdrops", "Backdrop styles"), ("locations", "Service areas"),
+                                 ("services", "All services"), ("locations", "Service areas"),
                                  ("gallery", "Gallery"), ("contact-us", "Contact us")])
     body = ('<section class="page-hero"><div class="hero-inner"><p class="eyebrow" style="margin:0">Error 404</p>'
             '<h1 class="h1 h1--page">This page has left the party</h1><p class="lead">The link may be old or mistyped. '

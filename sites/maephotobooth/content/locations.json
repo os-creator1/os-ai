@@ -1,7 +1,7 @@
 {
  "slug": "locations",
  "title": "Locations | MAE Photo Booths LLC",
- "description": "Service Areas We Cover At Mae Photo Booth LLC we provide full-service photo entertainment and backdrop offerings throughout Illinois. Whether you’re",
+ "description": "Service Areas We Cover At Mae Photo Booth LLC we provide full-service photo booth entertainment throughout Illinois. Whether you’re",
  "bands": [
   {
    "t": "band",
@@ -16,7 +16,7 @@
       },
       {
        "t": "html",
-       "html": "<p>At Mae Photo Booth LLC we provide full-service photo entertainment and backdrop offerings throughout Illinois. Whether you’re planning weddings, parties, graduations, corporate events or galas, we’re equipped to deliver. From classic photo booth rental and digital photo booth rental to upscale mirror photo booth rental, 360 photo booth rental, sky 360 photo booth rental and versatile backdrop rental, we bring the experience to you.</p>"
+       "html": "<p>At Mae Photo Booth LLC we provide full-service photo booth entertainment throughout Illinois. Whether you’re planning weddings, parties, graduations, corporate events or galas, we’re equipped to deliver. From classic photo booth rental and digital photo booth rental to upscale mirror photo booth rental, 360 photo booth rental and sky 360 photo booth rental, we bring the experience to you.</p>"
       },
       {
        "t": "btn",
@@ -89,7 +89,7 @@
         },
         {
          "t": "html",
-         "html": "<p>Hosting an event in Aurora? Our local service includes the latest booths, stylised props and backdrop rental for wedding ceremonies or themed parties.</p>"
+         "html": "<p>Hosting an event in Aurora? Our local service includes the latest booths, stylised props and themed backdrops for weddings or parties.</p>"
         },
         {
          "t": "btn",
@@ -159,7 +159,7 @@
         },
         {
          "t": "html",
-         "html": "<p>For events in Oswego, we provide full-spectrum photo booth rental—from classic prints to 360-video capture—alongside stylish backdrop rental in Oswego for celebrations of every type.</p>"
+         "html": "<p>For events in Oswego, we provide full-spectrum photo booth rental—from classic prints to 360-video capture for celebrations of every type.</p>"
         },
         {
          "t": "btn",
@@ -188,7 +188,7 @@
         },
         {
          "t": "html",
-         "html": "<p>Whether downtown or in the suburbs, our Chicago service covers large-scale weddings, fundraisers and corporate galas. Expect premium photo booths, branded overlays and backdrop rental in Chicago to match your theme.</p>"
+         "html": "<p>Whether downtown or in the suburbs, our Chicago service covers large-scale weddings, fundraisers and corporate galas. Expect premium photo booths, branded overlays and backdrops to match your theme.</p>"
         },
         {
          "t": "btn",
@@ -234,7 +234,7 @@
         },
         {
          "t": "html",
-         "html": "<p>Planning a celebration in Joliet? From birthday parties with props to upscale events with step-and-repeat banners, we deliver creative photo booth setups and backdrop rental for wedding/poly-event-type gatherings.</p>"
+         "html": "<p>Planning a celebration in Joliet? From birthday parties with props to upscale events with step-and-repeat banners, we deliver creative photo booth setups for every type of gathering.</p>"
         },
         {
          "t": "btn",
@@ -258,7 +258,7 @@
         },
         {
          "t": "html",
-         "html": "<p>In Plainfield, we offer photo booth rental including digital, mirror, 360 and sky 360 options—plus themed backdrop rental for wedding receptions, birthday parties or corporate venues.</p>"
+         "html": "<p>In Plainfield, we offer photo booth rental including digital, mirror, 360 and sky 360 options for wedding receptions, birthday parties or corporate venues.</p>"
         },
         {
          "t": "btn",
@@ -334,10 +334,6 @@
         {
          "q": "Do you serve other towns besides the ones listed?",
          "a": "Yes, we cover all major suburbs and many nearby towns. If you’re planning an event in Illinois, just ask and we’ll check availability."
-        },
-        {
-         "q": "Can I rent a backdrop even if I don’t use a photo booth?",
-         "a": "Absolutely. Our backdrop rental service is available stand-alone or paired with a booth, perfect for weddings, parties or corporate events."
         },
         {
          "q": "Are prices different in each area?",
