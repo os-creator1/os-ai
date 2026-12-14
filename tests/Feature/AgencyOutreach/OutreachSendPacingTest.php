@@ -491,7 +491,8 @@ class OutreachSendPacingTest extends TestCase
 
         app()->call([new OutreachRespondJob($prospect->id, $old->id), 'handle']);
         $this->assertSame('paused', $newRow->fresh()->status, 'Stale work cannot cancel the newer queued reply.');
-        $this->assertSame('superseded_by_newer_inbound', $old->fresh()->failure_reason);
+        $this->assertSame('handled', $old->fresh()->status, 'The older message was answered inside the newer one\'s group.');
+        $this->assertNull($old->fresh()->failure_reason);
 
         $this->travel(10)->seconds();
         $this->runDeferred($newRow);

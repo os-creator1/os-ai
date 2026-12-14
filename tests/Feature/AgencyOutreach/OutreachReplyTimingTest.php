@@ -191,10 +191,11 @@ class OutreachReplyTimingTest extends TestCase
         $this->respond($member, $second);
         $this->respond($member, $first);
 
-        $this->assertCount(1, $this->sentBodies(), 'No stale reply to the older message.');
-        $this->assertStringContainsString('Our commission is 9% of booked events.', $this->sentBodies()[0], 'The reply answers the latest message.');
-        $this->assertSame('superseded_by_newer_inbound', $first->fresh()->failure_reason);
-        $this->assertSame('handled', $first->fresh()->status);
+        $this->assertCount(1, $this->sentBodies(), 'One reply for both messages, never a stale one to the older.');
+        $this->assertStringContainsString('Our commission is 9% of booked events.', $this->sentBodies()[0], 'The reply answers the question in the later message.');
+        $this->assertStringContainsString('Hi, Snap Booth Co here.', $this->sentBodies()[0], 'The earlier message is not lost: its scripted step is sent too.');
+        $this->assertNull($first->fresh()->failure_reason);
+        $this->assertSame('handled', $first->fresh()->status, 'The older message was answered inside the newer one\'s group.');
     }
 
     public function test_a_manual_reply_while_waiting_suppresses_the_automatic_one(): void

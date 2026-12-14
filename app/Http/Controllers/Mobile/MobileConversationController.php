@@ -85,7 +85,7 @@ class MobileConversationController extends MobileController
         $paged = $query->orderByDesc('pinned')->orderByDesc('updated_at')->orderByDesc('id')
             ->with('latestMessage')->paginate(self::PER_PAGE, ['*'], 'page', $page);
 
-        $names = ChatBox::displayNamesFor($business, $paged->getCollection());
+        $names = $this->namesFor($business, $paged->getCollection());
 
         return response()->json([
             'data' => $paged->getCollection()->map(fn (ChatBox $box) => $this->summary($box, $names[$box->id] ?? null))->values(),
@@ -139,7 +139,7 @@ class MobileConversationController extends MobileController
 
         $contact = $box->resolveDisplayContact($business);
         $contact = $contact !== null && $this->contactReachable($contact, (int) $this->actor($request)->id) ? $contact : null;
-        $names = ChatBox::displayNamesFor($business, [$box]);
+        $names = $this->namesFor($business, [$box]);
 
         return response()->json(['data' => [
             'conversation' => $this->summary($box->load('latestMessage'), $names[$box->id] ?? null),
@@ -285,9 +285,11 @@ class MobileConversationController extends MobileController
 
         $reason = $bubble?->send_failure_reason !== null ? ConversationSendFailureReason::tryFrom((string) $bubble->send_failure_reason) : null;
         $optedOut = ($payload->reason ?? null) === 'opted_out';
+        // A text still holding a "{{variable}}" is refused before any provider (ConversationSender): say so plainly, never as a failed bubble.
+        $unresolved = ($payload->reason ?? null) === 'unresolved_variable';
 
         return response()->json(['error' => [
-            'code' => $optedOut ? 'opted_out' : ($reason?->value ?? 'send_refused'),
+            'code' => $optedOut ? 'opted_out' : ($unresolved ? 'unresolved_variable' : ($reason?->value ?? 'send_refused')),
             // The desktop's own refusal text (blacklist, coverage, balance…) is already customer-safe and specific: keep it.
             'message' => ($payload->message ?? null) ?: ($reason?->customerMessage() ?? 'This message could not be sent.'),
             'retryable' => $bubble !== null && ManagedSendStateMachine::isRetryEligible($bubble->send_status),
@@ -394,5 +396,49 @@ class MobileConversationController extends MobileController
         }
 
         return 'outbound';
+    }
+
+    /**
+     * The customer's business name (COMPANY) first, else their First + Last name; null falls back to the phone number in the app.
+     * Never a guess: ChatBox::displayContactsFor already returns null when the number matches several contacts.
+     *
+     * @param  iterable<ChatBox>  $boxes
+     * @return array<int, string|null> box id => name
+     */
+    private function namesFor(\App\Models\Business $business, iterable $boxes): array
+    {
+        $boxes = is_array($boxes) ? $boxes : iterator_to_array($boxes, false);
+        $names = ChatBox::displayNamesFor($business, $boxes);
+        $contacts = ChatBox::displayContactsFor($business, $boxes);
+        $ids = [];
+
+        foreach ($contacts as $contact) {
+            if ($contact !== null) {
+                $ids[(int) $contact->id] = true;
+            }
+        }
+
+        if ($ids === []) {
+            return $names;
+        }
+
+        $company = [];
+
+        foreach (\Illuminate\Support\Facades\DB::table('contacts_custom_field as value')
+            ->join('contact_group_fields as field', 'field.id', '=', 'value.field_id')
+            ->whereIn('value.contact_id', array_keys($ids))->where('field.tag', 'COMPANY')
+            ->orderBy('value.id')->get(['value.contact_id', 'value.value']) as $row) {
+            $company[(int) $row->contact_id] ??= trim((string) $row->value);
+        }
+
+        foreach ($contacts as $boxId => $contact) {
+            $c = $contact === null ? '' : ($company[(int) $contact->id] ?? '');
+
+            if ($c !== '') {
+                $names[$boxId] = $c;
+            }
+        }
+
+        return $names;
     }
 }

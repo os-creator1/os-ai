@@ -8,6 +8,9 @@ import { isFailed, statusLabel } from '../conversations/status';
 import { pickFromLibrary, takePhoto, type PickedMedia } from '../attachments/picker';
 import { AssignSheet, AttachSheet, ThreadActionsSheet, TemplatesSheet, hasUnfilledPlaceholder, type AttachChoice } from '../conversations/ThreadSheets';
 import { uuidv4 } from '../conversations/uuid';
+import { MissingBar, SlashSuggestions, SnippetsSheet } from '../conversations/SnippetUI';
+import { HighlightInput } from '../snippets/Highlight';
+import { useSnippetDraft } from '../snippets/useSnippetDraft';
 import { setActiveConversation } from '../notifications/target';
 import { useRealtime } from '../realtime/RealtimeProvider';
 import type { RootStack } from '../navigation/types';
@@ -59,11 +62,12 @@ function ConversationThread({ route, navigation }: Props) {
   const [pending, setPending] = useState<Pending[]>([]);
   // Composer mode: a normal reply, or a private note for the team (never sent to the customer).
   const [mode, setMode] = useState<'reply' | 'note'>('reply');
-  const [sheet, setSheet] = useState<null | 'actions' | 'assign' | 'attach' | 'templates'>(null);
+  const [sheet, setSheet] = useState<null | 'actions' | 'assign' | 'attach' | 'templates' | 'snippets'>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [attachment, setAttachment] = useState<PickedMedia | null>(null);
   const [attachError, setAttachError] = useState<string | null>(null);
   const [savingNote, setSavingNote] = useState(false);
+  const snippets = useSnippetDraft({ api, scope, uid, text, setText });
   // An older failed bubble is already in server history, not in pending.
   // Keep its attempted retry/error state separately so refusals are visible.
   const [retryAttempts, setRetryAttempts] = useState<Record<string, RetryAttempt>>({});
@@ -290,6 +294,14 @@ function ConversationThread({ route, navigation }: Props) {
       });
     } catch (e) {
       const err = e instanceof ApiError ? e : null;
+      // The server refused a text that still holds a "{{variable}}" before any provider was reached and recorded nothing: put the
+      // draft back in the box instead of leaving a failed bubble nobody can fix.
+      if (err?.code === 'unresolved_variable' && mode !== 'retry') {
+        setPending((p) => p.filter((x) => x.key !== key));
+        setText((cur) => (cur.trim() === '' ? body : cur));
+        setActionError(err.message);
+        return;
+      }
       // Network error: the server may or may not have it — resending the SAME key is safe either way.
       const network = err?.status === 0;
       const failure = network ? 'No connection. Your message was not confirmed.' : (err?.message ?? 'Could not send.');
@@ -337,15 +349,17 @@ function ConversationThread({ route, navigation }: Props) {
     const body = text.trim();
     const media = attachment;
     if (!body && !media) return;
+    if (snippets.unresolved.length > 0) { setActionError(`Fill in ${snippets.missing?.label.toLowerCase() ?? 'the missing value'} before sending.`); return; }
     if (hasUnfilledPlaceholder(body)) { setActionError('Replace the {placeholder} in your message before sending.'); return; }
     setActionError(null);
     const key = uuidv4();
     stick.current = true;
     setText('');
+    snippets.reset();
     setAttachment(null);
     setPending((p) => [...p, { key, body, media, state: 'sending', mode: 'reply', canRetry: false }]);
     void dispatch(key, body, 'reply', media);
-  }, [text, attachment, dispatch, mode, saveNote]);
+  }, [text, attachment, dispatch, mode, saveNote, snippets]);
 
   const choose = useCallback(async (c: AttachChoice) => {
     if (c === 'templates') { setSheet('templates'); return; }
@@ -424,7 +438,7 @@ function ConversationThread({ route, navigation }: Props) {
   if (error && !data) return <View style={s.wrap}>{header}<ErrorState title="Conversation didn't load" message={error} onRetry={load} /></View>;
   if (!data) return <View style={s.wrap}>{header}<Loading /></View>;
 
-  const canSend = text.trim() !== '' || (mode === 'reply' && attachment !== null);
+  const canSend = (text.trim() !== '' || (mode === 'reply' && attachment !== null)) && !(mode === 'reply' && snippets.unresolved.length > 0);
   return (
     <KeyboardAvoidingView style={s.wrap} behavior="padding">
       {header}
@@ -455,6 +469,15 @@ function ConversationThread({ route, navigation }: Props) {
               onRetry={dispatch}
             />)}
       />
+      {mode === 'reply' && snippets.suggestions && snippets.suggestions.length > 0 ? (
+        <SlashSuggestions items={snippets.suggestions} onPick={(it) => { void snippets.insert(it.uid, 'slash'); }} />
+      ) : null}
+      {mode === 'reply' && snippets.missing ? (
+        <MissingBar info={snippets.missing} contactName={data.conversation.display_name} bookings={snippets.bookings} booking={snippets.booking}
+          onFill={snippets.fillMissing} onChooseBooking={(b) => { void snippets.chooseBooking(b); }}
+          onOpenBooking={(b) => { if (b.location_uid) navigation.navigate('AppointmentDetail', { uid: b.uid, locationUid: b.location_uid }); }} />
+      ) : null}
+      {mode === 'reply' && snippets.insertError ? <Text size={12.5} weight="600" color={colors.danger} style={s.actionError} accessibilityRole="alert" testID="snippet-error">{snippets.insertError}</Text> : null}
       {actionError ? <Text size={12.5} weight="600" color={colors.danger} style={s.actionError} accessibilityRole="alert" testID="action-error">{actionError}</Text> : null}
       <View style={s.modeBar}>
         {(['reply', 'note'] as const).map((m) => (
@@ -475,16 +498,38 @@ function ConversationThread({ route, navigation }: Props) {
       ) : null}
       <View testID="composer" style={[s.composer, { paddingBottom: space.sm + bottomInset }]}>
         {mode === 'reply' ? <IconButton icon="plus" accessibilityLabel="Add to message" testID="composer-attach" onPress={() => setSheet('attach')} /> : null}
-        <TextInput
-          style={[s.input, fontFamilyFor('400'), mode === 'note' && s.noteInput]}
-          placeholder={mode === 'note' ? 'Write a note for your team…' : 'Message'}
-          placeholderTextColor={colors.textSecondary}
-          accessibilityLabel={mode === 'note' ? 'Internal note' : 'Message'}
-          value={text}
-          onChangeText={setText}
-          multiline
-          maxLength={1600}
-        />
+        {mode === 'reply' ? (
+          <View style={s.inputBox}>
+            <HighlightInput
+              containerStyle={s.flex1}
+              inputStyle={[s.inputInner, fontFamilyFor('400')]}
+              tokenTone="missing"
+              fills={snippets.fills}
+              placeholder="Message"
+              placeholderTextColor={colors.textSecondary}
+              accessibilityLabel="Message"
+              value={text}
+              onChangeText={setText}
+              selection={snippets.cursor.forced}
+              onSelectionChange={snippets.cursor.onSelectionChange}
+              maxLength={1600}
+            />
+            <Pressable accessibilityRole="button" accessibilityLabel="Snippets" testID="composer-snippets" onPress={() => setSheet('snippets')} hitSlop={6} style={s.snipBtn}>
+              <Icon name="file-text" size={20} color={colors.textTertiary} />
+            </Pressable>
+          </View>
+        ) : (
+          <TextInput
+            style={[s.input, fontFamilyFor('400'), s.noteInput]}
+            placeholder="Write a note for your team…"
+            placeholderTextColor={colors.textSecondary}
+            accessibilityLabel="Internal note"
+            value={text}
+            onChangeText={setText}
+            multiline
+            maxLength={1600}
+          />
+        )}
         <Pressable accessibilityRole="button" accessibilityLabel={mode === 'note' ? 'Save note' : 'Send'} accessibilityState={{ disabled: !canSend }} onPress={send} disabled={!canSend}
           style={({ pressed }) => [s.send, mode === 'note' && s.sendNote, pressed && { backgroundColor: colors.brandPressed }, !canSend && { opacity: 0.45 }]}>
           <Icon name={mode === 'note' ? 'check' : 'send'} size={19} color={colors.onBrand} />
@@ -507,6 +552,11 @@ function ConversationThread({ route, navigation }: Props) {
       ) : null}
       {sheet === 'attach' ? (
         <AttachSheet onClose={() => setSheet(null)} onChoose={(c: AttachChoice) => { void choose(c); }} error={attachError} />
+      ) : null}
+      {sheet === 'snippets' ? (
+        <SnippetsSheet uid={uid} contactName={data.conversation.display_name} bookingUid={snippets.bookingUid} onClose={() => setSheet(null)}
+          onManage={() => { setSheet(null); navigation.navigate('Snippets'); }}
+          onInsert={(snippetUid) => { setSheet(null); void snippets.insert(snippetUid, 'sheet'); }} />
       ) : null}
       {sheet === 'templates' ? (
         <TemplatesSheet contactName={data.conversation.display_name} onClose={() => setSheet(null)} onPick={(body) => { setText((cur) => (cur.trim() ? `${cur}\n${body}` : body)); setSheet(null); }} />
@@ -628,6 +678,9 @@ const s = StyleSheet.create({
   noteInput: { backgroundColor: colors.warningSoft, borderColor: '#E6C887' },
   sendNote: { backgroundColor: colors.warning },
   composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 6, paddingTop: space.sm, paddingHorizontal: 10, backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.border },
+  inputBox: { flex: 1, flexDirection: 'row', alignItems: 'flex-end', minHeight: 44, maxHeight: 120, borderRadius: 22, borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: colors.composerFill, paddingLeft: 16, paddingRight: 4 },
+  inputInner: { minHeight: 42, maxHeight: 116, paddingHorizontal: 0, paddingTop: 10, paddingBottom: 10, fontSize: 16, lineHeight: 22, color: colors.textPrimary },
+  snipBtn: { width: 36, height: 36, marginBottom: 3, alignItems: 'center', justifyContent: 'center' },
   input: { flex: 1, minHeight: 44, maxHeight: 120, borderRadius: 22, borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: colors.composerFill, paddingHorizontal: 16, paddingTop: 11, paddingBottom: 11, fontSize: 16, color: colors.textPrimary },
   send: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center' },
 });

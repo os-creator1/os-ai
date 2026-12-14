@@ -6,6 +6,7 @@ import { useAuth } from '../auth/AuthContext';
 import { Banner, ErrorState, ListGroup, NavBar, SectionHeader, ToggleRow } from '../components';
 import type { RootStack } from '../navigation/types';
 import { colors, space } from '../theme';
+import { useBottomInset } from '../theme/insets';
 import { Loading } from './ui';
 
 const GROUPS: { title: string; rows: { key: PrefKey; title: string; sub?: string }[] }[] = [
@@ -21,6 +22,7 @@ const GROUPS: { title: string; rows: { key: PrefKey; title: string; sub?: string
 
 /** Stored per person per business. Today the push sender honours "New messages" and "Only assigned to me"; the rest are saved for the senders that follow. */
 export function NotificationPreferencesScreen({ navigation }: NativeStackScreenProps<RootStack, 'NotificationPreferences'>) {
+  const bottom = useBottomInset();
   const { api, scope } = useAuth();
   const [prefs, setPrefs] = useState<Preferences | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -42,7 +44,7 @@ export function NotificationPreferencesScreen({ navigation }: NativeStackScreenP
     <View style={s.wrap} testID="notification-preferences">
       <NavBar title="Notifications" onLeft={() => navigation.goBack()} />
       {error && !prefs ? <ErrorState title="Preferences didn't load" message={error} retryLabel="Retry" onRetry={load} /> : !prefs ? <Loading /> : (
-        <ScrollView contentContainerStyle={s.content}>
+        <ScrollView contentContainerStyle={[s.content, { paddingBottom: space.xl + bottom }]}>
           {saveError ? <Banner tone="error" message={saveError} /> : null}
           {GROUPS.map((g) => (
             <View key={g.title} style={s.section}>

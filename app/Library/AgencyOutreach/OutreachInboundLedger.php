@@ -58,6 +58,18 @@ final class OutreachInboundLedger
         }
     }
 
+    /**
+     * Marks every row of an answered group handled, each with the same intent and reason (first write wins).
+     *
+     * @param  list<int>  $inboundMessageIds
+     */
+    public function markGroupHandled(array $inboundMessageIds, ?string $intent = null, ?string $reason = null): void
+    {
+        foreach ($inboundMessageIds as $id) {
+            $this->markHandled($id, $intent, $reason);
+        }
+    }
+
     /** Marks an inbound row handled, once; the intent and the no-reply reason are first-write-wins. */
     public function markHandled(int $inboundMessageId, ?string $intent = null, ?string $reason = null): void
     {

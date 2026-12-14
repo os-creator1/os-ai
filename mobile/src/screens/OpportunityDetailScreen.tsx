@@ -7,9 +7,11 @@ import { Banner, Button, Chip, ErrorState, ListGroup, ListRow, NavBar, Pill, Ske
 import { listStamp } from '../format/time';
 import type { RootStack } from '../navigation/types';
 import { colors, space } from '../theme';
+import { useBottomInset } from '../theme/insets';
 
 /** Opportunity detail (design "Opportunity"): real deal, stage moves and won/lost/reopen through the same rules as the web board. */
 export function OpportunityDetailScreen({ navigation, route }: NativeStackScreenProps<RootStack, 'OpportunityDetail'>) {
+  const bottom = useBottomInset();
   const { api, scope } = useAuth();
   const { uid } = route.params;
   const [deal, setDeal] = useState<Deal | null>(null);
@@ -43,7 +45,7 @@ export function OpportunityDetailScreen({ navigation, route }: NativeStackScreen
     <View testID="opportunity-detail" style={s.wrap}>
       <NavBar title="Opportunity" onLeft={() => navigation.goBack()} right={deal ? { label: editing ? 'Save' : 'Edit', disabled: busy || (editing && !title.trim()), onPress: () => (editing ? void run(() => api.updateDeal(scope!, uid, { title: title.trim(), value: value.trim() || undefined })) : setEditing(true)) } : undefined} />
       {error ? <ErrorState message={error} onRetry={() => void load()} /> : !deal ? <SkeletonList rows={4} /> : (
-        <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={[s.content, { paddingBottom: space.xl + bottom }]} keyboardShouldPersistTaps="handled">
           {notice ? <Banner tone="error" title="Not saved" message={notice} testID="deal-notice" /> : null}
           {editing ? (<>
             <TextField label="Title" value={title} onChangeText={setTitle} />

@@ -50,6 +50,7 @@
     "ios": "expo run:ios",
     "web": "expo start --web",
     "test": "jest",
+    "test:ios": "jest --preset jest-expo/ios",
     "typecheck": "tsc --noEmit",
     "prebuild:android": "expo prebuild --platform android --no-install"
   },

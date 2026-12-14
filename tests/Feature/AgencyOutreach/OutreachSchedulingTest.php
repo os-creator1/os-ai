@@ -258,6 +258,54 @@ class OutreachSchedulingTest extends TestCase
         $this->assertSame('dana@maple.test', $this->calendar->booked[0]['email'], 'The email given with the change is not asked for again.');
     }
 
+    /** Two prospect texts that arrive inside one reply delay: the older is recorded without a job, then the newer is delivered. */
+    private function groupedInbound(Business $business, AgencyProspectCampaignMember $member, string $older, string $newer): void
+    {
+        $this->inbound($business, $older, self::PHONE, null, false);
+        AgencyProspectMessage::create([
+            'workspace_id' => $member->workspace_id, 'campaign_member_id' => $member->id, 'direction' => 'inbound',
+            'operation_key' => 'outreach:in:grouped-older-' . uniqid(), 'body' => $older, 'status' => 'received', 'received_at' => now(),
+        ]);
+        $this->inbound($business, $newer, self::PHONE);
+    }
+
+    public function test_a_later_time_correction_in_the_same_burst_wins_over_the_earlier_time(): void
+    {
+        [$business, $member] = $this->invited();
+        $this->calendar->open(['2026-12-11 21:00:00', '2026-12-11 22:00:00']);
+
+        $this->groupedInbound($business, $member, '3pm works', 'Actually 4pm works better');
+
+        $this->assertStringContainsString('4:00 PM', $this->last());
+        $this->assertSame('2026-12-11T22:00:00Z', $this->state($member)['slot']['start'], 'The correction, not the first time, is offered.');
+        $this->assertSame([], $this->calendar->booked);
+    }
+
+    public function test_a_question_in_an_earlier_message_is_kept_for_the_owner_when_the_time_is_handled(): void
+    {
+        [$business, $member] = $this->invited();
+        $this->calendar->open(['2026-12-11 21:00:00']);
+
+        $this->groupedInbound($business, $member, 'How much does it cost?', '3pm works');
+
+        $this->assertStringContainsString('3:00 PM', $this->last());
+        $this->assertSame(
+            ['How much does it cost?'],
+            \App\Models\AgencyProspectUnansweredQuestion::where('campaign_member_id', $member->id)->pluck('question')->all(),
+            'The pricing question is neither dropped nor answered by the scheduling reply: the owner sees it.',
+        );
+    }
+
+    public function test_a_pricing_question_after_a_time_in_the_same_burst_is_answered_not_consumed_by_scheduling(): void
+    {
+        [$business, $member] = $this->invited();
+        $this->calendar->open(['2026-12-11 21:00:00']);
+
+        $this->groupedInbound($business, $member, 'I can do at 3pm', 'How much does it cost?');
+
+        $this->assertStringContainsString('Our commission is 9% of booked events.', $this->last(), 'The newest message reaches the approved answers.');
+    }
+
     public function test_a_slot_that_disappears_before_booking_is_never_confirmed_and_a_new_one_needs_a_fresh_yes(): void
     {
         [$business, $member] = $this->invited('known@maple.test');
