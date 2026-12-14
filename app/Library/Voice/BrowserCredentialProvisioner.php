@@ -132,6 +132,7 @@ final class BrowserCredentialProvisioner
 
     /**
      * Pushes the credential's expiry out by the configured lifetime, in place (same Telnyx id, same SIP user, same push registrations).
+     * Telnyx's OpenAPI (PATCH /telephony_credentials/{id}, TelephonyCredentialUpdateRequest) lists `expires_at` as updatable.
      * Returns false, changing nothing, when Telnyx refuses; the caller then falls back to the normal re-provision on next sign-in.
      */
     public function extend(BusinessVoiceBrowserCredential $credential, ?VoiceTransport $byo = null): bool

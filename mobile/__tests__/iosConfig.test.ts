@@ -29,6 +29,7 @@ describe('iPhone private install (EAS Ad Hoc, ios-internal)', () => {
   it('keeps the existing profiles untouched', () => {
     expect(Object.keys(eas.build)).toEqual(expect.arrayContaining(['development', 'development-simulator', 'preview', 'production']));
     expect(eas.build.production.env.EXPO_PUBLIC_API_URL).toBe('https://getmotiongrove.com');
+    expect(eas.build.preview.env.EXPO_PUBLIC_API_URL).toBe('https://getmotiongrove.com'); // the Android preview APK never falls back to an empty/dev URL
   });
 
   it('declares the iOS identity, the permissions it asks for and the audio background mode for calls', () => {
