@@ -22,7 +22,7 @@ describe('iPhone private install (EAS Ad Hoc, ios-internal)', () => {
     expect(t.autoIncrement).toBe(true);
     expect(t.env.EXPO_PUBLIC_API_URL).toBe('https://getmotiongrove.com');
     expect(JSON.stringify(t)).not.toMatch(/staging|localhost|127\.0\.0\.1|10\.0\.2\.2|example|invalid/i);
-    expect(eas.submit['ios-testflight'].ios).toBeDefined();
+    expect(eas.submit['ios-testflight'].ios.ascAppId).toBe('6847063753');
     expect(eas.cli.appVersionSource).toBe('remote'); // build numbers are counted by EAS, so each upload is unique
   });
 

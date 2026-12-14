@@ -32,6 +32,6 @@
     }
   },
   "submit": {
-    "ios-testflight": { "ios": {} }
+    "ios-testflight": { "ios": { "ascAppId": "6847063753" } }
   }
 }

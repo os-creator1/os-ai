@@ -1,5 +1,5 @@
 import React from 'react';
-import { Linking, Text } from 'react-native';
+import { Linking, Platform, Text } from 'react-native';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { AuthProvider, useAuth } from '../src/auth/AuthContext';
 import { LoginScreen } from '../src/screens/LoginScreen';
@@ -78,6 +78,18 @@ describe('password field', () => {
 });
 
 describe('Google sign-in', () => {
+  const realOS = Platform.OS;
+  beforeEach(() => { (Platform as any).OS = 'android'; });
+  afterEach(() => { (Platform as any).OS = realOS; });
+
+  it('is hidden on iOS even when a client id is configured', async () => {
+    (Platform as any).OS = 'ios';
+    mockCfg.google = { web: '123-web.apps.googleusercontent.com' };
+    await render(<AuthProvider apiOverride={fakeApi()}><LoginScreen /></AuthProvider>);
+    await screen.findByText('Forgot password?');
+    expect(screen.queryByText('Sign in with Google')).toBeNull();
+  });
+
   it('is hidden until a Google client id is configured', async () => {
     await render(<AuthProvider apiOverride={fakeApi()}><LoginScreen /></AuthProvider>);
     await screen.findByText('Forgot password?');
