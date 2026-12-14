@@ -296,6 +296,16 @@ class OutreachSchedulingTest extends TestCase
         );
     }
 
+    public function test_a_pricing_question_after_a_time_in_the_same_burst_is_answered_not_consumed_by_scheduling(): void
+    {
+        [$business, $member] = $this->invited();
+        $this->calendar->open(['2026-12-11 21:00:00']);
+
+        $this->groupedInbound($business, $member, 'I can do at 3pm', 'How much does it cost?');
+
+        $this->assertStringContainsString('Our commission is 9% of booked events.', $this->last(), 'The newest message reaches the approved answers.');
+    }
+
     public function test_a_slot_that_disappears_before_booking_is_never_confirmed_and_a_new_one_needs_a_fresh_yes(): void
     {
         [$business, $member] = $this->invited('known@maple.test');

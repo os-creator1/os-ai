@@ -242,7 +242,7 @@ class OutreachRespondJob extends Base
             scriptVersion: OutreachScript::forCampaign($eligible->workspace, $eligible->campaign)->version(),
             suppressAfterManualReply: true,
             stepId: $composed->stepDeferred ? null : $decision->stepId,
-        ), fn () => OutreachInboundGroup::newerPendingExists($member->id, (int) $member->workspace_id, $inbound->id) ? 'superseded_by_newer_inbound' : null);
+        ), fn () => OutreachInboundGroup::supersededFor($member->id, (int) $member->workspace_id, $inbound->id) ? 'superseded_by_newer_inbound' : null);
 
         // A message that arrived while this answer was being prepared: nothing was sent and nothing is consumed;
         // the newer message's responder answers the whole group, this one included.

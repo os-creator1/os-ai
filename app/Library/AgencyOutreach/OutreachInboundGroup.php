@@ -56,6 +56,17 @@ final class OutreachInboundGroup
         return $rows->contains('id', $leaderId) ? new self($rows, $leaderId) : null;
     }
 
+    /**
+     * This message must not be answered by ITS responder any more: it was already answered (marked handled by a newer
+     * responder that took the whole group while this one was still composing), or a newer message is waiting.
+     */
+    public static function supersededFor(int $memberId, int $workspaceId, int $inboundId): bool
+    {
+        $status = AgencyProspectMessage::query()->whereKey($inboundId)->value('status');
+
+        return $status === OutreachInboundLedger::STATUS_HANDLED || self::newerPendingExists($memberId, $workspaceId, $inboundId);
+    }
+
     /** A newer unanswered inbound row exists: ITS responder answers the whole group, not this one. */
     public static function newerPendingExists(int $memberId, int $workspaceId, int $inboundId): bool
     {

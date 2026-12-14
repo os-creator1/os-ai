@@ -717,12 +717,7 @@ class OutreachScheduler
             intent: self::INTENT,
             scriptVersion: OutreachScript::forCampaign($ctx->eligible->workspace, $ctx->eligible->campaign)->version(),
             suppressAfterManualReply: true,
-        ), fn () => AgencyProspectMessage::query()
-            ->where('campaign_member_id', $member->id)
-            ->where('direction', AgencyProspectMessage::DIRECTION_INBOUND)
-            ->where('status', '!=', OutreachInboundLedger::STATUS_HANDLED)
-            ->where('id', '>', $ctx->inbound->id)
-            ->exists() ? 'superseded_by_newer_inbound' : null);
+        ), fn () => OutreachInboundGroup::supersededFor((int) $member->id, (int) $member->workspace_id, (int) $ctx->inbound->id) ? 'superseded_by_newer_inbound' : null);
 
         $reason = $this->reason($result);
 
