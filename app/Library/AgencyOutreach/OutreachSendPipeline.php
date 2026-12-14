@@ -61,7 +61,7 @@ final class OutreachSendPipeline
                 return 'already_claimed';
             }
 
-            $eligible = $this->eligibility->check($member, $plan->requireAiActive);
+            $eligible = $this->eligibility->check($member, $plan->requireAiActive, $plan->operationKey);
 
             if (! $eligible->ok()) {
                 return $eligible->reason;
@@ -267,7 +267,7 @@ final class OutreachSendPipeline
                 return 'opener_only_mode';
             }
 
-            $eligible = $this->eligibility->check($member, true);
+            $eligible = $this->eligibility->check($member, true, $row->operation_key);
 
             if (! $eligible->ok()) {
                 if (! in_array($eligible->reason, self::RECOVERABLE, true)) {
@@ -331,6 +331,15 @@ final class OutreachSendPipeline
             if (! $slot['granted']) {
                 return $this->defer($row, (string) $slot['reason'], $slot['retryAt']);
             }
+        }
+
+        // The appointment may have committed after the claim or while reserving budget.
+        $member = AgencyProspectCampaignMember::query()->find($row->campaign_member_id);
+        if (! $member || (! OutreachCalendarBookings::isConfirmation($member, $row->operation_key)
+            && app(OutreachCalendarBookings::class)->blocks($business, $prospect))) {
+            $result = OutreachSendResult::blocked($member ? 'calendar_booked' : 'member_missing');
+
+            return new OutreachPipelineResult(null, $result, $this->settle($row, $result));
         }
 
         $result = $this->sender->send($business, (string) $prospect->phone, (string) $row->body, (string) $row->operation_key);
@@ -461,7 +470,7 @@ final class OutreachSendPipeline
             // legacy follow-up that was already sent or cancelled is never re-armed.
             $next = $sequence->nextTimeStep($sentNow);
 
-            if ($next !== null
+            if ($next !== null && ! $member->isTerminal()
                 && ! $member->campaign?->isOpenerOnly()
                 && ! ($next['id'] === OutreachSequence::LEGACY_FOLLOWUP
                     && ($member->followup_sent_at !== null || $member->followup_cancelled_at !== null))) {

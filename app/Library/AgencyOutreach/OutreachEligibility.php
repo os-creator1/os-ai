@@ -42,13 +42,14 @@ final class OutreachEligibility
     {
     }
 
-    public function check(?AgencyProspectCampaignMember $member, bool $requireAiActive = true): OutreachEligibilityResult
+    public function check(?AgencyProspectCampaignMember $member, bool $requireAiActive = true, ?string $operationKey = null): OutreachEligibilityResult
     {
         if ($member === null) {
             return OutreachEligibilityResult::refused('member_missing');
         }
 
-        if ($member->isTerminal()) {
+        $confirmation = OutreachCalendarBookings::isConfirmation($member, $operationKey);
+        if ($member->isTerminal() && ! ($confirmation && $member->stage === \App\Enums\AgencyProspecting\AgencyProspectStage::Booked)) {
             return OutreachEligibilityResult::refused('member_terminal');
         }
 
@@ -79,7 +80,8 @@ final class OutreachEligibility
             return OutreachEligibilityResult::refused('campaign_not_active');
         }
 
-        if ($prospect->status !== AgencyProspectStatus::Active) {
+        if ($prospect->status !== AgencyProspectStatus::Active
+            && ! ($confirmation && $prospect->status === AgencyProspectStatus::Booked)) {
             return OutreachEligibilityResult::refused('prospect_not_active');
         }
 
@@ -91,6 +93,10 @@ final class OutreachEligibility
 
         if (self::blacklisted($business, $prospect)) {
             return OutreachEligibilityResult::refused('opted_out');
+        }
+
+        if (! $confirmation && app(OutreachCalendarBookings::class)->blocks($business, $prospect)) {
+            return OutreachEligibilityResult::refused('calendar_booked');
         }
 
         // Existing Client: a workspace-wide commercial exclusion, read fresh on EVERY automatic send

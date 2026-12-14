@@ -4,6 +4,9 @@ namespace Tests\Feature\AgencyOutreach;
 
 use App\Library\AgencyOutreach\OutreachCalendar;
 use App\Library\AgencyOutreach\OutreachSlotUnavailableException;
+use App\Library\AgencyOutreach\OutreachCalendarBookings;
+use App\Models\AgencyProspect;
+use App\Models\AgencyProspectCampaign;
 use App\Models\Appointment;
 use App\Models\BookingType;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -37,6 +40,61 @@ class OutreachCalendarAdapterTest extends TestCase
     {
         Carbon::setTestNow();
         parent::tearDown();
+    }
+
+    private function calendarBooking(): void
+    {
+        $calendar = app(OutreachCalendar::class);
+        $url = route('public.booking.show', [$this->type->public_booking_uuid]);
+        $target = $calendar->resolve($this->workspace, $url);
+        $calendar->book($this->workspace, $target, Carbon::parse('2027-03-01 15:00 UTC'),
+            new AgencyProspect(['phone' => '14155551234', 'contact_name' => 'Dana Maple']), 'dana@maple.test');
+    }
+
+    private function activeProspect(): AgencyProspect
+    {
+        return AgencyProspect::create([
+            'workspace_id' => $this->workspace->id, 'company_name' => 'Maple',
+            'phone' => '14155551234', 'status' => 'active',
+        ]);
+    }
+
+    public function test_calendar_booking_stops_outreach_and_records_first_booking_for_analytics(): void
+    {
+        $prospect = $this->activeProspect();
+        $campaign = AgencyProspectCampaign::create([
+            'workspace_id' => $this->workspace->id, 'name' => 'Outreach', 'status' => 'active',
+            'sending_mode' => 'managed', 'opening_message' => 'Hello',
+        ]);
+        $member = $prospect->campaignMemberships()->create([
+            'workspace_id' => $this->workspace->id, 'campaign_id' => $campaign->id,
+            'stage' => 3, 'enrolled_at' => now(), 'followup_at' => now()->addHour(),
+        ]);
+        $this->calendarBooking();
+        $this->assertSame('booked', $prospect->refresh()->status->value);
+        $this->assertTrue($prospect->booked_at->equalTo(Appointment::sole()->created_at));
+        $this->assertSame(6, $member->refresh()->stage->value);
+        $this->assertNotNull($member->followup_cancelled_at);
+        $this->assertNull($member->followup_at);
+        $this->assertFalse(OutreachCalendarBookings::isConfirmation($member, 'outreach:booked:unrelated'));
+    }
+
+    public function test_existing_calendar_booking_blocks_a_newly_imported_prospect(): void
+    {
+        $this->calendarBooking();
+        $prospect = $this->activeProspect();
+        $this->assertTrue(app(OutreachCalendarBookings::class)->blocks($this->business, $prospect));
+        $this->assertSame('booked', $prospect->refresh()->status->value);
+        $this->assertNotNull($prospect->booked_at);
+    }
+
+    public function test_calendar_booking_preserves_opt_out(): void
+    {
+        $prospect = $this->activeProspect();
+        $prospect->update(['status' => 'stopped', 'stop_reason' => 'opt_out', 'stopped_at' => now()]);
+        $this->calendarBooking();
+        $this->assertSame('stopped', $prospect->refresh()->status->value);
+        $this->assertSame('opt_out', $prospect->stop_reason);
     }
 
     public function test_the_adapter_resolves_lists_and_books_through_the_real_calendar_and_refuses_a_taken_slot(): void
