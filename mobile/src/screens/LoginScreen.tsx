@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import * as Google from 'expo-auth-session/providers/google';
 import * as WebBrowser from 'expo-web-browser';
-import { Linking, KeyboardAvoidingView, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Linking, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { ApiError } from '../api/client';
 import type { TwoFactorChallenge, TwoFactorMethod } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
@@ -13,7 +13,8 @@ WebBrowser.maybeCompleteAuthSession();
 
 const message = (e: unknown) => (e instanceof ApiError ? e.message : 'Something went wrong.');
 
-const googleConfigured = () => Boolean(googleClientIds().android || googleClientIds().web);
+// Google sign-in is Android-only until an iOS OAuth client is configured.
+const googleConfigured = () => Platform.OS === 'android' && Boolean(googleClientIds().android || googleClientIds().web);
 
 export function LoginScreen() {
   const { signIn } = useAuth();
