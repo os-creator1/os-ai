@@ -14,6 +14,13 @@ use App\Events\Crm\CrmOpportunityWon;
 use App\Library\Crm\Exceptions\CrmRuleException;
 use App\Library\Crm\Exceptions\CrmStageConflictException;
 use App\Models\Business;
+use App\Models\CatalogItem;
+use App\Models\CrmOpportunityNote;
+use App\Models\User;
+use App\Models\WorkspaceMembership;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Carbon;
 use App\Models\BusinessLocation;
 use App\Models\Contacts;
 use App\Models\CrmOpportunity;
@@ -367,6 +374,136 @@ class CrmOpportunityService
         }
 
         $opportunity->forceFill(['title' => $this->title($title), 'value_minor' => $valueMinor])->save();
+    }
+
+
+    /** Inline detail edits (the detail page's "saves as you go" card). Each locks the deal and writes one column. */
+    public function rename(CrmOpportunity $opportunity, string $title): void
+    {
+        $title = $this->title($title);
+        $this->writeColumns($opportunity, ['title' => $title]);
+    }
+
+    public function setValue(CrmOpportunity $opportunity, ?int $valueMinor): void
+    {
+        if ($valueMinor !== null && ($valueMinor < 0 || $valueMinor > CrmMoney::MAX_MINOR)) {
+            throw new CrmRuleException('Enter a value between 0 and ' . number_format(CrmMoney::MAX_MINOR / 100, 2) . '.');
+        }
+
+        $this->writeColumns($opportunity, ['value_minor' => $valueMinor]);
+    }
+
+    public function setEventDate(CrmOpportunity $opportunity, ?string $date): void
+    {
+        $parsed = null;
+
+        if ($date !== null && $date !== '') {
+            $parsed = Carbon::createFromFormat('!Y-m-d', $date);
+
+            if ($parsed === false || $parsed->format('Y-m-d') !== $date || $parsed->year < 2000 || $parsed->year > 2100) {
+                throw new CrmRuleException('Choose a valid event date.');
+            }
+        }
+
+        $this->writeColumns($opportunity, ['event_date' => $parsed]);
+    }
+
+    public function setPackage(CrmOpportunity $opportunity, ?CatalogItem $item): void
+    {
+        if ($item !== null) {
+            $isCurrent = (int) $opportunity->catalog_item_id === (int) $item->id;
+
+            if ((int) $item->business_id !== (int) $opportunity->business_id || (! $isCurrent && ! $item->isActive())) {
+                throw new CrmRuleException('Choose one of this Business\'s packages.');
+            }
+        }
+
+        $this->writeColumns($opportunity, ['catalog_item_id' => $item?->id]);
+    }
+
+    public function setOwner(CrmOpportunity $opportunity, ?int $userId): void
+    {
+        if ($userId !== null && ! $this->eligibleOwners($opportunity->business_id)->contains('id', $userId)) {
+            throw new CrmRuleException('Choose a member of this Business.');
+        }
+
+        $this->writeColumns($opportunity, ['owner_user_id' => $userId]);
+    }
+
+    /**
+     * Active workspace members who can work this Business: members with access to
+     * all of the workspace's Businesses, or assigned to this one.
+     *
+     * @return Collection<int, User>
+     */
+    public function eligibleOwners(int $businessId): Collection
+    {
+        $business = Business::query()->find($businessId);
+
+        if ($business === null) {
+            return collect();
+        }
+
+        $userIds = WorkspaceMembership::query()
+            ->where('workspace_id', $business->workspace_id)
+            ->where('is_active', true)
+            ->whereNull('removed_at')
+            ->where(fn ($q) => $q->where('business_access_scope', 'all')
+                ->orWhereHas('businessAssignments', fn ($a) => $a->where('business_id', $business->id)))
+            ->pluck('user_id');
+
+        // The workspace owner can always work their own Business, membership row or not.
+        if ($business->workspace?->owner_user_id !== null) {
+            $userIds = $userIds->push((int) $business->workspace->owner_user_id);
+        }
+
+        return User::query()->whereIn('id', $userIds->unique()->values())->orderBy('first_name')->orderBy('last_name')->get();
+    }
+
+    /** Appends a note. A repeated `$clientToken` for the same deal returns the note already saved. */
+    public function addNote(CrmOpportunity $opportunity, string $body, ?int $actorUserId, ?string $clientToken = null): CrmOpportunityNote
+    {
+        $body = trim($body);
+
+        if ($body === '' || mb_strlen($body) > CrmOpportunityNote::BODY_MAX) {
+            throw new CrmRuleException('Write a note of up to ' . CrmOpportunityNote::BODY_MAX . ' characters.');
+        }
+
+        if ($clientToken !== null) {
+            $existing = CrmOpportunityNote::query()->where('opportunity_id', $opportunity->id)->where('client_token', $clientToken)->first();
+
+            if ($existing !== null) {
+                return $existing;
+            }
+        }
+
+        try {
+            return CrmOpportunityNote::create([
+                'business_id' => $opportunity->business_id,
+                'opportunity_id' => $opportunity->id,
+                'body' => $body,
+                'author_user_id' => $actorUserId,
+                'client_token' => $clientToken,
+            ]);
+        } catch (QueryException $exception) {
+            $winner = $clientToken === null ? null : CrmOpportunityNote::query()->where('opportunity_id', $opportunity->id)->where('client_token', $clientToken)->first();
+
+            if ($winner === null) {
+                throw $exception;
+            }
+
+            return $winner;
+        }
+    }
+
+    /** @param array<string, mixed> $columns */
+    private function writeColumns(CrmOpportunity $opportunity, array $columns): void
+    {
+        DB::transaction(function () use ($opportunity, $columns): void {
+            $locked = $this->lock($opportunity);
+            $locked->forceFill($columns)->save();
+            $opportunity->setRawAttributes($locked->getAttributes(), true);
+        });
     }
 
     /** Where a new deal starts: the pipeline's New inquiry, else its first active stage. */

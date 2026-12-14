@@ -3547,7 +3547,18 @@
           let tries = 0;
           const timer = setInterval(function () {
             const $row = $("#users-list li").filter(function () { return String($(this).attr("data-id")) === wanted; }).first();
-            if ($row.length) { clearInterval(timer); $row.trigger("click"); }
+            if ($row.length) {
+              clearInterval(timer); $row.trigger("click");
+              // ?snippets=1 (from a CRM opportunity's "Text a snippet"): open the snippet browser for this contact. Never sends anything.
+              if (new URLSearchParams(window.location.search).get("snippets") === "1") {
+                var snippetTries = 0;
+                var snippetTimer = setInterval(function () {
+                  if (window.MGSnippetsComposer && window.MGSnippetsComposer.openPicker && document.querySelector(".chat_id") && $(".chat_id").val()) {
+                    clearInterval(snippetTimer); window.MGSnippetsComposer.openPicker();
+                  } else if (++snippetTries > 20) { clearInterval(snippetTimer); }
+                }, 300);
+              }
+            }
             else if (++tries > 20) { clearInterval(timer); }
           }, 250);
         })();

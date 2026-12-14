@@ -1,0 +1,199 @@
+/* CRM opportunity detail: inline saves, stage moves and notes. No dependencies.
+   Every request is re-authorised by the server; this script only drives the UI.
+   - Per-field sequence numbers: a response older than the latest request for that field is ignored.
+   - On failure the user's input is kept and the field is flagged, never reverted silently. */
+(function () {
+  'use strict';
+  var root = document.getElementById('crm-opportunity');
+  if (!root) { return; }
+  var cfg = JSON.parse(root.getAttribute('data-config') || '{}');
+  var statusEl = root.querySelector('[data-od-saves]');
+  var statusText = root.querySelector('[data-od-saves-text]');
+  var liveEl = root.querySelector('[data-role="od-status"]');
+  var pending = 0, idleTimer = null;
+  var seq = {}, saved = {};
+
+  function post(url, data) {
+    var body = new URLSearchParams();
+    Object.keys(data).forEach(function (k) { if (data[k] !== null && data[k] !== undefined) { body.append(k, data[k]); } });
+    return fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'X-CSRF-TOKEN': cfg.csrf, 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' }, body: body.toString() })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { j.__status = r.status; return j; }); });
+  }
+  function setState(state, text) {
+    clearTimeout(idleTimer);
+    statusEl.classList.toggle('is-saving', state === 'saving');
+    statusEl.classList.toggle('is-err', state === 'error');
+    statusText.textContent = text;
+    liveEl.textContent = state === 'error' ? text : '';
+    liveEl.classList.toggle('is-err', state === 'error');
+    if (state === 'saved') { idleTimer = setTimeout(function () { statusText.textContent = 'Saves as you go'; }, 2200); }
+  }
+  function begin() { pending++; setState('saving', 'Saving…'); }
+  function end(ok, msg) {
+    pending = Math.max(0, pending - 1);
+    if (!ok) { setState('error', msg || 'Could not save — try again'); } else if (pending === 0) { setState('saved', 'Saved'); }
+  }
+  function prependActivity(html) {
+    if (!html) { return; }
+    var list = root.querySelector('[data-role="crm-history"]');
+    var tmp = document.createElement('ol'); tmp.innerHTML = html.trim();
+    var li = tmp.firstElementChild; if (!li) { return; }
+    var key = li.getAttribute('data-key');
+    if (key && list.querySelector('[data-key="' + key + '"]')) { return; }
+    li.classList.add('is-new'); list.insertBefore(li, list.firstChild);
+  }
+
+  /* ---- inline fields ---- */
+  function save(name, value, ctx) {
+    var n = (seq[name] = (seq[name] || 0) + 1);
+    begin();
+    return post(cfg.fieldUrl, { field: name, value: value }).then(function (res) {
+      if (n !== seq[name]) { pending = Math.max(0, pending - 1); if (pending === 0) { setState('saved', 'Saved'); } return; } // a newer edit owns this field
+      if (res.ok) {
+        saved[name] = value; ctx.done(res); end(true);
+      } else {
+        var msg = (res.errors && res.errors.value && res.errors.value[0]) || res.message || (res.__status === 403 || res.__status === 404 ? 'You can no longer edit this.' : 'Could not save — try again');
+        ctx.fail(msg); end(false, msg);
+      }
+    }).catch(function () { if (n === seq[name]) { ctx.fail('Network problem — your edit is kept'); end(false, 'Network problem — your edit is kept'); } else { end(true); } });
+  }
+  function field(name) { return root.querySelector('[data-od-field="' + name + '"]'); }
+
+  var money = field('value');
+  if (money) {
+    var mi = money.querySelector('input'); saved.value = mi.value;
+    var commit = function () {
+      var v = mi.value.trim(); if (v === (saved.value || '')) { return; }
+      money.classList.remove('is-err');
+      save('value', v, { done: function (r) { mi.value = r.value; saved.value = r.value; }, fail: function () { money.classList.add('is-err'); } });
+    };
+    mi.addEventListener('blur', commit);
+    mi.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); mi.blur(); }
+      else if (e.key === 'Escape') { mi.value = saved.value || ''; money.classList.remove('is-err'); mi.blur(); }
+    });
+  }
+
+  var seg = field('contact_status');
+  if (seg) {
+    seg.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b || b.disabled || b.classList.contains('on')) { return; }
+      var prev = seg.querySelector('.on');
+      var set = function (btn) { seg.querySelectorAll('button').forEach(function (x) { var on = x === btn; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on ? 'true' : 'false'); }); };
+      set(b);
+      save('contact_status', b.getAttribute('data-value'), {
+        done: function (r) {
+          var cur = seg.querySelector('[data-value="' + r.contact_status + '"]'); if (cur) { set(cur); }
+          var pill = root.querySelector('[data-od-contact-pill]');
+          if (pill) { var inC = r.contact_status === 'in_contact'; pill.textContent = inC ? 'In contact' : 'No contact yet'; pill.classList.toggle('g', inC); pill.classList.toggle('a', !inC); }
+          prependActivity(r.activity);
+        },
+        fail: function () { if (prev) { set(prev); } }
+      });
+    });
+  }
+
+  var date = field('event_date');
+  if (date) {
+    var di = date.querySelector('input'), dl = date.querySelector('[data-od-date-label]'); saved.event_date = di.value;
+    var addHtml = dl.innerHTML;
+    date.addEventListener('click', function () { if (di.showPicker) { try { di.showPicker(); } catch (x) { /* some browsers only open on a gesture inside the control */ } } });
+    di.addEventListener('change', function () {
+      var v = di.value;
+      save('event_date', v, {
+        done: function (r) { saved.event_date = r.event_date || ''; di.value = r.event_date || ''; if (r.event_date_label) { dl.textContent = r.event_date_label; dl.classList.remove('od-add'); } else { dl.innerHTML = addHtml; dl.classList.add('od-add'); } },
+        fail: function () { date.classList.add('is-err'); }
+      });
+      date.classList.remove('is-err');
+    });
+    di.addEventListener('keydown', function (e) { if (e.key === 'Escape') { di.value = saved.event_date || ''; di.blur(); } });
+  }
+
+  function selectField(name) {
+    var wrap = field(name); if (!wrap) { return; }
+    var sel = wrap.querySelector('select'), label = wrap.querySelector('[data-od-select-label]'), av = wrap.querySelector('[data-od-owner-av]');
+    saved[name] = sel.value;
+    var paint = function () {
+      var opt = sel.options[sel.selectedIndex];
+      var empty = !sel.value;
+      label.textContent = empty ? sel.getAttribute('data-empty') : opt.textContent.replace(/\s*\(archived\)$/, '');
+      label.classList.toggle('od-add', empty);
+      if (av) { av.hidden = empty; if (!empty) { av.textContent = label.textContent.split(/\s+/).filter(Boolean).slice(0, 2).map(function (w, i, a) { return (i === 0 || i === a.length - 1) ? w.charAt(0).toUpperCase() : ''; }).join(''); } }
+    };
+    sel.addEventListener('change', function () {
+      var prev = saved[name]; paint(); wrap.classList.remove('is-err');
+      save(name, sel.value, { done: function () { saved[name] = sel.value; }, fail: function () { sel.value = prev; paint(); wrap.classList.add('is-err'); } });
+    });
+  }
+  selectField('package'); selectField('owner');
+
+  /* ---- rename ---- */
+  var rb = root.querySelector('[data-od-rename]'), ri = root.querySelector('[data-od-rename-input]'), rt = root.querySelector('[data-od-title-text]');
+  if (rb && ri) {
+    var rsaved = ri.value;
+    rb.addEventListener('click', function () { rt.hidden = true; rb.hidden = true; ri.hidden = false; ri.focus(); ri.select(); });
+    var close = function () { ri.hidden = true; rb.hidden = false; rt.hidden = false; };
+    ri.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); ri.blur(); }
+      else if (e.key === 'Escape') { ri.value = rsaved; ri.setAttribute('data-cancel', '1'); ri.blur(); }
+    });
+    ri.addEventListener('blur', function () {
+      if (ri.getAttribute('data-cancel')) { ri.removeAttribute('data-cancel'); close(); return; }
+      var v = ri.value.trim();
+      if (v === rsaved || v === '') { ri.value = rsaved; close(); return; }
+      save('title', v, { done: function (r) { rsaved = r.title; rt.textContent = r.title; ri.value = r.title; close(); document.title = r.title; }, fail: function () { ri.hidden = false; rt.hidden = true; rb.hidden = true; ri.focus(); } });
+    });
+  }
+
+  /* ---- stage moves ---- */
+  var strip = root.querySelector('[data-od-stages]'), moving = false, current = cfg.stage;
+  if (strip && cfg.open) {
+    strip.addEventListener('click', function (e) {
+      var b = e.target.closest('button[data-stage]'); if (!b || b.disabled || moving || b.getAttribute('data-stage') === current) { return; }
+      moving = true; strip.classList.add('is-busy'); begin();
+      var target = b.getAttribute('data-stage');
+      post(cfg.moveUrl, { stage: target, from_stage: current }).then(function (res) {
+        if (res.ok || res.code === 'stage_conflict') {
+          var uid = res.ok ? res.stage_uid : res.stage_uid;
+          if (uid) { paintStage(uid, res.duration); current = uid; }
+          if (res.ok) { prependActivity(res.activity); end(true); } else { end(false, res.message || 'This deal was moved by someone else.'); }
+        } else { end(false, res.message || 'Could not move this opportunity.'); }
+      }).catch(function () { end(false, 'Network problem — nothing was moved'); })
+        .then(function () { moving = false; strip.classList.remove('is-busy'); });
+    });
+  }
+  function paintStage(uid, duration) {
+    strip.querySelectorAll('button[data-stage]').forEach(function (btn) {
+      var on = btn.getAttribute('data-stage') === uid, sm = btn.querySelector('small');
+      btn.classList.toggle('on', on);
+      if (on) { btn.setAttribute('aria-current', 'step'); } else { btn.removeAttribute('aria-current'); }
+      if (!sm) { sm = document.createElement('small'); btn.appendChild(sm); }
+      if (on) { sm.textContent = duration || 'just now'; sm.className = ''; sm.setAttribute('data-od-duration', ''); sm.removeAttribute('aria-hidden'); }
+      else { sm.textContent = 'Click to move'; sm.className = 'od-move'; sm.removeAttribute('data-od-duration'); sm.setAttribute('aria-hidden', 'true'); }
+    });
+  }
+
+  /* ---- notes ---- */
+  var nf = root.querySelector('[data-od-note]');
+  if (nf) {
+    var ta = nf.querySelector('textarea'), nb = nf.querySelector('button'), ne = root.querySelector('[data-od-note-error]');
+    var token = null;
+    var uuid = function () { return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) { var r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); }); };
+    nf.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var body = ta.value.trim(); if (!body || nb.disabled) { return; }
+      token = token || uuid(); nb.disabled = true; ne.hidden = true; begin();
+      post(cfg.noteUrl, { body: body, token: token }).then(function (res) {
+        if (res.ok) { prependActivity(res.html); ta.value = ''; token = null; end(true); }
+        else { var m = res.message || (res.errors && res.errors.body && res.errors.body[0]) || 'Could not save the note.'; ne.textContent = m + ' Your text is kept.'; ne.hidden = false; end(false, m); }
+      }).catch(function () { ne.textContent = 'Network problem. Your text is kept — press Save to retry.'; ne.hidden = false; end(false, 'Network problem'); })
+        .then(function () { nb.disabled = false; });
+    });
+    ta.addEventListener('input', function () { token = null; });
+  }
+
+  /* ---- one submit per outcome form ---- */
+  root.querySelectorAll('form[data-od-once]').forEach(function (f) {
+    f.addEventListener('submit', function (e) { if (f.getAttribute('data-sent')) { e.preventDefault(); return; } f.setAttribute('data-sent', '1'); f.querySelectorAll('button').forEach(function (b) { b.disabled = true; }); });
+  });
+})();

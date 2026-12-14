@@ -10,6 +10,9 @@ use App\Library\Contacts\ContactDirectory;
 use App\Library\Crm\CrmBoard;
 use App\Library\Crm\CrmBoardFilters;
 use App\Library\Crm\CrmMoney;
+use App\Library\Crm\CrmOpportunityDetail;
+use App\Models\CatalogItem;
+use App\Models\Contacts;
 use App\Library\Crm\CrmOpportunityService;
 use App\Library\Crm\Exceptions\CrmRuleException;
 use App\Library\Crm\Exceptions\CrmStageConflictException;
@@ -22,7 +25,9 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use App\Models\User;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 
 /**
@@ -142,15 +147,119 @@ class CrmOpportunitiesController extends CustomerBaseController
 
         $opportunity = $this->opportunity($business, $opportunityUid);
         $pipeline = CrmPipeline::query()->forBusiness($business)->find($opportunity->pipeline_id) ?? abort(404);
+        $stage = CrmPipelineStage::query()->where('business_id', $business->id)->find($opportunity->stage_id) ?? abort(404);
+        $canManage = Gate::allows(self::MANAGE_PERMISSION);
 
         return view('customer.crm.show', [
             'opportunity' => $opportunity,
             'pipeline' => $pipeline,
-            'stage' => CrmPipelineStage::query()->where('business_id', $business->id)->find($opportunity->stage_id) ?? abort(404),
-            'stages' => $pipeline->activeStages()->get(),
-            'contact' => $opportunity->contact_id === null ? null : ($this->contacts->summaries($business, [(int) $opportunity->contact_id], (int) Auth::id())[(int) $opportunity->contact_id] ?? null),
-            'history' => $opportunity->history()->with('actor:id,first_name,last_name')->limit(100)->get(),
+            'stage' => $stage,
+            'canManage' => $canManage,
+            'detail' => app(CrmOpportunityDetail::class)->build($business, $workspaceUid, $businessUid, $opportunity, $pipeline, $stage, $canManage),
         ]);
+    }
+
+    /**
+     * One inline detail edit from the "saves as you go" card. JSON in, JSON out: the
+     * answer carries the canonical stored value so the page shows what was really saved.
+     * Authorization, tenancy and every validation are re-done here, never trusted from the page.
+     */
+    public function field(Request $request, string $workspaceUid, string $businessUid, string $opportunityUid): JsonResponse
+    {
+        $business = $this->business($workspaceUid, $businessUid);
+        $this->authorize(self::MANAGE_PERMISSION);
+        $opportunity = $this->opportunity($business, $opportunityUid);
+
+        $data = $request->validate([
+            'field' => ['required', Rule::in(['title', 'value', 'event_date', 'package', 'owner', 'contact_status'])],
+            'value' => ['nullable', 'string', 'max:200'],
+        ]);
+        $value = isset($data['value']) ? trim($data['value']) : null;
+        $value = $value === '' ? null : $value;
+        $actor = (int) Auth::id();
+
+        try {
+            switch ($data['field']) {
+                case 'title':
+                    $this->opportunities->rename($opportunity, (string) $value);
+                    break;
+                case 'value':
+                    if ($value !== null && ! preg_match('/^\d{1,3}(,?\d{3})*(\.\d{1,2})?$|^\d+(\.\d{1,2})?$/', $value)) {
+                        throw new CrmRuleException('Enter a number like 1500 or 1500.50.');
+                    }
+                    $this->opportunities->setValue($opportunity, CrmMoney::toMinor($value));
+                    break;
+                case 'event_date':
+                    $this->opportunities->setEventDate($opportunity, $value);
+                    break;
+                case 'package':
+                    $item = $value === null ? null : (CatalogItem::query()->where('business_id', $business->id)->where('type', 'package')->where('uid', $value)->first() ?? abort(404));
+                    $this->opportunities->setPackage($opportunity, $item);
+                    break;
+                case 'owner':
+                    $user = $value === null ? null : (User::query()->where('uid', $value)->first() ?? abort(404));
+                    $this->opportunities->setOwner($opportunity, $user?->id);
+                    break;
+                case 'contact_status':
+                    $status = CrmContactStatus::tryFrom((string) $value) ?? throw new CrmRuleException('Choose a contact status.');
+                    $this->opportunities->setContactStatus($opportunity, $status, actorUserId: $actor);
+                    break;
+            }
+        } catch (CrmRuleException $exception) {
+            return response()->json(['ok' => false, 'message' => $exception->getMessage()], 422);
+        }
+
+        $opportunity->refresh();
+        $detail = ['ok' => true, 'field' => $data['field']];
+
+        if ($data['field'] === 'contact_status') {
+            $detail['activity'] = $this->latestActivityHtml($opportunity);
+        }
+
+        return response()->json($detail + [
+            'value' => CrmMoney::toInput($opportunity->value_minor),
+            'title' => $opportunity->title,
+            'event_date' => $opportunity->event_date?->format('Y-m-d'),
+            'event_date_label' => $opportunity->event_date?->format('D, M j, Y'),
+            'contact_status' => $opportunity->contact_status->value,
+        ]);
+    }
+
+    /** Adds a note to the deal. A repeated `token` answers with the note already saved. */
+    public function note(Request $request, string $workspaceUid, string $businessUid, string $opportunityUid): JsonResponse
+    {
+        $business = $this->business($workspaceUid, $businessUid);
+        $this->authorize(self::MANAGE_PERMISSION);
+        $opportunity = $this->opportunity($business, $opportunityUid);
+
+        $data = $request->validate([
+            'body' => ['required', 'string', 'max:' . \App\Models\CrmOpportunityNote::BODY_MAX],
+            'token' => ['nullable', 'uuid'],
+        ]);
+
+        try {
+            $note = $this->opportunities->addNote($opportunity, $data['body'], (int) Auth::id(), $data['token'] ?? null);
+        } catch (CrmRuleException $exception) {
+            return response()->json(['ok' => false, 'message' => $exception->getMessage()], 422);
+        }
+
+        $note->load('author:id,first_name,last_name');
+
+        return response()->json([
+            'ok' => true,
+            'html' => view('customer.crm.opportunity._event', ['entry' => CrmOpportunityDetail::noteEntry($note)])->render(),
+        ]);
+    }
+
+    private function latestActivityHtml(CrmOpportunity $opportunity): ?string
+    {
+        $history = $opportunity->history()->with('actor:id,first_name,last_name')->first();
+
+        if ($history === null) {
+            return null;
+        }
+
+        return view('customer.crm.opportunity._event', ['entry' => app(CrmOpportunityDetail::class)->historyEntry($history)])->render();
     }
 
     public function update(Request $request, string $workspaceUid, string $businessUid, string $opportunityUid): RedirectResponse
@@ -243,6 +352,8 @@ class CrmOpportunitiesController extends CustomerBaseController
             'opportunity_uid' => (string) $opportunity->uid,
             'stage_uid' => (string) $to->uid,
             'stage' => ['uid' => (string) $to->uid, 'name' => $to->name],
+            'duration' => CrmOpportunityDetail::duration($opportunity->stage_entered_at),
+            'activity' => $moved ? $this->latestActivityHtml($opportunity) : null,
             'source_totals' => $from !== null && ! $from->is($to) ? $describe($stages[$from->id]) : null,
             'target_totals' => $describe($stages[$to->id]),
         ];

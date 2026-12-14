@@ -277,6 +277,6 @@
         syncSend();
     }
 
-    window.MGSnippetsComposer = { canSend: canSend, sync: function () { bind(); paint && paint(); render(); } };
+    window.MGSnippetsComposer = { canSend: canSend, openPicker: function () { openPicker(); }, sync: function () { bind(); paint && paint(); render(); } };
     if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', build); } else { build(); }
 })();
