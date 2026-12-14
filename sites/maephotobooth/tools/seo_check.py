@@ -139,9 +139,13 @@ for path, (f, s) in pages.items():
     else:
         if lb.get("name") != NAME:
             issue("FIX", path, "LocalBusiness name %r differs from the Google profile" % lb.get("name"))
-        for k in ("geo", "openingHoursSpecification", "image", "logo", "hasMap", "address", "telephone"):
+        for k in ("openingHoursSpecification", "image", "logo", "hasMap", "address", "telephone"):
             if k not in lb:
                 issue("FIX", path, "LocalBusiness lacks %s" % k)
+        if set(lb.get("address", {})) - {"@type", "addressLocality", "addressRegion", "addressCountry"}:
+            issue("FIX", path, "LocalBusiness shows more than the town (the owner asked for no street address)")
+        if "geo" in lb:
+            issue("FIX", path, "LocalBusiness has coordinates (the owner asked for no street address)")
         if GBP not in lb.get("sameAs", []):
             issue("FIX", path, "LocalBusiness sameAs lacks the Google profile")
         if "aggregateRating" in lb:
@@ -177,7 +181,7 @@ for path, (f, s) in pages.items():
     if path == "/contact-us":
         if not main.find("iframe"):
             issue("FIX", path, "no map on the contact page")
-        if "Hours" not in text or "Kathleen" not in text:
+        if "Hours" not in text or "Montgomery, IL" not in text:
             issue("FIX", path, "contact page lacks full NAP and hours")
     words = len(text.split())
     if words < 300 and path not in ("/contact-us", "/gallery"):

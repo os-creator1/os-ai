@@ -25,9 +25,10 @@ CONTENT = os.path.join(ROOT, "content")
 OUT = os.path.join(ROOT, "site")
 ORIGIN = "https://maephotobooth.com"
 
-# Name, address, phone, hours and coordinates as they appear on the Google
-# Business Profile (place ID ChIJSZfOYx3pDogRy4V4MKdCUXM, checked 9 Dec 2026).
-# The site uses exactly this name so the page NAP matches the profile.
+# Name, phone and hours as they appear on the Google Business Profile (place ID
+# ChIJSZfOYx3pDogRy4V4MKdCUXM, checked 9 Dec 2026). The site uses exactly this name so the page
+# NAP matches the profile. The owner asked for no street address: the site gives only the town,
+# Montgomery, IL, with no street, ZIP or coordinates, and its maps show the town.
 PLACE_ID = "ChIJSZfOYx3pDogRy4V4MKdCUXM"
 BIZ = {
     "name": "Mae Photo Booths LLC",
@@ -35,16 +36,12 @@ BIZ = {
     "phone": "(630) 233-4716",
     "tel": "+16302334716",
     "email": "maephotobooths@gmail.com",
-    "street": "2106 Kathleen Cir",
     "city": "Montgomery",
     "region": "IL",
-    "zip": "60538",
     "map": "https://maps.app.goo.gl/Rz6cUJ8XBsJKDkMe8",
     "gbp": "https://maps.google.com/?cid=8309496073315452363",
     "gbp_reviews": "https://www.google.com/maps/place/?q=place_id:" + PLACE_ID,
-    "map_embed": "https://maps.google.com/maps?q=Mae+Photo+Booths+LLC,+2106+Kathleen+Cir,+Montgomery,+IL+60538&output=embed",
-    "lat": 41.7218258,
-    "lng": -88.3890267,
+    "map_embed": "https://maps.google.com/maps?q=Montgomery,+IL&output=embed",
     "hours": "Open 24 hours, 7 days a week",
     "category": "Photo booth",
     "facebook": "https://www.facebook.com/p/MAE-Photo-Booths-LLC-61556574276255/",
@@ -617,7 +614,7 @@ def footer_html(ctx):
     def col(title, items):
         return '<div><h2>%s</h2><ul>%s</ul></div>' % (title, "".join('<li><a href="%s">%s</a></li>' % (ctx.url(s), esc(t)) for s, t in items))
 
-    addr = "%s, %s, %s %s" % (BIZ["street"], BIZ["city"], BIZ["region"], BIZ["zip"])
+    addr = "%s, %s" % (BIZ["city"], BIZ["region"])
     return ('<footer class="site-footer"><div class="foot-grid"><div class="foot-brand">'
             '<a class="logo logo--full" href="%s" aria-label="%s home">%s</a>'
             '<p>Let’s make your event unforgettable with %s — rated %s from %s Google reviews for photo booth rental across Illinois.</p>'
@@ -641,9 +638,7 @@ LOCAL_BUSINESS = {
     "logo": ORIGIN + "/assets/logo-light.png",
     "image": ORIGIN + "/" + MEDIA["https://maephotobooth.com/wp-content/uploads/2026/02/image-6-1.webp"]["src"],
     "description": "Mirror, 360, Sky 360 and DSLR digital photo booth rental from Montgomery, IL, serving Chicagoland.",
-    "address": {"@type": "PostalAddress", "streetAddress": BIZ["street"], "addressLocality": BIZ["city"],
-                "addressRegion": BIZ["region"], "postalCode": BIZ["zip"], "addressCountry": "US"},
-    "geo": {"@type": "GeoCoordinates", "latitude": BIZ["lat"], "longitude": BIZ["lng"]},
+    "address": {"@type": "PostalAddress", "addressLocality": BIZ["city"], "addressRegion": BIZ["region"], "addressCountry": "US"},
     "openingHoursSpecification": [{"@type": "OpeningHoursSpecification",
                                    "dayOfWeek": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
                                    "opens": "00:00", "closes": "23:59"}],
@@ -836,20 +831,20 @@ def city_map_band(ctx, slug, tone):
     """Map and nearby areas: the route from our Montgomery base, or the listing itself for the home city."""
     city = city_of(slug)
     if city == BIZ["city"]:
-        src, cap = BIZ["map_embed"], "Mae Photo Booths LLC on Google Maps, %s, %s, %s" % (BIZ["street"], BIZ["city"], BIZ["region"])
+        src, cap = BIZ["map_embed"], "%s, %s on Google Maps" % (BIZ["city"], BIZ["region"])
     else:
         src = ("https://maps.google.com/maps?saddr=%s&daddr=%s&output=embed"
-               % (re.sub(r"\s+", "+", "%s, %s, %s %s" % (BIZ["street"], BIZ["city"], BIZ["region"], BIZ["zip"])), city.replace(" ", "+") + ",+IL"))
+               % ("%s,+%s" % (BIZ["city"], BIZ["region"]), city.replace(" ", "+") + ",+IL"))
         cap = "Route from our Montgomery base to %s, IL" % city
     near = "".join('<a href="%s"><span>Photo booth rental in %s, IL</span><span class="arrow" aria-hidden="true">→</span></a>'
                    % (ctx.url("locations_%s-il" % c.lower().replace(" ", "-")), c) for c in NEARBY[city])
     return ('<section class="band%s"><div class="wrap split"><div class="split-head"><p class="eyebrow">Getting to you</p>'
-            '<h2 class="h2">%s and nearby areas</h2><p class="prose" style="margin-top:14px">%s is based at %s, %s, %s %s. '
+            '<h2 class="h2">%s and nearby areas</h2><p class="prose" style="margin-top:14px">%s is based in %s, %s. '
             '<a href="%s" rel="noopener">See us on Google</a>.</p><div class="linklist" style="margin-top:24px">%s'
             '<a href="%s"><span>All service areas</span><span class="arrow" aria-hidden="true">→</span></a></div></div>'
             '<div class="split-body"><figure class="map"><iframe src="%s" title="%s" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>'
             '<figcaption>%s</figcaption></figure></div></div></section>'
-            % (" band--alt" if tone else "", city, esc(BIZ["name"]), BIZ["street"], BIZ["city"], BIZ["region"], BIZ["zip"],
+            % (" band--alt" if tone else "", city, esc(BIZ["name"]), BIZ["city"], BIZ["region"],
                esc(BIZ["gbp"]), near, ctx.url("locations"), esc(src), esc(cap), esc(cap)))
 
 
@@ -1141,14 +1136,14 @@ def build_contact():
     slug = "contact-us"
     ctx = Ctx(slug)
     seo = SEO[slug]
-    addr = "%s, %s, %s %s" % (BIZ["street"], BIZ["city"], BIZ["region"], BIZ["zip"])
+    addr = "%s, %s" % (BIZ["city"], BIZ["region"])
     areas = "".join('<a href="%s"><span>Photo booth rental in %s</span><span class="arrow" aria-hidden="true">→</span></a>'
                     % (ctx.url(s), esc(t)) for s, t in LOCATIONS)
     details = ('<dl class="nap">'
                '<div><dt>Business</dt><dd>%s</dd></div>'
                '<div><dt>Call or text</dt><dd><a href="tel:%s">%s</a></dd></div>'
                '<div><dt>Email</dt><dd><a href="mailto:%s">%s</a></dd></div>'
-               '<div><dt>Address</dt><dd><a href="%s" rel="noopener">%s</a></dd></div>'
+               '<div><dt>Based in</dt><dd><a href="%s" rel="noopener">%s</a></dd></div>'
                '<div><dt>Hours</dt><dd>%s</dd></div>'
                '<div><dt>Reviews</dt><dd><a href="%s" rel="noopener">%s ★ from %s Google reviews</a> · <a href="%s" rel="noopener">Facebook</a></dd></div>'
                '</dl>' % (esc(BIZ["name"]), BIZ["tel"], BIZ["phone"], BIZ["email"], BIZ["email"], esc(BIZ["gbp"]), addr, BIZ["hours"],
@@ -1158,9 +1153,9 @@ def build_contact():
             + '<section class="band"><div class="wrap split"><div class="split-head"><p class="eyebrow">Reach us</p>'
               '<h2 class="h2">%s</h2>%s<div class="btns" style="margin-top:28px"><a class="btn" href="%s" rel="noopener">Find us on Google</a>'
               '<a class="btn" href="%s" rel="noopener">Write a Google review</a></div></div>'
-              '<div class="split-body"><figure class="map"><iframe src="%s" title="%s on Google Maps" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>'
-              '<figcaption>%s on Google Maps</figcaption></figure></div></div></section>'
-            % (esc(BIZ["name"]), details, esc(BIZ["gbp"]), esc(BIZ["review"]), esc(BIZ["map_embed"]), esc(BIZ["name"]), esc(BIZ["name"]))
+              '<div class="split-body"><figure class="map"><iframe src="%s" title="%s, %s on Google Maps" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>'
+              '<figcaption>Based in %s, %s, serving all of Chicagoland</figcaption></figure></div></div></section>'
+            % (esc(BIZ["name"]), details, esc(BIZ["gbp"]), esc(BIZ["review"]), esc(BIZ["map_embed"]), BIZ["city"], BIZ["region"], BIZ["city"], BIZ["region"])
             + '<section class="band band--alt"><div class="wrap split"><div class="split-head"><p class="eyebrow">Service area</p>'
               '<h2 class="h2">Montgomery and all of Chicagoland</h2><p class="prose" style="margin-top:14px">We are based in Montgomery and bring our booths '
               'to Kane, Kendall, DuPage, Will and Cook counties. If your venue is not listed, call us with your location; we serve a wide radius.</p></div>'
