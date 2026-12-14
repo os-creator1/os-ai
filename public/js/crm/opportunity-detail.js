@@ -1,6 +1,8 @@
 /* CRM opportunity detail: inline saves, stage moves and notes. No dependencies.
    Every request is re-authorised by the server; this script only drives the UI.
    - Saves for one field are sent one at a time, in order; only the newest waiting edit is sent.
+   - Every successful save updates the field's stored value (ctx.stored); the input is repainted
+     (ctx.done) only when no newer edit is waiting, and a failure restores the latest stored value.
    - On failure the user's input is kept and the field is flagged, never reverted silently. */
 (function () {
   'use strict';
@@ -54,7 +56,8 @@
       var superseded = !!queued[name]; // a newer edit decides what the field shows
       if (res.ok) {
         prependActivity(res.activity);
-        if (!superseded) { saved[name] = value; ctx.done(res); }
+        saved[name] = value; if (ctx.stored) { ctx.stored(res); }
+        if (!superseded) { ctx.done(res); }
         end(true);
       } else if (superseded) {
         end(true);
@@ -81,7 +84,8 @@
       var v = mi.value.trim(); if (v === (sent || '')) { return; }
       money.classList.remove('is-err'); sent = v;
       save('value', v, {
-        done: function (r) { saved.value = r.value; if (mi.value.trim() === v) { mi.value = r.value; sent = r.value; } },
+        stored: function (r) { saved.value = r.value; },
+        done: function (r) { if (mi.value.trim() === v) { mi.value = r.value; sent = r.value; } },
         fail: function () { sent = saved.value; money.classList.add('is-err'); }
       });
     };
@@ -94,18 +98,19 @@
 
   var seg = field('contact_status');
   if (seg) {
+    var segOn = seg.querySelector('.on'); saved.contact_status = segOn ? segOn.getAttribute('data-value') : '';
     seg.addEventListener('click', function (e) {
       var b = e.target.closest('button'); if (!b || b.disabled || b.classList.contains('on')) { return; }
-      var prev = seg.querySelector('.on');
       var set = function (btn) { seg.querySelectorAll('button').forEach(function (x) { var on = x === btn; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on ? 'true' : 'false'); }); };
       set(b);
       save('contact_status', b.getAttribute('data-value'), {
-        done: function (r) {
-          var cur = seg.querySelector('[data-value="' + r.contact_status + '"]'); if (cur) { set(cur); }
+        stored: function (r) {
+          saved.contact_status = r.contact_status;
           var pill = root.querySelector('[data-od-contact-pill]');
           if (pill) { var inC = r.contact_status === 'in_contact'; pill.textContent = inC ? 'In contact' : 'No contact yet'; pill.classList.toggle('g', inC); pill.classList.toggle('a', !inC); }
         },
-        fail: function () { if (prev) { set(prev); } }
+        done: function (r) { var cur = seg.querySelector('[data-value="' + r.contact_status + '"]'); if (cur) { set(cur); } },
+        fail: function () { var cur = seg.querySelector('[data-value="' + saved.contact_status + '"]'); if (cur) { set(cur); } }
       });
     });
   }
@@ -119,7 +124,8 @@
     di.addEventListener('change', function () {
       var v = di.value;
       save('event_date', v, {
-        done: function (r) { saved.event_date = r.event_date || ''; di.value = r.event_date || ''; if (r.event_date_label) { dl.textContent = r.event_date_label; dl.classList.remove('od-add'); } else { dl.innerHTML = addHtml; dl.classList.add('od-add'); } },
+        stored: function (r) { saved.event_date = r.event_date || ''; if (r.event_date_label) { dl.textContent = r.event_date_label; dl.classList.remove('od-add'); } else { dl.innerHTML = addHtml; dl.classList.add('od-add'); } },
+        done: function (r) { di.value = r.event_date || ''; },
         fail: function () { date.classList.add('is-err'); }
       });
       date.classList.remove('is-err');
@@ -139,8 +145,8 @@
       if (av) { av.hidden = empty; if (!empty) { av.textContent = label.textContent.split(/\s+/).filter(Boolean).slice(0, 2).map(function (w, i, a) { return (i === 0 || i === a.length - 1) ? w.charAt(0).toUpperCase() : ''; }).join(''); } }
     };
     sel.addEventListener('change', function () {
-      var prev = saved[name]; paint(); wrap.classList.remove('is-err');
-      save(name, sel.value, { done: function () { saved[name] = sel.value; }, fail: function () { sel.value = prev; paint(); wrap.classList.add('is-err'); } });
+      paint(); wrap.classList.remove('is-err');
+      save(name, sel.value, { done: function () {}, fail: function () { sel.value = saved[name]; paint(); wrap.classList.add('is-err'); } });
     });
   }
   selectField('package'); selectField('owner');
@@ -159,7 +165,11 @@
       if (ri.getAttribute('data-cancel')) { ri.removeAttribute('data-cancel'); close(); return; }
       var v = ri.value.trim();
       if (v === rsaved || v === '') { ri.value = rsaved; close(); return; }
-      save('title', v, { done: function (r) { rsaved = r.title; rt.textContent = r.title; ri.value = r.title; close(); document.title = r.title; }, fail: function () { ri.hidden = false; rt.hidden = true; rb.hidden = true; ri.focus(); } });
+      save('title', v, {
+        stored: function (r) { rsaved = r.title; rt.textContent = r.title; document.title = r.title; },
+        // Text typed while the save was pending is kept, and the editor stays open for it.
+        done: function (r) { if (ri.value.trim() === v) { ri.value = r.title; close(); } },
+        fail: function () { ri.hidden = false; rt.hidden = true; rb.hidden = true; ri.focus(); } });
     });
   }
 
