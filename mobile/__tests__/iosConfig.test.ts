@@ -14,6 +14,18 @@ describe('iPhone private install (EAS Ad Hoc, ios-internal)', () => {
     expect(JSON.stringify(p)).not.toMatch(/staging|localhost|127\.0\.0\.1|10\.0\.2\.2|example|invalid/i);
   });
 
+  it('has a store-distribution profile for TestFlight against production, and a matching submit profile', () => {
+    const t = eas.build['ios-testflight'];
+    expect(t.distribution).toBe('store');
+    expect(t.developmentClient).toBe(false);
+    expect(t.ios.simulator).toBe(false);
+    expect(t.autoIncrement).toBe(true);
+    expect(t.env.EXPO_PUBLIC_API_URL).toBe('https://getmotiongrove.com');
+    expect(JSON.stringify(t)).not.toMatch(/staging|localhost|127\.0\.0\.1|10\.0\.2\.2|example|invalid/i);
+    expect(eas.submit['ios-testflight'].ios).toBeDefined();
+    expect(eas.cli.appVersionSource).toBe('remote'); // build numbers are counted by EAS, so each upload is unique
+  });
+
   it('keeps the existing profiles untouched', () => {
     expect(Object.keys(eas.build)).toEqual(expect.arrayContaining(['development', 'development-simulator', 'preview', 'production']));
     expect(eas.build.production.env.EXPO_PUBLIC_API_URL).toBe('https://getmotiongrove.com');

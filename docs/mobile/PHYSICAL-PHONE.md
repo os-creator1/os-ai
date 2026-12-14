@@ -57,6 +57,24 @@ Optional, configurable afterwards (the app installs and works without them): **p
 create it during the first build) and **calls while the app is closed** (PushKit/CallKit + a VoIP push certificate; not built yet).
 Calls inside the open app, and an active call after locking the screen (`UIBackgroundModes: audio`), work without them.
 
+## iPhone via TestFlight (`ios-testflight`)
+Same app, delivered through Apple's TestFlight instead of per-device Ad Hoc signing: testers need no UDID registration, only the
+TestFlight app. Internal testing (your own App Store Connect team, up to 100 people) needs no Apple review; external testers need
+Beta App Review. Prerequisites: an **active** Apple Developer Program membership (activation can take a day or two after purchase) and
+an app record for `com.motiongrove.mobile` in App Store Connect (`eas submit` offers to create it on first use).
+
+1. Build for the store: `npx eas-cli@latest build --platform ios --profile ios-testflight` (the first run asks for Apple sign-in to
+   create the distribution certificate, App Store profile and push key).
+2. Upload: `npx eas-cli@latest submit --platform ios --profile ios-testflight` (pick the build). Add `"ascAppId"` to
+   `submit.ios-testflight.ios` in `mobile/eas.json` once the App Store Connect app exists, so later submits never prompt for it.
+   For unattended submits, set up an App Store Connect **team** API key (`eas credentials` → App Store Connect API key).
+3. App Store Connect → TestFlight: wait for processing (about 10–15 minutes), add yourself/testers to an Internal group, install.
+
+Already in place for review/upload: export-compliance flag (`ITSAppUsesNonExemptEncryption: false`), usage strings for microphone,
+camera and photos, an opaque 1024×1024 icon (the generated iOS icon has no alpha channel), bundle id, `distribution: store`,
+remotely counted build numbers. Still needed in App Store Connect (not code): the app record, and for external testers a privacy
+policy URL and test notes with a demo login (`docs/mobile/APP-REVIEW-ACCOUNT.md`).
+
 ## Verify on the phone
 Sign in (for a 2FA user: enter the emailed code; try a wrong code, *Send a new code*, *Use a backup code* and
 *Back to sign in*) → pick the Business → conversations list shows only that Business → open a thread → contact profile → Calls shows

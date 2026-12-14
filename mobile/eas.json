@@ -19,9 +19,19 @@
       "ios": { "simulator": false, "buildConfiguration": "Release" },
       "env": { "EXPO_PUBLIC_API_URL": "https://getmotiongrove.com" }
     },
+    "ios-testflight": {
+      "distribution": "store",
+      "developmentClient": false,
+      "autoIncrement": true,
+      "ios": { "simulator": false, "buildConfiguration": "Release" },
+      "env": { "EXPO_PUBLIC_API_URL": "https://getmotiongrove.com" }
+    },
     "production": {
       "autoIncrement": true,
       "env": { "EXPO_PUBLIC_API_URL": "https://getmotiongrove.com" }
     }
+  },
+  "submit": {
+    "ios-testflight": { "ios": {} }
   }
 }
