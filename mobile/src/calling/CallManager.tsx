@@ -4,6 +4,9 @@ import { createDeviceRingback, type RingbackFactory } from './ringback';
 import type { CallInvite, LiveCall, PlaceTarget } from '../api/voice';
 import { useAuth } from '../auth/AuthContext';
 import type { LegState, VoiceClient, VoiceClientFactory, VoiceLeg } from './voiceClient';
+import { nativeCalls } from './native/registry';
+import { getNativeToken } from './native/token';
+import { enableNativeCalls } from './native/register';
 
 export type Phase = 'idle' | 'incoming' | 'answering' | 'dialing' | 'ringing' | 'connected' | 'ended';
 export type CallView = {
@@ -149,10 +152,14 @@ export function CallManager({ children, createClient, ensureMic = defaultEnsureM
       return;
     }
     if (!scope) { leg.hangup(); return; }
+    // The OS call screen (CallKit / Telecom) is resolving this very call: it owns the audio. Stay out WITHOUT rejecting: a reject from this
+    // socket could end the call for the native one too.
+    if (nativeCalls.busy()) return;
     let ringing: LiveCall[] = [];
     try { ringing = await api.callsIncoming(scope); } catch { /* treated as not ringing */ }
     const first = ringing[0];
     if (!first) { leg.hangup(); return; } // never answer a leg the server does not say is ringing this person
+    if (nativeCalls.handles(first.id)) return;
     legRef.current = leg;
     setCall({ phase: 'incoming', direction: 'inbound', callUid: first.id, name: first.contact?.name ?? null, phone: first.contact?.phone ?? first.caller, muted: false, connectedAt: null, message: null, legReady: true });
     legOff.current = leg.onState((st) => { if (st === 'ended' && callRef.current?.phase === 'incoming') finish('Missed call.'); });
@@ -170,11 +177,13 @@ export function CallManager({ children, createClient, ensureMic = defaultEnsureM
 
     const start = async () => {
       setLine('connecting');
+      // Native incoming calls (closed-app ringing): registers this phone's wake-up address. Never blocks or fails the line.
+      void enableNativeCalls(api, scope, business?.name ?? null).catch(() => undefined);
       try {
         const s = await api.callSession(scope);
         if (cancelled) return;
         sessionRef.current = s.session_id;
-        await client.connect(s.login_token);
+        await client.connect(s.login_token, { pushToken: getNativeToken() });
         if (cancelled) return;
         setLine('ready');
         const heartbeat = () => {
@@ -192,6 +201,7 @@ export function CallManager({ children, createClient, ensureMic = defaultEnsureM
       cancelled = true;
       if (beat) clearInterval(beat);
       offIn(); offErr();
+      try { client.disablePush?.(); } catch { /* ignore */ } // this phone stops being woken for the Business it is leaving
       client.disconnect();
       clientRef.current = null; sessionRef.current = null;
       stopPoll(); legOff.current?.(); legOff.current = null; legRef.current = null; pendingOutRef.current = null;
@@ -258,7 +268,7 @@ export function CallManager({ children, createClient, ensureMic = defaultEnsureM
       if (open) { setInvite(open); return; }
     }
     const ringing = await api.callsIncoming(scope).catch(() => [] as LiveCall[]);
-    if (ringing[0] && !callRef.current) {
+    if (ringing[0] && !callRef.current && !nativeCalls.handles(ringing[0].id)) {
       const c = ringing[0];
       setCall({ phase: 'incoming', direction: 'inbound', callUid: c.id, name: c.contact?.name ?? null, phone: c.contact?.phone ?? c.caller, muted: false, connectedAt: null, message: null, legReady: legRef.current !== null });
     }

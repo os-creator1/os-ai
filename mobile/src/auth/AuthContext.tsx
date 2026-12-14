@@ -5,6 +5,7 @@ import { createApi, type Api } from '../api/client';
 import type { Business, LoginResult, Me, Scope, TwoFactorChallenge, TwoFactorMethod } from '../api/types';
 import { apiBaseUrl, assertSecureOrigin } from '../config';
 import { registerForPush } from '../notifications/registerDevice';
+import { disableNativeCalls } from '../calling/native/register';
 import * as store from './storage';
 
 type State = {
@@ -59,6 +60,7 @@ export function AuthProvider({ children, apiOverride }: { children: React.ReactN
     setScope(null);
     setRestoreError(null);
     await store.clearSession();
+    await disableNativeCalls().catch(() => undefined); // nothing of the previous account may keep ringing this phone
   }, []);
 
   const api = useMemo<Api>(() => {

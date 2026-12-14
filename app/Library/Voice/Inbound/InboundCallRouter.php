@@ -229,8 +229,13 @@ final class InboundCallRouter
 
         $ids = [];
         // Inbound routing is platform-managed only: an agency's own-Telnyx (BYO) softphone credential is never rung from here.
+        // A phone with a registered native call address (PushKit / FCM) is reachable even with no open app: Telnyx wakes it when this leg
+        // is dialled. Everyone else still needs a fresh presence heartbeat.
+        $native = app(\App\Library\Mobile\MobileRecipients::class)->nativeCallUserIds();
         $rows = BusinessVoiceBrowserCredential::query()->where('business_id', $business->id)->where('agency_prospecting_channel_id', 0)
-            ->where('expires_at', '>', now())->where('presence_at', '>', $fresh)->orderByDesc('presence_at')->get();
+            ->where('expires_at', '>', now())
+            ->where(fn ($q) => $q->where('presence_at', '>', $fresh)->orWhereIn('user_id', $native))
+            ->orderByDesc('presence_at')->get();
         foreach ($rows as $row) {
             $user = User::query()->find($row->user_id);
             if ($user === null || in_array((int) $user->id, $busy, true)

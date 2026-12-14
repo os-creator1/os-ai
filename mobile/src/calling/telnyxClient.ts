@@ -35,11 +35,16 @@ export function createTelnyxClient(): VoiceClient {
   let rtc: any = null;
   const incoming = new Set<(leg: VoiceLeg) => void>();
   const errors = new Set<(m: string) => void>();
+  let pendingPush: unknown = null;
 
   return {
-    async connect(loginToken: string) {
+    processPush(payload: unknown) { pendingPush = payload; },
+    disablePush() { try { rtc?.disablePushNotification?.(); } catch { /* ignore */ } },
+    async connect(loginToken: string, opts?: { pushToken?: string | null }) {
       rtc?.disconnect?.();
-      rtc = new TelnyxRTC({ login_token: loginToken });
+      // The wake-up address is passed to Telnyx at login: that is what lets Telnyx push this phone when a call is dialled to it.
+      rtc = new TelnyxRTC({ login_token: loginToken, ...(opts?.pushToken ? { pushNotificationDeviceToken: opts.pushToken, pushWhenActive: true } : {}) });
+      if (pendingPush) { rtc.processVoIPNotification?.(pendingPush); pendingPush = null; }
       rtc.on('telnyx.call.incoming', (call: any) => { const leg = wrap(call); incoming.forEach((cb) => cb(leg)); });
       rtc.on('telnyx.client.error', (e: unknown) => errors.forEach((cb) => cb(e instanceof Error ? e.message : 'Calling connection error')));
       await new Promise<void>((resolve, reject) => {

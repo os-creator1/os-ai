@@ -34,7 +34,7 @@ describe('iPhone private install (EAS Ad Hoc, ios-internal)', () => {
   it('declares the iOS identity, the permissions it asks for and the audio background mode for calls', () => {
     const ios = (config as any).ios;
     expect(ios.bundleIdentifier).toBe('com.motiongrove.mobile');
-    expect(ios.infoPlist.UIBackgroundModes).toEqual(['audio']);
+    expect(ios.infoPlist.UIBackgroundModes).toEqual(['audio', 'voip']); // voip = PushKit closed-app ringing
     expect(ios.infoPlist.NSMicrophoneUsageDescription).toMatch(/microphone/i);
     const plugins = JSON.stringify((config as any).plugins);
     expect(plugins).toMatch(/expo-image-picker/);
@@ -43,5 +43,30 @@ describe('iPhone private install (EAS Ad Hoc, ios-internal)', () => {
     expect(plugins).toMatch(/expo-notifications/);
     expect(plugins).toMatch(/react-native-webrtc/);
     expect((config as any).owner).toBe('getmotiongrove');
+  });
+});
+
+describe('native incoming calls build contract', () => {
+  const cfg = require('../app.config').default;
+  const names = (cfg.plugins as any[]).map((p) => (Array.isArray(p) ? p[0] : p));
+
+  it('registers the PushKit/CallKit and Telecom plugins, our plugin BEFORE callkeep\'s (mods run in reverse)', () => {
+    expect(names).toContain('@config-plugins/react-native-callkeep');
+    expect(names).toContain('./plugins/withNativeCalls');
+    expect(names.indexOf('./plugins/withNativeCalls')).toBeLessThan(names.indexOf('@config-plugins/react-native-callkeep'));
+  });
+
+  it('asks Android for the telephony and lock-screen permissions closed-app ringing needs', () => {
+    const perms = require('../plugins/withNativeCalls');
+    expect(typeof perms).toBe('function');
+    for (const p of ['android.permission.USE_FULL_SCREEN_INTENT', 'android.permission.RECORD_AUDIO', 'android.permission.POST_NOTIFICATIONS']) expect(cfg.android.permissions).toContain(p);
+  });
+
+  it('the iOS AppDelegate extension reports to CallKit before completing the VoIP push', () => {
+    const ext: string = require('../plugins/withNativeCalls').SWIFT_EXTENSION;
+    expect(ext).toContain('PKPushRegistryDelegate');
+    expect(ext.indexOf('RNCallKeep.reportNewIncomingCall')).toBeGreaterThan(-1);
+    expect(ext.indexOf('RNCallKeep.reportNewIncomingCall')).toBeLessThan(ext.indexOf('completion()'));
+    expect(ext).toContain('fromPushKit: true');
   });
 });
