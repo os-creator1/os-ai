@@ -67,6 +67,15 @@ class OutreachQuestionMatcher
     /** A question joined to the next one by "and"/"also"/"plus" — split only when a new question starts. */
     private const JOINER = '/\s*,?\s+(?:and|also|plus|&)\s+(?=(?:what|what\'s|whats|how|who|where|when|why|which|do|does|did|is|are|can|could|will|would|should|i\'d like|id like|i would like|i want|tell me|send me|please)\b)/iu';
 
+    /**
+     * A conversational greeting is small talk, never a request: "How are you?", "How you doing.", "What's up".
+     * Matched on the whole normalised text, so "How are you, and what do you charge?" keeps its real question.
+     */
+    private const GREETING = '/^(?:how (?:are|r) (?:you|u|ya)(?: doing| today| these days| tonight)?|how you doing|how ya doing|how u doing|how is it going|hows it going|how s it going|how are things|how is everything|hows everything|how s everything|how have you been|how is your (?:day|week|evening)|hows your (?:day|week|evening)|how s your (?:day|week|evening)|how do you do|what s up|whats up|wassup|sup)(?: today| there| guys| friend)?$/u';
+
+    /** The same greetings as a leading clause of a longer message ("Hi, how are you doing, what is the price"). */
+    private const LEADING_GREETING = '/^(?:(?:hi|hey|hello|hiya|howdy)[\s,!.]+)?(?:how (?:are|r) (?:you|u|ya)(?: doing| today)?|how you doing|how ya doing|how is it going|hows it going|how s it going|what s up|whats up)(?:[,!.?]+\s*(?:and\s+)?|\s+and\s+)/iu';
+
     private const DEFERRAL = '/\b(before (we|i) (do that|do this|book|schedule|hop on|jump on|get on|set (that|this|anything) up|talk|chat|go any further|commit)|before (that|then|anything else|booking|scheduling|a call)|not ready (to|yet|for)|hold off)\b/u';
 
     public function __construct(
@@ -88,7 +97,7 @@ class OutreachQuestionMatcher
 
         foreach ($pieces as $piece) {
             foreach (preg_split(self::JOINER, $piece) ?: [] as $part) {
-                $part = trim($part, " \t,");
+                $part = self::withoutLeadingGreeting(trim($part, " \t,"));
 
                 if ($part !== '' && self::isRequest($part)) {
                     $out[] = $part;
@@ -103,11 +112,24 @@ class OutreachQuestionMatcher
         return $out;
     }
 
+    /** "Hi, how are you doing, what do you charge" -> "what do you charge"; a greeting on its own is left for isRequest to refuse. */
+    private static function withoutLeadingGreeting(string $part): string
+    {
+        $rest = preg_replace(self::LEADING_GREETING, '', $part) ?? $part;
+
+        return trim($rest) === '' ? $part : trim($rest);
+    }
+
     public static function isRequest(string $text): bool
     {
         $norm = preg_replace(self::LEADING_FILLER, '', OutreachIntentClassifier::normalise($text)) ?? '';
 
         if ($norm === '') {
+            return false;
+        }
+
+        // Small talk is never an unanswered question for the owner, with or without a question mark.
+        if (preg_match(self::GREETING, $norm) === 1) {
             return false;
         }
 

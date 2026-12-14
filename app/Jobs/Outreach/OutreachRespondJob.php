@@ -6,6 +6,7 @@ use App\Jobs\Base;
 use App\Library\AgencyOutreach\OutreachClassification;
 use App\Library\AgencyOutreach\OutreachDecision;
 use App\Library\AgencyOutreach\OutreachEligibility;
+use App\Library\AgencyOutreach\OutreachInboundGroup;
 use App\Library\AgencyOutreach\OutreachInboundLedger;
 use App\Library\AgencyOutreach\OutreachQuestionMatcher;
 use App\Library\AgencyOutreach\OutreachUnansweredQuestions;
@@ -41,6 +42,12 @@ use App\Models\AgencyProspectMessage;
  *           decision was made from, eligibility re-check at send time (AI paused, campaign
  *           active, prospect active, Blacklists, owner already replied by hand ...), ledger
  *           claim under `outreach:reply:{inboundMessageId}`, canonical send, settle
+ *
+ * Consecutive messages: everything the prospect has sent that is still unanswered is read as ONE reply
+ * (OutreachInboundGroup), oldest first. The responder of the NEWEST pending message owns the group and answers
+ * once, under that message's reply key; an older message's job stands down without consuming it. Every row of
+ * the group ends `handled` together, so the sequence advances at most one step per answered group.
+ * A message that arrives while the answer is being sent leaves the group pending for its own responder.
  *
  * `$tries = 1` (Base): a second run for the same inbound finds the reply key claimed and
  * does nothing, which is what makes a redelivered event or a duplicated job harmless.
@@ -98,10 +105,39 @@ class OutreachRespondJob extends Base
             return;
         }
 
+        // An owner's manual reply ends the turn: messages it answered are retired, never folded into the next reply.
+        $boundary = $this->manualReplyAt($member);
+
+        if ($boundary !== null) {
+            $answered = AgencyProspectMessage::query()
+                ->where('campaign_member_id', $member->id)
+                ->where('workspace_id', $member->workspace_id)
+                ->where('direction', AgencyProspectMessage::DIRECTION_INBOUND)
+                ->where('status', '!=', OutreachInboundLedger::STATUS_HANDLED)
+                ->where('created_at', '<', $boundary)
+                ->pluck('id')->map(static fn ($id): int => (int) $id)->all();
+
+            $ledger->markGroupHandled($answered, null, 'manual_reply_sent');
+
+            if (in_array((int) $inbound->id, $answered, true)) {
+                return;
+            }
+        }
+
+        $group = OutreachInboundGroup::through($member->id, (int) $member->workspace_id, $inbound->id, $boundary);
+
+        // A newer unanswered message exists: its own responder answers the whole group, this older one stands
+        // down WITHOUT being consumed (a lost newer job is re-queued by outreach:recover-pending-replies).
+        if ($group === null || OutreachInboundGroup::newerPendingExists($member->id, (int) $member->workspace_id, $inbound->id)) {
+            return;
+        }
+
+        $handled = static fn (?string $intent, ?string $reason) => $ledger->markGroupHandled($group->ids(), $intent, $reason);
+
         // Opener-only: the owner answers. A reply job queued before the mode was set (or by a redelivery)
         // stops here, before eligibility, classification, the answer matcher or any model call.
         if ($member->campaign?->isOpenerOnly()) {
-            $ledger->markHandled($inbound->id, null, 'opener_only');
+            $handled(null, 'opener_only');
 
             return;
         }
@@ -109,15 +145,7 @@ class OutreachRespondJob extends Base
         $eligible = $eligibility->check($member, true);
 
         if (! $eligible->ok()) {
-            $ledger->markHandled($inbound->id, null, $eligible->reason);
-
-            return;
-        }
-
-        // A newer message from the prospect supersedes this reply: answering the older one now would
-        // be a stale reply. The newest message has its own due moment and answers the conversation.
-        if ($this->hasNewerInbound($member->id, $inbound->id)) {
-            $ledger->markHandled($inbound->id, null, 'superseded_by_newer_inbound');
+            $handled(null, $eligible->reason);
 
             return;
         }
@@ -128,16 +156,25 @@ class OutreachRespondJob extends Base
             ->where('intent', 'link_resend')
             ->exists();
 
-        $classification = OutreachClassification::of((string) $inbound->body, $linkRepeatUsed);
+        $body = $group->body();
+        $classification = $group->classification($linkRepeatUsed);
 
         // A call invitation that was accepted, or answered with a time, is a scheduling exchange: it is handled here, against
         // the Agency's real calendar, BEFORE FAQ matching, the unknown-question queue or another sales CTA. Anything that is
         // not a scheduling reply (null) continues below exactly as before. A stop (opt-out / rejection) is never scheduling.
         if ($classification->stop === OutreachStopClassifier::NONE) {
-            $scheduled = $scheduler->handle($member, $inbound, $eligible);
+            $scheduled = $scheduler->handle($member, $group->asSchedulingInbound(), $eligible);
 
             if ($scheduled !== null) {
-                $ledger->markHandled($inbound->id, OutreachScheduler::INTENT, $scheduled->reason);
+                // A newer message arrived while the scheduling reply was prepared: its responder takes the group.
+                if ($scheduled->reason === 'superseded_by_newer_inbound') {
+                    return;
+                }
+
+                // The scheduling reply answers the newest message only. A request in an EARLIER message of the group
+                // was not addressed by it, so it goes to the owner's Unanswered questions instead of vanishing.
+                $unansweredQueue->record($member, $inbound, OutreachQuestionMatcher::requests($group->earlier()));
+                $handled(OutreachScheduler::INTENT, $scheduled->reason);
 
                 return;
             }
@@ -146,17 +183,18 @@ class OutreachRespondJob extends Base
         $sequence = OutreachSequence::forCampaign($eligible->workspace, $eligible->campaign);
         $faq = OutreachFaq::forWorkspace($eligible->workspace);
         $campaignId = $member->campaign_id === null ? null : (int) $member->campaign_id;
-        $plan = $matcher->match($faq, (string) $inbound->body, $campaignId);
+        $plan = $matcher->match($faq, $body, $campaignId);
         $decision = OutreachStageMachine::decide($member->stage, $classification, $sequence, $sequence->sentIdsFor($member), $plan->hasRequests());
 
         if ($decision->stops()) {
             $stops->apply($member, $decision->action === OutreachDecision::OPT_OUT, $inbound->id);
+            $handled($decision->action === OutreachDecision::OPT_OUT ? 'opt_out' : 'rejected', $decision->action === OutreachDecision::OPT_OUT ? 'opted_out' : 'rejected');
 
             return;
         }
 
         if (! $decision->sends()) {
-            $ledger->markHandled($inbound->id, $classification->intent, $decision->reason);
+            $handled($classification->intent, $decision->reason);
 
             return;
         }
@@ -171,11 +209,11 @@ class OutreachRespondJob extends Base
         // A plain "no" must not be answered with "Great!" or a booking pitch: hold it for the owner.
         if ($decision->action === OutreachDecision::SEND_STAGE
             && $decision->stepId !== null
-            && OutreachStepTone::isBareNegative((string) $inbound->body)) {
+            && $group->endsNegative()) {
             $stepBody = (string) ($sequence->find($decision->stepId)['body'] ?? '');
 
             if (OutreachStepTone::assumesYes($stepBody) || OutreachStepTone::isBookingPitch($stepBody)) {
-                $ledger->markHandled($inbound->id, $classification->intent, 'negative_reply_held');
+                $handled($classification->intent, 'negative_reply_held');
 
                 return;
             }
@@ -186,7 +224,7 @@ class OutreachRespondJob extends Base
         if ($plan->unresolved !== []
             && $faq->fallback() === OutreachFaq::FALLBACK_AI
             && OutreachScript::forWorkspace($eligible->workspace)->aiEnabled()) {
-            $plan = $matcher->resolveWithAi($plan, $faq, $eligible->workspace, (string) $inbound->body, $campaignId, (int) $inbound->id);
+            $plan = $matcher->resolveWithAi($plan, $faq, $eligible->workspace, $body, $campaignId, (int) $inbound->id);
         }
 
         $composed = $composer->compose(
@@ -199,6 +237,7 @@ class OutreachRespondJob extends Base
             $sequence->deliveredByContent($member),
             $plan,
             $eligible->campaign,
+            $body,
         );
 
         // Recorded once per (inbound, wording) whatever happens to the reply; teaching from the
@@ -206,7 +245,7 @@ class OutreachRespondJob extends Base
         $unansweredQueue->record($member, $inbound, $composed->unanswered);
 
         if (! $composed->hasText()) {
-            $ledger->markHandled($inbound->id, $classification->intent, $composed->reason);
+            $handled($classification->intent, $composed->reason);
 
             return;
         }
@@ -223,7 +262,13 @@ class OutreachRespondJob extends Base
             scriptVersion: OutreachScript::forCampaign($eligible->workspace, $eligible->campaign)->version(),
             suppressAfterManualReply: true,
             stepId: $composed->stepDeferred ? null : $decision->stepId,
-        ), fn () => $this->hasNewerInbound($member->id, $inbound->id) ? 'superseded_by_newer_inbound' : null);
+        ), fn () => OutreachInboundGroup::supersededFor($member->id, (int) $member->workspace_id, $inbound->id) ? 'superseded_by_newer_inbound' : null);
+
+        // A message that arrived while this answer was being prepared: nothing was sent and nothing is consumed;
+        // the newer message's responder answers the whole group, this one included.
+        if (! $result->claimed() && $result->skipReason === 'superseded_by_newer_inbound') {
+            return;
+        }
 
         // 'already_claimed' means a concurrent run owns this reply: it is not a reason for silence.
         $deferred = in_array($result->send?->reason, [\App\Library\AgencyOutreach\OutreachSendBudget::REASON_RATE, \App\Library\AgencyOutreach\OutreachSendBudget::REASON_OPENER_CAP], true);
@@ -231,15 +276,22 @@ class OutreachRespondJob extends Base
             ? ($result->send?->isSent() || $deferred ? null : $result->send?->reason)
             : ($result->skipReason === 'already_claimed' ? null : $result->skipReason);
 
-        $ledger->markHandled($inbound->id, $classification->intent, $reason);
+        $handled($classification->intent, $reason);
     }
 
-    private function hasNewerInbound(int $memberId, int $inboundId): bool
+    /** When a person last answered this prospect by hand in Conversations (an automatic send never counts). */
+    private function manualReplyAt(AgencyProspectCampaignMember $member): ?\Illuminate\Support\Carbon
     {
-        return AgencyProspectMessage::query()
-            ->where('campaign_member_id', $memberId)
-            ->where('direction', AgencyProspectMessage::DIRECTION_INBOUND)
-            ->where('id', '>', $inboundId)
-            ->exists();
+        if ($member->chat_box_id === null) {
+            return null;
+        }
+
+        $at = \App\Models\ChatBoxMessage::query()
+            ->where('box_id', $member->chat_box_id)
+            ->where('direction', \App\Models\Reports::DIRECTION_OUTGOING)
+            ->where('source', \App\Library\Conversations\ConversationHistoryWriter::SOURCE_CONVERSATIONS)
+            ->max('created_at');
+
+        return $at === null ? null : \Illuminate\Support\Carbon::parse($at);
     }
 }
