@@ -230,6 +230,22 @@ class OutreachConsecutiveInboundTest extends TestCase
         $this->assertStringNotContainsString('cal.example.test', $this->sentBodies()[0], 'The booking pitch is held, as the prospect asked.');
     }
 
+    public function test_a_manual_reply_ends_the_turn_so_an_answered_deferral_does_not_hold_the_next_booking_pitch(): void
+    {
+        [, $business, $member] = $this->scenario([], ['message_1' => 'Book a quick call here: {{calendar_link}}']);
+        [$first] = $this->burst($business, 'Before we do that, can I get more of your info and website?');
+        $this->travel(2)->seconds();
+        $this->ownerRepliesByHand($business, '12025551000', 'Sure, here is our site: https://snap.example.test');
+        $this->travel(2)->seconds();
+        [$second] = $this->burst($business, 'Yes, let us book');
+
+        $this->respondAll($member, [$first, $second]);
+
+        $this->assertSame('manual_reply_sent', $first->fresh()->failure_reason, 'The message the owner answered is retired, not regrouped.');
+        $this->assertCount(1, $this->sentBodies());
+        $this->assertStringContainsString('cal.example.test', $this->sentBodies()[0], 'The new message is answered on its own: the booking pitch is not held.');
+    }
+
     // ---- corrections, rejection, STOP, takeover, opener-only -----------------------------------------------
 
     public function test_a_later_plain_no_overrides_an_earlier_yes_and_is_held_for_the_owner(): void

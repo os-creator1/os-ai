@@ -40,9 +40,10 @@ final class OutreachInboundGroup
 
     /**
      * The unanswered inbound rows of the member (of the member's own Workspace only) up to and including `$leaderId`, oldest first;
-     * null when `$leaderId` is not itself unanswered.
+     * null when `$leaderId` is not itself unanswered. `$notBefore` is the moment of the owner's latest manual reply: a message
+     * the owner already answered by hand belongs to an earlier turn and is never part of the group.
      */
-    public static function through(int $memberId, int $workspaceId, int $leaderId): ?self
+    public static function through(int $memberId, int $workspaceId, int $leaderId, ?\Illuminate\Support\Carbon $notBefore = null): ?self
     {
         $rows = AgencyProspectMessage::query()
             ->where('campaign_member_id', $memberId)
@@ -50,6 +51,7 @@ final class OutreachInboundGroup
             ->where('direction', AgencyProspectMessage::DIRECTION_INBOUND)
             ->where('status', '!=', OutreachInboundLedger::STATUS_HANDLED)
             ->where('id', '<=', $leaderId)
+            ->when($notBefore !== null, fn ($q) => $q->where('created_at', '>=', $notBefore))
             ->orderBy('id')
             ->get();
 

@@ -105,7 +105,26 @@ class OutreachRespondJob extends Base
             return;
         }
 
-        $group = OutreachInboundGroup::through($member->id, (int) $member->workspace_id, $inbound->id);
+        // An owner's manual reply ends the turn: messages it answered are retired, never folded into the next reply.
+        $boundary = $this->manualReplyAt($member);
+
+        if ($boundary !== null) {
+            $answered = AgencyProspectMessage::query()
+                ->where('campaign_member_id', $member->id)
+                ->where('workspace_id', $member->workspace_id)
+                ->where('direction', AgencyProspectMessage::DIRECTION_INBOUND)
+                ->where('status', '!=', OutreachInboundLedger::STATUS_HANDLED)
+                ->where('created_at', '<', $boundary)
+                ->pluck('id')->map(static fn ($id): int => (int) $id)->all();
+
+            $ledger->markGroupHandled($answered, null, 'manual_reply_sent');
+
+            if (in_array((int) $inbound->id, $answered, true)) {
+                return;
+            }
+        }
+
+        $group = OutreachInboundGroup::through($member->id, (int) $member->workspace_id, $inbound->id, $boundary);
 
         // A newer unanswered message exists: its own responder answers the whole group, this older one stands
         // down WITHOUT being consumed (a lost newer job is re-queued by outreach:recover-pending-replies).
@@ -258,5 +277,21 @@ class OutreachRespondJob extends Base
             : ($result->skipReason === 'already_claimed' ? null : $result->skipReason);
 
         $handled($classification->intent, $reason);
+    }
+
+    /** When a person last answered this prospect by hand in Conversations (an automatic send never counts). */
+    private function manualReplyAt(AgencyProspectCampaignMember $member): ?\Illuminate\Support\Carbon
+    {
+        if ($member->chat_box_id === null) {
+            return null;
+        }
+
+        $at = \App\Models\ChatBoxMessage::query()
+            ->where('box_id', $member->chat_box_id)
+            ->where('direction', \App\Models\Reports::DIRECTION_OUTGOING)
+            ->where('source', \App\Library\Conversations\ConversationHistoryWriter::SOURCE_CONVERSATIONS)
+            ->max('created_at');
+
+        return $at === null ? null : \Illuminate\Support\Carbon::parse($at);
     }
 }
