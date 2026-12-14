@@ -18,7 +18,7 @@ export async function enableNativeCalls(api: Api, scope: { workspaceUid: string;
   const wake = await getWakeToken();
   if (!wake) { setNativeToken(null); return false; }
   setNativeToken(wake.token);
-  await api.registerCalls(wake.provider, wake.token, wake.environment);
+  await api.registerCalls(wake.provider, wake.token, wake.environment, scope.businessUid);
   return true;
 }
 

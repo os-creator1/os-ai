@@ -77,6 +77,8 @@ export function CallManager({ children, createClient, ensureMic = defaultEnsureM
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const legOff = useRef<(() => void) | null>(null);
   callRef.current = call;
+  const enabledRef = useRef(enabled);
+  enabledRef.current = enabled;
 
   const patch = useCallback((p: Partial<CallView>) => setCall((c) => (c ? { ...c, ...p } : c)), []);
   const stopPoll = () => { if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null; } };
@@ -201,7 +203,8 @@ export function CallManager({ children, createClient, ensureMic = defaultEnsureM
       cancelled = true;
       if (beat) clearInterval(beat);
       offIn(); offErr();
-      try { client.disablePush?.(); } catch { /* ignore */ } // this phone stops being woken for the Business it is leaving
+      // Leaving calling (sign-out, calls off): this phone stops being woken. A Business switch keeps it: the next login re-registers it.
+      if (!enabledRef.current) { try { client.disablePush?.(); } catch { /* ignore */ } }
       client.disconnect();
       clientRef.current = null; sessionRef.current = null;
       stopPoll(); legOff.current?.(); legOff.current = null; legRef.current = null; pendingOutRef.current = null;

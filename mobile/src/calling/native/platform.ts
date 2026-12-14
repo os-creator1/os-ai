@@ -32,18 +32,35 @@ export function setupCallScreen(): Promise<unknown> {
 export function createCallKeepUi(): NativeCallUi {
   const K = lazy(() => require('react-native-callkeep').default);
   const subs: Array<{ remove(): void }> = [];
+  const answerCbs: Array<(u: string) => void> = [];
+  const endCbs: Array<(u: string) => void> = [];
   const on = (event: string, cb: (a: any) => void) => {
     const s = K?.addEventListener(event, cb);
     if (s) subs.push(s);
     return () => { try { s?.remove(); } catch { /* ignore */ } };
+  };
+  // Answer/decline pressed on the lock screen BEFORE this JS runtime existed are queued natively: replay them once.
+  let replayed = false;
+  const replayInitial = () => {
+    if (replayed || !K?.getInitialEvents) return;
+    replayed = true;
+    Promise.resolve(K.getInitialEvents()).then((events: Array<{ name: string; data?: { callUUID?: string } }> | undefined) => {
+      for (const ev of events ?? []) {
+        const u = String(ev?.data?.callUUID ?? '').toLowerCase();
+        if (!u) continue;
+        if (ev.name === 'RNCallKeepPerformAnswerCallAction') answerCbs.forEach((f) => f(u));
+        else if (ev.name === 'RNCallKeepPerformEndCallAction') endCbs.forEach((f) => f(u));
+      }
+      try { K.clearInitialEvents(); } catch { /* ignore */ }
+    }).catch(() => undefined);
   };
   return {
     displayIncoming(uuid, handle, name) { try { K?.displayIncomingCall(uuid, handle, name, 'number', false); } catch { /* already shown by the native push handler */ } },
     updateDisplay(uuid, handle, name) { try { K?.updateDisplay(uuid, name, handle); } catch { /* ignore */ } },
     end(uuid, reason) { try { K?.reportEndCallWithUUID(uuid, REASON[reason]); K?.endCall(uuid); } catch { /* already ended */ } },
     setCallConnected(uuid) { try { K?.setCurrentCallActive(uuid); } catch { /* ignore */ } },
-    onAnswer: (cb) => on('answerCall', (a) => cb(String(a?.callUUID).toLowerCase())),
-    onEnd: (cb) => on('endCall', (a) => cb(String(a?.callUUID).toLowerCase())),
+    onAnswer: (cb) => { answerCbs.push(cb); replayInitial(); return on('answerCall', (a) => cb(String(a?.callUUID).toLowerCase())); },
+    onEnd: (cb) => { endCbs.push(cb); return on('endCall', (a) => cb(String(a?.callUUID).toLowerCase())); },
     onMute: (cb) => on('didPerformSetMutedCallAction', (a) => cb(String(a?.callUUID).toLowerCase(), !!a?.muted)),
     onAudioSession: (cb) => {
       const a = on('didActivateAudioSession', () => cb(true));
@@ -77,16 +94,26 @@ export async function ensureMicPermission(): Promise<boolean> {
 }
 
 /** The OS wake-up address for this phone: iOS PushKit VoIP token, Android FCM token. Null when unavailable (simulator, no Firebase file, permission denied). */
+let lastVoip: string | null = null;
+let voipSubscribed = false;
+const voipWaiters: Array<(t: string | null) => void> = [];
+
 export async function getWakeToken(): Promise<{ provider: 'apns_voip' | 'fcm'; token: string; environment: 'debug' | 'production' } | null> {
   const environment = __DEV__ ? 'debug' : 'production';
   try {
     if (Platform.OS === 'ios') {
       const V = require('react-native-voip-push-notification').default;
       return await new Promise((resolve) => {
-        const t = setTimeout(() => resolve(null), 8000);
+        const done = (token: string | null) => resolve(token ? { provider: 'apns_voip', token, environment } : null);
+        if (lastVoip) { done(lastVoip); return; }
+        voipWaiters.push(done);
+        if (!voipSubscribed) {
+          voipSubscribed = true; // ONE listener for the life of the process; it also keeps the latest token (the OS can rotate it)
+          V.addEventListener('register', (token: string) => { lastVoip = token || null; voipWaiters.splice(0).forEach((w) => w(lastVoip)); });
+        }
+        const t = setTimeout(() => { const i = voipWaiters.indexOf(done); if (i >= 0) voipWaiters.splice(i, 1); done(null); }, 8000);
         (t as { unref?: () => void }).unref?.();
-        V.addEventListener('register', (token: string) => { clearTimeout(t); resolve(token ? { provider: 'apns_voip', token, environment } : null); });
-        V.registerVoipToken();
+        V.registerVoipToken(); // native re-sends the last token when it has already registered at launch
       });
     }
     const N = require('expo-notifications');

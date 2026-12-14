@@ -52,6 +52,6 @@ class SendMobileCallPush implements ShouldQueue
         }
 
         // A phone with a native call address is rung by Telnyx's own VoIP push (CallKit / ConnectionService): a second visible notification would double-ring it.
-        $push->sendIncomingCall($recipients->pushDevicesFor($user)->filter(fn ($d) => empty($d->voip_token)), 'call:' . $call->uid, (string) $business->uid, (string) $call->uid);
+        $push->sendIncomingCall($recipients->pushDevicesFor($user)->filter(fn ($d) => empty($d->voip_token) || (string) $d->voip_business_uid !== (string) $business->uid), 'call:' . $call->uid, (string) $business->uid, (string) $call->uid);
     }
 }

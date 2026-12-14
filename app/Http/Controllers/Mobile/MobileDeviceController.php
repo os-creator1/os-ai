@@ -59,6 +59,7 @@ class MobileDeviceController extends MobileController
             'provider' => ['required', 'in:apns_voip,fcm'],
             'token' => ['required', 'string', 'min:16', 'max:512', 'regex:/^[A-Za-z0-9:_\-\.]+$/'],
             'environment' => ['sometimes', 'nullable', 'in:debug,production'],
+            'business_uid' => ['required', 'string', 'max:64'],
         ]);
 
         if ($v->fails()) {
@@ -80,11 +81,11 @@ class MobileDeviceController extends MobileController
         $hash = hash('sha256', $token);
 
         MobileDevice::query()->where('voip_token_hash', $hash)->whereKeyNot($device->id)
-            ->update(['voip_token' => null, 'voip_token_hash' => null, 'voip_provider' => null, 'voip_environment' => null, 'voip_registered_at' => null]);
+            ->update(['voip_token' => null, 'voip_token_hash' => null, 'voip_provider' => null, 'voip_environment' => null, 'voip_business_uid' => null, 'voip_registered_at' => null]);
 
         $device->forceFill([
             'voip_provider' => $request->input('provider'), 'voip_token' => $token, 'voip_token_hash' => $hash,
-            'voip_environment' => $request->input('environment'), 'voip_registered_at' => now(), 'last_seen_at' => now(),
+            'voip_environment' => $request->input('environment'), 'voip_business_uid' => (string) $request->input('business_uid'), 'voip_registered_at' => now(), 'last_seen_at' => now(),
         ])->save();
 
         return response()->json(['data' => ['device_uid' => $device->uid, 'calls_registered' => true]]);
@@ -92,7 +93,7 @@ class MobileDeviceController extends MobileController
 
     public function unregisterCalls(Request $request): JsonResponse
     {
-        $this->current($request)?->forceFill(['voip_provider' => null, 'voip_token' => null, 'voip_token_hash' => null, 'voip_environment' => null, 'voip_registered_at' => null])->save();
+        $this->current($request)?->forceFill(['voip_provider' => null, 'voip_token' => null, 'voip_token_hash' => null, 'voip_environment' => null, 'voip_business_uid' => null, 'voip_registered_at' => null])->save();
 
         return response()->json(['data' => ['calls_registered' => false]]);
     }

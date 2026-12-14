@@ -84,18 +84,19 @@ final class MobileRecipients
     }
 
     /**
-     * Users with at least one phone the OS can wake for a call (a registered PushKit/FCM address) on a still-valid session. Eligibility
+     * Users with at least one phone signed into THIS Business's calling and reachable by the OS the OS can wake for a call (a registered PushKit/FCM address) on a still-valid session. Eligibility
      * to RING is still decided by the caller (CallingAuthority + business access): this only says "a closed app can be reached".
      *
      * @return list<int>
      */
-    public function nativeCallUserIds(): array
+    public function nativeCallUserIds(Business $business): array
     {
         return DB::table('mobile_devices as d')
             ->join('personal_access_tokens as t', 't.id', '=', 'd.personal_access_token_id')
             ->join('users as u', 'u.id', '=', 'd.user_id')
             ->where('u.status', true)
             ->whereNotNull('d.voip_token')->where('d.voip_token', '!=', '')
+            ->where('d.voip_business_uid', (string) $business->uid) // a phone is signed into ONE Business's Telnyx credential
             ->where(fn ($q) => $q->whereNull('t.expires_at')->orWhere('t.expires_at', '>', now()))
             ->tap(fn ($q) => self::sessionNotRevoked($q))
             ->distinct()->pluck('d.user_id')->map(fn ($v) => (int) $v)->all();

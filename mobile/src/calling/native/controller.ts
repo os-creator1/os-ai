@@ -31,6 +31,7 @@ export function createNativeCallController(deps: NativeDeps) {
   const { ui } = deps;
   const entries = new Map<string, Entry>();
   const seen = new Set<string>(); // wake-up ids already handled (a push can be redelivered)
+  const earlyAnswers = new Set<string>(); // answered on the OS screen before this process had even read the wake-up (Android cold start)
 
   const finish = (e: Entry, reason: Parameters<typeof ui.end>[1], opts: { hangupLeg?: boolean } = {}) => {
     if (e.phase === 'done') return;
@@ -106,6 +107,7 @@ export function createNativeCallController(deps: NativeDeps) {
     if (!ctx) { ui.end(p.uuid, 'failed'); return; } // signed out: nothing may ring
     const e: Entry = { uuid: p.uuid, ctx, api: deps.createApi(ctx), client: null, leg: null, callUid: null, phase: 'waking', answerRequested: false, watch: null, deadline: null, offLeg: null };
     entries.set(p.uuid, e);
+    if (earlyAnswers.delete(p.uuid)) e.answerRequested = true;
     e.deadline = deps.setTimeout(() => finish(e, 'unanswered', { hangupLeg: true }), WAIT_FOR_CALL_MS);
 
     try {
@@ -124,7 +126,7 @@ export function createNativeCallController(deps: NativeDeps) {
 
   ui.onAnswer((uuid) => {
     const e = entries.get(uuid);
-    if (!e) return;
+    if (!e) { earlyAnswers.add(uuid); if (earlyAnswers.size > 10) earlyAnswers.delete(earlyAnswers.values().next().value as string); return; }
     e.answerRequested = true; // the leg may not have arrived yet: answer as soon as it is verified
     void doAnswer(e);
   });
@@ -150,7 +152,7 @@ export function createNativeCallController(deps: NativeDeps) {
         finish(e, 'failed', { hangupLeg: true });
       }
       nativeCalls.releaseAll();
-      seen.clear();
+      seen.clear(); earlyAnswers.clear();
     },
     activeCount: () => entries.size,
   };

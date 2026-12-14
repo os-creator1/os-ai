@@ -101,6 +101,14 @@ describe('native incoming call controller', () => {
     expect(leg.leg.answer).toHaveBeenCalledTimes(1);
   });
 
+  it('an answer pressed before the wake-up was even read (Android cold start) is honoured once the call is verified', async () => {
+    const t = setup();
+    t.answer(); await t.flush(); // OS screen answered; no entry yet
+    expect(t.api.answerCall).not.toHaveBeenCalled();
+    await t.ring();
+    expect(t.api.answerCall).toHaveBeenCalledTimes(1);
+  });
+
   it('never answers a leg the server does not say is ringing this person (e.g. another Business, expired, not authorized)', async () => {
     const t = setup({ ringing: [] }); const { leg } = await t.ring();
     t.answer(); await t.flush();

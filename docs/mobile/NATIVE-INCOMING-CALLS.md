@@ -20,9 +20,9 @@ no leg was dialled and nothing could ring. The Expo push was a normal notificati
 ## What this adds
 
 **Server**
-- `PUT/DELETE /api/mobile/v1/devices/current/calls`: the phone registers its OS wake-up address (iOS PushKit VoIP token, Android FCM token) on its own session only. Stored hidden (`mobile_devices.voip_*`). A token belongs to one install (another session that held it loses it). Provider must match the platform. Deleted with the device row on sign-out, and ignored for revoked sessions (password reset / sign out everywhere), disabled accounts and expired tokens.
+- `PUT/DELETE /api/mobile/v1/devices/current/calls`: the phone registers its OS wake-up address (iOS PushKit VoIP token, Android FCM token) on its own session only, together with the Business it is signed into Telnyx for (`business_uid`). Stored hidden (`mobile_devices.voip_*`). A token belongs to one install (another session that held it loses it). Provider must match the platform. Deleted with the device row on sign-out, and ignored for revoked sessions (password reset / sign out everywhere), disabled accounts and expired tokens.
 - `InboundCallRouter::eligibleUsers` now rings a user with a **registered native address even without a heartbeat**. Every other check is unchanged and still evaluated at ring time: Business active and entitled, `CallingAuthority::mayCall`, `BusinessRouteAccess`, an unexpired credential **for that Business**, not already on a call, fan-out limit. Platform-managed inbound only (BYO credentials are never rung from inbound routing, as before).
-- `SendMobileCallPush` skips phones that have a native address (Telnyx rings them natively; a second notification would double-ring). Phones without one keep the existing fallback push.
+- `SendMobileCallPush` skips phones whose native address is registered for **this call's Business** (Telnyx rings them natively; a second notification would double-ring). Phones without one keep the existing fallback push.
 - No change to billing, call records, the webhook, claim/decline, or web/outbound calling.
 
 **Phone**
@@ -34,7 +34,8 @@ no leg was dialled and nothing could ring. The Expo push was a normal notificati
 - Sign-out / session wipe: tears down native calls, tells Telnyx to stop waking this phone, clears the stored Business and address.
 
 ### Limits of this version (be aware)
-1. **One Business at a time.** The phone holds one Telnyx credential: the Business currently selected in the app. Calls to another Business ring natively only after that Business is selected once (switching re-registers). Calls to a non-selected Business still reach staff on the web, and the visible fallback push is not sent to a native phone.
+1. **One Business at a time.** The phone holds one Telnyx credential: the Business currently selected in the app. Calls to another Business ring natively only after that Business is selected once (switching re-registers). For a non-selected Business the server does not dial the phone's native address and the visible fallback push is still sent.
+   If Telnyx push credentials are not configured (owner step 3) a registered phone will not ring closed: configure them before relying on this.
 2. **Credential lifetime.** The per-(Business,user) credential lives `credential_ttl_days`; a phone not opened for longer than that stops ringing until it is opened once.
 3. The caller name on the very first paint is the Telnyx caller-id; the matched MotionGrove contact name and the Business name replace it as soon as the server answers (usually well under a second, but it needs data connectivity).
 4. In-app controls for a natively answered call are the OS's (CallKit / the system in-call screen: mute, speaker, Bluetooth, hang-up). The app does not draw its own screen for them.

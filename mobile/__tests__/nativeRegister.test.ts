@@ -24,7 +24,7 @@ describe('native call registration', () => {
   it('registers this phone\'s wake-up address with the server and remembers the Business a wake-up must verify against', async () => {
     const api = fakeApi();
     expect(await enableNativeCalls(api, scope, 'Acme Plumbing')).toBe(true);
-    expect(api.registerCalls).toHaveBeenCalledWith('fcm', 'fcm-token-aaaaaaaaaaaaaaaa', 'production');
+    expect(api.registerCalls).toHaveBeenCalledWith('fcm', 'fcm-token-aaaaaaaaaaaaaaaa', 'production', 'biz-0001-aaaa');
     expect(getNativeToken()).toBe('fcm-token-aaaaaaaaaaaaaaaa');
     expect(await store.loadNativeContext()).toEqual({ ...scope, businessName: 'Acme Plumbing' });
   });
@@ -34,7 +34,7 @@ describe('native call registration', () => {
     await enableNativeCalls(api, scope, 'Acme Plumbing');
     mockWake.value = { provider: 'apns_voip', token: 'voip-token-bbbbbbbbbbbbbbbb', environment: 'debug' };
     await enableNativeCalls(api, { workspaceUid: 'ws-0002-bbbb', businessUid: 'biz-0002-bbbb' }, 'Beta Co');
-    expect(api.registerCalls).toHaveBeenLastCalledWith('apns_voip', 'voip-token-bbbbbbbbbbbbbbbb', 'debug');
+    expect(api.registerCalls).toHaveBeenLastCalledWith('apns_voip', 'voip-token-bbbbbbbbbbbbbbbb', 'debug', 'biz-0002-bbbb');
     expect((await store.loadNativeContext())?.businessUid).toBe('biz-0002-bbbb');
   });
 

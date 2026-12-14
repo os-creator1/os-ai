@@ -96,8 +96,8 @@ export function createApi({ baseUrl, getToken, onUnauthorized, fetchImpl }: Deps
     registerPush: (push_provider: 'expo' | 'fcm' | 'apns', push_token: string, app_version?: string) =>
       call<{ push_registered: boolean }>('PUT', 'devices/current', { push_provider, push_token, app_version }),
     /** Registers the phone's OS wake-up address (iOS PushKit VoIP / Android FCM) so a call can ring with the app closed. */
-    registerCalls: (provider: 'apns_voip' | 'fcm', token: string, environment: 'debug' | 'production') =>
-      call<{ calls_registered: boolean }>('PUT', 'devices/current/calls', { provider, token, environment }),
+    registerCalls: (provider: 'apns_voip' | 'fcm', token: string, environment: 'debug' | 'production', business_uid: string) =>
+      call<{ calls_registered: boolean }>('PUT', 'devices/current/calls', { provider, token, environment, business_uid }),
     unregisterCalls: () => call<{ calls_registered: boolean }>('DELETE', 'devices/current/calls'),
     unregisterPush: () => call<{ push_registered: boolean }>('DELETE', 'devices/current'),
     conversations: async (s: Scope, q: { filter?: InboxFilter; search?: string; page?: number; location?: string } = {}) => {

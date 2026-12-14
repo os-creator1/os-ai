@@ -36,10 +36,11 @@ export function createTelnyxClient(): VoiceClient {
   const incoming = new Set<(leg: VoiceLeg) => void>();
   const errors = new Set<(m: string) => void>();
   let pendingPush: unknown = null;
+  let closeDelay = 0;
 
   return {
     processPush(payload: unknown) { pendingPush = payload; },
-    disablePush() { try { rtc?.disablePushNotification?.(); } catch { /* ignore */ } },
+    disablePush() { try { rtc?.disablePushNotification?.(); closeDelay = 600; } catch { /* ignore */ } },
     async connect(loginToken: string, opts?: { pushToken?: string | null }) {
       rtc?.disconnect?.();
       // The wake-up address is passed to Telnyx at login: that is what lets Telnyx push this phone when a call is dialled to it.
@@ -54,7 +55,12 @@ export function createTelnyxClient(): VoiceClient {
         rtc.connect();
       });
     },
-    disconnect() { try { rtc?.disconnect(); } catch { /* ignore */ } rtc = null; },
+    disconnect() {
+      const r = rtc; rtc = null;
+      // Give a just-sent "stop waking this phone" frame time to leave before the socket closes.
+      const close = () => { try { r?.disconnect(); } catch { /* ignore */ } };
+      if (closeDelay > 0) { const t = setTimeout(close, closeDelay); (t as { unref?: () => void }).unref?.(); closeDelay = 0; } else close();
+    },
     onIncomingLeg(cb) { incoming.add(cb); return () => { incoming.delete(cb); }; },
     onError(cb) { errors.add(cb); return () => { errors.delete(cb); }; },
   };
