@@ -154,22 +154,25 @@
   /* ---- rename ---- */
   var rb = root.querySelector('[data-od-rename]'), ri = root.querySelector('[data-od-rename-input]'), rt = root.querySelector('[data-od-title-text]');
   if (rb && ri) {
-    var rsaved = ri.value;
+    // `rsent` is the last title submitted (or confirmed): an edit is compared with it, so reverting
+    // to the stored title while a rename is pending is still saved.
+    var rsaved = ri.value, rsent = ri.value;
     rb.addEventListener('click', function () { rt.hidden = true; rb.hidden = true; ri.hidden = false; ri.focus(); ri.select(); });
     var close = function () { ri.hidden = true; rb.hidden = false; rt.hidden = false; };
     ri.addEventListener('keydown', function (e) {
       if (e.key === 'Enter') { e.preventDefault(); ri.blur(); }
-      else if (e.key === 'Escape') { ri.value = rsaved; ri.setAttribute('data-cancel', '1'); ri.blur(); }
+      else if (e.key === 'Escape') { ri.value = rsent; ri.setAttribute('data-cancel', '1'); ri.blur(); }
     });
     ri.addEventListener('blur', function () {
       if (ri.getAttribute('data-cancel')) { ri.removeAttribute('data-cancel'); close(); return; }
       var v = ri.value.trim();
-      if (v === rsaved || v === '') { ri.value = rsaved; close(); return; }
+      if (v === rsent || v === '') { ri.value = rsent; close(); return; }
+      rsent = v;
       save('title', v, {
         stored: function (r) { rsaved = r.title; rt.textContent = r.title; document.title = r.title; },
         // Text typed while the save was pending is kept, and the editor stays open for it.
-        done: function (r) { if (ri.value.trim() === v) { ri.value = r.title; close(); } },
-        fail: function () { ri.hidden = false; rt.hidden = true; rb.hidden = true; ri.focus(); } });
+        done: function (r) { if (ri.value.trim() === v) { ri.value = r.title; rsent = r.title; close(); } },
+        fail: function () { rsent = rsaved; ri.hidden = false; rt.hidden = true; rb.hidden = true; ri.focus(); } });
     });
   }
 
