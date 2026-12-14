@@ -32,7 +32,7 @@ Run against the build from before the fixes, the same script reports **985 issue
 | Field | Value on the profile |
 |---|---|
 | Name | Mae Photo Booths LLC |
-| Address | 2106 Kathleen Cir, Montgomery, IL 60538 (shown publicly, so the site keeps it) |
+| Address | Shown on the profile. At the owner's request (14 Dec 2026) the site gives only the town, Montgomery, IL. |
 | Phone | +1 630-233-4716 |
 | Hours | Open 24 hours, 7 days |
 | Category | Photo booth |
@@ -45,13 +45,13 @@ Run against the build from before the fixes, the same script reports **985 issue
 | **P1-2 Home H1 and title** | ✅ Title: `Photo Booth Rental in Montgomery & Chicagoland \| Mae Photo Booths LLC`. H1: "Photo booth rental in Montgomery, IL & Chicagoland", styled as the eyebrow line. The slogan is now a `<p>` and looks the same. |
 | **P1-3 Titles and descriptions** | ✅ One title (≤70 characters) and one description (120–160 characters) per page, in `content/_seo.json`. No duplicates and no fragments. The Party and Graduation pages now describe themselves. |
 | **P1-4 One business name** | ✅ "Mae Photo Booths LLC", exactly as on the profile, in titles, the header and footer, and the structured data. "Mae Photo Booths" is used as the short form. The build normalises the old site's five variants. Customer review quotes are left as written. |
-| **P1-5 Hours, map, profile links** | ✅ Done:<br>• the hours are in the footer, the contact page and the structured data<br>• the profile map is on the contact and Montgomery pages<br>• "Find us on Google", "Google reviews" and "Write a Google review" links; the review link now goes straight to Google instead of through Trustindex<br>• the contact page has the full name, address and phone, the service area and a link to every city |
+| **P1-5 Hours, map, profile links** | ✅ Done:<br>• the hours are in the footer, the contact page and the structured data<br>• a map of Montgomery, IL is on the contact and Montgomery pages, and the other city pages show the route from Montgomery<br>• "Find us on Google", "Google reviews" and "Write a Google review" links; the review link now goes straight to Google instead of through Trustindex<br>• the contact page has the name, town (Montgomery, IL) and phone, the service area and a link to every city |
 | **P2-1 Missing pages** | ✅ The broken Party page is fixed: its URL held graduation copy, and the Graduation URL held digital-booth copy. The graduation copy moved to its own URL. The Party page was rebuilt from Mae's own party, birthday, Sweet 16 and quinceañera copy found elsewhere on the site.<br>➖ Separate Quinceañera, Gala, Confession booth and School/prom pages: not built, by the owner's decision. They stay covered as sections on the Party page and the photo-booth comparison page. |
 | **P2-2 Cannibalisation** | ✅ Each page now has a distinct target:<br>• `/services/photo-booths/` is "Compare Our Photo Booths"<br>• the backdrop pages were removed on 14 Dec 2026, when Mae stopped offering backdrop rental<br>• the Montgomery page is titled "Photo Booths for Montgomery, IL Events", so it doesn't compete with the home page |
 | **P2-3 H1s** | ✅ Every H1 names the service, the city or both. No generic H1s ("Gallery", "Contact Us") remain, and no two pages share an H1. |
 | **P2-4 Reviews** | ✅ 2–3 Google reviews are on every booth, event and city page. They are picked at random for each page from the real reviews, with the page as the seed so rebuilds stay stable; on the Party, Wedding and Mirror pages one review that matches the topic leads (the Sweet 16 review on Party). The rating and count are set in one place (`BIZ`).<br>❗ Only 8 of the 115 reviews can be collected: Google hides the review list from signed-out visitors, and the old site's Trustindex widget stores 8. More need the owner (below). No reviews are written or paraphrased. |
 | **P2-5 Structured data** | ✅ Done:<br>• LocalBusiness now has the profile name, `geo`, `openingHoursSpecification`, `image`, `logo`, `hasMap`, and the profile URL in `sameAs`; the self-serving `aggregateRating` was removed<br>• `Service` markup on the 11 booth and event pages<br>• `BreadcrumbList` on every inner page |
-| **P2-6 Address display** | ✅ The profile shows the address, so the site keeps it, written exactly as the profile has it. |
+| **P2-6 Address display** | ✅ At the owner's request (14 Dec 2026), the site shows only "Montgomery, IL": no street, ZIP or coordinates on the pages or in the structured data. The checker now flags any of them. The Google profile still shows the street address. To match the site, the owner can hide it there by making the profile a service-area listing (see "Needs the owner"). |
 | **P2-7 Anchors and images** | ✅ Done:<br>• internal anchors say where they go, e.g. "Mirror photo booth rental" and "Photo booth rental in Naperville, IL"; there are no "Explore more" or "Read more" links<br>• all 293 photos and videos on the site have alt text written from the image itself<br>• every file is named after what it shows (e.g. `mirror-photo-booth-purple-led-frame-stanchions-red-carpet.webp`); `tools/name_media.py` does the renaming |
 | **P3 404 page** | ✅ `site/404.html`, in the same design, with links to the main sections. |
 | **P3 Gallery weight** | ✅ Each gallery shows 24 photos with a "Show more" button. Video posters load only when a video comes into view; browsers fetch posters even in hidden tabs, which caused most of the weight. On a 390 px screen the gallery went from 76 requests (4.5 MB) to 15 (1.0 MB); the home page went from 17 requests to 13. |
@@ -284,7 +284,7 @@ These come from the Location Landing Page guide, LSRF and Website Optimization B
 
 **Rule:** a service-area business that hides its address on the profile should not publish one ("Don't put a visible address on a SAB profile"). A business that shows its address should match it exactly.
 
-**Found:** 2106 Kathleen Cir, Montgomery, IL 60538 is in the footer, the booking section, the structured data and the contact links.
+**Found:** the full street address was in the footer, the booking section, the structured data and the contact links. It was removed on 14 Dec 2026 at the owner's request; the site now says only Montgomery, IL.
 
 **Fix:** check the profile.
 - If the address is **shown** there, keep it everywhere, exactly as written on the profile.
@@ -336,6 +336,7 @@ The profile answered the name, address, hours, map and landing-page questions. V
 |---|---|
 | City-specific copy, reviews and photos | P1-1 |
 | The full review list (only 8 of 115 are collectable) | P2-4 |
+| Hide the street address on the Google profile (make it a service-area listing), so the profile matches the site, which now shows only Montgomery, IL | P2-6 |
 | Redirect the old backdrop URLs (`/services/backdrops/`, `/services/backdrop-rental-for-events/`, `/blogs/backdrop-rental-ideas-that-wow-from-wedding-floral-walls-to-party-corporate-displays/`) to `/services/` when maephotobooth.com moves to this site | Backdrop rental removed, 14 Dec 2026 |
 
 ## Outside the website (for completeness)
