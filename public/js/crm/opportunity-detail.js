@@ -1,6 +1,6 @@
 /* CRM opportunity detail: inline saves, stage moves and notes. No dependencies.
    Every request is re-authorised by the server; this script only drives the UI.
-   - Per-field sequence numbers: a response older than the latest request for that field is ignored.
+   - Saves for one field are sent one at a time, in order; only the newest waiting edit is sent.
    - On failure the user's input is kept and the field is flagged, never reverted silently. */
 (function () {
   'use strict';
@@ -11,7 +11,7 @@
   var statusText = root.querySelector('[data-od-saves-text]');
   var liveEl = root.querySelector('[data-role="od-status"]');
   var pending = 0, idleTimer = null;
-  var seq = {}, saved = {};
+  var saved = {};
 
   function post(url, data) {
     var body = new URLSearchParams();
@@ -44,28 +44,46 @@
   }
 
   /* ---- inline fields ---- */
+  // One request per field at a time, so the server applies edits in the order they were made.
+  // An edit made while a save is in flight waits; only the newest waiting edit is sent.
+  var inflight = {}, queued = {};
   function save(name, value, ctx) {
-    var n = (seq[name] = (seq[name] || 0) + 1);
-    begin();
-    return post(cfg.fieldUrl, { field: name, value: value }).then(function (res) {
-      if (n !== seq[name]) { pending = Math.max(0, pending - 1); if (pending === 0) { setState('saved', 'Saved'); } return; } // a newer edit owns this field
+    if (inflight[name]) { if (!queued[name]) { begin(); } queued[name] = { value: value, ctx: ctx }; return; }
+    inflight[name] = true; begin();
+    post(cfg.fieldUrl, { field: name, value: value }).then(function (res) {
+      var superseded = !!queued[name]; // a newer edit decides what the field shows
       if (res.ok) {
-        saved[name] = value; ctx.done(res); prependActivity(res.activity); end(true);
+        prependActivity(res.activity);
+        if (!superseded) { saved[name] = value; ctx.done(res); }
+        end(true);
+      } else if (superseded) {
+        end(true);
       } else {
         var msg = (res.errors && res.errors.value && res.errors.value[0]) || res.message || (res.__status === 403 || res.__status === 404 ? 'You can no longer edit this.' : 'Could not save — try again');
         ctx.fail(msg); end(false, msg);
       }
-    }).catch(function () { if (n === seq[name]) { ctx.fail('Network problem — your edit is kept'); end(false, 'Network problem — your edit is kept'); } else { end(true); } });
+    }, function () {
+      if (queued[name]) { end(true); } else { ctx.fail('Network problem — your edit is kept'); end(false, 'Network problem — your edit is kept'); }
+    }).then(function () {
+      inflight[name] = false;
+      var next = queued[name]; queued[name] = null;
+      if (next) { pending = Math.max(0, pending - 1); save(name, next.value, next.ctx); }
+    });
   }
   function field(name) { return root.querySelector('[data-od-field="' + name + '"]'); }
 
   var money = field('value');
   if (money) {
-    var mi = money.querySelector('input'); saved.value = mi.value;
+    // `sent` is the last value submitted (or confirmed): an edit is compared with it, not with the
+    // stored value, so reverting while a save is pending is still saved.
+    var mi = money.querySelector('input'); saved.value = mi.value; var sent = mi.value;
     var commit = function () {
-      var v = mi.value.trim(); if (v === (saved.value || '')) { return; }
-      money.classList.remove('is-err');
-      save('value', v, { done: function (r) { saved.value = r.value; if (mi.value.trim() === v) { mi.value = r.value; } }, fail: function () { money.classList.add('is-err'); } });
+      var v = mi.value.trim(); if (v === (sent || '')) { return; }
+      money.classList.remove('is-err'); sent = v;
+      save('value', v, {
+        done: function (r) { saved.value = r.value; if (mi.value.trim() === v) { mi.value = r.value; sent = r.value; } },
+        fail: function () { sent = saved.value; money.classList.add('is-err'); }
+      });
     };
     mi.addEventListener('blur', commit);
     mi.addEventListener('keydown', function (e) {
