@@ -1,0 +1,97 @@
+name: CRM Opportunity Detail Visual
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'tests/visual/opportunity-detail/**'
+      - 'tests/Feature/Crm/Visual/**'
+      - 'public/css/crm/opportunity-detail.css'
+      - 'public/js/crm/opportunity-detail.js'
+      - 'resources/views/customer/crm/**'
+      - '.github/workflows/crm-opportunity-detail-visual.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: crm-opportunity-detail-visual-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  visual:
+    name: CRM opportunity detail visual (MySQL + Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      APP_ENV: testing
+      APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: '3306'
+      DB_DATABASE: ultimatesms_testing
+      DB_USERNAME: ultimatesms_test
+      DB_PASSWORD: Choose-A-Local-Test-Password
+      EXPECTED_TEST_DATABASE: ultimatesms_testing
+      QUEUE_CONNECTION: sync
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_DATABASE: ultimatesms_testing
+          MYSQL_USER: ultimatesms_test
+          MYSQL_PASSWORD: Choose-A-Local-Test-Password
+          MYSQL_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+      SESSION_DRIVER: file
+      APP_URL: http://127.0.0.1:8000
+      FIXTURE: ${{ github.workspace }}/storage/app/visual-fixture.json
+      BASE_URL: http://127.0.0.1:8000
+    steps:
+      - name: Check out PR
+        uses: actions/checkout@v4
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: bcmath, curl, dom, exif, fileinfo, gd, intl, mbstring, pdo_mysql, zip
+          coverage: none
+          tools: composer:v2
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Migrate the disposable database
+        run: php artisan migrate --force
+      - name: Build the fixture business (disposable data only; no messages are sent)
+        run: php artisan test tests/Feature/Crm/Visual/OpportunityDetailVisualFixture.php
+      - name: Start the app
+        run: |
+          nohup php artisan serve --host=127.0.0.1 --port=8000 > serve.log 2>&1 &
+          for i in $(seq 1 30); do curl -s -o /dev/null http://127.0.0.1:8000/ && break; sleep 1; done
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install Playwright
+        working-directory: tests/visual/opportunity-detail
+        run: |
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Capture, compare and exercise the page
+        working-directory: tests/visual/opportunity-detail
+        run: node run.mjs
+      - name: Upload screenshots and report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: opportunity-detail-visual
+          path: |
+            tests/visual/opportunity-detail/out
+            serve.log
+            storage/logs
+          if-no-files-found: warn

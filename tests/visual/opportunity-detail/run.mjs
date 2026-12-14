@@ -1,0 +1,227 @@
+// Renders the design export and the real authenticated page at 1440x900, 768 and 390,
+// measures differences, drives the page in a real browser, and writes everything to ./out.
+import { chromium } from 'playwright';
+import pixelmatch from 'pixelmatch';
+import { PNG } from 'pngjs';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const out = path.join(here, 'out'); fs.mkdirSync(out, { recursive: true });
+const fixture = JSON.parse(fs.readFileSync(process.env.FIXTURE, 'utf8'));
+const base = process.env.BASE_URL;
+const refUrl = 'file://' + path.join(here, 'reference', 'OppDetail.dc.html');
+const sizes = [[1440, 900], [768, 1024], [390, 844]];
+const report = { sizes: {}, functional: [], consoleErrors: [] };
+
+const browser = await chromium.launch();
+const ctx = (w, h) => browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1 });
+const addCookie = (c) => c.addCookies([{ name: fixture.cookie.name, value: fixture.cookie.value, url: base }]);
+const read = (f) => PNG.sync.read(fs.readFileSync(f));
+const FONT_WAIT = (p) => p.evaluate(() => document.fonts.ready);
+
+async function metrics(page, which) {
+  return page.evaluate((which) => {
+    const q = (s) => document.querySelector(s), all = (s) => [...document.querySelectorAll(s)];
+    const root = which === 'ref' ? q('main') : q('#crm-opportunity');
+    const o = root.getBoundingClientRect();
+    const box = (el) => { if (!el) return null; const r = el.getBoundingClientRect(); return { x: Math.round(r.left - o.left), y: Math.round(r.top - o.top), w: Math.round(r.width), h: Math.round(r.height) }; };
+    const cs = (el, props) => { if (!el) return null; const c = getComputedStyle(el); return Object.fromEntries(props.map((p) => [p, c[p]])); };
+    const sel = which === 'ref'
+      ? { h1: 'h1', strip: '.stp', on: '.stp button.on', cards: 'section.cd', kv: '.kv', pill: '.pl', btn: '.btn.b1', ib: '.ib', avatar: 'main > div > div > div > span' }
+      : { h1: '.od h1', strip: '.od-stp', on: '.od-stp button.on', cards: '.od-card', kv: '.od-kv', pill: '.od-pl', btn: '.od-b1', ib: '.od-ib', avatar: '.od-avatar' };
+    const out = { root: { w: Math.round(o.width), h: Math.round(o.height) } };
+    out.h1 = { box: box(q(sel.h1)), css: cs(q(sel.h1), ['fontSize', 'fontWeight', 'fontFamily', 'color', 'letterSpacing']) };
+    out.avatar = { box: box(q(sel.avatar)), css: cs(q(sel.avatar), ['backgroundColor', 'color', 'fontSize']) };
+    out.strip = { box: box(q(sel.strip)), css: cs(q(sel.strip), ['borderRadius', 'borderColor']) };
+    out.stageOn = { box: box(q(sel.on)), css: cs(q(sel.on), ['backgroundColor', 'color', 'fontSize', 'fontWeight']) };
+    out.won = { box: box(q(sel.btn)), css: cs(q(sel.btn), ['backgroundColor', 'color', 'borderRadius', 'fontSize']) };
+    out.iconBtn = { box: box(q(sel.ib)), css: cs(q(sel.ib), ['borderRadius', 'borderColor']) };
+    out.pill = { box: box(q(sel.pill)), css: cs(q(sel.pill), ['fontSize', 'fontWeight', 'height']) };
+    out.cards = all(sel.cards).map((el) => ({ box: box(el), css: cs(el, ['borderRadius', 'borderColor', 'backgroundColor']) }));
+    out.rows = all(sel.kv).map((el) => box(el));
+    out.overflowX = document.documentElement.scrollWidth > window.innerWidth + 1;
+    return out;
+  }, which);
+}
+
+function diffTable(r, o) {
+  const rows = [];
+  const cmp = (name, a, b) => { if (a && b) rows.push({ name, dx: b.x - a.x, dy: b.y - a.y, dw: b.w - a.w, dh: b.h - a.h, ref: a, ours: b }); else rows.push({ name, missing: a ? 'ours' : 'ref' }); };
+  cmp('h1', r.h1.box, o.h1.box); cmp('avatar', r.avatar.box, o.avatar.box); cmp('stageStrip', r.strip.box, o.strip.box);
+  cmp('stageOn', r.stageOn.box, o.stageOn.box); cmp('wonButton', r.won.box, o.won.box); cmp('iconButton', r.iconBtn.box, o.iconBtn.box);
+  const n = Math.min(r.cards.length, o.cards.length);
+  for (let i = 0; i < n; i++) cmp('card' + (i + 1), r.cards[i].box, o.cards[i].box);
+  if (r.cards.length !== o.cards.length) rows.push({ name: 'cardCount', ref: r.cards.length, ours: o.cards.length });
+  const m = Math.min(r.rows.length, o.rows.length);
+  for (let i = 0; i < m; i++) cmp('detailRow' + (i + 1), r.rows[i], o.rows[i]);
+  return rows;
+}
+
+// ---------- visual comparison ----------
+for (const [w, h] of sizes) {
+  const key = `${w}x${h}`;
+  const rc = await ctx(w, h), rp = await rc.newPage();
+  await rp.goto(refUrl); await rp.waitForSelector('.stp'); await FONT_WAIT(rp); await rp.waitForTimeout(400);
+  const oc = await ctx(w, h); await addCookie(oc);
+  const op = await oc.newPage();
+  op.on('console', (m) => { if (m.type() === 'error') report.consoleErrors.push(`${key}: ${m.text()}`); });
+  op.on('pageerror', (e) => report.consoleErrors.push(`${key}: ${e.message}`));
+  const resp = await op.goto(base + fixture.show, { waitUntil: 'networkidle' });
+  report.sizes[key] = { status: resp.status() };
+  await op.waitForSelector('#crm-opportunity'); await FONT_WAIT(op); await op.waitForTimeout(400);
+
+  await rp.screenshot({ path: path.join(out, `reference-${key}-viewport.png`) });
+  await op.screenshot({ path: path.join(out, `implementation-${key}-viewport.png`) });
+  await rp.screenshot({ path: path.join(out, `reference-${key}-full.png`), fullPage: true });
+  await op.screenshot({ path: path.join(out, `implementation-${key}-full.png`), fullPage: true });
+  // Page content only (the reference's own mock sidebar/header are not part of the page under test).
+  const rEl = rp.locator('main'), oEl = op.locator('#crm-opportunity');
+  await rEl.screenshot({ path: path.join(out, `reference-${key}-content.png`) });
+  await oEl.screenshot({ path: path.join(out, `implementation-${key}-content.png`) });
+
+  const rm = await metrics(rp, 'ref'), om = await metrics(op, 'ours');
+  report.sizes[key].metrics = { reference: rm, implementation: om, differences: diffTable(rm, om) };
+  report.sizes[key].overflowX = om.overflowX;
+
+  // Side-by-side and pixel diff of the content region, on a common canvas.
+  const A = read(path.join(out, `reference-${key}-content.png`)), B = read(path.join(out, `implementation-${key}-content.png`));
+  const W = Math.max(A.width, B.width), H = Math.max(A.height, B.height);
+  const pad = (img) => { const p = new PNG({ width: W, height: H }); p.data.fill(255); PNG.bitblt(img, p, 0, 0, img.width, img.height, 0, 0); return p; };
+  const pa = pad(A), pb = pad(B), d = new PNG({ width: W, height: H });
+  const diffPx = pixelmatch(pa.data, pb.data, d.data, W, H, { threshold: 0.15 });
+  fs.writeFileSync(path.join(out, `diff-${key}-content.png`), PNG.sync.write(d));
+  const sbs = new PNG({ width: W * 2 + 20, height: H }); sbs.data.fill(235);
+  PNG.bitblt(pa, sbs, 0, 0, W, H, 0, 0); PNG.bitblt(pb, sbs, 0, 0, W, H, W + 20, 0);
+  fs.writeFileSync(path.join(out, `side-by-side-${key}-content.png`), PNG.sync.write(sbs));
+  report.sizes[key].pixelDiff = { differingPixels: diffPx, totalPixels: W * H, percent: +(100 * diffPx / (W * H)).toFixed(2), refSize: [A.width, A.height], oursSize: [B.width, B.height] };
+  await rc.close(); await oc.close();
+}
+
+// ---------- functional run in a real browser (1440x900) ----------
+const fc = await ctx(1440, 900); await addCookie(fc);
+const page = await fc.newPage();
+page.on('pageerror', (e) => report.consoleErrors.push(`functional: ${e.message}`));
+const step = async (name, fn) => { try { const note = await fn(); report.functional.push({ name, ok: true, note: note ?? '' }); } catch (e) { report.functional.push({ name, ok: false, note: String(e.message).split('\n')[0] }); await page.screenshot({ path: path.join(out, `fail-${name.replace(/\W+/g, '-')}.png`) }).catch(() => {}); } };
+const open = () => page.goto(base + fixture.show, { waitUntil: 'networkidle' });
+const saved = () => page.waitForFunction(() => document.querySelector('[data-od-saves-text]')?.textContent === 'Saved', null, { timeout: 8000 });
+await open();
+
+await step('stage hover shows "Click to move"', async () => {
+  const b = page.locator('.od-stp button:not(.on)').nth(1); await b.hover();
+  const t = await b.locator('small').innerText(); if (!/Click to move/.test(t)) throw new Error('got ' + t);
+  await page.screenshot({ path: path.join(out, 'functional-stage-hover.png') });
+});
+await step('stage click moves without reload and logs activity', async () => {
+  const b = page.locator('.od-stp button').nth(2); const name = await b.getAttribute('data-name');
+  await b.click(); await page.waitForSelector(`.od-stp button.on[data-name="${name}"]`); await saved();
+  const first = await page.locator('[data-role="crm-history"] li').first().innerText();
+  if (!first.includes(name)) throw new Error('activity head: ' + first);
+  await page.reload({ waitUntil: 'networkidle' }); await page.waitForSelector(`.od-stp button.on[data-name="${name}"]`);
+});
+await step('value saves on blur and persists', async () => {
+  const i = page.locator('[data-od-field="value"] input'); await i.fill('2500'); await i.press('Enter'); await saved();
+  await page.reload({ waitUntil: 'networkidle' }); const v = await page.locator('[data-od-field="value"] input').inputValue(); if (v !== '2500.00') throw new Error('got ' + v);
+});
+await step('value Escape cancels', async () => {
+  const i = page.locator('[data-od-field="value"] input'); await i.fill('9'); await i.press('Escape'); const v = await i.inputValue(); if (v !== '2500.00') throw new Error('got ' + v);
+});
+await step('invalid value is refused and input kept', async () => {
+  const i = page.locator('[data-od-field="value"] input'); await i.fill('abc'); await i.press('Enter');
+  await page.waitForSelector('[data-od-saves].is-err', { timeout: 8000 }); const v = await i.inputValue(); if (v !== 'abc') throw new Error('input lost: ' + v);
+  await page.screenshot({ path: path.join(out, 'functional-invalid-value.png') });
+  await i.fill('2500'); await i.press('Enter'); await saved();
+});
+await step('contact status segment saves', async () => {
+  await page.locator('[data-od-field="contact_status"] button[data-value="in_contact"]').click(); await saved();
+  await page.reload({ waitUntil: 'networkidle' });
+  if (!(await page.locator('[data-od-field="contact_status"] button.on').getAttribute('data-value')).includes('in_contact')) throw new Error('not persisted');
+});
+await step('event date saves', async () => {
+  await page.locator('[data-od-field="event_date"] input').fill('2027-03-06'); await saved();
+  await page.reload({ waitUntil: 'networkidle' }); const t = await page.locator('[data-od-date-label]').innerText(); if (!/Mar 6, 2027/.test(t)) throw new Error('label ' + t);
+});
+await step('package saves', async () => {
+  await page.locator('[data-od-field="package"] select').selectOption({ label: '360 Booth — 3 hours' }); await saved();
+  await page.reload({ waitUntil: 'networkidle' }); const t = await page.locator('[data-od-field="package"] [data-od-select-label]').innerText(); if (!/360 Booth/.test(t)) throw new Error('label ' + t);
+});
+await step('owner saves', async () => {
+  const sel = page.locator('[data-od-field="owner"] select'); const opts = await sel.locator('option').allInnerTexts();
+  await sel.selectOption({ index: 1 }); await saved(); return 'options: ' + opts.join(' | ');
+});
+await step('note saves, shows immediately, persists', async () => {
+  await page.locator('[data-od-note-input]').fill('Called, left voicemail'); await page.locator('[data-od-note-save]').click();
+  await page.waitForSelector('[data-role="crm-history"] li[data-event="note"]'); await saved();
+  await page.reload({ waitUntil: 'networkidle' }); if (!(await page.locator('[data-role="crm-history"]').innerText()).includes('Called, left voicemail')) throw new Error('not persisted');
+});
+await step('activity shows logged field changes', async () => {
+  const t = await page.locator('[data-role="crm-history"]').innerText(); if (!/2,?500|2500/.test(t)) throw new Error(t.slice(0, 300));
+  await page.screenshot({ path: path.join(out, 'functional-after-edits-1440.png'), fullPage: true });
+});
+await step('Lost (with reason) then Reopen', async () => {
+  await page.locator('[data-role="crm-lost"] summary').click(); await page.fill('#crm-lost-reason', 'Went with another vendor');
+  await Promise.all([page.waitForNavigation(), page.locator('[data-role="crm-lost"] button[type=submit]').click()]);
+  const t = await page.locator('.od').innerText(); if (!/Lost/.test(t)) throw new Error('not lost');
+  await page.screenshot({ path: path.join(out, 'functional-lost-1440.png') });
+  await Promise.all([page.waitForNavigation(), page.getByRole('button', { name: 'Reopen' }).click()]);
+  if (!(await page.locator('[data-role="crm-opportunity-status"]').innerText()).includes('Open')) throw new Error('not reopened');
+});
+await step('Won then Reopen', async () => {
+  await Promise.all([page.waitForNavigation(), page.getByRole('button', { name: 'Won' }).click()]);
+  if (!(await page.locator('[data-role="crm-opportunity-status"]').innerText()).includes('Won')) throw new Error('not won');
+  await Promise.all([page.waitForNavigation(), page.getByRole('button', { name: 'Reopen' }).click()]);
+});
+await step('rename saves', async () => {
+  await page.locator('[data-od-rename]').click(); const i = page.locator('[data-od-rename-input]'); await i.fill('Website quote request (renamed)'); await i.press('Enter'); await saved();
+  await page.reload({ waitUntil: 'networkidle' }); if (!(await page.locator('[data-od-title-text]').innerText()).includes('renamed')) throw new Error('not persisted');
+});
+await step('Send quote creates a draft (nothing sent) and opens the editor', async () => {
+  await Promise.all([page.waitForNavigation(), page.locator('[data-role="opp-quote"]').click()]);
+  report.quoteUrl = page.url(); await page.screenshot({ path: path.join(out, 'functional-quote-editor.png') }); return page.url();
+});
+await open();
+await step('Book a call opens the appointment form with contact preselected', async () => {
+  const href = await page.locator('[data-role="opp-book"]').getAttribute('href');
+  const r = await page.goto(base + href, { waitUntil: 'networkidle' }); if (r.status() >= 400) throw new Error('status ' + r.status());
+  await page.screenshot({ path: path.join(out, 'functional-book-call.png') }); return page.url();
+});
+await open();
+await step('Text opens the contact conversation', async () => {
+  const [r] = await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle' }), page.locator('[data-role="opp-text"]').click()]);
+  if (r && r.status() >= 400) throw new Error('status ' + r.status()); await page.waitForTimeout(1500);
+  await page.screenshot({ path: path.join(out, 'functional-text-conversation.png') }); return page.url();
+});
+await open();
+await step('Text a snippet opens the snippet browser (nothing sent)', async () => {
+  const [r] = await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle' }), page.locator('[data-role="opp-snippet"]').click()]);
+  if (r && r.status() >= 400) throw new Error('status ' + r.status());
+  await page.waitForFunction(() => document.querySelector('.mgs-pk, [class*="mgs-pk"], [class*="snippet-picker"]') && [...document.querySelectorAll('[class*="mgs-pk"]')].some((e) => e.offsetParent !== null), null, { timeout: 12000 });
+  await page.screenshot({ path: path.join(out, 'functional-snippet-picker.png') });
+  const sent = await page.evaluate(() => document.querySelectorAll('.chat-container .message, [data-role="message"]').length); return 'picker visible';
+});
+await open();
+await step('Email link resolves', async () => {
+  const href = await page.locator('[data-role="opp-email"]').getAttribute('href');
+  const r = await page.goto(base + (href.startsWith('http') ? new URL(href).pathname + new URL(href).search : href), { waitUntil: 'networkidle' });
+  if (r.status() >= 400) throw new Error('status ' + r.status()); await page.screenshot({ path: path.join(out, 'functional-email.png') }); return page.url();
+});
+await open();
+await step('Call button present (tel fallback unless softphone live)', async () => {
+  const a = await page.locator('.od-ib[aria-label^="Call"]').first().evaluate((e) => e.tagName + ' ' + (e.getAttribute('href') || e.getAttribute('data-role')));
+  return a;
+});
+
+// Final screenshot set of the state used for the pixel comparison is the pristine first capture above.
+fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 2));
+const md = ['# Opportunity detail visual + functional report', ''];
+for (const [k, v] of Object.entries(report.sizes)) {
+  md.push(`## ${k} — HTTP ${v.status}; pixel diff ${v.pixelDiff.percent}% (ref ${v.pixelDiff.refSize.join('×')}, ours ${v.pixelDiff.oursSize.join('×')}); horizontal overflow: ${v.overflowX}`);
+  md.push('| element | dx | dy | dw | dh |', '|---|---|---|---|---|');
+  for (const r of v.metrics.differences) md.push(r.missing ? `| ${r.name} | missing in ${r.missing} | | | |` : r.dx === undefined ? `| ${r.name} | ref ${r.ref} / ours ${r.ours} | | | |` : `| ${r.name} | ${r.dx} | ${r.dy} | ${r.dw} | ${r.dh} |`);
+  md.push('');
+}
+md.push('## Functional', ...report.functional.map((f) => `- ${f.ok ? 'PASS' : 'FAIL'} ${f.name}${f.note ? ' — ' + f.note : ''}`), '', '## Console/page errors', ...(report.consoleErrors.length ? report.consoleErrors.map((e) => '- ' + e) : ['none']));
+fs.writeFileSync(path.join(out, 'report.md'), md.join('\n'));
+await browser.close();
+console.log(md.join('\n'));

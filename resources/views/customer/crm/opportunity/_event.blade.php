@@ -1,5 +1,6 @@
 @php
     $icons = [
+        'reply' => ['#E3F3EA', '#17693F', '<path d="M4 5h16v11H9l-5 4z"/>'],
         'created' => ['#F8E9E6', '#8F3B35', '<path d="M5 21V4h11l-2 4 2 4H5"/>'],
         'stage' => ['#F8E9E6', '#8F3B35', '<path d="M5 12h14M13 6l6 6-6 6"/>'],
         'form' => ['#F1EDE9', '#4A4340', '<rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M9 8.5h6M9 12.5h6M9 16.5h3"/>'],
