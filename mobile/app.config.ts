@@ -23,6 +23,8 @@ const config: ExpoConfig = {
     supportsTablet: false,
     infoPlist: {
       ITSAppUsesNonExemptEncryption: false,
+      // An active voice call keeps its audio when the screen locks or the app is backgrounded. (Ringing while the app is closed needs PushKit/CallKit: a later, optional step.)
+      UIBackgroundModes: ['audio'],
       NSMicrophoneUsageDescription: 'MotionGrove uses the microphone for voice calls with your customers.',
     },
   },
