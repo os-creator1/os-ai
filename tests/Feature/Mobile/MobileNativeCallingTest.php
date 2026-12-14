@@ -193,7 +193,8 @@ class MobileNativeCallingTest extends TestCase
         $this->goStale();
         $this->app['auth']->forgetGuards();
         $this->withHeaders(['Authorization' => 'Bearer ' . $this->token])->putJson('/api/mobile/v1/devices/current', ['push_provider' => 'expo', 'push_token' => 'ExponentPushToken[aaaaaaaaaaaaaaaaaaaaaa]'])->assertOk();
-        $this->registerNative(null, 'fcm', 'some-other-business-uid')->assertOk();
+        $this->registerNative()->assertOk();
+        \DB::table('mobile_devices')->update(['voip_business_uid' => 'some-other-business-uid']); // phone last signed into another Business
 
         $this->ring('evt-1', 'caller-1')->assertOk();
         $this->assertSame(0, $this->legs(), 'The phone is signed into another Business: nothing is dialled for this one.');
@@ -206,6 +207,14 @@ class MobileNativeCallingTest extends TestCase
         $second = BusinessVoiceCall::where('telnyx_call_control_id', 'caller-2')->firstOrFail();
         (new SendMobileCallPush((int) $this->customer->user_id, (int) $second->id))->handle(app(\App\Library\Mobile\MobileRecipients::class), app(\App\Library\Mobile\Push\MobilePushSender::class), app(\App\Library\Voice\CallingAuthority::class));
         $this->assertCount(1, $push->sent);
+    }
+
+    public function test_an_address_cannot_be_tied_to_a_business_the_person_may_not_take_calls_for(): void
+    {
+        $this->registerNative(null, 'fcm', 'no-such-business-uid')->assertStatus(403);
+        [$c2, $business2] = $this->tenant(WorkspacePlanTier::Growth);
+        $this->registerNative(null, 'fcm', $business2->uid)->assertStatus(403);
+        $this->assertSame(0, MobileDevice::query()->whereNotNull('voip_token')->count());
     }
 
     public function test_the_address_belongs_to_one_session_and_unregistering_or_signing_out_removes_it(): void

@@ -25,6 +25,7 @@ class RenewCallSessions extends Command
         $cap = (int) config('mobile.calls.max_session_days');
         $sessions = 0;
         $credentials = 0;
+        $unregistered = 0;
 
         $rows = DB::table('mobile_devices as d')
             ->join('personal_access_tokens as t', 't.id', '=', 'd.personal_access_token_id')
@@ -48,16 +49,31 @@ class RenewCallSessions extends Command
                 $sessions++;
             }
 
+            // Closed-app calling is only kept alive for someone who may still take this Business's calls. If that was withdrawn (removed from the
+            // Business, calling permission revoked, Business inactive) the phone is unregistered so nothing is renewed or rung for it again.
+            $business = \App\Models\Business::query()->where('uid', (string) $row->voip_business_uid)->first();
+            $user = \App\Models\User::query()->find($row->user_id);
+            if ($business === null || $user === null
+                || ! app(\App\Library\Voice\CallingAuthority::class)->mayCall($user, $business)
+                || ! app(\App\Library\Workspace\BusinessRouteAccess::class)->actorMayUseBusiness($user, $business)) {
+                DB::table('mobile_devices')->where('personal_access_token_id', $row->token_id)->update([
+                    'voip_provider' => null, 'voip_token' => null, 'voip_token_hash' => null, 'voip_environment' => null, 'voip_business_uid' => null, 'voip_registered_at' => null,
+                ]);
+                $unregistered++;
+
+                continue;
+            }
+
             $credential = BusinessVoiceBrowserCredential::query()
-                ->whereIn('business_id', DB::table('businesses')->where('uid', (string) $row->voip_business_uid)->select('id'))
+                ->where('business_id', $business->id)
                 ->where('user_id', $row->user_id)->where('agency_prospecting_channel_id', 0)
                 ->where('expires_at', '>', now())->first();
-            if ($credential !== null && $credential->expires_at->lte($within) && $provisioner->extend($credential)) {
+            if ($credential !== null && $credential->expires_at->lte($within) && $provisioner->extend($credential, null, $limit)) {
                 $credentials++;
             }
         }
 
-        $this->info("Extended {$sessions} session(s) and {$credentials} credential(s).");
+        $this->info("Extended {$sessions} session(s) and {$credentials} credential(s); unregistered {$unregistered} phone(s).");
 
         return self::SUCCESS;
     }

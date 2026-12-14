@@ -59,7 +59,7 @@ describe('wake-up payloads', () => {
     expect(parseWake({ metadata: { call_id: UUID, caller_name: 'Jane', caller_number: '+1415' } })).toMatchObject({ uuid: UUID, name: 'Jane', number: '+1415' });
     expect(parseWake({ data: { metadata: JSON.stringify({ call_id: UUID, caller_number: '+1415' }) } })).toMatchObject({ uuid: UUID });
     expect(parseWake({ dataString: JSON.stringify({ metadata: { call_id: UUID } }) })).toMatchObject({ uuid: UUID });
-    expect(parseWake({ metadata: { call_id: 'not-a-uuid' } })?.uuid).toMatch(/^[0-9a-f-]{36}$/);
+    expect(parseWake({ metadata: { call_id: 'not-a-uuid' } })).toBeNull(); // the iOS shim reports-and-ends such a push; JS never invents an id
     expect(parseWake({ title: 'New message', data: { t: 'message' } })).toBeNull();
     expect(parseWake(null)).toBeNull();
     expect(parseWake({ metadata: { caller_number: '+1' } })).toBeNull();
@@ -115,6 +115,28 @@ describe('native incoming call controller', () => {
     await t.ring();
     expect(t.api.declineCall).toHaveBeenCalledWith(CALL.id);
     expect(t.api.answerCall).not.toHaveBeenCalled();
+  });
+
+  it('a decline while the call is still being verified is declined on the server once it is, not dropped', async () => {
+    const t = setup();
+    await t.c.handleWake(parseWake({ metadata: { call_id: UUID } })!); await t.flush();
+    t.hangupFromOs(); await t.flush();
+    expect(t.ui.end).toHaveBeenCalledWith(UUID, 'declined_elsewhere');
+    expect(t.client.disconnect).not.toHaveBeenCalled();
+    (t.client.onIncomingLeg as jest.Mock).mock.calls[0][0](fakeLeg().leg); await t.flush();
+    expect(t.api.declineCall).toHaveBeenCalledWith(CALL.id);
+    expect(t.api.answerCall).not.toHaveBeenCalled();
+  });
+
+  it('a decline that lands while the answer claim is in flight releases the claim instead of answering audio', async () => {
+    let release: () => void = () => undefined;
+    const t = setup({ answer: () => new Promise((r) => { release = () => r({}); }) });
+    const { leg } = await t.ring();
+    t.answer(); await t.flush();
+    t.hangupFromOs(); await t.flush();
+    release(); await t.flush();
+    expect(leg.answer).not.toHaveBeenCalled();
+    expect(t.api.hangupCall).toHaveBeenCalledWith(CALL.id);
   });
 
   it('never answers a leg the server does not say is ringing this person (e.g. another Business, expired, not authorized)', async () => {

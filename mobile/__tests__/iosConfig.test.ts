@@ -63,11 +63,15 @@ describe('native incoming calls build contract', () => {
     for (const p of ['android.permission.USE_FULL_SCREEN_INTENT', 'android.permission.RECORD_AUDIO', 'android.permission.POST_NOTIFICATIONS']) expect(cfg.android.permissions).toContain(p);
   });
 
-  it('the iOS AppDelegate extension reports to CallKit before completing the VoIP push', () => {
-    const ext: string = require('../plugins/withNativeCalls').SWIFT_EXTENSION;
-    expect(ext).toContain('PKPushRegistryDelegate');
-    expect(ext.indexOf('RNCallKeep.reportNewIncomingCall')).toBeGreaterThan(-1);
-    expect(ext.indexOf('RNCallKeep.reportNewIncomingCall')).toBeLessThan(ext.indexOf('completion()'));
-    expect(ext).toContain('fromPushKit: true');
+  it('the iOS PushKit shim reports to CallKit before completing, uses the call id as the CallKit id, and ends a push that is not a call', () => {
+    const { SHIM_M, SWIFT_EXTENSION } = require('../plugins/withNativeCalls');
+    expect(SWIFT_EXTENSION).toContain('PKPushRegistryDelegate');
+    expect(SWIFT_EXTENSION).toContain('MGPushKitBridge.incomingPush(payload, completion: completion)');
+    const report = SHIM_M.indexOf('[RNCallKeep reportNewIncomingCall:');
+    expect(report).toBeGreaterThan(-1);
+    expect(report).toBeLessThan(SHIM_M.indexOf('completion();'));
+    expect(SHIM_M).toContain('fromPushKit:YES');
+    expect(SHIM_M).toContain('initWithUUIDString:callId'); // the CallKit id IS the call id: same as wake.ts
+    expect(SHIM_M).toMatch(/if \(!isCall\) \{\s*\[RNCallKeep endCallWithUUID:/); // a non-call push never rings as a phantom
   });
 });

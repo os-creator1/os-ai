@@ -70,6 +70,8 @@ export function createNativeCallController(deps: NativeDeps) {
       finish(e, 'answered_elsewhere'); // 409 (someone else won) or no longer ringing
       return;
     }
+    // Declined / ended on the OS screen while the claim was in flight: the server now thinks THIS phone holds the call. Release it.
+    if ((e.phase as Entry['phase']) === 'done') { void e.api.hangupCall(e.callUid).catch(() => undefined); return; }
     try {
       await e.leg.answer();
       if ((e.phase as Entry['phase']) !== 'done') { e.phase = 'connected'; ui.setCallConnected(e.uuid); }
@@ -137,6 +139,11 @@ export function createNativeCallController(deps: NativeDeps) {
 
   ui.onEnd((uuid) => {
     const e = entries.get(uuid);
+    if (e && !e.callUid && e.phase === 'waking') {
+      // Declined before the server confirmed which call this is: close the OS screen now, but keep the connection until the call is
+      // verified, then decline it on the server (otherwise the caller keeps ringing until timeout).
+      e.declineRequested = true; ui.end(e.uuid, 'declined_elsewhere'); return;
+    }
     if (!e) { earlyEnds.add(uuid); if (earlyEnds.size > 10) earlyEnds.delete(earlyEnds.values().next().value as string); return; }
     if (e.callUid && e.phase === 'connected') void e.api.hangupCall(e.callUid).catch(() => undefined);
     else if (e.callUid && (e.phase === 'ringing' || e.phase === 'answering')) void e.api.declineCall(e.callUid).catch(() => undefined);

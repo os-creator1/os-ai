@@ -77,6 +77,14 @@ class MobileDeviceController extends MobileController
             return $this->fail('validation_failed', 'This push provider does not match the device.', 422);
         }
 
+        // The address may only be tied to a Business this person may take calls for (the same checks inbound routing makes at ring time).
+        $business = \App\Models\Business::query()->where('uid', (string) $request->input('business_uid'))->first();
+        $actor = $this->actor($request);
+        if ($business === null || ! app(\App\Library\Voice\CallingAuthority::class)->mayCall($actor, $business)
+            || ! app(\App\Library\Workspace\BusinessRouteAccess::class)->actorMayUseBusiness($actor, $business)) {
+            return $this->fail('forbidden', 'Calling is not available for this Business.', 403);
+        }
+
         $token = (string) $request->input('token');
         $hash = hash('sha256', $token);
 

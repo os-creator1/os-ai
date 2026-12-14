@@ -2,11 +2,6 @@ import type { WakePayload } from './types';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-function randomUuid(): string {
-  const h = () => Math.floor(Math.random() * 0x10000).toString(16).padStart(4, '0');
-  return `${h()}${h()}-${h()}-4${h().slice(1)}-a${h().slice(1)}-${h()}${h()}${h()}`;
-}
-
 const asObject = (v: unknown): Record<string, unknown> | null => {
   if (v && typeof v === 'object') return v as Record<string, unknown>;
   if (typeof v === 'string') { try { const p = JSON.parse(v); return p && typeof p === 'object' ? p as Record<string, unknown> : null; } catch { return null; } }
@@ -29,7 +24,9 @@ export function parseWake(raw: unknown): WakePayload | null {
     if (typeof callId !== 'string' || callId === '') continue;
     const number = typeof meta.caller_number === 'string' && meta.caller_number ? meta.caller_number : null;
     const name = typeof meta.caller_name === 'string' && meta.caller_name ? meta.caller_name : null;
-    return { uuid: UUID.test(callId) ? callId.toLowerCase() : randomUuid(), number, name, raw: { metadata: meta } };
+    // Same rule as the iOS PushKit shim: only a valid-UUID call_id is a call, and it IS the OS call id. No invented ids on either side.
+    if (!UUID.test(callId)) continue;
+    return { uuid: callId.toLowerCase(), number, name, raw: { metadata: meta } };
   }
   return null;
 }

@@ -135,9 +135,15 @@ final class BrowserCredentialProvisioner
      * Telnyx's OpenAPI (PATCH /telephony_credentials/{id}, TelephonyCredentialUpdateRequest) lists `expires_at` as updatable.
      * Returns false, changing nothing, when Telnyx refuses; the caller then falls back to the normal re-provision on next sign-in.
      */
-    public function extend(BusinessVoiceBrowserCredential $credential, ?VoiceTransport $byo = null): bool
+    public function extend(BusinessVoiceBrowserCredential $credential, ?VoiceTransport $byo = null, ?\Illuminate\Support\Carbon $cap = null): bool
     {
         $expiresAt = now()->addDays(max(2, (int) config('messaging.voice.browser.credential_ttl_days')));
+        if ($cap !== null && $cap->lt($expiresAt)) {
+            $expiresAt = $cap->copy(); // never beyond the caller's hard limit (the 180-day sign-in cap)
+            if ($expiresAt->lte($credential->expires_at)) {
+                return false;
+            }
+        }
 
         try {
             $response = $this->client($byo)->patch(self::API_BASE . '/telephony_credentials/' . rawurlencode($credential->telnyx_credential_id), [

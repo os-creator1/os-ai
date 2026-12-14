@@ -226,6 +226,26 @@ class MobileCallRenewalTest extends TestCase
         $this->assertSame($patchesSoFar, $this->patches());
     }
 
+    public function test_the_credential_never_outlives_the_cap_and_a_person_who_lost_calling_access_is_unregistered_not_renewed(): void
+    {
+        $this->register();
+        $this->nearExpiry();
+        \DB::table('personal_access_tokens')->update(['created_at' => now()->subDays(179)]);
+        BusinessVoiceBrowserCredential::query()->update(['expires_at' => now()->addHours(12)]);
+        $this->artisan('voice:renew-call-sessions')->assertSuccessful();
+        $this->assertTrue(BusinessVoiceBrowserCredential::query()->firstOrFail()->expires_at->gt(now()->addHours(20)));
+        $this->assertTrue(BusinessVoiceBrowserCredential::query()->firstOrFail()->expires_at->lte(now()->addDays(1)->addMinute()), 'Clamped to the 180-day sign-in cap, not +30 days.');
+
+        // Workspace deactivated / removed from the Business / calling permission withdrawn: unregistered, nothing extended.
+        $this->nearExpiry();
+        \DB::table('personal_access_tokens')->update(['created_at' => now()->subDays(2)]);
+        $patches = $this->patches();
+        $this->workspace->forceFill(['is_active' => false])->save(); // workspace deactivated: no calling for anyone in it
+        $this->artisan('voice:renew-call-sessions')->assertSuccessful();
+        $this->assertSame($patches, $this->patches());
+        $this->assertSame(0, MobileDevice::query()->whereNotNull('voip_token')->count());
+    }
+
     public function test_when_telnyx_refuses_the_extension_the_credential_is_left_alone_and_the_next_sign_in_still_works(): void
     {
         $this->register();
