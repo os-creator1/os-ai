@@ -87,10 +87,10 @@ class OutreachConsecutiveInboundTest extends TestCase
         $this->assertCount(1, $this->sentBodies(), 'One response for the whole burst.');
         $reply = $this->sentBodies()[0];
         $this->assertStringContainsString('Hi, Snap Booth Co here.', $reply, 'The earlier yes still moves the conversation forward.');
-        $this->assertContains(
-            'How can we help you.',
+        $this->assertSame(
+            ['How can we help you.'],
             \App\Models\AgencyProspectUnansweredQuestion::where('campaign_member_id', $member->id)->pluck('question')->all(),
-            'The question with no approved answer is kept for the owner, not lost with the earlier message.',
+            'The greeting is dropped; the question with no approved answer is kept for the owner.',
         );
 
         foreach ($rows as $row) {
@@ -304,15 +304,78 @@ class OutreachConsecutiveInboundTest extends TestCase
         $this->assertSame("How you doing. Yes it is\nHow can we help you.", $group->body());
         $this->assertSame(array_map(fn ($r) => $r->id, $rows), $group->ids());
         $this->assertFalse(OutreachInboundGroup::isCourtesy('Sorry, but we are not interested'));
-        $this->assertFalse(OutreachInboundGroup::isCourtesy('Sorry for the late reply, how much is it?'));
+    }
+
+    // ---- greetings are not questions -----------------------------------------------------------------------
+
+    /** @return list<string> */
+    private function unansweredFor(AgencyProspectCampaignMember $member): array
+    {
+        return \App\Models\AgencyProspectUnansweredQuestion::where('campaign_member_id', $member->id)->orderBy('id')->pluck('question')->all();
+    }
+
+    public function test_standalone_greetings_are_not_requests_and_genuine_questions_stay(): void
+    {
+        foreach (['How you doing.', 'How are you?', 'how are you doing today', 'Hi, how are you', "What's up", 'Hey how r u', 'How is it going?'] as $greeting) {
+            $this->assertSame([], \App\Library\AgencyOutreach\OutreachQuestionMatcher::requests($greeting), $greeting);
+        }
+
+        $this->assertSame(['How can we help you.'], \App\Library\AgencyOutreach\OutreachQuestionMatcher::requests('How you doing. How can we help you.'));
+        $this->assertSame(['How are you set up for weddings?'], \App\Library\AgencyOutreach\OutreachQuestionMatcher::requests('How are you set up for weddings?'));
+        $this->assertSame(['what do you charge'], \App\Library\AgencyOutreach\OutreachQuestionMatcher::requests('Hi, how are you doing, what do you charge'));
+        $this->assertSame(['What do you charge?'], \App\Library\AgencyOutreach\OutreachQuestionMatcher::requests("How are you? What do you charge?"));
+        $this->assertSame(['How does this work?'], \App\Library\AgencyOutreach\OutreachQuestionMatcher::requests('How does this work?'));
+    }
+
+    public function test_a_lone_greeting_never_reaches_the_unanswered_queue_but_a_mixed_message_keeps_its_question(): void
+    {
+        [, $business, $member] = $this->scenario();
+        $rows = $this->burst($business, 'How you doing.');
+        $this->respondAll($member, $rows);
+        $this->assertSame([], $this->unansweredFor($member), 'Small talk is not an unanswered question.');
+
+        $rows = $this->burst($business, 'How are you? What is your cancellation policy?');
+        $this->respondAll($member, $rows);
+        $this->assertSame(['What is your cancellation policy?'], $this->unansweredFor($member), 'The real question is kept, the greeting is not.');
+    }
+
+    public function test_a_delay_apology_with_a_request_appended_is_not_a_courtesy_and_its_question_is_answered(): void
+    {
         $this->assertTrue(OutreachInboundGroup::isCourtesy('Sorry for the late reply!'));
+        $this->assertTrue(OutreachInboundGroup::isCourtesy('so sorry for getting back to you so late'));
+        $this->assertTrue(OutreachInboundGroup::isCourtesy('Thanks so much'));
+        $this->assertFalse(OutreachInboundGroup::isCourtesy('Sorry for the late reply, how much does it cost'));
+        $this->assertFalse(OutreachInboundGroup::isCourtesy('Sorry for the delay, call me tomorrow at 5'));
+        $this->assertFalse(OutreachInboundGroup::isCourtesy('Sorry for the late reply, wrong number'));
+        $this->assertFalse(OutreachInboundGroup::isCourtesy('Thanks, not interested'));
+
+        [, $business, $member] = $this->scenario();
+        $rows = $this->burst($business, 'What do you do?', 'Sorry for the late reply, how much does it cost');
+        $this->respondAll($member, $rows);
+
+        $this->assertCount(1, $this->sentBodies());
+        $this->assertStringContainsString('We get venues photo booth bookings.', $this->sentBodies()[0]);
+        $this->assertStringContainsString('Our commission is 9% of booked events.', $this->sentBodies()[0], 'The appended pricing question is answered, not discarded.');
     }
 
     // ---- a recorded inbound whose job was lost ------------------------------------------------------------
 
+    /** The first run records the deploy baseline; only messages recorded after it can ever be recovered. */
+    private function armRecovery(): void
+    {
+        $this->artisan('outreach:recover-pending-replies')->assertExitCode(0);
+        $this->travel(1)->seconds();
+    }
+
+    private function jobIds(OutreachRespondJob $job): array
+    {
+        return (fn () => [$this->campaignMemberId, $this->inboundMessageId])->call($job);
+    }
+
     public function test_recovery_requeues_only_the_newest_overdue_message_of_a_conversation_and_is_idempotent(): void
     {
         [, $business, $member] = $this->scenario();
+        $this->armRecovery();
         $rows = $this->burst($business, 'sounds good', 'how much does it cost?');
         Queue::fake();                                                        // the delayed jobs were lost
 
@@ -322,9 +385,7 @@ class OutreachConsecutiveInboundTest extends TestCase
         $this->travel(10)->minutes();
         $this->artisan('outreach:recover-pending-replies')->assertExitCode(0);
         Queue::assertPushed(OutreachRespondJob::class, 1);
-
-        $job = Queue::pushed(OutreachRespondJob::class)->first();
-        $this->assertSame([$member->id, $rows[1]->id], (fn () => [$this->campaignMemberId, $this->inboundMessageId])->call($job));
+        $this->assertSame([$member->id, $rows[1]->id], $this->jobIds(Queue::pushed(OutreachRespondJob::class)->first()));
 
         $this->artisan('outreach:recover-pending-replies')->assertExitCode(0);
         Queue::assertPushed(OutreachRespondJob::class, 1);                    // throttled, not re-queued every minute
@@ -336,28 +397,92 @@ class OutreachConsecutiveInboundTest extends TestCase
         $this->assertCount(1, $this->sentBodies(), 'Recovery plus duplicates still send once.');
     }
 
-    public function test_recovery_ignores_handled_stopped_and_opener_only_conversations(): void
+    public function test_deploying_recovery_never_reactivates_a_conversation_that_was_already_pending(): void
     {
-        [, $business, $member, $prospect] = $this->scenario();
-        $rows = $this->burst($business, 'sounds good');
-        $this->respondAll($member, $rows);                                    // answered
-        $this->assertCount(1, $this->sentBodies());
+        [, $business, $member] = $this->scenario();
+        $this->burst($business, 'sounds good');                               // pending BEFORE the command ever ran (a historical, lost job)
         Queue::fake();
+        $this->travel(2)->minutes();
 
+        $this->artisan('outreach:recover-pending-replies')->assertExitCode(0);   // the first run after deployment
+        $this->travel(10)->minutes();
         $this->artisan('outreach:recover-pending-replies')->assertExitCode(0);
 
+        Queue::assertNothingPushed();
+        $this->assertSame([], $this->sentBodies());
+    }
+
+    public function test_recovery_ignores_handled_stopped_and_old_conversations(): void
+    {
+        [, $business, $member] = $this->scenario();
+        $this->armRecovery();
+        $this->respondAll($member, $this->burst($business, 'sounds good'));   // answered
+        $this->assertCount(1, $this->sentBodies());
+        $this->burst($business, 'STOP');
+        Queue::fake();
+        $this->travel(10)->minutes();
+
+        $this->artisan('outreach:recover-pending-replies')->assertExitCode(0);
+        Queue::assertNothingPushed();
+
+        $this->travel(3)->days();
+        $this->artisan('outreach:recover-pending-replies')->assertExitCode(0);
         Queue::assertNothingPushed();
     }
 
-    public function test_recovery_ignores_messages_older_than_the_window(): void
+    public function test_a_recovered_job_still_honours_manual_takeover_and_campaign_eligibility(): void
     {
-        [, $business] = $this->scenario();
-        $this->burst($business, 'sounds good');
+        [, $business, $member, , $campaign] = $this->scenario();
+        $this->armRecovery();
+        $rows = $this->burst($business, 'sounds good');
+        $this->ownerRepliesByHand($business, '12025551000', 'Hi, it is the owner, call me.');
         Queue::fake();
-        $this->travel(3)->days();
+        $this->travel(10)->minutes();
 
         $this->artisan('outreach:recover-pending-replies')->assertExitCode(0);
+        Queue::assertPushed(OutreachRespondJob::class, 1);
+        $this->respond($member, $rows[0]);
 
-        Queue::assertNothingPushed();
+        $this->assertSame([], $this->sentBodies());
+        $this->assertSame('manual_reply_sent', $rows[0]->fresh()->failure_reason);
+
+        $other = $this->burst($business, 'how much does it cost?');
+        $campaign->update(['status' => 'paused']);
+        $this->travel(10)->minutes();
+        $this->respond($member, $other[0]);
+
+        $this->assertSame([], $this->sentBodies());
+        $this->assertSame('campaign_not_active', $other[0]->fresh()->failure_reason);
+    }
+
+    public function test_the_recovery_limit_counts_real_dispatches_not_throttled_or_already_claimed_rows(): void
+    {
+        [$workspace, $business, $member] = $this->scenario();
+        $second = $this->enroll($workspace, AgencyProspectCampaign::where('workspace_id', $workspace->id)->firstOrFail(), $this->prospect($workspace, '12025552000'), 1);
+        $third = $this->enroll($workspace, AgencyProspectCampaign::where('workspace_id', $workspace->id)->firstOrFail(), $this->prospect($workspace, '12025553000'), 1);
+        $this->armRecovery();
+        $this->inbound($business, 'sounds good');
+        $this->inbound($business, 'sounds good', '12025552000');
+        $this->inbound($business, 'sounds good', '12025553000');
+        Queue::fake();
+        $this->travel(10)->minutes();
+
+        // The first member's reply is already claimed (an interrupted run): it must never occupy the batch.
+        $claimed = AgencyProspectMessage::where('campaign_member_id', $member->id)->where('direction', 'inbound')->firstOrFail();
+        AgencyProspectMessage::create([
+            'workspace_id' => $member->workspace_id, 'campaign_member_id' => $member->id, 'direction' => 'outbound',
+            'operation_key' => 'outreach:reply:' . $claimed->id, 'body' => 'x', 'status' => 'pending',
+        ]);
+
+        $this->artisan('outreach:recover-pending-replies --limit=1')->assertExitCode(0);
+        Queue::assertPushed(OutreachRespondJob::class, 1);
+        $this->assertSame($second->id, $this->jobIds(Queue::pushed(OutreachRespondJob::class)->first())[0]);
+
+        $this->artisan('outreach:recover-pending-replies --limit=1')->assertExitCode(0);   // the throttled one is scanned past
+        Queue::assertPushed(OutreachRespondJob::class, 2);
+        $this->assertSame($third->id, $this->jobIds(Queue::pushed(OutreachRespondJob::class)->last())[0]);
+
+        $this->artisan('outreach:recover-pending-replies --limit=1')->assertExitCode(0);
+        Queue::assertPushed(OutreachRespondJob::class, 2);
     }
 }

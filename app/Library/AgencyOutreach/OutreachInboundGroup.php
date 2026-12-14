@@ -25,8 +25,13 @@ use Illuminate\Support\Collection;
  */
 final class OutreachInboundGroup
 {
-    /** A message that is only an apology for being slow, a thank-you, or laughter. Never a stop, a yes or a question. */
-    private const COURTESY = '/^(?:(?:sorry|apologies|my bad|oops)\b[^?]*\b(?:late|delay|delayed|slow|slowly|missed|miss|getting back|get back|reply|replying|respond|responding)\b[^?]*|(?:thanks|thank you|thx|ty)(?:\s+so much|\s+a lot)?|no worries|lol|haha+)[\s.!,]*$/iu';
+    /** Words a bare apology for being slow may consist of; any other word means the message says something else. */
+    private const APOLOGY_WORDS = ['sorry', 'apologies', 'apologize', 'apologise', 'my', 'bad', 'oops', 'so', 'very', 'really', 'truly', 'for', 'the', 'a', 'about', 'that', 'being', 'this', 'late', 'delay', 'delayed', 'slow', 'slowly', 'reply', 'replying', 'response', 'respond', 'responding', 'text', 'message', 'getting', 'get', 'back', 'to', 'you', 'i', 'im', 'am', 'was', 'it', 'again', 'long', 'took', 'wait', 'waiting'];
+
+    private const THANKS_WORDS = ['thanks', 'thank', 'thx', 'ty', 'you', 'so', 'much', 'a', 'lot', 'very'];
+
+    /** The words of an apology that names the delay; one of these must be present. */
+    private const DELAY_WORDS = ['late', 'delay', 'delayed', 'slow', 'slowly', 'reply', 'replying', 'response', 'respond', 'responding', 'getting', 'get', 'back', 'wait', 'waiting', 'long', 'took'];
 
     /** @param Collection<int, AgencyProspectMessage> $rows oldest first */
     private function __construct(public readonly Collection $rows, public readonly int $leaderId)
@@ -128,8 +133,34 @@ final class OutreachInboundGroup
         return $leader;
     }
 
+    /**
+     * True only for a BARE courtesy: an apology for the delay, a thank-you, "no worries", laughter. Every word must
+     * belong to the courtesy vocabulary, so anything appended ("..., how much does it cost", "..., wrong number",
+     * "... call me at 5") makes the message substantive and it is kept whole.
+     */
     public static function isCourtesy(string $body): bool
     {
-        return preg_match(self::COURTESY, trim($body)) === 1;
+        $text = mb_strtolower(trim($body));
+        $text = str_replace(["'", "\u{2019}", "\u{2018}", '`'], '', $text);
+        $text = trim(preg_replace('/[^\p{L}\p{N}]+/u', ' ', $text) ?? '');
+
+        if ($text === '') {
+            return false;
+        }
+
+        if (in_array($text, ['no worries', 'lol', 'haha', 'hahaha', 'hahah'], true)) {
+            return true;
+        }
+
+        $words = explode(' ', $text);
+
+        if (array_diff($words, self::THANKS_WORDS) === [] && in_array($words[0], ['thanks', 'thank', 'thx', 'ty'], true)) {
+            return true;
+        }
+
+        return in_array($words[0], ['sorry', 'apologies', 'apologize', 'apologise', 'my', 'oops', 'so', 'im', 'i'], true)
+            && array_diff($words, self::APOLOGY_WORDS) === []
+            && array_intersect($words, self::DELAY_WORDS) !== []
+            && array_intersect($words, ['sorry', 'apologies', 'apologize', 'apologise', 'bad', 'oops']) !== [];
     }
 }
