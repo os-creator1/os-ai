@@ -1575,8 +1575,8 @@
   height: 17px;
   margin: 0;
 }
-.wf-panel[data-step=internal_notification] .wf-panel__footer [data-role=wf-drawer-cancel] {
-  border: 1px solid #e1dbd5;
+.wf-panel[data-step=internal_notification] .wf-panel__footer .btn[data-role=wf-drawer-cancel] {
+  border: 1px solid #e1dbd5 !important;
   background: #fff;
   color: #2e2826;
 }
@@ -1687,7 +1687,7 @@
   gap: 8px;
   min-height: 32px;
   padding: 0 10px;
-  border: 1px solid #e1dbd5;
+  border: 1px solid #e1dbd5 !important;
   border-radius: 10px;
   background: #fff;
   color: #2e2826;

@@ -380,7 +380,7 @@ return [
             'how_it_works' => 'Their phone rings with a call request. Only after they tap "Answer & call" and their audio connects is the lead called. If they decline or do not answer, the lead is not called.',
         ],
         'internal_notification_form' => [
-            'message' => 'What should your team be told?',
+            'message' => 'Message',
             'placeholder' => '{{contact.first_name}} is ready for a call back.',
             'recipients' => 'The business owner and team members with access are notified.',
             'staff_heading' => 'Who gets it',

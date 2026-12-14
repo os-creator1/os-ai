@@ -1621,8 +1621,8 @@ $nt-line-soft: #f0ebe6;
             }
         }
 
-        [data-role='wf-drawer-cancel'] {
-            border: 1px solid #e1dbd5;
+        .btn[data-role='wf-drawer-cancel'] {
+            border: 1px solid #e1dbd5 !important;
             background: #fff;
             color: $nt-ink-2;
         }
@@ -1752,7 +1752,7 @@ $nt-line-soft: #f0ebe6;
             gap: 8px;
             min-height: 32px;
             padding: 0 10px;
-            border: 1px solid #e1dbd5;
+            border: 1px solid #e1dbd5 !important;
             border-radius: 10px;
             background: #fff;
             color: $nt-ink-2;
