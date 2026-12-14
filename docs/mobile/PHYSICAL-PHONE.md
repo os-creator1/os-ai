@@ -79,3 +79,5 @@ policy URL and test notes with a demo login (`docs/mobile/APP-REVIEW-ACCOUNT.md`
 Sign in (for a 2FA user: enter the emailed code; try a wrong code, *Send a new code*, *Use a backup code* and
 *Back to sign in*) → pick the Business → conversations list shows only that Business → open a thread → contact profile → Calls shows
 "coming in the next milestone". Sign out and confirm the token is rejected (`401`) on the server.
+
+Ringing with the app closed (PushKit/CallKit, Android Telecom): see `docs/mobile/NATIVE-INCOMING-CALLS.md` (owner credential steps and the physical-device checklist).

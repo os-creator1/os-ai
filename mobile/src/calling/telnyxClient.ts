@@ -35,11 +35,17 @@ export function createTelnyxClient(): VoiceClient {
   let rtc: any = null;
   const incoming = new Set<(leg: VoiceLeg) => void>();
   const errors = new Set<(m: string) => void>();
+  let pendingPush: unknown = null;
+  let closeDelay = 0;
 
   return {
-    async connect(loginToken: string) {
+    processPush(payload: unknown) { pendingPush = payload; },
+    disablePush() { try { rtc?.disablePushNotification?.(); closeDelay = 600; } catch { /* ignore */ } },
+    async connect(loginToken: string, opts?: { pushToken?: string | null }) {
       rtc?.disconnect?.();
-      rtc = new TelnyxRTC({ login_token: loginToken });
+      // The wake-up address is passed to Telnyx at login: that is what lets Telnyx push this phone when a call is dialled to it.
+      rtc = new TelnyxRTC({ login_token: loginToken, ...(opts?.pushToken ? { pushNotificationDeviceToken: opts.pushToken, pushWhenActive: true } : {}) });
+      if (pendingPush) { rtc.processVoIPNotification?.(pendingPush); pendingPush = null; }
       rtc.on('telnyx.call.incoming', (call: any) => { const leg = wrap(call); incoming.forEach((cb) => cb(leg)); });
       rtc.on('telnyx.client.error', (e: unknown) => errors.forEach((cb) => cb(e instanceof Error ? e.message : 'Calling connection error')));
       await new Promise<void>((resolve, reject) => {
@@ -49,7 +55,12 @@ export function createTelnyxClient(): VoiceClient {
         rtc.connect();
       });
     },
-    disconnect() { try { rtc?.disconnect(); } catch { /* ignore */ } rtc = null; },
+    disconnect() {
+      const r = rtc; rtc = null;
+      // Give a just-sent "stop waking this phone" frame time to leave before the socket closes.
+      const close = () => { try { r?.disconnect(); } catch { /* ignore */ } };
+      if (closeDelay > 0) { const t = setTimeout(close, closeDelay); (t as { unref?: () => void }).unref?.(); closeDelay = 0; } else close();
+    },
     onIncomingLeg(cb) { incoming.add(cb); return () => { incoming.delete(cb); }; },
     onError(cb) { errors.add(cb); return () => { errors.delete(cb); }; },
   };

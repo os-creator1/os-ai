@@ -11,7 +11,7 @@
       "extends": "development",
       "ios": { "simulator": true }
     },
-    "preview": { "distribution": "internal", "android": { "buildType": "apk" } },
+    "preview": { "distribution": "internal", "android": { "buildType": "apk" }, "env": { "EXPO_PUBLIC_API_URL": "https://getmotiongrove.com" } },
     "ios-internal": {
       "distribution": "internal",
       "developmentClient": false,

@@ -23,8 +23,8 @@ const config: ExpoConfig = {
     supportsTablet: false,
     infoPlist: {
       ITSAppUsesNonExemptEncryption: false,
-      // An active voice call keeps its audio when the screen locks or the app is backgrounded. (Ringing while the app is closed needs PushKit/CallKit: a later, optional step.)
-      UIBackgroundModes: ['audio'],
+      // An active voice call keeps its audio when the screen locks or the app is backgrounded. Closed-app ringing is PushKit + CallKit (the 'voip' mode, see plugins/withNativeCalls.js).
+      UIBackgroundModes: ['audio', 'voip'],
       NSMicrophoneUsageDescription: 'MotionGrove uses the microphone for voice calls with your customers.',
     },
   },
@@ -56,6 +56,8 @@ const config: ExpoConfig = {
     ['@config-plugins/react-native-webrtc', { microphonePermission: 'MotionGrove uses the microphone for voice calls with your customers.' }],
     ['expo-image-picker', { photosPermission: 'MotionGrove attaches photos you choose to messages.', cameraPermission: 'MotionGrove takes photos to attach to messages.', microphonePermission: 'MotionGrove uses the microphone for voice calls with your customers.' }],
     ['expo-notifications', { icon: './assets/notification-icon.png', color: '#B4514A' }],
+    './plugins/withNativeCalls', // listed BEFORE callkeep's plugin: mods run in reverse, so it sees the service callkeep adds
+    '@config-plugins/react-native-callkeep',
     ['expo-build-properties', { android: { usesCleartextTraffic: process.env.EXPO_PUBLIC_ALLOW_LOCAL_HTTP === '1' } }],
   ],
   extra: {

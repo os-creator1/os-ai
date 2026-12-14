@@ -43,6 +43,8 @@ Route::middleware(['auth:sanctum', EnsureMobileToken::class])->group(function ()
 
     Route::put('devices/current', [MobileDeviceController::class, 'register'])->middleware('throttle:mobile-write')->name('devices.register');
     Route::delete('devices/current', [MobileDeviceController::class, 'unregister'])->name('devices.unregister');
+    Route::put('devices/current/calls', [MobileDeviceController::class, 'registerCalls'])->middleware('throttle:mobile-write')->name('devices.calls.register');
+    Route::delete('devices/current/calls', [MobileDeviceController::class, 'unregisterCalls'])->name('devices.calls.unregister');
 
     Route::prefix('workspaces/{workspaceUid}/businesses/{businessUid}')->middleware('throttle:mobile-read')->group(function () {
         Route::get('conversations', [MobileConversationController::class, 'index'])->name('conversations.index');

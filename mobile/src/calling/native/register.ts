@@ -1,0 +1,30 @@
+import { Platform } from 'react-native';
+import type { Api } from '../../api/client';
+import * as store from '../../auth/storage';
+import { getNativeController } from './bootstrap';
+import { ensureMicPermission, getWakeToken, setupCallScreen } from './platform';
+import { setNativeToken } from './token';
+
+/**
+ * Turns native incoming calls on for the signed-in person's selected Business: remembers what a wake-up needs to verify a call,
+ * asks for the microphone now (a lock-screen answer cannot prompt), and registers this phone's OS wake-up address with the server.
+ * Safe to call repeatedly (every start, every Business switch): it refreshes the same registration.
+ */
+export async function enableNativeCalls(api: Api, scope: { workspaceUid: string; businessUid: string }, businessName: string | null): Promise<boolean> {
+  if (Platform.OS === 'web') return false;
+  await store.saveNativeContext({ ...scope, businessName });
+  await setupCallScreen();
+  await ensureMicPermission();
+  const wake = await getWakeToken();
+  if (!wake) { setNativeToken(null); return false; }
+  setNativeToken(wake.token);
+  await api.registerCalls(wake.provider, wake.token, wake.environment, scope.businessUid);
+  return true;
+}
+
+/** Sign-out / session wipe: nothing of this account may ring this phone any more. */
+export async function disableNativeCalls(): Promise<void> {
+  getNativeController()?.teardown();
+  setNativeToken(null);
+  await store.clearNativeContext().catch(() => undefined);
+}

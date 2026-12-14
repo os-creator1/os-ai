@@ -90,6 +90,11 @@ final class BrowserCredentialProvisioner
         if ($existing !== null && $sameConnection && $existing->expires_at->gt(now()->addDay())) {
             return $existing;
         }
+        // Nearing expiry: extend the SAME credential in place. A new credential would drop the phone's push registration (Telnyx wakes a
+        // phone per credential), so a closed app would stop ringing until it signed in to the new one.
+        if ($existing !== null && $sameConnection && $existing->expires_at->gt(now()) && $this->extend($existing, $byo)) {
+            return $existing->refresh();
+        }
         $existing?->delete();
 
         $ttl = max(2, (int) config('messaging.voice.browser.credential_ttl_days'));
@@ -123,6 +128,40 @@ final class BrowserCredentialProvisioner
             'sip_username' => $sipUsername,
             'expires_at' => $expiresAt,
         ]);
+    }
+
+    /**
+     * Pushes the credential's expiry out by the configured lifetime, in place (same Telnyx id, same SIP user, same push registrations).
+     * Telnyx's OpenAPI (PATCH /telephony_credentials/{id}, TelephonyCredentialUpdateRequest) lists `expires_at` as updatable.
+     * Returns false, changing nothing, when Telnyx refuses; the caller then falls back to the normal re-provision on next sign-in.
+     */
+    public function extend(BusinessVoiceBrowserCredential $credential, ?VoiceTransport $byo = null, ?\Illuminate\Support\Carbon $cap = null): bool
+    {
+        $expiresAt = now()->addDays(max(2, (int) config('messaging.voice.browser.credential_ttl_days')));
+        if ($cap !== null && $cap->lt($expiresAt)) {
+            $expiresAt = $cap->copy(); // never beyond the caller's hard limit (the 180-day sign-in cap)
+            if ($expiresAt->lte($credential->expires_at)) {
+                return false;
+            }
+        }
+
+        try {
+            $response = $this->client($byo)->patch(self::API_BASE . '/telephony_credentials/' . rawurlencode($credential->telnyx_credential_id), [
+                'expires_at' => $expiresAt->utc()->format('Y-m-d\TH:i:s\Z'),
+            ]);
+        } catch (\Throwable) {
+            return false;
+        }
+
+        if (! $response->successful()) {
+            Log::warning('Telnyx telephony credential extension rejected', ['business_id' => $credential->business_id, 'http_status' => $response->status()]);
+
+            return false;
+        }
+
+        $credential->forceFill(['expires_at' => $expiresAt])->save();
+
+        return true;
     }
 
     /** A JWT login token for the credential, or null when Telnyx refuses (credential gone/expired). */

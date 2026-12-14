@@ -71,6 +71,20 @@ async function mount(a: any, ensureMic = async () => true) {
 }
 
 describe('inbound call', () => {
+  it('stays out of a call the native call screen already owns: no second incoming UI, and the leg is NOT rejected', async () => {
+    const { nativeCalls } = require('../src/calling/native/registry');
+    nativeCalls.own('call-1');
+    try {
+      const a = api(); await mount(a);
+      const leg = new FakeLeg();
+      await act(async () => { client.ring(leg); });
+      await act(async () => { await Promise.resolve(); });
+      expect(screen.queryByTestId('call-answer')).toBeNull();
+      expect(leg.hungUp).toBe(0);
+      expect(leg.answered).toBe(0);
+    } finally { nativeCalls.releaseAll(); }
+  });
+
   it('signs in with the server token only, then shows the call the server says is ringing and answers only after the claim', async () => {
     const a = api(); await mount(a);
     expect(client.token).toBe('jwt-token');

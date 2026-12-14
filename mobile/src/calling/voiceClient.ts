@@ -19,7 +19,11 @@ export interface VoiceLeg {
 
 export interface VoiceClient {
   /** Signs in with the server-issued short-lived login token. Rejects if the provider refuses it. */
-  connect(loginToken: string): Promise<void>;
+  connect(loginToken: string, opts?: { pushToken?: string | null }): Promise<void>;
+  /** Hands the OS wake-up (PushKit / FCM) payload to the client BEFORE connect, so the invite it announces is matched to the call screen. */
+  processPush?(payload: unknown): void;
+  /** Tells the provider to stop waking this phone (sign-out, account switch). */
+  disablePush?(): void;
   disconnect(): void;
   /** A leg is ringing on this phone (the server rang it: an inbound call, or the staff-first leg of a call this person placed). */
   onIncomingLeg(cb: (leg: VoiceLeg) => void): () => void;
