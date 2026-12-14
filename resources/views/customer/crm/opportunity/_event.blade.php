@@ -17,7 +17,7 @@
 <li class="od-ev" data-role="crm-history-entry" data-event="{{ $eventName }}" data-key="{{ $entry['key'] }}">
     <span class="od-ev-dot" style="background:{{ $bg }};color:{{ $fg }}"><svg class="od-ic" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">{!! $path !!}</svg></span>
     <div class="od-ev-body">
-        <b>@foreach ($entry['segments'] as $seg)@if (! empty($seg[1]))<strong class="od-accent">{{ $seg[0] }}</strong>@else{{ $seg[0] }}@endif@endforeach</b>
+        <b>@foreach ($entry['segments'] as $seg)@if (! empty($seg[1]))<strong class="od-accent">{{ $seg[0] }}</strong>@else{{ $seg[0] }}@endif{{ '' }}@endforeach</b>
         @if (! empty($entry['body']))<span class="od-ev-note">{{ $entry['body'] }}</span>@endif
         <small><time datetime="{{ $entry['iso'] }}">{{ $entry['when'] }}</time>@if ($entry['actor']) · {{ $entry['actor'] }}@endif</small>
     </div>
