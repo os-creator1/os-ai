@@ -39,6 +39,8 @@ final class OutreachReplyComposer
      * @param  string|null  $lastOutboundBody  the last text sent to this prospect, for the duplicate guard
      * @param  array<int, string>  $deliveredStepIds  steps this prospect already has (OutreachSequence::deliveredByContent), for the step guard
      * @param  OutreachAnswerPlan|null  $plan  the matcher's plan for this inbound (deterministic matching when omitted)
+     * @param  string|null  $groupBody  the meaningful text of every unanswered message answered together; read instead of the
+     *                                  single inbound row so an instruction in an earlier message ("before we book...") still applies
      */
     public function compose(
         Workspace $workspace,
@@ -50,13 +52,14 @@ final class OutreachReplyComposer
         array $deliveredStepIds = [],
         ?OutreachAnswerPlan $plan = null,
         ?\App\Models\AgencyProspectCampaign $campaign = null,
+        ?string $groupBody = null,
     ): OutreachComposedReply {
         $script = OutreachScript::forCampaign($workspace, $campaign);
         $faq = OutreachFaq::forWorkspace($workspace);
 
         $inbound = AgencyProspectMessage::query()->with('campaignMember')->find($inboundMessageId);
         $campaignId = $inbound?->campaignMember?->campaign_id === null ? null : (int) $inbound->campaignMember->campaign_id;
-        $inboundBody = (string) $inbound?->body;
+        $inboundBody = $groupBody ?? (string) $inbound?->body;
         $plan ??= $this->matcher->match($faq, $inboundBody, $campaignId);
 
         $stageTemplate = null;

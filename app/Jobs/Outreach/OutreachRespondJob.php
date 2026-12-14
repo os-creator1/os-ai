@@ -218,6 +218,7 @@ class OutreachRespondJob extends Base
             $sequence->deliveredByContent($member),
             $plan,
             $eligible->campaign,
+            $body,
         );
 
         // Recorded once per (inbound, wording) whatever happens to the reply; teaching from the

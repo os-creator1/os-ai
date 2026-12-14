@@ -218,6 +218,18 @@ class OutreachConsecutiveInboundTest extends TestCase
         $this->assertSame([], $this->sentBodies(), 'A stale responder never sends a second reply.');
     }
 
+    public function test_a_booking_deferral_in_an_earlier_message_still_holds_the_booking_step_after_a_trailing_courtesy(): void
+    {
+        [, $business, $member] = $this->scenario([], ['message_1' => 'Book a quick call here: {{calendar_link}}']);
+        $rows = $this->burst($business, 'Before we do that, can I get more of your info and website?', 'Thanks!');
+
+        $this->respondAll($member, $rows);
+
+        $this->assertCount(1, $this->sentBodies());
+        $this->assertStringContainsString('See https://snap.example.test for more.', $this->sentBodies()[0], 'The approved answer goes out.');
+        $this->assertStringNotContainsString('cal.example.test', $this->sentBodies()[0], 'The booking pitch is held, as the prospect asked.');
+    }
+
     // ---- corrections, rejection, STOP, takeover, opener-only -----------------------------------------------
 
     public function test_a_later_plain_no_overrides_an_earlier_yes_and_is_held_for_the_owner(): void
