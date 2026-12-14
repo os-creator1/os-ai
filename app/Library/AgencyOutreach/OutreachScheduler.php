@@ -472,7 +472,9 @@ class OutreachScheduler
 
         // "Booked" is only ever said after the appointment exists; the sales sequence ends with this message.
         if ($result->send?->isSent()) {
-            AgencyProspect::query()->whereKey($ctx->eligible->prospect->id)->update(['status' => AgencyProspectStatus::Booked->value, 'booked_at' => now()]);
+            AgencyProspect::query()->whereKey($ctx->eligible->prospect->id)
+                ->where('status', AgencyProspectStatus::Active->value)
+                ->update(['status' => AgencyProspectStatus::Booked->value, 'booked_at' => now()]);
         }
 
         return new OutreachSchedulingResult($this->reason($result));

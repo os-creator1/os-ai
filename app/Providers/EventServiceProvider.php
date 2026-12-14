@@ -205,6 +205,7 @@ class EventServiceProvider extends ServiceProvider
             EnrollFromFormSubmission::class,
         ],
         AppointmentScheduled::class => [
+            \App\Library\AgencyOutreach\OutreachCalendarBookings::class,
             EnrollFromAppointmentEvent::class,
             \App\Listeners\Calendar\SyncZoomMeetingOnAppointmentEvents::class . '@handleScheduled',
             \App\Listeners\Mobile\NotifyMobileOfAppointment::class . '@handleScheduled',
@@ -219,6 +220,7 @@ class EventServiceProvider extends ServiceProvider
             \App\Listeners\Mobile\NotifyMobileOfAppointment::class . '@handleCancelled',
         ],
         AppointmentRescheduled::class => [
+            \App\Library\AgencyOutreach\OutreachCalendarBookings::class,
             EnrollFromAppointmentEvent::class,
             KeepAppointmentNotificationsInStep::class . '@handleRescheduled',
             \App\Listeners\Calendar\SyncZoomMeetingOnAppointmentEvents::class . '@handleRescheduled',
