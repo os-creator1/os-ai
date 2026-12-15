@@ -334,6 +334,11 @@ export function mountNotifyEditor({ formEl, node, catalogs, onChange }) {
             return
         }
 
+        // An edit that left the content as it was (a refused overflow, say) is not a step.
+        if (editor.innerHTML === history[at]) {
+            return
+        }
+
         const now = Date.now()
 
         if (kind && kind === lastKind && now - lastAt < 1000 && at === history.length - 1 && at > 0) {
@@ -341,6 +346,11 @@ export function mountNotifyEditor({ formEl, node, catalogs, onChange }) {
         } else {
             history.splice(at + 1)
             history.push(editor.innerHTML)
+
+            if (history.length > 100) {
+                history.shift()
+            }
+
             at = history.length - 1
         }
 
@@ -358,6 +368,15 @@ export function mountNotifyEditor({ formEl, node, catalogs, onChange }) {
         at = next
         lastKind = ''
         restoring = true
+
+        try {
+            restore()
+        } finally {
+            restoring = false
+        }
+    }
+
+    function restore() {
         editor.innerHTML = history[at]
         const caret = document.createRange()
         caret.selectNodeContents(editor)
@@ -367,7 +386,6 @@ export function mountNotifyEditor({ formEl, node, catalogs, onChange }) {
         selection.addRange(caret)
         savedRange = caret.cloneRange()
         changed()
-        restoring = false
     }
 
     function changed(kind) {
@@ -462,7 +480,7 @@ export function mountNotifyEditor({ formEl, node, catalogs, onChange }) {
 
     // The browser only offers undo for edits it made itself, so the shortcuts are answered here.
     editor.addEventListener('keydown', (event) => {
-        if (!(event.ctrlKey || event.metaKey) || event.altKey) {
+        if (!(event.ctrlKey || event.metaKey) || event.altKey || event.isComposing) {
             return
         }
 
@@ -575,7 +593,7 @@ export function mountNotifyEditor({ formEl, node, catalogs, onChange }) {
     editor.addEventListener('copy', (event) => toClipboard(event, false))
     editor.addEventListener('cut', (event) => toClipboard(event, true))
     editor.addEventListener('drop', (event) => event.preventDefault())
-    editor.addEventListener('input', (event) => changed(event.inputType === 'insertText' || event.inputType === 'deleteContentBackward' ? 'type' : ''))
+    editor.addEventListener('input', (event) => changed(/^(insert(Composition)?Text|delete(Content|Word)(Backward|Forward))$/.test(event.inputType) ? 'type' : ''))
     editor.addEventListener('keyup', saveRange)
     editor.addEventListener('mouseup', saveRange)
     editor.addEventListener('focusout', saveRange)
