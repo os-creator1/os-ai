@@ -12,6 +12,7 @@ const out = path.join(here, 'out'); fs.mkdirSync(out, { recursive: true });
 const fixture = JSON.parse(fs.readFileSync(process.env.FIXTURE, 'utf8'));
 const base = process.env.BASE_URL;
 const refUrl = 'file://' + path.join(here, 'reference', 'OppDetail.dc.html');
+if (!fs.existsSync(path.join(here, 'reference', 'OppDetail.dc.html'))) { console.error('Copy the design export (OppDetail.dc.html + vendor/ + support.js) into ./reference first.'); process.exit(2); }
 const sizes = [[1440, 900], [768, 1024], [390, 844]];
 const report = { sizes: {}, functional: [], consoleErrors: [] };
 

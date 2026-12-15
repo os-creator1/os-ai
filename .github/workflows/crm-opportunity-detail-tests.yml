@@ -17,6 +17,7 @@ on:
       - 'database/migrations/*crm_opportunit*'
       - 'routes/customer.php'
       - 'tests/Feature/Crm/**'
+      - 'tests/visual/opportunity-detail/**'
       - '.github/workflows/crm-opportunity-detail-tests.yml'
 
 permissions:

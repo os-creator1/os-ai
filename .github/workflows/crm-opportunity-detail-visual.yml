@@ -2,15 +2,7 @@ name: CRM Opportunity Detail Visual
 
 on:
   workflow_dispatch:
-  pull_request:
-    branches: [main]
-    paths:
-      - 'tests/visual/opportunity-detail/**'
-      - 'tests/Feature/Crm/Visual/**'
-      - 'public/css/crm/opportunity-detail.css'
-      - 'public/js/crm/opportunity-detail.js'
-      - 'resources/views/customer/crm/**'
-      - '.github/workflows/crm-opportunity-detail-visual.yml'
+  # Manual only: needs the design export copied to tests/visual/opportunity-detail/reference/ (not kept in the repo).
 
 permissions:
   contents: read
