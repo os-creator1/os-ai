@@ -211,7 +211,7 @@ class CrmOpportunitiesController extends CustomerBaseController
                     break;
                 case 'contact_status':
                     $status = CrmContactStatus::tryFrom((string) $value) ?? throw new CrmRuleException('Choose a contact status.');
-                    $this->opportunities->setContactStatus($opportunity, $status, actorUserId: $actor);
+                    $this->opportunities->setContactStatus($opportunity, $status, actorUserId: $actor, requireOpen: true);
                     break;
             }
         } catch (CrmRuleException $exception) {

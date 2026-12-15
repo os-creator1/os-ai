@@ -79,8 +79,8 @@ jobs:
       - name: Require the expected positive test count
         run: |
           count=$(grep -Eo 'Tests: +[0-9]+' detail-test-output.txt | grep -Eo '[0-9]+' | tail -n 1)
-          echo "Reported test count: ${count:-none} (expected 9)"
-          test -n "$count" && test "$count" -eq 9
+          echo "Reported test count: ${count:-none} (expected 11)"
+          test -n "$count" && test "$count" -eq 11
       - name: Run opportunity detail integration tests
         run: |
           set -o pipefail

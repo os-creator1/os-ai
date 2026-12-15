@@ -5,7 +5,9 @@ namespace Tests\Feature\Crm;
 use App\Enums\Crm\CrmContactStatus;
 use App\Enums\Crm\CrmOpportunityStatus;
 use App\Models\CatalogItem;
+use App\Library\Crm\Exceptions\CrmRuleException;
 use App\Models\CrmOpportunity;
+use App\Models\CrmOpportunityFieldChange;
 use App\Models\CrmOpportunityNote;
 use App\Models\User;
 use App\Models\WorkspaceMembership;
@@ -147,6 +149,85 @@ class CrmOpportunityDetailPageTest extends TestCase
         $this->assertSame(1000, $deal->refresh()->value_minor);
         $closed = $this->get($this->crmRoute('opportunities.show', $workspace, $business, [$deal->uid]))->assertOk()->getContent();
         $this->assertStringNotContainsString('data-od-field="value"', $closed);
+    }
+
+    public function test_closed_deals_reject_every_protected_field_and_reopening_restores_editing(): void
+    {
+        [$customer, $business, $workspace] = $this->crmTenant();
+        $package = $this->package($business);
+        $owner = $customer; // the workspace owner is always an eligible owner
+        $this->authenticateAs($customer);
+
+        $attempts = [
+            'value' => ['5000', fn ($d) => $d->value_minor],
+            'package' => [$package->uid, fn ($d) => $d->catalog_item_id],
+            'owner' => [$owner->uid, fn ($d) => $d->owner_user_id],
+            'event_date' => ['2027-03-05', fn ($d) => $d->event_date?->format('Y-m-d')],
+            'contact_status' => ['in_contact', fn ($d) => $d->contact_status->value],
+        ];
+
+        foreach ([CrmOpportunityStatus::Won, CrmOpportunityStatus::Lost] as $closedStatus) {
+            $deal = $this->deal($business, valueMinor: 1000);
+            $before = array_map(fn ($a) => $a[1]($deal), $attempts);
+            $deal->forceFill(['status' => $closedStatus])->save();
+
+            foreach ($attempts as $field => [$value]) {
+                $this->field($field, $value, $workspace, $business, $deal)->assertStatus(422)->assertJson(['ok' => false]);
+            }
+
+            $deal->refresh();
+            $this->assertSame($before, array_map(fn ($a) => $a[1]($deal), $attempts), $closedStatus->value . ': nothing changed');
+            $this->assertSame(0, CrmOpportunityFieldChange::query()->where('opportunity_id', $deal->id)->count());
+
+            // Rename and notes stay available on a closed deal.
+            $this->field('title', 'Renamed ' . $closedStatus->value, $workspace, $business, $deal)->assertOk();
+            $this->postJson($this->crmRoute('opportunities.notes.store', $workspace, $business, [$deal->uid]), ['body' => 'Closed note', 'token' => (string) Str::uuid()])->assertOk();
+
+            // Reopening restores editing.
+            $this->post($this->crmRoute('opportunities.reopen', $workspace, $business, [$deal->uid]))->assertRedirect();
+            foreach ($attempts as $field => [$value]) {
+                $this->field($field, $value, $workspace, $business, $deal)->assertOk();
+            }
+            $deal->refresh();
+            $this->assertSame([5000, $package->id, $owner->id, '2027-03-05', 'in_contact'], array_map(fn ($a) => $a[1]($deal), array_values($attempts)));
+        }
+    }
+
+    public function test_a_stale_open_copy_cannot_write_to_a_deal_closed_in_the_meantime(): void
+    {
+        [, $business] = $this->crmTenant();
+        $package = $this->package($business);
+        $deal = $this->deal($business, valueMinor: 1000);
+        $service = app(\App\Library\Crm\CrmOpportunityService::class);
+
+        $stale = CrmOpportunity::query()->findOrFail($deal->id); // loaded while open
+        CrmOpportunity::query()->whereKey($deal->id)->update(['status' => CrmOpportunityStatus::Won->value]); // closed by someone else
+
+        $this->assertTrue($stale->isOpen());
+
+        foreach ([
+            fn () => $service->setValue($stale, 9900),
+            fn () => $service->setEventDate($stale, '2027-03-05'),
+            fn () => $service->setPackage($stale, $package),
+            fn () => $service->setOwner($stale, null),
+            fn () => $service->setContactStatus($stale, CrmContactStatus::InContact, requireOpen: true),
+        ] as $write) {
+            try {
+                $write();
+                $this->fail('A closed deal accepted an edit made from a stale open copy.');
+            } catch (CrmRuleException $e) {
+                $this->assertStringContainsString('already won', $e->getMessage());
+            }
+        }
+
+        // Automation keeps its existing ability to set contact status on a closed deal.
+        $this->assertTrue($service->setContactStatus($stale, CrmContactStatus::InContact));
+
+        $fresh = $deal->fresh();
+        $this->assertSame(1000, $fresh->value_minor);
+        $this->assertNull($fresh->event_date);
+        $this->assertNull($fresh->catalog_item_id);
+        $this->assertSame(0, CrmOpportunityFieldChange::query()->where('opportunity_id', $deal->id)->count());
     }
 
     public function test_package_and_owner_must_belong_to_this_business(): void

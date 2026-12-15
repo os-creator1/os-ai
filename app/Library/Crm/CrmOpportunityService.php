@@ -345,12 +345,14 @@ class CrmOpportunityService
      * automatic update from inbound conversations can respect a customer's own
      * correction.
      *
+     * @param  bool  $requireOpen  the detail page's inline edit refuses a closed deal (checked under the row lock);
+     *                             automation and the legacy route keep writing to closed deals
      * @return bool false when it already had that status
      */
-    public function setContactStatus(CrmOpportunity $opportunity, CrmContactStatus $status, CrmContactStatusSource $source = CrmContactStatusSource::Manual, ?int $actorUserId = null): bool
+    public function setContactStatus(CrmOpportunity $opportunity, CrmContactStatus $status, CrmContactStatusSource $source = CrmContactStatusSource::Manual, ?int $actorUserId = null, bool $requireOpen = false): bool
     {
-        return DB::transaction(function () use ($opportunity, $status, $source, $actorUserId): bool {
-            $locked = $this->lock($opportunity);
+        return DB::transaction(function () use ($opportunity, $status, $source, $actorUserId, $requireOpen): bool {
+            $locked = $requireOpen ? $this->lockOpen($opportunity) : $this->lock($opportunity);
 
             if ($locked->contact_status === $status) {
                 return false;
@@ -506,7 +508,7 @@ class CrmOpportunityService
     private function writeTracked(CrmOpportunity $opportunity, string $field, array $columns, ?int $actorUserId): ?CrmOpportunityFieldChange
     {
         return DB::transaction(function () use ($opportunity, $field, $columns, $actorUserId): ?CrmOpportunityFieldChange {
-            $locked = $this->lock($opportunity);
+            $locked = $this->lockOpen($opportunity);
             $from = $this->fieldLabel($locked, $field);
             $locked->forceFill($columns)->save();
             $to = $this->fieldLabel($locked, $field);
