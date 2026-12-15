@@ -98,7 +98,7 @@
     mi.addEventListener('blur', commit);
     mi.addEventListener('keydown', function (e) {
       if (e.key === 'Enter') { e.preventDefault(); mi.blur(); }
-      else if (e.key === 'Escape') { mi.value = saved.value || ''; sent = mi.value; delete failed.value; money.classList.remove('is-err'); mi.blur(); }
+      else if (e.key === 'Escape' && !inflight.value && !queued.value) { mi.value = saved.value || ''; sent = mi.value; delete failed.value; money.classList.remove('is-err'); mi.blur(); }
     });
   }
 
@@ -137,7 +137,7 @@
       });
       date.classList.remove('is-err');
     });
-    di.addEventListener('keydown', function (e) { if (e.key === 'Escape') { di.value = saved.event_date || ''; delete failed.event_date; date.classList.remove('is-err'); di.blur(); } });
+    di.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !inflight.event_date && !queued.event_date) { di.value = saved.event_date || ''; delete failed.event_date; date.classList.remove('is-err'); di.blur(); } });
   }
 
   function selectField(name) {
@@ -198,7 +198,7 @@
       else if (e.key === 'Escape') { ri.value = rsent; ri.setAttribute('data-cancel', '1'); ri.blur(); }
     });
     ri.addEventListener('blur', function () {
-      if (ri.getAttribute('data-cancel')) { ri.removeAttribute('data-cancel'); delete failed.title; close(); return; }
+      if (ri.getAttribute('data-cancel')) { ri.removeAttribute('data-cancel'); if (!inflight.title && !queued.title) { delete failed.title; } close(); return; }
       var v = ri.value.trim();
       if (v === rsent || v === '') { ri.value = rsent; delete failed.title; close(); return; }
       rsent = v;
