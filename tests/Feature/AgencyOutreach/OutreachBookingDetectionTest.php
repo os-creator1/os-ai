@@ -537,8 +537,8 @@ class OutreachBookingDetectionTest extends TestCase
         $output = Artisan::output();
         $this->assertStringContainsString('DRY RUN', $output);
         $this->assertStringContainsString("Campaign #{$w['campaign']->id} \"23\"", $output);
-        $this->assertStringContainsString('missing attribution', $output);
-        $this->assertStringContainsString('pending followups', $output);
+        $this->assertStringContainsString('newly attributed bookings', $output);
+        $this->assertStringContainsString('newly suppressed prospects', $output);
         $this->assertSame($before, $snapshot(), 'A dry run writes nothing.');
 
         Artisan::call('outreach:reconcile-bookings', ['--workspace' => $w['workspace']->id, '--campaign' => $w['campaign']->id, '--apply' => true]);
@@ -561,6 +561,282 @@ class OutreachBookingDetectionTest extends TestCase
         $this->assertSame(1, Artisan::call('outreach:reconcile-bookings', ['--workspace-name' => 'Nobody Anywhere']));
         $this->assertSame(1, Artisan::call('outreach:reconcile-bookings', []));
     }
+
+    // ------------------------------------------------------------------ review round 2
+
+    private function asOwner(array $w): void
+    {
+        $user = \App\Models\User::query()->findOrFail($w['customer']->user_id);
+        $user->forceFill(['email_verified_at' => now()])->save();
+        $this->withSession(['permissions' => collect(['access_backend'])]);
+        $this->actingAs($user);
+    }
+
+    private function cancelAppointment(array $w, Appointment $a): void
+    {
+        DB::table('appointments')->where('id', $a->id)->update(['status' => 'cancelled']);
+        AppointmentCancelled::dispatch((int) $a->id, (int) $w['business']->id, (int) $w['location']->id, 1, null, null);
+    }
+
+    public function test_a_conflict_is_reconsidered_once_reliable_information_arrives_and_keeps_its_original_booking_time(): void
+    {
+        $w = $this->world(self::PHONE, 'Snap Booth Co', '23', ['email' => 'one@maple.test']);
+        $other = $this->prospect($w['workspace'], '12145559999', ['email' => 'two@maple.test', 'company_name' => 'Other']);
+        $this->enroll($w['workspace'], $w['campaign'], $other);
+        $contact = $this->contact($w, self::PHONE, 'two@maple.test');
+        $a = $this->appointment($w, $contact);
+
+        $row = AgencyProspectBooking::query()->where('appointment_id', $a->id)->firstOrFail();
+        $this->assertSame('conflict', $row->attribution);
+        $this->assertSame(0, $this->booked($w));
+        $originalBookedAt = $row->booked_at->toDateTimeString();
+
+        // Later, the contact's email is corrected so both identifiers agree.
+        Carbon::setTestNow('2026-12-12 09:00:00 UTC');
+        Contacts::query()->find($contact)->updateFields(['EMAIL' => 'one@maple.test']);
+        $this->scheduled($w, $a);
+
+        $row = $row->fresh();
+        $this->assertSame((int) $w['prospect']->id, (int) $row->prospect_id);
+        $this->assertTrue((bool) $row->credited);
+        $this->assertSame($originalBookedAt, $row->booked_at->toDateTimeString(), 'The original booking time is preserved.');
+        $this->assertSame(1, $this->booked($w));
+        $this->assertSame($originalBookedAt, $this->fresh($w['member'])->booked_at->toDateTimeString());
+        $this->assertSame('booked', $w['prospect']->fresh()->status->value);
+        $this->assertNull($other->fresh()->booked_at ?? null);
+
+        // Idempotent; and a valid attribution is never silently rewritten by a later, different resolution.
+        $snapshot = DB::table('agency_prospect_bookings')->get()->toJson();
+        $this->scheduled($w, $a);
+        $this->scheduled($w, $a);
+        $this->assertSame($snapshot, DB::table('agency_prospect_bookings')->get()->toJson());
+        $this->assertSame(1, $this->booked($w));
+    }
+
+    public function test_an_unattributed_booking_is_credited_when_matching_evidence_appears_and_never_by_name(): void
+    {
+        $w = $this->world();
+        DB::table('agency_prospect_messages')->where('campaign_member_id', $w['member']->id)->update(['sent_at' => now()->subDays(45)]);
+        $a = $this->appointment($w, $this->contact($w));
+        $this->assertSame('unattributed', AgencyProspectBooking::query()->firstOrFail()->attribution);
+
+        // A message that was sent inside the window but logged late: a real, deterministic relationship.
+        $this->outbound($w['member'], now()->subDay());
+        $this->scheduled($w, $a);
+
+        $row = AgencyProspectBooking::query()->firstOrFail();
+        $this->assertSame('window', $row->attribution);
+        $this->assertSame(1, $this->booked($w));
+        $this->assertSame(1, AgencyProspectBooking::query()->count());
+    }
+
+    public function test_re_engagement_after_a_cancellation_is_owner_controlled_confirmed_recorded_and_sends_nothing(): void
+    {
+        $w = $this->world();
+        $a = $this->appointment($w, $this->contact($w));
+        $w['member']->update(['followup_at' => now()->subMinute(), 'followup_cancelled_at' => null, 'booking_link_sent_at' => now()->subDay()]);
+        $reEngage = app(\App\Library\AgencyOutreach\OutreachReEngagement::class);
+
+        // While the call is scheduled, nothing can re-engage.
+        $this->assertNotNull($reEngage->blockedReason($w['prospect']->fresh()));
+
+        $this->cancelAppointment($w, $a);
+        $this->assertSame('booked', $w['prospect']->fresh()->status->value, 'Cancellation never auto-resumes outreach.');
+        $this->assertNull($reEngage->blockedReason($w['prospect']->fresh()));
+        $sent = count($this->sentBodies());
+
+        $this->asOwner($w);
+        $route = route('customer.workspaces.prospecting.prospects.re-engage', [$w['workspace']->uid, $w['prospect']->getRouteKey()]);
+
+        $this->post($route)->assertSessionMissing('flash_success'); // no confirmation: refused
+        $this->assertSame('booked', $w['prospect']->fresh()->status->value);
+
+        $this->post($route, ['confirm' => '1']);
+        $this->assertNull(session('flash_error'));
+        $this->assertNotNull(session('flash_success'));
+        $this->assertSame('active', $w['prospect']->fresh()->status->value);
+        $this->assertSame(1, $this->booked($w), 'The historical conversion is kept.');
+        $this->assertNotNull($this->fresh($w['member'])->booked_at);
+        $history = AgencyProspectBooking::query()->firstOrFail()->evidence['re_engagements'] ?? [];
+        $this->assertCount(1, $history);
+        $this->assertSame((int) $w['customer']->user_id, (int) $history[0]['by_user_id']);
+
+        // The stale follow-up timer is not revived and nothing was sent.
+        app()->call([new OutreachFollowUpJob($w['member']->id), 'handle']);
+        $this->assertCount($sent, $this->sentBodies());
+
+        // A late replay of the cancel event never undoes the owner's decision.
+        $this->cancelAppointment($w, $a);
+        $this->assertSame('active', $w['prospect']->fresh()->status->value);
+        $this->assertSame(1, $this->booked($w));
+    }
+
+    public function test_re_engagement_is_refused_for_every_unsafe_state(): void
+    {
+        $reEngage = app(\App\Library\AgencyOutreach\OutreachReEngagement::class);
+
+        // Another upcoming appointment (a second booking is live).
+        $w = $this->world();
+        $a = $this->appointment($w, $this->contact($w));
+        $this->cancelAppointment($w, $a);
+        $this->assertNull($reEngage->blockedReason($w['prospect']->fresh()));
+        $this->appointment($w, $this->contact($w), false, ['start_at' => '2026-12-15 15:00:00', 'end_at' => '2026-12-15 15:30:00']);
+        $this->assertSame('upcoming_appointment', $reEngage->blockedReason($w['prospect']->fresh()));
+        $this->assertSame('upcoming_appointment', $reEngage->reEngage($w['prospect']->fresh(), null));
+        $this->assertSame('booked', $w['prospect']->fresh()->status->value);
+
+        // Opted out / permanently stopped.
+        $x = $this->world('12145552000', 'Stop Co');
+        $b = $this->appointment($x, $this->contact($x, '12145552000'));
+        $this->cancelAppointment($x, $b);
+        $x['prospect']->update(['stop_reason' => 'opt_out', 'stopped_at' => now()]);
+        $this->assertSame('stopped', $reEngage->blockedReason($x['prospect']->fresh()));
+
+        // Never booked / still scheduled / held.
+        $y = $this->world('12145552100', 'Held Co');
+        $this->assertSame('not_booked', $reEngage->blockedReason($y['prospect']->fresh()));
+        $c = $this->appointment($y, $this->contact($y, '12145552100'));
+        DB::table('appointments')->where('id', $c->id)->update(['status' => 'completed']);
+        AppointmentScheduled::dispatch((int) $c->id, (int) $y['business']->id, (int) $y['location']->id, (int) $y['type'], 1, (int) $c->contact_id, null, '2026-12-14T15:00:00Z', '2026-12-14T15:30:00Z', null);
+        $this->assertNotNull($reEngage->blockedReason($y['prospect']->fresh()));
+
+        // A pending automated message.
+        $z = $this->world('12145552200', 'Pending Co');
+        $d = $this->appointment($z, $this->contact($z, '12145552200'));
+        $this->cancelAppointment($z, $d);
+        AgencyProspectMessage::create(['workspace_id' => $z['workspace']->id, 'campaign_member_id' => $z['member']->id, 'direction' => 'outbound', 'status' => 'pending', 'body' => 'x', 'purpose' => 'followup', 'source' => 'followup']);
+        $this->assertSame('messages_pending', $reEngage->blockedReason($z['prospect']->fresh()));
+    }
+
+    public function test_the_prospect_page_shows_the_booked_time_in_the_business_timezone_and_every_surface_agrees(): void
+    {
+        $w = $this->world();
+        $w['business']->forceFill(['timezone' => 'America/New_York'])->save();
+        $this->appointment($w, $this->contact($w)); // 2026-12-14 15:00 UTC = 10:00 AM EST
+        $this->asOwner($w);
+
+        $html = $this->get(route('customer.workspaces.prospecting.prospects.show', [$w['workspace']->uid, $w['prospect']->getRouteKey()]))->assertOk()->getContent();
+        $this->assertStringContainsString('10:00 AM', $html);
+        $this->assertStringContainsString('EST', $html);
+        $this->assertStringContainsString('America/New_York', $html);
+        $this->assertStringNotContainsString('15:00 UTC', $html);
+
+        // One booking, one number, everywhere.
+        $this->assertSame(1, $this->booked($w));
+    }
+
+    public function test_the_dispatch_time_calendar_check_is_one_indexed_query_and_never_cached(): void
+    {
+        $w = $this->world();
+        $detector = app(OutreachBookingDetector::class);
+        $contact = $this->contact($w);
+        $a = $this->appointment($w, $contact, false);
+
+        DB::enableQueryLog();
+        $found = $detector->liveAppointmentFor($w['prospect'], $w['business']);
+        $queries = collect(DB::getQueryLog())->filter(fn ($q) => str_contains($q['query'], 'appointments'))->count();
+        DB::disableQueryLog();
+
+        $this->assertSame((int) $a->id, (int) $found?->id);
+        $this->assertSame(1, $queries, 'One query reads the calendar.');
+
+        // No stale cache: the very next call sees a cancellation.
+        DB::table('appointments')->where('id', $a->id)->update(['status' => 'cancelled']);
+        $this->assertNull($detector->liveAppointmentFor($w['prospect'], $w['business']));
+
+        $indexes = collect(DB::select('SHOW INDEX FROM contacts'))->pluck('Key_name');
+        $this->assertTrue($indexes->contains('contacts_business_id_phone_index'));
+    }
+
+    public function test_reconciliation_reports_exact_separate_counts_matching_the_dry_run_and_corrects_legacy_credits_only_when_asked(): void
+    {
+        $w = $this->world();
+        // Legacy over-credit: the old manual "Mark booked" put the prospect at stage Booked in EVERY campaign.
+        $old = $this->managedCampaign($w['workspace'], ['name' => 'Old']);
+        $oldMember = $this->enroll($w['workspace'], $old, $w['prospect']);
+        $this->outbound($oldMember, now()->subDays(80));
+        $oldMember->update(['stage' => 6]);
+        $w['member']->update(['stage' => 6]);
+        $this->appointment($w, $this->contact($w), false);
+
+        $args = ['--workspace' => $w['workspace']->id];
+        $dry = (function () use ($args) { Artisan::call('outreach:reconcile-bookings', $args); return Artisan::output(); })();
+        $this->assertStringContainsString('DRY RUN', $dry);
+        $this->assertMatchesRegularExpression('/newly attributed bookings\s*\|\s*0\b/', $dry, 'Credit already existed (over-credited); nothing new is invented.');
+        $this->assertMatchesRegularExpression('/newly suppressed prospects\s*\|\s*1\b/', $dry);
+        $this->assertMatchesRegularExpression('/prospects credited in several campaigns\s*\|\s*1\b/', $dry);
+        $this->assertMatchesRegularExpression('/wrong legacy credits\s*\|\s*1\b/', $dry);
+        $this->assertSame(0, $this->fresh($w['member'])->booked_at === null ? 0 : 1);
+
+        Artisan::call('outreach:reconcile-bookings', $args + ['--apply' => true]);
+        $applied = Artisan::output();
+        $this->assertMatchesRegularExpression('/newly attributed bookings\s*\|\s*0\b/', $applied);
+        $this->assertMatchesRegularExpression('/newly suppressed prospects\s*\|\s*1\b/', $applied);
+        $this->assertMatchesRegularExpression('/wrong legacy credits corrected\s*\|\s*0\b/', $applied, 'Apply alone never touches legacy credits.');
+        $this->assertSame(6, $this->fresh($oldMember)->stage->value);
+
+        // Second run: nothing left to write.
+        Artisan::call('outreach:reconcile-bookings', $args + ['--apply' => true]);
+        $again = Artisan::output();
+        $this->assertMatchesRegularExpression('/newly attributed bookings\s*\|\s*0\b/', $again);
+        $this->assertMatchesRegularExpression('/newly suppressed prospects\s*\|\s*0\b/', $again);
+        $this->assertMatchesRegularExpression('/appointments with writes\s*\|\s*0\b/', $again);
+
+        // The separate flag corrects only the demonstrably wrong credit.
+        Artisan::call('outreach:reconcile-bookings', $args + ['--apply' => true, '--correct-legacy-credits' => true]);
+        $this->assertMatchesRegularExpression('/wrong legacy credits corrected\s*\|\s*1\b/', Artisan::output());
+        $this->assertNotSame(6, $this->fresh($oldMember)->stage->value);
+        $this->assertNull($this->fresh($oldMember)->booked_at);
+        $this->assertSame(1, $this->booked($w));
+        $this->assertSame(0, $this->booked($w, $old));
+        $this->assertSame('booked', $w['prospect']->fresh()->status->value);
+    }
+
+    // ------------------------------------------------------------------ notifications still reach a booked prospect
+
+    public function test_a_booked_prospect_still_receives_confirmation_reminders_change_notices_and_owner_messages_while_sales_stay_suppressed(): void
+    {
+        \Illuminate\Support\Facades\Notification::fake();
+        $w = $this->world();
+        $type = \App\Models\BookingType::query()->findOrFail($w['type']);
+        $type->forceFill(['notify_email' => true, 'reminder_steps' => [['id' => 'r60', 'offset_minutes' => 60, 'email' => true, 'sms' => false, 'enabled' => true]]])->save();
+        config(['demo_booking.booking_type_uuid' => $type->public_booking_uuid]);
+        $scheduler = app(\App\Library\Calendar\Notifications\AppointmentNotificationScheduler::class);
+        $emails = fn () => \Illuminate\Support\Facades\Notification::sent(new \Illuminate\Notifications\AnonymousNotifiable(), \App\Notifications\Calendar\AppointmentCustomerNotification::class)
+            ->map(fn ($n) => $n->toMail(new \stdClass())->subject)->values()->all();
+
+        $a = $this->appointment($w, $this->contact($w));
+        $scheduler->recordPublicBooking($a, $type, 'ada@example.test', self::PHONE, false);
+        $this->assertSame('booked', $w['prospect']->fresh()->status->value, 'Outreach is suppressed by the booking.');
+        $this->assertCount(1, $emails());
+        $this->assertStringStartsWith('Booking confirmed:', $emails()[0]);
+
+        // The reminder is sent 60 minutes before the call.
+        Carbon::setTestNow('2026-12-14 14:00:00 UTC');
+        $this->assertSame(1, app(\App\Library\Calendar\Notifications\AppointmentNotificationDispatcher::class)->dispatchDue());
+        $this->assertStringStartsWith('Reminder:', $emails()[1]);
+
+        // A reschedule and a cancellation each notify the guest once.
+        DB::table('appointments')->where('id', $a->id)->update(['start_at' => '2026-12-15 16:00:00', 'end_at' => '2026-12-15 16:30:00', 'reschedule_count' => 1]);
+        $scheduler->onRescheduled((int) $a->id);
+        $this->assertSame(1, AppointmentNotification::query()->where('kind', AppointmentNotification::KIND_RESCHEDULED)->count());
+        DB::table('appointments')->where('id', $a->id)->update(['status' => 'cancelled']);
+        $scheduler->onCancelled((int) $a->id);
+        $scheduler->onCancelled((int) $a->id);
+        $this->assertSame(1, AppointmentNotification::query()->where('kind', AppointmentNotification::KIND_CANCELLATION)->count());
+        $this->assertCount(4, $emails());
+        $this->assertStringStartsWith('Booking cancelled:', $emails()[3]);
+
+        // A manual owner message still goes out; automated sales messages (follow-up, inbound-driven pitch) do not.
+        $before = count($this->sentBodies());
+        $w['member']->update(['followup_at' => now()->subMinute(), 'followup_cancelled_at' => null, 'booking_link_sent_at' => now()->subDay(), 'last_outbound_at' => now()->subDay()]);
+        app()->call([new OutreachFollowUpJob($w['member']->id), 'handle']);
+        $this->inbound($w['business'], 'any chance you can pitch me again', self::PHONE);
+        $this->assertCount($before, $this->sentBodies(), 'Automated sales messages stay suppressed.');
+        $this->ownerRepliesByHand($w['business'], self::PHONE, 'Happy to help, see you then.');
+        $this->assertSame(1, \App\Models\ChatBoxMessage::query()->where('message', 'Happy to help, see you then.')->count(), 'The owner can still message the prospect.');
+    }
+
 
     private function outbound(AgencyProspectCampaignMember $member, \DateTimeInterface $at): AgencyProspectMessage
     {

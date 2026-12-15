@@ -99,22 +99,6 @@ final class OutreachEligibility
             return OutreachEligibilityResult::refused('opted_out');
         }
 
-        // Read fresh on EVERY automatic send, delayed or not: a person who already holds a scheduled appointment on the
-        // Agency's calendar is never sold to, even if the calendar event has not been processed yet (the pipeline then
-        // persists the booking). Nothing is written here.
-        if (! $bookingConfirmation && app(OutreachBookingDetector::class)->liveAppointmentFor($prospect, $business) !== null) {
-            // Make the booking durable once any enclosing lock has been released; this check itself writes nothing.
-            DB::afterCommit(static function () use ($prospect): void {
-                try {
-                    app(OutreachBookingDetector::class)->syncLive($prospect);
-                } catch (\Throwable $exception) {
-                    report($exception);
-                }
-            });
-
-            return OutreachEligibilityResult::refused('prospect_booked');
-        }
-
         // Existing Client: a workspace-wide commercial exclusion, read fresh on EVERY automatic send
         // (opener, reply, follow-up, deferred / resumed send). Not a STOP: it can be lifted by an
         // authorised owner, and lifting it never lifts a STOP (the checks above still refuse those).
@@ -167,6 +151,23 @@ final class OutreachEligibility
 
         if ($requireAiActive && $member->isAiPaused()) {
             return OutreachEligibilityResult::refused('manual_hold');
+        }
+
+        // The FINAL dispatch-time check, read fresh (never cached) on EVERY automatic send, delayed or not, and last so that
+        // a send already refused for a cheaper reason never pays for the lookup: a person who already holds a scheduled appointment on the
+        // Agency's calendar is never sold to, even if the calendar event has not been processed yet (the pipeline then
+        // persists the booking). Nothing is written here.
+        if (! $bookingConfirmation && app(OutreachBookingDetector::class)->liveAppointmentFor($prospect, $business) !== null) {
+            // Make the booking durable once any enclosing lock has been released; this check itself writes nothing.
+            DB::afterCommit(static function () use ($prospect): void {
+                try {
+                    app(OutreachBookingDetector::class)->syncLive($prospect);
+                } catch (\Throwable $exception) {
+                    report($exception);
+                }
+            });
+
+            return OutreachEligibilityResult::refused('prospect_booked');
         }
 
         return OutreachEligibilityResult::allowed($workspace, $campaign, $prospect, $business);

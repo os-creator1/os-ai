@@ -34,7 +34,8 @@ class ReconcileOutreachBookings extends Command
         {--campaign-name= : Exact campaign name inside the Workspace; refused unless exactly one matches}
         {--from= : Only appointments created on/after this date}
         {--to= : Only appointments created before the end of this date}
-        {--apply : Write the proposed corrections (default is a read-only dry run)}';
+        {--apply : Write the proposed corrections (default is a read-only dry run)}
+        {--correct-legacy-credits : With --apply, also remove demonstrably wrong old campaign credits (separately controlled)}';
 
     protected $description = 'Reconcile Calendar appointments with Outreach campaigns (dry run by default; never sends anything)';
 
@@ -80,9 +81,22 @@ class ReconcileOutreachBookings extends Command
             $query->where('created_at', '<=', Carbon::parse((string) $this->option('to'))->endOfDay());
         }
 
-        $totals = ['appointments' => 0, 'matched' => 0, 'already_recorded' => 0, 'missing_attribution' => 0, 'incorrect_attribution' => 0,
-            'ambiguous' => 0, 'identity_conflict' => 0, 'pending_followups' => 0, 'applied' => 0];
+        $totals = [
+            'appointments examined' => 0,
+            'newly attributed bookings' => 0,
+            'newly suppressed prospects' => 0,
+            'status/time refreshed' => 0,
+            'already correct' => 0,
+            'identity conflicts (unresolved)' => 0,
+            'unattributed bookings' => 0,
+            'ambiguous bookings' => 0,
+            'appointments with writes' => 0,
+            'prospects credited in several campaigns' => 0,
+            'wrong legacy credits' => 0,
+            'wrong legacy credits corrected' => 0,
+        ];
         $lines = [];
+        $correct = $apply && (bool) $this->option('correct-legacy-credits');
 
         $query->chunkById(200, function ($appointments) use (&$totals, &$lines, $detector, $workspace, $campaign, $apply) {
             foreach ($appointments as $appointment) {
@@ -92,80 +106,72 @@ class ReconcileOutreachBookings extends Command
                     continue;
                 }
 
-                $memberships = $resolution['prospect_id'] === null ? collect()
-                    : AgencyProspectCampaignMember::query()->where('workspace_id', $workspace->id)->where('prospect_id', $resolution['prospect_id'])->get();
-
-                if ($campaign !== null && $resolution['prospect_id'] !== null && ! $memberships->contains('campaign_id', $campaign->id)) {
+                if ($campaign !== null && ($resolution['prospect_id'] === null
+                    || ! AgencyProspectCampaignMember::query()->where('workspace_id', $workspace->id)->where('prospect_id', $resolution['prospect_id'])->where('campaign_id', $campaign->id)->exists())) {
                     continue;
                 }
 
-                if ($campaign !== null && $resolution['prospect_id'] === null) {
-                    continue;
-                }
+                $totals['appointments examined']++;
 
-                $totals['appointments']++;
-                $proposals = [];
-                $existing = $resolution['existing'];
-
-                if ($resolution['prospect_id'] === null) {
-                    $totals['identity_conflict']++;
-                    $lines[] = "appointment #{$appointment->id}: identity conflict between prospects [" . implode(',', $resolution['candidates']) . '] - nothing is guessed; manual review';
-
-                    if ($apply) {
-                        $detector->record($appointment);
-                        $totals['applied']++;
-                    }
-
-                    continue;
-                }
-
-                $totals['matched']++;
-                $prospect = AgencyProspect::query()->find($resolution['prospect_id']);
-                $credited = $memberships->filter(fn (AgencyProspectCampaignMember $m) => $m->isCredited());
-
-                if ($existing === null) {
-                    $totals['missing_attribution']++;
-                    $proposals[] = 'record the booking' . ($resolution['member_id'] !== null && $credited->isEmpty()
-                        ? " and credit member #{$resolution['member_id']} (campaign #{$resolution['campaign_id']}, {$resolution['attribution']})"
-                        : ' with no campaign credit (' . $resolution['attribution'] . ')');
-                } else {
-                    $totals['already_recorded']++;
-                }
-
-                if (in_array($resolution['attribution'], [AgencyProspectBooking::ATTR_AMBIGUOUS], true)) {
-                    $totals['ambiguous']++;
-                    $proposals[] = 'ambiguous campaign: outreach is suppressed but no campaign is credited';
-                }
-
-                if ($credited->count() > 1) {
-                    $totals['incorrect_attribution']++;
-                    $proposals[] = 'prospect is credited in ' . $credited->count() . ' campaigns (members ' . $credited->pluck('id')->implode(',') . ') for ONE booking; the correct holder needs a human decision - not auto-changed';
-                } elseif ($existing !== null && $existing->campaign_member_id !== null && $credited->isNotEmpty()
-                    && ! $credited->contains('id', $existing->campaign_member_id)) {
-                    $totals['incorrect_attribution']++;
-                    $proposals[] = "booking row points at member #{$existing->campaign_member_id} but the conversion sits on member #" . $credited->first()->id . '; needs a human decision';
-                }
-
-                $pending = $this->pendingSales($memberships->pluck('id')->all());
-
-                if ($prospect !== null && $pending > 0) {
-                    $totals['pending_followups']++;
-                    $proposals[] = "{$pending} pending sales follow-up(s) would be cancelled";
-                }
-
-                if ($proposals !== []) {
-                    $lines[] = "appointment #{$appointment->id} (prospect #{$resolution['prospect_id']}, via {$resolution['method']}): " . implode('; ', $proposals);
-                }
-
+                // Dry run: the pure plan. Apply: the real call, whose own account of what it changed is used instead.
                 if ($apply) {
-                    $detector->record($appointment);
+                    $result = $detector->process($appointment);
+                    $state = (string) ($result['row']->attribution ?? 'conflict');
+                    $done = $result;
+                } else {
+                    $done = $detector->plan($appointment);
+                    $state = (string) $done['state'];
+                }
 
-                    if ($existing === null || $pending > 0) {
-                        $totals['applied']++;
-                    }
+                $writes = $done['created'] || $done['attributed'] || $done['suppressed'] || $done['refreshed'];
+                $totals['newly attributed bookings'] += (int) $done['attributed'];
+                $totals['newly suppressed prospects'] += (int) $done['suppressed'];
+                $totals['status/time refreshed'] += (int) ($done['refreshed'] && ! $done['created']);
+                $totals['appointments with writes'] += (int) $writes;
+
+                match ($state) {
+                    AgencyProspectBooking::ATTR_CONFLICT => $totals['identity conflicts (unresolved)']++,
+                    AgencyProspectBooking::ATTR_UNATTRIBUTED => $totals['unattributed bookings']++,
+                    AgencyProspectBooking::ATTR_AMBIGUOUS => $totals['ambiguous bookings']++,
+                    default => $totals['already correct'] += (int) ! $writes,
+                };
+
+                if ($writes || in_array($state, [AgencyProspectBooking::ATTR_CONFLICT, AgencyProspectBooking::ATTR_UNATTRIBUTED, AgencyProspectBooking::ATTR_AMBIGUOUS], true)) {
+                    $lines[] = "appointment #{$appointment->id} (prospect " . ($resolution['prospect_id'] ?? 'none') . ", {$state}): "
+                        . implode(', ', array_keys(array_filter(['new booking row' => $done['created'], 'credit a campaign' => $done['attributed'],
+                            'stop outreach' => $done['suppressed'], 'refresh status/time' => $done['refreshed'] && ! $done['created']])) ?: ['no change; needs more evidence']);
                 }
             }
         });
+
+        // Legacy over-credit: one booking credited in several campaigns. Corrected only when separately asked AND demonstrable.
+        $members = AgencyProspectCampaignMember::query()->where('workspace_id', $workspace->id)->credited();
+
+        if ($campaign !== null) {
+            $members->whereIn('prospect_id', AgencyProspectCampaignMember::query()->where('campaign_id', $campaign->id)->select('prospect_id'));
+        }
+
+        $multi = $members->select('prospect_id')->groupBy('prospect_id')->havingRaw('COUNT(*) > 1')->pluck('prospect_id');
+
+        foreach ($multi as $prospectId) {
+            $prospect = AgencyProspect::query()->find($prospectId);
+            $plan = $prospect === null ? null : $detector->legacyCreditPlan($prospect);
+
+            if ($plan === null) {
+                continue;
+            }
+
+            $totals['prospects credited in several campaigns']++;
+            $totals['wrong legacy credits'] += $plan['revert']->count();
+            $lines[] = "prospect #{$prospectId} is credited in members " . $plan['members']->pluck('id')->implode(',')
+                . ($plan['holder'] === null ? ': no demonstrable holder - needs a human decision' : ": holder member #{$plan['holder']->id}"
+                    . ($plan['revert']->isEmpty() ? '' : '; wrong credit on ' . $plan['revert']->pluck('id')->implode(','))
+                    . ($plan['review']->isEmpty() ? '' : '; review ' . $plan['review']->pluck('id')->implode(',')));
+
+            if ($correct) {
+                $totals['wrong legacy credits corrected'] += $detector->correctLegacyCredits($prospect);
+            }
+        }
 
         $this->newLine();
 
@@ -173,8 +179,8 @@ class ReconcileOutreachBookings extends Command
             $this->line(' - ' . $line);
         }
 
-        $this->table(['Measure', 'Count'], collect($totals)->map(fn ($n, $k) => [str_replace('_', ' ', $k), $n])->values()->all());
-        $this->line($apply ? 'Applied. Re-running changes nothing.' : 'Dry run only. Re-run with --apply to write the corrections above (no message is ever sent).');
+        $this->table(['Measure', $apply ? 'Count (applied)' : 'Count (dry run, nothing written)'], collect($totals)->map(fn ($n, $k) => [$k, $n])->values()->all());
+        $this->line($apply ? 'Applied. Re-running changes nothing.' : 'Dry run only. Re-run with --apply to write the corrections above (add --correct-legacy-credits to also remove demonstrably wrong old credits). No message is ever sent.');
 
         return self::SUCCESS;
     }
@@ -235,22 +241,5 @@ class ReconcileOutreachBookings extends Command
         }
 
         return $found->first();
-    }
-
-    /** Pending automated sales work for these members: open follow-up timers and unsent, non-manual ledger rows. */
-    private function pendingSales(array $memberIds): int
-    {
-        if ($memberIds === []) {
-            return 0;
-        }
-
-        $timers = AgencyProspectCampaignMember::query()->whereIn('id', $memberIds)
-            ->whereNotNull('followup_at')->whereNull('followup_sent_at')->whereNull('followup_cancelled_at')->count();
-
-        $queued = AgencyProspectMessage::query()->whereIn('campaign_member_id', $memberIds)
-            ->where('direction', AgencyProspectMessage::DIRECTION_OUTBOUND)->where('status', AgencyProspectMessage::STATUS_PAUSED)
-            ->where('source', '!=', AgencyProspectMessage::SOURCE_MANUAL)->where('operation_key', 'not like', 'outreach:booked:%')->count();
-
-        return $timers + $queued;
     }
 }

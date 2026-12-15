@@ -46,6 +46,9 @@ use Illuminate\Support\Facades\DB;
  */
 class OutreachBookingDetector
 {
+    /** Whether the most recent create() newly suppressed the prospect (read by process()). */
+    private bool $lastSuppressed = false;
+
     /** The appointment's state names, as stored on the booking row. */
     private const STATUS = [
         'scheduled' => 'scheduled', 'completed' => 'completed', 'no_show' => 'no_show', 'cancelled' => 'cancelled',
@@ -130,6 +133,16 @@ class OutreachBookingDetector
     /** Detect, attribute and suppress. Idempotent: the same appointment any number of times is one booking. */
     public function record(Appointment $appointment): ?AgencyProspectBooking
     {
+        return $this->process($appointment)['row'] ?? null;
+    }
+
+    /**
+     * {@see record()} with an exact account of what this call changed.
+     *
+     * @return array{row: ?AgencyProspectBooking, created: bool, attributed: bool, suppressed: bool, refreshed: bool}|null
+     */
+    public function process(Appointment $appointment): ?array
+    {
         $resolution = $this->resolve($appointment);
 
         if ($resolution === null) {
@@ -138,41 +151,144 @@ class OutreachBookingDetector
 
         $status = self::STATUS[$appointment->status->value] ?? 'scheduled';
         $start = $appointment->start_at;
+        $none = ['row' => null, 'created' => false, 'attributed' => false, 'suppressed' => false, 'refreshed' => false];
 
         if ($resolution['prospect_id'] === null) {
-            return $this->storeUnresolved($appointment, $resolution, $status, $start);
+            // A prospect-less row that is still unresolved stays as it is; one that now resolves is handled below.
+            $existed = $resolution['existing'] !== null;
+            $row = $this->storeUnresolved($appointment, $resolution, $status, $start);
+
+            return ['row' => $row, 'created' => ! $existed, 'refreshed' => $existed && $row->wasChanged()] + $none;
         }
 
         try {
-            return DB::transaction(function () use ($appointment, $resolution, $status, $start) {
+            return DB::transaction(function () use ($appointment, $resolution, $status, $start, $none) {
                 // The prospect row serialises duplicate events, a concurrent mark-booked and a concurrent STOP.
                 $prospect = AgencyProspect::query()->whereKey($resolution['prospect_id'])->where('workspace_id', $resolution['workspace_id'])->lockForUpdate()->first();
 
                 if ($prospect === null) {
-                    return null;
+                    return $none;
                 }
 
                 $row = AgencyProspectBooking::query()->where('appointment_id', $appointment->id)->lockForUpdate()->first();
 
-                if ($row !== null) {
-                    // A retry, a reschedule, a cancellation: the appointment's state moves, the attribution never does.
-                    $row->update(['status' => $status, 'start_at' => $start]);
-                    $this->suppress($prospect, $row->booked_at);
+                if ($row === null) {
+                    // Attribution is decided under the prospect lock, so two simultaneous appointments cannot both credit.
+                    if ($resolution['attribution'] !== AgencyProspectBooking::ATTR_EXPLICIT) {
+                        $resolution = $this->attribute((int) $resolution['workspace_id'], (int) $prospect->id, $resolution['booked_at']) + $resolution;
+                    }
 
-                    return $row;
+                    $row = $this->create($prospect, $resolution, (int) $appointment->id, $status, $start);
+
+                    return ['row' => $row, 'created' => true, 'attributed' => $row->credited, 'suppressed' => $this->lastSuppressed, 'refreshed' => false];
                 }
 
-                // Attribution is decided under the prospect lock, so two simultaneous appointments cannot both credit.
-                if ($resolution['attribution'] !== AgencyProspectBooking::ATTR_EXPLICIT) {
-                    $resolution = $this->attribute((int) $resolution['workspace_id'], (int) $prospect->id, $resolution['booked_at']) + $resolution;
+                // An existing row: the appointment's state moves, a valid attribution never does.
+                $refreshed = $row->status !== $status || ($start !== null && ($row->start_at === null || $row->start_at->ne($start)));
+                $row->update(['status' => $status, 'start_at' => $start]);
+                $attributed = false;
+
+                if ($this->isUnresolved($row) && ($row->prospect_id === null || (int) $row->prospect_id === (int) $prospect->id)) {
+                    // Reliable matching information may have arrived since: reconsider, with the ORIGINAL booking time.
+                    $attributed = $this->reconsider($prospect, $row, $resolution);
+                    $refreshed = $refreshed || $row->wasChanged();
                 }
 
-                return $this->create($prospect, $resolution, (int) $appointment->id, $status, $start);
+                // A cancelled or no-show appointment never re-suppresses: an owner may have deliberately re-engaged since.
+                $suppressed = in_array($row->status, ['scheduled', 'completed'], true) ? $this->suppress($prospect, $row->booked_at) : false;
+
+                return ['row' => $row, 'created' => false, 'attributed' => $attributed, 'suppressed' => $suppressed, 'refreshed' => $refreshed];
             });
         } catch (UniqueConstraintViolationException) {
             // A concurrent worker stored this appointment first; it is the one booking.
-            return AgencyProspectBooking::query()->where('appointment_id', $appointment->id)->first();
+            return ['row' => AgencyProspectBooking::query()->where('appointment_id', $appointment->id)->first()] + $none;
         }
+    }
+
+    /**
+     * What process() WOULD do, without writing anything (the reconciliation dry run).
+     *
+     * @return array{state: string, created: bool, attributed: bool, suppressed: bool, refreshed: bool, prospect_id: ?int, member_id: ?int}|null
+     */
+    public function plan(Appointment $appointment): ?array
+    {
+        $r = $this->resolve($appointment);
+
+        if ($r === null) {
+            return null;
+        }
+
+        $existing = $r['existing'];
+        $status = self::STATUS[$appointment->status->value] ?? 'scheduled';
+        $start = $appointment->start_at;
+        $out = ['state' => $r['attribution'], 'created' => $existing === null, 'attributed' => false, 'suppressed' => false, 'refreshed' => false,
+            'prospect_id' => $r['prospect_id'], 'member_id' => $r['member_id']];
+
+        if ($r['prospect_id'] === null) {
+            return $out;
+        }
+
+        if ($existing !== null) {
+            $out['refreshed'] = $existing->status !== $status || ($start !== null && ($existing->start_at === null || $existing->start_at->ne($start)));
+            $out['state'] = $existing->attribution;
+        }
+
+        if ($existing === null || ($this->isUnresolved($existing) && ($existing->prospect_id === null || (int) $existing->prospect_id === (int) $r['prospect_id']))) {
+            $at = $existing?->booked_at ?? $r['booked_at'];
+            $attr = $r['attribution'] === AgencyProspectBooking::ATTR_EXPLICIT ? $r : $this->attribute((int) $r['workspace_id'], (int) $r['prospect_id'], $at) + $r;
+            $out['state'] = $attr['attribution'];
+            $out['member_id'] = $attr['member_id'];
+            $out['attributed'] = in_array($attr['attribution'], [AgencyProspectBooking::ATTR_EXPLICIT, AgencyProspectBooking::ATTR_WINDOW], true) && $attr['member_id'] !== null;
+            $out['refreshed'] = $out['refreshed'] || ($existing !== null && ($existing->attribution !== $attr['attribution'] || $existing->prospect_id === null));
+        }
+
+        $prospect = AgencyProspect::query()->find($r['prospect_id']);
+        // process() suppresses on creation, and afterwards only while the appointment is scheduled or completed.
+        $out['suppressed'] = $prospect !== null && ($existing === null || in_array($status, ['scheduled', 'completed'], true)) && $this->needsSuppression($prospect);
+
+        return $out;
+    }
+
+    /** True while a booking is unresolved: no prospect, or kept without credit for want of reliable information. */
+    public function isUnresolved(AgencyProspectBooking $row): bool
+    {
+        return $row->prospect_id === null
+            || (! $row->credited && in_array($row->attribution, [AgencyProspectBooking::ATTR_CONFLICT, AgencyProspectBooking::ATTR_UNATTRIBUTED, AgencyProspectBooking::ATTR_AMBIGUOUS], true));
+    }
+
+    /**
+     * Re-run identity and attribution for an unresolved row. Only ever fills what was missing: a valid attribution is
+     * never replaced, the original booking time is kept, and name-only or guessed credit is impossible (the same rules
+     * as the first pass). Idempotent: nothing changes until the evidence does.
+     *
+     * @param  array<string, mixed>  $resolution
+     * @return bool whether a campaign member was newly credited
+     */
+    private function reconsider(AgencyProspect $prospect, AgencyProspectBooking $row, array $resolution): bool
+    {
+        $at = $row->booked_at;
+
+        if ($resolution['attribution'] !== AgencyProspectBooking::ATTR_EXPLICIT) {
+            $resolution = $this->attribute((int) $resolution['workspace_id'], (int) $prospect->id, $at) + $resolution;
+        }
+
+        $credit = in_array($resolution['attribution'], [AgencyProspectBooking::ATTR_EXPLICIT, AgencyProspectBooking::ATTR_WINDOW], true) && $resolution['member_id'] !== null;
+
+        $row->update([
+            'prospect_id' => $prospect->id,
+            'campaign_id' => $resolution['campaign_id'],
+            'campaign_member_id' => $resolution['member_id'],
+            'attribution' => $resolution['attribution'],
+            'match_method' => $resolution['method'] ?? $row->match_method,
+            'credited' => $credit,
+            'evidence' => ['candidates' => $resolution['candidates']],
+        ]);
+
+        if ($credit) {
+            $this->creditMember((int) $resolution['member_id'], $at, (int) $row->appointment_id);
+        }
+
+        return $credit;
     }
 
     /**
@@ -210,18 +326,22 @@ class OutreachBookingDetector
      */
     public function liveAppointmentFor(AgencyProspect $prospect, Business $business): ?Appointment
     {
-        $contactIds = $this->contactIdsForProspect($prospect, $business);
+        $forms = ContactPhone::candidates((string) $prospect->phone, ContactPhone::regionFor($business));
+        $linked = AgencyProspectCampaignMember::query()->where('workspace_id', $prospect->workspace_id)->where('prospect_id', $prospect->id)
+            ->whereNotNull('source_contact_id')->select('source_contact_id');
 
-        if ($contactIds === []) {
-            return null;
-        }
-
+        // ONE indexed lookup (appointments.contact_id, contacts.business_id+phone, the Business's own Locations), read fresh on
+        // every send: nothing here is cached, so a booking made a moment ago can never be missed.
         return Appointment::query()
-            ->whereIn('contact_id', $contactIds)
-            ->whereIn('business_location_id', BusinessLocation::query()->where('business_id', $business->id)->select('id'))
-            ->where('status', AppointmentStatus::Scheduled->value)
-            ->where('start_at', '>', now()->utc())
-            ->orderBy('id')
+            ->select('appointments.*')
+            ->join('contacts', 'contacts.id', '=', 'appointments.contact_id')
+            ->join('business_locations', 'business_locations.id', '=', 'appointments.business_location_id')
+            ->where('business_locations.business_id', $business->id)
+            ->where('contacts.business_id', $business->id)
+            ->where('appointments.status', AppointmentStatus::Scheduled->value)
+            ->where('appointments.start_at', '>', now()->utc())
+            ->where(fn ($q) => $q->whereIn('contacts.phone', $forms === [] ? [0] : $forms)->orWhereIn('contacts.id', $linked))
+            ->orderBy('appointments.id')
             ->first();
     }
 
@@ -273,20 +393,6 @@ class OutreachBookingDetector
         }
 
         return $out;
-    }
-
-    /** @return list<int> */
-    private function contactIdsForProspect(AgencyProspect $prospect, Business $business): array
-    {
-        $region = ContactPhone::regionFor($business);
-        $linked = AgencyProspectCampaignMember::query()->where('workspace_id', $prospect->workspace_id)->where('prospect_id', $prospect->id)
-            ->whereNotNull('source_contact_id')->pluck('source_contact_id');
-
-        $byPhone = ContactPhone::candidates((string) $prospect->phone, $region);
-
-        return Contacts::query()->where('business_id', $business->id)
-            ->where(fn ($q) => $q->whereIn('id', $linked)->orWhereIn('phone', $byPhone === [] ? [0] : $byPhone))
-            ->pluck('id')->map(fn ($id) => (int) $id)->all();
     }
 
     // ------------------------------------------------------------------ attribution
@@ -370,24 +476,31 @@ class OutreachBookingDetector
         ]);
 
         if ($credit) {
-            $member = AgencyProspectCampaignMember::query()->whereKey($resolution['member_id'])->lockForUpdate()->first();
-
-            if ($member !== null) {
-                $state = is_array($member->scheduling_state) ? $member->scheduling_state : null;
-                $member->update([
-                    // An opted-out member keeps its terminal stage; every other credited member becomes Booked.
-                    'stage' => $member->stage === AgencyProspectStage::StoppedOptOut ? AgencyProspectStage::StoppedOptOut->value : AgencyProspectStage::Booked->value,
-                    'booked_at' => $bookedAt,
-                    'booking_appointment_id' => $appointmentId,
-                    // The bot's own 'booked' exchange is kept: its confirmation is still owed exactly once.
-                    'scheduling_state' => ($state['phase'] ?? null) === 'booked' ? $state : null,
-                ]);
-            }
+            $this->creditMember((int) $resolution['member_id'], $bookedAt, $appointmentId);
         }
 
-        $this->suppress($prospect, $bookedAt);
+        $this->lastSuppressed = $this->suppress($prospect, $bookedAt);
 
         return $row;
+    }
+
+    private function creditMember(int $memberId, Carbon $bookedAt, ?int $appointmentId): void
+    {
+        $member = AgencyProspectCampaignMember::query()->whereKey($memberId)->lockForUpdate()->first();
+
+        if ($member === null) {
+            return;
+        }
+
+        $state = is_array($member->scheduling_state) ? $member->scheduling_state : null;
+        $member->update([
+            // An opted-out member keeps its terminal stage; every other credited member becomes Booked.
+            'stage' => $member->stage === AgencyProspectStage::StoppedOptOut ? AgencyProspectStage::StoppedOptOut->value : AgencyProspectStage::Booked->value,
+            'booked_at' => $bookedAt,
+            'booking_appointment_id' => $appointmentId,
+            // The bot's own 'booked' exchange is kept: its confirmation is still owed exactly once.
+            'scheduling_state' => ($state['phase'] ?? null) === 'booked' ? $state : null,
+        ]);
     }
 
     /** The booking is real but no prospect can be named: stored once, nothing about any prospect changes. */
@@ -409,14 +522,16 @@ class OutreachBookingDetector
      * refuses it), pending timers close, and unsent automated rows are failed. An opted-out prospect stays
      * opted out. Owner messages and the bot's own booking confirmation are never touched.
      */
-    private function suppress(AgencyProspect $prospect, Carbon $bookedAt): void
+    private function suppress(AgencyProspect $prospect, Carbon $bookedAt): bool
     {
         $prospect->refresh();
 
+        $changed = false;
         $changes = [];
 
         if ($prospect->status === AgencyProspectStatus::Active) {
             $changes['status'] = AgencyProspectStatus::Booked->value;
+            $changed = true;
         }
 
         if ($prospect->booked_at === null) {
@@ -427,19 +542,127 @@ class OutreachBookingDetector
             $prospect->update($changes);
         }
 
-        $memberIds = AgencyProspectCampaignMember::query()->where('prospect_id', $prospect->id)->where('workspace_id', $prospect->workspace_id)->pluck('id');
+        $memberIds = $this->memberIds($prospect);
 
-        AgencyProspectCampaignMember::query()->whereIn('id', $memberIds)
+        $timers = AgencyProspectCampaignMember::query()->whereIn('id', $memberIds)
             ->whereNull('followup_sent_at')->whereNull('followup_cancelled_at')
             ->update(['followup_cancelled_at' => now()]);
 
-        AgencyProspectMessage::query()
+        $failed = $this->pausedAutomated($memberIds)
+            ->update(['status' => AgencyProspectMessage::STATUS_FAILED, 'failure_reason' => 'prospect_booked', 'deferred_until' => null]);
+
+        return $changed || $timers > 0 || $failed > 0;
+    }
+
+    /** Would suppress() change anything? Read-only, for the reconciliation dry run. */
+    public function needsSuppression(AgencyProspect $prospect): bool
+    {
+        $memberIds = $this->memberIds($prospect);
+
+        return $prospect->status === AgencyProspectStatus::Active
+            || AgencyProspectCampaignMember::query()->whereIn('id', $memberIds)->whereNull('followup_sent_at')->whereNull('followup_cancelled_at')->exists()
+            || $this->pausedAutomated($memberIds)->exists();
+    }
+
+    /** @return \Illuminate\Support\Collection<int, int> */
+    private function memberIds(AgencyProspect $prospect)
+    {
+        return AgencyProspectCampaignMember::query()->where('prospect_id', $prospect->id)->where('workspace_id', $prospect->workspace_id)->pluck('id');
+    }
+
+    /** Unsent automated ledger rows: owner messages and the bot's own booking confirmation are never among them. */
+    private function pausedAutomated($memberIds)
+    {
+        return AgencyProspectMessage::query()
             ->whereIn('campaign_member_id', $memberIds)
             ->where('direction', AgencyProspectMessage::DIRECTION_OUTBOUND)
             ->where('status', AgencyProspectMessage::STATUS_PAUSED)
             ->where('source', '!=', AgencyProspectMessage::SOURCE_MANUAL)
-            ->where('operation_key', 'not like', 'outreach:booked:%')
-            ->update(['status' => AgencyProspectMessage::STATUS_FAILED, 'failure_reason' => 'prospect_booked', 'deferred_until' => null]);
+            ->where('operation_key', 'not like', 'outreach:booked:%');
+    }
+
+    // ------------------------------------------------------------------ legacy over-credit
+
+    /**
+     * A prospect credited in several campaigns for what is ONE booking (the old "Mark booked" credited every membership).
+     * The correct holder is only named when it is demonstrable: the member a credited booking row points at, else the one
+     * member that most recently texted the prospect (no tie) inside the attribution window before the booking. Anything
+     * else is reported for a human, never guessed.
+     *
+     * @return array{holder: ?AgencyProspectCampaignMember, revert: \Illuminate\Support\Collection, review: \Illuminate\Support\Collection, members: \Illuminate\Support\Collection}|null
+     */
+    public function legacyCreditPlan(AgencyProspect $prospect): ?array
+    {
+        $members = AgencyProspectCampaignMember::query()->where('workspace_id', $prospect->workspace_id)->where('prospect_id', $prospect->id)->credited()->orderBy('id')->get();
+
+        if ($members->count() < 2) {
+            return null;
+        }
+
+        $holderId = AgencyProspectBooking::query()->where('workspace_id', $prospect->workspace_id)->where('prospect_id', $prospect->id)
+            ->where('credited', true)->whereIn('campaign_member_id', $members->pluck('id'))->orderBy('id')->value('campaign_member_id');
+
+        if ($holderId === null) {
+            $at = ($prospect->booked_at ?? now())->copy()->utc();
+            $days = max(1, (int) config('outreach.booking_attribution_window_days', 30));
+            $last = AgencyProspectMessage::query()->whereIn('campaign_member_id', $members->pluck('id'))
+                ->where('direction', AgencyProspectMessage::DIRECTION_OUTBOUND)->where('status', AgencyProspectMessage::STATUS_SENT)
+                ->whereNotNull('sent_at')->where('sent_at', '<=', $at)->where('sent_at', '>=', $at->copy()->subDays($days))
+                ->selectRaw('campaign_member_id, MAX(sent_at) as last_sent')->groupBy('campaign_member_id')->get();
+            $newest = $last->max('last_sent');
+            $top = $last->filter(fn ($row) => $row->last_sent === $newest);
+            $holderId = $top->count() === 1 ? (int) $top->first()->campaign_member_id : null;
+        }
+
+        $holder = $holderId === null ? null : $members->firstWhere('id', (int) $holderId);
+        $others = $members->reject(fn ($m) => $holder !== null && $m->id === $holder->id);
+
+        return [
+            'holder' => $holder,
+            // Only old-style credit (stage Booked, never stamped) is demonstrably wrong; a stamped one needs a person.
+            'revert' => $holder === null ? collect() : $others->filter(fn ($m) => $m->booked_at === null)->values(),
+            'review' => $holder === null ? $members : $others->filter(fn ($m) => $m->booked_at !== null)->values(),
+            'members' => $members,
+        ];
+    }
+
+    /**
+     * Apply {@see legacyCreditPlan()}: the holder keeps (and is stamped with) the conversion, every demonstrably wrong extra
+     * credit is returned to the stage its own last sent message reached. Booking history and the prospect stay Booked.
+     *
+     * @return int how many wrong credits were removed
+     */
+    public function correctLegacyCredits(AgencyProspect $prospect): int
+    {
+        return DB::transaction(function () use ($prospect): int {
+            $locked = AgencyProspect::query()->whereKey($prospect->id)->lockForUpdate()->first();
+            $plan = $locked === null ? null : $this->legacyCreditPlan($locked);
+
+            if ($plan === null || $plan['holder'] === null) {
+                return 0;
+            }
+
+            $holder = $plan['holder'];
+
+            if ($holder->booked_at === null) {
+                $holder->update(['booked_at' => $locked->booked_at ?? now()]);
+            }
+
+            foreach ($plan['revert'] as $member) {
+                $reached = (int) AgencyProspectMessage::query()->where('campaign_member_id', $member->id)
+                    ->where('direction', AgencyProspectMessage::DIRECTION_OUTBOUND)->where('status', AgencyProspectMessage::STATUS_SENT)
+                    ->whereBetween('stage_to', [1, 5])->max('stage_to');
+
+                $member->update([
+                    'stage' => max(1, $reached),
+                    'booked_at' => null,
+                    'booking_appointment_id' => null,
+                    'followup_cancelled_at' => $member->followup_cancelled_at ?? now(),
+                ]);
+            }
+
+            return $plan['revert']->count();
+        });
     }
 
     private function bookedAt(Appointment $appointment): Carbon
