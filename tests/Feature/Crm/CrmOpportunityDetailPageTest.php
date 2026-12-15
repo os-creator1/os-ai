@@ -155,7 +155,8 @@ class CrmOpportunityDetailPageTest extends TestCase
     {
         [$customer, $business, $workspace] = $this->crmTenant();
         $package = $this->package($business);
-        $owner = $customer; // the workspace owner is always an eligible owner
+        $owner = $customer->fresh(); // the workspace owner is always an eligible owner
+        $package = $package->fresh();
         $this->authenticateAs($customer);
 
         $attempts = [
@@ -186,7 +187,7 @@ class CrmOpportunityDetailPageTest extends TestCase
             // Reopening restores editing.
             $this->post($this->crmRoute('opportunities.reopen', $workspace, $business, [$deal->uid]))->assertRedirect();
             foreach ($attempts as $field => [$value]) {
-                $this->field($field, $value, $workspace, $business, $deal)->assertOk();
+                $this->assertSame(200, $this->field($field, $value, $workspace, $business, $deal)->getStatusCode(), $closedStatus->value . ' reopened: ' . $field);
             }
             $deal->refresh();
             $this->assertSame([5000, $package->id, $owner->id, '2027-03-05', 'in_contact'], array_map(fn ($a) => $a[1]($deal), array_values($attempts)));
