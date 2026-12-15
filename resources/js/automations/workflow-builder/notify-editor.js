@@ -321,8 +321,58 @@ export function mountNotifyEditor({ formEl, node, catalogs, onChange }) {
         }
     }
 
-    function changed() {
+    // Undo/redo. The browser's own undo stack cannot see the programmatic edits above (paste, cut, inserted chips), so
+    // the editor keeps its own: a snapshot per edit, with a run of plain typing or deleting folded into one step.
+    const history = []
+    let at = -1
+    let restoring = false
+    let lastKind = ''
+    let lastAt = 0
+
+    function snapshot(kind) {
+        if (restoring) {
+            return
+        }
+
+        const now = Date.now()
+
+        if (kind && kind === lastKind && now - lastAt < 1000 && at === history.length - 1 && at > 0) {
+            history[at] = editor.innerHTML
+        } else {
+            history.splice(at + 1)
+            history.push(editor.innerHTML)
+            at = history.length - 1
+        }
+
+        lastKind = kind || ''
+        lastAt = now
+    }
+
+    function travel(step) {
+        const next = at + step
+
+        if (next < 0 || next >= history.length) {
+            return
+        }
+
+        at = next
+        lastKind = ''
+        restoring = true
+        editor.innerHTML = history[at]
+        const caret = document.createRange()
+        caret.selectNodeContents(editor)
+        caret.collapse(false)
+        const selection = window.getSelection()
+        selection.removeAllRanges()
+        selection.addRange(caret)
+        savedRange = caret.cloneRange()
+        changed()
+        restoring = false
+    }
+
+    function changed(kind) {
         clamp()
+        snapshot(typeof kind === 'string' ? kind : '')
         // A browser can leave a lone <br> or newline behind after everything is deleted: that is an empty message.
         store.value = value().replace(/^\s+$/, '')
         store.dispatchEvent(new Event('input', { bubbles: true }))
@@ -410,8 +460,29 @@ export function mountNotifyEditor({ formEl, node, catalogs, onChange }) {
         return true
     }
 
+    // The browser only offers undo for edits it made itself, so the shortcuts are answered here.
+    editor.addEventListener('keydown', (event) => {
+        if (!(event.ctrlKey || event.metaKey) || event.altKey) {
+            return
+        }
+
+        const key = event.key.toLowerCase()
+
+        if (key === 'z' || key === 'y') {
+            event.preventDefault()
+            travel(key === 'y' || event.shiftKey ? 1 : -1)
+        }
+    })
+
     editor.addEventListener('beforeinput', (event) => {
         const type = event.inputType
+
+        if (type === 'historyUndo' || type === 'historyRedo') {
+            event.preventDefault()
+            travel(type === 'historyUndo' ? -1 : 1)
+
+            return
+        }
 
         if (type === 'insertParagraph' || type === 'insertLineBreak') {
             event.preventDefault()
@@ -504,7 +575,7 @@ export function mountNotifyEditor({ formEl, node, catalogs, onChange }) {
     editor.addEventListener('copy', (event) => toClipboard(event, false))
     editor.addEventListener('cut', (event) => toClipboard(event, true))
     editor.addEventListener('drop', (event) => event.preventDefault())
-    editor.addEventListener('input', changed)
+    editor.addEventListener('input', (event) => changed(event.inputType === 'insertText' || event.inputType === 'deleteContentBackward' ? 'type' : ''))
     editor.addEventListener('keyup', saveRange)
     editor.addEventListener('mouseup', saveRange)
     editor.addEventListener('focusout', saveRange)
@@ -650,6 +721,7 @@ export function mountNotifyEditor({ formEl, node, catalogs, onChange }) {
 
     editor.appendChild(parse(store.value || ''))
     lastGood = value()
+    snapshot('')
     editor.classList.toggle('is-empty', store.value === '')
     syncChannels()
     renderPeopleState()

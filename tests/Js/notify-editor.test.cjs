@@ -331,3 +331,29 @@ test('the canvas card for a step with no chosen alert says it also goes by email
         assert.deepStrictEqual(out, ['In-app, email · owner and team', 'Email · 1 person']);
     });
 });
+
+test('undo and redo restore the message after a paste over a selection, an inserted chip and typing', { skip }, async () => {
+    await withEditor({ message: 'Original {{contact.first_name}} text' }, async (page) => {
+        const original = 'Original {{contact.first_name}} text';
+        // Select everything and paste replacement text: Ctrl+Z brings the whole original back, chip included.
+        await page.click('[data-role="wf-notify-text"]');
+        await page.keyboard.press('Control+A');
+        await clip(page, 'paste', 'Oops');
+        assert.strictEqual(await stored(page), 'Oops');
+        await page.keyboard.press('Control+Z');
+        assert.strictEqual(await stored(page), original);
+        assert.deepStrictEqual(await page.$$eval('.wf-var', (e) => e.map((x) => x.dataset.token)), ['{{contact.first_name}}']);
+        await page.keyboard.press('Control+Y');
+        assert.strictEqual(await stored(page), 'Oops');
+        await page.keyboard.press('Control+Z');
+        // An inserted chip is one undo step, and a run of typing is another.
+        await page.click('[data-merge-insert="{{contact.last_name}}"]');
+        assert.strictEqual(await stored(page), original + '{{contact.last_name}}');
+        await page.keyboard.type('abc');
+        assert.strictEqual(await stored(page), original + '{{contact.last_name}}abc');
+        await page.keyboard.press('Control+Z');
+        assert.strictEqual(await stored(page), original + '{{contact.last_name}}');
+        await page.keyboard.press('Control+Z');
+        assert.strictEqual(await stored(page), original);
+    });
+});
