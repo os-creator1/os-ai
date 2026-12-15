@@ -1,4 +1,4 @@
-import { PermissionsAndroid, Platform } from 'react-native';
+import { Alert, Linking, NativeModules, PermissionsAndroid, Platform } from 'react-native';
 import type { EndReason, NativeCallUi } from './types';
 
 /**
@@ -13,20 +13,72 @@ const REASON: Record<EndReason, number> = { failed: 1, remote_ended: 2, unanswer
 
 let setupDone: Promise<unknown> | null = null;
 
+const ANDROID_SETUP = {
+  additionalPermissions: [],
+  foregroundService: { channelId: 'calls', channelName: 'Incoming calls', notificationTitle: 'MotionGrove call in progress' },
+};
+
+/**
+ * Registers MotionGrove's calling account with the OS. It NEVER shows a dialog, opens a system screen or asks for a permission, so it is
+ * safe to run at process start, before sign-in and in a headless wake-up (installNativeCalls does exactly that).
+ *
+ * Android deliberately does not go through react-native-callkeep's own setup(): that also pops its "allow calls" alert and, on Allow, fires
+ * a Samsung-only system activity with no error handling, which crashed the app. Only the native registration is used here; the person is
+ * asked afterwards, by promptForCallingAccount(), once signed in.
+ */
 export function setupCallScreen(): Promise<unknown> {
   const K = lazy(() => require('react-native-callkeep').default);
   if (!K) return Promise.resolve(false);
+  if (setupDone) return setupDone;
   try {
-  setupDone ??= Promise.resolve(K.setup({
-    ios: { appName: 'MotionGrove', supportsVideo: false, maximumCallGroups: '1', maximumCallsPerCallGroup: '1', includesCallsInRecents: true },
-    android: {
-      alertTitle: 'Allow MotionGrove to show calls', alertDescription: 'MotionGrove needs a calling account so business calls can ring on your lock screen.', cancelButton: 'Not now', okButton: 'Allow',
-      additionalPermissions: [],
-      foregroundService: { channelId: 'calls', channelName: 'Incoming calls', notificationTitle: 'MotionGrove call in progress' },
-    },
-  })).catch(() => false);
+    if (Platform.OS === 'android') {
+      const native = NativeModules.RNCallKeep;
+      if (!native?.setup) { setupDone = Promise.resolve(false); return setupDone; }
+      native.setup(ANDROID_SETUP);
+      setupDone = Promise.resolve(true);
+    } else {
+      setupDone = Promise.resolve(K.setup({ ios: { appName: 'MotionGrove', supportsVideo: false, maximumCallGroups: '1', maximumCallsPerCallGroup: '1', includesCallsInRecents: true }, android: ANDROID_SETUP })).catch(() => false);
+    }
   } catch { setupDone = Promise.resolve(false); }
-  return setupDone as Promise<unknown>;
+  return setupDone;
+}
+
+/** Opens the system "calling accounts" screen. Never throws: OEMs differ, and a missing screen must not take the app down. */
+export async function openCallingAccountSettings(): Promise<boolean> {
+  try { await Linking.sendIntent('android.telecom.action.CHANGE_PHONE_ACCOUNTS'); return true; } catch { /* not on this phone */ }
+  try { await Linking.openSettings(); return true; } catch { return false; }
+}
+
+let prompted = false;
+/**
+ * Android only, after sign-in: asks for the phone permissions calling needs, and if MotionGrove's calling account is not enabled yet,
+ * explains why and offers to open the system screen. "Not now" simply leaves the app usable (calls then ring only when the app is open).
+ * Every step is guarded: nothing here can throw.
+ */
+export async function promptForCallingAccount(): Promise<void> {
+  if (Platform.OS !== 'android' || prompted) return;
+  try {
+    const native = NativeModules.RNCallKeep;
+    if (!native?.checkPhoneAccountPermission || !(await setupCallScreen())) return;
+    const P = PermissionsAndroid.PERMISSIONS;
+    const phone = (Platform.Version as number) < 30 ? P.READ_PHONE_STATE : P.READ_PHONE_NUMBERS;
+    // Ask here, with a catch, so the library never has to (its own request path assumes an Activity and a complete answer).
+    await PermissionsAndroid.requestMultiple([phone, P.CALL_PHONE]).catch(() => undefined);
+    // The library's check re-requests anything missing through its own, unguarded path: only call it once everything is granted.
+    for (const perm of [phone, P.CALL_PHONE, P.RECORD_AUDIO]) if (!(await PermissionsAndroid.check(perm))) return;
+    const needsEnabling = await Promise.resolve(native.checkPhoneAccountPermission([])).catch(() => false);
+    if (!needsEnabling) return;
+    prompted = true; // once per app process: a "Not now" is respected until the app restarts
+    const allow = await new Promise<boolean>((resolve) => {
+      Alert.alert(
+        'Allow MotionGrove to show calls',
+        'MotionGrove needs a calling account so business calls can ring on your lock screen.',
+        [{ text: 'Not now', style: 'cancel', onPress: () => resolve(false) }, { text: 'Allow', onPress: () => resolve(true) }],
+        { cancelable: true, onDismiss: () => resolve(false) },
+      );
+    });
+    if (allow) await openCallingAccountSettings();
+  } catch { /* the app stays usable without it */ }
 }
 
 export function createCallKeepUi(): NativeCallUi {
