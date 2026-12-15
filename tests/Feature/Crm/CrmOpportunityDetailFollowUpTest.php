@@ -120,7 +120,7 @@ class CrmOpportunityDetailFollowUpTest extends TestCase
         $zzz = array_column($search('Zzz'), 'name');
         $this->assertSame(['Zzz Assigned'], $zzz, 'Another Business\'s package is never offered.');
 
-        $this->assertCount(200, $search(''), 'A cleared search restores the full initial list size, with the assigned package first.');
+        $this->assertCount(\App\Library\Crm\CrmOpportunityDetail::PACKAGE_PICKER_LIMIT, $search(''), 'A cleared search restores the full initial list size, with the assigned package first.');
         $this->assertLessThanOrEqual(50, count($search('Pkg 1')));
     }
 

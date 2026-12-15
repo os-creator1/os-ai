@@ -130,6 +130,7 @@
     di.addEventListener('change', function () {
       var v = di.value;
       save('event_date', v, {
+        keeps: true, // a failed date stays typed in the input, so it blocks Send quote until it saves
         stored: function (r) { saved.event_date = r.event_date || ''; if (r.event_date_label) { dl.textContent = r.event_date_label; dl.classList.remove('od-add'); } else { dl.innerHTML = addHtml; dl.classList.add('od-add'); } },
         done: function (r) { di.value = r.event_date || ''; },
         fail: function () { date.classList.add('is-err'); }
@@ -160,7 +161,7 @@
   /* ---- package search (only offered when the Business has more packages than the picker lists) ---- */
   var pkgSearch = root.querySelector('[data-od-pkg-search]');
   if (pkgSearch) {
-    var pkgSel = field('package').querySelector('select'), pkgTimer = null, pkgSeq = 0;
+    var pkgSel = field('package').querySelector('select'), pkgTimer = null, pkgSeq = 0, pkgErr = false;
     pkgSearch.addEventListener('input', function () {
       clearTimeout(pkgTimer);
       pkgTimer = setTimeout(function () {
@@ -169,6 +170,7 @@
           .then(function (r) { if (!r.ok) { throw new Error('search'); } return r.json(); })
           .then(function (res) {
             if (mine !== pkgSeq || !res.ok) { return; }
+            if (pkgErr && pending === 0) { pkgErr = false; setState('idle', 'Saves as you go'); }
             var chosen = pkgSel.value; // read now: a choice made while the search ran wins
             // Rebuild the options, keeping "No package" and whatever is selected right now (the saved package is always in the answer).
             var keep = chosen && !res.items.some(function (i) { return i.uid === chosen; }) ? pkgSel.querySelector('option[value="' + chosen + '"]') : null;
@@ -176,7 +178,7 @@
             if (keep) { pkgSel.appendChild(keep); }
             res.items.forEach(function (i) { var o = document.createElement('option'); o.value = i.uid; o.textContent = i.name; o.selected = i.uid === chosen; pkgSel.appendChild(o); });
             pkgSel.value = chosen;
-          }).catch(function () { setState('error', 'Package search is unavailable — reload the page.'); });
+          }).catch(function () { if (mine === pkgSeq) { pkgErr = true; setState('error', 'Package search is unavailable — reload the page.'); } });
       }, 250);
     });
   }

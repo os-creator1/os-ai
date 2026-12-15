@@ -187,7 +187,7 @@ class CrmOpportunitiesController extends CustomerBaseController
             })
             ->orderByRaw('id = ? desc', [$opportunity->catalog_item_id ?? 0])
             ->orderBy('position')->orderBy('name')
-            ->limit($term === '' ? 200 : 50) // a cleared search restores the full initial list
+            ->limit($term === '' ? CrmOpportunityDetail::PACKAGE_PICKER_LIMIT : 50) // a cleared search restores the full initial list
             ->get(['id', 'uid', 'name', 'lifecycle_state']);
 
         return response()->json(['ok' => true, 'items' => $items->map(fn (CatalogItem $i) => [

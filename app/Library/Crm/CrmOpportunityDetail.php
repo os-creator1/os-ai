@@ -338,7 +338,7 @@ class CrmOpportunityDetail
         ];
     }
 
-    private const PACKAGE_PICKER_LIMIT = 200;
+    public const PACKAGE_PICKER_LIMIT = 200;
 
     private function activePackages(Business $business): \Illuminate\Database\Eloquent\Builder
     {
