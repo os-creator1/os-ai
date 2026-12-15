@@ -391,7 +391,7 @@ class CrmOpportunityDetail
                         $q->orWhere('chat_boxes.to', 'like', '%' . $phone);
                     }
                 })
-                ->where('chat_box_messages.direction', 'inbound')
+                ->whereIn('chat_box_messages.direction', ['incoming', 'inbound'])
                 // Second-resolution timestamps: tolerate the rounding between the deal's and a message's created_at.
                 ->where('chat_box_messages.created_at', '>=', $opportunity->created_at->copy()->subSeconds(2))
                 ->orderBy('chat_box_messages.id');

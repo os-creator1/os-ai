@@ -67,7 +67,7 @@ class OpportunityDetailVisualFixture extends TestCase
 
         // A text conversation and a snippet, so Text / Text a snippet have something real to open.
         $box = ChatBox::query()->create(['user_id' => $user->id, 'business_id' => $business->id, 'contact_id' => $submission->contact_id, 'location_id' => null, 'from' => '14155550000', 'to' => '15550142290']);
-        \Illuminate\Support\Facades\DB::table('chat_box_messages')->insert(['box_id' => $box->id, 'message' => 'Hi Lodakk, thanks for reaching out!', 'direction' => 'outbound', 'sms_type' => 'sms', 'send_by' => 'from', 'created_at' => now(), 'updated_at' => now()]);
+        \Illuminate\Support\Facades\DB::table('chat_box_messages')->insert(['box_id' => $box->id, 'message' => 'Hi Lodakk, thanks for reaching out!', 'direction' => 'outgoing', 'sms_type' => 'sms', 'send_by' => 'from', 'created_at' => now(), 'updated_at' => now()]);
         MessageSnippet::query()->create(['business_id' => $business->id, 'name' => 'Quick hello', 'shortcut' => 'hello', 'sms_enabled' => true, 'email_enabled' => false, 'sms_body' => 'Hi {{first_name}}, thanks for reaching out to us!', 'first_name_fallback' => 'there', 'version' => 1, 'created_by_user_id' => $user->id]);
 
         // A session for the owner, written where `php artisan serve` (SESSION_DRIVER=file) reads it.
@@ -77,7 +77,9 @@ class OpportunityDetailVisualFixture extends TestCase
             Auth::guard('web')->getName() => $user->id,
             'permissions' => collect(array_merge(['access_backend'], $this->allCustomerPermissions())),
         ];
-        app('session')->driver()->getHandler()->write($sessionId, serialize($attributes));
+        // phpunit.xml forces the array session driver, so write the FILE session the served app reads.
+        @mkdir(storage_path('framework/sessions'), 0775, true);
+        (new \Illuminate\Session\FileSessionHandler(app('files'), storage_path('framework/sessions'), 525600))->write($sessionId, serialize($attributes));
         $name = config('session.cookie');
         $cookie = app('encrypter')->encrypt(CookieValuePrefix::create($name, app('encrypter')->getKey()) . $sessionId, false);
 
