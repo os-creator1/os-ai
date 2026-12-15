@@ -16,6 +16,7 @@ const sizes = [[1440, 900], [768, 1024], [390, 844]];
 const report = { sizes: {}, functional: [], consoleErrors: [] };
 
 const browser = await chromium.launch();
+process.on('uncaughtException', (e) => { try { fs.writeFileSync(path.join(out, 'fatal.txt'), String(e.stack || e)); } catch {} console.error(e); process.exit(1); });
 const ctx = (w, h) => browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1 });
 const addCookie = (c) => c.addCookies([{ name: fixture.cookie.name, value: fixture.cookie.value, url: base }]);
 const read = (f) => PNG.sync.read(fs.readFileSync(f));
@@ -69,7 +70,12 @@ for (const [w, h] of sizes) {
   op.on('console', (m) => { if (m.type() === 'error') report.consoleErrors.push(`${key}: ${m.text()}`); });
   op.on('pageerror', (e) => report.consoleErrors.push(`${key}: ${e.message}`));
   const resp = await op.goto(base + fixture.show, { waitUntil: 'networkidle' });
-  report.sizes[key] = { status: resp.status() };
+  report.sizes[key] = { status: resp.status(), url: op.url() };
+  if (!(await op.locator('#crm-opportunity').count())) {
+    await op.screenshot({ path: path.join(out, `debug-no-page-${key}.png`) });
+    fs.writeFileSync(path.join(out, `debug-no-page-${key}.html`), (await op.content()).slice(0, 20000));
+    throw new Error(`page did not render at ${key}: status ${resp.status()} url ${op.url()}`);
+  }
   await op.waitForSelector('#crm-opportunity'); await FONT_WAIT(op); await op.waitForTimeout(400);
 
   await rp.screenshot({ path: path.join(out, `reference-${key}-viewport.png`) });

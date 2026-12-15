@@ -379,12 +379,21 @@ class CrmOpportunityDetail
         // after the deal was created, in a conversation at a Location this viewer may reach.
         // contact_status stays the two-value stored fact other features (board filters, Growth, mobile) rely on.
         if ($opportunity->contact_id !== null && $opportunity->created_at !== null) {
+            $phone = \App\Library\Business\Migration\ChatBoxBusinessBackfillV1::normalizeCounterparty((string) Contacts::query()->where('business_id', $business->id)->whereKey($opportunity->contact_id)->value('phone'));
             $query = \App\Models\ChatBoxMessage::query()
                 ->join('chat_boxes', 'chat_boxes.id', '=', 'chat_box_messages.box_id')
                 ->where('chat_boxes.business_id', $business->id)
-                ->where('chat_boxes.contact_id', $opportunity->contact_id)
+                ->where(function ($q) use ($opportunity, $phone): void {
+                    $q->where('chat_boxes.contact_id', $opportunity->contact_id);
+
+                    // chat_boxes.contact_id is back-filled lazily; the same phone is the same conversation.
+                    if ($phone !== '') {
+                        $q->orWhere('chat_boxes.to', 'like', '%' . $phone);
+                    }
+                })
                 ->where('chat_box_messages.direction', 'inbound')
-                ->where('chat_box_messages.created_at', '>=', $opportunity->created_at)
+                // Second-resolution timestamps: tolerate the rounding between the deal's and a message's created_at.
+                ->where('chat_box_messages.created_at', '>=', $opportunity->created_at->copy()->subSeconds(2))
                 ->orderBy('chat_box_messages.id');
             app(CrmLocationScope::class)->restrict($query, $business, (int) Auth::id(), 'chat_boxes.location_id');
             $reply = $query->first(['chat_box_messages.id', 'chat_box_messages.created_at']);
