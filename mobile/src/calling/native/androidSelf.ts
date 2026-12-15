@@ -7,11 +7,16 @@ import type { EndReason, NativeCallUi } from './types';
  * when it is over. The build decides the mode (native constant), so JS and native can never disagree about who owns the call.
  */
 
-type NativeStatus = { mode: string; notifications: boolean; microphone: boolean; fullScreen: boolean; account: boolean };
+type NativeStatus = {
+  mode: string; notifications: boolean; microphone: boolean; fullScreen: boolean; account: boolean;
+  accountVerified?: string; accountError?: string | null; accountDetail?: string | null; sdk?: number; device?: string;
+  permManageOwnCalls?: boolean; permReadPhoneState?: boolean; permPostNotifications?: boolean; contextSaved?: boolean;
+};
+export type AccountResult = { ok: boolean; error?: string | null; detail?: string | null; verified?: string };
 type NativeEvent = { type: 'answer' | 'end' | 'mute'; callId: string; muted?: boolean };
 type Native = {
   mode?: string;
-  setContext(business: string | null): void;
+  setContext(business: string | null): Promise<AccountResult> | undefined;
   clearContext(): void;
   showIncoming(callId: string, number: string | null, name: string | null, business: string | null): void;
   setActive(callId: string): void;
@@ -31,7 +36,30 @@ const mod = (): Native | null => (Platform.OS === 'android' ? ((NativeModules.MG
 /** 'self' only on an Android build that includes the native engine and was built in self-managed mode (the default). */
 export const selfManagedCalls = (): boolean => mod()?.mode === 'self';
 
-export function selfSetContext(business: string | null): void { try { mod()?.setContext(business); } catch { /* ignore */ } }
+/** The last registration attempt, kept for the diagnostics screen. Never holds anything but a status and a sanitized message. */
+let lastAccountAttempt: (AccountResult & { at: number }) | null = null;
+
+/**
+ * Registers the self-managed calling account on this device and reports what happened. Never throws: a failure is returned (and kept
+ * for diagnostics) so the UI can say so instead of silently staying "off".
+ */
+export async function selfSetContext(business: string | null): Promise<AccountResult> {
+  let r: AccountResult;
+  try {
+    const out = await mod()?.setContext(business);
+    r = out ?? { ok: false, error: 'Calling module not available in this build' };
+  } catch (e) {
+    r = { ok: false, error: `setContext: ${sanitizeError(e)}` };
+  }
+  lastAccountAttempt = { ...r, at: Date.now() };
+  return r;
+}
+
+/** Message-only, short, with long digit runs and token-looking strings removed. */
+export function sanitizeError(e: unknown): string {
+  const raw = e instanceof Error ? `${e.name}: ${e.message}` : String(e ?? 'unknown');
+  return raw.replace(/\d{5,}/g, '#').replace(/[A-Za-z0-9_-]{28,}/g, '…').replace(/\s+/g, ' ').trim().slice(0, 160);
+}
 export function selfClearContext(): void { try { mod()?.clearContext(); } catch { /* ignore */ } }
 
 export function createSelfManagedUi(): NativeCallUi {
@@ -78,6 +106,37 @@ export function createSelfManagedUi(): NativeCallUi {
     onAudioSession: () => () => undefined,
   };
 }
+
+/** Registers the account again after a failure and re-reads the real state (never assumes success). */
+export async function retryAccountSetup(business: string | null): Promise<AccountResult> {
+  const r = await selfSetContext(business);
+  return r;
+}
+
+/**
+ * Temporary support text for test builds: what the app believes, one line each, with no credentials, tokens, phone numbers, names or
+ * Business details. Safe to screenshot.
+ */
+export async function getSelfDiagnostics(): Promise<string[]> {
+  const M = mod();
+  const lines: string[] = [`Calls mode: ${M?.mode ?? 'none (native module missing)'}`, `Android API: ${String(Platform.Version)}`];
+  if (!M) return lines;
+  try {
+    const s = await M.getStatus();
+    lines.push(`Device: ${s.device ?? '?'}`, `Calling account: ${s.account ? 'registered' : 'NOT registered'} (${s.accountVerified ?? '?'})`);
+    if (s.accountError) lines.push(`Account error: ${s.accountError}`);
+    if (s.accountDetail) lines.push(`Account note: ${s.accountDetail}`);
+    lines.push(
+      `Notifications allowed: ${yn(s.notifications)}`, `POST_NOTIFICATIONS: ${yn(s.permPostNotifications)}`, `Microphone: ${yn(s.microphone)}`,
+      `Full-screen calls: ${yn(s.fullScreen)}`, `MANAGE_OWN_CALLS: ${yn(s.permManageOwnCalls)}`, `READ_PHONE_STATE: ${yn(s.permReadPhoneState)}`,
+      `Calling context saved: ${yn(s.contextSaved)}`,
+    );
+  } catch (e) { lines.push(`Status unreadable: ${sanitizeError(e)}`); }
+  if (lastAccountAttempt) lines.push(`Last setup attempt: ${lastAccountAttempt.ok ? 'ok' : 'FAILED'}${lastAccountAttempt.error ? ` — ${lastAccountAttempt.error}` : ''}${lastAccountAttempt.detail ? ` (${lastAccountAttempt.detail})` : ''}`);
+  else lines.push('Last setup attempt: none yet this session');
+  return lines;
+}
+const yn = (v: boolean | undefined) => (v === undefined ? '?' : v ? 'yes' : 'no');
 
 export type MissingStep = 'notifications' | 'microphone' | 'fullscreen' | 'account';
 export type Readiness = { mode: 'self' | 'managed'; status: 'ready' | 'limited' | 'off' | 'unavailable'; missing: MissingStep[] };

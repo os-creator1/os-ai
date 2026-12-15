@@ -52,10 +52,16 @@ class MgCallsModule(private val rc: ReactApplicationContext) : ReactContextBaseJ
 
     /** Signed in with incoming calls on: remembers the Business so a call can name it before JavaScript has run. */
     @ReactMethod
-    fun setContext(business: String?) {
-        CallsConfig.setContext(rc, business)
-        TelecomGlue.ensureAccount(rc)
-        CallNotifications.ensureChannels(rc)
+    fun setContext(business: String?, promise: Promise) {
+        try {
+            CallsConfig.setContext(rc, business)
+            CallNotifications.ensureChannels(rc)
+            // Always a fresh registration: also replaces an account left by an older build, and retries after an earlier failure.
+            val r = TelecomGlue.register(rc)
+            promise.resolve(Arguments.createMap().apply { putBoolean("ok", r.ok); putString("error", r.error); putString("detail", r.detail); putString("verified", r.verified) })
+        } catch (t: Throwable) {
+            promise.resolve(Arguments.createMap().apply { putBoolean("ok", false); putString("error", "setContext " + TelecomGlue.sanitize(t)) })
+        }
     }
 
     /** Signed out / access revoked: nothing may ring or stay ongoing. */
@@ -97,7 +103,17 @@ class MgCallsModule(private val rc: ReactApplicationContext) : ReactContextBaseJ
                 putBoolean("notifications", NotificationManagerCompat.from(rc).areNotificationsEnabled() && ringChannelOk)
                 putBoolean("microphone", rc.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
                 putBoolean("fullScreen", if (Build.VERSION.SDK_INT >= 34) nm.canUseFullScreenIntent() else true)
-                putBoolean("account", TelecomGlue.ensureAccount(rc))
+                val reg = TelecomGlue.last?.takeIf { it.ok } ?: TelecomGlue.register(rc)
+                putBoolean("account", reg.ok)
+                putString("accountVerified", reg.verified)
+                putString("accountError", reg.error)
+                putString("accountDetail", reg.detail)
+                putInt("sdk", Build.VERSION.SDK_INT)
+                putString("device", (Build.MANUFACTURER + " " + Build.MODEL).take(40))
+                putBoolean("permManageOwnCalls", rc.checkSelfPermission(Manifest.permission.MANAGE_OWN_CALLS) == PackageManager.PERMISSION_GRANTED)
+                putBoolean("permReadPhoneState", rc.checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED)
+                putBoolean("permPostNotifications", Build.VERSION.SDK_INT < 33 || rc.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
+                putBoolean("contextSaved", CallsConfig.enabled(rc))
             }
             promise.resolve(map)
         } catch (t: Throwable) {

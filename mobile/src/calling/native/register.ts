@@ -19,7 +19,7 @@ export async function enableNativeCalls(api: Api, scope: { workspaceUid: string;
   if (Platform.OS === 'android' && selfManagedCalls()) {
     // Native remembers the Business (a call can name it before JavaScript runs) and that calling is on. The standard permission prompts
     // are shown at most once, from maybeOfferCallSetup; nothing here prompts on every start.
-    selfSetContext(businessName);
+    await selfSetContext(businessName); // finished (and its result recorded) before anything reads the calling status
   } else {
     await ensureMicPermission();
   }

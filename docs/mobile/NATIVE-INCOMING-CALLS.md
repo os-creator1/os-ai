@@ -129,3 +129,16 @@ Android now uses a **Telecom self-managed ConnectionService with MotionGrove's o
 **Not claimed until a phone proves it.** The code compiles and the JavaScript is tested, but closed-app ringing, lock-screen takeover, audio routing and Samsung behaviour are unproven until the physical-device checklist is run. Known limits: one call at a time (a second is ignored natively and by the server's busy rule); no contact photo (initials only); no native "missed call" notification (missed calls are recorded by the server as before); Android force-stop and aggressive OEM battery managers still stop all push apps.
 
 **Google Play before public release.** Declare the **Full-screen intent** use (calling) in Play Console; declare the foreground service type **phoneCall** and the `MANAGE_OWN_CALLS` use; keep the microphone and notification permissions explained in the listing / data-safety form. Remove the managed-mode phone-state permissions if you will never ship the fallback.
+
+
+## Calling-account registration and test-build diagnostics
+
+The self-managed account is registered natively (`TelecomGlue.register`) at sign-in and whenever the person taps **Set up incoming calls** in Settings.
+Success means `registerPhoneAccount()` returned without throwing, confirmed by `getOwnSelfManagedPhoneAccounts()` on Android 13+ (needs only
+`MANAGE_OWN_CALLS`). Reading the account back with `getPhoneAccount()` is only a diagnostic: Android may refuse it to apps without
+`READ_PHONE_STATE`, and treating that as "not registered" left Settings permanently Off. Every failure is kept (sanitized) and shown, never swallowed.
+Registering again replaces any account with the same handle, so upgrading from the managed build is safe; the old managed account is left untouched
+(it is simply unused in self mode and remains available to the `managed` fallback).
+
+Test APKs (workflow sets `EXPO_PUBLIC_CALLS_DIAGNOSTICS=1`) show a temporary **Call diagnostics** row in Settings: mode, Android API, device model,
+registration status and error, permission states. It never shows credentials, push tokens, phone numbers or customer data. Remove the env var to hide it.

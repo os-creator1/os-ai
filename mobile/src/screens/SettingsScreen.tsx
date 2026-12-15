@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { AppState, Linking, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, AppState, Linking, ScrollView, StyleSheet, View } from 'react-native';
 import Constants from 'expo-constants';
 import type { CompositeScreenProps } from '@react-navigation/native';
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
@@ -7,7 +7,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useAuth } from '../auth/AuthContext';
 import { requestCallSetupSheet, useCallReadiness } from '../calling/native/accountSetup';
 import { getCallReadiness, openCallingAccountSettings } from '../calling/native/platform';
-import { openFullScreenSettings, openNotificationSettings, requestSelfPermissions, selfSetContext, type MissingStep } from '../calling/native/androidSelf';
+import { openFullScreenSettings, openNotificationSettings, requestSelfPermissions, retryAccountSetup, getSelfDiagnostics, type MissingStep } from '../calling/native/androidSelf';
 import { Avatar, Button, LargeTitle, ListGroup, ListRow, Pill, SectionHeader, Text } from '../components';
 import type { MainTabs, RootStack } from '../navigation/types';
 import { getPushPermission, type PushPermission } from '../notifications/permission';
@@ -35,8 +35,7 @@ const FIX_TITLE: Record<MissingStep, string> = {
 };
 
 /** One step at a time, started by the person tapping: the standard Android prompt first, the matching settings screen only if that cannot ask. */
-async function fixCallStep(step: MissingStep, businessName?: string | null): Promise<void> {
-  if (step === 'account') { selfSetContext(businessName ?? null); return; } // re-register the calling account; nothing for the user to do
+async function fixCallStep(step: MissingStep): Promise<void> {
   if (step === 'fullscreen') { openFullScreenSettings(); return; }
   if (step === 'notifications' || step === 'microphone') {
     await requestSelfPermissions();
@@ -44,6 +43,9 @@ async function fixCallStep(step: MissingStep, businessName?: string | null): Pro
     if ((await getCallReadiness()).missing.includes(step)) { if (step === 'notifications') openNotificationSettings(); else void Linking.openSettings(); }
   }
 }
+
+// Temporary support section: only in builds made with EXPO_PUBLIC_CALLS_DIAGNOSTICS=1 (the test APK workflow sets it).
+const callDiagnostics = (): boolean => process.env.EXPO_PUBLIC_CALLS_DIAGNOSTICS === '1';
 
 type Props = Partial<CompositeScreenProps<BottomTabScreenProps<MainTabs, 'Settings'>, NativeStackScreenProps<RootStack>>>;
 
@@ -54,6 +56,32 @@ export function SettingsScreen({ navigation }: Props = {}) {
   const [push, setPush] = useState<PushPermission | null>(null);
   const [signingOut, setSigningOut] = useState(false);
   const { readiness: calls, refresh: refreshCalls } = useCallReadiness(); // real state, re-read whenever the app returns from Android settings
+  const [fixing, setFixing] = useState(false);
+  const [fixError, setFixError] = useState<string | null>(null);
+  const [diagOpen, setDiagOpen] = useState(false);
+  const [diag, setDiag] = useState<string[] | null>(null);
+  const loadDiag = useCallback(async () => { setDiag(await getSelfDiagnostics()); }, []);
+
+  /** One tap = one real attempt, with progress shown and the true outcome (or error) afterwards. Nothing is assumed to have worked. */
+  const runFix = async () => {
+    const step = calls?.missing[0];
+    if (!step || fixing) return;
+    setFixing(true); setFixError(null);
+    try {
+      if (step === 'account') {
+        const r = await retryAccountSetup(business?.name ?? null);
+        if (!r.ok) setFixError(r.error ?? 'Android did not accept the calling account.');
+      } else {
+        await fixCallStep(step);
+      }
+    } catch (e) {
+      setFixError(e instanceof Error ? e.message.slice(0, 160) : 'Something went wrong.');
+    } finally {
+      await refreshCalls().catch(() => undefined);
+      if (callDiagnostics() && diagOpen) await loadDiag().catch(() => undefined);
+      setFixing(false);
+    }
+  };
 
   const readPush = useCallback(() => { void getPushPermission().then(setPush).catch(() => setPush('unavailable')); }, []);
   useEffect(() => {
@@ -114,9 +142,18 @@ export function SettingsScreen({ navigation }: Props = {}) {
                 ? <ListRow icon={{ name: 'settings' }} title="Set up incoming calls" accent chevron testID="settings-calls-setup" onPress={() => requestCallSetupSheet('manual')} />
                 : <ListRow icon={{ name: 'external-link' }} title="Open calling accounts" accent chevron testID="settings-calls-manage" onPress={() => { void openCallingAccountSettings(); }} />)
               : calls.missing[0]
-                ? <ListRow icon={{ name: 'settings' }} title={FIX_TITLE[calls.missing[0]]} accent chevron testID="settings-calls-fix"
-                    onPress={() => { void fixCallStep(calls.missing[0], business?.name).then(() => refreshCalls()); }} />
+                ? <ListRow icon={{ name: 'settings' }} title={fixing ? 'Setting up…' : FIX_TITLE[calls.missing[0]]} accent chevron={!fixing} testID="settings-calls-fix"
+                    trailing={fixing ? <ActivityIndicator testID="settings-calls-fixing" /> : undefined}
+                    onPress={() => { void runFix(); }} />
                 : null}
+            {fixError ? <ListRow title="Couldn't finish setup" subtitle={fixError} wrap testID="settings-calls-error" /> : null}
+            {callDiagnostics() && calls.mode === 'self'
+              ? <ListRow icon={{ name: 'activity' }} title="Call diagnostics (test build)" chevron testID="settings-calls-diag-toggle"
+                  onPress={() => { const open = !diagOpen; setDiagOpen(open); if (open) void loadDiag(); }} />
+              : null}
+            {callDiagnostics() && diagOpen && diag
+              ? <View style={s.diag} testID="settings-calls-diag">{diag.map((l, i) => <Text key={i} size={12.5} color={colors.textSecondary} selectable>{l}</Text>)}</View>
+              : null}
           </ListGroup>
         </View>
       ) : null}
@@ -171,6 +208,7 @@ export function SettingsScreen({ navigation }: Props = {}) {
 const s = StyleSheet.create({
   wrap: { flex: 1, backgroundColor: colors.background },
   content: { paddingHorizontal: space.md, paddingBottom: space.lg, gap: 20 },
+  diag: { paddingHorizontal: space.md, paddingVertical: space.sm, gap: 4 },
   titleRow: { minHeight: 44, justifyContent: 'center' },
   section: { gap: space.sm },
 });

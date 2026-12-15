@@ -15,7 +15,7 @@ import { SettingsScreen } from '../src/screens/SettingsScreen';
 
 const os = { status: { notifications: true, microphone: true, fullScreen: true, account: true } };
 const native = {
-  mode: 'self', getStatus: jest.fn(async () => ({ ...os.status })), openNotificationSettings: jest.fn(), openFullScreenSettings: jest.fn(),
+  mode: 'self', getStatus: jest.fn(async () => ({ ...os.status })), setContext: jest.fn(async () => ({ ok: true })), openNotificationSettings: jest.fn(), openFullScreenSettings: jest.fn(),
 };
 const appState = new Set<(s: string) => void>();
 let requestMultiple: jest.Mock;
@@ -91,5 +91,55 @@ describe('Settings → Incoming calls (self-managed)', () => {
     await act(async () => { appState.forEach((f) => f('active')); });
     await waitFor(() => screen.getByText('On'));
     expect(screen.queryByTestId('settings-calls-fix')).toBeNull();
+  });
+
+  it('account missing: the button shows progress, and a failed registration shows the real error and stays Off', async () => {
+    os.status.account = false;
+    let release: (v: any) => void = () => undefined;
+    native.setContext.mockImplementationOnce(() => new Promise((r) => { release = r; }));
+    await render(<SettingsScreen />);
+    await waitFor(() => screen.getByText('Set up incoming calls'));
+    await fireEvent.press(screen.getByText('Set up incoming calls'));
+    await waitFor(() => screen.getByText('Setting up…'));
+    expect(screen.getByTestId('settings-calls-fixing')).toBeTruthy();
+    expect(native.setContext).toHaveBeenCalledWith('Alpha Studio');
+    await act(async () => { release({ ok: false, error: 'register SecurityException: denied' }); });
+    await waitFor(() => screen.getByTestId('settings-calls-error'));
+    expect(screen.getByText('register SecurityException: denied')).toBeTruthy();
+    expect(screen.getByText('Off')).toBeTruthy(); // never faked to On
+    expect(screen.queryByText('Setting up…')).toBeNull();
+
+    // Retry works: registration succeeds and the OS now reports the account.
+    native.setContext.mockImplementationOnce(async () => { os.status.account = true; return { ok: true }; });
+    await fireEvent.press(screen.getByText('Set up incoming calls'));
+    await waitFor(() => screen.getByText('On'));
+    expect(screen.queryByTestId('settings-calls-error')).toBeNull();
+  });
+
+  it('diagnostics are hidden normally, and in test builds expand to show status without sensitive data', async () => {
+    os.status.account = false;
+    await render(<SettingsScreen />);
+    await waitFor(() => screen.getByTestId('settings-incoming-calls'));
+    expect(screen.queryByTestId('settings-calls-diag-toggle')).toBeNull();
+  });
+});
+
+describe('Settings → Incoming calls diagnostics (test build)', () => {
+  const prev = process.env.EXPO_PUBLIC_CALLS_DIAGNOSTICS;
+  beforeAll(() => { process.env.EXPO_PUBLIC_CALLS_DIAGNOSTICS = '1'; });
+  afterAll(() => { if (prev === undefined) delete process.env.EXPO_PUBLIC_CALLS_DIAGNOSTICS; else process.env.EXPO_PUBLIC_CALLS_DIAGNOSTICS = prev; });
+
+  it('expands to registration status, permissions, mode and Android version; no customer data', async () => {
+    os.status = { ...os.status, account: false, accountError: 'register SecurityException: denied', sdk: 34, permManageOwnCalls: true } as any;
+    await render(<SettingsScreen />);
+    await waitFor(() => screen.getByTestId('settings-calls-diag-toggle'));
+    expect(screen.queryByTestId('settings-calls-diag')).toBeNull();
+    await fireEvent.press(screen.getByText('Call diagnostics (test build)'));
+    await waitFor(() => screen.getByTestId('settings-calls-diag'));
+    expect(screen.getByText('Calls mode: self')).toBeTruthy();
+    expect(screen.getByText('Account error: register SecurityException: denied')).toBeTruthy();
+    expect(screen.getByText('MANAGE_OWN_CALLS: yes')).toBeTruthy();
+    const { within } = require('@testing-library/react-native');
+    expect(within(screen.getByTestId('settings-calls-diag')).queryByText(/Alpha Studio|Pat Doe|pat@example/)).toBeNull();
   });
 });

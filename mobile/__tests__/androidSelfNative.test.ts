@@ -9,7 +9,7 @@ jest.mock('expo-secure-store', () => ({
 type Status = { mode?: string; notifications: boolean; microphone: boolean; fullScreen: boolean; account: boolean };
 const ALL_OK: Status = { notifications: true, microphone: true, fullScreen: true, account: true };
 
-function load(o: { mode?: 'self' | 'managed' | 'none'; status?: Partial<Status>; statusThrows?: boolean; events?: any[] } = {}) {
+function load(o: { mode?: 'self' | 'managed' | 'none'; status?: Partial<Status>; statusThrows?: boolean; events?: any[]; setup?: any } = {}) {
   jest.resetModules();
   const RN = require('react-native');
   RN.Platform.OS = 'android';
@@ -17,7 +17,7 @@ function load(o: { mode?: 'self' | 'managed' | 'none'; status?: Partial<Status>;
   const status: Status = { ...ALL_OK, ...o.status };
   const M = {
     mode: o.mode === 'managed' ? 'managed' : 'self',
-    setContext: jest.fn(), clearContext: jest.fn(), showIncoming: jest.fn(), setActive: jest.fn(), endCall: jest.fn(),
+    setContext: jest.fn(async () => o.setup ?? ({ ok: true, verified: 'own-list' })), clearContext: jest.fn(), showIncoming: jest.fn(), setActive: jest.fn(), endCall: jest.fn(),
     drainEvents: jest.fn(async () => o.events ?? []),
     jsReady: jest.fn(),
     getStatus: jest.fn(async () => { if (o.statusThrows) throw new Error('boom'); return status; }),
@@ -180,6 +180,75 @@ describe('enable / disable (sign-in / sign-out)', () => {
     const { disableNativeCalls } = require('../src/calling/native/register');
     await disableNativeCalls();
     expect(t.M.clearContext).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('calling account registration (failure, retry, upgrade)', () => {
+  it('reports a failed registration with its sanitized reason instead of swallowing it, and never throws', async () => {
+    const t = load({ setup: { ok: false, error: 'register SecurityException: needs MANAGE_OWN_CALLS' } });
+    const r = await t.self().selfSetContext('Acme');
+    expect(r).toEqual({ ok: false, error: 'register SecurityException: needs MANAGE_OWN_CALLS' });
+    t.M.setContext.mockRejectedValueOnce(new Error('bridge down 123456789'));
+    const r2 = await t.self().selfSetContext('Acme');
+    expect(r2.ok).toBe(false);
+    expect(r2.error).toContain('bridge down #'); // long digit runs are stripped
+    const t2 = load({ mode: 'none' });
+    expect((await t2.self().selfSetContext('Acme')).ok).toBe(false); // no native module in this build
+  });
+
+  it('a retry after a failure registers again and the status then reflects the real result (never assumed)', async () => {
+    const t = load({ status: { account: false }, setup: { ok: false, error: 'register IllegalArgumentException: x' } });
+    expect(await t.self().getSelfReadiness()).toMatchObject({ status: 'off', missing: ['account'] });
+    expect((await t.self().retryAccountSetup('Acme')).ok).toBe(false);
+    expect(await t.self().getSelfReadiness()).toMatchObject({ status: 'off', missing: ['account'] }); // still honest: not On
+    t.M.setContext.mockResolvedValueOnce({ ok: true, verified: 'own-list' });
+    expect((await t.self().retryAccountSetup('Acme')).ok).toBe(true);
+    t.status.account = true; // the OS now reports it
+    expect(await t.self().getSelfReadiness()).toMatchObject({ status: 'ready', missing: [] });
+    expect(t.M.setContext).toHaveBeenCalledTimes(2);
+  });
+
+  it('upgrade from the managed build: leftover managed-mode flags do not hide a missing account or trigger the sheet', async () => {
+    mockStore.set('mg.calls.setup.offered', '1'); // written by the managed build
+    const t = load({ status: { account: false } });
+    const r = await t.setup().refreshCallReadiness();
+    expect(r).toMatchObject({ mode: 'self', status: 'off', missing: ['account'] });
+    expect(t.K.setup).not.toHaveBeenCalled(); // callkeep never touched in self mode
+    await t.setup().maybeOfferCallSetup();
+    const sheet = jest.fn(); t.setup().onCallSetupRequested(sheet);
+    expect(sheet).not.toHaveBeenCalled();
+    await t.self().selfSetContext('Acme');
+    t.status.account = true;
+    expect((await t.setup().refreshCallReadiness()).status).toBe('ready');
+  });
+
+  it('sign-in waits for the registration to finish before anything reads the calling status', async () => {
+    const order: string[] = [];
+    const t = load();
+    t.M.setContext.mockImplementation(async () => { await new Promise((r) => setTimeout(r, 5)); order.push('registered'); return { ok: true }; });
+    t.M.getStatus.mockImplementation(async () => { order.push('status'); return { ...ALL_OK }; });
+    const api = { registerCalls: jest.fn(async () => ({})) };
+    jest.doMock('expo-notifications', () => ({ getDevicePushTokenAsync: async () => ({ data: 'fcm-token-1234567890' }) }));
+    jest.doMock('../src/auth/storage', () => ({ saveNativeContext: async () => undefined, clearNativeContext: async () => undefined }));
+    const { enableNativeCalls } = require('../src/calling/native/register');
+    await enableNativeCalls(api, { workspaceUid: 'w', businessUid: 'b' }, 'Acme');
+    await new Promise((r) => setTimeout(r, 20));
+    expect(order.indexOf('registered')).toBeLessThan(order.indexOf('status') === -1 ? 99 : order.indexOf('status'));
+  });
+
+  it('diagnostics list mode, Android version, permissions and the last error, and nothing sensitive', async () => {
+    const t = load({ status: { account: false, accountError: 'register SecurityException: nope', accountVerified: 'none', sdk: 34, device: 'samsung SM-X', permManageOwnCalls: true, permReadPhoneState: false } as any, setup: { ok: false, error: 'register SecurityException: nope' } });
+    await t.self().selfSetContext('Acme Plumbing');
+    const lines: string[] = await t.self().getSelfDiagnostics();
+    const text = lines.join('\n');
+    expect(text).toContain('Calls mode: self');
+    expect(text).toContain('Android API: 34');
+    expect(text).toContain('NOT registered');
+    expect(text).toContain('Account error: register SecurityException: nope');
+    expect(text).toContain('MANAGE_OWN_CALLS: yes');
+    expect(text).toContain('READ_PHONE_STATE: no');
+    expect(text).toContain('Last setup attempt: FAILED');
+    expect(text).not.toMatch(/Acme|token|@|\+\d/i); // no Business name, token, email or phone number
   });
 });
 

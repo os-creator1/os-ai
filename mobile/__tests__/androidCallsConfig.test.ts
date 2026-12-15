@@ -113,4 +113,23 @@ describe('native call engine invariants (read from the sources; compiled and run
     expect(src('CallEngine.kt')).toMatch(/CallsConfig\.enabled\(app\)/);
     expect(src('CallsConfig.kt')).toMatch(/fun clear\(/);
   });
+
+  it('account registration: success is not gated on reading the account back, and every failure is recorded and surfaced', () => {
+    const g = src('TelecomGlue.kt');
+    expect(g).toMatch(/fun register\(/);
+    expect(g).toMatch(/ownSelfManagedPhoneAccounts/); // Android 13+ verification that needs only MANAGE_OWN_CALLS
+    const reg = g.slice(g.indexOf('fun register('), g.indexOf('private fun remember'));
+    expect(reg).toMatch(/lookup refused/); // a refused getPhoneAccount() is not a registration failure
+    expect(reg).not.toMatch(/catch \(_: Throwable\)/); // nothing swallowed silently
+    expect(g).not.toMatch(/catch \(_: Throwable\) \{ false \}/);
+    const m = src('MgCallsModule.kt');
+    expect(m).toMatch(/fun setContext\(business: String\?, promise: Promise\)/);
+    for (const k of ['accountError', 'accountDetail', 'accountVerified', 'permManageOwnCalls', 'sdk']) expect(m).toContain(`"${k}"`);
+    expect(m + g).not.toMatch(/getDevicePushTokenAsync|fcm|apiKey|businessUid|workspaceUid/i); // diagnostics carry no tokens or ids
+  });
+
+  it('the test-APK workflow turns the temporary diagnostics on; app config does not', () => {
+    const wf = fs.readFileSync(path.join(process.cwd(), '..', '.github', 'workflows', 'mobile-debug-apk.yml'), 'utf8');
+    expect((wf.match(/EXPO_PUBLIC_CALLS_DIAGNOSTICS: '1'/g) ?? []).length).toBe(2);
+  });
 });
