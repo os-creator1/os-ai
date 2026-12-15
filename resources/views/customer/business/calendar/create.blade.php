@@ -71,6 +71,9 @@
                     <span class="bk-lb" style="font-size:11px">Appointment for</span>
                     <b>{{ $contact['name'] }}</b>
                     <small>{{ trim($contact['phone'] . ($contact['group'] ? ' · ' . $contact['group'] : ''), ' ·') }}</small>
+                    @if (! empty($opportunity))
+                        <small data-role="linked-opportunity">Linked to opportunity: {{ $opportunity['name'] }}</small>
+                    @endif
                 </div>
                 <a href="{{ $changeUrl }}" class="bk-btn bk-change" data-role="change-contact">Change</a>
             </section>
@@ -150,6 +153,9 @@
                   class="bk-grid" data-section="appointment-form" data-booking-config='@json($config)'>
                 @csrf
                 <input type="hidden" name="contact_uid" value="{{ $contact['uid'] }}">
+                @if (! empty($opportunity))
+                    <input type="hidden" name="opportunity_uid" value="{{ $opportunity['uid'] }}">
+                @endif
                 <input type="hidden" name="date" value="{{ $screen['date'] }}" data-field="date">
                 <input type="hidden" name="time" value="{{ $screen['time'] }}" data-field="time">
 

@@ -24,6 +24,8 @@ use App\Library\Calendar\Zoom\ZoomHostResolver;
 use App\Models\Appointment;
 use App\Models\Business;
 use App\Models\BusinessLocation;
+use App\Models\Contacts;
+use App\Models\CrmOpportunity;
 use App\Models\Workspace;
 use Carbon\CarbonInterface;
 use Illuminate\Contracts\View\View;
@@ -287,6 +289,19 @@ class CalendarController extends Controller
             $contact = $model === null ? null : $this->contactCard($business, $model);
         }
 
+        // Opportunity detail "Book a call": the booking is linked to that deal. Only a deal of
+        // THIS Business, about THIS Contact and of this Location (or none); an explicit link
+        // that does not fit is a 404, a stale old() value is dropped.
+        $opportunity = null;
+        $requestedDeal = $request->query('opportunity');
+        $dealUid = is_string($requestedDeal) && $requestedDeal !== '' ? $requestedDeal : $request->old('opportunity_uid');
+
+        if ($contact !== null && is_string($dealUid) && $dealUid !== '') {
+            $deal = $this->linkableOpportunity($business, $location, $model, $dealUid);
+            abort_if($deal === null && is_string($requestedDeal) && $requestedDeal !== '', 404);
+            $opportunity = $deal === null ? null : ['uid' => (string) $deal->uid, 'name' => (string) $deal->title];
+        }
+
         $bookingTypes = $this->bookingTypes->forLocation($location)->where('is_active', true)->values();
         $staff = $this->locations->eligibleStaff($workspace, $business, $location);
 
@@ -312,6 +327,7 @@ class CalendarController extends Controller
             'staff' => $staff,
             'search' => $search,
             'contact' => $contact,
+            'opportunity' => $opportunity,
             'contacts' => $contact === null ? $this->schedule->searchBookableContacts($business, $location, $search) : [],
             'screen' => $screen,
             'prefillDate' => $this->anchorDate($request->query('date'), $timezone)->toDateString(),
@@ -367,6 +383,7 @@ class CalendarController extends Controller
             'staff' => ['required', 'string'],
             'date' => ['required', 'date_format:Y-m-d'],
             'time' => ['required', 'date_format:H:i'],
+            'opportunity_uid' => ['nullable', 'string', 'max:64'],
             // Optional per-appointment meeting location; blank = the booking type's default.
             'meeting_location_type' => ['nullable', 'string', \Illuminate\Validation\Rule::in(\App\Library\Calendar\Zoom\ZoomHostResolver::TYPES)],
             'meeting_location_custom' => ['nullable', 'string', 'max:500', 'required_if:meeting_location_type,custom'],
@@ -383,14 +400,16 @@ class CalendarController extends Controller
         abort_unless($bookingType->isActive(), 404);
 
         $contact = $this->schedule->findBookableContact($business, $location, $validated['contact_uid']) ?? abort(404);
+        $opportunityId = empty($validated['opportunity_uid']) ? null
+            : (int) ($this->linkableOpportunity($business, $location, $contact, $validated['opportunity_uid']) ?? abort(404))->id;
 
         $startAt = $this->utcFromLocal($validated['date'], $validated['time'], $this->timezoneFor($business));
         $actorId = (int) Auth::id();
 
         try {
             $appointment = $validated['staff'] === 'auto'
-                ? $this->booking->bookWithRoundRobin($bookingType, (int) $contact->id, $startAt, $actorId, null, $meetingLocation)
-                : $this->booking->book($bookingType, $this->staffId($validated['staff']), (int) $contact->id, $startAt, $actorId, null, $meetingLocation);
+                ? $this->booking->bookWithRoundRobin($bookingType, (int) $contact->id, $startAt, $actorId, $opportunityId, $meetingLocation)
+                : $this->booking->book($bookingType, $this->staffId($validated['staff']), (int) $contact->id, $startAt, $actorId, $opportunityId, $meetingLocation);
         } catch (BookingRefusedException $refusal) {
             return $this->refused($refusal)->withInput();
         }
@@ -406,6 +425,26 @@ class CalendarController extends Controller
         }
 
         return redirect($showUrl)->with('flash_success', 'Appointment booked.');
+    }
+
+    /**
+     * A deal the booking may be linked to: of this Business, about this Contact, and
+     * of this Location (or of none), for an actor who may view deals. Anything else is
+     * indistinguishable from absent.
+     */
+    private function linkableOpportunity(Business $business, BusinessLocation $location, Contacts $contact, string $uid): ?CrmOpportunity
+    {
+        // Linking names the deal on this screen: only for someone who may see deals.
+        if (! \Illuminate\Support\Facades\Gate::allows(CrmOpportunitiesController::VIEW_PERMISSION)) {
+            return null;
+        }
+
+        return CrmOpportunity::query()
+            ->where('business_id', $business->id)
+            ->where('uid', $uid)
+            ->where('contact_id', $contact->id)
+            ->where(fn ($query) => $query->whereNull('location_id')->orWhere('location_id', $location->id))
+            ->first();
     }
 
     public function showAppointment(string $workspaceUid, string $businessUid, string $locationUid, string $appointmentUid): View

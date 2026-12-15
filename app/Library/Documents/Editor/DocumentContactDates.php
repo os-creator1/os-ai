@@ -9,6 +9,7 @@ use App\Models\BusinessDocument;
 use App\Models\ContactGroupFields;
 use App\Models\Contacts;
 use App\Models\ContactsCustomField;
+use App\Models\CrmOpportunity;
 use Illuminate\Support\Carbon;
 
 /**
@@ -19,7 +20,9 @@ use Illuminate\Support\Carbon;
  *   1. the Contact's next scheduled Appointment (start_at in the future,
  *      earliest first, in a Location of this Business);
  *   2. a date-typed custom field of the Contact's group, only when the group
- *      has exactly one such field and the Contact has a value that parses.
+ *      has exactly one such field and the Contact has a value that parses;
+ *   3. the linked Opportunity's event date, when the document is linked to a
+ *      deal of this Business and Contact that has one.
  *
  * Dates are the calendar day in the Business timezone.
  */
@@ -66,6 +69,20 @@ final class DocumentContactDates
             $date = $this->parse($value, $zone);
             if ($date !== null) {
                 $out[] = $this->candidate('custom_field', (string) $fields->first()->label, $date, $zone);
+            }
+        }
+
+        $eventDate = $document->crm_opportunity_id === null ? null : CrmOpportunity::query()
+            ->where('business_id', $document->business_id)
+            ->where('contact_id', $contact->id)
+            ->whereKey($document->crm_opportunity_id)
+            ->value('event_date');
+
+        if ($eventDate !== null) {
+            // A calendar date, not an instant: read it AS the Business's local day.
+            $date = $this->parse(substr((string) $eventDate, 0, 10), $zone);
+            if ($date !== null) {
+                $out[] = $this->candidate('opportunity', 'opportunity event date', $date, $zone);
             }
         }
 
