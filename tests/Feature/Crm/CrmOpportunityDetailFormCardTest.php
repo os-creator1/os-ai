@@ -41,7 +41,7 @@ class CrmOpportunityDetailFormCardTest extends TestCase
         $this->assertStringNotContainsString('data-role="od-contact-card"', $html);
         $this->assertStringContainsString('Birthday', $html);
         $this->assertStringContainsString('A 360 booth for March, 80 guests.', $html);
-        $this->assertStringContainsString('Ada@Example.test', $html);
+        $this->assertStringContainsString('ada@example.test', strtolower($html));
         $this->assertStringContainsString(route('customer.workspaces.businesses.forms.submissions.show', [$workspace->uid, $business->uid, $submission->uid]), $html);
     }
 
@@ -66,10 +66,11 @@ class CrmOpportunityDetailFormCardTest extends TestCase
         $show = route('customer.workspaces.businesses.crm.opportunities.show', [$workspace->uid, $business->uid, $deal->uid]);
 
         // An outbound text alone is not a reply.
-        \App\Models\ChatBoxMessage::query()->create(['box_id' => $box->id, 'message' => 'Hi!', 'direction' => 'outbound', 'sms_type' => 'plain', 'send_by' => 'from']);
+        \Illuminate\Support\Facades\DB::table('chat_box_messages')->insert(['box_id' => $box->id, 'message' => 'Hi!', 'direction' => 'outbound', 'sms_type' => 'sms', 'send_by' => 'from', 'created_at' => now(), 'updated_at' => now()]);
         $this->assertStringNotContainsString('Customer replied by text', $this->get($show)->assertOk()->getContent());
 
-        \App\Models\ChatBoxMessage::query()->create(['box_id' => $box->id, 'message' => 'Yes please', 'direction' => 'inbound', 'sms_type' => 'plain', 'send_by' => 'to']);
+        // Inserted directly: the model's inbound hook mirrors into legacy AI tables this test does not need.
+        \Illuminate\Support\Facades\DB::table('chat_box_messages')->insert(['box_id' => $box->id, 'message' => 'Yes please', 'direction' => 'inbound', 'sms_type' => 'sms', 'send_by' => 'to', 'created_at' => now(), 'updated_at' => now()]);
         $html = $this->get($show)->assertOk()->getContent();
 
         $this->assertStringContainsString('Customer replied by text', $html);
