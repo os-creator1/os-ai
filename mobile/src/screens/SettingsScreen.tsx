@@ -5,6 +5,8 @@ import type { CompositeScreenProps } from '@react-navigation/native';
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useAuth } from '../auth/AuthContext';
+import { requestCallSetupSheet, useCallingAccountStatus } from '../calling/native/accountSetup';
+import { openCallingAccountSettings } from '../calling/native/platform';
 import { Avatar, Button, LargeTitle, ListGroup, ListRow, Pill, SectionHeader, Text } from '../components';
 import type { MainTabs, RootStack } from '../navigation/types';
 import { getPushPermission, type PushPermission } from '../notifications/permission';
@@ -26,6 +28,7 @@ export function SettingsScreen({ navigation }: Props = {}) {
   const topInset = useTopInset();
   const [push, setPush] = useState<PushPermission | null>(null);
   const [signingOut, setSigningOut] = useState(false);
+  const { status: calls } = useCallingAccountStatus(); // real state, re-read whenever the app returns from Android settings
 
   const readPush = useCallback(() => { void getPushPermission().then(setPush).catch(() => setPush('unavailable')); }, []);
   useEffect(() => {
@@ -66,6 +69,25 @@ export function SettingsScreen({ navigation }: Props = {}) {
           <ListGroup>
             <ListRow icon={{ name: 'file-text' }} title="Email & SMS snippets" subtitle="Saved messages you insert with /shortcut" chevron testID="settings-snippets"
               onPress={navigation ? () => navigation.navigate('Snippets') : undefined} />
+          </ListGroup>
+        </View>
+      ) : null}
+
+      {calls === 'enabled' || calls === 'disabled' ? (
+        <View style={s.section} testID="settings-incoming-calls">
+          <SectionHeader title="Incoming calls" />
+          <ListGroup>
+            <ListRow
+              icon={{ name: 'phone-incoming', bg: colors.brandSoft, fg: colors.brandPressed }}
+              title="Calls when the app is closed"
+              subtitle={calls === 'enabled' ? 'Business calls ring even when MotionGrove is closed or your phone is locked.' : 'Calls ring only while MotionGrove is open.'}
+              accessibilityLabel={`Calls when the app is closed: ${calls === 'enabled' ? 'On' : 'Off'}`}
+              trailing={<Pill label={calls === 'enabled' ? 'On' : 'Off'} tone={calls === 'enabled' ? 'success' : 'warning'} />}
+              wrap
+            />
+            {calls === 'disabled'
+              ? <ListRow icon={{ name: 'settings' }} title="Set up incoming calls" accent chevron testID="settings-calls-setup" onPress={() => requestCallSetupSheet('manual')} />
+              : <ListRow icon={{ name: 'external-link' }} title="Open calling accounts" accent chevron testID="settings-calls-manage" onPress={() => { void openCallingAccountSettings(); }} />}
           </ListGroup>
         </View>
       ) : null}

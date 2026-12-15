@@ -2,7 +2,8 @@ import { Platform } from 'react-native';
 import type { Api } from '../../api/client';
 import * as store from '../../auth/storage';
 import { getNativeController } from './bootstrap';
-import { ensureMicPermission, getWakeToken, promptForCallingAccount, setupCallScreen } from './platform';
+import { ensureMicPermission, getWakeToken, setupCallScreen } from './platform';
+import { maybeOfferCallSetup } from './accountSetup';
 import { setNativeToken } from './token';
 
 /**
@@ -15,7 +16,7 @@ export async function enableNativeCalls(api: Api, scope: { workspaceUid: string;
   await store.saveNativeContext({ ...scope, businessName });
   await setupCallScreen();
   await ensureMicPermission();
-  void promptForCallingAccount(); // Android: after sign-in only, not awaited (registration must not wait on a dialog); never throws
+  void maybeOfferCallSetup(); // Android, after sign-in, at most once per install; never awaited (registration must not wait on a sheet)
   const wake = await getWakeToken();
   if (!wake) { setNativeToken(null); return false; }
   setNativeToken(wake.token);

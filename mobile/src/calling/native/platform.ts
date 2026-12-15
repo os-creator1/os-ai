@@ -1,4 +1,4 @@
-import { Alert, Linking, NativeModules, PermissionsAndroid, Platform } from 'react-native';
+import { Linking, NativeModules, PermissionsAndroid, Platform } from 'react-native';
 import type { EndReason, NativeCallUi } from './types';
 
 /**
@@ -24,7 +24,7 @@ const ANDROID_SETUP = {
  *
  * Android deliberately does not go through react-native-callkeep's own setup(): that also pops its "allow calls" alert and, on Allow, fires
  * a Samsung-only system activity with no error handling, which crashed the app. Only the native registration is used here; the person is
- * asked afterwards, by promptForCallingAccount(), once signed in.
+ * asked afterwards, by the Incoming calls sheet (CallSetupSheet), once signed in.
  */
 export function setupCallScreen(): Promise<unknown> {
   const K = lazy(() => require('react-native-callkeep').default);
@@ -49,36 +49,43 @@ export async function openCallingAccountSettings(): Promise<boolean> {
   try { await Linking.openSettings(); return true; } catch { return false; }
 }
 
-let prompted = false;
+export type CallingAccountStatus = 'enabled' | 'disabled' | 'unavailable';
+
 /**
- * Android only, after sign-in: asks for the phone permissions calling needs, and if MotionGrove's calling account is not enabled yet,
- * explains why and offers to open the system screen. "Not now" simply leaves the app usable (calls then ring only when the app is open).
- * Every step is guarded: nothing here can throw.
+ * The REAL state of Android calling readiness: MotionGrove's calling account is registered AND enabled in the system AND the phone
+ * permissions calling needs are granted (that is exactly what the library's hasPhoneAccount() asks the OS). 'unavailable' on iOS, the web,
+ * and builds without the native module. Never throws.
  */
-export async function promptForCallingAccount(): Promise<void> {
-  if (Platform.OS !== 'android' || prompted) return;
+export async function getCallingAccountStatus(): Promise<CallingAccountStatus> {
+  if (Platform.OS !== 'android' || !callKeepAvailable()) return 'unavailable';
   try {
     const native = NativeModules.RNCallKeep;
-    if (!native?.checkPhoneAccountPermission || !(await setupCallScreen())) return;
-    const P = PermissionsAndroid.PERMISSIONS;
-    const phone = (Platform.Version as number) < 30 ? P.READ_PHONE_STATE : P.READ_PHONE_NUMBERS;
-    // Ask here, with a catch, so the library never has to (its own request path assumes an Activity and a complete answer).
-    await PermissionsAndroid.requestMultiple([phone, P.CALL_PHONE]).catch(() => undefined);
-    // The library's check re-requests anything missing through its own, unguarded path: only call it once everything is granted.
-    for (const perm of [phone, P.CALL_PHONE, P.RECORD_AUDIO]) if (!(await PermissionsAndroid.check(perm))) return;
-    const needsEnabling = await Promise.resolve(native.checkPhoneAccountPermission([])).catch(() => false);
-    if (!needsEnabling) return;
-    prompted = true; // once per app process: a "Not now" is respected until the app restarts
-    const allow = await new Promise<boolean>((resolve) => {
-      Alert.alert(
-        'Allow MotionGrove to show calls',
-        'MotionGrove needs a calling account so business calls can ring on your lock screen.',
-        [{ text: 'Not now', style: 'cancel', onPress: () => resolve(false) }, { text: 'Allow', onPress: () => resolve(true) }],
-        { cancelable: true, onDismiss: () => resolve(false) },
-      );
-    });
-    if (allow) await openCallingAccountSettings();
-  } catch { /* the app stays usable without it */ }
+    if (!native?.hasPhoneAccount || !(await setupCallScreen())) return 'unavailable';
+    return (await Promise.resolve(native.hasPhoneAccount())) ? 'enabled' : 'disabled';
+  } catch { return 'unavailable'; }
+}
+
+const phonePermissions = (): string[] => {
+  const P = PermissionsAndroid.PERMISSIONS;
+  return [(Platform.Version as number) < 30 ? P.READ_PHONE_STATE : P.READ_PHONE_NUMBERS, P.CALL_PHONE, P.RECORD_AUDIO];
+};
+
+/** True when every permission calling needs is granted (no prompt). */
+export async function hasCallPermissions(): Promise<boolean> {
+  if (Platform.OS !== 'android') return true;
+  try {
+    for (const perm of phonePermissions()) if (!(await PermissionsAndroid.check(perm as never))) return false;
+    return true;
+  } catch { return false; }
+}
+
+/** Asks (once, through the system prompt) for the permissions calling needs. Resolves false if any was refused; never throws. */
+export async function requestCallPermissions(): Promise<boolean> {
+  if (Platform.OS !== 'android') return true;
+  try {
+    await PermissionsAndroid.requestMultiple(phonePermissions() as never);
+  } catch { /* checked below */ }
+  return hasCallPermissions();
 }
 
 export function createCallKeepUi(): NativeCallUi {

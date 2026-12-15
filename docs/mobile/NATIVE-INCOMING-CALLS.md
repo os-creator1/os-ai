@@ -109,3 +109,14 @@ Use a test Business and a real second phone to call its MotionGrove number (this
 | 15 | **Force-stop (Android)** | Documented behaviour: does NOT ring until the app is opened |
 
 If any item fails, capture the time and the call uid from the MotionGrove history and the phone's log; do not mark the feature as working.
+
+## Android calling account: setup sheet, Settings and the self-managed question
+
+**What the person sees (Android).** There is no dialog at app start. After sign-in, if calling is not ready, a "Never miss a call" bottom sheet is shown **once per install** (it is recorded when shown, so "Maybe later", finishing, or closing the app mid-sheet are all final). It lists the system steps first, then asks for the phone permissions and opens the system *Calling accounts* page. When the person returns, the real status is re-read: success, or "Almost there" with the same steps. It never changes the SIM or preferred calling account. **Settings → Incoming calls** shows the real On/Off state (re-read whenever the app returns to the foreground) with a setup/manage button; it is hidden on iOS and where the native module is missing.
+
+**Why a manual step exists.** MotionGrove registers a normal (system-managed) calling account so Android draws the lock-screen call UI (answer/decline, Bluetooth, audio routing). Android requires the person to enable such an account (Samsung: Calling accounts → Active calling accounts).
+
+**Self-managed ConnectionService / Core-Telecom (assessment, nothing changed).**
+- *Benefit:* a self-managed account (Android 8+, `MANAGE_OWN_CALLS`) needs no manual enabling, which is how Messenger/WhatsApp avoid the step. `react-native-callkeep` already has a `selfManaged` mode (it then needs only the microphone permission). Core-Telecom is Google's Jetpack wrapper over the same mechanism, with audio routing helpers; it has no React Native binding, so it would be new Kotlin code.
+- *Cost:* in self-managed mode the system draws **no** call UI. The app must show its own incoming-call experience: a high-priority notification with a full-screen intent into a lock-screen-capable activity (show-when-locked, turn-screen-on), a `phoneCall` foreground service, its own answer/decline/mute/speaker/Bluetooth controls, and handling of full-screen-intent permission (Android 14+ can require the person to allow it; Play asks for a declaration). Samsung/OEM behaviour for full-screen intents differs again and can only be judged on real phones.
+- *Risk:* it replaces the proven cold-start path (system call UI) with new native UI and audio code that cannot be exercised without hardware. Recommended next step, if wanted: build it behind a flag as an experiment on one phone, keep the managed path as the fallback, and decide after the physical-device checklist.

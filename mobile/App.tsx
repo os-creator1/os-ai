@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider } from './src/auth/AuthContext';
 import { CallManager } from './src/calling/CallManager';
+import { CallSetupSheetHost } from './src/calling/CallSetupSheet';
 import { createTelnyxClient } from './src/calling/telnyxClient';
 import { CallOverlay } from './src/screens/CallScreen';
 import { Navigation } from './src/navigation';
@@ -38,6 +39,7 @@ export default function App() {
             <CallManager createClient={createTelnyxClient}>
               <Navigation />
               <CallOverlay />
+              <CallSetupSheetHost />
             </CallManager>
           </RealtimeProvider>
           <StatusBar style="dark" />
