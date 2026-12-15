@@ -180,6 +180,10 @@ class CrmOpportunitiesController extends CustomerBaseController
         $change = null;
 
         try {
+            if ($data['field'] !== 'title' && ! $opportunity->isOpen()) {
+                throw new CrmRuleException('This opportunity is already ' . strtolower($opportunity->status->label()) . '. Reopen it to edit its details.');
+            }
+
             switch ($data['field']) {
                 case 'title':
                     $this->opportunities->rename($opportunity, (string) $value);
@@ -187,6 +191,10 @@ class CrmOpportunitiesController extends CustomerBaseController
                 case 'value':
                     if ($value !== null && ! preg_match('/^\d{1,3}(,?\d{3})*(\.\d{1,2})?$|^\d+(\.\d{1,2})?$/', $value)) {
                         throw new CrmRuleException('Enter a number like 1500 or 1500.50.');
+                    }
+                    // Bound the integer part before the float conversion in toMinor() can overflow.
+                    if ($value !== null && strlen(ltrim(str_replace(',', '', explode('.', $value)[0]), '0')) > 12) {
+                        throw new CrmRuleException('Enter a value between 0 and ' . number_format(CrmMoney::MAX_MINOR / 100, 2) . '.');
                     }
                     $change = $this->opportunities->setValue($opportunity, CrmMoney::toMinor($value), $actor);
                     break;

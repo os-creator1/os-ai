@@ -136,8 +136,15 @@ class CrmOpportunityDetailPageTest extends TestCase
         $this->field('contact_status', 'replied', $workspace, $business, $deal)->assertStatus(422);
         $this->postJson($this->crmRoute('opportunities.field', $workspace, $business, [$deal->uid]), ['field' => 'status', 'value' => 'won'])->assertStatus(422);
 
+        $this->field('value', '100000000000000000000000000000', $workspace, $business, $deal)->assertStatus(422);
+
         $deal->refresh();
         $this->assertSame([1000, 'Kitchen renovation', null, CrmOpportunityStatus::Open], [$deal->value_minor, $deal->title, $deal->event_date, $deal->status]);
+
+        // A closed deal keeps its history: detail fields are refused until it is reopened.
+        $deal->forceFill(['status' => CrmOpportunityStatus::Lost])->save();
+        $this->field('value', '2000', $workspace, $business, $deal)->assertStatus(422);
+        $this->assertSame(1000, $deal->refresh()->value_minor);
     }
 
     public function test_package_and_owner_must_belong_to_this_business(): void
