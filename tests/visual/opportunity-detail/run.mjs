@@ -231,7 +231,10 @@ await open();
 await step('Text a snippet opens the snippet browser (nothing sent)', async () => {
   const [r] = await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle' }), page.locator('[data-role="opp-snippet"]').click()]);
   if (r && r.status() >= 400) throw new Error('status ' + r.status());
-  await page.waitForFunction(() => document.querySelector('.mgs-pk, [class*="mgs-pk"], [class*="snippet-picker"]') && [...document.querySelectorAll('[class*="mgs-pk"]')].some((e) => e.offsetParent !== null), null, { timeout: 12000 });
+  try { await page.waitForFunction(() => document.querySelector('.mgs-pk, [class*="mgs-pk"], [class*="snippet-picker"]') && [...document.querySelectorAll('[class*="mgs-pk"]')].some((e) => e.offsetParent !== null), null, { timeout: 12000 }); } catch (e) {
+    const d = await page.evaluate(() => ({ url: location.search, rows: [...document.querySelectorAll('#users-list li[data-id]')].map((l) => l.getAttribute('data-id')), chat: document.querySelector('.chat_id')?.value, picker: !!window.MGSnippetsComposer, openPicker: !!(window.MGSnippetsComposer && window.MGSnippetsComposer.openPicker) }));
+    throw new Error('picker not shown: ' + JSON.stringify(d));
+  }
   await page.screenshot({ path: path.join(out, 'functional-snippet-picker.png') });
   const sent = await page.evaluate(() => document.querySelectorAll('.chat-container .message, [data-role="message"]').length); return 'picker visible';
 });
