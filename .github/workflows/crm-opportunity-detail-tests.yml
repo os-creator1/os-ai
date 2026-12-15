@@ -95,6 +95,13 @@ jobs:
           count=$(grep -Eo 'Tests: +[0-9]+' formcard-test-output.txt | grep -Eo '[0-9]+' | tail -n 1)
           echo "Reported test count: ${count:-none} (expected 3)"
           test -n "$count" && test "$count" -eq 3
+      - name: Run follow-up tests (location isolation, package picker, quote button)
+        run: |
+          set -o pipefail
+          php artisan test tests/Feature/Crm/CrmOpportunityDetailFollowUpTest.php 2>&1 | tee followup-test-output.txt
+          count=$(grep -Eo 'Tests: +[0-9]+' followup-test-output.txt | grep -Eo '[0-9]+' | tail -n 1)
+          echo "Reported test count: ${count:-none} (expected 3)"
+          test -n "$count" && test "$count" -eq 3
       - name: Run existing CRM opportunity regression tests
         run: |
           set -o pipefail

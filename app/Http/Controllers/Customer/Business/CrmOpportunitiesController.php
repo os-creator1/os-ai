@@ -160,6 +160,44 @@ class CrmOpportunitiesController extends CustomerBaseController
     }
 
     /**
+     * Package choices for the detail page's picker, searched by name. Business-scoped; the deal's current
+     * package is always included so the picker never loses what is assigned, however many packages exist.
+     */
+    public function packages(Request $request, string $workspaceUid, string $businessUid, string $opportunityUid): JsonResponse
+    {
+        $business = $this->business($workspaceUid, $businessUid);
+        $this->authorize(self::MANAGE_PERMISSION);
+        $opportunity = $this->opportunity($business, $opportunityUid);
+        $validated = $request->validate(['q' => ['nullable', 'string', 'max:100']]);
+        $term = trim((string) ($validated['q'] ?? ''));
+
+        $items = CatalogItem::query()
+            ->where('business_id', $business->id)
+            ->where('type', 'package')
+            ->where(function ($q) use ($opportunity, $term): void {
+                $q->where(function ($active) use ($term): void {
+                    $active->where('lifecycle_state', \App\Enums\Catalog\CatalogItemLifecycleState::Active->value);
+                    if ($term !== '') {
+                        $active->where('name', 'like', '%' . addcslashes($term, '\\%_') . '%');
+                    }
+                });
+                if ($opportunity->catalog_item_id !== null) {
+                    $q->orWhere('id', $opportunity->catalog_item_id);
+                }
+            })
+            ->orderByRaw('id = ? desc', [$opportunity->catalog_item_id ?? 0])
+            ->orderBy('position')->orderBy('name')
+            ->limit(50)
+            ->get(['id', 'uid', 'name', 'lifecycle_state']);
+
+        return response()->json(['ok' => true, 'items' => $items->map(fn (CatalogItem $i) => [
+            'uid' => (string) $i->uid,
+            'name' => $i->name . ($i->isArchived() ? ' (archived)' : ''),
+            'selected' => (int) $i->id === (int) $opportunity->catalog_item_id,
+        ])->values()]);
+    }
+
+    /**
      * One inline detail edit from the "saves as you go" card. JSON in, JSON out: the
      * answer carries the canonical stored value so the page shows what was really saved.
      * Authorization, tenancy and every validation are re-done here, never trusted from the page.

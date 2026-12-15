@@ -43,6 +43,7 @@
                  'fieldUrl' => route('customer.workspaces.businesses.crm.opportunities.field', $routeArgs),
                  'moveUrl' => route('customer.workspaces.businesses.crm.opportunities.move', $routeArgs),
                  'noteUrl' => route('customer.workspaces.businesses.crm.opportunities.notes.store', $routeArgs),
+                 'packagesUrl' => route('customer.workspaces.businesses.crm.opportunities.packages', $routeArgs),
                  'csrf' => csrf_token(),
                  'stage' => $stage->uid,
                  'open' => $isOpen,
@@ -143,7 +144,7 @@
                             <a href="{{ $links['textSnippets'] }}" class="od-qa" data-role="opp-snippet"><span class="od-qi" style="background:#E4EEF6;color:#1F5682">{!! $svg('<path d="M5 4h10l4 4v12H5zM9 12h6M9 16h4"/>') !!}</span>Text a snippet</a>
                         @endif
                         @if ($links['quote'])
-                            <form method="POST" action="{{ $links['quote'] }}" class="od-qaf" data-od-once>
+                            <form method="POST" action="{{ $links['quote'] }}" class="od-qaf" data-od-once data-od-await-saves>
                                 @csrf
                                 <input type="hidden" name="kind" value="proposal">
                                 <input type="hidden" name="via" value="editor">
@@ -211,6 +212,9 @@
                                     @endforeach
                                 </select>
                             </label>
+                            @if ($detail['packagesTruncated'])
+                                <input type="search" class="od-pkg-search" placeholder="Search all packages…" aria-label="Search packages" maxlength="100" autocomplete="off" data-od-pkg-search>
+                            @endif
                         @else
                             <span>{{ $detail['packages']->firstWhere('id', $opportunity->catalog_item_id)?->name ?? '—' }}</span>
                         @endif

@@ -70,6 +70,7 @@ class CrmOpportunityDetail
             'form' => $submission === null ? null : $this->formCard($business, $scope, $submission, $contactModel, $contact),
             'owners' => $this->service->eligibleOwners((int) $business->id),
             'packages' => $this->packages($business, $opportunity),
+            'packagesTruncated' => $this->packagesTruncated($business),
             'timeline' => $this->timeline($business, $opportunity, $submission),
             'currencySymbol' => self::symbol($opportunity->currency_code ?: $business->currency_code),
         ];
@@ -255,9 +256,14 @@ class CrmOpportunityDetail
             return null;
         }
 
-        return ChatBox::query()
+        $query = ChatBox::query()
             ->where('business_id', $business->id)
-            ->where('to', 'like', '%' . $phone)
+            ->where('to', 'like', '%' . $phone);
+
+        // Only conversations at Locations this viewer may reach: the same scope the Conversations list applies.
+        app(CrmLocationScope::class)->restrict($query, $business, (int) Auth::id(), 'location_id');
+
+        return $query
             ->orderByDesc('updated_at')
             ->get()
             ->first(fn (ChatBox $box) => \App\Library\Business\Migration\ChatBoxBusinessBackfillV1::normalizeCounterparty((string) $box->to) === $phone);
@@ -331,16 +337,41 @@ class CrmOpportunityDetail
         ];
     }
 
-    /** @return Collection<int, array{uid: string, name: string, selected: bool}> */
-    private function packages(Business $business, CrmOpportunity $opportunity): Collection
+    private const PACKAGE_PICKER_LIMIT = 200;
+
+    private function activePackages(Business $business): \Illuminate\Database\Eloquent\Builder
     {
         return CatalogItem::query()
             ->where('business_id', $business->id)
             ->where('type', 'package')
-            ->where(fn ($q) => $q->where('lifecycle_state', CatalogItemLifecycleState::Active->value)->orWhere('id', $opportunity->catalog_item_id))
-            ->orderBy('position')->orderBy('name')
-            ->limit(200)
-            ->get();
+            ->where('lifecycle_state', CatalogItemLifecycleState::Active->value);
+    }
+
+    /**
+     * The picker's options: the first PACKAGE_PICKER_LIMIT active packages plus, always, the deal's own package
+     * (fetched on its own, so it is shown and selected however many packages the Business has).
+     *
+     * @return Collection<int, CatalogItem>
+     */
+    private function packages(Business $business, CrmOpportunity $opportunity): Collection
+    {
+        $list = $this->activePackages($business)->orderBy('position')->orderBy('name')->limit(self::PACKAGE_PICKER_LIMIT)->get();
+
+        if ($opportunity->catalog_item_id !== null && ! $list->contains('id', $opportunity->catalog_item_id)) {
+            $current = CatalogItem::query()->where('business_id', $business->id)->where('type', 'package')->whereKey($opportunity->catalog_item_id)->first();
+
+            if ($current !== null) {
+                $list->prepend($current);
+            }
+        }
+
+        return $list->values();
+    }
+
+    /** True when the Business has more active packages than the picker lists, so the page offers a search. */
+    private function packagesTruncated(Business $business): bool
+    {
+        return $this->activePackages($business)->count() > self::PACKAGE_PICKER_LIMIT;
     }
 
     /**

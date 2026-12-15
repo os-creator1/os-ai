@@ -31,10 +31,14 @@
     if (state === 'saved') { idleTimer = setTimeout(function () { statusText.textContent = 'Saves as you go'; }, 2200); }
   }
   function begin() { pending++; setState('saving', 'Saving…'); }
+  var waiters = [], failed = {};
   function end(ok, msg) {
     pending = Math.max(0, pending - 1);
     if (!ok) { setState('error', msg || 'Could not save — try again'); } else if (pending === 0) { setState('saved', 'Saved'); }
+    if (pending === 0) { var w = waiters; waiters = []; w.forEach(function (cb) { cb(); }); }
   }
+  // Runs cb once no detail save is in flight or queued.
+  function whenSettled(cb) { if (pending === 0) { cb(); } else { waiters.push(cb); } }
   function prependActivity(html) {
     if (!html) { return; }
     var list = root.querySelector('[data-role="crm-history"]');
@@ -56,17 +60,17 @@
       var superseded = !!queued[name]; // a newer edit decides what the field shows
       if (res.ok) {
         prependActivity(res.activity);
-        saved[name] = value; if (ctx.stored) { ctx.stored(res); }
+        delete failed[name]; saved[name] = value; if (ctx.stored) { ctx.stored(res); }
         if (!superseded) { ctx.done(res); }
         end(true);
       } else if (superseded) {
         end(true);
       } else {
         var msg = (res.errors && res.errors.value && res.errors.value[0]) || res.message || (res.__status === 403 || res.__status === 404 ? 'You can no longer edit this.' : 'Could not save — try again');
-        ctx.fail(msg); end(false, msg);
+        failed[name] = true; ctx.fail(msg); end(false, msg);
       }
     }, function () {
-      if (queued[name]) { end(true); } else { ctx.fail('Network problem — your edit is kept'); end(false, 'Network problem — your edit is kept'); }
+      if (queued[name]) { end(true); } else { failed[name] = true; ctx.fail('Network problem — your edit is kept'); end(false, 'Network problem — your edit is kept'); }
     }).then(function () {
       inflight[name] = false;
       var next = queued[name]; queued[name] = null;
@@ -151,6 +155,29 @@
   }
   selectField('package'); selectField('owner');
 
+  /* ---- package search (only offered when the Business has more packages than the picker lists) ---- */
+  var pkgSearch = root.querySelector('[data-od-pkg-search]');
+  if (pkgSearch) {
+    var pkgSel = field('package').querySelector('select'), pkgTimer = null, pkgSeq = 0;
+    pkgSearch.addEventListener('input', function () {
+      clearTimeout(pkgTimer);
+      pkgTimer = setTimeout(function () {
+        var mine = ++pkgSeq, chosen = pkgSel.value;
+        fetch(cfg.packagesUrl + '?q=' + encodeURIComponent(pkgSearch.value.trim()), { credentials: 'same-origin', headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
+          .then(function (r) { return r.json(); })
+          .then(function (res) {
+            if (mine !== pkgSeq || !res.ok) { return; }
+            // Rebuild the options, keeping "No package" and whatever is selected right now (the saved package is always in the answer).
+            var keep = chosen && !res.items.some(function (i) { return i.uid === chosen; }) ? pkgSel.querySelector('option[value="' + chosen + '"]') : null;
+            while (pkgSel.options.length > 1) { pkgSel.remove(1); }
+            if (keep) { pkgSel.appendChild(keep); }
+            res.items.forEach(function (i) { var o = document.createElement('option'); o.value = i.uid; o.textContent = i.name; o.selected = i.uid === chosen; pkgSel.appendChild(o); });
+            pkgSel.value = chosen;
+          }).catch(function () {});
+      }, 250);
+    });
+  }
+
   /* ---- rename ---- */
   var rb = root.querySelector('[data-od-rename]'), ri = root.querySelector('[data-od-rename-input]'), rt = root.querySelector('[data-od-title-text]');
   if (rb && ri) {
@@ -225,7 +252,26 @@
   }
 
   /* ---- one submit per outcome form ---- */
+  // The quote is priced from the stored deal, so it must not be created until every inline edit has persisted.
   root.querySelectorAll('form[data-od-once]').forEach(function (f) {
-    f.addEventListener('submit', function (e) { if (f.getAttribute('data-sent')) { e.preventDefault(); return; } f.setAttribute('data-sent', '1'); f.querySelectorAll('button').forEach(function (b) { b.disabled = true; }); });
+    var lock = function (on) { f.querySelectorAll('button').forEach(function (b) { b.disabled = on; }); };
+    f.addEventListener('submit', function (e) {
+      if (f.getAttribute('data-sent')) { e.preventDefault(); return; }
+      if (!f.hasAttribute('data-od-await-saves')) { f.setAttribute('data-sent', '1'); lock(true); return; }
+      if (f.getAttribute('data-ready')) { f.setAttribute('data-sent', '1'); lock(true); return; }
+      e.preventDefault();
+      if (f.getAttribute('data-waiting')) { return; }
+      f.setAttribute('data-waiting', '1'); lock(true);
+      whenSettled(function () {
+        f.removeAttribute('data-waiting');
+        if (Object.keys(failed).length) {
+          lock(false);
+          setState('error', 'Fix the change that did not save before sending a quote.');
+          return;
+        }
+        f.setAttribute('data-ready', '1');
+        f.requestSubmit ? f.requestSubmit() : HTMLFormElement.prototype.submit.call(f);
+      });
+    });
   });
 })();

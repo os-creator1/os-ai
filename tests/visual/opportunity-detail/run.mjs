@@ -12,7 +12,9 @@ const out = path.join(here, 'out'); fs.mkdirSync(out, { recursive: true });
 const fixture = JSON.parse(fs.readFileSync(process.env.FIXTURE, 'utf8'));
 const base = process.env.BASE_URL;
 const refUrl = 'file://' + path.join(here, 'reference', 'OppDetail.dc.html');
-if (!fs.existsSync(path.join(here, 'reference', 'OppDetail.dc.html'))) { console.error('Copy the design export (OppDetail.dc.html + vendor/ + support.js) into ./reference first.'); process.exit(2); }
+const hasRef = fs.existsSync(path.join(here, 'reference', 'OppDetail.dc.html'));
+// FUNCTIONAL_ONLY=1 skips the pixel comparison (no design export needed) and runs only the browser checks.
+if (!hasRef && process.env.FUNCTIONAL_ONLY !== '1') { console.error('Copy the design export (OppDetail.dc.html + vendor/ + support.js) into ./reference first, or set FUNCTIONAL_ONLY=1.'); process.exit(2); }
 const sizes = [[1440, 900], [768, 1024], [390, 844]];
 const report = { sizes: {}, functional: [], consoleErrors: [] };
 
@@ -62,7 +64,7 @@ function diffTable(r, o) {
 }
 
 // ---------- visual comparison ----------
-for (const [w, h] of sizes) {
+for (const [w, h] of (hasRef ? sizes : [])) {
   const key = `${w}x${h}`;
   const rc = await ctx(w, h), rp = await rc.newPage();
   await rp.goto(refUrl); await rp.waitForSelector('.stp'); await FONT_WAIT(rp); await rp.waitForTimeout(400);
@@ -183,6 +185,32 @@ await step('rename saves', async () => {
   await page.locator('[data-od-rename]').click(); const i = page.locator('[data-od-rename-input]'); await i.fill('Website quote request (renamed)'); await i.press('Enter'); await saved();
   await page.reload({ waitUntil: 'networkidle' }); if (!(await page.locator('[data-od-title-text]').innerText()).includes('renamed')) throw new Error('not persisted');
 });
+await step('Send quote waits for a pending edit, is blocked when it fails, and cannot be double-submitted', async () => {
+  await open();
+  const quote = page.locator('[data-role="opp-quote"]');
+  const log = []; const t0 = Date.now();
+  page.on('request', (r) => { if (r.method() === 'POST' && /\/documents$/.test(new URL(r.url()).pathname)) log.push(['quote', Date.now() - t0]); });
+  page.on('response', (r) => { if (r.request().method() === 'POST' && /\/field$/.test(new URL(r.url()).pathname)) log.push(['field-' + r.status(), Date.now() - t0]); });
+  // 1. A failing save: the quote is NOT created, the error shows, and the typed value is kept.
+  await page.route('**/crm/opportunities/*/field', (route) => route.fulfill({ status: 422, contentType: 'application/json', body: JSON.stringify({ ok: false, message: 'Enter a value between 0 and 9.' }) }));
+  const i = page.locator('[data-od-field="value"] input'); await i.fill('7777');
+  await quote.click(); await page.waitForSelector('[data-od-saves].is-err', { timeout: 8000 }); await page.waitForTimeout(700);
+  if (log.some((e) => e[0] === 'quote')) throw new Error('a quote was created although the edit failed');
+  if ((await i.inputValue()) !== '7777') throw new Error('typed value lost: ' + (await i.inputValue()));
+  if (await quote.isDisabled()) throw new Error('Send quote stayed locked after the failure');
+  await page.unroute('**/crm/opportunities/*/field');
+  // 2. A slow successful save: the quote request is sent only after the save finished; two clicks create one draft.
+  await page.route('**/crm/opportunities/*/field', async (route) => { await new Promise((r) => setTimeout(r, 1200)); await route.continue(); });
+  await i.fill('7778'); await quote.click(); await quote.click({ force: true }).catch(() => {});
+  await page.waitForNavigation({ timeout: 20000 });
+  await page.unroute('**/crm/opportunities/*/field');
+  const field = log.filter((e) => e[0] === 'field-200').pop(), q = log.filter((e) => e[0] === 'quote');
+  if (!field) throw new Error('the edit was never saved: ' + JSON.stringify(log));
+  if (q.length !== 1) throw new Error('expected one quote request, saw ' + q.length);
+  if (q[0][1] < field[1]) throw new Error('the quote was requested before the edit finished saving: ' + JSON.stringify(log));
+  return JSON.stringify(log);
+});
+await open();
 await step('Send quote creates a draft (nothing sent) and opens the editor', async () => {
   await Promise.all([page.waitForNavigation(), page.locator('[data-role="opp-quote"]').click()]);
   report.quoteUrl = page.url(); await page.screenshot({ path: path.join(out, 'functional-quote-editor.png') }); return page.url();
@@ -232,3 +260,11 @@ md.push('## Functional', ...report.functional.map((f) => `- ${f.ok ? 'PASS' : 'F
 fs.writeFileSync(path.join(out, 'report.md'), md.join('\n'));
 await browser.close();
 console.log(md.join('\n'));
+
+// The report and screenshots are written first; any failed functional check then fails the run (and the workflow),
+// while the artifact upload step (if: always()) still keeps every diagnostic file.
+const failedChecks = report.functional.filter((f) => !f.ok);
+if (failedChecks.length) {
+  console.error(`\n${failedChecks.length} functional check(s) failed: ` + failedChecks.map((f) => f.name).join('; '));
+  process.exit(1);
+}
