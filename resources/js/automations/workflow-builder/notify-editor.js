@@ -382,8 +382,9 @@ export function mountNotifyEditor({ formEl, node, catalogs, onChange }) {
         // The caret needs a text position after a trailing chip.
         const tail = editor.lastChild
 
-        if (tail && tail.nodeType === Node.ELEMENT_NODE) {
+        if (tail && tail.dataset && tail.dataset.token) {
             editor.appendChild(document.createTextNode('​'))
+            history[at] = editor.innerHTML
         }
 
         const caret = document.createRange()
@@ -492,7 +493,9 @@ export function mountNotifyEditor({ formEl, node, catalogs, onChange }) {
             return
         }
 
-        const key = event.code === 'KeyZ' ? 'z' : event.code === 'KeyY' ? 'y' : event.key.toLowerCase()
+        // The typed letter decides; only a non-Latin layout (Cyrillic, Greek) falls back to the physical key.
+        const typed = event.key.toLowerCase()
+        const key = /^[a-z]$/.test(typed) ? typed : event.code === 'KeyZ' ? 'z' : event.code === 'KeyY' ? 'y' : typed
 
         if (key === 'z' || key === 'y') {
             event.preventDefault()
@@ -601,7 +604,7 @@ export function mountNotifyEditor({ formEl, node, catalogs, onChange }) {
     editor.addEventListener('copy', (event) => toClipboard(event, false))
     editor.addEventListener('cut', (event) => toClipboard(event, true))
     editor.addEventListener('drop', (event) => event.preventDefault())
-    editor.addEventListener('input', (event) => changed(/^insert(Composition)?Text$/.test(event.inputType) ? 'type' : /^delete(Content|Word)(Backward|Forward)$/.test(event.inputType) ? 'delete' : ''))
+    editor.addEventListener('input', (event) => changed(/^insert(Composition)?Text$/.test(event.inputType) ? 'type' : /^deleteContent(Backward|Forward)$/.test(event.inputType) ? 'delete' : ''))
     editor.addEventListener('keyup', saveRange)
     editor.addEventListener('mouseup', saveRange)
     editor.addEventListener('focusout', saveRange)

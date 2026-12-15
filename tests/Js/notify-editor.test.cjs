@@ -375,3 +375,17 @@ test('a new edit after undo drops the redo branch, and a message ending in a chi
         assert.strictEqual(await stored(page), 'Hi {{contact.first_name}}z');
     });
 });
+
+test('undo shortcuts follow the typed letter, with the physical key only for non-Latin layouts', { skip }, async () => {
+    await withEditor({ message: 'Hi' }, async (page) => {
+        const press = (init) => page.evaluate((init) => {
+            const ev = new KeyboardEvent('keydown', { ctrlKey: true, bubbles: true, cancelable: true, ...init });
+            document.querySelector('[data-role="wf-notify-text"]').dispatchEvent(ev);
+            return ev.defaultPrevented;
+        }, init);
+        assert.strictEqual(await press({ key: 'f', code: 'KeyY' }), false); // Dvorak Ctrl+F stays the browser's
+        assert.strictEqual(await press({ key: 'w', code: 'KeyZ' }), false); // AZERTY Ctrl+W too
+        assert.strictEqual(await press({ key: 'я', code: 'KeyZ' }), true); // Cyrillic Ctrl+Z is undo
+        assert.strictEqual(await press({ key: 'z', code: 'Slash' }), true); // Dvorak Ctrl+Z is undo
+    });
+});
