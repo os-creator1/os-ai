@@ -12,7 +12,7 @@ import android.telecom.DisconnectCause
 import java.util.concurrent.CopyOnWriteArrayList
 
 /** A message for the JavaScript side: type is "answer", "end" (decline or hang up from the call screen) or "mute". */
-internal data class JsEvent(val type: String, val callId: String, val muted: Boolean = false)
+internal data class JsEvent(val type: String, val callId: String, val muted: Boolean = false, val at: Long = System.currentTimeMillis())
 
 /**
  * The single owner of call state. Everything that can change a call (the push handler, Telecom, the notification buttons, the call
@@ -31,6 +31,7 @@ internal object CallEngine {
         @Volatile var bluetooth = false
         @Volatile var bluetoothAvailable = false
         @Volatile var connection: MgConnection? = null
+        @Volatile var alerted = false
     }
 
     private const val RING_TIMEOUT_MS = 45_000L
@@ -40,7 +41,8 @@ internal object CallEngine {
     private val lock = Any()
     private val recentlyEnded = LinkedHashMap<String, Long>()
     private val listeners = CopyOnWriteArrayList<() -> Unit>()
-    private val pending = CopyOnWriteArrayList<JsEvent>()
+    private const val PENDING_TTL_MS = 10 * 60_000L
+    private var audioTaken = false
     private var timeout: Runnable? = null
     private var focus: AudioFocusRequest? = null
 
@@ -50,19 +52,49 @@ internal object CallEngine {
     /** Set while a React context is alive; null means JavaScript is not running (cold start, killed). */
     @Volatile var jsEmitter: ((JsEvent) -> Boolean)? = null
 
+    /** True once the running JavaScript has subscribed to call events (a bare React instance is not enough: the bundle may still be loading). */
+    @Volatile var jsSubscribed = false
+
     fun addListener(f: () -> Unit) { listeners.add(f) }
     fun removeListener(f: () -> Unit) { listeners.remove(f) }
     private fun changed() { main.post { listeners.forEach { try { it() } catch (_: Throwable) { } } } }
 
-    /** Events JS has not seen yet (a decline or answer pressed before React existed). Reading clears them. */
-    fun drain(): List<JsEvent> { val out = pending.toList(); pending.clear(); return out }
+    /**
+     * Events JavaScript has not seen yet (an answer or decline pressed before React was listening). Kept in storage, not just memory, so a
+     * decline is not lost if the process is reclaimed before JavaScript runs. Reading clears them; very old ones are dropped.
+     */
+    fun drain(ctx: Context): List<JsEvent> = synchronized(pendingLock) {
+        val prefs = ctx.applicationContext.getSharedPreferences("mg_calls_pending", Context.MODE_PRIVATE)
+        val raw = prefs.getString("events", null)
+        prefs.edit().remove("events").apply()
+        val out = ArrayList<JsEvent>()
+        if (raw != null) try {
+            val arr = org.json.JSONArray(raw)
+            val now = System.currentTimeMillis()
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                val at = o.optLong("at", 0L)
+                if (now - at <= PENDING_TTL_MS) out.add(JsEvent(o.getString("type"), o.getString("callId"), o.optBoolean("muted", false), at))
+            }
+        } catch (_: Throwable) { }
+        out
+    }
+
+    private val pendingLock = Any()
+
+    private fun queue(ctx: Context, e: JsEvent) = synchronized(pendingLock) {
+        val prefs = ctx.applicationContext.getSharedPreferences("mg_calls_pending", Context.MODE_PRIVATE)
+        val arr = try { org.json.JSONArray(prefs.getString("events", "[]")) } catch (_: Throwable) { org.json.JSONArray() }
+        arr.put(org.json.JSONObject().put("type", e.type).put("callId", e.callId).put("muted", e.muted).put("at", e.at))
+        prefs.edit().putString("events", arr.toString()).apply()
+    }
 
     private fun toJs(ctx: Context, e: JsEvent) {
         val emit = jsEmitter
         val delivered = try { emit?.invoke(e) == true } catch (_: Throwable) { false }
-        // Not delivered (React not running, or not ready yet): keep it for JavaScript to read when it starts.
+        // Not delivered (React not running, or not listening yet): keep it for JavaScript to read when it starts.
         if (!delivered) {
-            pending.add(e)
+            queue(ctx, e)
             if (e.type == "answer") launchApp(ctx)
         }
     }
@@ -103,6 +135,8 @@ internal object CallEngine {
         val e = current
         if (e != null && e.callId == callId) {
             e.connection = c
+            // The call may have been answered before Telecom created its connection: bring Telecom's state up to date.
+            if (e.state != State.RINGING) c.setActive()
         } else {
             c.setDisconnected(DisconnectCause(DisconnectCause.CANCELED))
             c.destroy()
@@ -157,6 +191,8 @@ internal object CallEngine {
 
     /** JavaScript decided the call is over (caller hung up, answered elsewhere, expired, failed, sign-out). Safe to call twice. */
     fun end(ctx: Context, callId: String, reason: String) {
+        // Remember it even if nothing is showing: a late or duplicate wake-up for a finished call must not ring.
+        synchronized(lock) { recentlyEnded[callId] = System.currentTimeMillis() }
         val cause = when (reason) {
             "unanswered" -> DisconnectCause.MISSED
             "failed" -> DisconnectCause.ERROR
@@ -227,7 +263,7 @@ internal object CallEngine {
         val e = current
         if (e != null) dismiss(app, e.callId, DisconnectCause.LOCAL)
         CallsConfig.clear(app)
-        pending.clear()
+        synchronized(pendingLock) { app.getSharedPreferences("mg_calls_pending", Context.MODE_PRIVATE).edit().clear().apply() }
     }
 
     private fun dismiss(app: Context, callId: String, cause: Int) {
@@ -254,6 +290,8 @@ internal object CallEngine {
         while (it.hasNext()) if (now - it.next().value > REMEMBER_ENDED_MS) it.remove()
     }
 
+    private var previousMode = AudioManager.MODE_NORMAL
+
     private fun takeAudio(app: Context) {
         try {
             val am = app.getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -262,19 +300,24 @@ internal object CallEngine {
                 .setOnAudioFocusChangeListener { }
                 .build()
             focus = req
+            previousMode = am.mode
             am.requestAudioFocus(req)
             am.mode = AudioManager.MODE_IN_COMMUNICATION
+            audioTaken = true
         } catch (_: Throwable) { }
     }
 
+    /** Only undoes what THIS call changed: a ring that was never answered must not disturb another app's or a phone call's audio. */
     private fun releaseAudio(app: Context) {
+        if (!audioTaken) return
+        audioTaken = false
         try {
             val am = app.getSystemService(Context.AUDIO_SERVICE) as AudioManager
             focus?.let { am.abandonAudioFocusRequest(it) }
             focus = null
             @Suppress("DEPRECATION")
             am.isSpeakerphoneOn = false
-            am.mode = AudioManager.MODE_NORMAL
+            am.mode = previousMode
         } catch (_: Throwable) { }
     }
 

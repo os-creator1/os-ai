@@ -22,21 +22,30 @@ class MgCallsModule(private val rc: ReactApplicationContext) : ReactContextBaseJ
 
     override fun getConstants(): MutableMap<String, Any> = hashMapOf("mode" to CallsConfig.mode(rc))
 
+    // Delivering means: a React instance exists AND the JavaScript side has said it is listening (jsReady). Until then events are queued.
+    private val emitter: (JsEvent) -> Boolean = { e ->
+        if (rc.hasActiveReactInstance() && CallEngine.jsSubscribed) {
+            val m = Arguments.createMap().apply { putString("type", e.type); putString("callId", e.callId); putBoolean("muted", e.muted) }
+            rc.getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java).emit("MGCallsEvent", m)
+            true
+        } else false
+    }
+
     override fun initialize() {
         super.initialize()
-        CallEngine.jsEmitter = { e ->
-            if (rc.hasActiveReactInstance()) {
-                val m = Arguments.createMap().apply { putString("type", e.type); putString("callId", e.callId); putBoolean("muted", e.muted) }
-                rc.getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java).emit("MGCallsEvent", m)
-                true
-            } else false
-        }
+        CallEngine.jsSubscribed = false // a new JavaScript runtime: it has to announce itself again
+        CallEngine.jsEmitter = emitter
     }
 
     override fun invalidate() {
-        CallEngine.jsEmitter = null
+        // Only undo what this instance installed: a newer instance may already have taken over.
+        if (CallEngine.jsEmitter === emitter) { CallEngine.jsEmitter = null; CallEngine.jsSubscribed = false }
         super.invalidate()
     }
+
+    /** JavaScript is subscribed to MGCallsEvent: from now on events are delivered live; call drainEvents right after for what came before. */
+    @ReactMethod
+    fun jsReady() { CallEngine.jsSubscribed = true }
 
     @ReactMethod fun addListener(eventName: String) { /* required by NativeEventEmitter */ }
     @ReactMethod fun removeListeners(count: Int) { /* required by NativeEventEmitter */ }
@@ -68,7 +77,7 @@ class MgCallsModule(private val rc: ReactApplicationContext) : ReactContextBaseJ
     @ReactMethod
     fun drainEvents(promise: Promise) {
         val out = Arguments.createArray()
-        for (e in CallEngine.drain()) {
+        for (e in CallEngine.drain(rc)) {
             out.pushMap(Arguments.createMap().apply { putString("type", e.type); putString("callId", e.callId); putBoolean("muted", e.muted) })
         }
         promise.resolve(out)

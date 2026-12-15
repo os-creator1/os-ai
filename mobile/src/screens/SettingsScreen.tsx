@@ -7,7 +7,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useAuth } from '../auth/AuthContext';
 import { requestCallSetupSheet, useCallReadiness } from '../calling/native/accountSetup';
 import { getCallReadiness, openCallingAccountSettings } from '../calling/native/platform';
-import { openFullScreenSettings, openNotificationSettings, requestSelfPermissions, type MissingStep } from '../calling/native/androidSelf';
+import { openFullScreenSettings, openNotificationSettings, requestSelfPermissions, selfSetContext, type MissingStep } from '../calling/native/androidSelf';
 import { Avatar, Button, LargeTitle, ListGroup, ListRow, Pill, SectionHeader, Text } from '../components';
 import type { MainTabs, RootStack } from '../navigation/types';
 import { getPushPermission, type PushPermission } from '../notifications/permission';
@@ -35,7 +35,8 @@ const FIX_TITLE: Record<MissingStep, string> = {
 };
 
 /** One step at a time, started by the person tapping: the standard Android prompt first, the matching settings screen only if that cannot ask. */
-async function fixCallStep(step: MissingStep): Promise<void> {
+async function fixCallStep(step: MissingStep, businessName?: string | null): Promise<void> {
+  if (step === 'account') { selfSetContext(businessName ?? null); return; } // re-register the calling account; nothing for the user to do
   if (step === 'fullscreen') { openFullScreenSettings(); return; }
   if (step === 'notifications' || step === 'microphone') {
     await requestSelfPermissions();
@@ -114,7 +115,7 @@ export function SettingsScreen({ navigation }: Props = {}) {
                 : <ListRow icon={{ name: 'external-link' }} title="Open calling accounts" accent chevron testID="settings-calls-manage" onPress={() => { void openCallingAccountSettings(); }} />)
               : calls.missing[0]
                 ? <ListRow icon={{ name: 'settings' }} title={FIX_TITLE[calls.missing[0]]} accent chevron testID="settings-calls-fix"
-                    onPress={() => { void fixCallStep(calls.missing[0]).then(() => refreshCalls()); }} />
+                    onPress={() => { void fixCallStep(calls.missing[0], business?.name).then(() => refreshCalls()); }} />
                 : null}
           </ListGroup>
         </View>

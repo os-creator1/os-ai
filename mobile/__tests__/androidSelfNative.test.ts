@@ -19,6 +19,7 @@ function load(o: { mode?: 'self' | 'managed' | 'none'; status?: Partial<Status>;
     mode: o.mode === 'managed' ? 'managed' : 'self',
     setContext: jest.fn(), clearContext: jest.fn(), showIncoming: jest.fn(), setActive: jest.fn(), endCall: jest.fn(),
     drainEvents: jest.fn(async () => o.events ?? []),
+    jsReady: jest.fn(),
     getStatus: jest.fn(async () => { if (o.statusThrows) throw new Error('boom'); return status; }),
     openNotificationSettings: jest.fn(), openFullScreenSettings: jest.fn(),
   };
@@ -89,6 +90,7 @@ describe('native bridge adapter', () => {
     expect(answered).toEqual(['a-1']);
     expect(ended).toEqual(['b-2']);
     expect(t.M.drainEvents).toHaveBeenCalledTimes(1);
+    expect(t.M.jsReady).toHaveBeenCalledTimes(1); // native is told JavaScript is listening, so it stops queueing
 
     DeviceEventEmitter.emit('MGCallsEvent', { type: 'answer', callId: 'A-1' }); // duplicate of a queued press
     DeviceEventEmitter.emit('MGCallsEvent', { type: 'answer', callId: 'C-3' });

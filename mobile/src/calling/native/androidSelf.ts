@@ -1,4 +1,4 @@
-import { DeviceEventEmitter, NativeModules, PermissionsAndroid, Platform } from 'react-native';
+import { AppState, DeviceEventEmitter, NativeModules, PermissionsAndroid, Platform } from 'react-native';
 import type { EndReason, NativeCallUi } from './types';
 
 /**
@@ -17,6 +17,7 @@ type Native = {
   setActive(callId: string): void;
   endCall(callId: string, reason: string): void;
   drainEvents(): Promise<NativeEvent[]>;
+  jsReady(): void;
   getStatus(): Promise<NativeStatus>;
   openNotificationSettings(): void;
   openFullScreenSettings(): void;
@@ -38,7 +39,6 @@ export function createSelfManagedUi(): NativeCallUi {
   const handlers: Record<'answer' | 'end' | 'mute', Array<(e: NativeEvent) => void>> = { answer: [], end: [], mute: [] };
   const seen = new Set<string>();
   let listening = false;
-  let drained = false;
 
   const dispatch = (e: NativeEvent) => {
     if (!e || typeof e.callId !== 'string') return;
@@ -51,16 +51,19 @@ export function createSelfManagedUi(): NativeCallUi {
     if (listening) return;
     listening = true;
     subs.push(DeviceEventEmitter.addListener('MGCallsEvent', (e: NativeEvent) => dispatch(e)));
+    // Tell native we are listening (before this it queues presses instead of emitting into the void), then read what queued earlier.
+    try { mod()?.jsReady?.(); } catch { /* ignore */ }
+    // Presses made while the app was in the background are read again whenever it returns to the foreground.
+    const app = AppState.addEventListener?.('change', (st) => { if (st === 'active') drain(); });
+    if (app) subs.push(app);
+    drain(); // safe to repeat later: dispatch() ignores a press it has already acted on
   };
   const drain = () => {
-    if (drained) return;
-    drained = true;
     Promise.resolve(mod()?.drainEvents()).then((events) => { for (const e of events ?? []) dispatch(e); }).catch(() => undefined);
   };
   const on = (type: 'answer' | 'end' | 'mute', cb: (e: NativeEvent) => void) => {
     handlers[type].push(cb);
     listen();
-    drain();
     return () => { handlers[type] = handlers[type].filter((f) => f !== cb); };
   };
 

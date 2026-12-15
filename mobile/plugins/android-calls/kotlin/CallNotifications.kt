@@ -20,8 +20,8 @@ import com.motiongrove.mobile.R
  * and vibration (channel settings, so the person's own sound / Do Not Disturb choices apply), and the ongoing-call notification.
  */
 internal object CallNotifications {
-    private const val CHANNEL_RING = "mg_calls_incoming_v1"
-    private const val CHANNEL_ONGOING = "mg_calls_ongoing_v1"
+    const val CHANNEL_RING = "mg_calls_incoming_v1"
+    const val CHANNEL_ONGOING = "mg_calls_ongoing_v1"
     const val ID = 4207
     const val ACTION_ANSWER = "com.motiongrove.mobile.calls.ANSWER"
     const val ACTION_DECLINE = "com.motiongrove.mobile.calls.DECLINE"
@@ -88,6 +88,9 @@ internal object CallNotifications {
     fun build(ctx: Context, e: CallEngine.Entry): Notification {
         ensureChannels(ctx)
         val ringing = e.state == CallEngine.State.RINGING
+        // Ring (sound + vibration + heads-up) on the FIRST post only; later refreshes (name arrives, Telecom callback) update silently.
+        val first = !e.alerted
+        e.alerted = true
         val b = NotificationCompat.Builder(ctx, if (ringing) CHANNEL_RING else CHANNEL_ONGOING)
             .setSmallIcon(R.drawable.notification_icon)
             .setColor(BRAND)
@@ -95,6 +98,7 @@ internal object CallNotifications {
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOngoing(true)
             .setContentIntent(uiIntent(ctx))
+            .setOnlyAlertOnce(!first)
         val where = e.business?.let { " · $it" } ?: ""
         if (ringing) {
             b.setPriority(NotificationCompat.PRIORITY_MAX)
@@ -137,8 +141,12 @@ internal object CallNotifications {
         try { (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(ID, n) } catch (_: Throwable) { }
     }
 
+    fun cancelNotification(ctx: Context) {
+        try { (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(ID) } catch (_: Throwable) { }
+    }
+
     fun cancel(ctx: Context) {
         try { ctx.stopService(Intent(ctx, MgCallService::class.java)) } catch (_: Throwable) { }
-        try { (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(ID) } catch (_: Throwable) { }
+        cancelNotification(ctx)
     }
 }
