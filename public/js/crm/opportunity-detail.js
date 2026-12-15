@@ -162,14 +162,14 @@
   var pkgSearch = root.querySelector('[data-od-pkg-search]');
   if (pkgSearch) {
     var pkgSel = field('package').querySelector('select'), pkgTimer = null, pkgSeq = 0, pkgErr = false;
-    pkgSearch.addEventListener('input', function () {
-      clearTimeout(pkgTimer);
-      pkgTimer = setTimeout(function () {
+    var runPkgSearch = function () {
         var mine = ++pkgSeq;
         fetch(cfg.packagesUrl + '?q=' + encodeURIComponent(pkgSearch.value.trim()), { credentials: 'same-origin', headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
           .then(function (r) { if (!r.ok) { throw new Error('search'); } return r.json(); })
           .then(function (res) {
             if (mine !== pkgSeq || !res.ok) { return; }
+            // A package save is still in flight or queued: rebuilding now could drop the option it is about to store. Retry once it settles.
+            if (inflight.package || queued.package) { clearTimeout(pkgTimer); pkgTimer = setTimeout(runPkgSearch, 400); return; }
             if (pkgErr && pending === 0) { pkgErr = false; setState('idle', 'Saves as you go'); }
             var chosen = pkgSel.value; // read now: a choice made while the search ran wins
             // Rebuild the options, keeping "No package" and whatever is selected right now (the saved package is always in the answer).
@@ -181,8 +181,8 @@
             res.items.forEach(function (i) { var o = document.createElement('option'); o.value = i.uid; o.textContent = i.name; o.selected = i.uid === chosen; pkgSel.appendChild(o); });
             pkgSel.value = chosen;
           }).catch(function () { if (mine === pkgSeq) { pkgErr = true; setState('error', 'Package search is unavailable — reload the page.'); } });
-      }, 250);
-    });
+    };
+    pkgSearch.addEventListener('input', function () { clearTimeout(pkgTimer); pkgTimer = setTimeout(runPkgSearch, 250); });
   }
 
   /* ---- rename ---- */
