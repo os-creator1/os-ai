@@ -139,11 +139,15 @@ export async function getSelfDiagnostics(): Promise<string[]> {
 const yn = (v: boolean | undefined) => (v === undefined ? '?' : v ? 'yes' : 'no');
 
 export type MissingStep = 'notifications' | 'microphone' | 'fullscreen' | 'account';
-export type Readiness = { mode: 'self' | 'managed'; status: 'ready' | 'limited' | 'off' | 'unavailable'; missing: MissingStep[] };
+/**
+ * `status` says whether a call can ring at all. `fullScreen` is a SEPARATE optional enhancement (the lock-screen takeover): without it
+ * calls still ring as a high-priority banner with Answer and Decline, so it never changes `status`. 'limited' is no longer produced here.
+ */
+export type Readiness = { mode: 'self' | 'managed'; status: 'ready' | 'limited' | 'off' | 'unavailable'; missing: MissingStep[]; fullScreen?: boolean };
 
 /**
- * What is really needed for a call to ring, read from the OS now. "limited" means calls still ring (heads-up with Answer/Decline) but
- * Android will not let MotionGrove take over a locked screen.
+ * What is really needed for a call to ring, read from the OS now: notifications, microphone and the calling account. Full-screen display on
+ * the lock screen is reported separately (`fullScreen`) and is optional: Android 14+ may not grant it, and calls still ring as a banner.
  */
 export async function getSelfReadiness(): Promise<Readiness> {
   const M = mod();
@@ -154,9 +158,7 @@ export async function getSelfReadiness(): Promise<Readiness> {
     if (!s.notifications) missing.push('notifications');
     if (!s.microphone) missing.push('microphone');
     if (!s.account) missing.push('account');
-    const hard = missing.length > 0;
-    if (!s.fullScreen) missing.push('fullscreen');
-    return { mode: 'self', status: hard ? 'off' : missing.length ? 'limited' : 'ready', missing };
+    return { mode: 'self', status: missing.length ? 'off' : 'ready', missing, fullScreen: !!s.fullScreen };
   } catch { return { mode: 'self', status: 'unavailable', missing: [] }; }
 }
 

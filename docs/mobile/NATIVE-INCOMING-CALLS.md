@@ -142,3 +142,35 @@ Registering again replaces any account with the same handle, so upgrading from t
 
 Test APKs (workflow sets `EXPO_PUBLIC_CALLS_DIAGNOSTICS=1`) show a temporary **Call diagnostics** row in Settings: mode, Android API, device model,
 registration status and error, permission states. It never shows credentials, push tokens, phone numbers or customer data. Remove the env var to hide it.
+
+## Onboarding and full-screen display (final behaviour)
+
+- First sign-in: the app registers the calling account automatically and shows the two standard Android permission dialogs (microphone, and
+  notifications on Android 13+), once per install. Nothing opens Android settings during setup; refusing leaves the app usable.
+- **On** means a call can ring: notifications, microphone and the calling account are in place. Full-screen display on the lock screen is a
+  separate, optional enhancement. Without it, calls ring as a high-priority CallStyle notification (banner with Answer and Decline, the channel's
+  ringtone and vibration, foreground service of type `phoneCall`). Settings explains this and shows an optional "Show full-screen on lock screen"
+  row that opens Android's setting only if the person taps it.
+- No permission is claimed that Android has not granted: full-screen state comes from `NotificationManager.canUseFullScreenIntent()` (Android 14+).
+
+### Google Play: USE_FULL_SCREEN_INTENT
+
+What Google documents (Play Help, "Understanding foreground service and full-screen intent requirements"): for apps targeting Android 14+, Play
+turns the permission on automatically only for apps whose core functionality is calling or alarms; other apps have it revoked at install. Apps
+that use the permission must complete the Play Console declaration. Technical readiness in this app (covered by `androidCallsConfig.test.ts`):
+permission declared with no `maxSdkVersion`; ringing notification is `CATEGORY_CALL` + `CallStyle.forIncomingCall` + full-screen intent;
+`CallActivity` shows when locked and turns the screen on; target SDK 36; the real grant is read, never assumed; calls still ring without it.
+
+Steps (labels can differ slightly; confirm in the console): Play Console → select the app → **Policy and programs → App content** →
+the **Full-screen intent** (foreground service and full-screen intent) declaration → state that the app uses `USE_FULL_SCREEN_INTENT`, choose the
+core-function category that matches **making and receiving calls**, enter the explanation below, save, and submit with the release. Also complete
+the **Foreground service types** declaration (`phoneCall`, with a short demo video if asked).
+
+Proposed declaration text (truthful for this build; adjust if the product changes):
+> MotionGrove lets a business answer customer phone calls made to its business number inside the app (VoIP). When a customer calls, the app shows an
+> incoming-call screen with the caller's name or number and Answer and Decline buttons, using a full-screen intent only when the phone is locked or
+> the screen is off, exactly as a phone app does. The full-screen intent is used solely for incoming calls from customers to the signed-in
+> business, never for ads, promotions or other notifications. If the permission is not granted, calls still ring as a high-priority notification
+> with Answer and Decline. The app is not the default dialer and does not change SIM or calling-account settings.
+
+Do not submit this until the closed-app ringing has been verified on a physical device, so the declaration is accurate.

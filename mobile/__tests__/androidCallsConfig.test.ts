@@ -132,4 +132,26 @@ describe('native call engine invariants (read from the sources; compiled and run
     const wf = fs.readFileSync(path.join(process.cwd(), '..', '.github', 'workflows', 'mobile-debug-apk.yml'), 'utf8');
     expect((wf.match(/EXPO_PUBLIC_CALLS_DIAGNOSTICS: '1'/g) ?? []).length).toBe(2);
   });
+
+  it('Play readiness for the automatic USE_FULL_SCREEN_INTENT grant: a real incoming-call app that degrades without it', () => {
+    const pluginSrc = fs.readFileSync(path.join(process.cwd(), 'plugins', 'withAndroidSelfManagedCalls.js'), 'utf8');
+    expect(pluginSrc).toContain('android.permission.USE_FULL_SCREEN_INTENT');
+    expect(pluginSrc).not.toMatch(/USE_FULL_SCREEN_INTENT[^\n]*maxSdk/); // declared for every Android version, with no cap
+    const n = src('CallNotifications.kt');
+    expect(n).toMatch(/CATEGORY_CALL/); // the ringing notification is a call
+    expect(n).toMatch(/setFullScreenIntent\(uiIntent\(ctx\), true\)/);
+    expect(n).toMatch(/CallStyle\.forIncomingCall/);
+    expect(n).toMatch(/IMPORTANCE_HIGH/); // banner + ringtone + vibration when the full-screen takeover is not allowed
+    expect(n).toMatch(/PRIORITY_MAX/);
+    const act = src('CallActivity.kt');
+    expect(act).toMatch(/setShowWhenLocked\(true\)/);
+    expect(act).toMatch(/setTurnScreenOn\(true\)/);
+    expect(src('MgCallsModule.kt')).toMatch(/canUseFullScreenIntent\(\)/); // reads the real grant, never assumes it
+    const m = plugin.applyManifest(baseManifest()).manifest;
+    const svc = m.application[0].service.find((x: any) => x.$['android:name'].endsWith('MgCallService'));
+    expect(svc.$['android:foregroundServiceType']).toBe('phoneCall'); // keeps ringing without the full-screen grant
+    // targetSdk is the React Native default (36), so Android 14+ full-screen-intent rules and Play's declaration apply.
+    const toml = fs.readFileSync(path.join(process.cwd(), 'node_modules', 'react-native', 'gradle', 'libs.versions.toml'), 'utf8');
+    expect(Number((toml.match(/targetSdk = "(\d+)"/) ?? [])[1])).toBeGreaterThanOrEqual(34);
+  });
 });

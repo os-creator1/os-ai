@@ -44,15 +44,23 @@ describe('Settings → Incoming calls (self-managed)', () => {
     expect(screen.queryByTestId('settings-calls-fix')).toBeNull();
   });
 
-  it('limited (no full-screen access): says so plainly and offers the one step, only when tapped', async () => {
+  it('no full-screen access: still On, explains the banner, and only offers the optional link as a row the person can tap', async () => {
     os.status.fullScreen = false;
     await render(<SettingsScreen />);
-    await waitFor(() => screen.getByText('Limited'));
-    expect(screen.getByText(/not letting MotionGrove take over a locked screen/)).toBeTruthy();
+    await waitFor(() => screen.getByText('On'));
+    expect(screen.queryByText('Limited')).toBeNull();
+    expect(screen.getByText(/ring with a banner showing Answer and Decline/)).toBeTruthy();
+    expect(screen.queryByTestId('settings-calls-fix')).toBeNull(); // not a "fix": nothing is missing
     expect(native.openFullScreenSettings).not.toHaveBeenCalled(); // nothing opens by itself
-    await fireEvent.press(screen.getByText('Allow full-screen calls'));
+    expect(requestMultiple).not.toHaveBeenCalled(); // and nothing prompts
+    await fireEvent.press(screen.getByText('Show full-screen on lock screen'));
     await waitFor(() => expect(native.openFullScreenSettings).toHaveBeenCalledTimes(1));
-    expect(requestMultiple).not.toHaveBeenCalled();
+  });
+
+  it('with full-screen access the optional row is not shown', async () => {
+    await render(<SettingsScreen />);
+    await waitFor(() => screen.getByText('On'));
+    expect(screen.queryByTestId('settings-calls-fullscreen')).toBeNull();
   });
 
   it('notifications missing: uses the standard prompt, and opens notification settings only if that could not grant it', async () => {

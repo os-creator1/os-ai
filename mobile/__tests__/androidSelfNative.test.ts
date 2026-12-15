@@ -113,14 +113,15 @@ describe('readiness', () => {
   const ready = async (s: Partial<Status>, mode: 'self' | 'managed' | 'none' = 'self') => load({ mode, status: s }).self().getSelfReadiness();
 
   it('ready only when notifications, microphone, the account and full-screen access are all in place', async () => {
-    expect(await ready({})).toEqual({ mode: 'self', status: 'ready', missing: [] });
+    expect(await ready({})).toEqual({ mode: 'self', status: 'ready', missing: [], fullScreen: true });
   });
-  it('limited when only the lock-screen takeover is missing: calls still ring', async () => {
-    expect(await ready({ fullScreen: false })).toEqual({ mode: 'self', status: 'limited', missing: ['fullscreen'] });
+  it('full-screen display is a separate optional enhancement: without it calls are still On (banner)', async () => {
+    expect(await ready({ fullScreen: false })).toEqual({ mode: 'self', status: 'ready', missing: [], fullScreen: false });
+    expect(await ready({})).toMatchObject({ status: 'ready', fullScreen: true });
   });
   it('off when a call could not ring at all, listing what is missing in order', async () => {
     expect(await ready({ notifications: false })).toMatchObject({ status: 'off', missing: ['notifications'] });
-    expect(await ready({ microphone: false, fullScreen: false })).toMatchObject({ status: 'off', missing: ['microphone', 'fullscreen'] });
+    expect(await ready({ microphone: false, fullScreen: false })).toMatchObject({ status: 'off', missing: ['microphone'] });
     expect(await ready({ account: false })).toMatchObject({ status: 'off', missing: ['account'] });
   });
   it('unavailable without the engine, off self mode, or when the OS read fails', async () => {
@@ -146,6 +147,26 @@ describe('permission prompts (standard Android prompts, once, no settings redire
     const restarted = load({ status: { notifications: false, microphone: false } }); // refused earlier, same install
     await restarted.setup().maybeOfferCallSetup();
     expect(restarted.requestMultiple).not.toHaveBeenCalled();
+  });
+
+  it('first sign-in with no full-screen access: asks the two standard prompts, registers, and never goes near settings', async () => {
+    const t = load({ status: { notifications: false, microphone: false, fullScreen: false } });
+    const api = { registerCalls: jest.fn(async () => ({})) };
+    jest.doMock('expo-notifications', () => ({ getDevicePushTokenAsync: async () => ({ data: 'fcm-token-1234567890' }) }));
+    jest.doMock('../src/auth/storage', () => ({ saveNativeContext: async () => undefined, clearNativeContext: async () => undefined }));
+    const { enableNativeCalls } = require('../src/calling/native/register');
+    await enableNativeCalls(api, { workspaceUid: 'w', businessUid: 'b' }, 'Acme');
+    await new Promise((r) => setTimeout(r, 20));
+    expect(t.M.setContext).toHaveBeenCalledTimes(1); // registration is automatic
+    expect(t.requestMultiple).toHaveBeenCalledTimes(1); // one standard prompt flow for microphone + notifications
+    expect(t.openSettings).not.toHaveBeenCalled();
+    expect(t.M.openNotificationSettings).not.toHaveBeenCalled();
+    expect(t.M.openFullScreenSettings).not.toHaveBeenCalled();
+    // Once permissions are in place the full-screen state alone does not make calling "off" or trigger any prompt.
+    t.status.notifications = true; t.status.microphone = true;
+    expect((await t.setup().refreshCallReadiness())).toMatchObject({ status: 'ready', fullScreen: false });
+    await t.setup().maybeOfferCallSetup();
+    expect(t.requestMultiple).toHaveBeenCalledTimes(1);
   });
 
   it('asks nothing when calling is already ready', async () => {

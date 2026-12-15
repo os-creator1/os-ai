@@ -26,6 +26,7 @@ const CALLS_PILL: Record<'ready' | 'limited' | 'off' | 'unavailable', { label: s
 };
 const CALLS_SUBTITLE = {
   ready: 'Business calls ring even when MotionGrove is closed or your phone is locked.',
+  readyBanner: 'Business calls ring with a banner showing Answer and Decline, plus your ringtone and vibration, even when MotionGrove is closed. A full-screen call screen on the lock screen is optional.',
   limited: 'Calls ring as a banner with Answer and Decline, but Android is not letting MotionGrove take over a locked screen.',
   off: 'Calls ring only while MotionGrove is open.',
   unavailable: '',
@@ -133,7 +134,7 @@ export function SettingsScreen({ navigation }: Props = {}) {
             <ListRow
               icon={{ name: 'phone-incoming', bg: colors.brandSoft, fg: colors.brandPressed }}
               title="Calls when the app is closed"
-              subtitle={CALLS_SUBTITLE[calls.status]}
+              subtitle={calls.status === 'ready' && calls.mode === 'self' && calls.fullScreen === false ? CALLS_SUBTITLE.readyBanner : CALLS_SUBTITLE[calls.status]}
               trailing={<Pill label={CALLS_PILL[calls.status].label} tone={CALLS_PILL[calls.status].tone} />}
               wrap
             />
@@ -146,6 +147,10 @@ export function SettingsScreen({ navigation }: Props = {}) {
                     trailing={fixing ? <ActivityIndicator testID="settings-calls-fixing" /> : undefined}
                     onPress={() => { void runFix(); }} />
                 : null}
+            {calls.mode === 'self' && calls.status === 'ready' && calls.fullScreen === false
+              ? <ListRow icon={{ name: 'smartphone' }} title="Show full-screen on lock screen" subtitle="Optional. Opens Android's setting for MotionGrove." accent chevron wrap testID="settings-calls-fullscreen"
+                  onPress={() => openFullScreenSettings()} />
+              : null}
             {fixError ? <ListRow title="Couldn't finish setup" subtitle={fixError} wrap testID="settings-calls-error" /> : null}
             {callDiagnostics() && calls.mode === 'self'
               ? <ListRow icon={{ name: 'activity' }} title="Call diagnostics (test build)" chevron testID="settings-calls-diag-toggle"
