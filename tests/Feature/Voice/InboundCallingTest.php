@@ -347,7 +347,7 @@ class InboundCallingTest extends TestCase
         $this->assertCount(1, $phone);
         $this->assertSame(self::FORWARD, $phone[0]['to']);
         $this->assertSame($this->number->phone_number, $phone[0]['from']);
-        $this->assertSame(25, $phone[0]['timeout_secs'], 'Forward ringing is bounded.');
+        $this->assertSame(45, $phone[0]['timeout_secs'], 'Forward ringing is bounded.');
 
         $this->hook('evt-p', 'call.answered', 'phone-' . $this->seq)->assertOk();
         $this->assertCount(1, $this->actions('bridge'));
@@ -355,6 +355,16 @@ class InboundCallingTest extends TestCase
 
         // Idempotent commands: each carries a deterministic command_id.
         $this->assertNotEmpty($this->actions('bridge')[0]['command_id']);
+    }
+
+    public function test_new_inbound_settings_ring_for_45_seconds_while_an_explicit_choice_is_kept(): void
+    {
+        $implicit = BusinessInboundCallSetting::create(['business_id' => $this->business->id, 'mode' => 'browser']);
+        $this->assertSame(45, (int) $implicit->fresh()->browser_ring_secs);
+        $implicit->delete();
+
+        $explicit = BusinessInboundCallSetting::create(['business_id' => $this->business->id, 'mode' => 'browser', 'browser_ring_secs' => 20]);
+        $this->assertSame(20, (int) $explicit->fresh()->browser_ring_secs, 'a Business that chose a shorter ring keeps it');
     }
 
     public function test_browser_first_then_forward_when_the_browser_rings_out(): void

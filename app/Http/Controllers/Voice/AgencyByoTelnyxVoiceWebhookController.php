@@ -10,6 +10,7 @@ use App\Library\AgencyProspecting\AgencyProspectingWebhookToken;
 use App\Library\Messaging\MessagingWebhookRejectionRecorder;
 use App\Library\Messaging\TelnyxMessagingAdapter;
 use App\Library\Voice\BrowserCallOrchestrator;
+use App\Library\Voice\Inbound\InboundCallRouter;
 use App\Library\Voice\VoiceCallStatusRecorder;
 use App\Models\AgencyProspectingChannel;
 use App\Models\SendingServer;
@@ -23,13 +24,15 @@ use Illuminate\Http\Request;
  * never be attributed to another tenant's call. Replays are idempotent by event id in the shared recorders.
  *
  * Unknown uid, wrong token, non-Telnyx, disconnected, or a channel with no voice setup all answer the same bare 404.
- * Outbound browser calling only: inbound routing is platform-managed and is never reached from here.
+ * Outbound browser calls AND calls arriving on this channel's own voice number: the inbound router only ever sees a call of
+ * THIS channel (it is told the channel id), and uses this agency's own account for every command.
  */
 final class AgencyByoTelnyxVoiceWebhookController extends Controller
 {
     public function __construct(
         private readonly VoiceCallStatusRecorder $calls,
         private readonly BrowserCallOrchestrator $browserCalls,
+        private readonly InboundCallRouter $inboundCalls,
         private readonly MessagingWebhookRejectionRecorder $rejections,
     ) {
     }
@@ -87,6 +90,11 @@ final class AgencyByoTelnyxVoiceWebhookController extends Controller
         $browser = $this->browserCalls->apply($eventId, $type, $callControlId, $payload, $occurredAt, $channelId);
         if ($browser !== null) {
             return response()->json(['status' => $browser], 200);
+        }
+
+        $inbound = $this->inboundCalls->apply($eventId, $type, $callControlId, $payload, $occurredAt, $channelId);
+        if ($inbound !== null) {
+            return response()->json(['status' => $inbound], 200);
         }
 
         return response()->json(['status' => $this->calls->apply($eventId, $type, $callControlId, $payload, $occurredAt, $channelId)], 200);

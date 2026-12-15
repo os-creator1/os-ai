@@ -94,7 +94,7 @@ export function createNativeCallController(deps: NativeDeps) {
     if (e.declineRequested) { void e.api.declineCall(mine.id).catch(() => undefined); finish(e, 'declined_elsewhere', { hangupLeg: true }); return; }
     const number = mine.contact?.phone ?? mine.caller ?? 'Unknown caller';
     const who = mine.contact?.name ?? number;
-    ui.updateDisplay(e.uuid, number, e.ctx.businessName ? `${who} · ${e.ctx.businessName}` : who);
+    ui.updateDisplay(e.uuid, number, e.ctx.businessName ? `${who} · ${e.ctx.businessName}` : who, { name: who, business: e.ctx.businessName });
     e.offLeg = leg.onState((st) => { if (st === 'ended' && (e.phase as Entry['phase']) !== 'done') finish(e, e.phase === 'connected' ? 'remote_ended' : 'unanswered'); });
     watchServer(e);
     if (e.answerRequested) void doAnswer(e);

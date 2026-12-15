@@ -379,6 +379,55 @@ class CallMeThenCallLeadTest extends LeadLifecycleTestCase
         $this->assertCount(1, $this->dials(false));
     }
 
+    public function test_every_unanswered_ring_window_defaults_to_45_seconds_and_the_provider_is_told_so(): void
+    {
+        $this->assertSame(45, (int) config('messaging.voice.customer_calls.ring_timeout_secs'));
+        $this->assertSame(45, (int) config('messaging.voice.browser.agent_ring_timeout_secs'));
+        $this->assertSame(45, (int) config('messaging.voice.inbound.forward_ring_secs'));
+        $this->assertSame(45, (int) config('messaging.voice.inbound.browser_ring_secs_default'));
+
+        $this->publishCallWorkflow()[1]->assertOk();
+        $attempt = $this->submitLead();
+        $this->phone($this->staffToken, 'POST', $this->inviteUrl($attempt, 'accept'))->assertStatus(202);
+        $this->assertSame(45, $this->dials(true)[0]['timeout_secs'], 'the phone\'s own audio leg rings for the full window (wake-up and sign-in included)');
+        $this->agentAnswers();
+        $this->assertSame(45, $this->dials(false)[0]['timeout_secs'], 'the lead\'s phone rings for up to 45 seconds');
+    }
+
+    public function test_a_phone_that_lost_the_accept_answer_can_retry_without_a_second_call_or_a_second_winner(): void
+    {
+        $this->publishCallWorkflow()[1]->assertOk();
+        $attempt = $this->submitLead();
+        $other = $this->loginPhone();
+
+        // The server claimed the attempt for this phone but is still setting the call up (the phone's request timed out meanwhile).
+        $accepted = $this->phone($this->staffToken, 'POST', $this->inviteUrl($attempt, 'accept'))->assertStatus(202);
+        $deviceKey = $attempt->fresh()->accepted_device;
+        $this->assertNotNull($deviceKey, 'the claiming phone is recorded at claim time');
+        $callId = $attempt->fresh()->voice_call_id;
+        AutomationCallAttempt::query()->whereKey($attempt->id)->update(['status' => AutomationCallAttempt::ACCEPTING, 'voice_call_id' => null]);
+
+        // The same phone asking again while that is in flight: told it is still being set up (not refused as a loser, nothing is dialled).
+        $this->phone($this->staffToken, 'POST', $this->inviteUrl($attempt, 'accept'))->assertStatus(409)->assertJsonPath('error.code', 'accept_in_progress');
+        // Another phone still loses: one winner.
+        $this->phone($other, 'POST', $this->inviteUrl($attempt, 'accept'))->assertStatus(409)->assertJsonPath('error.code', 'already_accepted');
+        $this->assertCount(1, $this->dials(true));
+        $this->assertCount(0, $this->dials(false));
+
+        // Once the first request finished, the retry is the SAME call.
+        AutomationCallAttempt::query()->whereKey($attempt->id)->update(['status' => AutomationCallAttempt::STAFF_RINGING, 'voice_call_id' => $callId]);
+        $retry = $this->phone($this->staffToken, 'POST', $this->inviteUrl($attempt, 'accept'))->assertStatus(202);
+        $this->assertSame($accepted->json('data.call.id'), $retry->json('data.call.id'));
+        $this->assertCount(1, $this->dials(true));
+
+        // The invitation can be read at any time (the phone reconciles with this after a timeout): it reports the call it already has.
+        $invite = $this->phone($this->staffToken, 'GET', $this->inviteUrl($attempt))->assertOk()->json('data');
+        $this->assertSame('connecting', $invite['ui_state']);
+        $this->assertNotNull($invite['call_id']);
+        $this->agentAnswers();
+        $this->assertCount(1, $this->dials(false));
+    }
+
     public function test_access_revoked_before_accept_or_before_the_dial_leaves_the_lead_uncalled(): void
     {
         $this->publishCallWorkflow()[1]->assertOk();

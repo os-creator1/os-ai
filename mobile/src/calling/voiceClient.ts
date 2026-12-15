@@ -25,6 +25,8 @@ export interface VoiceClient {
   /** Tells the provider to stop waking this phone (sign-out, account switch). */
   disablePush?(): void;
   disconnect(): void;
+  /** Whether the provider socket currently claims to be connected (undefined = cannot tell). */
+  isConnected?(): boolean;
   /** A leg is ringing on this phone (the server rang it: an inbound call, or the staff-first leg of a call this person placed). */
   onIncomingLeg(cb: (leg: VoiceLeg) => void): () => void;
   onError(cb: (message: string) => void): () => void;

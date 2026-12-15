@@ -256,7 +256,8 @@ return [
         // Call Control dial only: it rings the contact but carries NO browser audio (that needs a WebRTC leg).
         'customer_calls' => [
             'enabled' => env('VOICE_CUSTOMER_CALLS_ENABLED', false),
-            'ring_timeout_secs' => 30,
+            // How long the CONTACT's phone rings for an unanswered outgoing call (Telnyx timeout_secs, 5-600).
+            'ring_timeout_secs' => (int) env('VOICE_CUSTOMER_CALL_RING_SECS', 45),
             'max_duration_secs' => (int) env('VOICE_CUSTOMER_CALL_MAX_SECS', 600),
             'max_concurrent_per_business' => (int) env('VOICE_CUSTOMER_CALL_MAX_CONCURRENT', 2),
             'max_per_hour_per_business' => (int) env('VOICE_CUSTOMER_CALL_MAX_PER_HOUR', 30),
@@ -269,7 +270,8 @@ return [
             // The Telnyx Credential Connection (WebRTC) that telephony credentials are created on.
             'credential_connection_id' => env('TELNYX_WEBRTC_CONNECTION_ID'),
             'sip_domain' => 'sip.telnyx.com',
-            'agent_ring_timeout_secs' => 25,
+            // The phone's own audio leg (staff-first). It includes waking the app, the push and the WebRTC sign-in, so it is not shorter than the contact's.
+            'agent_ring_timeout_secs' => (int) env('VOICE_AGENT_RING_SECS', 45),
             'credential_ttl_days' => 30,
         ],
         // Inbound calls: ring workspace users' browsers and/or forward to one verified personal phone. Available to every
@@ -285,10 +287,10 @@ return [
             // and number of forwarded attempts).
             'max_forward_secs_per_day' => (int) env('VOICE_INBOUND_MAX_FORWARD_SECS_PER_DAY', 3600),
             'max_forward_attempts_per_day' => (int) env('VOICE_INBOUND_MAX_FORWARD_ATTEMPTS_PER_DAY', 40),
-            'forward_ring_secs' => 25,
+            'forward_ring_secs' => (int) env('VOICE_FORWARD_RING_SECS', 45),
             'browser_ring_secs_min' => 10,
             'browser_ring_secs_max' => 45,
-            'browser_ring_secs_default' => 20,
+            'browser_ring_secs_default' => (int) env('VOICE_INBOUND_RING_SECS_DEFAULT', 45),
             'max_browser_fanout' => 5,
             // A browser is "available" while its page has checked in this recently.
             'presence_ttl_secs' => 75,

@@ -32,7 +32,8 @@ class FakeClient implements VoiceClient {
   async connect(t: string) { this.connected = true; this.token = t; }
   disconnect() { this.connected = false; }
   onIncomingLeg(cb: (l: VoiceLeg) => void) { this.inc.add(cb); return () => { this.inc.delete(cb); }; }
-  onError() { return () => undefined; }
+  errCbs = new Set<(m: string) => void>();
+  onError(cb: (m: string) => void) { this.errCbs.add(cb); return () => { this.errCbs.delete(cb); }; }
   ring(leg: VoiceLeg) { this.inc.forEach((c) => c(leg)); }
 }
 
@@ -200,6 +201,92 @@ describe('outbound call (staff-first)', () => {
   });
 });
 
+describe('Call while the line is not connected', () => {
+  class FlakyClient extends FakeClient {
+    failures = 0; gate: Promise<void> | null = null;
+    async connect(t: string) {
+      if (this.gate) await this.gate;
+      if (this.failures > 0) { this.failures--; throw new Error('Calling sign-in was refused.'); }
+      return super.connect(t);
+    }
+  }
+  async function mountFlaky(a: any, c: FlakyClient) {
+    const { Login } = require('./helpers');
+    client = c;
+    const makeRingback = fakeRingback();
+    const r = await render(<AuthProvider apiOverride={a}><Login api={a}><CallManager createClient={() => client} ensureMic={async () => true} createRingback={makeRingback}><Probe /><CallOverlay /></CallManager></Login></AuthProvider>);
+    return r;
+  }
+
+  it('shows Connecting…, connects right away, then places the call exactly once', async () => {
+    const a = api(); const c = new FlakyClient(); c.failures = 1;
+    await mountFlaky(a, c);
+    await waitFor(() => screen.getByText('line:error'));
+    let release: () => void = () => undefined;
+    c.gate = new Promise<void>((r) => { release = r; });
+    let placing: Promise<void> = Promise.resolve();
+    await act(async () => { placing = exposed.place({ contact_uid: 'k1' }, { name: 'Ann Lee', phone: '+15551110001' }); });
+    expect(screen.getByTestId('call-status')).toHaveTextContent('Connecting…');
+    expect(a.placeCall).not.toHaveBeenCalled(); // nothing is dialled while still connecting
+    await act(async () => { release(); await placing; });
+    await waitFor(() => expect(a.placeCall).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.getByTestId('call-status')).toHaveTextContent('Connecting your phone…'));
+    await act(async () => { await exposed.place({ contact_uid: 'k1' }); }); // a second tap while a call is on is ignored
+    expect(a.placeCall).toHaveBeenCalledTimes(1);
+  });
+
+  it('cancelling while connecting means nothing is placed, even after the line comes up', async () => {
+    const a = api(); const c = new FlakyClient(); c.failures = 1;
+    await mountFlaky(a, c);
+    await waitFor(() => screen.getByText('line:error'));
+    let release: () => void = () => undefined;
+    c.gate = new Promise<void>((r) => { release = r; });
+    let placing: Promise<void> = Promise.resolve();
+    await act(async () => { placing = exposed.place({ contact_uid: 'k1' }); });
+    await fireEvent.press(screen.getByTestId('call-end')); // Cancel
+    expect(screen.queryByTestId('call-overlay')).toBeNull();
+    await act(async () => { release(); await placing; });
+    await waitFor(() => screen.getByText('line:ready'));
+    expect(a.placeCall).not.toHaveBeenCalled();
+  });
+
+  it('signing out while connecting places nothing', async () => {
+    const a = api(); const c = new FlakyClient(); c.failures = 1;
+    const r = await mountFlaky(a, c);
+    await waitFor(() => screen.getByText('line:error'));
+    let release: () => void = () => undefined;
+    c.gate = new Promise<void>((res) => { release = res; });
+    let placing: Promise<void> = Promise.resolve();
+    await act(async () => { placing = exposed.place({ contact_uid: 'k1' }); });
+    await act(async () => { r.unmount(); });
+    await act(async () => { release(); await placing; });
+    expect(a.placeCall).not.toHaveBeenCalled();
+  });
+
+  it('when calling cannot connect it says why (the server\'s reason), instead of a generic refusal', async () => {
+    const err = Object.assign(new Error('Calling is not available right now.'), { status: 503, code: 'browser_calling_unavailable' });
+    const a = api({ callSession: jest.fn(async () => { throw err; }) });
+    await mountFlaky(a, new FlakyClient());
+    await waitFor(() => screen.getByText('line:error'));
+    await act(async () => { await exposed.place({ contact_uid: 'k1' }); });
+    await waitFor(() => expect(screen.getByTestId('call-status')).toHaveTextContent(/Couldn.t connect to calling.*Calling is not available right now/));
+    expect(a.placeCall).not.toHaveBeenCalled();
+    const { getLineDiag } = require('../src/calling/lineDiagnostics');
+    expect(getLineDiag().session).toMatchObject({ state: 'failed', httpStatus: 503, code: 'browser_calling_unavailable' });
+  });
+
+  it('a provider socket drop after ready reconnects by itself (line returns to ready)', async () => {
+    const a = api(); const c = new FlakyClient();
+    await mountFlaky(a, c);
+    await waitFor(() => screen.getByText('line:ready'));
+    const sessions = a.callSession.mock.calls.length;
+    await act(async () => { c.errCbs.forEach((cb) => cb('WebSocket closed')); }); // the SDK reports this after login
+    await waitFor(() => screen.getByText('line:error'));
+    await waitFor(() => screen.getByText('line:ready'), { timeout: 4000 });
+    expect(a.callSession.mock.calls.length).toBe(sessions + 1); // one new sign-in, not a storm
+  });
+});
+
 const invite = (over: Record<string, unknown> = {}) => ({
   id: 'inv-1', status: 'invited', ui_state: 'ringing', expires_at: new Date(Date.now() + 60000).toISOString(), outcome: null, outcome_text: null,
   business: { uid: 'biz-1', name: 'MotionGrove' }, lead: { contact_uid: 'k9', name: 'Lee Park', first_name: 'Lee' },
@@ -240,6 +327,91 @@ describe('call me, then call the lead', () => {
     await fireEvent.press(await screen.findByTestId('invite-accept'));
     await waitFor(() => expect(screen.getByTestId('invite-status')).toHaveTextContent(/already taken/));
     expect(a.placeCall).not.toHaveBeenCalled();
+  });
+});
+
+describe('accepting a call request when the answer is lost or slow', () => {
+  const net = () => Object.assign(new Error('Could not reach the server.'), { status: 0, code: 'network' });
+  const accepted = (id = 'out-9') => ({ invite: invite({ ui_state: 'connecting', call_id: id }), call: live({ id, direction: 'outbound', channel: 'browser' }) });
+  async function open(a: any) {
+    await mount(a);
+    await act(async () => { await exposed.checkIncoming(); });
+    return screen.findByTestId('invite-accept');
+  }
+
+  it('shows Connecting… immediately and ignores a second tap while the first is in flight', async () => {
+    let release: (v: any) => void = () => undefined;
+    const a = api({ callsIncoming: jest.fn(async () => []), callInvites: jest.fn(async () => [invite()]), acceptInvite: jest.fn(() => new Promise((r) => { release = r; })) });
+    const btn = await open(a);
+    await fireEvent.press(btn);
+    await waitFor(() => expect(screen.getByTestId('call-status')).toHaveTextContent('Connecting your phone…'));
+    await act(async () => { await exposed.acceptInvite(); });
+    expect(a.acceptInvite).toHaveBeenCalledTimes(1);
+    await act(async () => { release(accepted()); });
+    await waitFor(() => expect(a.callDetail).toHaveBeenCalled(), { timeout: 4000 });
+  });
+
+  it('a timeout after the server accepted adopts that call: the phone does not ask again and does not report a failure', async () => {
+    const a = api({
+      callsIncoming: jest.fn(async () => []), callInvites: jest.fn(async () => [invite()]),
+      acceptInvite: jest.fn(async () => { throw net(); }),
+      callInvite: jest.fn(async () => invite({ ui_state: 'connecting', call_id: 'out-9' })),
+    });
+    await fireEvent.press(await open(a));
+    await waitFor(() => expect(a.callInvite).toHaveBeenCalled());
+    await waitFor(() => expect(a.callDetail).toHaveBeenCalledWith(expect.anything(), 'out-9'), { timeout: 4000 });
+    expect(a.acceptInvite).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(/Could not reach the server/)).toBeNull();
+  });
+
+  it('a timeout when the server never saw the request asks once more (same phone = same call), never a third time', async () => {
+    const acceptInvite = jest.fn().mockRejectedValueOnce(net()).mockResolvedValueOnce(accepted());
+    const a = api({ callsIncoming: jest.fn(async () => []), callInvites: jest.fn(async () => [invite()]), acceptInvite, callInvite: jest.fn(async () => invite({ ui_state: 'ringing' })) });
+    await fireEvent.press(await open(a));
+    await waitFor(() => expect(acceptInvite).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(a.callDetail).toHaveBeenCalled(), { timeout: 4000 });
+    expect(a.placeCall).not.toHaveBeenCalled();
+  });
+
+  it('a request that ended meanwhile says so, and nothing is asked again', async () => {
+    const a = api({
+      callsIncoming: jest.fn(async () => []), callInvites: jest.fn(async () => [invite()]),
+      acceptInvite: jest.fn(async () => { throw net(); }),
+      callInvite: jest.fn(async () => invite({ ui_state: 'ended', outcome_text: 'This call request has expired.' })),
+    });
+    await fireEvent.press(await open(a));
+    await waitFor(() => expect(screen.getByTestId('invite-status')).toHaveTextContent(/expired/));
+    expect(a.acceptInvite).toHaveBeenCalledTimes(1);
+  });
+
+  it('"still being set up" from the server waits and then continues with the same call', async () => {
+    const inProgress = Object.assign(new Error('Your call is still being set up.'), { status: 409, code: 'accept_in_progress' });
+    const acceptInvite = jest.fn().mockRejectedValueOnce(inProgress).mockResolvedValueOnce(accepted());
+    const a = api({ callsIncoming: jest.fn(async () => []), callInvites: jest.fn(async () => [invite()]), acceptInvite });
+    await fireEvent.press(await open(a));
+    await waitFor(() => expect(acceptInvite).toHaveBeenCalledTimes(2), { timeout: 4000 });
+    await waitFor(() => expect(a.callDetail).toHaveBeenCalled(), { timeout: 4000 });
+  });
+
+  it('a lost answer to a manual call is retried once with the SAME idempotency key', async () => {
+    const placeCall = jest.fn().mockRejectedValueOnce(net()).mockResolvedValueOnce(live({ id: 'out-1', direction: 'outbound', channel: 'browser' }));
+    const a = api({ placeCall });
+    await mount(a);
+    await act(async () => { await exposed.place({ contact_uid: 'k1' }, { name: 'Ann Lee', phone: '+15551110001' }); });
+    expect(placeCall).toHaveBeenCalledTimes(2);
+    expect(placeCall.mock.calls[0][2]).toBe(placeCall.mock.calls[1][2]);
+  });
+
+  it('the line, not the accept, is what is waited for: with the line down it connects first and the lead is not called if it cannot', async () => {
+    const a = api({ callsIncoming: jest.fn(async () => []), callInvites: jest.fn(async () => [invite()]), acceptInvite: jest.fn(), callSession: jest.fn(async () => { throw Object.assign(new Error('Calling is not available right now.'), { status: 503, code: 'browser_calling_unavailable' }); }) });
+    const { Login } = require('./helpers');
+    client = new FakeClient();
+    await render(<AuthProvider apiOverride={a}><Login api={a}><CallManager createClient={() => client} ensureMic={async () => true} createRingback={fakeRingback()}><Probe /><CallOverlay /></CallManager></Login></AuthProvider>);
+    await waitFor(() => screen.getByText('line:error'));
+    await act(async () => { await exposed.checkIncoming(); });
+    await fireEvent.press(await screen.findByTestId('invite-accept'));
+    await waitFor(() => expect(screen.getByTestId('invite-status')).toHaveTextContent(/could not connect to calling/));
+    expect(a.acceptInvite).not.toHaveBeenCalled();
   });
 });
 

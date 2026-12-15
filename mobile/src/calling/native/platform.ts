@@ -1,5 +1,6 @@
-import { PermissionsAndroid, Platform } from 'react-native';
+import { Linking, NativeModules, PermissionsAndroid, Platform } from 'react-native';
 import type { EndReason, NativeCallUi } from './types';
+import { createSelfManagedUi, getSelfReadiness, selfManagedCalls, type Readiness } from './androidSelf';
 
 /**
  * Real adapters for the OS call screen and the wake-up tokens. Native modules are required lazily and every call is guarded, so Jest, the
@@ -9,27 +10,104 @@ const lazy = <T,>(load: () => T): T | null => { try { return load(); } catch { r
 
 export const callKeepAvailable = (): boolean => lazy(() => require('react-native-callkeep').default) !== null;
 
+/** Native calls can run: the self-managed engine on Android (default build), otherwise the callkeep implementation. */
+export const nativeCallsAvailable = (): boolean => (Platform.OS === 'android' && selfManagedCalls()) || callKeepAvailable();
+
 const REASON: Record<EndReason, number> = { failed: 1, remote_ended: 2, unanswered: 3, answered_elsewhere: 4, declined_elsewhere: 5 };
 
 let setupDone: Promise<unknown> | null = null;
 
+const ANDROID_SETUP = {
+  additionalPermissions: [],
+  foregroundService: { channelId: 'calls', channelName: 'Incoming calls', notificationTitle: 'MotionGrove call in progress' },
+};
+
+/**
+ * Registers MotionGrove's calling account with the OS. It NEVER shows a dialog, opens a system screen or asks for a permission, so it is
+ * safe to run at process start, before sign-in and in a headless wake-up (installNativeCalls does exactly that).
+ *
+ * Android deliberately does not go through react-native-callkeep's own setup(): that also pops its "allow calls" alert and, on Allow, fires
+ * a Samsung-only system activity with no error handling, which crashed the app. Only the native registration is used here; the person is
+ * asked afterwards, by the Incoming calls sheet (CallSetupSheet), once signed in.
+ */
 export function setupCallScreen(): Promise<unknown> {
+  // Self-managed Android: the native engine registers itself; the library is not used at all (never both at once).
+  if (Platform.OS === 'android' && selfManagedCalls()) return Promise.resolve(true);
   const K = lazy(() => require('react-native-callkeep').default);
   if (!K) return Promise.resolve(false);
+  if (setupDone) return setupDone;
   try {
-  setupDone ??= Promise.resolve(K.setup({
-    ios: { appName: 'MotionGrove', supportsVideo: false, maximumCallGroups: '1', maximumCallsPerCallGroup: '1', includesCallsInRecents: true },
-    android: {
-      alertTitle: 'Allow MotionGrove to show calls', alertDescription: 'MotionGrove needs a calling account so business calls can ring on your lock screen.', cancelButton: 'Not now', okButton: 'Allow',
-      additionalPermissions: [],
-      foregroundService: { channelId: 'calls', channelName: 'Incoming calls', notificationTitle: 'MotionGrove call in progress' },
-    },
-  })).catch(() => false);
+    if (Platform.OS === 'android') {
+      const native = NativeModules.RNCallKeep;
+      if (!native?.setup) { setupDone = Promise.resolve(false); return setupDone; }
+      native.setup(ANDROID_SETUP);
+      setupDone = Promise.resolve(true);
+    } else {
+      setupDone = Promise.resolve(K.setup({ ios: { appName: 'MotionGrove', supportsVideo: false, maximumCallGroups: '1', maximumCallsPerCallGroup: '1', includesCallsInRecents: true }, android: ANDROID_SETUP })).catch(() => false);
+    }
   } catch { setupDone = Promise.resolve(false); }
-  return setupDone as Promise<unknown>;
+  return setupDone;
 }
 
+/** Opens the system "calling accounts" screen. Never throws: OEMs differ, and a missing screen must not take the app down. */
+export async function openCallingAccountSettings(): Promise<boolean> {
+  try { await Linking.sendIntent('android.telecom.action.CHANGE_PHONE_ACCOUNTS'); return true; } catch { /* not on this phone */ }
+  try { await Linking.openSettings(); return true; } catch { return false; }
+}
+
+export type CallingAccountStatus = 'enabled' | 'disabled' | 'unavailable';
+
+/**
+ * The REAL state of Android calling readiness: MotionGrove's calling account is registered AND enabled in the system AND the phone
+ * permissions calling needs are granted (that is exactly what the library's hasPhoneAccount() asks the OS). 'unavailable' on iOS, the web,
+ * and builds without the native module. Never throws.
+ */
+export async function getCallingAccountStatus(): Promise<CallingAccountStatus> {
+  if (Platform.OS !== 'android' || selfManagedCalls() || !callKeepAvailable()) return 'unavailable';
+  try {
+    const native = NativeModules.RNCallKeep;
+    if (!native?.hasPhoneAccount || !(await setupCallScreen())) return 'unavailable';
+    return (await Promise.resolve(native.hasPhoneAccount())) ? 'enabled' : 'disabled';
+  } catch { return 'unavailable'; }
+}
+
+const phonePermissions = (): string[] => {
+  const P = PermissionsAndroid.PERMISSIONS;
+  return [(Platform.Version as number) < 30 ? P.READ_PHONE_STATE : P.READ_PHONE_NUMBERS, P.CALL_PHONE, P.RECORD_AUDIO];
+};
+
+/** True when every permission calling needs is granted (no prompt). */
+export async function hasCallPermissions(): Promise<boolean> {
+  if (Platform.OS !== 'android') return true;
+  try {
+    for (const perm of phonePermissions()) if (!(await PermissionsAndroid.check(perm as never))) return false;
+    return true;
+  } catch { return false; }
+}
+
+/** Asks (once, through the system prompt) for the permissions calling needs. Resolves false if any was refused; never throws. */
+export async function requestCallPermissions(): Promise<boolean> {
+  if (Platform.OS !== 'android') return true;
+  try {
+    await PermissionsAndroid.requestMultiple(phonePermissions() as never);
+  } catch { /* checked below */ }
+  return hasCallPermissions();
+}
+
+/**
+ * Calling readiness for Settings, whichever Android implementation this build uses. Self-managed: notifications, microphone, and whether
+ * Android lets us take over a locked screen. Managed fallback: the calling account the person must enable.
+ */
+export async function getCallReadiness(): Promise<Readiness> {
+  if (Platform.OS !== 'android') return { mode: 'managed', status: 'unavailable', missing: [] };
+  if (selfManagedCalls()) return getSelfReadiness();
+  const s = await getCallingAccountStatus();
+  return { mode: 'managed', status: s === 'enabled' ? 'ready' : s === 'disabled' ? 'off' : 'unavailable', missing: s === 'disabled' ? ['account'] : [] };
+}
+export type { Readiness };
+
 export function createCallKeepUi(): NativeCallUi {
+  if (Platform.OS === 'android' && selfManagedCalls()) return createSelfManagedUi();
   const K = lazy(() => require('react-native-callkeep').default);
   const subs: Array<{ remove(): void }> = [];
   const answerCbs: Array<(u: string) => void> = [];

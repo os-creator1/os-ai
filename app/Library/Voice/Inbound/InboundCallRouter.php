@@ -4,7 +4,12 @@ namespace App\Library\Voice\Inbound;
 
 use App\Library\Messaging\E164Normalizer;
 use App\Library\Voice\BrowserCredentialProvisioner;
+use App\Library\AgencyOutreach\AgencyOutreachBusinessResolver;
+use App\Library\Voice\Byo\AgencyByoVoice;
 use App\Library\Voice\VoiceCallStatusRecorder;
+use App\Library\Voice\VoiceTransport;
+use App\Models\AgencyProspectingChannel;
+use App\Models\Workspace;
 use App\Library\Workspace\BusinessRouteAccess;
 use App\Models\Business;
 use App\Models\BusinessInboundCallSetting;
@@ -51,27 +56,56 @@ final class InboundCallRouter
     ) {
     }
 
-    /** @return string|null applied|duplicate|ignored, or null when the event is not about an inbound/verification call */
-    public function apply(string $eventId, string $type, string $callControlId, array $payload, ?string $occurredAt = null): ?string
+    /** The Telnyx account the call being handled runs on (null = the platform's). Set by bind() at every entry point. */
+    private ?VoiceTransport $tx = null;
+
+    /** An agency call whose pinned account changed: no command may be sent with someone else's credentials. */
+    private bool $txBlocked = false;
+
+    private function bind(?BusinessVoiceCall $call, bool $dial = false): void
     {
+        $this->tx = null;
+        $this->txBlocked = false;
+        if ($call === null || $call->agency_prospecting_channel_id === null) {
+            return;
+        }
+        $t = $dial ? VoiceTransport::forCallDial($call) : VoiceTransport::forCall($call);
+        $t === null ? $this->txBlocked = true : $this->tx = $t;
+    }
+
+    /** @param array<string, mixed> $body */
+    private function send(string $callControlId, string $action, array $body = [], string $key = ''): bool
+    {
+        return $this->txBlocked ? false : $this->commands->send($callControlId, $action, $body, $key, $this->tx);
+    }
+
+    /** @return string|null applied|duplicate|ignored, or null when the event is not about an inbound/verification call */
+    public function apply(string $eventId, string $type, string $callControlId, array $payload, ?string $occurredAt = null, ?int $channelId = null): ?string
+    {
+        $this->bind(null);
         if ($callControlId === '' || ! str_starts_with($type, 'call.')) {
             return null;
         }
-        if (! $this->gate->platformEnabled()) {
+        if (! ($channelId === null ? $this->gate->platformEnabled() : $this->gate->byoEnabled())) {
             return null; // flag off: this class does nothing at all and existing behaviour is untouched
         }
 
         if ($type === 'call.initiated' && ($payload['direction'] ?? null) === 'incoming') {
-            return $this->newInbound($eventId, $callControlId, $payload);
+            return $this->newInbound($eventId, $callControlId, $payload, $channelId);
         }
 
         $after = null;
-        $result = DB::transaction(function () use ($eventId, $type, $callControlId, $payload, $occurredAt, &$after): ?string {
+        $result = DB::transaction(function () use ($eventId, $type, $callControlId, $payload, $occurredAt, $channelId, &$after): ?string {
             $found = $this->locate($callControlId, $payload);
             if ($found === null) {
                 return null;
             }
             [$call, $leg] = $found;
+            // An event only ever reaches a call of the account it arrived on: a webhook can never act on another tenant's call.
+            if ((int) $call->agency_prospecting_channel_id !== (int) $channelId) {
+                return null;
+            }
+            $this->bind($call);
 
             try {
                 $call->getConnection()->table('business_voice_call_events')->insert([
@@ -100,28 +134,58 @@ final class InboundCallRouter
 
     // ------------------------------------------------------------------ new inbound call
 
-    private function newInbound(string $eventId, string $callerLegId, array $payload): ?string
+    private function newInbound(string $eventId, string $callerLegId, array $payload, ?int $channelId = null): ?string
     {
-        $connection = trim((string) config('messaging.voice.connection_id'));
-        if (isset($payload['connection_id']) && (string) $payload['connection_id'] !== $connection) {
-            return null; // not this platform's Call Control application
-        }
+        $channel = null;
+        $number = null;
+        if ($channelId !== null) {
+            // An agency's OWN Telnyx account: the called number must be this channel's voice number, and the call belongs to the
+            // agency's own Business. Everything below (dial, answer, bridge, hang up) uses that account's key, never the platform's.
+            $channel = AgencyProspectingChannel::query()->with('sendingServer')->find($channelId);
+            if ($channel === null || ! $channel->voice_enabled || ! AgencyByoVoice::readiness($channel)['ok']) {
+                return null;
+            }
+            if (isset($payload['connection_id']) && (string) $payload['connection_id'] !== trim((string) $channel->voice_connection_id)) {
+                return null;
+            }
+            $to = E164Normalizer::normalize(is_string($payload['to'] ?? null) ? $payload['to'] : null);
+            if ($to === null || $to !== E164Normalizer::normalize('+' . ltrim((string) $channel->voice_number, '+'))) {
+                return null;
+            }
+            $workspace = Workspace::query()->find((int) $channel->workspace_id);
+            $business = $workspace === null ? null : AgencyOutreachBusinessResolver::forWorkspace($workspace);
+            $this->tx = AgencyByoVoice::transport($channel);
+            $this->txBlocked = $this->tx === null;
+            $from = E164Normalizer::normalize(is_string($payload['from'] ?? null) ? $payload['from'] : null);
+            if ($business === null || $this->tx === null) {
+                return null;
+            }
+        } else {
+            $connection = trim((string) config('messaging.voice.connection_id'));
+            if (isset($payload['connection_id']) && (string) $payload['connection_id'] !== $connection) {
+                return null; // not this platform's Call Control application
+            }
 
-        $to = E164Normalizer::normalize(is_string($payload['to'] ?? null) ? $payload['to'] : null);
-        $from = E164Normalizer::normalize(is_string($payload['from'] ?? null) ? $payload['from'] : null);
-        $number = $to === null ? null : BusinessMessagingNumber::query()->where('phone_number', $to)->with('identity')->get()
-            ->first(fn (BusinessMessagingNumber $n) => $n->isActive() && $n->voice_assigned_at !== null && $n->voice_connection_id === $connection);
-        $business = $number?->identity?->business;
-        if ($number === null || $business === null) {
-            return null; // not a number this platform routes: untouched
+            $to = E164Normalizer::normalize(is_string($payload['to'] ?? null) ? $payload['to'] : null);
+            $from = E164Normalizer::normalize(is_string($payload['from'] ?? null) ? $payload['from'] : null);
+            $number = $to === null ? null : BusinessMessagingNumber::query()->where('phone_number', $to)->with('identity')->get()
+                ->first(fn (BusinessMessagingNumber $n) => $n->isActive() && $n->voice_assigned_at !== null && $n->voice_connection_id === $connection);
+            $business = $number?->identity?->business;
+            if ($number === null || $business === null) {
+                return null; // not a number this platform routes: untouched
+            }
         }
-        if (! $this->gate->available($business) || $business->status?->value !== 'active') {
+        if (! ($channel === null ? $this->gate->available($business) : $this->gate->byoEnabled()) || $business->status?->value !== 'active') {
             return null;
         }
 
         $setting = BusinessInboundCallSetting::query()->where('business_id', $business->id)->first();
-        if (! $this->gate->routable($business, $setting)) {
-            $this->commands->send($callerLegId, 'reject', ['cause' => 'CALL_REJECTED'], 'off');
+        if ($setting === null && $channel !== null) {
+            // An agency that connected its own number to the app expects calls to ring it: with no saved choice, ring the app.
+            $setting = new BusinessInboundCallSetting(['business_id' => $business->id, 'mode' => BusinessInboundCallSetting::MODE_BROWSER, 'browser_ring_secs' => (int) config('messaging.voice.inbound.browser_ring_secs_default')]);
+        }
+        if ($setting === null || $setting->mode === BusinessInboundCallSetting::MODE_OFF) {
+            $this->send($callerLegId, 'reject', ['cause' => 'CALL_REJECTED'], 'off');
 
             return VoiceCallStatusRecorder::IGNORED;
         }
@@ -130,9 +194,12 @@ final class InboundCallRouter
         $tokens = [];
         $callId = null;
 
-        $duplicate = DB::transaction(function () use ($eventId, $callerLegId, $number, $business, $setting, $from, $to, $cfg, &$tokens, &$callId): bool {
+        $pin = $channel !== null ? AgencyByoVoice::pin($channel) : null;
+        $duplicate = DB::transaction(function () use ($eventId, $callerLegId, $number, $channel, $pin, $business, $setting, $from, $to, $cfg, &$tokens, &$callId): bool {
             // Serialise inbound arrivals for this number so the limit checks and the insert are one atomic step.
-            BusinessMessagingNumber::query()->whereKey($number->id)->lockForUpdate()->first();
+            $channel === null
+                ? BusinessMessagingNumber::query()->whereKey($number->id)->lockForUpdate()->first()
+                : AgencyProspectingChannel::query()->whereKey($channel->id)->lockForUpdate()->first();
             if (BusinessVoiceCall::query()->where('telnyx_call_control_id', $callerLegId)->exists()) {
                 return true;
             }
@@ -151,7 +218,9 @@ final class InboundCallRouter
 
             $call = BusinessVoiceCall::create([
                 'uid' => (string) Str::uuid(), 'kind' => 'inbound', 'direction' => 'inbound', 'channel' => 'inbound',
-                'business_id' => $business->id, 'business_messaging_number_id' => $number->id,
+                'business_id' => $business->id, 'business_messaging_number_id' => $number?->id,
+                'agency_prospecting_channel_id' => $channel?->id,
+                'transport_account_hash' => $pin['account'] ?? null, 'transport_config_hash' => $pin['config'] ?? null,
                 'to_hash' => BusinessVoiceCall::hashDestination((string) $to),
                 'from_hash' => $from !== null ? BusinessVoiceCall::hashDestination($from) : null,
                 'caller_number' => $from,
@@ -170,7 +239,7 @@ final class InboundCallRouter
             ]);
 
             if ($blocked === null && $setting->usesBrowser()) {
-                foreach ($this->eligibleUsers($business, (int) $cfg['max_browser_fanout']) as $userId) {
+                foreach ($this->eligibleUsers($business, (int) $cfg['max_browser_fanout'], $channel) as $userId) {
                     $token = bin2hex(random_bytes(32));
                     $leg = BusinessVoiceCallLeg::create([
                         'business_voice_call_id' => $call->id, 'kind' => BusinessVoiceCallLeg::KIND_BROWSER, 'user_id' => $userId,
@@ -189,14 +258,16 @@ final class InboundCallRouter
 
         $call = BusinessVoiceCall::query()->find($callId);
         if ($call->status !== BusinessVoiceCall::STATUS_INITIATED) {
-            $this->commands->send($callerLegId, 'reject', ['cause' => 'USER_BUSY'], 'limit');
+            $this->bind($call);
+            $this->send($callerLegId, 'reject', ['cause' => 'USER_BUSY'], 'limit');
 
             return VoiceCallStatusRecorder::APPLIED;
         }
 
+        $this->bind($call, true);
         foreach ($tokens as $legId => [$token, $userId]) {
-            $uri = $this->credentials->sipUriFor($business, (int) $userId);
-            $this->dialLeg($call, (int) $legId, $uri, (string) $number->phone_number, $token, (int) $setting->browser_ring_secs, (int) $cfg['max_duration_secs'] + 90);
+            $uri = $this->credentials->sipUriFor($business, (int) $userId, $channel?->id, $channel === null ? null : trim((string) $channel->voice_webrtc_connection_id));
+            $this->dialLeg($call, (int) $legId, $uri, $channel === null ? (string) $number->phone_number : (string) $this->tx?->fromNumber, $token, (int) $setting->browser_ring_secs, (int) $cfg['max_duration_secs'] + 90);
 
             // Wake the person's phone too (privacy-safe push). Never allowed to disturb the webhook that is routing the call.
             try {
@@ -211,7 +282,7 @@ final class InboundCallRouter
     }
 
     /** Users whose browser is signed in, recently seen, permitted and not already on a call. @return list<int> */
-    private function eligibleUsers(Business $business, int $limit): array
+    private function eligibleUsers(Business $business, int $limit, ?AgencyProspectingChannel $channel = null): array
     {
         $fresh = now()->subSeconds((int) config('messaging.voice.inbound.presence_ttl_secs'));
         $busy = BusinessVoiceCall::query()->whereIn('status', [BusinessVoiceCall::STATUS_REQUESTED, BusinessVoiceCall::STATUS_INITIATED, BusinessVoiceCall::STATUS_ANSWERED])
@@ -232,7 +303,8 @@ final class InboundCallRouter
         // A phone with a registered native call address (PushKit / FCM) is reachable even with no open app: Telnyx wakes it when this leg
         // is dialled. Everyone else still needs a fresh presence heartbeat.
         $native = app(\App\Library\Mobile\MobileRecipients::class)->nativeCallUserIds($business);
-        $rows = BusinessVoiceBrowserCredential::query()->where('business_id', $business->id)->where('agency_prospecting_channel_id', 0)
+        $rows = BusinessVoiceBrowserCredential::query()->where('business_id', $business->id)->where('agency_prospecting_channel_id', (int) $channel?->id)
+            ->when($channel !== null, fn ($q) => $q->where('webrtc_connection_id', trim((string) $channel->voice_webrtc_connection_id)))
             ->where('expires_at', '>', now())
             ->where(fn ($q) => $q->where('presence_at', '>', $fresh)->orWhereIn('user_id', $native))
             ->orderByDesc('presence_at')->get();
@@ -288,7 +360,7 @@ final class InboundCallRouter
 
         if ($terminal) {
             // A leg that outlived its call (late answer/ring) must not ring or answer into silence.
-            return $type === 'call.hangup' ? null : fn () => $this->commands->send((string) $leg->call_control_id, 'hangup', [], 'stray');
+            return $type === 'call.hangup' ? null : fn () => $this->send((string) $leg->call_control_id, 'hangup', [], 'stray');
         }
 
         if ($type === 'call.answered') {
@@ -308,7 +380,7 @@ final class InboundCallRouter
 
                     return function () use ($rejectCaller, $others): void {
                         $this->hangupAll($others);
-                        $this->commands->send($rejectCaller, 'reject', ['cause' => 'USER_BUSY'], 'answerfail');
+                        $this->send($rejectCaller, 'reject', ['cause' => 'USER_BUSY'], 'answerfail');
                     };
                 }
                 $this->close($call, $at, $payload);
@@ -332,14 +404,14 @@ final class InboundCallRouter
 
         if ($leg->kind === BusinessVoiceCallLeg::KIND_PHONE) {
             if ($call->claimed_leg_id !== null) {
-                return fn () => $this->commands->send($legId, 'hangup', [], 'lost');
+                return fn () => $this->send($legId, 'hangup', [], 'lost');
             }
             $call->claimed_leg_id = $leg->id;
             $call->outcome = 'forwarded';
         } else {
             // A browser leg may only connect after the user's claim (the one-winner gate) named exactly this leg.
             if ((int) $call->claimed_leg_id !== (int) $leg->id) {
-                return fn () => $this->commands->send($legId, 'hangup', [], 'unclaimed');
+                return fn () => $this->send($legId, 'hangup', [], 'unclaimed');
             }
             $call->outcome = 'answered';
         }
@@ -360,9 +432,9 @@ final class InboundCallRouter
         return function () use ($caller, $legId, $others, $callId): void {
             $this->hangupAll($others);
             // Answer the caller only now that somebody has; then join the two legs. Either failing drops both.
-            if (! $this->commands->send($caller, 'answer', [], 'answer') || ! $this->commands->send($legId, 'bridge', ['call_control_id' => $caller], 'bridge')) {
-                $this->commands->send($legId, 'hangup', [], 'bridgefail');
-                $this->commands->send($caller, 'hangup', [], 'bridgefail');
+            if (! $this->send($caller, 'answer', [], 'answer') || ! $this->send($legId, 'bridge', ['call_control_id' => $caller], 'bridge')) {
+                $this->send($legId, 'hangup', [], 'bridgefail');
+                $this->send($caller, 'hangup', [], 'bridgefail');
                 BusinessVoiceCall::query()->whereKey($callId)->whereIn('status', [BusinessVoiceCall::STATUS_ANSWERED])
                     ->update(['status' => BusinessVoiceCall::STATUS_FAILED, 'failure_code' => 'bridge_failed', 'outcome' => 'failed', 'ended_at' => now()]);
             }
@@ -380,6 +452,7 @@ final class InboundCallRouter
             if ($locked === null || $locked->status !== BusinessVoiceCall::STATUS_INITIATED) {
                 return ['ok' => false, 'code' => 'call_not_ringing'];
             }
+            $this->bind($locked);
             if ($locked->claimed_leg_id !== null) {
                 return ['ok' => false, 'code' => 'already_answered'];
             }
@@ -413,6 +486,7 @@ final class InboundCallRouter
             if ($locked === null || $locked->status !== BusinessVoiceCall::STATUS_INITIATED || $locked->claimed_leg_id !== null) {
                 return false;
             }
+            $this->bind($locked);
             $leg = $locked->legs()->where('kind', BusinessVoiceCallLeg::KIND_BROWSER)->where('user_id', $userId)->where('status', 'ringing')->lockForUpdate()->first();
             if ($leg === null) {
                 return false;
@@ -422,7 +496,7 @@ final class InboundCallRouter
             $ccid = (string) $leg->call_control_id;
             $next = $this->decideAdvance($locked);
             $after = function () use ($ccid, $next): void {
-                $this->commands->send($ccid, 'hangup', [], 'decline');
+                $this->send($ccid, 'hangup', [], 'decline');
                 if ($next !== null) {
                     $next();
                 }
@@ -447,6 +521,7 @@ final class InboundCallRouter
             if ($locked === null || in_array($locked->status, [BusinessVoiceCall::STATUS_ENDED, BusinessVoiceCall::STATUS_FAILED], true)) {
                 return;
             }
+            $this->bind($locked);
             $ids = array_merge([(string) $locked->telnyx_call_control_id], $this->liveLegIds($locked));
             if ($locked->answered_at !== null) {
                 $this->close($locked, now(), ['hangup_cause' => 'user_hangup']);
@@ -501,6 +576,7 @@ final class InboundCallRouter
     {
         $after = DB::transaction(function () use ($callId, $force): ?\Closure {
             $call = BusinessVoiceCall::query()->whereKey($callId)->where('kind', 'inbound')->lockForUpdate()->first();
+            $this->bind($call);
 
             return $call === null ? null : $this->decideAdvance($call, $force);
         });
@@ -527,7 +603,7 @@ final class InboundCallRouter
         $setting = BusinessInboundCallSetting::query()->where('business_id', $call->business_id)->first();
         $phoneTried = $call->legs()->where('kind', BusinessVoiceCallLeg::KIND_PHONE)->exists();
 
-        if ($call->phase === 'ringing_browser' && ! $phoneTried && $setting !== null && $setting->usesForwarding()) {
+        if ($call->agency_prospecting_channel_id === null && $call->phase === 'ringing_browser' && ! $phoneTried && $setting !== null && $setting->usesForwarding()) {
             $destination = $this->forwardDestination($setting, (int) $call->business_id);
             if ($destination !== null) {
                 $token = bin2hex(random_bytes(32));
@@ -561,7 +637,7 @@ final class InboundCallRouter
 
         return function () use ($stray, $caller, $declined): void {
             $this->hangupAll($stray);
-            $this->commands->send($caller, 'reject', ['cause' => $declined ? 'CALL_REJECTED' : 'USER_BUSY'], 'final');
+            $this->send($caller, 'reject', ['cause' => $declined ? 'CALL_REJECTED' : 'USER_BUSY'], 'final');
         };
     }
 
@@ -592,6 +668,11 @@ final class InboundCallRouter
 
     private function dialLeg(BusinessVoiceCall $call, int $legId, ?string $to, string $from, string $token, int $ringSecs, int $limitSecs): void
     {
+        if ($this->txBlocked) { // an agency call never dials with credentials other than the ones it was pinned to
+            BusinessVoiceCallLeg::query()->whereKey($legId)->where('status', 'ringing')->update(['status' => 'failed']);
+
+            return;
+        }
         $fail = function () use ($legId): void {
             BusinessVoiceCallLeg::query()->whereKey($legId)->where('status', 'ringing')->update(['status' => 'failed']);
         };
@@ -602,10 +683,10 @@ final class InboundCallRouter
         }
 
         try {
-            $response = Http::withToken(trim((string) config('services.telnyx.api_key')))->timeout(20)->acceptJson()->asJson()->post(self::API_BASE . '/calls', [
-                'connection_id' => trim((string) config('messaging.voice.connection_id')),
+            $response = Http::withToken($this->tx !== null ? $this->tx->apiKey : trim((string) config('services.telnyx.api_key')))->timeout(20)->acceptJson()->asJson()->post(self::API_BASE . '/calls', [
+                'connection_id' => $this->tx !== null ? $this->tx->connectionId : trim((string) config('messaging.voice.connection_id')),
                 'to' => $to, 'from' => $from,
-                'webhook_url' => (string) (config('messaging.voice.webhook_url') ?: route('webhooks.telnyx_voice')),
+                'webhook_url' => $this->tx !== null ? $this->tx->webhookUrl : (string) (config('messaging.voice.webhook_url') ?: route('webhooks.telnyx_voice')),
                 'client_state' => base64_encode($token),
                 'timeout_secs' => max(5, $ringSecs),
                 'time_limit_secs' => max(30, min($limitSecs, 3700)),
@@ -637,7 +718,7 @@ final class InboundCallRouter
     private function hangupAll(array $ids): void
     {
         foreach (array_unique(array_filter($ids)) as $id) {
-            $this->commands->send($id, 'hangup', [], 'cleanup');
+            $this->send($id, 'hangup', [], 'cleanup');
         }
     }
 

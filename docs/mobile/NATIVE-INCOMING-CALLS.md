@@ -109,3 +109,68 @@ Use a test Business and a real second phone to call its MotionGrove number (this
 | 15 | **Force-stop (Android)** | Documented behaviour: does NOT ring until the app is opened |
 
 If any item fails, capture the time and the call uid from the MotionGrove history and the phone's log; do not mark the feature as working.
+
+## Android: self-managed calling (default) and the managed fallback
+
+Android now uses a **Telecom self-managed ConnectionService with MotionGrove's own call screen**. There is no "enable calling account" step in system settings, MotionGrove is never the default dialer, and SIM settings are never touched. The earlier react-native-callkeep implementation ("managed": system call screen, needs the account enabled) remains as a build-time fallback.
+
+**Mode.** `EXPO_PUBLIC_ANDROID_CALLS_MODE` at build time: unset or `self` = self-managed (default); `managed` = fallback. The plugin writes it into the manifest and JavaScript reads it back from the native module, so native and JS can never disagree. In self mode react-native-callkeep is never set up; in managed mode the native engine stays inert. They never handle the same call.
+
+**What runs where** (`mobile/plugins/android-calls`, copied into the generated project by `plugins/withAndroidSelfManagedCalls.js`):
+- `MgMessagingService` receives the Telnyx FCM wake-up **natively, before any JavaScript**, and shows the call at once; it then calls `super`, so expo-notifications still starts the JS side, which verifies the call with the server (`controller.ts`, unchanged) and takes over.
+- `CallEngine` owns all call state. Every ending path (decline, hang up, caller cancelled, answered elsewhere, timeout, sign-out) goes through one `dismiss` that clears the notification, the foreground service, the Telecom connection and audio. A 45 s ring timeout exists even if JavaScript never reports, and a redelivered push for a finished call cannot ring again.
+- `CallNotifications`: CallStyle heads-up notification (Answer / Decline) whose full-screen intent opens `CallActivity` on a locked screen; the ringtone and vibration come from a channel using the device ringtone, so the person's sound / Do Not Disturb settings apply; the ongoing-call CallStyle notification has Hang up and returns to the call.
+- `CallActivity`: branded incoming screen (business name, contact name or formatted number, initials avatar, green Answer / red Decline) and ongoing screen (timer, Mute, Speaker, Bluetooth when available, End). It closes itself when the call is gone.
+- `MgCallService`: foreground service (type `phoneCall`) for the life of a ring or call, so the process survives a swipe-away and the full-screen intent works.
+- Native refuses to ring unless someone is signed in with calling on (`setContext` / `clearContext`).
+
+**What customers encounter (self mode).** Standard Android prompts, **once per install**, after sign-in: notifications (Android 13+) and microphone. No settings redirect, no instruction sheet. If refused, the app stays usable and **Settings -> Incoming calls** shows the real status (On / Limited / Off) with a one-tap fix for the first missing step (the standard prompt, then the matching settings screen only if Android cannot ask again). "Limited" = calls ring as a banner but Android is not allowing a lock-screen takeover (Android 14+ full-screen-intent access).
+
+**Not claimed until a phone proves it.** The code compiles and the JavaScript is tested, but closed-app ringing, lock-screen takeover, audio routing and Samsung behaviour are unproven until the physical-device checklist is run. Known limits: one call at a time (a second is ignored natively and by the server's busy rule); no contact photo (initials only); no native "missed call" notification (missed calls are recorded by the server as before); Android force-stop and aggressive OEM battery managers still stop all push apps.
+
+**Google Play before public release.** Declare the **Full-screen intent** use (calling) in Play Console; declare the foreground service type **phoneCall** and the `MANAGE_OWN_CALLS` use; keep the microphone and notification permissions explained in the listing / data-safety form. Remove the managed-mode phone-state permissions if you will never ship the fallback.
+
+
+## Calling-account registration and test-build diagnostics
+
+The self-managed account is registered natively (`TelecomGlue.register`) at sign-in and whenever the person taps **Set up incoming calls** in Settings.
+Success means `registerPhoneAccount()` returned without throwing, confirmed by `getOwnSelfManagedPhoneAccounts()` on Android 13+ (needs only
+`MANAGE_OWN_CALLS`). Reading the account back with `getPhoneAccount()` is only a diagnostic: Android may refuse it to apps without
+`READ_PHONE_STATE`, and treating that as "not registered" left Settings permanently Off. Every failure is kept (sanitized) and shown, never swallowed.
+Registering again replaces any account with the same handle, so upgrading from the managed build is safe; the old managed account is left untouched
+(it is simply unused in self mode and remains available to the `managed` fallback).
+
+Test APKs (workflow sets `EXPO_PUBLIC_CALLS_DIAGNOSTICS=1`) show a temporary **Call diagnostics** row in Settings: mode, Android API, device model,
+registration status and error, permission states. It never shows credentials, push tokens, phone numbers or customer data. Remove the env var to hide it.
+
+## Onboarding and full-screen display (final behaviour)
+
+- First sign-in: the app registers the calling account automatically and shows the two standard Android permission dialogs (microphone, and
+  notifications on Android 13+), once per install. Nothing opens Android settings during setup; refusing leaves the app usable.
+- **On** means a call can ring: notifications, microphone and the calling account are in place. Full-screen display on the lock screen is a
+  separate, optional enhancement. Without it, calls ring as a high-priority CallStyle notification (banner with Answer and Decline, the channel's
+  ringtone and vibration, foreground service of type `phoneCall`). Settings explains this and shows an optional "Show full-screen on lock screen"
+  row that opens Android's setting only if the person taps it.
+- No permission is claimed that Android has not granted: full-screen state comes from `NotificationManager.canUseFullScreenIntent()` (Android 14+).
+
+### Google Play: USE_FULL_SCREEN_INTENT
+
+What Google documents (Play Help, "Understanding foreground service and full-screen intent requirements"): for apps targeting Android 14+, Play
+turns the permission on automatically only for apps whose core functionality is calling or alarms; other apps have it revoked at install. Apps
+that use the permission must complete the Play Console declaration. Technical readiness in this app (covered by `androidCallsConfig.test.ts`):
+permission declared with no `maxSdkVersion`; ringing notification is `CATEGORY_CALL` + `CallStyle.forIncomingCall` + full-screen intent;
+`CallActivity` shows when locked and turns the screen on; target SDK 36; the real grant is read, never assumed; calls still ring without it.
+
+Steps (labels can differ slightly; confirm in the console): Play Console → select the app → **Policy and programs → App content** →
+the **Full-screen intent** (foreground service and full-screen intent) declaration → state that the app uses `USE_FULL_SCREEN_INTENT`, choose the
+core-function category that matches **making and receiving calls**, enter the explanation below, save, and submit with the release. Also complete
+the **Foreground service types** declaration (`phoneCall`, with a short demo video if asked).
+
+Proposed declaration text (truthful for this build; adjust if the product changes):
+> MotionGrove lets a business answer customer phone calls made to its business number inside the app (VoIP). When a customer calls, the app shows an
+> incoming-call screen with the caller's name or number and Answer and Decline buttons, using a full-screen intent only when the phone is locked or
+> the screen is off, exactly as a phone app does. The full-screen intent is used solely for incoming calls from customers to the signed-in
+> business, never for ads, promotions or other notifications. If the permission is not granted, calls still ring as a high-priority notification
+> with Answer and Decline. The app is not the default dialer and does not change SIM or calling-account settings.
+
+Do not submit this until the closed-app ringing has been verified on a physical device, so the declaration is accurate.

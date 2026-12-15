@@ -58,6 +58,7 @@ const config: ExpoConfig = {
     ['expo-notifications', { icon: './assets/notification-icon.png', color: '#B4514A' }],
     './plugins/withNativeCalls', // listed BEFORE callkeep's plugin: mods run in reverse, so it sees the service callkeep adds
     '@config-plugins/react-native-callkeep',
+    './plugins/withAndroidSelfManagedCalls', // Android self-managed calling (default); EXPO_PUBLIC_ANDROID_CALLS_MODE=managed selects the callkeep fallback
     ['expo-build-properties', { android: { usesCleartextTraffic: process.env.EXPO_PUBLIC_ALLOW_LOCAL_HTTP === '1' } }],
   ],
   extra: {

@@ -11,6 +11,7 @@ jest.mock('expo-secure-store', () => ({
 const mockWake: { value: any } = { value: { provider: 'fcm', token: 'fcm-token-aaaaaaaaaaaaaaaa', environment: 'production' } };
 jest.mock('../src/calling/native/platform', () => ({
   setupCallScreen: async () => true,
+  promptForCallingAccount: async () => undefined,
   ensureMicPermission: async () => true,
   getWakeToken: async () => mockWake.value,
 }));

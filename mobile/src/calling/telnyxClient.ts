@@ -52,9 +52,12 @@ export function createTelnyxClient(): VoiceClient {
         const t = setTimeout(() => reject(new Error('Calling did not connect in time.')), 15000);
         rtc.on('telnyx.client.ready', () => { clearTimeout(t); resolve(); });
         rtc.on('telnyx.client.error', (e: unknown) => { clearTimeout(t); reject(e instanceof Error ? e : new Error('Calling sign-in was refused.')); });
-        rtc.connect();
+        // connect() rejects when the provider refuses the login (e.g. an expired or invalid token): surface that reason now instead of
+        // letting it become an unhandled rejection and a silent 15-second "did not connect in time".
+        Promise.resolve(rtc.connect()).catch((e: unknown) => { clearTimeout(t); reject(e instanceof Error ? e : new Error('Calling sign-in was refused.')); });
       });
     },
+    isConnected() { try { return rtc ? rtc.connected !== false : false; } catch { return false; } },
     disconnect() {
       const r = rtc; rtc = null;
       // Give a just-sent "stop waking this phone" frame time to leave before the socket closes.

@@ -15,7 +15,7 @@ final class TelnyxCallCommands
     private const API_BASE = 'https://api.telnyx.com/v2';
 
     /** @param array<string, mixed> $body */
-    public function send(string $callControlId, string $action, array $body = [], string $idempotencyKey = ''): bool
+    public function send(string $callControlId, string $action, array $body = [], string $idempotencyKey = '', ?\App\Library\Voice\VoiceTransport $transport = null): bool
     {
         if ($callControlId === '') {
             return false;
@@ -25,7 +25,7 @@ final class TelnyxCallCommands
         $body['command_id'] = sprintf('%s-%s-%s-%s-%s', substr($hash, 0, 8), substr($hash, 8, 4), substr($hash, 12, 4), substr($hash, 16, 4), substr($hash, 20, 12));
 
         try {
-            $response = Http::withToken(trim((string) config('services.telnyx.api_key')))->timeout(20)->acceptJson()->asJson()
+            $response = Http::withToken($transport !== null ? $transport->apiKey : trim((string) config('services.telnyx.api_key')))->timeout(20)->acceptJson()->asJson()
                 ->post(self::API_BASE . '/calls/' . rawurlencode($callControlId) . '/actions/' . $action, $body);
         } catch (\Throwable) {
             Log::warning('Telnyx inbound call action did not complete', ['action' => $action]);

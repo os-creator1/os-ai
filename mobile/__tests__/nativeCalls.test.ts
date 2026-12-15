@@ -77,7 +77,7 @@ describe('native incoming call controller', () => {
     expect(t.client.processPush).toHaveBeenCalled();
     expect(t.client.connect).toHaveBeenCalledWith('jwt', { pushToken: 'wake-token' });
     await t.ring();
-    expect(t.ui.updateDisplay).toHaveBeenCalledWith(UUID, '+14155552671', 'Jane Smith · Acme Plumbing');
+    expect(t.ui.updateDisplay).toHaveBeenCalledWith(UUID, '+14155552671', 'Jane Smith · Acme Plumbing', { name: 'Jane Smith', business: 'Acme Plumbing' });
     expect(nativeCalls.handles(CALL.id)).toBe(true);
   });
 

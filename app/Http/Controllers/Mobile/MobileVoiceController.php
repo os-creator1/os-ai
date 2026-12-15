@@ -26,6 +26,7 @@ use App\Models\ChatBox;
 use App\Models\Contacts;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 
@@ -55,8 +56,14 @@ class MobileVoiceController extends MobileController
         } catch (CustomerCallRefusedException $e) {
             return $this->fail($e->reason, $e->getMessage(), $e->httpStatus);
         } catch (BrowserCallsUnavailableException $e) {
+            // Operators need to know WHY a phone cannot sign in to calling (a missing production setting, Telnyx refusing a credential).
+            // Reason codes only: nothing secret, nothing about the caller.
+            Log::warning('Mobile calling session unavailable', ['business_id' => $business->id, 'reason' => $e->reason]);
+
             return $this->fail($e->reason, $e->getMessage(), 503);
-        } catch (\Throwable) {
+        } catch (\Throwable $e) {
+            Log::warning('Mobile calling session failed', ['business_id' => $business->id, 'exception' => $e::class]);
+
             return $this->fail('browser_calling_unavailable', 'Calling is not available right now.', 503);
         }
 
@@ -409,6 +416,7 @@ class MobileVoiceController extends MobileController
             'channel' => $call->channel,
             'outcome' => $call->outcome,
             'failure_code' => $call->failure_code,
+            'hangup_cause' => $call->hangup_cause, // the provider's reason (timeout, call_rejected, normal_clearing...): shown in test-build diagnostics
             'initiated_at' => $call->initiated_at?->toIso8601String(),
             'answered_at' => $call->answered_at?->toIso8601String(),
             'ended_at' => $call->ended_at?->toIso8601String(),

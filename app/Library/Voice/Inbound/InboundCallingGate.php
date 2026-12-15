@@ -27,6 +27,14 @@ final class InboundCallingGate
             && str_starts_with((string) (config('messaging.voice.webhook_url') ?: route('webhooks.telnyx_voice')), 'https://');
     }
 
+    /** An agency's OWN Telnyx account carries the call, so the platform's Telnyx key and connection are not required. */
+    public function byoEnabled(): bool
+    {
+        return (bool) config('messaging.voice.inbound.enabled')
+            && (bool) config('messaging.voice.customer_calls.enabled')
+            && (bool) config('messaging.voice.browser.enabled');
+    }
+
     /** Whether inbound calling may run for this Business: platform-wide, with no per-Business approval. */
     public function available(Business $business): bool
     {
