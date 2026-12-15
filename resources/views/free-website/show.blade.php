@@ -6,19 +6,29 @@
 @php
     $arrow = '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="#2A0F0D" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
     $cal = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><rect x="3.500" y="5" width="17" height="15.500" rx="2.500"/><path d="M3.500 10h17M8 3v4M16 3v4"/></svg>';
-    $bar = '<div class="bbar"><i style="background:#E3A39C"></i><i style="background:#E8CF9A"></i><i style="background:#A9CFB2"></i><span style="flex:1;margin-left:12px;height:22px;border-radius:11px;background:#FFFFFF;font-size:12.5px;color:#8A817C;display:flex;align-items:center;padding:0 12px">yourphotobooth.com</span></div>';
-    $nav = '<span style="position:absolute;top:16px;left:20px;right:20px;display:flex;align-items:center;gap:16px;font-size:13.5px;font-weight:600;color:rgba(255,255,255,.9);text-shadow:0 1px 6px rgba(0,0,0,.4)"><b style="color:#FFFFFF;font-size:16px;flex:1">Your Booth Co.</b>Packages<span>Gallery</span><span>Reviews</span></span>';
-    $headline = '<div style="padding:18px 22px;display:flex;align-items:center;gap:14px;flex-wrap:wrap"><b style="flex:1 1 220px;font-family:\'Playfair Display\',Georgia,serif;font-size:24px;line-height:1.15">Photo booths for weddings &amp; events</b><span style="display:inline-flex;align-items:center;gap:8px;background:#B4514A;color:#FFFFFF;border-radius:12px;padding:0 16px;height:48px;font-size:15.5px;font-weight:800;white-space:nowrap">'.$cal.'Check your date</span></div>';
+    $bar = '<div class="bbar"><i style="background:#E3A39C"></i><i style="background:#E8CF9A"></i><i style="background:#A9CFB2"></i><span style="flex:1;margin-left:12px;height:22px;border-radius:11px;background:#FFFFFF;font-size:12.5px;color:#8A817C;display:flex;align-items:center;padding:0 12px">'.e($n['website.example_domain']).'</span></div>';
+    $nav = '<span style="position:absolute;top:16px;left:20px;right:20px;display:flex;align-items:center;gap:16px;font-size:13.5px;font-weight:600;color:rgba(255,255,255,.9);text-shadow:0 1px 6px rgba(0,0,0,.4)"><b style="color:#FFFFFF;font-size:16px;flex:1">'.e($n['website.example_brand']).'</b>Packages<span>Gallery</span><span>Reviews</span></span>';
+    $headline = '<div style="padding:18px 22px;display:flex;align-items:center;gap:14px;flex-wrap:wrap"><b style="flex:1 1 220px;font-family:\'Playfair Display\',Georgia,serif;font-size:24px;line-height:1.15">'.e($n['website.example_headline']).'</b><span style="display:inline-flex;align-items:center;gap:8px;background:#B4514A;color:#FFFFFF;border-radius:12px;padding:0 16px;height:48px;font-size:15.5px;font-weight:800;white-space:nowrap">'.$cal.'Check your date</span></div>';
 @endphp
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Free photo booth website preview — MotionGrove</title>
-    <meta name="description" content="A free website preview for photo booth owners, built around your event photos and packages, with a form where customers can check their date.">
+    <title>{{ $n['seo.website_title'] }}</title>
+    <meta name="description" content="{{ $n['seo.website_description'] }}">
     <link rel="canonical" href="{{ $canonical }}">
     <meta name="robots" content="noindex, nofollow">
+@if ($n['id.og'])
+{{-- Open Graph / Twitter card: only for niches that opt in (id.og), so the original photo booth page's head is unchanged. --}}
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="MotionGrove">
+    <meta property="og:title" content="{{ $n['seo.website_title'] }}">
+    <meta property="og:description" content="{{ $n['seo.website_description'] }}">
+    <meta property="og:url" content="{{ $canonical }}">
+    <meta property="og:image" content="{{ app(\App\Library\Marketing\MarketingSite::class)->asset((string) config('marketing.site.og_image')) }}">
+    <meta name="twitter:card" content="summary">
+@endif
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <link rel="icon" href="{{ asset('marketing/img/mg-mark.png') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -36,15 +46,15 @@
 <main>
 <section class="dark"><div class="wrap hero2">
 <div style="display:flex;flex-direction:column;gap:20px;min-width:0">
-<span class="aud">FOR PHOTO BOOTH OWNERS</span>
-<h1 style="font-family:'Playfair Display',Georgia,serif;font-size:64px;line-height:1.02;letter-spacing:-.02em;font-weight:800">Your photo booth website. <span style="color:#E2B868;font-style:italic">On us.</span></h1>
-<p style="font-size:19px;line-height:1.55;color:rgba(247,239,227,.9)">We'll build your site with your event photos, packages, and a form where customers can check their date. The build is free, and your first 12 months of hosting are included.</p>
+<span class="aud">{{ $n['website.audience'] }}</span>
+<h1 style="font-family:'Playfair Display',Georgia,serif;font-size:64px;line-height:1.02;letter-spacing:-.02em;font-weight:800">{{ $n['website.h1'] }} <span style="color:#E2B868;font-style:italic">On us.</span></h1>
+<p style="font-size:19px;line-height:1.55;color:rgba(247,239,227,.9)">{{ $n['website.lead'] }}</p>
 <div style="display:flex;flex-direction:column;gap:12px;align-items:flex-start"><a class="gbtn" href="#request" data-cta="hero">Get my free website preview{!! $arrow !!}</a>
 <span style="font-size:15px;color:rgba(247,239,227,.75)">Send Matt your details, then pick a time to see your preview with him.</span></div>
 </div>
 <div style="min-width:0"><div style="position:relative"><span class="exlab">Example website</span><div class="browser">
 {!! $bar !!}
-<div style="position:relative;height:320px;overflow:hidden"><img src="{{ asset('marketing/img/free-website/example-hero.jpg') }}" alt="Guests having fun at a photo booth" width="1600" height="1039" style="width:100%;height:100%;object-fit:cover;object-position:center 28%;display:block">{!! $nav !!}</div>
+<div style="position:relative;height:320px;overflow:hidden"><img src="{{ asset($n['website.hero_image']) }}" alt="{{ $n['website.image_alt'] }}" width="1600" height="1039" style="width:100%;height:100%;object-fit:cover;object-position:center 28%;display:block">{!! $nav !!}</div>
 {!! $headline !!}</div></div></div>
 </div></section>
 
@@ -55,14 +65,14 @@
 @endif
 
 <section class="sec" data-step-section="get" style="padding-top:72px;padding-bottom:56px" aria-labelledby="ex2"><div class="wrap" style="display:flex;flex-direction:column;gap:32px;align-items:center">
-<div style="text-align:center;display:flex;flex-direction:column;gap:10px;max-width:720px"><span class="eyebrow">What you get</span><h2 id="ex2">Show your packages and let customers check their date.</h2><p class="lead" style="font-size:18px">Clear package choices and a date-check form, so customers can ask without hunting through Instagram.</p></div>
+<div style="text-align:center;display:flex;flex-direction:column;gap:10px;max-width:720px"><span class="eyebrow">What you get</span><h2 id="ex2">{{ $n['website.get_h2'] }}</h2><p class="lead" style="font-size:18px">{{ $n['website.get_lead'] }}</p></div>
 <div style="width:100%;max-width:820px"><div style="position:relative"><span class="exlab">Example website</span><div class="browser">
 {!! $bar !!}
-<div class="crop-m" style="position:relative;height:360px;overflow:hidden"><img src="{{ asset('marketing/img/free-website/example-packages.jpg') }}" alt="Guests having fun at a photo booth" width="1600" height="1066" loading="lazy" style="width:100%;height:100%;object-fit:cover;object-position:center 25%;display:block">{!! $nav !!}</div>
+<div class="crop-m" style="position:relative;height:360px;overflow:hidden"><img src="{{ asset($n['website.packages_image']) }}" alt="{{ $n['website.image_alt'] }}" width="1600" height="1066" loading="lazy" style="width:100%;height:100%;object-fit:cover;object-position:center 25%;display:block">{!! $nav !!}</div>
 <div class="crop-m">{!! $headline !!}</div>
 <div style="padding:18px 22px 22px;display:flex;flex-direction:column;gap:12px"><span style="font-size:12px;font-weight:800;letter-spacing:.08em;color:#8A817C">PACKAGES</span>
 <div style="display:flex;gap:10px">
-@foreach ([['Classic', '2 hrs · prints'], ['Glam', '3 hrs · backdrop'], ['Corporate', 'Branded prints']] as [$pn, $pd])
+@foreach ($n['website.packages'] as [$pn, $pd])
 <div style="flex:1;border:1px solid #EFE8E1;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:4px"><b style="font-size:14px">{{ $pn }}</b><span style="font-size:12.5px;color:#6B625E">{{ $pd }}</span></div>
 @endforeach
 </div>
@@ -71,8 +81,8 @@
 
 <section class="sec" style="background:#FFFFFF;border-top:1px solid #EAE4DE;border-bottom:1px solid #EAE4DE;padding-top:64px;padding-bottom:64px" aria-labelledby="how"><div class="wrap" style="display:flex;flex-direction:column;gap:26px">
 <h2 id="how" style="text-align:center">How it works</h2><div class="steps3">
-<div class="st3"><span class="n">1</span><b>Tell us about your booth business.</b></div>
-<div class="st3"><span class="n">2</span><b>We build a preview around your photos, packages, and the events you want.</b></div>
+<div class="st3"><span class="n">1</span><b>{{ $n['website.step1'] }}</b></div>
+<div class="st3"><span class="n">2</span><b>{{ $n['website.step2'] }}</b></div>
 <div class="st3"><span class="n">3</span><b>See it with Matt or by email, then decide whether you want to use it.</b></div>
 </div></div></section>
 
@@ -82,10 +92,10 @@
      data-save="{{ $endpoints['save'] }}" data-thanks="{{ $thanks ? '1' : '0' }}" data-thanks-url="{{ $thanksUrl }}" data-form-url="{{ $formUrl }}" data-pixel="{{ empty($pixelId) ? '0' : '1' }}" data-tags="{{ json_encode((object) $tags) }}" data-calendar="{{ $calendarAvailable ? '1' : '0' }}">
 
 <form data-view="form" method="post" action="{{ $endpoints['save'] }}" novalidate style="display:flex;flex-direction:column;gap:18px">
-<div style="display:flex;flex-direction:column;gap:6px"><span class="eyebrow">Free website preview</span><h2 style="font-size:32px">Tell us about your booth business</h2><p style="font-size:15.5px;color:#6B625E">Takes about a minute. Next you&rsquo;ll pick a time to see your website with Matt.</p></div>
+<div style="display:flex;flex-direction:column;gap:6px"><span class="eyebrow">Free website preview</span><h2 style="font-size:32px">{{ $n['website.form_h2'] }}</h2><p style="font-size:15.5px;color:#6B625E">Takes about a minute. Next you&rsquo;ll pick a time to see your website with Matt.</p></div>
 <div class="hp" aria-hidden="true"><label>Leave this empty <input type="text" name="review_hp" tabindex="-1" autocomplete="off"></label></div>
 <label class="fl2" for="fw-name"><span class="l">Name</span><input class="in2" id="fw-name" name="name" type="text" placeholder="Your name" autocomplete="name" autocapitalize="words" enterkeyhint="next" maxlength="120" required></label>
-<label class="fl2" for="fw-email"><span class="l">Email address</span><input class="in2" id="fw-email" name="email" type="email" placeholder="you@yourbooth.com" autocomplete="email" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" maxlength="190" required></label>
+<label class="fl2" for="fw-email"><span class="l">Email address</span><input class="in2" id="fw-email" name="email" type="email" placeholder="{{ $n['website.email_ph'] }}" autocomplete="email" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" maxlength="190" required></label>
 <label class="fl2" for="fw-phone"><span class="l">Phone number</span><input class="in2" id="fw-phone" name="phone" type="tel" inputmode="tel" placeholder="(555) 123-4567" autocomplete="tel" enterkeyhint="done" maxlength="30" required></label>
 <p role="alert" data-error style="color:#A3352A;font-weight:700;font-size:15px;margin:0" hidden></p>
 <button type="submit" class="rbtn" style="width:100%">Request my free preview<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>

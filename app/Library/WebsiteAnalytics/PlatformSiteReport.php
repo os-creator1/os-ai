@@ -25,15 +25,19 @@ final class PlatformSiteReport
     public function __construct(private readonly AnalyticsReport $reports) {}
 
     /** @return array<string, mixed> */
-    public function build(WebsiteAnalyticsProperty $property, ?string $range, string $timezone): array
+    public function build(WebsiteAnalyticsProperty $property, ?string $range, string $timezone, ?string $site = null): array
     {
-        $report = $this->reports->build($property, $range === null || $range === '' ? self::DEFAULT_RANGE : $range, $timezone);
+        $known = (new MarketingSites())->domains();
+        $site = $site !== null && in_array($site, $known, true) ? $site : null;
+        $report = $this->reports->build($property, $range === null || $range === '' ? self::DEFAULT_RANGE : $range, $timezone, $site, null, null, $known);
 
         $storage = (string) config('app.timezone', 'UTC');
         $from = CarbonImmutable::parse($report['from'])->setTimezone($storage)->toDateTimeString();
         $to = CarbonImmutable::parse($report['to'])->setTimezone($storage)->toDateTimeString();
 
-        $window = fn () => WebsiteAnalyticsEvent::query()->where('property_id', $property->id)->whereBetween('occurred_at', [$from, $to]);
+        // One marketing website (its domain) or all of them combined; events from before domains were recorded only show in "all".
+        $window = fn () => WebsiteAnalyticsEvent::query()->where('property_id', $property->id)->whereBetween('occurred_at', [$from, $to])
+            ->when($site !== null, fn ($q) => $q->where('landing', $site));
 
         // Landing page = the page a visit's first page view (in this range) was on.
         $landings = $seen = $campaigns = $landingOf = [];
@@ -43,8 +47,9 @@ final class PlatformSiteReport
 
             if (! isset($seen[$session])) {
                 $seen[$session] = true;
-                $landingOf[$session] = (string) ($event->path ?? '/');
-                $path = (string) ($event->path ?? '/');
+                // Combined view: a page is named with its website's domain, so "/" of each website stays its own row.
+                $path = ($site === null && $event->landing !== null ? $event->landing : '') . (string) ($event->path ?? '/');
+                $landingOf[$session] = $path;
                 $landings[$path] ??= ['path' => $path, 'visits' => 0, 'visitors' => []];
                 $landings[$path]['visits']++;
                 $landings[$path]['visitors'][$visitor] = true;
@@ -89,6 +94,8 @@ final class PlatformSiteReport
         }
 
         return $report + [
+            'site' => $site,
+            'sites' => (new MarketingSites())->options(),
             'steps' => $base > 0 ? ['base' => $base, 'rows' => $steps] : null,
             'landing_pages' => array_slice($landingRows, 0, 10),
             'utm_campaigns' => array_slice($campaignRows, 0, 12),

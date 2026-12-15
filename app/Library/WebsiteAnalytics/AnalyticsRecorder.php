@@ -56,6 +56,7 @@ final class AnalyticsRecorder
     public function __construct(
         private readonly AnalyticsProperties $properties,
         private readonly AnalyticsCampaignLinks $campaigns,
+        private readonly MarketingSites $sites = new MarketingSites(),
     ) {}
 
     /** True when this request is a bot, a link-preview fetcher, a prefetch, or the visitor opted out (GPC/DNT). */
@@ -158,7 +159,7 @@ final class AnalyticsRecorder
             'visitor_id' => $visitor,
             'session_id' => $session,
             'path' => $path,
-            'landing' => $this->landing($property, $path),
+            'landing' => $property->owner_type === WebsiteAnalyticsProperty::OWNER_PLATFORM ? $this->sites->domainForRequest($request) : $this->landing($property, $path),
             'referrer_host' => $this->referrerHost($payload['r'] ?? null, $request, $property),
             'campaign_id' => $campaign?->id,
             'subject_type' => $subjectType,
@@ -210,7 +211,7 @@ final class AnalyticsRecorder
                 'visitor_id' => $this->hex($request->input('mg_v')),
                 'session_id' => $this->hex($request->input('mg_s')),
                 'path' => null,
-                'landing' => $this->landing($property, null),
+                'landing' => $property->owner_type === WebsiteAnalyticsProperty::OWNER_PLATFORM ? $this->visitDomain($property, $this->hex($request->input('mg_s'))) : $this->landing($property, null),
                 'referrer_host' => null,
                 'campaign_id' => $campaign?->id,
                 'subject_type' => 'appointment',
@@ -219,6 +220,21 @@ final class AnalyticsRecorder
         } catch (\Throwable $e) {
             report($e);
         }
+    }
+
+    /**
+     * The marketing website a confirmed booking belongs to: the one the visit STARTED on. The booking page is on the main domain, but
+     * the visit (same anonymous session id, carried by the opaque handoff) began on the photo booth or photographer domain, so
+     * the booking is credited there, once: the booking row is deduped per appointment, whichever domain it is reported under.
+     */
+    private function visitDomain(WebsiteAnalyticsProperty $property, ?string $session): ?string
+    {
+        if ($session === null) {
+            return null;
+        }
+
+        return WebsiteAnalyticsEvent::query()->where('property_id', $property->id)->where('session_id', $session)
+            ->whereNotNull('landing')->orderBy('id')->value('landing');
     }
 
     /** @param array<string, mixed> $attributes */
@@ -278,7 +294,7 @@ final class AnalyticsRecorder
         // Our own pages are not a "source": the platform and marketing hosts, and the measured website's OWN domains (a customer
         // domain's beacon is sent to the platform host, so the request host alone cannot tell on-site navigation apart).
         $own = array_filter([strtolower((string) $request->getHost()), strtolower((string) parse_url((string) config('app.url'), PHP_URL_HOST))]);
-        $own = array_merge($own, array_map('strtolower', (array) config('marketing.hosts', [])), array_map('strtolower', (array) config('marketing.landing.photobooth_hosts', [])));
+        $own = array_merge($own, array_map('strtolower', (array) config('marketing.hosts', [])), \App\Library\Marketing\Niche::allHosts());
 
         if ($property->owner_type === WebsiteAnalyticsProperty::OWNER_WEBSITE && $property->website_id !== null) {
             $own = array_merge($own, \App\Models\WebsiteDomain::query()->where('website_id', $property->website_id)->pluck('domain')->map(fn ($d) => strtolower((string) $d))->all());

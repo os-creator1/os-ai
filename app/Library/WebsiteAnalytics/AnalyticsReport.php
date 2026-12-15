@@ -44,7 +44,7 @@ final class AnalyticsReport
      * @param  ?string  $campaign  a WebsiteAnalyticsCampaign token of this property's workspace, 'direct', or null for all
      * @return array<string, mixed>
      */
-    public function build(WebsiteAnalyticsProperty $property, string $range, string $timezone, ?string $landing = null, ?string $campaign = null, ?CarbonInterface $now = null): array
+    public function build(WebsiteAnalyticsProperty $property, string $range, string $timezone, ?string $landing = null, ?string $campaign = null, ?CarbonInterface $now = null, array $knownLandings = []): array
     {
         $range = self::normalizeRange($range);
         $tz = in_array($timezone, timezone_identifiers_list(), true) ? $timezone : (string) config('app.timezone', 'UTC');
@@ -66,6 +66,9 @@ final class AnalyticsReport
         }
 
         $landings = WebsiteAnalyticsEvent::query()->where('property_id', $property->id)->whereNotNull('landing')->distinct()->orderBy('landing')->pluck('landing')->all();
+        // $knownLandings: landings the caller offers even before they have an event (the Platform Owner's list of websites).
+        $landings = array_values(array_unique(array_merge($landings, $knownLandings)));
+        sort($landings);
         $landing = $landing !== null && in_array($landing, $landings, true) ? $landing : null;
 
         $query = WebsiteAnalyticsEvent::query()
