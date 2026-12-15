@@ -7,6 +7,7 @@ import type { CallInvite, LiveCall, PlaceTarget } from '../api/voice';
 import { useAuth } from '../auth/AuthContext';
 import type { LegState, VoiceClient, VoiceClientFactory, VoiceLeg } from './voiceClient';
 import { nativeCalls } from './native/registry';
+import { dismissCallNotifications } from '../notifications/callCleanup';
 import { getNativeToken } from './native/token';
 import { enableNativeCalls } from './native/register';
 
@@ -95,6 +96,7 @@ export function CallManager({ children, createClient, ensureMic = defaultEnsureM
     try { legRef.current?.hangup(); } catch { /* already ended */ }
     legRef.current = null;
     pendingOutRef.current = null;
+    if (callRef.current?.direction === 'inbound') void dismissCallNotifications(callRef.current.callUid ?? null); // an over call leaves no alert behind
     setCall((c) => (c ? { ...c, phase: 'ended', message: message ?? c.message, legReady: false, callback } : c));
   }, []);
 
@@ -150,7 +152,9 @@ export function CallManager({ children, createClient, ensureMic = defaultEnsureM
       patch({ legReady: true });
       return;
     }
-    if (cur0 && cur0.phase !== 'ended' && cur0.phase !== 'idle' && !pendingOutRef.current) { leg.hangup(); return; } // busy
+    // Busy with another call: never reject from here. On the provider a pre-answer hang-up is a USER_BUSY for the SHARED call leg, which
+    // would end it for the phone that is really answering it. The server rings out; this socket just ignores the invitation.
+    if (cur0 && cur0.phase !== 'ended' && cur0.phase !== 'idle' && !pendingOutRef.current) return;
     const out = pendingOutRef.current;
     if (out && Date.now() - out.at < PENDING_OUT_MS) {
       // The staff-first leg of a call THIS person just placed: answer it so the server can dial the contact.
@@ -160,14 +164,16 @@ export function CallManager({ children, createClient, ensureMic = defaultEnsureM
       try { await leg.answer(); } catch { finish('Could not connect your phone audio. Try again.'); }
       return;
     }
-    if (!scope) { leg.hangup(); return; }
+    if (!scope) return;
     // The OS call screen (CallKit / Telecom) is resolving this very call: it owns the audio. Stay out WITHOUT rejecting: a reject from this
     // socket could end the call for the native one too.
-    if (nativeCalls.busy()) return;
+    // With the OS call layer installed it owns every incoming call (answer, audio, ring, timers): this second socket on the same credential
+    // must not also present or answer it. (The poll in checkIncoming remains the fallback when no wake-up ever arrives.)
+    if (nativeCalls.busy() || nativeCalls.isActive()) return;
     let ringing: LiveCall[] = [];
     try { ringing = await api.callsIncoming(scope); } catch { /* treated as not ringing */ }
     const first = ringing[0];
-    if (!first) { leg.hangup(); return; } // never answer a leg the server does not say is ringing this person
+    if (!first) return; // never answer (or reject: that is a USER_BUSY for the shared leg) an invitation the server does not say rings this person
     if (nativeCalls.handles(first.id)) return;
     legRef.current = leg;
     setCall({ phase: 'incoming', direction: 'inbound', callUid: first.id, name: first.contact?.name ?? null, phone: first.contact?.phone ?? first.caller, muted: false, connectedAt: null, message: null, legReady: true });
@@ -310,7 +316,7 @@ export function CallManager({ children, createClient, ensureMic = defaultEnsureM
       if (open) { setInvite(open); return; }
     }
     const ringing = await api.callsIncoming(scope).catch(() => [] as LiveCall[]);
-    if (ringing[0] && !callRef.current && !nativeCalls.handles(ringing[0].id)) {
+    if (ringing[0] && !callRef.current && !nativeCalls.handles(ringing[0].id) && !nativeCalls.busy()) {
       const c = ringing[0];
       setCall({ phase: 'incoming', direction: 'inbound', callUid: c.id, name: c.contact?.name ?? null, phone: c.contact?.phone ?? c.caller, muted: false, connectedAt: null, message: null, legReady: legRef.current !== null });
     }

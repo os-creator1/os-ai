@@ -51,16 +51,15 @@ class SendMobileCallPush implements ShouldQueue
             return;
         }
 
-        // An agency's own Telnyx account cannot wake the phone for us (the push key lives in THEIR account), so our own push always goes.
         // A phone with a native call address is rung by Telnyx's own VoIP push (CallKit / ConnectionService): a second visible notification would double-ring it.
-        $push->sendIncomingCall($recipients->pushDevicesFor($user)->filter(fn ($d) => $call->agency_prospecting_channel_id !== null ? true : ! $this->nativelyReachable($d, $user, $business)), 'call:' . $call->uid, (string) $business->uid, (string) $call->uid);
+        $push->sendIncomingCall($recipients->pushDevicesFor($user)->filter(fn ($d) => ! $this->nativelyReachable($d, $user, $business, (int) $call->agency_prospecting_channel_id)), 'call:' . $call->uid, (string) $business->uid, (string) $call->uid);
     }
 
     /** Telnyx will wake this phone for this call only when it is registered for this Business AND this person has a live credential there. */
-    private function nativelyReachable(\App\Models\MobileDevice $device, User $user, Business $business): bool
+    private function nativelyReachable(\App\Models\MobileDevice $device, User $user, Business $business, int $channelId = 0): bool
     {
         return ! empty($device->voip_token) && (string) $device->voip_business_uid === (string) $business->uid
             && \App\Models\BusinessVoiceBrowserCredential::query()->where('business_id', $business->id)->where('user_id', $user->id)
-                ->where('agency_prospecting_channel_id', 0)->where('expires_at', '>', now())->exists();
+                ->where('agency_prospecting_channel_id', $channelId)->where('expires_at', '>', now())->exists();
     }
 }

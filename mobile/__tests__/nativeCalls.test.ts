@@ -24,9 +24,10 @@ function fakeLeg() {
   return { leg: leg as VoiceLeg & typeof leg, state: (s: LegState) => cb?.(s) };
 }
 
-function setup(over: { ctx?: NativeCtx | null; ringing?: any[]; answer?: () => Promise<unknown>; mic?: boolean; connect?: () => Promise<void>; detail?: () => Promise<any> } = {}) {
+function setup(over: { cleanup?: jest.Mock; ctx?: NativeCtx | null; ringing?: any[]; answer?: () => Promise<unknown>; mic?: boolean; connect?: () => Promise<void>; detail?: () => Promise<any> } = {}) {
   const f = fakeUi();
   const order: string[] = [];
+  const steps: string[] = [];
   const api: NativeApi & Record<string, jest.Mock> = {
     callSession: jest.fn(async () => ({ login_token: 'jwt' })),
     callsIncoming: jest.fn(async () => over.ringing ?? [CALL]),
@@ -42,21 +43,22 @@ function setup(over: { ctx?: NativeCtx | null; ringing?: any[]; answer?: () => P
   const timers: Array<{ fn: () => void; ms: number; id: number; every: boolean }> = [];
   let id = 0;
   const deps: NativeDeps = {
-    ui: f.ui, loadContext: async () => (over.ctx === undefined ? CTX : over.ctx), createApi: () => api, createClient: () => client, pushToken: () => 'wake-token', ensureMic: async () => over.mic ?? true,
+    ui: f.ui, loadContext: async () => (over.ctx === undefined ? CTX : over.ctx), createApi: () => api, createClient: () => client, pushToken: () => 'wake-token', ensureMic: async () => over.mic ?? true, cleanup: over.cleanup ?? (async () => 0), trace: (st) => { steps.push(st); },
     setTimeout: (fn, ms) => { timers.push({ fn, ms, id: ++id, every: false }); return id; }, clearTimeout: (h) => { const i = timers.findIndex((t) => t.id === h); if (i >= 0) timers.splice(i, 1); },
     setInterval: (fn, ms) => { timers.push({ fn, ms, id: ++id, every: true }); return id; }, clearInterval: (h) => { const i = timers.findIndex((t) => t.id === h); if (i >= 0) timers.splice(i, 1); },
   };
   const c = createNativeCallController(deps);
   const flush = async () => { for (let i = 0; i < 8; i++) await Promise.resolve(); };
   const ring = async (leg = fakeLeg()) => { await c.handleWake(parseWake({ metadata: { call_id: UUID, caller_number: '+14155552671' } })!); await flush(); onLeg!(leg.leg); await flush(); return leg; };
-  return { ...f, api, client, c, timers, order, ring, flush, tick: async (ms: number) => { for (const t of [...timers].filter((x) => x.every && x.ms <= ms)) t.fn(); await flush(); } };
+  return { ...f, api, client, c, timers, order, steps, ring, flush, tick: async (ms: number) => { for (const t of [...timers].filter((x) => x.every && x.ms <= ms)) t.fn(); await flush(); } };
 }
 
 beforeEach(() => nativeCalls.releaseAll());
 
 describe('wake-up payloads', () => {
   it('reads PushKit and FCM shapes, keeps only an id and display hints, and ignores anything that is not a call', () => {
-    expect(parseWake({ metadata: { call_id: UUID, caller_name: 'Jane', caller_number: '+1415' } })).toMatchObject({ uuid: UUID, name: 'Jane', number: '+1415' });
+    // The push's number/name are the provider's routing leg (our OWN line): never read.
+    expect(parseWake({ metadata: { call_id: UUID, caller_name: 'Jane', caller_number: '+1415' } })).toMatchObject({ uuid: UUID, name: null, number: null });
     expect(parseWake({ data: { metadata: JSON.stringify({ call_id: UUID, caller_number: '+1415' }) } })).toMatchObject({ uuid: UUID });
     expect(parseWake({ dataString: JSON.stringify({ metadata: { call_id: UUID } }) })).toMatchObject({ uuid: UUID });
     expect(parseWake({ metadata: { call_id: 'not-a-uuid' } })).toBeNull(); // the iOS shim reports-and-ends such a push; JS never invents an id
@@ -72,7 +74,7 @@ describe('native incoming call controller', () => {
   it('shows the call screen immediately, then names the caller and Business from the SERVER, and connects Telnyx with the wake address', async () => {
     const t = setup();
     await t.c.handleWake(parseWake({ metadata: { call_id: UUID, caller_number: '+14155552671' } })!);
-    expect(t.ui.displayIncoming).toHaveBeenCalledWith(UUID, '+14155552671', '+14155552671');
+    expect(t.ui.displayIncoming).toHaveBeenCalledWith(UUID, 'Incoming call', 'Incoming call'); // never the push's number
     await t.flush();
     expect(t.client.processPush).toHaveBeenCalled();
     expect(t.client.connect).toHaveBeenCalledWith('jwt', { pushToken: 'wake-token' });
@@ -81,11 +83,15 @@ describe('native incoming call controller', () => {
     expect(nativeCalls.handles(CALL.id)).toBe(true);
   });
 
-  it('answering claims with the server FIRST, then answers the audio leg, and reports connected', async () => {
-    const t = setup(); const { leg } = await t.ring();
+  it('answering claims with the server FIRST, then answers the audio leg, and reports connected only once the server confirms the bridge', async () => {
+    let state: any = { ui_state: 'ringing' };
+    const t = setup({ detail: async () => state }); const { leg } = await t.ring();
     leg.answer.mockImplementation(async () => { t.order.push('audio'); });
     t.answer(); await t.flush();
     expect(t.order).toEqual(['claim', 'audio']);
+    expect(t.ui.setCallConnected).not.toHaveBeenCalled(); // the SDK promise resolving is not a connected call
+    state = { ui_state: 'connected' };
+    await t.tick(1000);
     expect(t.ui.setCallConnected).toHaveBeenCalledWith(UUID);
     t.mute(true); expect(leg.setMuted).toHaveBeenCalledWith(true);
   });
@@ -180,7 +186,9 @@ describe('native incoming call controller', () => {
   });
 
   it('hanging up a connected call ends it on the server', async () => {
-    const t = setup(); await t.ring(); t.answer(); await t.flush();
+    let state: any = { ui_state: 'ringing' };
+    const t = setup({ detail: async () => state }); await t.ring(); t.answer(); await t.flush();
+    state = { ui_state: 'connected' }; await t.tick(1000);
     t.hangupFromOs(); await t.flush();
     expect(t.api.hangupCall).toHaveBeenCalledWith(CALL.id);
     expect(t.api.declineCall).not.toHaveBeenCalled();
@@ -208,7 +216,6 @@ describe('native incoming call controller', () => {
     expect(t.client.connect).toHaveBeenCalledTimes(1);
     const second = fakeLeg();
     (t.client.onIncomingLeg as jest.Mock).mock.calls[0][0](second.leg); await t.flush();
-    expect(t.api.callsIncoming).toHaveBeenCalledTimes(1);
     t.answer(); await t.flush();
     expect(t.api.answerCall).toHaveBeenCalledTimes(1);
   });
@@ -251,6 +258,103 @@ describe('native incoming call controller', () => {
     expect(t.ui.end).toHaveBeenCalled();
     expect(t.c.activeCount()).toBe(0);
     expect(nativeCalls.busy()).toBe(false);
+  });
+});
+
+describe('incoming call lifecycle: timers, connection, identity, cleanup', () => {
+  const connectedState = { ui_state: 'connected' as const };
+
+  it('answering cancels the ring-wait deadline: it can never hang up a call that is being answered or connected', async () => {
+    let state: any = { ui_state: 'ringing' };
+    const t = setup({ detail: async () => state }); await t.ring();
+    expect(t.timers.some((x) => !x.every && x.ms >= 45_000)).toBe(true); // the ring window (>= 45s) is armed while ringing
+    t.answer(); await t.flush();
+    state = connectedState; await t.tick(1000);
+    expect(t.ui.setCallConnected).toHaveBeenCalled();
+    expect(t.timers.filter((x) => !x.every)).toEqual([]); // nothing left that could end a connected call after 30s, 45s or minutes
+    expect(t.ui.end).not.toHaveBeenCalled();
+  });
+
+  it('an answer whose audio never comes up is bounded: reported failed, the server call released, the leg closed, never left on Connecting', async () => {
+    const t = setup(); const { leg } = await t.ring();
+    leg.answer.mockImplementation(() => new Promise(() => undefined)); // the SDK never finishes answering
+    t.answer(); await t.flush();
+    expect(t.ui.setCallConnected).not.toHaveBeenCalled();
+    const bound = t.timers.find((x) => !x.every && x.ms <= 25_000);
+    expect(bound).toBeDefined();
+    bound!.fn(); await t.flush();
+    expect(t.api.hangupCall).toHaveBeenCalledWith(CALL.id);
+    expect(leg.hangup).toHaveBeenCalled();
+    expect(t.ui.end).toHaveBeenCalledWith(UUID, 'failed');
+    expect(t.steps).toContain('answer timed out: audio or bridge did not come up');
+  });
+
+  it('an SDK answer that rejects fails cleanly and releases the server call', async () => {
+    const t = setup(); const { leg } = await t.ring();
+    leg.answer.mockRejectedValue(new Error('peer failed'));
+    t.answer(); await t.flush();
+    expect(t.api.hangupCall).toHaveBeenCalledWith(CALL.id);
+    expect(t.ui.end).toHaveBeenCalledWith(UUID, 'failed');
+    expect(t.ui.setCallConnected).not.toHaveBeenCalled();
+  });
+
+  it('the server ending a call that is still connecting (bridge failed / caller left) fails it instead of showing connected', async () => {
+    let state: any = { ui_state: 'ringing' };
+    const t = setup({ detail: async () => state }); await t.ring();
+    t.answer(); await t.flush();
+    state = { ui_state: 'failed' }; await t.tick(1000);
+    expect(t.ui.end).toHaveBeenCalledWith(UUID, 'failed');
+    expect(t.ui.setCallConnected).not.toHaveBeenCalled();
+  });
+
+  it('the provider leg ending while connecting is a failure, not "connected"', async () => {
+    const t = setup(); const l = await t.ring();
+    t.answer(); await t.flush();
+    l.state('ended'); await t.flush();
+    expect(t.ui.end).toHaveBeenCalledWith(UUID, 'failed');
+  });
+
+  it('the screen never shows the push number (our own line): neutral first, then the SERVER-named saved contact', async () => {
+    const t = setup();
+    await t.c.handleWake(parseWake({ metadata: { call_id: UUID, caller_number: '+18774120284', caller_name: '+18774120284' } })!);
+    expect(t.ui.displayIncoming).toHaveBeenCalledWith(UUID, 'Incoming call', 'Incoming call');
+    await t.flush(); // identity is resolved from the server even before the audio invitation arrives
+    expect(t.ui.updateDisplay).toHaveBeenCalledTimes(1);
+    expect(t.ui.updateDisplay).toHaveBeenCalledWith(UUID, '+14155552671', 'Jane Smith · Acme Plumbing', { name: 'Jane Smith', business: 'Acme Plumbing' });
+  });
+
+  it('identity is applied once: the late audio invitation or a duplicate push cannot overwrite it', async () => {
+    const t = setup(); await t.ring();
+    await t.c.handleWake(parseWake({ metadata: { call_id: UUID, caller_number: '+18774120284' } })!); await t.flush();
+    expect(t.ui.updateDisplay).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(t.ui.updateDisplay.mock.calls)).not.toContain('18774120284');
+  });
+
+  it('an unsaved caller shows the real number (never ours); a withheld caller shows a private label', async () => {
+    const t = setup({ ringing: [{ id: 'call-uid-0002', contact: null, caller: '+18336406767' }] }); await t.ring();
+    expect(t.ui.updateDisplay).toHaveBeenCalledWith(UUID, '+18336406767', '+1 (833) 640-6767 · Acme Plumbing', { name: '', business: 'Acme Plumbing' });
+    const w = setup({ ringing: [{ id: 'call-uid-0003', contact: null, caller: null }] }); await w.ring();
+    expect(w.ui.updateDisplay).toHaveBeenCalledWith(UUID, '', 'Private number · Acme Plumbing', { name: 'Private number', business: 'Acme Plumbing' });
+  });
+
+  it('every way a call ends removes its notification; answering removes it at once', async () => {
+    const cleanup = jest.fn(async () => 1);
+    const t = setup({ cleanup }); const l = await t.ring();
+    t.answer(); await t.flush();
+    expect(cleanup).toHaveBeenCalledWith(CALL.id); // answered: the incoming alert is replaced
+    cleanup.mockClear();
+    l.state('ended'); await t.flush();
+    expect(cleanup).toHaveBeenCalledWith(CALL.id); // ended: nothing left behind
+    const d = setup({ cleanup }); await d.ring(); cleanup.mockClear();
+    d.hangupFromOs(); await d.flush(); // declined
+    expect(cleanup).toHaveBeenCalledWith(CALL.id);
+  });
+
+  it('a late or duplicate wake-up for a finished call cannot ring again', async () => {
+    const t = setup(); const l = await t.ring();
+    l.state('ended'); await t.flush();
+    await t.c.handleWake(parseWake({ metadata: { call_id: UUID } })!); await t.flush();
+    expect(t.ui.displayIncoming).toHaveBeenCalledTimes(1);
   });
 });
 

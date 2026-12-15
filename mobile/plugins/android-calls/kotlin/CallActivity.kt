@@ -171,7 +171,7 @@ class CallActivity : Activity() {
         val title = Format.displayName(e.name, e.number)
         nameView.text = title
         avatarText.text = Format.initials(e.name, e.number)
-        val showNumber = title != Format.number(e.number)
+        val showNumber = e.number.isNotBlank() && title != Format.number(e.number)
         numberView.visibility = if (showNumber) View.VISIBLE else View.GONE
         numberView.text = Format.number(e.number)
         if (e.state == CallEngine.State.RINGING) {

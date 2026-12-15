@@ -6,8 +6,11 @@ import { createTelnyxClient } from '../telnyxClient';
 import { createNativeCallController, type NativeCallController } from './controller';
 import { bindIosAudioSession, createCallKeepUi, ensureMicPermission, nativeCallsAvailable, setupCallScreen } from './platform';
 import { getNativeToken } from './token';
+import { nativeCalls } from './registry';
 import type { NativeApi, NativeCtx } from './types';
 import { parseWake } from './wake';
+import { traceIncoming } from '../lineDiagnostics';
+import { dismissCallNotifications } from '../../notifications/callCleanup';
 
 export const WAKE_TASK = 'motiongrove-call-wake';
 let controller: NativeCallController | null = null;
@@ -43,7 +46,10 @@ export function installNativeCalls(): void {
     ui, loadContext, createApi: createNativeApi, createClient: createTelnyxClient, pushToken: getNativeToken, ensureMic: ensureMicPermission,
     setTimeout: (f, ms) => setTimeout(f, ms), clearTimeout: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),
     setInterval: (f, ms) => setInterval(f, ms), clearInterval: (h) => clearInterval(h as ReturnType<typeof setInterval>),
+    trace: (step) => traceIncoming(step),
+    cleanup: dismissCallNotifications,
   });
+  nativeCalls.setActive(true);
   void setupCallScreen();
   bindIosAudioSession(ui);
   const wake = (raw: unknown) => { const p = parseWake(raw); if (p && controller) void controller.handleWake(p); return p; };

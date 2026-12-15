@@ -5,9 +5,13 @@
  */
 const owned = new Set<string>();
 let pendingUntil = 0;
+let active = false;
 const PENDING_MS = 12_000;
 
 export const nativeCalls = {
+  /** The OS call layer (CallKit / Telecom) is installed in this build: it owns every incoming call's audio; the in-app softphone never touches one. */
+  setActive(v: boolean) { active = v; },
+  isActive() { return active; },
   /** A call push has arrived and is being resolved. */
   markPending(now = Date.now()) { pendingUntil = now + PENDING_MS; },
   own(callUid: string) { owned.add(callUid); },

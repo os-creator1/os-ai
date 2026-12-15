@@ -288,6 +288,8 @@ return [
             'max_forward_secs_per_day' => (int) env('VOICE_INBOUND_MAX_FORWARD_SECS_PER_DAY', 3600),
             'max_forward_attempts_per_day' => (int) env('VOICE_INBOUND_MAX_FORWARD_ATTEMPTS_PER_DAY', 40),
             'forward_ring_secs' => (int) env('VOICE_FORWARD_RING_SECS', 45),
+            // After a phone claims a ringing call it has this long to bring its audio up; then the call ends as an 'answer_timeout' and both legs are released.
+            'answer_connect_secs' => (int) env('VOICE_ANSWER_CONNECT_SECS', 25),
             'browser_ring_secs_min' => 10,
             'browser_ring_secs_max' => 45,
             'browser_ring_secs_default' => (int) env('VOICE_INBOUND_RING_SECS_DEFAULT', 45),

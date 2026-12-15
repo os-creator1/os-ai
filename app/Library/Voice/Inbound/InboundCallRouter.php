@@ -73,6 +73,13 @@ final class InboundCallRouter
         $t === null ? $this->txBlocked = true : $this->tx = $t;
     }
 
+    /** Structured, privacy-safe trace of one inbound call (ids, counts, provider codes and timings only: never a number, name or credential). */
+    private function trace(BusinessVoiceCall|int $call, string $step, array $context = []): void
+    {
+        $id = $call instanceof BusinessVoiceCall ? $call->id : $call;
+        Log::info('inbound_call.' . $step, ['voice_call_id' => $id] + $context);
+    }
+
     /** @param array<string, mixed> $body */
     private function send(string $callControlId, string $action, array $body = [], string $key = ''): bool
     {
@@ -276,6 +283,7 @@ final class InboundCallRouter
             }
         }
 
+        $this->trace($call, 'ringing', ['byo' => $channel !== null, 'legs' => count($tokens)]);
         $this->advance($callId);
 
         return VoiceCallStatusRecorder::APPLIED;
@@ -374,6 +382,7 @@ final class InboundCallRouter
                 $leg->status = 'ended';
                 $leg->save();
                 if ($call->answered_at === null) {
+                    $this->trace($call, 'claimed_leg_hung_up_before_answer', ['cause' => $this->cause($payload), 'sip_code' => $payload['sip_hangup_cause'] ?? null, 'source' => $payload['hangup_source'] ?? null]);
                     // Claimed but the browser never connected the audio: a recorded miss, and the caller is released.
                     $this->finish($call, $at, 'missed', 'answer_failed', $payload);
                     $rejectCaller = $callerLeg;
@@ -432,7 +441,11 @@ final class InboundCallRouter
         return function () use ($caller, $legId, $others, $callId): void {
             $this->hangupAll($others);
             // Answer the caller only now that somebody has; then join the two legs. Either failing drops both.
-            if (! $this->send($caller, 'answer', [], 'answer') || ! $this->send($legId, 'bridge', ['call_control_id' => $caller], 'bridge')) {
+            $this->trace($callId, 'call_answered_webhook');
+            $answered = $this->send($caller, 'answer', [], 'answer');
+            $bridged = $answered && $this->send($legId, 'bridge', ['call_control_id' => $caller], 'bridge');
+            $this->trace($callId, 'bridge_result', ['caller_answer_ok' => $answered, 'bridge_ok' => $bridged]);
+            if (! $answered || ! $bridged) {
                 $this->send($legId, 'hangup', [], 'bridgefail');
                 $this->send($caller, 'hangup', [], 'bridgefail');
                 BusinessVoiceCall::query()->whereKey($callId)->whereIn('status', [BusinessVoiceCall::STATUS_ANSWERED])
@@ -454,6 +467,8 @@ final class InboundCallRouter
             }
             $this->bind($locked);
             if ($locked->claimed_leg_id !== null) {
+                $this->trace($locked, 'claim_refused', ['code' => 'already_answered']);
+
                 return ['ok' => false, 'code' => 'already_answered'];
             }
             $leg = $locked->legs()->where('kind', BusinessVoiceCallLeg::KIND_BROWSER)->where('user_id', $userId)->where('status', 'ringing')->lockForUpdate()->first();
@@ -462,7 +477,11 @@ final class InboundCallRouter
             }
             $locked->claimed_leg_id = $leg->id;
             $locked->answered_by_user_id = $userId;
+            // From the claim the phone has a bounded time to bring its audio up; the sweeper then ends the call as a recorded
+            // answer timeout (both legs hung up) instead of leaving the caller ringing and the phone on "Connecting".
+            $locked->ring_deadline_at = now()->addSeconds((int) config('messaging.voice.inbound.answer_connect_secs', 25));
             $locked->save();
+            $this->trace($locked, 'claimed', ['leg_id' => $leg->id, 'byo' => $locked->agency_prospecting_channel_id !== null, 'ringing_for_secs' => $locked->initiated_at === null ? null : (int) $locked->initiated_at->diffInSeconds(now())]);
             $leg->status = 'claimed';
             $leg->save();
             $others = $this->liveLegIds($locked, (int) $leg->id);
@@ -513,10 +532,10 @@ final class InboundCallRouter
     }
 
     /** The user hung up an answered call from the CRM: end every leg and close the record. */
-    public function userHangup(BusinessVoiceCall $call): BusinessVoiceCall
+    public function userHangup(BusinessVoiceCall $call, string $code = 'user_hangup'): BusinessVoiceCall
     {
         $ids = [];
-        DB::transaction(function () use ($call, &$ids): void {
+        DB::transaction(function () use ($call, $code, &$ids): void {
             $locked = BusinessVoiceCall::query()->whereKey($call->id)->lockForUpdate()->first();
             if ($locked === null || in_array($locked->status, [BusinessVoiceCall::STATUS_ENDED, BusinessVoiceCall::STATUS_FAILED], true)) {
                 return;
@@ -526,7 +545,7 @@ final class InboundCallRouter
             if ($locked->answered_at !== null) {
                 $this->close($locked, now(), ['hangup_cause' => 'user_hangup']);
             } else {
-                $this->finish($locked, now(), 'missed', 'user_hangup', []);
+                $this->finish($locked, now(), 'missed', $code, []);
             }
             $locked->legs()->whereIn('status', ['ringing', 'claimed'])->update(['status' => 'ended']);
             $locked->save();
@@ -549,7 +568,8 @@ final class InboundCallRouter
         foreach (BusinessVoiceCall::query()->where('kind', 'inbound')->where('status', BusinessVoiceCall::STATUS_INITIATED)
             ->where('ring_deadline_at', '<', now()->subSeconds(5))->get() as $call) {
             if ($call->claimed_leg_id !== null) {
-                $this->userHangup($call); // claimed but never connected: close as a recorded miss
+                $this->trace($call, 'answer_timeout', ['claimed_leg_id' => $call->claimed_leg_id]);
+                $this->userHangup($call, 'answer_timeout'); // claimed but the audio never connected: a recorded failure, both legs released
             } else {
                 $this->advance((int) $call->id, true);
             }
