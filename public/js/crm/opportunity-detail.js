@@ -98,7 +98,7 @@
     mi.addEventListener('blur', commit);
     mi.addEventListener('keydown', function (e) {
       if (e.key === 'Enter') { e.preventDefault(); mi.blur(); }
-      else if (e.key === 'Escape') { mi.value = saved.value || ''; money.classList.remove('is-err'); mi.blur(); }
+      else if (e.key === 'Escape') { mi.value = saved.value || ''; sent = mi.value; delete failed.value; money.classList.remove('is-err'); mi.blur(); }
     });
   }
 
@@ -137,7 +137,7 @@
       });
       date.classList.remove('is-err');
     });
-    di.addEventListener('keydown', function (e) { if (e.key === 'Escape') { di.value = saved.event_date || ''; di.blur(); } });
+    di.addEventListener('keydown', function (e) { if (e.key === 'Escape') { di.value = saved.event_date || ''; delete failed.event_date; date.classList.remove('is-err'); di.blur(); } });
   }
 
   function selectField(name) {
@@ -173,9 +173,11 @@
             if (pkgErr && pending === 0) { pkgErr = false; setState('idle', 'Saves as you go'); }
             var chosen = pkgSel.value; // read now: a choice made while the search ran wins
             // Rebuild the options, keeping "No package" and whatever is selected right now (the saved package is always in the answer).
-            var keep = chosen && !res.items.some(function (i) { return i.uid === chosen; }) ? pkgSel.querySelector('option[value="' + chosen + '"]') : null;
+            // Keep the chosen option and the last saved one even when this search does not list them (a failed save must be able to revert).
+            var keep = [chosen, saved.package].filter(function (u, n, all) { return u && all.indexOf(u) === n && !res.items.some(function (i) { return i.uid === u; }); })
+              .map(function (u) { return pkgSel.querySelector('option[value="' + u + '"]'); }).filter(Boolean);
             while (pkgSel.options.length > 1) { pkgSel.remove(1); }
-            if (keep) { pkgSel.appendChild(keep); }
+            keep.forEach(function (o) { pkgSel.appendChild(o); });
             res.items.forEach(function (i) { var o = document.createElement('option'); o.value = i.uid; o.textContent = i.name; o.selected = i.uid === chosen; pkgSel.appendChild(o); });
             pkgSel.value = chosen;
           }).catch(function () { if (mine === pkgSeq) { pkgErr = true; setState('error', 'Package search is unavailable — reload the page.'); } });
@@ -196,7 +198,7 @@
       else if (e.key === 'Escape') { ri.value = rsent; ri.setAttribute('data-cancel', '1'); ri.blur(); }
     });
     ri.addEventListener('blur', function () {
-      if (ri.getAttribute('data-cancel')) { ri.removeAttribute('data-cancel'); close(); return; }
+      if (ri.getAttribute('data-cancel')) { ri.removeAttribute('data-cancel'); delete failed.title; close(); return; }
       var v = ri.value.trim();
       if (v === rsent || v === '') { ri.value = rsent; delete failed.title; close(); return; }
       rsent = v;
@@ -268,7 +270,11 @@
       e.preventDefault();
       if (f.getAttribute('data-waiting')) { return; }
       f.setAttribute('data-waiting', '1'); lock(true);
+      // Edits stay frozen while we wait, so the quote is priced from exactly what was saved.
+      var frozen = [].slice.call(root.querySelectorAll('[data-od-input]')).filter(function (el) { return !el.disabled; });
+      frozen.forEach(function (el) { el.disabled = true; });
       whenSettled(function () {
+        frozen.forEach(function (el) { el.disabled = false; });
         f.removeAttribute('data-waiting');
         if (Object.keys(failed).length) {
           lock(false);
