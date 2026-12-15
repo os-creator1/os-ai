@@ -157,6 +157,131 @@ class AgencyByoVoiceCallingTest extends TestCase
         $this->assertSame([], $this->sent(fn (Request $r) => in_array($r['connection_id'] ?? null, [self::PLATFORM_CONN, self::PLATFORM_WEBRTC], true)));
     }
 
+    // ------------------------------------------------------------------ calls ARRIVING on the agency's own number
+
+    private function inboundSetup(string $mode = 'browser'): void
+    {
+        config(['messaging.voice.inbound.enabled' => true]);
+        \App\Models\BusinessInboundCallSetting::query()->updateOrCreate(['business_id' => $this->business->id], ['mode' => $mode, 'browser_ring_secs' => 45]);
+        $this->postJson($this->url('browser-session'))->assertOk(); // the signed-in phone's credential on the agency's account
+        BusinessVoiceBrowserCredential::query()->update(['presence_at' => now()]); // and it is online
+    }
+
+    private function inboundEvent(AgencyProspectingChannel $channel, string $eventId, string $type, string $callId, array $extra = [], ?string $token = null)
+    {
+        $payload = ['call_control_id' => $callId] + $extra;
+        $body = json_encode(['data' => ['id' => $eventId, 'event_type' => $type, 'occurred_at' => now()->toIso8601String(), 'payload' => $payload]]);
+        $ts = (string) time();
+        $sig = base64_encode(sodium_crypto_sign_detached($ts . '|' . $body, $this->byoSecretKeys[(int) $channel->id]));
+
+        return $this->call('POST', route('voice.webhooks.agency_telnyx', [$channel->uid, $token ?? \App\Library\AgencyProspecting\AgencyProspectingWebhookToken::forChannel($channel->uid)]), [], [], [], [
+            'HTTP_TELNYX_SIGNATURE_ED25519' => $sig, 'HTTP_TELNYX_TIMESTAMP' => $ts, 'CONTENT_TYPE' => 'application/json',
+        ], $body);
+    }
+
+    private function incoming(string $to = self::BYO_NUMBER, string $id = 'evt-in-1', string $leg = 'caller-1')
+    {
+        return $this->inboundEvent($this->channel, $id, 'call.initiated', $leg, ['direction' => 'incoming', 'to' => $to, 'from' => '+14155552671', 'connection_id' => self::BYO_CONN]);
+    }
+
+    public function test_a_call_to_the_agencys_own_number_rings_the_signed_in_phone_on_the_agencys_account(): void
+    {
+        $this->inboundSetup();
+        $this->incoming()->assertOk()->assertJson(['status' => 'applied']);
+
+        $call = BusinessVoiceCall::query()->where('kind', 'inbound')->firstOrFail();
+        $this->assertSame((int) $this->channel->id, (int) $call->agency_prospecting_channel_id);
+        $this->assertSame((int) $this->business->id, (int) $call->business_id);
+        $this->assertSame(64, strlen((string) $call->transport_account_hash));
+        $leg = $call->legs()->firstOrFail();
+        $this->assertSame('ringing', $leg->status);
+        $this->assertNotNull($leg->call_control_id);
+
+        $dial = $this->agentDial();
+        $this->assertSame(self::BYO_CONN, $dial['connection_id']);
+        $this->assertSame(45, (int) $dial['timeout_secs']);
+        $this->assertSame('Bearer ' . self::AGENCY_KEY, $dial->header('Authorization')[0]);
+        $this->assertNoPlatformCredentialUsed();
+    }
+
+    public function test_answering_an_agency_inbound_call_bridges_it_with_the_agencys_key_only(): void
+    {
+        $this->inboundSetup();
+        $this->incoming()->assertOk();
+        $call = BusinessVoiceCall::query()->where('kind', 'inbound')->firstOrFail();
+        $leg = $call->legs()->firstOrFail();
+
+        $this->assertTrue(app(\App\Library\Voice\Inbound\InboundCallRouter::class)->claim($call, (int) $leg->user_id)['ok']);
+        $this->inboundEvent($this->channel, 'evt-ans', 'call.answered', (string) $leg->call_control_id, ['client_state' => base64_encode('x')])->assertOk();
+
+        $actions = $this->sent(fn (Request $r) => str_contains($r->url(), '/actions/'));
+        $this->assertNotEmpty(array_filter($actions, fn ($r) => str_ends_with($r->url(), '/answer')));
+        $this->assertNotEmpty(array_filter($actions, fn ($r) => str_ends_with($r->url(), '/bridge')));
+        foreach ($actions as $r) {
+            $this->assertSame('Bearer ' . self::AGENCY_KEY, $r->header('Authorization')[0]);
+        }
+        $this->assertNoPlatformCredentialUsed();
+    }
+
+    public function test_a_call_to_some_other_number_or_with_inbound_off_is_never_routed(): void
+    {
+        $this->inboundSetup();
+        $this->incoming('+14155559999', 'evt-x1', 'caller-x1')->assertOk();
+        $this->assertSame(0, BusinessVoiceCall::query()->where('kind', 'inbound')->count());
+
+        \App\Models\BusinessInboundCallSetting::query()->where('business_id', $this->business->id)->update(['mode' => 'off']);
+        $this->incoming(self::BYO_NUMBER, 'evt-x2', 'caller-x2')->assertOk();
+        $this->assertSame(0, BusinessVoiceCall::query()->where('kind', 'inbound')->count());
+        $reject = $this->sent(fn (Request $r) => str_ends_with($r->url(), '/actions/reject'));
+        $this->assertCount(1, $reject);
+        $this->assertSame('Bearer ' . self::AGENCY_KEY, $reject[0]->header('Authorization')[0]);
+    }
+
+    public function test_with_no_saved_choice_an_agency_number_rings_the_app_by_default(): void
+    {
+        $this->inboundSetup();
+        \App\Models\BusinessInboundCallSetting::query()->delete();
+        $this->incoming()->assertOk()->assertJson(['status' => 'applied']);
+        $this->assertSame(45, (int) $this->agentDial()['timeout_secs']);
+    }
+
+    public function test_the_platform_webhook_never_routes_a_call_to_an_agency_number(): void
+    {
+        $this->inboundSetup();
+        config(['messaging.voice.inbound.enabled' => true]);
+        $this->assertNull(app(\App\Library\Voice\Inbound\InboundCallRouter::class)->apply('evt-p', 'call.initiated', 'caller-p', ['direction' => 'incoming', 'to' => self::BYO_NUMBER, 'from' => '+14155552671']));
+        $this->assertSame(0, BusinessVoiceCall::query()->where('kind', 'inbound')->count());
+    }
+
+    public function test_an_event_arriving_on_another_agencys_webhook_cannot_touch_this_inbound_call(): void
+    {
+        $this->inboundSetup();
+        $this->incoming()->assertOk();
+        $call = BusinessVoiceCall::query()->where('kind', 'inbound')->firstOrFail();
+
+        [, , $otherWs] = $this->tenant(WorkspacePlanTier::Growth);
+        $other = $this->readyVoiceChannel($otherWs, ['key' => 'other-agency-key', 'conn' => 'other_conn', 'number' => '+14155550999']);
+        $this->inboundEvent($other, 'evt-hang', 'call.hangup', 'caller-1')->assertOk();
+
+        $this->assertSame(\App\Models\BusinessVoiceCall::STATUS_INITIATED, $call->fresh()->status);
+    }
+
+    public function test_an_agency_inbound_call_that_nobody_answers_is_missed_and_the_caller_released_with_the_agencys_key(): void
+    {
+        $this->inboundSetup();
+        $this->incoming()->assertOk();
+        $call = BusinessVoiceCall::query()->where('kind', 'inbound')->firstOrFail();
+        $leg = $call->legs()->firstOrFail();
+        $this->inboundEvent($this->channel, 'evt-nohang', 'call.hangup', (string) $leg->call_control_id)->assertOk();
+
+        $this->assertSame('missed', $call->fresh()->outcome);
+        $reject = $this->sent(fn (Request $r) => str_ends_with($r->url(), '/actions/reject'));
+        $this->assertNotEmpty($reject);
+        foreach ($reject as $r) {
+            $this->assertSame('Bearer ' . self::AGENCY_KEY, $r->header('Authorization')[0]);
+        }
+    }
+
     // ------------------------------------------------------------------ the happy path, on the agency's account
 
     public function test_a_byo_browser_call_uses_the_agencys_key_voice_connection_webrtc_connection_and_number(): void
