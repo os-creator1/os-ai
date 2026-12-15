@@ -229,11 +229,12 @@ await step('Text opens the contact conversation', async () => {
 });
 await open();
 await step('Text a snippet opens the snippet browser (nothing sent)', async () => {
+  const seen = []; page.on('response', (r) => { if (r.status() >= 400 || /timeline|chat|conversation/i.test(r.url())) seen.push(r.status() + ' ' + new URL(r.url()).pathname.slice(-60)); }); page.on('console', (m) => { if (m.type() === 'error') seen.push('console: ' + m.text().slice(0, 160)); });
   const [r] = await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle' }), page.locator('[data-role="opp-snippet"]').click()]);
   if (r && r.status() >= 400) throw new Error('status ' + r.status());
   try { await page.waitForFunction(() => document.querySelector('.mgs-pk, [class*="mgs-pk"], [class*="snippet-picker"]') && [...document.querySelectorAll('[class*="mgs-pk"]')].some((e) => e.offsetParent !== null), null, { timeout: 12000 }); } catch (e) {
     const d = await page.evaluate(() => ({ url: location.search, rows: [...document.querySelectorAll('#users-list li[data-id]')].map((l) => l.getAttribute('data-id')), chat: document.querySelector('.chat_id')?.value, picker: !!window.MGSnippetsComposer, openPicker: !!(window.MGSnippetsComposer && window.MGSnippetsComposer.openPicker) }));
-    throw new Error('picker not shown: ' + JSON.stringify(d));
+    throw new Error('picker not shown: ' + JSON.stringify(d) + ' seen=' + JSON.stringify(seen.slice(0, 12)));
   }
   await page.screenshot({ path: path.join(out, 'functional-snippet-picker.png') });
   const sent = await page.evaluate(() => document.querySelectorAll('.chat-container .message, [data-role="message"]').length); return 'picker visible';
