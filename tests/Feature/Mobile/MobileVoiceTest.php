@@ -4,6 +4,7 @@ namespace Tests\Feature\Mobile;
 
 use App\Enums\Entitlement\WorkspacePlanTier;
 use App\Enums\Messaging\BusinessMessagingNumberStatus;
+use App\Models\BusinessVoiceBrowserCredential;
 use App\Models\BusinessVoiceCall;
 use App\Models\ContactGroups;
 use App\Models\Contacts;
@@ -132,6 +133,56 @@ class MobileVoiceTest extends TestCase
     private function ring(string $event = 'evt-in-1', string $ccid = 'caller-1')
     {
         return $this->hook($event, 'call.initiated', $ccid, ['direction' => 'incoming', 'from' => '+' . self::PHONE, 'to' => $this->number->phone_number, 'connection_id' => self::CONN]);
+    }
+
+    /** @return array<string, array{0: array<string, mixed>}> */
+    public static function unavailableSettings(): array
+    {
+        return [
+            'customer calls switched off' => [['messaging.voice.customer_calls.enabled' => false]],
+            'browser calls switched off' => [['messaging.voice.browser.enabled' => false]],
+            'no WebRTC credential connection' => [['messaging.voice.browser.credential_connection_id' => '']],
+            'Telnyx not in live mode' => [['services.telnyx.mode' => 'sandbox']],
+            'no Telnyx API key' => [['services.telnyx.api_key' => '']],
+        ];
+    }
+
+    /**
+     * Every missing production prerequisite answers the phone with a clear, typed 503 (not a generic failure), and is logged by reason so an
+     * operator can see why a phone cannot connect. Nothing secret is in the response or the log.
+     *
+     * @dataProvider unavailableSettings
+     */
+    public function test_a_missing_production_setting_is_a_typed_503_that_is_logged_by_reason(array $config): void
+    {
+        config($config);
+        \Illuminate\Support\Facades\Log::spy();
+
+        $r = $this->api('POST', 'calls/session')->assertStatus(503)->assertJsonPath('error.code', 'browser_calling_unavailable');
+        $this->assertStringNotContainsString('fixture_api_key', $r->getContent());
+        \Illuminate\Support\Facades\Log::shouldHaveReceived('warning')
+            ->withArgs(fn ($message, $context = []) => $message === 'Mobile calling session unavailable' && ($context['reason'] ?? null) === 'browser_calling_unavailable' && ! str_contains(json_encode($context), 'fixture_api_key'))
+            ->once();
+    }
+
+    public function test_telnyx_refusing_a_credential_is_a_typed_503_not_a_crash(): void
+    {
+        $this->app->forgetInstance(\Illuminate\Http\Client\Factory::class);
+        Http::clearResolvedInstance(\Illuminate\Http\Client\Factory::class);
+        Http::fake(['api.telnyx.com/v2/*' => Http::response(['errors' => [['code' => '10009']]], 401)]);
+
+        $this->api('POST', 'calls/session')->assertStatus(503)->assertJsonPath('error.code', 'credential_unavailable');
+    }
+
+    public function test_two_phones_of_the_same_person_share_one_credential_and_both_sessions_stay_valid(): void
+    {
+        $first = $this->api('POST', 'calls/session')->assertOk();
+        $second = $this->api('POST', 'calls/session')->assertOk();
+        // The session id is bound to the credential, which is per (Business, person): a second phone signing in does not invalidate the first.
+        $this->assertSame($first->json('data.session_id'), $second->json('data.session_id'));
+        $this->api('POST', 'calls/presence', ['session_id' => $first->json('data.session_id')])->assertOk()->assertJsonPath('data.available', true);
+        $this->api('POST', 'calls/presence', ['session_id' => $second->json('data.session_id')])->assertOk()->assertJsonPath('data.available', true);
+        $this->assertSame(1, BusinessVoiceBrowserCredential::query()->where('business_id', $this->business->id)->count());
     }
 
     public function test_a_session_returns_only_a_login_token_and_presence_needs_the_matching_session(): void

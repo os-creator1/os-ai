@@ -54,7 +54,7 @@ export function CallOverlay() {
   if (!calls || !call) return null;
   const who = call.name ?? call.phone ?? 'Unknown caller';
   const status = {
-    idle: '', incoming: 'Incoming call', answering: 'Answering…', dialing: 'Connecting your phone…', ringing: `Calling ${call.name ?? call.phone ?? ''}…`,
+    idle: '', connecting: 'Connecting…', incoming: 'Incoming call', answering: 'Answering…', dialing: 'Connecting your phone…', ringing: `Calling ${call.name ?? call.phone ?? ''}…`,
     connected: call.connectedAt ? mmss(Math.max(0, Math.floor((now - call.connectedAt) / 1000))) : 'On call', ended: call.message ?? 'Call ended',
   }[call.phase];
 

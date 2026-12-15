@@ -6,6 +6,7 @@ import { ensureMicPermission, getWakeToken, setupCallScreen } from './platform';
 import { maybeOfferCallSetup } from './accountSetup';
 import { selfClearContext, selfManagedCalls, selfSetContext } from './androidSelf';
 import { setNativeToken } from './token';
+import { sanitizeLineError, setLineDiag } from '../lineDiagnostics';
 
 /**
  * Turns native incoming calls on for the signed-in person's selected Business: remembers what a wake-up needs to verify a call,
@@ -25,9 +26,15 @@ export async function enableNativeCalls(api: Api, scope: { workspaceUid: string;
   }
   void maybeOfferCallSetup(); // Android, after sign-in, at most once per install; never awaited (registration must not wait on a sheet)
   const wake = await getWakeToken();
-  if (!wake) { setNativeToken(null); return false; }
+  if (!wake) { setNativeToken(null); setLineDiag({ nativePush: { state: 'no-token', at: Date.now() } }); return false; }
   setNativeToken(wake.token);
-  await api.registerCalls(wake.provider, wake.token, wake.environment, scope.businessUid);
+  try {
+    await api.registerCalls(wake.provider, wake.token, wake.environment, scope.businessUid);
+    setLineDiag({ nativePush: { state: 'registered', at: Date.now() } });
+  } catch (e) {
+    setLineDiag({ nativePush: { state: 'failed', error: sanitizeLineError(e), at: Date.now() } });
+    throw e;
+  }
   return true;
 }
 

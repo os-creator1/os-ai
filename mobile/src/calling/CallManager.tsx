@@ -1,5 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { PermissionsAndroid, Platform } from 'react-native';
+import { AppState, PermissionsAndroid, Platform } from 'react-native';
+import { LineSupervisor } from './lineSupervisor';
+import { getLineDiag, resetLineDiag } from './lineDiagnostics';
 import { createDeviceRingback, type RingbackFactory } from './ringback';
 import type { CallInvite, LiveCall, PlaceTarget } from '../api/voice';
 import { useAuth } from '../auth/AuthContext';
@@ -8,7 +10,7 @@ import { nativeCalls } from './native/registry';
 import { getNativeToken } from './native/token';
 import { enableNativeCalls } from './native/register';
 
-export type Phase = 'idle' | 'incoming' | 'answering' | 'dialing' | 'ringing' | 'connected' | 'ended';
+export type Phase = 'idle' | 'connecting' | 'incoming' | 'answering' | 'dialing' | 'ringing' | 'connected' | 'ended';
 export type CallView = {
   phase: Phase; direction: 'inbound' | 'outbound'; callUid: string | null; name: string | null; phone: string | null;
   muted: boolean; connectedAt: number | null; message: string | null; legReady: boolean;
@@ -19,6 +21,8 @@ export type LineStatus = 'off' | 'connecting' | 'ready' | 'error';
 
 type Ctx = {
   line: LineStatus; call: CallView | null;
+  /** Reconnect the calling line now (Settings, or after the line dropped). */
+  reconnect: () => void;
   place: (target: PlaceTarget, label?: { name: string | null; phone: string | null }) => Promise<void>;
   answer: () => Promise<void>; decline: () => Promise<void>; hangup: () => Promise<void>;
   setMuted: (m: boolean) => void; sendDtmf: (d: string) => Promise<void>; dismiss: () => void;
@@ -33,7 +37,6 @@ const CallCtx = createContext<Ctx | null>(null);
 export const useCalls = () => { const v = useContext(CallCtx); if (!v) throw new Error('useCalls outside CallManager'); return v; };
 export const useOptionalCalls = () => useContext(CallCtx);
 
-const HEARTBEAT_MS = 30_000;
 const POLL_MS = 2_000;
 const PENDING_OUT_MS = 45_000;
 
@@ -76,6 +79,7 @@ export function CallManager({ children, createClient, ensureMic = defaultEnsureM
   const callRef = useRef<CallView | null>(null);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const legOff = useRef<(() => void) | null>(null);
+  const cancelWaitRef = useRef<(() => void) | null>(null);
   callRef.current = call;
   const enabledRef = useRef(enabled);
   enabledRef.current = enabled;
@@ -168,55 +172,81 @@ export function CallManager({ children, createClient, ensureMic = defaultEnsureM
   }, [api, scope, ensureMic, bindLeg, finish, patch]);
 
   // ---- the signed-in line
+  const supRef = useRef<LineSupervisor | null>(null);
+  const placeSeq = useRef(0); // bumps on cancel / sign-out / Business switch: a place() that is still waiting for the line must then do nothing
   useEffect(() => {
     if (!enabled || !scope) { setLine('off'); return; }
-    let cancelled = false;
-    let beat: ReturnType<typeof setInterval> | null = null;
+    resetLineDiag();
     const client = createClient();
     clientRef.current = client;
+    const sup = new LineSupervisor({
+      client,
+      getSession: () => api.callSession(scope),
+      heartbeat: (id) => api.callPresence(scope, id),
+      pushToken: () => getNativeToken(),
+      onStatus: (s) => setLine(s),
+      isBusy: () => !!callRef.current && callRef.current.phase !== 'ended',
+    });
+    supRef.current = sup;
     const offIn = client.onIncomingLeg((leg) => { void onIncomingLeg(leg); });
-    const offErr = client.onError(() => { if (!cancelled) setLine('error'); });
+    const offErr = client.onError((m) => sup.onProviderError(m));
+    // App resume / network back: reconnect right away instead of waiting for a backoff timer.
+    const appSub = AppState.addEventListener?.('change', (st) => sup.setForeground(st === 'active'));
+    let offNet: (() => void) | null = null;
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const NetInfo = require('@react-native-community/netinfo').default;
+      let wasUp: boolean | null = null;
+      offNet = NetInfo?.addEventListener?.((st: { isConnected: boolean | null; isInternetReachable: boolean | null }) => {
+        const up = st.isConnected !== false && st.isInternetReachable !== false;
+        if (up && wasUp === false && sup.status !== 'ready') void sup.reconnect('network back');
+        wasUp = up;
+      }) ?? null;
+    } catch { /* no network listener in this environment: resume and timers still reconnect */ }
 
-    const start = async () => {
-      setLine('connecting');
-      // Native incoming calls (closed-app ringing): registers this phone's wake-up address. Never blocks or fails the line.
-      void enableNativeCalls(api, scope, business?.name ?? null).catch(() => undefined);
-      try {
-        const s = await api.callSession(scope);
-        if (cancelled) return;
-        sessionRef.current = s.session_id;
-        await client.connect(s.login_token, { pushToken: getNativeToken() });
-        if (cancelled) return;
-        setLine('ready');
-        const heartbeat = () => {
-          if (!sessionRef.current) return;
-          api.callPresence(scope, sessionRef.current).catch((e: { code?: string }) => { if (e?.code === 'browser_session_required' && !cancelled) void start(); });
-        };
-        heartbeat();
-        if (beat) clearInterval(beat);
-        beat = setInterval(heartbeat, HEARTBEAT_MS);
-      } catch { if (!cancelled) setLine('error'); }
-    };
-    void start();
+    // Native incoming calls (closed-app ringing): registers this phone's wake-up address. Never blocks or fails the line.
+    void enableNativeCalls(api, scope, business?.name ?? null).catch(() => undefined);
+    sup.start();
 
     return () => {
-      cancelled = true;
-      if (beat) clearInterval(beat);
+      placeSeq.current += 1; // cancels any call that was waiting for this line
+      sup.stop();
+      appSub?.remove?.(); try { offNet?.(); } catch { /* ignore */ }
       offIn(); offErr();
       // Leaving calling (sign-out, calls off): this phone stops being woken. A Business switch keeps it: the next login re-registers it.
       if (!enabledRef.current) { try { client.disablePush?.(); } catch { /* ignore */ } }
       client.disconnect();
-      clientRef.current = null; sessionRef.current = null;
+      supRef.current = null; clientRef.current = null; sessionRef.current = null;
       stopPoll(); legOff.current?.(); legOff.current = null; legRef.current = null; pendingOutRef.current = null;
       setCall(null); setInvite(null); setLine('off');
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled, scope?.businessUid, scope?.workspaceUid, api]);
 
+  const reconnect = useCallback(() => { void supRef.current?.reconnect('requested'); }, []);
+
   const place = useCallback<Ctx['place']>(async (target, label) => {
     if (!scope) return;
-    if (line !== 'ready') { setCall({ phase: 'ended', direction: 'outbound', callUid: null, name: label?.name ?? null, phone: label?.phone ?? null, muted: false, connectedAt: null, message: 'Calling is not connected yet. Try again in a moment.', legReady: false }); return; }
     if (callRef.current && callRef.current.phase !== 'ended') return;
+    const sup = supRef.current;
+    const mine = ++placeSeq.current;
+    if (!sup) return;
+    if (sup.status !== 'ready' || clientRef.current?.isConnected?.() === false) {
+      // Not connected (yet): connect now and show it, then place THIS call exactly once if it connects in time. Cancel, sign-out and a
+      // Business switch all bump placeSeq, so a late connection can never place a call for someone who walked away.
+      setCall({ phase: 'connecting', direction: 'outbound', callUid: null, name: label?.name ?? null, phone: label?.phone ?? null, muted: false, connectedAt: null, message: null, legReady: false });
+      const wait = sup.ensure();
+      cancelWaitRef.current = wait.cancel;
+      const r = await wait.result;
+      cancelWaitRef.current = null;
+      if (placeSeq.current !== mine || supRef.current !== sup) return; // cancelled, or the account / Business changed meanwhile
+      if (r !== 'ready') {
+        const d = getLineDiag();
+        const why = d.session.state === 'failed' ? (d.session.message || d.session.code) : d.provider.error;
+        finish(r === 'timeout' ? "Couldn't connect to calling. Check your connection and try again." : `Couldn't connect to calling.${why ? ` (${why})` : ''}`);
+        return;
+      }
+    }
     setCall({ phase: 'dialing', direction: 'outbound', callUid: null, name: label?.name ?? null, phone: label?.phone ?? null, muted: false, connectedAt: null, message: null, legReady: false });
     pendingOutRef.current = { at: Date.now(), uid: '' };
     try {
@@ -254,6 +284,9 @@ export function CallManager({ children, createClient, ensureMic = defaultEnsureM
 
   const hangup = useCallback(async () => {
     const cur = callRef.current;
+    if (cur?.phase === 'connecting') { // cancelled while still connecting: nothing was placed, and nothing will be
+      placeSeq.current += 1; cancelWaitRef.current?.(); cancelWaitRef.current = null; setCall(null); return;
+    }
     if (scope && cur?.callUid && cur.phase !== 'ended') await api.hangupCall(scope, cur.callUid).catch(() => undefined);
     finish('Call ended.');
   }, [api, scope, finish]);
@@ -283,7 +316,12 @@ export function CallManager({ children, createClient, ensureMic = defaultEnsureM
     if (!scope || !inv || inv.ui_state !== 'ringing') return;
     if (callRef.current && callRef.current.phase !== 'ended') { setInvite({ ...inv, ui_state: 'ended', outcome_text: 'Finish your current call first. The lead was not called.' }); return; }
     const lead = { name: inv.lead.name, phone: null as string | null };
-    if (line !== 'ready') { setInvite({ ...inv, ui_state: 'ended', outcome_text: 'Your phone is not connected to calling yet. Open the app and try again.' }); return; }
+    const lineReady = () => supRef.current?.status === 'ready';
+    if (!lineReady()) {
+      // Try to connect right now (the lead is not called unless this phone's line comes up).
+      const r = await (supRef.current?.ensure(10_000).result ?? Promise.resolve('failed' as const));
+      if (r !== 'ready' || !lineReady()) { setInvite({ ...inv, ui_state: 'ended', outcome_text: 'Your phone could not connect to calling. Check your connection and try again. The lead was not called.' }); return; }
+    }
     if (!(await ensureMic())) { setInvite({ ...inv, ui_state: 'ended', outcome_text: 'Microphone access is off. Allow it in Settings to take calls. The lead was not called.' }); return; }
     pendingOutRef.current = { at: Date.now(), uid: '' };
     setCall({ phase: 'dialing', direction: 'outbound', callUid: null, name: lead.name, phone: null, muted: false, connectedAt: null, message: null, legReady: false });
@@ -299,7 +337,7 @@ export function CallManager({ children, createClient, ensureMic = defaultEnsureM
       const status = (e as { status?: number })?.status;
       setInvite({ ...inv, ui_state: 'ended', outcome_text: status === 409 ? 'This call request was already taken or has ended.' : e instanceof Error ? e.message : 'The call could not be started.' });
     }
-  }, [api, scope, line, ensureMic, patch, startPoll]);
+  }, [api, scope, ensureMic, patch, startPoll]);
 
   const declineInvite = useCallback(async () => {
     const inv = inviteRef.current;
@@ -308,6 +346,6 @@ export function CallManager({ children, createClient, ensureMic = defaultEnsureM
   }, [api, scope]);
   const dismissInvite = useCallback(() => setInvite(null), []);
 
-  const value = useMemo<Ctx>(() => ({ line, call, place, answer, decline, hangup, setMuted, sendDtmf, dismiss, checkIncoming, invite, acceptInvite, declineInvite, dismissInvite }), [line, call, place, answer, decline, hangup, setMuted, sendDtmf, dismiss, checkIncoming, invite, acceptInvite, declineInvite, dismissInvite]);
+  const value = useMemo<Ctx>(() => ({ line, call, reconnect, place, answer, decline, hangup, setMuted, sendDtmf, dismiss, checkIncoming, invite, acceptInvite, declineInvite, dismissInvite }), [line, call, reconnect, place, answer, decline, hangup, setMuted, sendDtmf, dismiss, checkIncoming, invite, acceptInvite, declineInvite, dismissInvite]);
   return <CallCtx.Provider value={value}>{children}</CallCtx.Provider>;
 }

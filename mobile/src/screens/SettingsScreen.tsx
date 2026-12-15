@@ -5,6 +5,7 @@ import type { CompositeScreenProps } from '@react-navigation/native';
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useAuth } from '../auth/AuthContext';
+import { useOptionalCalls } from '../calling/CallManager';
 import { requestCallSetupSheet, useCallReadiness } from '../calling/native/accountSetup';
 import { getCallReadiness, openCallingAccountSettings } from '../calling/native/platform';
 import { openFullScreenSettings, openNotificationSettings, requestSelfPermissions, retryAccountSetup, getSelfDiagnostics, type MissingStep } from '../calling/native/androidSelf';
@@ -57,6 +58,7 @@ export function SettingsScreen({ navigation }: Props = {}) {
   const [push, setPush] = useState<PushPermission | null>(null);
   const [signingOut, setSigningOut] = useState(false);
   const { readiness: calls, refresh: refreshCalls } = useCallReadiness(); // real state, re-read whenever the app returns from Android settings
+  const callsCtx = useOptionalCalls(); // actual calling connectivity (not the same as permissions)
   const [fixing, setFixing] = useState(false);
   const [fixError, setFixError] = useState<string | null>(null);
   const [diagOpen, setDiagOpen] = useState(false);
@@ -147,6 +149,15 @@ export function SettingsScreen({ navigation }: Props = {}) {
                     trailing={fixing ? <ActivityIndicator testID="settings-calls-fixing" /> : undefined}
                     onPress={() => { void runFix(); }} />
                 : null}
+            {callsCtx && calls.mode === 'self' && calls.status === 'ready'
+              ? <ListRow icon={{ name: 'wifi', bg: colors.brandSoft, fg: colors.brandPressed }} title="Calling connection" testID="settings-calls-line"
+                  subtitle={callsCtx.line === 'ready' ? 'Connected. Outgoing and incoming calls can be placed.' : callsCtx.line === 'connecting' ? 'Connecting…' : 'Not connected. Calls will try to reconnect when you place one.'}
+                  wrap
+                  trailing={<Pill label={callsCtx.line === 'ready' ? 'Connected' : callsCtx.line === 'connecting' ? 'Connecting' : 'Offline'} tone={callsCtx.line === 'ready' ? 'success' : 'warning'} />} />
+              : null}
+            {callsCtx && calls.mode === 'self' && calls.status === 'ready' && callsCtx.line === 'error'
+              ? <ListRow icon={{ name: 'refresh-cw' }} title="Reconnect calling" accent chevron testID="settings-calls-reconnect" onPress={() => callsCtx.reconnect()} />
+              : null}
             {calls.mode === 'self' && calls.status === 'ready' && calls.fullScreen === false
               ? <ListRow icon={{ name: 'smartphone' }} title="Show full-screen on lock screen" subtitle="Optional. Opens Android's setting for MotionGrove." accent chevron wrap testID="settings-calls-fullscreen"
                   onPress={() => openFullScreenSettings()} />

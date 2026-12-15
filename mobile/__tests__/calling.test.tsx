@@ -32,7 +32,8 @@ class FakeClient implements VoiceClient {
   async connect(t: string) { this.connected = true; this.token = t; }
   disconnect() { this.connected = false; }
   onIncomingLeg(cb: (l: VoiceLeg) => void) { this.inc.add(cb); return () => { this.inc.delete(cb); }; }
-  onError() { return () => undefined; }
+  errCbs = new Set<(m: string) => void>();
+  onError(cb: (m: string) => void) { this.errCbs.add(cb); return () => { this.errCbs.delete(cb); }; }
   ring(leg: VoiceLeg) { this.inc.forEach((c) => c(leg)); }
 }
 
@@ -197,6 +198,92 @@ describe('outbound call (staff-first)', () => {
     await act(async () => { client.ring(stray); });
     expect(stray.answered).toBe(0);
     expect(stray.hungUp).toBe(1);
+  });
+});
+
+describe('Call while the line is not connected', () => {
+  class FlakyClient extends FakeClient {
+    failures = 0; gate: Promise<void> | null = null;
+    async connect(t: string) {
+      if (this.gate) await this.gate;
+      if (this.failures > 0) { this.failures--; throw new Error('Calling sign-in was refused.'); }
+      return super.connect(t);
+    }
+  }
+  async function mountFlaky(a: any, c: FlakyClient) {
+    const { Login } = require('./helpers');
+    client = c;
+    const makeRingback = fakeRingback();
+    const r = await render(<AuthProvider apiOverride={a}><Login api={a}><CallManager createClient={() => client} ensureMic={async () => true} createRingback={makeRingback}><Probe /><CallOverlay /></CallManager></Login></AuthProvider>);
+    return r;
+  }
+
+  it('shows Connecting…, connects right away, then places the call exactly once', async () => {
+    const a = api(); const c = new FlakyClient(); c.failures = 1;
+    await mountFlaky(a, c);
+    await waitFor(() => screen.getByText('line:error'));
+    let release: () => void = () => undefined;
+    c.gate = new Promise<void>((r) => { release = r; });
+    let placing: Promise<void> = Promise.resolve();
+    await act(async () => { placing = exposed.place({ contact_uid: 'k1' }, { name: 'Ann Lee', phone: '+15551110001' }); });
+    expect(screen.getByTestId('call-status')).toHaveTextContent('Connecting…');
+    expect(a.placeCall).not.toHaveBeenCalled(); // nothing is dialled while still connecting
+    await act(async () => { release(); await placing; });
+    await waitFor(() => expect(a.placeCall).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.getByTestId('call-status')).toHaveTextContent('Connecting your phone…'));
+    await act(async () => { await exposed.place({ contact_uid: 'k1' }); }); // a second tap while a call is on is ignored
+    expect(a.placeCall).toHaveBeenCalledTimes(1);
+  });
+
+  it('cancelling while connecting means nothing is placed, even after the line comes up', async () => {
+    const a = api(); const c = new FlakyClient(); c.failures = 1;
+    await mountFlaky(a, c);
+    await waitFor(() => screen.getByText('line:error'));
+    let release: () => void = () => undefined;
+    c.gate = new Promise<void>((r) => { release = r; });
+    let placing: Promise<void> = Promise.resolve();
+    await act(async () => { placing = exposed.place({ contact_uid: 'k1' }); });
+    await fireEvent.press(screen.getByTestId('call-end')); // Cancel
+    expect(screen.queryByTestId('call-overlay')).toBeNull();
+    await act(async () => { release(); await placing; });
+    await waitFor(() => screen.getByText('line:ready'));
+    expect(a.placeCall).not.toHaveBeenCalled();
+  });
+
+  it('signing out while connecting places nothing', async () => {
+    const a = api(); const c = new FlakyClient(); c.failures = 1;
+    const r = await mountFlaky(a, c);
+    await waitFor(() => screen.getByText('line:error'));
+    let release: () => void = () => undefined;
+    c.gate = new Promise<void>((res) => { release = res; });
+    let placing: Promise<void> = Promise.resolve();
+    await act(async () => { placing = exposed.place({ contact_uid: 'k1' }); });
+    await act(async () => { r.unmount(); });
+    await act(async () => { release(); await placing; });
+    expect(a.placeCall).not.toHaveBeenCalled();
+  });
+
+  it('when calling cannot connect it says why (the server\'s reason), instead of a generic refusal', async () => {
+    const err = Object.assign(new Error('Calling is not available right now.'), { status: 503, code: 'browser_calling_unavailable' });
+    const a = api({ callSession: jest.fn(async () => { throw err; }) });
+    await mountFlaky(a, new FlakyClient());
+    await waitFor(() => screen.getByText('line:error'));
+    await act(async () => { await exposed.place({ contact_uid: 'k1' }); });
+    await waitFor(() => expect(screen.getByTestId('call-status')).toHaveTextContent(/Couldn.t connect to calling.*Calling is not available right now/));
+    expect(a.placeCall).not.toHaveBeenCalled();
+    const { getLineDiag } = require('../src/calling/lineDiagnostics');
+    expect(getLineDiag().session).toMatchObject({ state: 'failed', httpStatus: 503, code: 'browser_calling_unavailable' });
+  });
+
+  it('a provider socket drop after ready reconnects by itself (line returns to ready)', async () => {
+    const a = api(); const c = new FlakyClient();
+    await mountFlaky(a, c);
+    await waitFor(() => screen.getByText('line:ready'));
+    const sessions = a.callSession.mock.calls.length;
+    await act(async () => { c.errCbs.forEach((cb) => cb('WebSocket closed')); }); // the SDK reports this after login
+    await waitFor(() => screen.getByText('line:error'));
+    await waitFor(() => screen.getByText('line:ready'), { timeout: 4000 });
+    expect(a.callSession.mock.calls.length).toBe(sessions + 1); // one new sign-in, not a storm
   });
 });
 

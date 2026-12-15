@@ -6,6 +6,8 @@ jest.mock('expo-secure-store', () => ({ getItemAsync: async () => null, setItemA
 jest.mock('../src/auth/AuthContext', () => ({
   useAuth: () => ({ me: { user: { name: 'Pat Doe', email: 'pat@example.test' } }, business: { name: 'Alpha Studio', workspace_name: 'WS', features: {} }, clearBusiness: async () => undefined, signOut: async () => undefined }),
 }));
+const mockCalls: { line: string; reconnect: jest.Mock } = { line: 'ready', reconnect: jest.fn() };
+jest.mock('../src/calling/CallManager', () => ({ useOptionalCalls: () => mockCalls }));
 jest.mock('expo-notifications', () => ({}));
 jest.mock('expo-device', () => ({ isDevice: false }));
 jest.mock('expo-constants', () => ({ __esModule: true, default: { expoConfig: { version: '0.1.0', extra: {} } } }));
@@ -132,6 +134,26 @@ describe('Settings → Incoming calls (self-managed)', () => {
   });
 });
 
+describe('Settings → Calling connection (separate from permissions)', () => {
+  it('permissions On but the line offline: says Offline, never "Connected", and Reconnect asks the line to reconnect', async () => {
+    mockCalls.line = 'error'; mockCalls.reconnect.mockClear();
+    await render(<SettingsScreen />);
+    await waitFor(() => screen.getByTestId('settings-calls-line'));
+    expect(screen.getByText('Offline')).toBeTruthy();
+    expect(screen.queryByText('Connected')).toBeNull();
+    await fireEvent.press(screen.getByText('Reconnect calling'));
+    expect(mockCalls.reconnect).toHaveBeenCalledTimes(1);
+    mockCalls.line = 'ready';
+  });
+
+  it('connected shows Connected with no reconnect row', async () => {
+    mockCalls.line = 'ready';
+    await render(<SettingsScreen />);
+    await waitFor(() => screen.getByText('Connected'));
+    expect(screen.queryByTestId('settings-calls-reconnect')).toBeNull();
+  });
+});
+
 describe('Settings → Incoming calls diagnostics (test build)', () => {
   const prev = process.env.EXPO_PUBLIC_CALLS_DIAGNOSTICS;
   beforeAll(() => { process.env.EXPO_PUBLIC_CALLS_DIAGNOSTICS = '1'; });
@@ -147,6 +169,9 @@ describe('Settings → Incoming calls diagnostics (test build)', () => {
     expect(screen.getByText('Calls mode: self')).toBeTruthy();
     expect(screen.getByText('Account error: register SecurityException: denied')).toBeTruthy();
     expect(screen.getByText('MANAGE_OWN_CALLS: yes')).toBeTruthy();
+    expect(screen.getByText(/^Calling line:/)).toBeTruthy();
+    expect(screen.getByText(/^Voice session request:/)).toBeTruthy();
+    expect(screen.getByText(/^Native push registration:/)).toBeTruthy();
     const { within } = require('@testing-library/react-native');
     expect(within(screen.getByTestId('settings-calls-diag')).queryByText(/Alpha Studio|Pat Doe|pat@example/)).toBeNull();
   });

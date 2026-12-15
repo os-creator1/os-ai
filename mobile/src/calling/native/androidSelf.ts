@@ -118,6 +118,7 @@ export async function retryAccountSetup(business: string | null): Promise<Accoun
  * Business details. Safe to screenshot.
  */
 export async function getSelfDiagnostics(): Promise<string[]> {
+  const { lineDiagLines } = require('../lineDiagnostics') as typeof import('../lineDiagnostics');
   const M = mod();
   const lines: string[] = [`Calls mode: ${M?.mode ?? 'none (native module missing)'}`, `Android API: ${String(Platform.Version)}`];
   if (!M) return lines;
@@ -134,6 +135,7 @@ export async function getSelfDiagnostics(): Promise<string[]> {
   } catch (e) { lines.push(`Status unreadable: ${sanitizeError(e)}`); }
   if (lastAccountAttempt) lines.push(`Last setup attempt: ${lastAccountAttempt.ok ? 'ok' : 'FAILED'}${lastAccountAttempt.error ? ` — ${lastAccountAttempt.error}` : ''}${lastAccountAttempt.detail ? ` (${lastAccountAttempt.detail})` : ''}`);
   else lines.push('Last setup attempt: none yet this session');
+  lines.push(...lineDiagLines()); // actual calling connectivity, separate from permissions above
   return lines;
 }
 const yn = (v: boolean | undefined) => (v === undefined ? '?' : v ? 'yes' : 'no');
