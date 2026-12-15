@@ -284,6 +284,23 @@ test('with nobody picked the preview shows the original alert: in-app and email,
     });
 });
 
+test('picking or clearing a recipient refreshes the preview without any other edit', { skip }, async () => {
+    await withEditor({ message: 'x' }, async (page) => {
+        await page.check('[data-role="wf-staff-channel"][value="sms"]', { force: true });
+        const body = () => page.$eval('[data-role="wf-notify-preview-body"]', (e) => e.innerText);
+        const formats = () => page.$$eval('[data-role="wf-notify-formats"] button', (e) => e.map((x) => x.textContent).join());
+        // Text chosen first, nobody picked yet: still the original notification (in-app + email, masked contact).
+        assert.match(await body(), /Workflow: New inquiry follow-up\nContact: \*+0142/);
+        assert.strictEqual(await formats(), 'In-app,Email');
+        await page.check('[data-role="wf-staff-member"][value="2"]');
+        assert.match(await body(), /Lead: Sam Rivera/);
+        assert.strictEqual(await formats(), 'Text');
+        await page.uncheck('[data-role="wf-staff-member"][value="2"]');
+        assert.match(await body(), /Contact: \*+0142/);
+        assert.strictEqual(await formats(), 'In-app,Email');
+    });
+});
+
 test('picking people switches the preview to the chosen-staff alert with the lead details', { skip }, async () => {
     await withEditor({ message: 'x' }, async (page) => {
         await page.check('[data-role="wf-staff-member"][value="2"]');

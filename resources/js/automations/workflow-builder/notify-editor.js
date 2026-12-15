@@ -561,6 +561,7 @@ export function mountNotifyEditor({ formEl, node, catalogs, onChange }) {
 
         box.addEventListener('change', () => {
             renderPeopleState()
+            renderPreview()
             onChange && onChange()
         })
         box.addEventListener('focus', () => wrap.classList.add('is-focus'))
