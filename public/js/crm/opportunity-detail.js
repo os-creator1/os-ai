@@ -271,7 +271,7 @@
       if (f.getAttribute('data-waiting')) { return; }
       f.setAttribute('data-waiting', '1'); lock(true);
       // Edits stay frozen while we wait, so the quote is priced from exactly what was saved.
-      var frozen = [].slice.call(root.querySelectorAll('[data-od-input]')).filter(function (el) { return !el.disabled; });
+      var frozen = [].slice.call(root.querySelectorAll('[data-od-input], [data-od-rename], [data-od-rename-input], [data-od-pkg-search], [data-od-field="contact_status"] button')).filter(function (el) { return !el.disabled; });
       frozen.forEach(function (el) { el.disabled = true; });
       whenSettled(function () {
         frozen.forEach(function (el) { el.disabled = false; });

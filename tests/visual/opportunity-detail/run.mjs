@@ -185,30 +185,75 @@ await step('rename saves', async () => {
   await page.locator('[data-od-rename]').click(); const i = page.locator('[data-od-rename-input]'); await i.fill('Website quote request (renamed)'); await i.press('Enter'); await saved();
   await page.reload({ waitUntil: 'networkidle' }); if (!(await page.locator('[data-od-title-text]').innerText()).includes('renamed')) throw new Error('not persisted');
 });
-await step('Send quote waits for a pending edit, is blocked when it fails, and cannot be double-submitted', async () => {
+await step('Send quote regression: Escape mid-save, edits frozen while waiting, failure then correction, exactly one draft', async () => {
   await open();
+  const FIELD = /\/opportunities\/[^/]+\/field$/;
   const quote = page.locator('[data-role="opp-quote"]');
+  const vi = page.locator('[data-od-field="value"] input');
+  const seg = page.locator('[data-od-field="contact_status"] button');
+  const rename = page.locator('[data-od-rename]');
   const log = []; const t0 = Date.now();
-  page.on('request', (r) => { if (r.method() === 'POST' && /\/documents$/.test(new URL(r.url()).pathname)) log.push(['quote', Date.now() - t0]); });
-  page.on('response', (r) => { if (r.request().method() === 'POST' && /\/field$/.test(new URL(r.url()).pathname)) log.push(['field-' + r.status(), Date.now() - t0]); });
-  // 1. A failing save: the quote is NOT created, the error shows, and the typed value is kept.
-  await page.route(/\/opportunities\/[^/]+\/field$/, (route) => route.fulfill({ status: 422, contentType: 'application/json', body: JSON.stringify({ ok: false, message: 'Enter a value between 0 and 9.' }) }));
-  const i = page.locator('[data-od-field="value"] input'); await i.fill('7777');
-  await quote.click(); await page.waitForSelector('[data-od-saves].is-err', { timeout: 8000 }); await page.waitForTimeout(700);
+  page.on('request', (r) => {
+    const p = new URL(r.url()).pathname;
+    if (r.method() === 'POST' && /\/documents$/.test(p)) log.push(['quote', Date.now() - t0]);
+    if (r.method() === 'POST' && FIELD.test(p)) log.push(['field-req:' + (new URLSearchParams(r.postData() || '').get('field')), Date.now() - t0]);
+  });
+  page.on('response', (r) => { if (r.request().method() === 'POST' && FIELD.test(new URL(r.url()).pathname)) log.push(['field-' + r.status(), Date.now() - t0]); });
+  const controlsEnabled = async (why) => {
+    const bad = [];
+    if (await vi.isDisabled()) bad.push('value'); if (await rename.isDisabled()) bad.push('rename');
+    for (let n = 0; n < await seg.count(); n++) if (await seg.nth(n).isDisabled()) bad.push('contact-status ' + n);
+    const ps = page.locator('[data-od-pkg-search]'); if (await ps.count() && await ps.isDisabled()) bad.push('package search');
+    if (await quote.isDisabled()) bad.push('Send quote');
+    if (bad.length) throw new Error(why + ': controls stayed disabled: ' + bad.join(', '));
+  };
+
+  // 1. Escape during an in-flight save is ignored: the saved value wins and the field shows it.
+  await page.route(FIELD, async (route) => { await new Promise((r) => setTimeout(r, 1200)); await route.continue(); });
+  await vi.fill('6001'); await vi.press('Enter');
+  await vi.focus(); await vi.press('Escape');
+  await saved(); await page.unroute(FIELD);
+  if ((await vi.inputValue()) !== '6001.00') throw new Error('Escape mid-save left the field at ' + (await vi.inputValue()));
+  await page.reload({ waitUntil: 'networkidle' });
+  if ((await vi.inputValue()) !== '6001.00') throw new Error('stored value is not what the field showed: ' + (await vi.inputValue()));
+
+  // 2. A failing save blocks the quote, keeps the typed value and restores every control.
+  await page.route(FIELD, (route) => route.fulfill({ status: 422, contentType: 'application/json', body: JSON.stringify({ ok: false, message: 'Enter a value between 0 and 9.' }) }));
+  await vi.fill('7777'); await quote.click();
+  await page.waitForSelector('[data-od-saves].is-err', { timeout: 8000 }); await page.waitForTimeout(700);
   if (log.some((e) => e[0] === 'quote')) throw new Error('a quote was created although the edit failed');
-  if ((await i.inputValue()) !== '7777') throw new Error('typed value lost: ' + (await i.inputValue()));
-  if (await quote.isDisabled()) throw new Error('Send quote stayed locked after the failure');
-  await page.unroute(/\/opportunities\/[^/]+\/field$/);
-  // 2. A slow successful save: the quote request is sent only after the save finished; two clicks create one draft.
-  await page.route(/\/opportunities\/[^/]+\/field$/, async (route) => { await new Promise((r) => setTimeout(r, 1200)); await route.continue(); });
-  await i.fill('7778'); await quote.click(); await quote.click({ force: true }).catch(() => {});
+  if ((await vi.inputValue()) !== '7777') throw new Error('typed value lost: ' + (await vi.inputValue()));
+  await controlsEnabled('after the failed save');
+  await page.unroute(FIELD);
+
+  // 3. Correct it, press Send quote during a slow save, and try to edit while the quote is being prepared.
+  const before = log.length;
+  await page.route(FIELD, async (route) => { await new Promise((r) => setTimeout(r, 1500)); await route.continue(); });
+  await vi.fill('7778'); await quote.click();
+  await page.waitForTimeout(400);
+  if (!(await vi.isDisabled())) throw new Error('value stayed editable while the quote waited');
+  if (!(await rename.isDisabled())) throw new Error('rename stayed available while the quote waited');
+  if (!(await seg.first().isDisabled())) throw new Error('contact status stayed editable while the quote waited');
+  const ps = page.locator('[data-od-pkg-search]'); if (await ps.count() && !(await ps.isDisabled())) throw new Error('package search stayed editable while the quote waited');
+  await seg.nth(1).click({ force: true, timeout: 1000 }).catch(() => {});
+  await quote.click({ force: true, timeout: 1000 }).catch(() => {}); // a repeated click
   await page.waitForNavigation({ timeout: 20000 });
-  await page.unroute(/\/opportunities\/[^/]+\/field$/);
-  const field = log.filter((e) => e[0] === 'field-200').pop(), q = log.filter((e) => e[0] === 'quote');
-  if (!field) throw new Error('the edit was never saved: ' + JSON.stringify(log));
-  if (q.length !== 1) throw new Error('expected one quote request, saw ' + q.length);
-  if (q[0][1] < field[1]) throw new Error('the quote was requested before the edit finished saving: ' + JSON.stringify(log));
-  return JSON.stringify(log);
+  await page.unroute(FIELD);
+
+  const after = log.slice(before);
+  const q = after.filter((e) => e[0] === 'quote'), f200 = after.filter((e) => e[0] === 'field-200').pop();
+  if (!f200) throw new Error('the corrected edit was never saved: ' + JSON.stringify(after));
+  if (q.length !== 1) throw new Error('expected exactly one quote request, saw ' + q.length);
+  if (q[0][1] < f200[1]) throw new Error('quote requested before the edit finished saving: ' + JSON.stringify(after));
+  if (after.some((e) => e[0] === 'field-req:contact_status')) throw new Error('a contact-status edit got through while the quote waited');
+  const draftUrl = page.url();
+
+  // 4. The stored deal carries the corrected value, and Send quote reopens the SAME draft (one draft only).
+  await open();
+  if ((await vi.inputValue()) !== '7778.00') throw new Error('saved value is ' + (await vi.inputValue()));
+  await Promise.all([page.waitForNavigation(), quote.click()]);
+  if (page.url() !== draftUrl) throw new Error('a second draft was created: ' + page.url() + ' vs ' + draftUrl);
+  return JSON.stringify(after);
 });
 await open();
 await step('Send quote creates a draft (nothing sent) and opens the editor', async () => {
