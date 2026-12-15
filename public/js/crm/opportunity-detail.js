@@ -35,10 +35,11 @@
   function end(ok, msg) {
     pending = Math.max(0, pending - 1);
     if (!ok) { setState('error', msg || 'Could not save — try again'); } else if (pending === 0) { setState('saved', 'Saved'); }
-    if (pending === 0) { var w = waiters; waiters = []; w.forEach(function (cb) { cb(); }); }
+    if (pending === 0) { var w = waiters; waiters = []; w.forEach(function (cb) { setTimeout(cb, 0); }); }
   }
   // Runs cb once no detail save is in flight or queued.
-  function whenSettled(cb) { if (pending === 0) { cb(); } else { waiters.push(cb); } }
+  // Always asynchronous: a form cannot be re-submitted from inside its own submit event.
+  function whenSettled(cb) { if (pending === 0) { setTimeout(cb, 0); } else { waiters.push(cb); } }
   function prependActivity(html) {
     if (!html) { return; }
     var list = root.querySelector('[data-role="crm-history"]');

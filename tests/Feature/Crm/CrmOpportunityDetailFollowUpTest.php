@@ -126,10 +126,14 @@ class CrmOpportunityDetailFollowUpTest extends TestCase
     public function test_the_quote_button_waits_for_pending_edits_and_the_other_outcome_forms_are_unchanged(): void
     {
         [$customer, $business, $workspace] = $this->crmTenant();
-        $deal = $this->deal($business);
+        $location = $this->location($business, 'Main');
+        $contact = $this->crmContact($business, ['FIRST_NAME' => 'Lodakk', 'LAST_NAME' => 'Brown']);
+        $contact->forceFill(['location_id' => $location->id])->save();
+        $deal = $this->deal($business, null, $contact);
+        $deal->forceFill(['location_id' => $location->id])->save();
         $this->authenticateAs($customer);
 
-        $html = $this->show($workspace, $business, $deal);
+        $html = $this->show($workspace, $business, $deal->fresh());
         $this->assertSame(1, substr_count($html, 'data-od-await-saves'), 'Only the Send quote form waits for pending saves.');
 
         $js = file_get_contents(public_path('js/crm/opportunity-detail.js'));
