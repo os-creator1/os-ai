@@ -58,6 +58,7 @@ class CrmOpportunityDetail
 
         $name = $contact === null ? $opportunity->title : (string) ($contact['name'] ?? $contact['phone']);
         $submission = $this->submission($business, $opportunity);
+        [$packages, $packagesTruncated] = $this->packageChoices($business, $opportunity);
 
         return [
             'name' => $name,
@@ -69,8 +70,8 @@ class CrmOpportunityDetail
             'nextStep' => $this->nextStep($opportunity, $stage, $contact !== null, $submission !== null),
             'form' => $submission === null ? null : $this->formCard($business, $scope, $submission, $contactModel, $contact),
             'owners' => $this->service->eligibleOwners((int) $business->id),
-            'packages' => $this->packages($business, $opportunity),
-            'packagesTruncated' => $this->packagesTruncated($business),
+            'packages' => $packages,
+            'packagesTruncated' => $packagesTruncated,
             'timeline' => $this->timeline($business, $opportunity, $submission),
             'currencySymbol' => self::symbol($opportunity->currency_code ?: $business->currency_code),
         ];
@@ -349,13 +350,16 @@ class CrmOpportunityDetail
 
     /**
      * The picker's options: the first PACKAGE_PICKER_LIMIT active packages plus, always, the deal's own package
-     * (fetched on its own, so it is shown and selected however many packages the Business has).
+     * (fetched on its own, so it is shown and selected however many packages the Business has). The flag says
+     * whether more active packages exist than are listed, so the page offers a search.
      *
-     * @return Collection<int, CatalogItem>
+     * @return array{0: Collection<int, CatalogItem>, 1: bool}
      */
-    private function packages(Business $business, CrmOpportunity $opportunity): Collection
+    private function packageChoices(Business $business, CrmOpportunity $opportunity): array
     {
-        $list = $this->activePackages($business)->orderBy('position')->orderBy('name')->limit(self::PACKAGE_PICKER_LIMIT)->get();
+        $list = $this->activePackages($business)->orderBy('position')->orderBy('name')->limit(self::PACKAGE_PICKER_LIMIT + 1)->get();
+        $truncated = $list->count() > self::PACKAGE_PICKER_LIMIT;
+        $list = $list->take(self::PACKAGE_PICKER_LIMIT);
 
         if ($opportunity->catalog_item_id !== null && ! $list->contains('id', $opportunity->catalog_item_id)) {
             $current = CatalogItem::query()->where('business_id', $business->id)->where('type', 'package')->whereKey($opportunity->catalog_item_id)->first();
@@ -365,13 +369,7 @@ class CrmOpportunityDetail
             }
         }
 
-        return $list->values();
-    }
-
-    /** True when the Business has more active packages than the picker lists, so the page offers a search. */
-    private function packagesTruncated(Business $business): bool
-    {
-        return $this->activePackages($business)->count() > self::PACKAGE_PICKER_LIMIT;
+        return [$list->values(), $truncated];
     }
 
     /**

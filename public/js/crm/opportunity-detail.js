@@ -68,10 +68,10 @@
         end(true);
       } else {
         var msg = (res.errors && res.errors.value && res.errors.value[0]) || res.message || (res.__status === 403 || res.__status === 404 ? 'You can no longer edit this.' : 'Could not save — try again');
-        failed[name] = true; ctx.fail(msg); end(false, msg);
+        if (ctx.keeps) { failed[name] = true; } ctx.fail(msg); end(false, msg);
       }
     }, function () {
-      if (queued[name]) { end(true); } else { failed[name] = true; ctx.fail('Network problem — your edit is kept'); end(false, 'Network problem — your edit is kept'); }
+      if (queued[name]) { end(true); } else { if (ctx.keeps) { failed[name] = true; } ctx.fail('Network problem — your edit is kept'); end(false, 'Network problem — your edit is kept'); }
     }).then(function () {
       inflight[name] = false;
       var next = queued[name]; queued[name] = null;
@@ -86,9 +86,10 @@
     // stored value, so reverting while a save is pending is still saved.
     var mi = money.querySelector('input'); saved.value = mi.value; var sent = mi.value;
     var commit = function () {
-      var v = mi.value.trim(); if (v === (sent || '')) { return; }
+      var v = mi.value.trim(); if (v === (sent || '')) { delete failed.value; return; } // back to the stored value: nothing left unsaved
       money.classList.remove('is-err'); sent = v;
       save('value', v, {
+        keeps: true,
         stored: function (r) { saved.value = r.value; },
         done: function (r) { if (mi.value.trim() === v) { mi.value = r.value; sent = r.value; } },
         fail: function () { sent = saved.value; money.classList.add('is-err'); }
@@ -163,18 +164,19 @@
     pkgSearch.addEventListener('input', function () {
       clearTimeout(pkgTimer);
       pkgTimer = setTimeout(function () {
-        var mine = ++pkgSeq, chosen = pkgSel.value;
+        var mine = ++pkgSeq;
         fetch(cfg.packagesUrl + '?q=' + encodeURIComponent(pkgSearch.value.trim()), { credentials: 'same-origin', headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
-          .then(function (r) { return r.json(); })
+          .then(function (r) { if (!r.ok) { throw new Error('search'); } return r.json(); })
           .then(function (res) {
             if (mine !== pkgSeq || !res.ok) { return; }
+            var chosen = pkgSel.value; // read now: a choice made while the search ran wins
             // Rebuild the options, keeping "No package" and whatever is selected right now (the saved package is always in the answer).
             var keep = chosen && !res.items.some(function (i) { return i.uid === chosen; }) ? pkgSel.querySelector('option[value="' + chosen + '"]') : null;
             while (pkgSel.options.length > 1) { pkgSel.remove(1); }
             if (keep) { pkgSel.appendChild(keep); }
             res.items.forEach(function (i) { var o = document.createElement('option'); o.value = i.uid; o.textContent = i.name; o.selected = i.uid === chosen; pkgSel.appendChild(o); });
             pkgSel.value = chosen;
-          }).catch(function () {});
+          }).catch(function () { setState('error', 'Package search is unavailable — reload the page.'); });
       }, 250);
     });
   }
@@ -194,9 +196,10 @@
     ri.addEventListener('blur', function () {
       if (ri.getAttribute('data-cancel')) { ri.removeAttribute('data-cancel'); close(); return; }
       var v = ri.value.trim();
-      if (v === rsent || v === '') { ri.value = rsent; close(); return; }
+      if (v === rsent || v === '') { ri.value = rsent; delete failed.title; close(); return; }
       rsent = v;
       save('title', v, {
+        keeps: true,
         stored: function (r) { rsaved = r.title; rt.textContent = r.title; document.title = r.title; },
         // Text typed while the save was pending is kept, and the editor stays open for it.
         done: function (r) { if (ri.value.trim() === v) { ri.value = r.title; rsent = r.title; close(); } },
