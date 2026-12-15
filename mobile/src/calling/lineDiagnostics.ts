@@ -9,11 +9,13 @@ export type LineDiag = {
   lastHeartbeat: { ok: boolean; at: number; code?: string } | null;
   reconnect: { attempts: number; total: number; nextInMs: number | null; reason?: string };
   nativePush: { state: 'unknown' | 'no-token' | 'registered' | 'failed'; error?: string; at?: number };
+  /** How the most recent call ended, as the server reports it (provider reason codes only). */
+  lastCall: { state: string; outcome?: string | null; failure?: string | null; hangupCause?: string | null; secsSinceDial?: number; at: number } | null;
 };
 
 const blank = (): LineDiag => ({
   status: 'off', session: { state: 'idle' }, provider: { state: 'none' }, lastHeartbeat: null,
-  reconnect: { attempts: 0, total: 0, nextInMs: null }, nativePush: { state: 'unknown' },
+  reconnect: { attempts: 0, total: 0, nextInMs: null }, nativePush: { state: 'unknown' }, lastCall: null,
 });
 
 let snapshot: LineDiag = blank();
@@ -38,6 +40,7 @@ export function lineDiagLines(d: LineDiag = snapshot): string[] {
     `Provider connection: ${d.provider.state}${d.provider.error ? ` — ${d.provider.error}` : ''}`,
     `Last heartbeat: ${d.lastHeartbeat ? `${d.lastHeartbeat.ok ? 'ok' : `FAILED${d.lastHeartbeat.code ? ` ${d.lastHeartbeat.code}` : ''}`} ${ago(d.lastHeartbeat.at)}` : 'none yet'}`,
     `Reconnect attempts: ${d.reconnect.attempts} (total ${d.reconnect.total})${d.reconnect.nextInMs != null ? `, next in ${Math.round(d.reconnect.nextInMs / 1000)}s` : ''}${d.reconnect.reason ? `, last reason: ${d.reconnect.reason}` : ''}`,
+    `Last call: ${d.lastCall ? `${d.lastCall.state}${d.lastCall.outcome ? ` outcome=${d.lastCall.outcome}` : ''}${d.lastCall.failure ? ` failure=${d.lastCall.failure}` : ''}${d.lastCall.hangupCause ? ` cause=${d.lastCall.hangupCause}` : ''}${d.lastCall.secsSinceDial != null ? ` after ${d.lastCall.secsSinceDial}s` : ''}` : 'none yet'}`,
     `Native push registration: ${d.nativePush.state}${d.nativePush.error ? ` — ${d.nativePush.error}` : ''}`,
   ];
 }

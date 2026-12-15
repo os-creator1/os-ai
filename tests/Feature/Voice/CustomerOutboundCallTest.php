@@ -91,7 +91,7 @@ class CustomerOutboundCallTest extends TestCase
             && $r['connection_id'] === self::CONN
             && $r['from'] === $this->number->phone_number
             && $r['to'] === '+14155552671'
-            && $r['time_limit_secs'] === 600 && $r['timeout_secs'] === 30);
+            && $r['time_limit_secs'] === 600 && $r['timeout_secs'] === 45);
 
         $this->assertStringNotContainsString('4155552671', $response->getContent());
         $this->assertStringNotContainsString('fixture_api_key', $response->getContent());

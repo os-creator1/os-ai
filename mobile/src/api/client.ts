@@ -2,6 +2,12 @@ import type {
   CallingCapability, ContactHit, EmailSendResult, EmailThread, EmailThreadSummary, LocationOption, ContactProfile, SenderNumber, StartedConversation, InboxFilter, Person, SmsTemplate, ThreadNote, ConversationDetail, ConversationSummary, LoginResult, Me, RealtimeConfig, Scope, SendResult, TwoFactorChallenge, TwoFactorMethod,
 } from './types';
 
+/**
+ * Placing a call and accepting a call request both set the call up with the provider BEFORE answering (the server's own provider request can take
+ * up to 20 s), so they get a longer bound than reads. A timeout is still not treated as failure by the caller: it reconciles first.
+ */
+const CALL_SETUP_TIMEOUT_MS = 35_000;
+
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -215,12 +221,12 @@ export function createApi({ baseUrl, getToken, onUnauthorized, fetchImpl }: Deps
     callPresence: (s: Scope, sessionId: string) => call<{ available: boolean }>('POST', `${base(s)}/calls/presence`, { session_id: sessionId }),
     callInvites: (s: Scope) => call<CallInvite[]>('GET', `${base(s)}/calls/invites`),
     callInvite: (s: Scope, uid: string) => call<CallInvite>('GET', `${base(s)}/calls/invites/${encodeURIComponent(uid)}`),
-    acceptInvite: (s: Scope, uid: string) => call<AcceptedInvite>('POST', `${base(s)}/calls/invites/${encodeURIComponent(uid)}/accept`, {}),
+    acceptInvite: (s: Scope, uid: string) => call<AcceptedInvite>('POST', `${base(s)}/calls/invites/${encodeURIComponent(uid)}/accept`, {}, true, false, CALL_SETUP_TIMEOUT_MS),
     declineInvite: (s: Scope, uid: string) => call<CallInvite>('POST', `${base(s)}/calls/invites/${encodeURIComponent(uid)}/decline`, {}),
     callsIncoming: (s: Scope) => call<LiveCall[]>('GET', `${base(s)}/calls/incoming`),
     callDetail: (s: Scope, uid: string) => call<LiveCall>('GET', `${base(s)}/calls/${encodeURIComponent(uid)}`),
     placeCall: (s: Scope, target: PlaceTarget, idempotencyKey: string, from?: string) =>
-      call<LiveCall>('POST', `${base(s)}/calls`, { ...target, idempotency_key: idempotencyKey, ...(from ? { from } : {}) }),
+      call<LiveCall>('POST', `${base(s)}/calls`, { ...target, idempotency_key: idempotencyKey, ...(from ? { from } : {}) }, true, false, CALL_SETUP_TIMEOUT_MS),
     answerCall: (s: Scope, uid: string) => call<LiveCall>('POST', `${base(s)}/calls/${encodeURIComponent(uid)}/answer`, {}),
     declineCall: (s: Scope, uid: string) => call<LiveCall>('POST', `${base(s)}/calls/${encodeURIComponent(uid)}/decline`, {}),
     hangupCall: (s: Scope, uid: string) => call<LiveCall>('POST', `${base(s)}/calls/${encodeURIComponent(uid)}/hangup`, {}),

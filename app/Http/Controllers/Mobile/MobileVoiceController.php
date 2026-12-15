@@ -416,6 +416,7 @@ class MobileVoiceController extends MobileController
             'channel' => $call->channel,
             'outcome' => $call->outcome,
             'failure_code' => $call->failure_code,
+            'hangup_cause' => $call->hangup_cause, // the provider's reason (timeout, call_rejected, normal_clearing...): shown in test-build diagnostics
             'initiated_at' => $call->initiated_at?->toIso8601String(),
             'answered_at' => $call->answered_at?->toIso8601String(),
             'ended_at' => $call->ended_at?->toIso8601String(),

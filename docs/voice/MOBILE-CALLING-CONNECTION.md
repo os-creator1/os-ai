@@ -55,3 +55,27 @@ session ids, phone numbers or customer data. "Calling connection" in the same se
 - Two phones of one person share one Telnyx credential (the session id is per credential). If Telnyx displaces one when the other signs in,
   a drop shortly after connecting keeps growing the backoff so the phones cannot ping-pong.
 - iOS TestFlight build 2 predates this fix (it still has the old "never reconnects" line code); an iOS build is needed to ship it.
+
+## Ring window and "Answer & call" — deployment and read-only diagnostics
+
+**Deploy:** `php artisan migrate` (new default of 45 s for `business_inbound_call_settings.browser_ring_secs`; existing rows are NOT changed, because a stored 20 may be an explicit choice — a business can set 45 in Settings), then `php artisan config:clear`.
+
+**Defaults (all overridable in `.env`, all now 45):** `VOICE_CUSTOMER_CALL_RING_SECS`, `VOICE_AGENT_RING_SECS`, `VOICE_FORWARD_RING_SECS`, `VOICE_INBOUND_RING_SECS_DEFAULT`.
+
+**Why a call ended early (read-only, `php artisan tinker`):**
+
+```php
+DB::table('business_voice_calls')->latest('id')->limit(10)->get(['id','direction','status','failure_code','hangup_cause','initiated_at','answered_at','ended_at'])
+    ->each(fn($c) => print(json_encode($c)."\n"));
+```
+
+Compare `ended_at - initiated_at` with the hangup cause: `timeout`/`no_answer` means the provider window expired, `originator_cancel` means the caller hung up, `call_rejected`/`user_busy` means the far end declined. The test build's Settings → "Call diagnostics" also shows "Last call" with state, outcome and hangup cause (no numbers or ids).
+
+**"Answer & call" — did the server accept?**
+
+```php
+DB::table('automation_call_attempts')->latest('id')->limit(10)->get(['id','status','voice_call_id','accepted_at','created_at'])
+    ->each(fn($a) => print(json_encode($a)."\n"));
+```
+
+A row with `voice_call_id` and `accepted_at` set means the server accepted and only the phone's answer was lost. Also: `grep -h "Automation call accept was slow" storage/logs/laravel-*.log | tail -20` (logs `place_ms` when the provider step took over 5 s).

@@ -203,9 +203,17 @@ final class AutomationCallCoordinator
             }
 
             if ($locked->status !== AutomationCallAttempt::RINGING_STAFF) {
-                if ($locked->accepted_by_user_id !== null && (int) $locked->accepted_by_user_id === (int) $user->id && $locked->voice_call_id !== null
-                    && ($locked->accepted_device ?? null) === $deviceKey) {
+                $sameDevice = $locked->accepted_by_user_id !== null && (int) $locked->accepted_by_user_id === (int) $user->id
+                    && ($locked->accepted_device ?? null) === $deviceKey;
+                if ($sameDevice && $locked->voice_call_id !== null) {
                     $replayCall = BusinessVoiceCall::query()->find($locked->voice_call_id);
+
+                    return;
+                }
+                // The SAME phone asking again while its first request is still setting the call up (its answer was lost or slow): not a
+                // second claim and not a refusal of the person, just "still working". Another phone still loses (already_accepted below).
+                if ($sameDevice && $locked->status === AutomationCallAttempt::ACCEPTING) {
+                    $refusal = ['accept_in_progress', 'Your call is still being set up.', 409];
 
                     return;
                 }
@@ -235,7 +243,7 @@ final class AutomationCallCoordinator
 
             // The claim itself: only the first caller moves ringing_staff -> accepting.
             $claimed = AutomationCallAttempt::query()->whereKey($locked->id)->where('status', AutomationCallAttempt::RINGING_STAFF)->update([
-                'status' => AutomationCallAttempt::ACCEPTING, 'accepted_by_user_id' => $user->id, 'accepted_at' => now(), 'updated_at' => now(),
+                'status' => AutomationCallAttempt::ACCEPTING, 'accepted_by_user_id' => $user->id, 'accepted_at' => now(), 'accepted_device' => $deviceKey, 'updated_at' => now(),
             ]);
 
             if ($claimed !== 1) {
@@ -251,6 +259,7 @@ final class AutomationCallCoordinator
             throw new AutomationCallRefusedException(...$refusal);
         }
 
+        $placeStarted = microtime(true);
         try {
             // Leg 1 of 2, through the ordinary staff-first placer. It rings this person's app audio and dials the lead ONLY when that
             // audio leg answers (and mayDialLead() agrees). The idempotency key makes a repeat of this very call a replay.
@@ -259,6 +268,12 @@ final class AutomationCallCoordinator
             $unavailable = in_array($e->reason, ['browser_session_required', 'already_on_a_call'], true);
             $this->finish($attempt->refresh(), $unavailable ? AutomationCallAttempt::STAFF_UNAVAILABLE : AutomationCallAttempt::LEAD_NOT_CALLED, $e->reason);
             throw new AutomationCallRefusedException($e->reason, $e->getMessage(), $e->httpStatus);
+        }
+
+        $placeMs = (int) round((microtime(true) - $placeStarted) * 1000);
+        if ($placeMs > 5000) {
+            // The phone gives up on a request after its own timeout: a slow provider here is the first thing to look at.
+            \Illuminate\Support\Facades\Log::warning('Automation call accept was slow', ['attempt_id' => $attempt->id, 'place_ms' => $placeMs]);
         }
 
         BusinessVoiceCall::query()->whereKey($call->id)->update(['automation_call_attempt_id' => $attempt->id]);

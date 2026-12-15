@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, PermissionsAndroid, Platform } from 'react-native';
 import { LineSupervisor } from './lineSupervisor';
-import { getLineDiag, resetLineDiag } from './lineDiagnostics';
+import { getLineDiag, resetLineDiag, setLineDiag } from './lineDiagnostics';
 import { createDeviceRingback, type RingbackFactory } from './ringback';
 import type { CallInvite, LiveCall, PlaceTarget } from '../api/voice';
 import { useAuth } from '../auth/AuthContext';
@@ -38,7 +38,8 @@ export const useCalls = () => { const v = useContext(CallCtx); if (!v) throw new
 export const useOptionalCalls = () => useContext(CallCtx);
 
 const POLL_MS = 2_000;
-const PENDING_OUT_MS = 45_000;
+// The phone's audio leg may take the whole ring window (waking the app, push, WebRTC sign-in): never shorter than the server's 45 s.
+const PENDING_OUT_MS = 60_000;
 
 async function defaultEnsureMic(): Promise<boolean> {
   if (Platform.OS !== 'android') return true;
@@ -80,6 +81,7 @@ export function CallManager({ children, createClient, ensureMic = defaultEnsureM
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const legOff = useRef<(() => void) | null>(null);
   const cancelWaitRef = useRef<(() => void) | null>(null);
+  const dialedAtRef = useRef<number | null>(null);
   callRef.current = call;
   const enabledRef = useRef(enabled);
   enabledRef.current = enabled;
@@ -101,6 +103,7 @@ export function CallManager({ children, createClient, ensureMic = defaultEnsureM
     if (!cur || cur.callUid !== s.id) return;
     if (s.ui_state === 'connected' && cur.phase !== 'connected') patch({ phase: 'connected', connectedAt: Date.now(), message: null });
     else if (s.ui_state === 'ended' || s.ui_state === 'failed') {
+      setLineDiag({ lastCall: { state: s.ui_state, outcome: s.outcome, failure: s.failure_code, hangupCause: s.hangup_cause ?? null, secsSinceDial: dialedAtRef.current ? Math.round((Date.now() - dialedAtRef.current) / 1000) : undefined, at: Date.now() } });
       const out = s.ui_state === 'failed' ? 'The call could not be completed.' : s.outcome === 'declined' ? 'Declined.' : s.answered_at ? 'Call ended.' : s.direction === 'inbound' ? 'Missed call.' : 'No answer.';
       const inv = inviteRef.current;
       if (inv && scope) {
@@ -249,8 +252,11 @@ export function CallManager({ children, createClient, ensureMic = defaultEnsureM
     }
     setCall({ phase: 'dialing', direction: 'outbound', callUid: null, name: label?.name ?? null, phone: label?.phone ?? null, muted: false, connectedAt: null, message: null, legReady: false });
     pendingOutRef.current = { at: Date.now(), uid: '' };
+    dialedAtRef.current = Date.now();
+    const key = newKey();
     try {
-      const placed = await api.placeCall(scope, target, newKey());
+      // A lost answer is not a failed call: ask again with the SAME key (the server treats it as the same call), once.
+      const placed = await api.placeCall(scope, target, key).catch((e: { code?: string }) => (e?.code === 'network' ? api.placeCall(scope, target, key) : Promise.reject(e)));
       if (pendingOutRef.current) pendingOutRef.current = { at: Date.now(), uid: placed.id }; // not if the staff leg already arrived and consumed it
       patch({ callUid: placed.id, name: placed.contact?.name ?? label?.name ?? null, phone: placed.contact?.phone ?? label?.phone ?? null });
       startPoll(placed.id);
@@ -311,31 +317,71 @@ export function CallManager({ children, createClient, ensureMic = defaultEnsureM
   }, [api, scope]);
 
   // ---- "Call me, then call the lead" ---------------------------------------------------------------------------------------------
+  const acceptingRef = useRef(false);
   const acceptInvite = useCallback(async () => {
     const inv = inviteRef.current;
-    if (!scope || !inv || inv.ui_state !== 'ringing') return;
+    if (!scope || !inv || inv.ui_state !== 'ringing' || acceptingRef.current) return; // one accept at a time: a second tap is the first one
     if (callRef.current && callRef.current.phase !== 'ended') { setInvite({ ...inv, ui_state: 'ended', outcome_text: 'Finish your current call first. The lead was not called.' }); return; }
-    const lead = { name: inv.lead.name, phone: null as string | null };
-    const lineReady = () => supRef.current?.status === 'ready';
-    if (!lineReady()) {
-      // Try to connect right now (the lead is not called unless this phone's line comes up).
-      const r = await (supRef.current?.ensure(10_000).result ?? Promise.resolve('failed' as const));
-      if (r !== 'ready' || !lineReady()) { setInvite({ ...inv, ui_state: 'ended', outcome_text: 'Your phone could not connect to calling. Check your connection and try again. The lead was not called.' }); return; }
-    }
-    if (!(await ensureMic())) { setInvite({ ...inv, ui_state: 'ended', outcome_text: 'Microphone access is off. Allow it in Settings to take calls. The lead was not called.' }); return; }
-    pendingOutRef.current = { at: Date.now(), uid: '' };
-    setCall({ phase: 'dialing', direction: 'outbound', callUid: null, name: lead.name, phone: null, muted: false, connectedAt: null, message: null, legReady: false });
+    acceptingRef.current = true;
+    const mine = ++placeSeq.current; // sign-out / Business switch bump this: nothing below may act for someone who left
+    const stillMine = () => placeSeq.current === mine && supRef.current !== null;
+    const fail = (text: string) => { pendingOutRef.current = null; stopPoll(); setCall(null); setInvite({ ...inv, ui_state: 'ended', outcome_text: text }); };
     try {
-      const res = await api.acceptInvite(scope, inv.id); // the ONLY thing that starts the call
-      if (pendingOutRef.current) pendingOutRef.current = { at: Date.now(), uid: res.call.id };
-      setInvite(res.invite);
-      patch({ callUid: res.call.id });
-      startPoll(res.call.id);
-    } catch (e) {
-      pendingOutRef.current = null;
-      setCall(null);
-      const status = (e as { status?: number })?.status;
-      setInvite({ ...inv, ui_state: 'ended', outcome_text: status === 409 ? 'This call request was already taken or has ended.' : e instanceof Error ? e.message : 'The call could not be started.' });
+      // Show "Connecting…" at once; everything slow happens behind it.
+      setCall({ phase: 'dialing', direction: 'outbound', callUid: null, name: inv.lead.name, phone: null, muted: false, connectedAt: null, message: null, legReady: false });
+      const sup = supRef.current;
+      if (sup?.status !== 'ready') {
+        // Try to connect right now (the lead is not called unless this phone's line comes up).
+        const r = await (sup?.ensure(10_000).result ?? Promise.resolve('failed' as const));
+        if (!stillMine()) return;
+        if (r !== 'ready' || supRef.current?.status !== 'ready') { fail('Your phone could not connect to calling. Check your connection and try again. The lead was not called.'); return; }
+      }
+      if (!(await ensureMic())) { if (stillMine()) fail('Microphone access is off. Allow it in Settings to take calls. The lead was not called.'); return; }
+      if (!stillMine()) return;
+      pendingOutRef.current = { at: Date.now(), uid: '' };
+      dialedAtRef.current = Date.now();
+
+      const adopt = (callUid: string, next: CallInvite) => {
+        if (pendingOutRef.current) pendingOutRef.current = { at: Date.now(), uid: callUid };
+        setInvite(next);
+        patch({ callUid });
+        startPoll(callUid);
+      };
+
+      let attempts = 0;
+      for (;;) {
+        attempts += 1;
+        try {
+          const res = await api.acceptInvite(scope, inv.id); // the ONLY thing that starts the call
+          if (stillMine()) adopt(res.call.id, res.invite);
+          return;
+        } catch (e) {
+          if (!stillMine()) return;
+          const err = e as { status?: number; code?: string };
+          if (err?.code === 'accept_in_progress') { await new Promise((r) => setTimeout(r, 1500)); if (!stillMine()) return; continue; }
+          if (err?.code !== 'network' && err?.status !== 0) {
+            fail(err?.status === 409 ? 'This call request was already taken or has ended.' : e instanceof Error ? e.message : 'The call could not be started.');
+            return;
+          }
+          // The phone could not read the answer, but the server may well have accepted. Find out BEFORE anything is tried again: asking
+          // again blindly could ring twice, and giving up could leave a call connecting that the person is told failed.
+          let verdict: 'adopted' | 'retry' | 'unknown' = 'unknown';
+          for (let i = 0; i < 8 && verdict === 'unknown'; i++) {
+            const now = await api.callInvite(scope, inv.id).catch(() => null);
+            if (!stillMine()) return;
+            if (now?.call_id) { adopt(now.call_id, now); verdict = 'adopted'; }
+            else if (now && (now.ui_state === 'ended')) { fail(now.outcome_text ?? 'This call request has ended. The lead was not called.'); return; }
+            else if (now?.ui_state === 'ringing') verdict = 'retry'; // the server never claimed it: asking again is safe (same phone = same call)
+            else await new Promise((r) => setTimeout(r, 2000));
+          }
+          if (verdict === 'adopted') return;
+          if (verdict === 'retry' && attempts < 2) continue;
+          fail("Couldn't confirm the call with the server. It may still connect. Check your recent calls before trying again.");
+          return;
+        }
+      }
+    } finally {
+      acceptingRef.current = false;
     }
   }, [api, scope, ensureMic, patch, startPoll]);
 

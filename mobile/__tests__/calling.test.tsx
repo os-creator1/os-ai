@@ -330,6 +330,91 @@ describe('call me, then call the lead', () => {
   });
 });
 
+describe('accepting a call request when the answer is lost or slow', () => {
+  const net = () => Object.assign(new Error('Could not reach the server.'), { status: 0, code: 'network' });
+  const accepted = (id = 'out-9') => ({ invite: invite({ ui_state: 'connecting', call_id: id }), call: live({ id, direction: 'outbound', channel: 'browser' }) });
+  async function open(a: any) {
+    await mount(a);
+    await act(async () => { await exposed.checkIncoming(); });
+    return screen.findByTestId('invite-accept');
+  }
+
+  it('shows Connecting… immediately and ignores a second tap while the first is in flight', async () => {
+    let release: (v: any) => void = () => undefined;
+    const a = api({ callsIncoming: jest.fn(async () => []), callInvites: jest.fn(async () => [invite()]), acceptInvite: jest.fn(() => new Promise((r) => { release = r; })) });
+    const btn = await open(a);
+    await fireEvent.press(btn);
+    await waitFor(() => expect(screen.getByTestId('call-status')).toHaveTextContent('Connecting your phone…'));
+    await act(async () => { await exposed.acceptInvite(); });
+    expect(a.acceptInvite).toHaveBeenCalledTimes(1);
+    await act(async () => { release(accepted()); });
+    await waitFor(() => expect(a.callDetail).toHaveBeenCalled(), { timeout: 4000 });
+  });
+
+  it('a timeout after the server accepted adopts that call: the phone does not ask again and does not report a failure', async () => {
+    const a = api({
+      callsIncoming: jest.fn(async () => []), callInvites: jest.fn(async () => [invite()]),
+      acceptInvite: jest.fn(async () => { throw net(); }),
+      callInvite: jest.fn(async () => invite({ ui_state: 'connecting', call_id: 'out-9' })),
+    });
+    await fireEvent.press(await open(a));
+    await waitFor(() => expect(a.callInvite).toHaveBeenCalled());
+    await waitFor(() => expect(a.callDetail).toHaveBeenCalledWith(expect.anything(), 'out-9'), { timeout: 4000 });
+    expect(a.acceptInvite).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(/Could not reach the server/)).toBeNull();
+  });
+
+  it('a timeout when the server never saw the request asks once more (same phone = same call), never a third time', async () => {
+    const acceptInvite = jest.fn().mockRejectedValueOnce(net()).mockResolvedValueOnce(accepted());
+    const a = api({ callsIncoming: jest.fn(async () => []), callInvites: jest.fn(async () => [invite()]), acceptInvite, callInvite: jest.fn(async () => invite({ ui_state: 'ringing' })) });
+    await fireEvent.press(await open(a));
+    await waitFor(() => expect(acceptInvite).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(a.callDetail).toHaveBeenCalled(), { timeout: 4000 });
+    expect(a.placeCall).not.toHaveBeenCalled();
+  });
+
+  it('a request that ended meanwhile says so, and nothing is asked again', async () => {
+    const a = api({
+      callsIncoming: jest.fn(async () => []), callInvites: jest.fn(async () => [invite()]),
+      acceptInvite: jest.fn(async () => { throw net(); }),
+      callInvite: jest.fn(async () => invite({ ui_state: 'ended', outcome_text: 'This call request has expired.' })),
+    });
+    await fireEvent.press(await open(a));
+    await waitFor(() => expect(screen.getByTestId('invite-status')).toHaveTextContent(/expired/));
+    expect(a.acceptInvite).toHaveBeenCalledTimes(1);
+  });
+
+  it('"still being set up" from the server waits and then continues with the same call', async () => {
+    const inProgress = Object.assign(new Error('Your call is still being set up.'), { status: 409, code: 'accept_in_progress' });
+    const acceptInvite = jest.fn().mockRejectedValueOnce(inProgress).mockResolvedValueOnce(accepted());
+    const a = api({ callsIncoming: jest.fn(async () => []), callInvites: jest.fn(async () => [invite()]), acceptInvite });
+    await fireEvent.press(await open(a));
+    await waitFor(() => expect(acceptInvite).toHaveBeenCalledTimes(2), { timeout: 4000 });
+    await waitFor(() => expect(a.callDetail).toHaveBeenCalled(), { timeout: 4000 });
+  });
+
+  it('a lost answer to a manual call is retried once with the SAME idempotency key', async () => {
+    const placeCall = jest.fn().mockRejectedValueOnce(net()).mockResolvedValueOnce(live({ id: 'out-1', direction: 'outbound', channel: 'browser' }));
+    const a = api({ placeCall });
+    await mount(a);
+    await act(async () => { await exposed.place({ contact_uid: 'k1' }, { name: 'Ann Lee', phone: '+15551110001' }); });
+    expect(placeCall).toHaveBeenCalledTimes(2);
+    expect(placeCall.mock.calls[0][2]).toBe(placeCall.mock.calls[1][2]);
+  });
+
+  it('the line, not the accept, is what is waited for: with the line down it connects first and the lead is not called if it cannot', async () => {
+    const a = api({ callsIncoming: jest.fn(async () => []), callInvites: jest.fn(async () => [invite()]), acceptInvite: jest.fn(), callSession: jest.fn(async () => { throw Object.assign(new Error('Calling is not available right now.'), { status: 503, code: 'browser_calling_unavailable' }); }) });
+    const { Login } = require('./helpers');
+    client = new FakeClient();
+    await render(<AuthProvider apiOverride={a}><Login api={a}><CallManager createClient={() => client} ensureMic={async () => true} createRingback={fakeRingback()}><Probe /><CallOverlay /></CallManager></Login></AuthProvider>);
+    await waitFor(() => screen.getByText('line:error'));
+    await act(async () => { await exposed.checkIncoming(); });
+    await fireEvent.press(await screen.findByTestId('invite-accept'));
+    await waitFor(() => expect(screen.getByTestId('invite-status')).toHaveTextContent(/could not connect to calling/));
+    expect(a.acceptInvite).not.toHaveBeenCalled();
+  });
+});
+
 describe('ringback while the lead rings', () => {
   async function ringLead(a: any) {
     await mount(a);
