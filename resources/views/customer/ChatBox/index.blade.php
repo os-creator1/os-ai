@@ -3559,7 +3559,7 @@
                 }, 300);
               }
             }
-            else if (++tries > 20) { clearInterval(timer); }
+            else if (++tries > 80) { clearInterval(timer); } // ~20s: a slow list load must not drop the deep link
           }, 250);
         })();
 
