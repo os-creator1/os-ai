@@ -22,10 +22,12 @@ const SAMPLE = {
     'contact.phone': '+14155550142',
     'contact.event_date': '13 Jun 2026',
     'contact.event_type': 'Wedding',
+    'contact.company': 'Rivera Events',
     'location.name': 'Main location',
 }
 // The single-brace forms the runtime still understands for older messages.
-const LEGACY = { first_name: 'Sam', last_name: 'Rivera', full_name: 'Sam Rivera', email: 'sam@example.com', phone: '+14155550142' }
+// (exactly ContactMergeFields::LEGACY_ALIASES: first_name, last_name, company, business_name)
+const LEGACY = { first_name: 'Sam', last_name: 'Rivera', company: 'Rivera Events' }
 
 export function initials(name) {
     const words = String(name || '').trim().split(/\s+/).filter(Boolean)
@@ -171,7 +173,7 @@ export function mountNotifyEditor({ formEl, node, catalogs, onChange }) {
     function renderMessage(text) {
         return text
             .replace(TOKEN, (token) => sampleFor(token))
-            .replace(/\{(first_name|last_name|full_name|email|phone)\}/g, (match, key) => LEGACY[key])
+            .replace(/(?<!\{)\{(first_name|last_name|company|business_name)\}(?!\})/g, (match, key) => (key === 'business_name' ? businessName : LEGACY[key]))
             .trim()
     }
 
@@ -237,38 +239,67 @@ export function mountNotifyEditor({ formEl, node, catalogs, onChange }) {
 
     // ---- message editor ------------------------------------------------------------------------------------------
 
-    // Composition keyboards (Android, IME) can insert past beforeinput's reach: trim whatever overflows, from the end.
+    let lastGood = ''
+
+    // Composition keyboards (Android, IME) can insert past beforeinput's reach: put back the last valid message, so the
+    // character that did not fit is the one that is refused (never the end of the message), with the caret kept at its offset.
     function clamp() {
-        let guard = 0
+        if (value().length <= MESSAGE_LIMIT) {
+            lastGood = value()
 
-        while (value().length > MESSAGE_LIMIT && guard++ < 1000) {
-            const walker = document.createTreeWalker(editor, NodeFilter.SHOW_ALL)
-            let last = null
+            return
+        }
 
-            while (walker.nextNode()) {
-                const n = walker.currentNode
-                if ((n.nodeType === Node.TEXT_NODE && n.nodeValue.replace(ZWSP, '') !== '') || (n.nodeType === Node.ELEMENT_NODE && n.dataset && n.dataset.token)) {
-                    last = n
+        const selection = window.getSelection()
+        const before = selection && selection.rangeCount > 0 && editor.contains(selection.anchorNode) ? selection.getRangeAt(0).cloneRange() : null
+        let offset = 0
+
+        if (before) {
+            const head = document.createRange()
+            head.selectNodeContents(editor)
+            head.setEnd(before.startContainer, before.startOffset)
+            const holder = document.createElement('div')
+            holder.appendChild(head.cloneContents())
+            offset = serialize(holder).length - (value().length - lastGood.length)
+        }
+
+        editor.textContent = ''
+        editor.appendChild(parse(lastGood))
+
+        // Caret: walk the restored content to the serialized offset (a chip counts as its whole token).
+        const target = Math.max(0, Math.min(offset, lastGood.length))
+        let seen = 0
+        const caret = document.createRange()
+        caret.selectNodeContents(editor)
+        caret.collapse(false)
+
+        for (const child of Array.from(editor.childNodes)) {
+            const length = child.nodeType === Node.TEXT_NODE ? child.nodeValue.length : (child.dataset.token || '').length
+
+            if (seen + length >= target) {
+                if (child.nodeType === Node.TEXT_NODE) {
+                    caret.setStart(child, target - seen)
+                } else {
+                    caret.setStartAfter(child)
                 }
-            }
 
-            if (!last) {
+                caret.collapse(true)
                 break
             }
 
-            const over = value().length - MESSAGE_LIMIT
+            seen += length
+        }
 
-            if (last.nodeType === Node.TEXT_NODE && last.nodeValue.length > over) {
-                last.nodeValue = last.nodeValue.slice(0, last.nodeValue.length - over)
-            } else {
-                last.remove()
-            }
+        if (selection && document.activeElement === editor) {
+            selection.removeAllRanges()
+            selection.addRange(caret)
         }
     }
 
     function changed() {
         clamp()
-        store.value = value()
+        // A browser can leave a lone <br> or newline behind after everything is deleted: that is an empty message.
+        store.value = value().replace(/^\s+$/, '')
         store.dispatchEvent(new Event('input', { bubbles: true }))
         editor.classList.toggle('is-empty', store.value === '')
         renderPreview()
@@ -362,6 +393,26 @@ export function mountNotifyEditor({ formEl, node, catalogs, onChange }) {
             insert('\n​')
 
             return
+        }
+
+        // The invisible caret anchor after a chip must not cost a second Backspace.
+        if (type === 'deleteContentBackward') {
+            const selection = window.getSelection()
+            const range = selection && selection.rangeCount > 0 ? selection.getRangeAt(0) : null
+
+            if (range && range.collapsed && range.startContainer.nodeType === Node.TEXT_NODE) {
+                const text = range.startContainer
+                const prev = text.previousSibling
+
+                if (prev && prev.dataset && prev.dataset.token && text.nodeValue.slice(0, range.startOffset).replace(ZWSP, '') === '' && range.startOffset > 0) {
+                    event.preventDefault()
+                    prev.remove()
+                    text.nodeValue = text.nodeValue.slice(range.startOffset)
+                    changed()
+
+                    return
+                }
+            }
         }
 
         if (type === 'insertFromPaste' || type === 'insertFromDrop' || type === 'insertFromYank') {
@@ -538,6 +589,7 @@ export function mountNotifyEditor({ formEl, node, catalogs, onChange }) {
     // ---- first paint ---------------------------------------------------------------------------------------------
 
     editor.appendChild(parse(store.value || ''))
+    lastGood = value()
     editor.classList.toggle('is-empty', store.value === '')
     syncChannels()
     renderPeopleState()

@@ -113,14 +113,48 @@ test('the message can never pass the 255-character limit', { skip }, async () =>
     });
 });
 
-test('text that arrives past the limit without beforeinput (composition keyboards) is trimmed', { skip }, async () => {
+test('text that arrives past the limit without beforeinput (composition keyboards) is refused', { skip }, async () => {
     await withEditor({}, async (page) => {
         await page.evaluate(() => {
             const ed = document.querySelector('[data-role="wf-notify-text"]');
             ed.appendChild(document.createTextNode('y'.repeat(400)));
             ed.dispatchEvent(new Event('input', { bubbles: true }));
         });
-        assert.strictEqual((await stored(page)).length, 255);
+        assert.strictEqual(await stored(page), '');
+    });
+});
+
+test('the preview resolves exactly the legacy single-brace tags the runtime does', { skip }, async () => {
+    await withEditor({ message: 'A {first_name} {company} {business_name} {full_name} {{first_name}}' }, async (page) => {
+        assert.strictEqual(
+            await page.$eval('[data-role="wf-notify-preview-title"]', (e) => e.textContent),
+            'A Sam Rivera Events Snap Booth Co {full_name}',
+        );
+    });
+});
+
+test('overflow from a composition keyboard refuses the typed character, not the end of the message', { skip }, async () => {
+    await withEditor({ message: 'a'.repeat(254) + 'Z' }, async (page) => {
+        await page.evaluate(() => {
+            const ed = document.querySelector('[data-role="wf-notify-text"]');
+            const t = ed.firstChild;
+            t.nodeValue = t.nodeValue.slice(0, 10) + 'Q' + t.nodeValue.slice(10);
+            ed.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+        assert.strictEqual(await stored(page), 'a'.repeat(254) + 'Z');
+    });
+});
+
+test('one Backspace after a chip removes it, and an emptied editor counts as empty', { skip }, async () => {
+    await withEditor({ message: '' }, async (page) => {
+        await page.click('[data-role="wf-notify-text"]');
+        await page.click('[data-merge-insert="{{contact.first_name}}"]');
+        await page.keyboard.press('Backspace');
+        assert.strictEqual(await stored(page), '');
+        await page.keyboard.type('hi');
+        await page.keyboard.press('Control+A');
+        await page.keyboard.press('Delete');
+        assert.strictEqual(await stored(page), '');
     });
 });
 

@@ -150,7 +150,10 @@ export function createDrawer({ drawerEl, catalogs, dateOffsets, limits, location
 
         if (!options.keepFocus) {
             if (notifyEditor && !readOnly) {
-                notifyEditor.focus()
+                // On a narrow screen the on-screen keyboard would cover the rest of the editor the moment it opens.
+                if (!window.matchMedia('(max-width: 1023.98px)').matches) {
+                    notifyEditor.focus()
+                }
             } else if (first) {
                 first.focus({ preventScroll: true })
             }
