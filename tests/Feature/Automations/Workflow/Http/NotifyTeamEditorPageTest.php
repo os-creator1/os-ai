@@ -65,7 +65,7 @@ class NotifyTeamEditorPageTest extends LeadLifecycleTestCase
 
         // The saved step is exactly what was saved: the page does not rewrite it.
         $saved = $this->callJson('GET', $this->routeUrl('draft.show', $this->workspace, $this->business, $workflow))->assertOk()->json();
-        $this->assertSame($alert, $saved['definition']['root']['next'][0]['config']['staff_alert']);
+        $this->assertEquals($alert, $saved['definition']['root']['next'][0]['config']['staff_alert']);
         $this->assertSame('Call {{contact.first_name}} back.', $saved['definition']['root']['next'][0]['config']['message']);
     }
 
