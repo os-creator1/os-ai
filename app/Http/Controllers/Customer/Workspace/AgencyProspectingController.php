@@ -241,6 +241,9 @@ class AgencyProspectingController extends CustomerBaseController
             'workspaceUid' => $workspaceUid,
             'prospect' => $prospect,
             'memberships' => $prospect->campaignMemberships()->with('campaign')->get(),
+            // Historical conversions and the appointment's CURRENT state, newest first (a reschedule is one row, not two).
+            'bookings' => \App\Models\AgencyProspectBooking::query()
+                ->where('workspace_id', $workspace->id)->where('prospect_id', $prospect->id)->orderByDesc('booked_at')->get(),
         ]);
     }
 
@@ -320,12 +323,9 @@ class AgencyProspectingController extends CustomerBaseController
                     ->with('flash_error', 'A stopped prospect cannot be marked as booked.');
             }
 
-            $locked->update([
-                'status' => AgencyProspectStatus::Booked->value,
-                'booked_at' => now(),
-            ]);
-
-            $locked->campaignMemberships()->update(['stage' => AgencyProspectStage::Booked->value]);
+            // ONE campaign gets the conversion (the one that most recently texted this prospect, or the only
+            // membership); every other membership is only closed, never counted as booked.
+            app(\App\Library\AgencyOutreach\OutreachBookingDetector::class)->recordManual($locked);
 
             return redirect()
                 ->route('customer.workspaces.prospecting.prospects.show', [$workspaceUid, $locked->uid])

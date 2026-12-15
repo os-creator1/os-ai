@@ -98,7 +98,7 @@ class AgencyOutreachController extends CustomerBaseController
         }
 
         if ($filters['outcome'] === 'booked') {
-            $query->where('stage', AgencyProspectStage::Booked->value);
+            $query->credited();
         } elseif ($filters['outcome'] === 'rejected') {
             $query->where('stage', AgencyProspectStage::StoppedOptOut->value);
         }

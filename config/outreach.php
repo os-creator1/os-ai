@@ -2,6 +2,14 @@
 
 return [
     /*
+    | Booking attribution window (days). A booked call is credited to the ONE campaign that most recently texted the
+    | prospect within this many days BEFORE the booking, unless the booking carries an explicit campaign (the Outreach
+    | bot's own scheduling). Outside the window, or on a tie, the booking is kept, outreach stops, and no campaign is
+    | credited.
+    */
+    'booking_attribution_window_days' => (int) env('OUTREACH_BOOKING_ATTRIBUTION_DAYS', 30),
+
+    /*
     | Randomised, human-paced delays before an automatic Outreach reply (per-Agency windows live
     | in Script & Settings). STOP / opt-out is never delayed. Turn off only for tests and local
     | debugging; phpunit.xml does so that the immediate-reply suites keep their assumptions.

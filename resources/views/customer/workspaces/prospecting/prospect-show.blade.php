@@ -54,6 +54,21 @@
                             <x-badge variant="neutral">Stopped</x-badge>
                         @endif
                     </dd>
+
+                    @foreach(($bookings ?? collect()) as $booking)
+                        @php
+                            $bookingLabels = ['scheduled' => 'Scheduled', 'completed' => 'Completed', 'no_show' => 'No-show', 'cancelled' => 'Cancelled', 'manual' => 'Marked booked'];
+                            $bookingWhen = $booking->start_at ? $booking->start_at->format('D, M j, Y g:i A') . ' UTC' : 'Booked manually';
+                            $bookingTone = in_array($booking->status, ['cancelled', 'no_show'], true) ? 'neutral' : 'accent';
+                            $bookingNote = 'Booked ' . $booking->booked_at->format('M j, Y') . ($booking->credited ? ' · counted as a conversion' : '');
+                        @endphp
+                        <dt class="col-sm-4" data-role="booking-label">{{ $loop->first ? 'Call booked' : 'Other appointment' }}</dt>
+                        <dd class="col-sm-8" data-role="booking-row">
+                            {{ $bookingWhen }}
+                            <x-badge variant="{{ $bookingTone }}">{{ $bookingLabels[$booking->status] ?? ucfirst($booking->status) }}</x-badge>
+                            <small class="text-muted d-block">{{ $bookingNote }}</small>
+                        </dd>
+                    @endforeach
                 </dl>
 
                 @unless($prospect->client_won_at)

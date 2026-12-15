@@ -208,6 +208,14 @@ class EventServiceProvider extends ServiceProvider
             EnrollFromAppointmentEvent::class,
             \App\Listeners\Calendar\SyncZoomMeetingOnAppointmentEvents::class . '@handleScheduled',
             \App\Listeners\Mobile\NotifyMobileOfAppointment::class . '@handleScheduled',
+            \App\Listeners\Outreach\SyncOutreachBookingFromAppointment::class . '@handleScheduled',
+        ],
+        // Agency Outreach: a real booking ends the sales sequence and is credited to its campaign at once.
+        \App\Events\Calendar\AppointmentCompleted::class => [
+            \App\Listeners\Outreach\SyncOutreachBookingFromAppointment::class . '@handleCompleted',
+        ],
+        \App\Events\Calendar\AppointmentNoShow::class => [
+            \App\Listeners\Outreach\SyncOutreachBookingFromAppointment::class . '@handleNoShow',
         ],
         // Booking Notifications V1 — the Calendar's built-in confirmation/reminder
         // ledger follows cancels and reschedules. Beside the Automations listener,
@@ -217,12 +225,14 @@ class EventServiceProvider extends ServiceProvider
             KeepAppointmentNotificationsInStep::class . '@handleCancelled',
             \App\Listeners\Calendar\SyncZoomMeetingOnAppointmentEvents::class . '@handleCancelled',
             \App\Listeners\Mobile\NotifyMobileOfAppointment::class . '@handleCancelled',
+            \App\Listeners\Outreach\SyncOutreachBookingFromAppointment::class . '@handleCancelled',
         ],
         AppointmentRescheduled::class => [
             EnrollFromAppointmentEvent::class,
             KeepAppointmentNotificationsInStep::class . '@handleRescheduled',
             \App\Listeners\Calendar\SyncZoomMeetingOnAppointmentEvents::class . '@handleRescheduled',
             \App\Listeners\Mobile\NotifyMobileOfAppointment::class . '@handleRescheduled',
+            \App\Listeners\Outreach\SyncOutreachBookingFromAppointment::class . '@handleRescheduled',
         ],
         // Unified Business Home §9.3 (AI-3) — cached COO insights stop being
         // shown when their facts stop holding. Invalidation queues nothing;

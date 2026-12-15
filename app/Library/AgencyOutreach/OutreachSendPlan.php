@@ -23,6 +23,8 @@ final class OutreachSendPlan
         /** When true the member's AI-paused state blocks it (everything automatic). */
         public readonly bool $requireAiActive = true,
         public readonly ?string $stepId = null,
+        /** The bot's own booking confirmation: allowed to reach a prospect that is already Booked, exactly once. */
+        public readonly bool $bookingConfirmation = false,
     ) {
     }
 }

@@ -45,6 +45,9 @@ final class FakeOutreachCalendar extends OutreachCalendar
 
     public ?\Closure $onBook = null;
 
+    /** Runs after the appointment would exist, like the real engine's after-commit AppointmentScheduled event (uid, start). */
+    public ?\Closure $afterBook = null;
+
     public function __construct()
     {
     }
@@ -119,6 +122,10 @@ final class FakeOutreachCalendar extends OutreachCalendar
         $afterInsert?->__invoke($uid);
         $this->booked[] = ['start' => $start->toIso8601ZuluString(), 'email' => $email, 'phone' => (string) $prospect->phone, 'uid' => $uid, 'type' => $target->bookingTypeId];
         $this->open = array_values(array_filter($this->open, static fn (Carbon $slot): bool => ! $slot->equalTo($start)));
+
+        if ($this->afterBook !== null) {
+            ($this->afterBook)($uid, $start);
+        }
 
         return new OutreachBookedAppointment($uid, $start);
     }

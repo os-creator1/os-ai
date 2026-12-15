@@ -453,25 +453,55 @@ class AgencyProspectingTest extends TestCase
         $this->assertSame(0, AgencyProspect::where('workspace_id', $otherWorkspace->id)->count());
     }
 
-    public function test_marking_a_prospect_booked_moves_every_membership_to_the_booked_stage(): void
+    public function test_marking_a_prospect_booked_credits_only_the_campaign_that_contacted_it(): void
     {
         [$owner, $workspace] = $this->agencyWorkspace();
         [, $otherWorkspace] = $this->agencyWorkspace();
         $prospect = $this->createProspect($workspace);
         $campaignOne = $this->createCampaign($workspace, ['name' => 'Campaign One']);
         $campaignTwo = $this->createCampaign($workspace, ['name' => 'Campaign Two']);
-        $memberOne = AgencyProspectCampaignMember::create(['workspace_id' => $workspace->id, 'campaign_id' => $campaignOne->id, 'prospect_id' => $prospect->id, 'stage' => 1, 'enrolled_at' => now()]);
+        $memberOne = AgencyProspectCampaignMember::create(['workspace_id' => $workspace->id, 'campaign_id' => $campaignOne->id, 'prospect_id' => $prospect->id, 'stage' => 1, 'enrolled_at' => now(), 'followup_at' => now()->addDay()]);
         $memberTwo = AgencyProspectCampaignMember::create(['workspace_id' => $workspace->id, 'campaign_id' => $campaignTwo->id, 'prospect_id' => $prospect->id, 'stage' => 4, 'enrolled_at' => now()]);
+        \App\Models\AgencyProspectMessage::create([
+            'workspace_id' => $workspace->id, 'campaign_member_id' => $memberTwo->id, 'direction' => 'outbound', 'status' => 'sent',
+            'body' => 'hello', 'sent_at' => now()->subHour(),
+        ]);
 
         $this->authenticateAsCustomer($owner);
 
         $this->post(route('customer.workspaces.prospecting.prospects.mark-booked', [$workspace->uid, $prospect->uid]))
             ->assertSessionHas('flash_success');
+        // A second click is the same single conversion.
+        $this->post(route('customer.workspaces.prospecting.prospects.mark-booked', [$workspace->uid, $prospect->uid]));
 
         $this->assertSame('booked', $prospect->fresh()->status->value);
-        $this->assertSame(6, $memberOne->fresh()->stage->value);
-        $this->assertSame(6, $memberTwo->fresh()->stage->value);
+        $this->assertSame(6, $memberTwo->fresh()->stage->value, 'The campaign that texted them holds the conversion.');
+        $this->assertNotNull($memberTwo->fresh()->booked_at);
+        $this->assertSame(1, $memberOne->fresh()->stage->value, 'A campaign that never contacted them is not credited.');
+        $this->assertNull($memberOne->fresh()->booked_at);
+        $this->assertNotNull($memberOne->fresh()->followup_cancelled_at, 'Its outreach still stops.');
+        $this->assertSame(1, \App\Models\AgencyProspectBooking::query()->where('prospect_id', $prospect->id)->count());
         $this->assertSame(0, AgencyProspect::where('workspace_id', $otherWorkspace->id)->count());
+
+        $this->get(route('customer.workspaces.prospecting.prospects.show', [$workspace->uid, $prospect->uid]))
+            ->assertOk()->assertSee('Call booked')->assertSee('Marked booked')->assertSee('counted as a conversion');
+    }
+
+    public function test_marking_booked_with_several_untouched_campaigns_credits_none_and_still_stops_outreach(): void
+    {
+        [$owner, $workspace] = $this->agencyWorkspace();
+        $prospect = $this->createProspect($workspace);
+        $one = AgencyProspectCampaignMember::create(['workspace_id' => $workspace->id, 'campaign_id' => $this->createCampaign($workspace, ['name' => 'A'])->id, 'prospect_id' => $prospect->id, 'stage' => 1, 'enrolled_at' => now()]);
+        $two = AgencyProspectCampaignMember::create(['workspace_id' => $workspace->id, 'campaign_id' => $this->createCampaign($workspace, ['name' => 'B'])->id, 'prospect_id' => $prospect->id, 'stage' => 2, 'enrolled_at' => now()]);
+
+        $this->authenticateAsCustomer($owner);
+        $this->post(route('customer.workspaces.prospecting.prospects.mark-booked', [$workspace->uid, $prospect->uid]))->assertSessionHas('flash_success');
+
+        $this->assertSame('booked', $prospect->fresh()->status->value);
+        $this->assertNull($one->fresh()->booked_at);
+        $this->assertNull($two->fresh()->booked_at);
+        $this->assertSame(1, $one->fresh()->stage->value);
+        $this->assertSame(2, $two->fresh()->stage->value);
     }
 
     // -----------------------------------------------------------------

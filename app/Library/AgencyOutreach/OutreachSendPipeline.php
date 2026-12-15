@@ -61,7 +61,7 @@ final class OutreachSendPipeline
                 return 'already_claimed';
             }
 
-            $eligible = $this->eligibility->check($member, $plan->requireAiActive);
+            $eligible = $this->eligibility->check($member, $plan->requireAiActive, $plan->bookingConfirmation);
 
             if (! $eligible->ok()) {
                 return $eligible->reason;
@@ -73,7 +73,10 @@ final class OutreachSendPipeline
                 return 'opener_only_mode';
             }
 
-            if ($member->stage->value !== $plan->stageFrom) {
+            // The booking detector may have moved the member to Booked between composing and claiming; the one
+            // confirmation that follows a booking is exactly the send that is allowed to see that.
+            if ($member->stage->value !== $plan->stageFrom
+                && ! ($plan->bookingConfirmation && $member->stage === \App\Enums\AgencyProspecting\AgencyProspectStage::Booked)) {
                 return 'stage_changed';
             }
 
@@ -267,7 +270,9 @@ final class OutreachSendPipeline
                 return 'opener_only_mode';
             }
 
-            $eligible = $this->eligibility->check($member, true);
+            // The bot's own booking confirmation is the one held send that may still go to a now-Booked prospect.
+            $confirmation = str_starts_with((string) $row->operation_key, 'outreach:booked:');
+            $eligible = $this->eligibility->check($member, true, $confirmation);
 
             if (! $eligible->ok()) {
                 if (! in_array($eligible->reason, self::RECOVERABLE, true)) {
@@ -278,7 +283,7 @@ final class OutreachSendPipeline
                 return $eligible->reason;
             }
 
-            if ($row->stage_from !== null && $member->stage->value !== (int) $row->stage_from) {
+            if (! $confirmation && $row->stage_from !== null && $member->stage->value !== (int) $row->stage_from) {
                 $row->update(['status' => AgencyProspectMessage::STATUS_FAILED, 'failure_reason' => 'stage_changed']);
                 $this->cancelFollowUpIfFollowUp($row);
 

@@ -34,6 +34,8 @@ class AgencyProspectCampaignMember extends Model
         'source_contact_id',
         'sequence_evidence',
         'scheduling_state',
+        'booked_at',
+        'booking_appointment_id',
     ];
 
     protected $casts = [
@@ -50,6 +52,7 @@ class AgencyProspectCampaignMember extends Model
         'sequence_sent_ids' => 'array',
         'sequence_evidence' => 'array',
         'scheduling_state' => 'array',
+        'booked_at' => 'datetime',
     ];
 
     public function workspace(): BelongsTo
@@ -73,6 +76,18 @@ class AgencyProspectCampaignMember extends Model
         $state = $this->scheduling_state;
 
         return is_array($state) && ($state['phase'] ?? null) !== null && ($state['phase'] ?? null) !== 'booked';
+    }
+
+    /** This member holds the prospect's booked-call conversion (the one counted by every Calls booked figure). */
+    public function isCredited(): bool
+    {
+        return $this->booked_at !== null || $this->stage === AgencyProspectStage::Booked;
+    }
+
+    /** Members that hold a conversion: stamped by the booking detector, or Booked before stamping existed. */
+    public function scopeCredited($query)
+    {
+        return $query->where(fn ($q) => $q->whereNotNull('booked_at')->orWhere('stage', AgencyProspectStage::Booked->value));
     }
 
     public function isAiPaused(): bool
