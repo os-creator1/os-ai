@@ -61,6 +61,12 @@ class SeedKalebReference extends Command
 
             return self::FAILURE;
         }
+        // Production installs without dev autoloading, so the Tests\ namespace is not resolvable there: load the base inputs
+        // (whose helpers the other inputs files reuse) by path before the named one.
+        $baseInputs = base_path('tests/Support/WebsiteAcceptance/KalebReferenceInputs.php');
+        if (is_file($baseInputs)) {
+            require_once $baseInputs;
+        }
         require_once $inputsFile;
         $this->inputs = '\\Tests\\Support\\WebsiteAcceptance\\' . $name . 'ReferenceInputs';
         if (! method_exists($this->inputs, 'all')) {
