@@ -28,7 +28,11 @@ class OpportunityDetailVisualFixture extends TestCase
 
     public function test_build_fixture(): void
     {
-        Carbon::setTestNow(Carbon::parse('2026-12-14 16:42:00'));
+        // Freeze the clock to the design's "Dec 14, 4:42 PM" only when asked (pixel comparison). By default every row carries
+        // the real date, so the live conversation timeline never renders a day-old item for a thread that was just created.
+        if (getenv('FIXTURE_FREEZE') === '1') {
+            Carbon::setTestNow(Carbon::parse('2026-12-14 16:42:00'));
+        }
 
         [$customer, $business, $workspace] = $this->formsTenant(WorkspacePlanTier::Growth, 'MaePhotoBooths');
         $user = $customer->user;

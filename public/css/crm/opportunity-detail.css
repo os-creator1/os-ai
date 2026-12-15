@@ -134,3 +134,4 @@ button.od-qa{text-align:left}
   .od-actions>.od-lost>.od-btn,.od-actions>form>.od-btn{width:100%;padding:0 10px}
   .od-actions{position:relative}.od-actions>.od-lost{position:static}.od-actions .od-pop{left:0;right:0;width:auto}
 }
+.od-pkg-search{grid-column:2;height:34px;border:1px solid var(--od-line2);border-radius:9px;padding:0 10px;font-size:13.5px;max-width:260px;background:#fff}

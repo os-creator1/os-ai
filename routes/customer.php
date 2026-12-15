@@ -2050,6 +2050,7 @@
             Route::get('/{opportunityUid}', 'Business\CrmOpportunitiesController@show')->name('opportunities.show');
             Route::post('/{opportunityUid}', 'Business\CrmOpportunitiesController@update')->name('opportunities.update');
             Route::post('/{opportunityUid}/field', 'Business\CrmOpportunitiesController@field')->middleware('throttle:120,1')->name('opportunities.field');
+            Route::get('/{opportunityUid}/packages', 'Business\CrmOpportunitiesController@packages')->middleware('throttle:120,1')->name('opportunities.packages');
             Route::post('/{opportunityUid}/notes', 'Business\CrmOpportunitiesController@note')->middleware('throttle:60,1')->name('opportunities.notes.store');
             Route::post('/{opportunityUid}/stage', 'Business\CrmOpportunitiesController@move')->name('opportunities.move');
             Route::post('/{opportunityUid}/won', 'Business\CrmOpportunitiesController@won')->name('opportunities.won');

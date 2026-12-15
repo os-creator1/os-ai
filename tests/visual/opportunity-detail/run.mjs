@@ -12,7 +12,9 @@ const out = path.join(here, 'out'); fs.mkdirSync(out, { recursive: true });
 const fixture = JSON.parse(fs.readFileSync(process.env.FIXTURE, 'utf8'));
 const base = process.env.BASE_URL;
 const refUrl = 'file://' + path.join(here, 'reference', 'OppDetail.dc.html');
-if (!fs.existsSync(path.join(here, 'reference', 'OppDetail.dc.html'))) { console.error('Copy the design export (OppDetail.dc.html + vendor/ + support.js) into ./reference first.'); process.exit(2); }
+const hasRef = fs.existsSync(path.join(here, 'reference', 'OppDetail.dc.html'));
+// FUNCTIONAL_ONLY=1 skips the pixel comparison (no design export needed) and runs only the browser checks.
+if (!hasRef && process.env.FUNCTIONAL_ONLY !== '1') { console.error('Copy the design export (OppDetail.dc.html + vendor/ + support.js) into ./reference first, or set FUNCTIONAL_ONLY=1.'); process.exit(2); }
 const sizes = [[1440, 900], [768, 1024], [390, 844]];
 const report = { sizes: {}, functional: [], consoleErrors: [] };
 
@@ -62,7 +64,7 @@ function diffTable(r, o) {
 }
 
 // ---------- visual comparison ----------
-for (const [w, h] of sizes) {
+for (const [w, h] of (hasRef ? sizes : [])) {
   const key = `${w}x${h}`;
   const rc = await ctx(w, h), rp = await rc.newPage();
   await rp.goto(refUrl); await rp.waitForSelector('.stp'); await FONT_WAIT(rp); await rp.waitForTimeout(400);
@@ -183,6 +185,77 @@ await step('rename saves', async () => {
   await page.locator('[data-od-rename]').click(); const i = page.locator('[data-od-rename-input]'); await i.fill('Website quote request (renamed)'); await i.press('Enter'); await saved();
   await page.reload({ waitUntil: 'networkidle' }); if (!(await page.locator('[data-od-title-text]').innerText()).includes('renamed')) throw new Error('not persisted');
 });
+await step('Send quote regression: Escape mid-save, edits frozen while waiting, failure then correction, exactly one draft', async () => {
+  await open();
+  const FIELD = /\/opportunities\/[^/]+\/field$/;
+  const quote = page.locator('[data-role="opp-quote"]');
+  const vi = page.locator('[data-od-field="value"] input');
+  const seg = page.locator('[data-od-field="contact_status"] button');
+  const rename = page.locator('[data-od-rename]');
+  const log = []; const t0 = Date.now();
+  page.on('request', (r) => {
+    const p = new URL(r.url()).pathname;
+    if (r.method() === 'POST' && /\/documents$/.test(p)) log.push(['quote', Date.now() - t0]);
+    if (r.method() === 'POST' && FIELD.test(p)) log.push(['field-req:' + (new URLSearchParams(r.postData() || '').get('field')), Date.now() - t0]);
+  });
+  page.on('response', (r) => { if (r.request().method() === 'POST' && FIELD.test(new URL(r.url()).pathname)) log.push(['field-' + r.status(), Date.now() - t0]); });
+  const controlsEnabled = async (why) => {
+    const bad = [];
+    if (await vi.isDisabled()) bad.push('value'); if (await rename.isDisabled()) bad.push('rename');
+    for (let n = 0; n < await seg.count(); n++) if (await seg.nth(n).isDisabled()) bad.push('contact-status ' + n);
+    const ps = page.locator('[data-od-pkg-search]'); if (await ps.count() && await ps.isDisabled()) bad.push('package search');
+    if (await quote.isDisabled()) bad.push('Send quote');
+    if (bad.length) throw new Error(why + ': controls stayed disabled: ' + bad.join(', '));
+  };
+
+  // 1. Escape during an in-flight save is ignored: the saved value wins and the field shows it.
+  await page.route(FIELD, async (route) => { await new Promise((r) => setTimeout(r, 1200)); await route.continue(); });
+  await vi.fill('6001'); await vi.press('Enter');
+  await vi.focus(); await vi.press('Escape');
+  await saved(); await page.unroute(FIELD);
+  if ((await vi.inputValue()) !== '6001.00') throw new Error('Escape mid-save left the field at ' + (await vi.inputValue()));
+  await page.reload({ waitUntil: 'networkidle' });
+  if ((await vi.inputValue()) !== '6001.00') throw new Error('stored value is not what the field showed: ' + (await vi.inputValue()));
+
+  // 2. A failing save blocks the quote, keeps the typed value and restores every control.
+  await page.route(FIELD, (route) => route.fulfill({ status: 422, contentType: 'application/json', body: JSON.stringify({ ok: false, message: 'Enter a value between 0 and 9.' }) }));
+  await vi.fill('7777'); await quote.click();
+  await page.waitForSelector('[data-od-saves].is-err', { timeout: 8000 }); await page.waitForTimeout(700);
+  if (log.some((e) => e[0] === 'quote')) throw new Error('a quote was created although the edit failed');
+  if ((await vi.inputValue()) !== '7777') throw new Error('typed value lost: ' + (await vi.inputValue()));
+  await controlsEnabled('after the failed save');
+  await page.unroute(FIELD);
+
+  // 3. Correct it, press Send quote during a slow save, and try to edit while the quote is being prepared.
+  const before = log.length;
+  await page.route(FIELD, async (route) => { await new Promise((r) => setTimeout(r, 1500)); await route.continue(); });
+  await vi.fill('7778'); await quote.click();
+  await page.waitForTimeout(400);
+  if (!(await vi.isDisabled())) throw new Error('value stayed editable while the quote waited');
+  if (!(await rename.isDisabled())) throw new Error('rename stayed available while the quote waited');
+  if (!(await seg.first().isDisabled())) throw new Error('contact status stayed editable while the quote waited');
+  const ps = page.locator('[data-od-pkg-search]'); if (await ps.count() && !(await ps.isDisabled())) throw new Error('package search stayed editable while the quote waited');
+  await seg.nth(1).click({ force: true, timeout: 1000 }).catch(() => {});
+  await quote.click({ force: true, timeout: 1000 }).catch(() => {}); // a repeated click
+  await page.waitForNavigation({ timeout: 20000 });
+  await page.unroute(FIELD);
+
+  const after = log.slice(before);
+  const q = after.filter((e) => e[0] === 'quote'), f200 = after.filter((e) => e[0] === 'field-200').pop();
+  if (!f200) throw new Error('the corrected edit was never saved: ' + JSON.stringify(after));
+  if (q.length !== 1) throw new Error('expected exactly one quote request, saw ' + q.length);
+  if (q[0][1] < f200[1]) throw new Error('quote requested before the edit finished saving: ' + JSON.stringify(after));
+  if (after.some((e) => e[0] === 'field-req:contact_status')) throw new Error('a contact-status edit got through while the quote waited');
+  const draftUrl = page.url();
+
+  // 4. The stored deal carries the corrected value, and Send quote reopens the SAME draft (one draft only).
+  await open();
+  if ((await vi.inputValue()) !== '7778.00') throw new Error('saved value is ' + (await vi.inputValue()));
+  await Promise.all([page.waitForNavigation(), quote.click()]);
+  if (page.url() !== draftUrl) throw new Error('a second draft was created: ' + page.url() + ' vs ' + draftUrl);
+  return JSON.stringify(after);
+});
+await open();
 await step('Send quote creates a draft (nothing sent) and opens the editor', async () => {
   await Promise.all([page.waitForNavigation(), page.locator('[data-role="opp-quote"]').click()]);
   report.quoteUrl = page.url(); await page.screenshot({ path: path.join(out, 'functional-quote-editor.png') }); return page.url();
@@ -201,9 +274,13 @@ await step('Text opens the contact conversation', async () => {
 });
 await open();
 await step('Text a snippet opens the snippet browser (nothing sent)', async () => {
+  const seen = []; page.on('response', (r) => { if (r.status() >= 400 || /timeline|chat|conversation/i.test(r.url())) seen.push(r.status() + ' ' + new URL(r.url()).pathname.slice(-60)); }); page.on('console', (m) => { if (m.type() === 'error') seen.push('console: ' + m.text().slice(0, 160)); });
   const [r] = await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle' }), page.locator('[data-role="opp-snippet"]').click()]);
   if (r && r.status() >= 400) throw new Error('status ' + r.status());
-  await page.waitForFunction(() => document.querySelector('.mgs-pk, [class*="mgs-pk"], [class*="snippet-picker"]') && [...document.querySelectorAll('[class*="mgs-pk"]')].some((e) => e.offsetParent !== null), null, { timeout: 12000 });
+  try { await page.waitForFunction(() => document.querySelector('.mgs-pk, [class*="mgs-pk"], [class*="snippet-picker"]') && [...document.querySelectorAll('[class*="mgs-pk"]')].some((e) => e.offsetParent !== null), null, { timeout: 12000 }); } catch (e) {
+    const d = await page.evaluate(() => ({ url: location.search, rows: [...document.querySelectorAll('#users-list li[data-id]')].map((l) => l.getAttribute('data-id')), chat: document.querySelector('.chat_id')?.value, picker: !!window.MGSnippetsComposer, openPicker: !!(window.MGSnippetsComposer && window.MGSnippetsComposer.openPicker) }));
+    throw new Error('picker not shown: ' + JSON.stringify(d) + ' seen=' + JSON.stringify(seen.slice(0, 12)));
+  }
   await page.screenshot({ path: path.join(out, 'functional-snippet-picker.png') });
   const sent = await page.evaluate(() => document.querySelectorAll('.chat-container .message, [data-role="message"]').length); return 'picker visible';
 });
@@ -232,3 +309,11 @@ md.push('## Functional', ...report.functional.map((f) => `- ${f.ok ? 'PASS' : 'F
 fs.writeFileSync(path.join(out, 'report.md'), md.join('\n'));
 await browser.close();
 console.log(md.join('\n'));
+
+// The report and screenshots are written first; any failed functional check then fails the run (and the workflow),
+// while the artifact upload step (if: always()) still keeps every diagnostic file.
+const failedChecks = report.functional.filter((f) => !f.ok);
+if (failedChecks.length) {
+  console.error(`\n${failedChecks.length} functional check(s) failed: ` + failedChecks.map((f) => f.name).join('; '));
+  process.exit(1);
+}

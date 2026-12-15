@@ -2,7 +2,7 @@ name: CRM Opportunity Detail Visual
 
 on:
   workflow_dispatch:
-  # Manual only: needs the design export copied to tests/visual/opportunity-detail/reference/ (not kept in the repo).
+  # Manual only. The browser checks always run; the pixel comparison also needs the design export copied to tests/visual/opportunity-detail/reference/ (not kept in the repo).
 
 permissions:
   contents: read
@@ -58,6 +58,9 @@ jobs:
           tools: composer:v2
       - name: Install dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Validate the disposable test database before any write
+        run: |
+          php -r 'require "vendor/autoload.php"; $app = require "bootstrap/app.php"; $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap(); echo "Validated test database: ", Tests\Support\TestDatabaseSafety::assertMatchesActiveTestDatabase(getenv("EXPECTED_TEST_DATABASE") ?: null), PHP_EOL;'
       - name: Migrate the disposable database
         run: php artisan migrate --force
       - name: Build the fixture business (disposable data only; no messages are sent)
@@ -76,6 +79,8 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Capture, compare and exercise the page
         working-directory: tests/visual/opportunity-detail
+        env:
+          FUNCTIONAL_ONLY: '1' # pixel comparison runs only when the design export is copied into ./reference
         run: node run.mjs
       - name: Upload screenshots and report
         if: always()

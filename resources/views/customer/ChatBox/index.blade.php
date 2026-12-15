@@ -3553,13 +3553,13 @@
               if (new URLSearchParams(window.location.search).get("snippets") === "1") {
                 var snippetTries = 0;
                 var snippetTimer = setInterval(function () {
-                  if (window.MGSnippetsComposer && window.MGSnippetsComposer.openPicker && document.querySelector(".chat_id") && $(".chat_id").val()) {
+                  if (window.MGSnippetsComposer && window.MGSnippetsComposer.openPicker && document.querySelector(".chat_id") && $(".chat_id").val() && composerReadyForCurrentConversation()) { // wait for the thread to finish loading, or its own reset would close the picker again
                     clearInterval(snippetTimer); window.MGSnippetsComposer.openPicker();
-                  } else if (++snippetTries > 20) { clearInterval(snippetTimer); }
+                  } else if (++snippetTries > 60) { clearInterval(snippetTimer); }
                 }, 300);
               }
             }
-            else if (++tries > 20) { clearInterval(timer); }
+            else if (++tries > 80) { clearInterval(timer); } // ~20s: a slow list load must not drop the deep link
           }, 250);
         })();
 
