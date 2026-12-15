@@ -357,3 +357,21 @@ test('undo and redo restore the message after a paste over a selection, an inser
         assert.strictEqual(await stored(page), original);
     });
 });
+
+test('a new edit after undo drops the redo branch, and a message ending in a chip undoes to a typable caret', { skip }, async () => {
+    await withEditor({ message: 'Hi {{contact.first_name}}' }, async (page) => {
+        await page.click('[data-role="wf-notify-text"]');
+        await page.keyboard.press('Control+End');
+        await page.keyboard.type('x');
+        await page.keyboard.press('Control+Z');
+        assert.strictEqual(await stored(page), 'Hi {{contact.first_name}}');
+        await page.keyboard.type('y');
+        await page.keyboard.press('Control+Y');
+        assert.strictEqual(await stored(page), 'Hi {{contact.first_name}}y');
+        await page.keyboard.press('Control+Shift+Z');
+        assert.strictEqual(await stored(page), 'Hi {{contact.first_name}}y');
+        await page.keyboard.press('Control+Z');
+        await page.keyboard.type('z');
+        assert.strictEqual(await stored(page), 'Hi {{contact.first_name}}z');
+    });
+});

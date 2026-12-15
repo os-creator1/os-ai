@@ -378,6 +378,14 @@ export function mountNotifyEditor({ formEl, node, catalogs, onChange }) {
 
     function restore() {
         editor.innerHTML = history[at]
+
+        // The caret needs a text position after a trailing chip.
+        const tail = editor.lastChild
+
+        if (tail && tail.nodeType === Node.ELEMENT_NODE) {
+            editor.appendChild(document.createTextNode('​'))
+        }
+
         const caret = document.createRange()
         caret.selectNodeContents(editor)
         caret.collapse(false)
@@ -484,7 +492,7 @@ export function mountNotifyEditor({ formEl, node, catalogs, onChange }) {
             return
         }
 
-        const key = event.key.toLowerCase()
+        const key = event.code === 'KeyZ' ? 'z' : event.code === 'KeyY' ? 'y' : event.key.toLowerCase()
 
         if (key === 'z' || key === 'y') {
             event.preventDefault()
@@ -593,7 +601,7 @@ export function mountNotifyEditor({ formEl, node, catalogs, onChange }) {
     editor.addEventListener('copy', (event) => toClipboard(event, false))
     editor.addEventListener('cut', (event) => toClipboard(event, true))
     editor.addEventListener('drop', (event) => event.preventDefault())
-    editor.addEventListener('input', (event) => changed(/^(insert(Composition)?Text|delete(Content|Word)(Backward|Forward))$/.test(event.inputType) ? 'type' : ''))
+    editor.addEventListener('input', (event) => changed(/^insert(Composition)?Text$/.test(event.inputType) ? 'type' : /^delete(Content|Word)(Backward|Forward)$/.test(event.inputType) ? 'delete' : ''))
     editor.addEventListener('keyup', saveRange)
     editor.addEventListener('mouseup', saveRange)
     editor.addEventListener('focusout', saveRange)
