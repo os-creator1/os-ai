@@ -33,7 +33,7 @@ The design, routes, CSS, JS and backend are shared; only a copy dictionary diffe
 DNS is already set (A @ -> 162.243.175.79, CNAME www -> motiongrovephotos.com). Do these only after this change is deployed:
 1. Forge: on the existing MotionGrove site, add `motiongrovephotos.com` and `www.motiongrovephotos.com` as domains/aliases.
 2. SSL: Forge -> SSL -> Let's Encrypt for both names, once DNS resolves.
-3. Env: add `MARKETING_PHOTOGRAPHER_HOSTS=motiongrovephotos.com` next to `MARKETING_PHOTOBOOTH_HOSTS`. This also extends trusted hosts automatically.
+3. Env: none needed, since `MARKETING_PHOTOGRAPHER_HOSTS` defaults to `motiongrovephotos.com`; set it only to override. Trusted hosts follow automatically.
 4. Turnstile: add `motiongrovephotos.com` and `www.motiongrovephotos.com` to the Cloudflare widget's hostnames, and to `TURNSTILE_ALLOWED_HOSTNAMES` if that is set.
 5. Cache: `php artisan config:cache && php artisan view:clear`, then reload PHP-FPM and restart queue workers (normal deploy script).
 6. Migrations: none required.

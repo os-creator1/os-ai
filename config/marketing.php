@@ -87,7 +87,7 @@ return [
         'niches' => [
             'photographer' => array_values(array_filter(array_map(
                 fn ($host) => strtolower(trim($host)),
-                explode(',', (string) env('MARKETING_PHOTOGRAPHER_HOSTS', ''))
+                explode(',', (string) env('MARKETING_PHOTOGRAPHER_HOSTS', 'motiongrovephotos.com'))
             ))),
         ],
 
