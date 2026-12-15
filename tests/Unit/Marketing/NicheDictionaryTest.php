@@ -120,7 +120,7 @@ class NicheDictionaryTest extends TestCase
         $p = Niche::get('photographer');
         $this->assertStringContainsString('send the contract and deposit link', InstantTools::quoteFollowUp('Dana', 'family session', 'is it edited?', $p));
         $this->assertStringContainsString('[session and date]', InstantTools::quoteFollowUp('', '', '', $p));
-        $this->assertSame('You keep about $400 per session (40% of the price) before your own time.', InstantTools::profit('1000', '4', '75', '300', $p));
+        $this->assertSame('You keep about $400 per session (40% of the price) before your own shooting and editing time.', InstantTools::profit('1000', '4', '75', '300', $p));
         $this->assertSame('Fill in all four numbers to see what you keep per session.', InstantTools::profit('1000', '', '75', '300', $p));
         $this->assertContains('Session type', InstantTools::trackerColumns($p));
         $this->assertCount(5, InstantTools::checklist($p));

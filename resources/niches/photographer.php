@@ -138,7 +138,7 @@ return [
         'qt_event_ph' => 'family session on Dec 17',
         'qt_question_ph' => 'whether edited photos are included',
         'first_business_ph' => 'Northside Photography',
-        'profit_hours' => 'Shooting and editing hours',
+        'profit_hours' => 'Paid assistant hours',
         'profit_rate' => 'Assistant cost per hour ($)',
         'profit_costs' => 'Travel, albums, other ($)',
         'questions' => [
@@ -385,7 +385,7 @@ return [
         'first_reply' => 'Hi [name], thanks for reaching out about your {event}! I’ve got your request for [date]. I’m checking availability now and will send your options by [time]. — {business}',
         'first_event' => 'session',
         'profit_blank' => 'Fill in all four numbers to see what you keep per session.',
-        'profit_result' => 'You keep about ${kept} per session ({pct}% of the price) before your own time.',
+        'profit_result' => 'You keep about ${kept} per session ({pct}% of the price) before your own shooting and editing time.',
         'page_ok' => 'Your page covers the basics. The next step is making the first screen speak to {event}.',
     ],
     'website' => [
