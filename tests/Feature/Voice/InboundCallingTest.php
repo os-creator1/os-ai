@@ -77,6 +77,16 @@ class InboundCallingTest extends TestCase
             if ($this->failBridge && str_ends_with($url, '/actions/bridge')) {
                 return Http::response(['errors' => [['code' => '90018']]], 422);
             }
+            if ($this->bridgeMode !== null && str_ends_with($url, '/actions/bridge')) {
+                if ($this->bridgeMode === 'timeout') {
+                    throw new \Illuminate\Http\Client\ConnectionException('timed out');
+                }
+                if ($this->bridgeMode === 'refused_after_confirmed') { // call.bridged landed while the command's response was in flight
+                    \DB::table('business_voice_calls')->where('kind', 'inbound')->update(['status' => 'answered', 'bridged_at' => now(), 'answered_at' => now(), 'phase' => 'done']);
+
+                    return Http::response(['errors' => [['code' => '90018']]], 422);
+                }
+            }
             if (str_contains($url, '/actions/')) {
                 return Http::response(['data' => ['result' => 'ok']], 200);
             }
@@ -93,6 +103,8 @@ class InboundCallingTest extends TestCase
     // ------------------------------------------------------------------ helpers
 
     private bool $failBridge = false;
+
+    private ?string $bridgeMode = null;
 
     private function setting(string $mode, bool $verified = false, int $ring = 20): BusinessInboundCallSetting
     {
@@ -395,6 +407,60 @@ class InboundCallingTest extends TestCase
         $this->hook('evt-late', 'call.bridged', 'caller-1')->assertOk();
         $this->assertSame(BusinessVoiceCall::STATUS_FAILED, $call->refresh()->status);
         $this->assertNull($call->bridged_at);
+    }
+
+    public function test_an_ambiguous_bridge_result_hangs_nothing_up_and_the_webhook_still_confirms_the_call(): void
+    {
+        $this->setting('browser');
+        $this->online();
+        $this->ring();
+        $call = $this->inboundCall();
+        $this->postJson($this->url('answer', [$call->uid]))->assertOk();
+
+        $this->bridgeMode = 'timeout'; // the HTTP response is lost, but Telnyx may have bridged
+        $before = count($this->actions('hangup'));
+        $this->hook('evt-2', 'call.answered', 'browser-' . $this->seq)->assertOk();
+
+        $call->refresh();
+        $this->assertSame(BusinessVoiceCall::STATUS_INITIATED, $call->status, 'not failed on an ambiguous result');
+        $this->assertSame('bridging', $call->phase);
+        $this->assertCount($before, $this->actions('hangup'), 'no leg is hung up on an ambiguous result');
+
+        $this->hook('evt-2b', 'call.bridged', 'caller-1')->assertOk();
+        $call->refresh();
+        $this->assertSame(BusinessVoiceCall::STATUS_ANSWERED, $call->status);
+        $this->assertNotNull($call->bridged_at);
+    }
+
+    public function test_a_definitive_refusal_never_disconnects_a_call_that_call_bridged_already_confirmed(): void
+    {
+        $this->setting('browser');
+        $this->online();
+        $this->ring();
+        $call = $this->inboundCall();
+        $this->postJson($this->url('answer', [$call->uid]))->assertOk();
+
+        $this->bridgeMode = 'refused_after_confirmed';
+        $before = count($this->actions('hangup'));
+        $this->hook('evt-2', 'call.answered', 'browser-' . $this->seq)->assertOk();
+
+        $call->refresh();
+        $this->assertSame(BusinessVoiceCall::STATUS_ANSWERED, $call->status);
+        $this->assertNull($call->failure_code);
+        $this->assertCount($before, $this->actions('hangup'), 'a confirmed connection is never hung up by a late refusal');
+    }
+
+    public function test_a_redelivered_answer_of_the_winning_forwarded_phone_never_hangs_up_that_leg(): void
+    {
+        $this->setting('forward', true);
+        $this->ring()->assertOk();
+
+        $this->hook('evt-p1', 'call.answered', 'phone-' . $this->seq)->assertOk();
+        $this->hook('evt-p2', 'call.answered', 'phone-' . $this->seq)->assertOk(); // same leg, new event id
+        $phoneLeg = 'phone-' . $this->seq;
+        $this->assertSame([], array_values(array_filter($this->actions('hangup'), fn ($r) => str_contains($r->url(), '/calls/' . $phoneLeg . '/'))), 'the winning leg is never hung up');
+        $this->assertCount(1, $this->actions('bridge'));
+        $this->assertSame(1, (int) $this->inboundCall()->legs()->where('status', 'claimed')->count());
     }
 
     public function test_a_bridge_that_is_never_confirmed_is_ended_by_the_sweeper_and_a_replayed_bridged_event_is_harmless(): void

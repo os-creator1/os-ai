@@ -14,11 +14,23 @@ final class TelnyxCallCommands
 {
     private const API_BASE = 'https://api.telnyx.com/v2';
 
+    public const OK = 'ok';
+    /** Telnyx answered and refused the command (a 4xx other than a timeout/rate limit): it definitely did not happen. */
+    public const REJECTED = 'rejected';
+    /** No usable answer (timeout, connection error, 5xx, 408/429): the command may or may not have happened. */
+    public const UNKNOWN = 'unknown';
+
     /** @param array<string, mixed> $body */
     public function send(string $callControlId, string $action, array $body = [], string $idempotencyKey = '', ?\App\Library\Voice\VoiceTransport $transport = null): bool
     {
+        return $this->dispatch($callControlId, $action, $body, $idempotencyKey, $transport) === self::OK;
+    }
+
+    /** @param array<string, mixed> $body @return 'ok'|'rejected'|'unknown' */
+    public function dispatch(string $callControlId, string $action, array $body = [], string $idempotencyKey = '', ?\App\Library\Voice\VoiceTransport $transport = null): string
+    {
         if ($callControlId === '') {
-            return false;
+            return self::REJECTED;
         }
 
         $hash = hash('sha256', $callControlId . '|' . $action . '|' . $idempotencyKey);
@@ -30,7 +42,7 @@ final class TelnyxCallCommands
         } catch (\Throwable) {
             Log::warning('Telnyx inbound call action did not complete', ['action' => $action]);
 
-            return false;
+            return self::UNKNOWN;
         }
 
         // A hangup/reject for a leg that is already gone is not worth reporting.
@@ -38,6 +50,11 @@ final class TelnyxCallCommands
             Log::warning('Telnyx inbound call action rejected', ['action' => $action, 'http_status' => $response->status(), 'provider_code' => $response->json('errors.0.code')]);
         }
 
-        return $response->successful();
+        if ($response->successful()) {
+            return self::OK;
+        }
+        $code = $response->status();
+
+        return $code >= 400 && $code < 500 && ! in_array($code, [408, 429], true) ? self::REJECTED : self::UNKNOWN;
     }
 }

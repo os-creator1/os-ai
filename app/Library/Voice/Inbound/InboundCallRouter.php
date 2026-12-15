@@ -86,6 +86,12 @@ final class InboundCallRouter
         return $this->txBlocked ? false : $this->commands->send($callControlId, $action, $body, $key, $this->tx);
     }
 
+    /** @param array<string, mixed> $body @return 'ok'|'rejected'|'unknown' */
+    private function dispatch(string $callControlId, string $action, array $body = [], string $key = ''): string
+    {
+        return $this->txBlocked ? TelnyxCallCommands::REJECTED : $this->commands->dispatch($callControlId, $action, $body, $key, $this->tx);
+    }
+
     /** @return string|null applied|duplicate|ignored, or null when the event is not about an inbound/verification call */
     public function apply(string $eventId, string $type, string $callControlId, array $payload, ?string $occurredAt = null, ?int $channelId = null): ?string
     {
@@ -419,7 +425,8 @@ final class InboundCallRouter
 
         if ($leg->kind === BusinessVoiceCallLeg::KIND_PHONE) {
             if ($call->claimed_leg_id !== null) {
-                return fn () => $this->send($legId, 'hangup', [], 'lost');
+                // The winner's own answer re-delivered under a new event id is not a loser: it must never hang up the winning leg.
+                return (int) $call->claimed_leg_id === (int) $leg->id ? null : fn () => $this->send($legId, 'hangup', [], 'lost');
             }
             $call->claimed_leg_id = $leg->id;
             $call->outcome = 'forwarded';
@@ -449,17 +456,32 @@ final class InboundCallRouter
             $this->hangupAll($others);
             // Answer the caller only now that somebody has; then join the two legs. Either failing drops both.
             $this->trace($callId, 'call_answered_webhook');
-            $answered = $this->send($caller, 'answer', [], 'answer');
-            $bridged = $answered && $this->send($legId, 'bridge', ['call_control_id' => $caller], 'bridge');
-            $this->trace($callId, 'bridge_commands', ['caller_answer_ok' => $answered, 'bridge_ok' => $bridged]);
-            if (! $answered || ! $bridged) {
-                $this->send($legId, 'hangup', [], 'bridgefail');
-                $this->send($caller, 'hangup', [], 'bridgefail');
-                // Only a call that was never confirmed bridged is failed here: a call.bridged that already arrived stands.
-                BusinessVoiceCall::query()->whereKey($callId)->where('status', BusinessVoiceCall::STATUS_INITIATED)->whereNull('bridged_at')
-                    ->update(['status' => BusinessVoiceCall::STATUS_FAILED, 'phase' => 'done', 'failure_code' => 'bridge_failed', 'outcome' => 'failed', 'ended_at' => now()]);
-                $this->trace($callId, 'bridge_failed');
+            $answered = $this->dispatch($caller, 'answer', [], 'answer');
+            $bridged = $answered === TelnyxCallCommands::REJECTED ? $answered : $this->dispatch($legId, 'bridge', ['call_control_id' => $caller], 'bridge');
+            $this->trace($callId, 'bridge_commands', ['caller_answer' => $answered, 'bridge' => $bridged]);
+
+            if ($answered !== TelnyxCallCommands::REJECTED && $bridged !== TelnyxCallCommands::REJECTED) {
+                // Accepted, or an ambiguous result (timeout / 5xx): the command may well have worked. Do NOT tear anything down: the
+                // call.bridged webhook confirms it, or the bridge deadline ends the call.
+                if ($answered === TelnyxCallCommands::UNKNOWN || $bridged === TelnyxCallCommands::UNKNOWN) {
+                    $this->trace($callId, 'bridge_result_ambiguous', ['caller_answer' => $answered, 'bridge' => $bridged]);
+                }
+
+                return;
             }
+
+            // Telnyx definitively refused. Fail the call only if it was never confirmed bridged, atomically; a call.bridged that has
+            // already arrived stands, and then nothing is hung up.
+            $failed = BusinessVoiceCall::query()->whereKey($callId)->where('status', BusinessVoiceCall::STATUS_INITIATED)->whereNull('bridged_at')
+                ->update(['status' => BusinessVoiceCall::STATUS_FAILED, 'phase' => 'done', 'failure_code' => 'bridge_failed', 'outcome' => 'failed', 'ended_at' => now()]);
+            if ($failed === 0) {
+                $this->trace($callId, 'bridge_refusal_ignored');
+
+                return;
+            }
+            $this->send($legId, 'hangup', [], 'bridgefail');
+            $this->send($caller, 'hangup', [], 'bridgefail');
+            $this->trace($callId, 'bridge_failed');
         };
     }
 
