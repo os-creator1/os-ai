@@ -155,7 +155,8 @@ class CrmOpportunityDetailPageTest extends TestCase
     {
         [$customer, $business, $workspace] = $this->crmTenant();
         $package = $this->package($business);
-        $owner = $customer->fresh(); // the workspace owner is always an eligible owner
+        $owner = $this->plainUser('owner');
+        WorkspaceMembership::query()->create(['workspace_id' => $workspace->id, 'user_id' => $owner->id, 'role' => 'staff', 'business_access_scope' => 'all', 'is_active' => true]);
         $package = $package->fresh();
         $this->authenticateAs($customer);
 
