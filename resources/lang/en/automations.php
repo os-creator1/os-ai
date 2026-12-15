@@ -113,7 +113,7 @@ return [
             'zoom_reset' => 'Reset zoom',
             'zoom_fit' => 'Fit to screen',
             'canvas_label' => 'Workflow steps',
-            'narrow_viewport_notice' => 'Use a larger screen to edit this workflow. You can still review it here.',
+            'narrow_viewport_notice' => 'Use a larger screen to edit this workflow. You can still review it here. “Notify your team” steps can be edited on this screen.',
             'add_step' => 'Add a step',
             'yes_path' => 'Yes',
             'no_path' => 'No',

@@ -1482,6 +1482,25 @@ $wf-panel-width: 24rem;
 }
 
 // ---------------------------------------------------------------------------
+// Figtree, self-hosted from the design export (OFL; see public/fonts/figtree/LICENSE.txt). One variable-weight file per range.
+@font-face {
+    font-family: 'Figtree';
+    font-style: normal;
+    font-weight: 400 800;
+    font-display: swap;
+    src: url('/fonts/figtree/figtree-latin-ext.woff2') format('woff2');
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+    font-family: 'Figtree';
+    font-style: normal;
+    font-weight: 400 800;
+    font-display: swap;
+    src: url('/fonts/figtree/figtree-latin.woff2') format('woff2');
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 // "Notify your team" step: the 460px inspector, its editor and its canvas card
 // (design export AutoNotifyTeam). Scoped to this step so no other panel changes.
 // ---------------------------------------------------------------------------
@@ -1497,14 +1516,16 @@ $nt-line: #e9e4df;
 $nt-line-soft: #f0ebe6;
 
 .wf-card--internal_notification {
+    font-family: 'Figtree', system-ui, sans-serif;
+
     .wf-tone {
-        width: 2.25rem;
-        height: 2.25rem;
+        width: 36px;
+        height: 36px;
         border-radius: 10px;
     }
 
     .wf-card__eyebrow {
-        font-size: 0.90625rem;
+        font-size: 14.5px;
         font-weight: 700;
         letter-spacing: 0;
         text-transform: none;
@@ -1513,7 +1534,7 @@ $nt-line-soft: #f0ebe6;
 
     .wf-card__summary {
         display: block;
-        font-size: 0.78125rem;
+        font-size: 12.5px;
         color: $nt-muted;
         white-space: nowrap;
         overflow: hidden;
@@ -1539,6 +1560,15 @@ $nt-line-soft: #f0ebe6;
 .wf-panel[data-step='internal_notification'] {
     // The 460px panel never grows the workspace past the canvas it sits beside.
     min-width: 0;
+    font-family: 'Figtree', system-ui, sans-serif;
+    color: $nt-ink;
+    line-height: normal;
+
+    .btn,
+    input,
+    button {
+        font-family: inherit;
+    }
 
     .wf-panel__header {
         align-items: center;
@@ -1560,15 +1590,16 @@ $nt-line-soft: #f0ebe6;
 
     .wf-panel__title {
         order: 1;
-        font-size: 1.0625rem;
+        font-size: 17px;
         font-weight: 700;
-        line-height: 1.3;
+        line-height: normal;
         color: $nt-ink;
     }
 
     .wf-panel__eyebrow {
         order: 2;
-        font-size: 0.78125rem;
+        line-height: normal;
+        font-size: 12.5px;
         font-weight: 400;
         letter-spacing: 0;
         text-transform: none;
@@ -1597,12 +1628,13 @@ $nt-line-soft: #f0ebe6;
             min-height: 44px;
             padding: 0 16px;
             border-radius: 10px;
-            font-size: 0.875rem;
+            font-size: 14px;
             font-weight: 600;
             white-space: nowrap;
         }
 
-        [data-role='wf-drawer-delete'] {
+        .btn[data-role='wf-drawer-delete'] {
+            color: #a3352a !important;
             // Icon-only 42px square with the label kept for assistive tech (aria-label set by the drawer).
             width: 42px;
             min-height: 42px;
@@ -1645,6 +1677,7 @@ $nt-line-soft: #f0ebe6;
 }
 
 .wf-notify {
+    line-height: normal;
     display: flex;
     flex-direction: column;
     gap: 22px;
@@ -1665,25 +1698,25 @@ $nt-line-soft: #f0ebe6;
 
     &__label {
         flex: 1;
-        font-size: 0.84375rem;
+        font-size: 13.5px;
         font-weight: 700;
         color: $nt-ink-2;
     }
 
     &__counter {
-        font-size: 0.78125rem;
+        font-size: 12.5px;
         color: $nt-muted;
         font-variant-numeric: tabular-nums;
     }
 
     &__muted {
-        font-size: 0.78125rem;
+        font-size: 12.5px;
         color: $nt-muted;
     }
 
     &__note {
         margin: 0;
-        font-size: 0.78125rem;
+        font-size: 12.5px;
         color: $nt-muted;
 
         &--warn {
@@ -1718,9 +1751,9 @@ $nt-line-soft: #f0ebe6;
     }
 
     &__text {
-        min-height: 56px;
+        min-height: 80px;
         padding: 12px 14px;
-        font-size: 0.9375rem;
+        font-size: 15px;
         line-height: 1.7;
         white-space: pre-wrap;
         overflow-wrap: anywhere;
@@ -1756,7 +1789,7 @@ $nt-line-soft: #f0ebe6;
             border-radius: 10px;
             background: #fff;
             color: $nt-ink-2;
-            font-size: 0.8125rem;
+            font-size: 13px;
             font-weight: 600;
 
             &::before {
@@ -1777,7 +1810,7 @@ $nt-line-soft: #f0ebe6;
     &__hint {
         flex: 1;
         text-align: right;
-        font-size: 0.78125rem;
+        font-size: 12.5px;
         color: $nt-muted;
     }
 
@@ -1796,7 +1829,7 @@ $nt-line-soft: #f0ebe6;
         border-radius: 13px;
         background: #f1ede9;
         color: #4a4340;
-        font-size: 0.78125rem;
+        font-size: 12.5px;
         font-weight: 600;
     }
 
@@ -1818,7 +1851,7 @@ $nt-line-soft: #f0ebe6;
         border: 1.5px solid #e6dfd9;
         border-radius: 12px;
         background: #fff;
-        font-size: 0.875rem;
+        font-size: 14px;
         font-weight: 700;
         color: $nt-ink;
         cursor: pointer;
@@ -1926,7 +1959,7 @@ $nt-line-soft: #f0ebe6;
         border-radius: 50%;
         background: #f8e9e6;
         color: $nt-brand-deep;
-        font-size: 0.75rem;
+        font-size: 12px;
         font-weight: 800;
     }
 
@@ -1937,8 +1970,8 @@ $nt-line-soft: #f0ebe6;
         flex-direction: column;
 
         b {
-            font-size: 0.90625rem;
-            font-weight: 600;
+            font-size: 14.5px;
+            font-weight: 700;
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: nowrap;
@@ -1956,7 +1989,7 @@ $nt-line-soft: #f0ebe6;
         padding: 12px 14px;
         border-top: 1px solid $nt-line-soft;
         background: #fffbf2;
-        font-size: 0.84375rem;
+        font-size: 13.5px;
         color: #4a3a1c;
 
         svg {
@@ -1970,7 +2003,8 @@ $nt-line-soft: #f0ebe6;
         min-width: 0;
     }
 
-    &__add {
+    &__add,
+    a.wf-notify__add {
         flex: none;
         font-weight: 700;
         color: $nt-brand-deep;
@@ -1998,7 +2032,7 @@ $nt-line-soft: #f0ebe6;
         border-radius: 9px;
         background: transparent;
         color: #5e5652;
-        font-size: 0.78125rem;
+        font-size: 12.5px;
         font-weight: 600;
 
         &.is-on {
@@ -2027,7 +2061,7 @@ $nt-line-soft: #f0ebe6;
         display: flex;
         align-items: center;
         gap: 8px;
-        font-size: 0.75rem;
+        font-size: 12px;
         color: #b9afa8;
     }
 
@@ -2043,12 +2077,12 @@ $nt-line-soft: #f0ebe6;
     }
 
     &__preview-title {
-        font-size: 0.875rem;
+        font-size: 14px;
         font-weight: 700;
     }
 
     &__preview-body {
-        font-size: 0.8125rem;
+        font-size: 13px;
         line-height: 1.45;
         color: #d9d2cb;
     }
@@ -2064,7 +2098,7 @@ $nt-line-soft: #f0ebe6;
     border-radius: 7px;
     background: $nt-brand-soft;
     color: $nt-brand-deep;
-    font-size: 0.8125rem;
+    font-size: 13px;
     font-weight: 700;
     line-height: 1;
     white-space: nowrap;
@@ -2077,28 +2111,74 @@ $nt-line-soft: #f0ebe6;
     }
 }
 
+// Narrow screens: the rest of the builder stays a read-only review (see the notice above), but a "Notify your team"
+// card can be opened and edited. Everything else about the card — its menu, the add buttons, every other step — keeps
+// the read-only rules, and saving still goes through the same server-validated draft routes.
 @media (max-width: 1023.98px) {
-    // Where the builder lets a step be edited on a narrow screen, the editor is the full width.
+    .wf-builder[data-narrow-readonly='true'] .wf-card--internal_notification {
+        pointer-events: auto;
+    }
+
+    // Tablet: a 460px sheet from the right over the canvas.
     .wf-workspace .wf-panel[data-step='internal_notification'] {
+        display: flex;
         position: fixed;
-        inset: 0;
-        z-index: 1050;
-        width: 100%;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 1100;
+        width: min(460px, 100%);
+        height: 100vh;
+        height: 100dvh;
+        box-shadow: 0 0 0 100vmax rgba(31, 26, 25, 0.4);
+        overscroll-behavior: contain;
+
+        .wf-panel__body {
+            -webkit-overflow-scrolling: touch;
+            overscroll-behavior: contain;
+        }
+
+        .wf-panel__footer {
+            padding-bottom: max(14px, env(safe-area-inset-bottom));
+        }
+    }
+
+    body:has(.wf-panel[data-step='internal_notification']:not([hidden])) {
+        overflow: hidden;
     }
 }
 
+// Mobile: a full-screen editor.
 @media (max-width: 575.98px) {
-    .wf-panel[data-step='internal_notification'] {
+    .wf-workspace .wf-panel[data-step='internal_notification'] {
+        width: 100%;
+        box-shadow: none;
+        border-left: 0;
+
         .wf-panel__header,
         .wf-panel__body,
         .wf-panel__footer {
             padding-left: 16px;
             padding-right: 16px;
         }
+
+        .wf-panel__header {
+            padding-top: max(14px, env(safe-area-inset-top));
+            padding-bottom: 14px;
+        }
+    }
+
+    // 16px keeps iOS from zooming the page when the message is focused.
+    .wf-notify__text {
+        font-size: 16px;
     }
 
     .wf-notify__channels {
         gap: 8px;
+    }
+
+    .wf-notify__channel {
+        padding: 10px;
     }
 
     .wf-notify__hint {

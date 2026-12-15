@@ -16,6 +16,15 @@ on:
       - 'app/Http/Controllers/Customer/Business/AutomationWorkflowDraftController.php'
       - 'resources/js/automations/workflow-builder/**'
       - 'public/js/automations/workflow-builder.js'
+      - 'public/css/base/pages/automations-workflow-builder.css'
+      - 'public/mix-manifest.json'
+      - 'public/fonts/figtree/**'
+      - 'resources/scss/base/pages/automations-workflow-builder.scss'
+      - 'resources/views/customer/Automations/Workflows/partials/node-form-internal-notification.blade.php'
+      - 'resources/lang/en/automations.php'
+      - 'app/Http/Controllers/Customer/Business/AutomationWorkflowsController.php'
+      - 'tests/Feature/Automations/Workflow/Http/NotifyTeamEditorPageTest.php'
+      - 'tests/Js/notify-editor.test.cjs'
       - 'tests/Feature/Automations/Workflow/Actions/StaffAlert*.php'
       - 'tests/Feature/Automations/Workflow/Actions/InternalNotificationExecutorTest.php'
       - '.github/workflows/staff-alert-tests.yml'
@@ -79,10 +88,26 @@ jobs:
             tests/Feature/Automations/Workflow/Actions/StaffAlertNotificationTest.php \
             tests/Feature/Automations/Workflow/Actions/StaffAlertEndToEndTest.php \
             tests/Feature/Automations/Workflow/Actions/InternalNotificationExecutorTest.php \
+            tests/Feature/Automations/Workflow/Http/NotifyTeamEditorPageTest.php \
             2>&1 | tee staff-alert-test-output.txt
       - name: Reject a zero-test or short pass
         run: |
-          expected=30
+          expected=31
           count=$(grep -Eo 'Tests: +[0-9]+' staff-alert-test-output.txt | grep -Eo '[0-9]+' | tail -n 1)
           echo "Reported test count: ${count:-none} (expected $expected)"
           test -n "$count" && test "$count" -gt 0 && test "$count" -eq "$expected"
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Notify editor browser regression (real Chromium, no network sends)
+        run: |
+          set -o pipefail
+          npm install --no-save --no-package-lock playwright@1.63.0
+          npx playwright install --with-deps chromium
+          node --test tests/Js/notify-editor.test.cjs 2>&1 | tee notify-editor-js-output.txt
+          pass=$(grep -Eo '^# pass [0-9]+' notify-editor-js-output.txt | grep -Eo '[0-9]+')
+          fail=$(grep -Eo '^# fail [0-9]+' notify-editor-js-output.txt | grep -Eo '[0-9]+')
+          skipped=$(grep -Eo '^# skipped [0-9]+' notify-editor-js-output.txt | grep -Eo '[0-9]+')
+          echo "JS passed: ${pass:-none}, failed: ${fail:-none}, skipped: ${skipped:-none} (expected 7 passed)"
+          test "${pass:-0}" -eq 7 && test "${fail:-1}" -eq 0 && test "${skipped:-1}" -eq 0

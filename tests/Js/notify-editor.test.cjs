@@ -1,0 +1,148 @@
+// Regression: the "Notify your team" step editor (resources/js/automations/workflow-builder/notify-editor.js).
+// Plain `node --test` + Playwright's Chromium, importing the real ES module over a throwaway local server.
+// No network, no notification is sent: it only drives the editor's own DOM.
+const test = require('node:test');
+const assert = require('node:assert');
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+
+let chromium = null;
+try { ({ chromium } = require('playwright')); } catch (e) { /* skipped below */ }
+
+const root = path.resolve(__dirname, '..', '..', 'resources', 'js', 'automations', 'workflow-builder');
+const HTML = `<!doctype html><html><head><style>[data-role="wf-notify-text"]{white-space:pre-wrap;min-height:40px}</style></head><body><form id="f"><div data-role="wf-notify">
+<span data-role="wf-message-counter"></span>
+<div contenteditable="true" data-role="wf-notify-text"></div>
+<textarea data-field="message"></textarea>
+<button type="button" data-merge-insert="{{contact.first_name}}">First name</button>
+<button type="button" data-merge-insert="{{contact.last_name}}">Last name</button>
+<div data-role="wf-notify-formats"></div>
+<div data-role="wf-notify-preview"><span data-role="wf-notify-preview-meta"></span><b data-role="wf-notify-preview-title"></b><span data-role="wf-notify-preview-body"></span></div>
+<label class="wf-notify__channel"><input type="checkbox" data-role="wf-staff-channel" value="in_app"></label>
+<label class="wf-notify__channel"><input type="checkbox" data-role="wf-staff-channel" value="email"></label>
+<label class="wf-notify__channel"><input type="checkbox" data-role="wf-staff-channel" value="sms"></label>
+<p data-role="wf-notify-sms-note" hidden></p>
+<div data-role="wf-staff-list"></div><p data-role="wf-staff-empty" hidden></p><p data-role="wf-staff-default" hidden></p><p data-role="wf-staff-orphans" hidden></p>
+</div></form></body></html>`;
+
+function serve() {
+    const server = http.createServer((req, res) => {
+        if (req.url === '/') { res.setHeader('content-type', 'text/html'); return res.end(HTML); }
+        const file = path.join(root, path.basename(req.url));
+        if (!fs.existsSync(file)) { res.statusCode = 404; return res.end(); }
+        res.setHeader('content-type', 'application/javascript');
+        res.end(fs.readFileSync(file));
+    });
+    return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(server)));
+}
+
+const STAFF = [
+    { id: 1, name: 'Vision Memories', role: 'Owner', has_mobile: false, has_email: true, add_number_url: '/account' },
+    { id: 2, name: 'Avery Stone', role: 'Staff', has_mobile: true, has_email: false, add_number_url: null },
+];
+
+async function withEditor(config, fn) {
+    const server = await serve();
+    const browser = await chromium.launch();
+    try {
+        const page = await browser.newPage();
+        await page.goto(`http://127.0.0.1:${server.address().port}/`);
+        await page.evaluate(async ({ config, staff }) => {
+            const m = await import('/notify-editor.js');
+            window.__m = m;
+            const formEl = document.getElementById('f');
+            document.querySelector('[data-field="message"]').value = config.message || '';
+            window.__ed = m.mountNotifyEditor({ formEl, node: { config }, catalogs: { staff, businessName: 'Snap Booth Co' } });
+        }, { config, staff: STAFF });
+        await fn(page);
+    } finally {
+        await browser.close();
+        server.close();
+    }
+}
+
+const skip = !chromium && 'playwright is not installed';
+const stored = (page) => page.$eval('[data-field="message"]', (e) => e.value);
+
+test('the canvas summary names the channels and people', { skip }, async () => {
+    await withEditor({}, async (page) => {
+        const out = await page.evaluate(() => [
+            window.__m.channelSummary({ channels: ['in_app', 'email', 'sms'], recipients: [1] }),
+            window.__m.channelSummary({ channels: ['email'], recipients: [1, 2] }),
+            window.__m.channelSummary({ channels: ['sms', 'in_app'], recipients: [1, 99] }, [1, 2]),
+        ]);
+        assert.deepStrictEqual(out, ['In-app, email, text · 1 person', 'Email · 2 people', 'In-app, text · 1 person']);
+    });
+});
+
+test('a saved message reopens as chips and round-trips unchanged, including unknown and legacy tokens', { skip }, async () => {
+    const message = 'Call {{contact.first_name}} re {{contact.mystery}} and {first_name} {{ contact.last_name }}.';
+    await withEditor({ message }, async (page) => {
+        assert.deepStrictEqual(await page.$$eval('.wf-var', (e) => e.map((x) => x.dataset.token)), ['{{contact.first_name}}', '{{contact.mystery}}', '{{ contact.last_name }}']);
+        assert.strictEqual(await page.$eval('.wf-var.is-unknown', (e) => e.dataset.token), '{{contact.mystery}}');
+        // An edit elsewhere in the text leaves every token's saved spelling alone.
+        await page.click('[data-role="wf-notify-text"]');
+        await page.keyboard.press('Control+End');
+        await page.keyboard.type(' Ok');
+        assert.strictEqual(await stored(page), message + ' Ok');
+    });
+});
+
+test('Insert field puts the token at the caret and Backspace removes the whole chip', { skip }, async () => {
+    await withEditor({ message: 'Hi ' }, async (page) => {
+        await page.click('[data-role="wf-notify-text"]');
+        await page.keyboard.press('Control+End');
+        await page.click('[data-merge-insert="{{contact.first_name}}"]');
+        await page.keyboard.type('!');
+        assert.strictEqual(await stored(page), 'Hi {{contact.first_name}}!');
+        await page.keyboard.press('ArrowLeft');
+        await page.keyboard.press('Backspace');
+        assert.strictEqual(await stored(page), 'Hi !');
+    });
+});
+
+test('the message can never pass the 255-character limit', { skip }, async () => {
+    await withEditor({}, async (page) => {
+        await page.click('[data-role="wf-notify-text"]');
+        await page.keyboard.type('x'.repeat(300));
+        assert.strictEqual((await stored(page)).length, 255);
+        // A chip that would not fit is refused rather than truncated.
+        await page.click('[data-merge-insert="{{contact.first_name}}"]');
+        assert.strictEqual((await stored(page)).length, 255);
+    });
+});
+
+test('a recipient who cannot get a chosen channel is warned, never removed or switched off', { skip }, async () => {
+    await withEditor({}, async (page) => {
+        await page.check('[data-role="wf-staff-member"][value="1"]');
+        await page.check('[data-role="wf-staff-member"][value="2"]');
+        await page.check('[data-role="wf-staff-channel"][value="sms"]', { force: true });
+        await page.check('[data-role="wf-staff-channel"][value="email"]', { force: true });
+        const warnings = await page.$$eval('[data-role="wf-staff-missing"]', (e) => e.map((x) => x.textContent));
+        assert.strictEqual(warnings.length, 2);
+        assert.match(warnings[0], /No mobile number, so texts can't reach them\.Add number/);
+        assert.match(warnings[1], /No email address, so emails can't reach them\./);
+        assert.strictEqual(await page.$eval('[data-role="wf-staff-missing"] a', (a) => a.getAttribute('href')), '/account');
+        assert.deepStrictEqual(await page.$$eval('[data-role="wf-staff-member"]:checked', (e) => e.map((x) => x.value)), ['1', '2']);
+        assert.deepStrictEqual(await page.$$eval('[data-role="wf-staff-channel"]:checked', (e) => e.map((x) => x.value)), ['email', 'sms']);
+    });
+});
+
+test('the preview mirrors the delivered alert body and stays on sample data', { skip }, async () => {
+    await withEditor({ message: 'Call {{contact.first_name}} now.', staff_alert: { recipients: [1], channels: ['in_app', 'sms'] } }, async (page) => {
+        assert.strictEqual(await page.$eval('[data-role="wf-notify-preview-title"]', (e) => e.textContent), 'Call Sam now.');
+        assert.strictEqual(
+            await page.$eval('[data-role="wf-notify-preview-body"]', (e) => e.innerText),
+            'Business: Snap Booth Co\nLead: Sam Rivera\nPhone: +14155550142\nEmail: sam@example.com\nEvent date: 13 Jun 2026\nEvent type: Wedding',
+        );
+        assert.strictEqual(await page.$$eval('[data-role="wf-notify-formats"] button', (e) => e.map((x) => x.textContent).join()), 'In-app,Text');
+    });
+});
+
+test('saved recipients no longer on the team are kept and reported, not dropped', { skip }, async () => {
+    await withEditor({ message: 'x', staff_alert: { recipients: [2, 77], channels: ['in_app'] } }, async (page) => {
+        assert.deepStrictEqual(await page.evaluate(() => window.__ed.orphans), [77]);
+        assert.match(await page.$eval('[data-role="wf-staff-orphans"]', (e) => e.textContent), /1 saved recipient is no longer on this team/);
+    });
+});
