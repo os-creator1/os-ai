@@ -112,6 +112,7 @@ Route::middleware(['auth:sanctum', EnsureMobileToken::class])->group(function ()
         Route::get('team', [MobileConversationActionsController::class, 'team'])->name('team');
         Route::get('templates', [MobileConversationActionsController::class, 'templates'])->name('templates');
         Route::get('contacts/{uid}', [MobileContactController::class, 'show'])->name('contacts.show');
+        Route::post('contacts', [MobileContactController::class, 'store'])->middleware('throttle:mobile-write')->name('contacts.store');
         Route::post('calls/session', [MobileVoiceController::class, 'session'])->middleware('throttle:mobile-write')->name('calls.session');
         Route::post('calls/presence', [MobileVoiceController::class, 'presence'])->middleware('throttle:mobile-read')->name('calls.presence');
         Route::get('calls/incoming', [MobileVoiceController::class, 'incoming'])->name('calls.incoming');

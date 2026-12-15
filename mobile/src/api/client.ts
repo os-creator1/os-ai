@@ -154,6 +154,9 @@ export function createApi({ baseUrl, getToken, onUnauthorized, fetchImpl }: Deps
       call<{ snippet: { uid: string; name: string; shortcut: string }; contact_uid: string | null; render: SnippetRender }>('POST', `${base(s)}/conversations/${encodeURIComponent(uid)}/snippets/${encodeURIComponent(snippetUid)}/render`, booking ? { booking } : {})
         .then((r) => ({ ...r, render: normalizeRender(r.render) })),
     templates: (s: Scope, search?: string) => call<SmsTemplate[]>('GET', `${base(s)}/templates${search ? `?search=${encodeURIComponent(search)}` : ''}`),
+    /** Saves a number as a contact of THIS business (never the phone's address book). A number already saved comes back as that contact. */
+    createContact: (s: Scope, b: { phone: string; first_name?: string; last_name?: string; email?: string }) =>
+      call<ContactHit & { duplicate?: boolean }>('POST', `${base(s)}/contacts`, b),
     searchContacts: (s: Scope, search: string) => call<ContactHit[]>('GET', `${base(s)}/contacts?search=${encodeURIComponent(search)}`),
     senders: (s: Scope) => call<SenderNumber[]>('GET', `${base(s)}/senders`),
     /** First text of a new conversation. `idempotencyKey` identifies ONE logical message exactly as for reply(). */

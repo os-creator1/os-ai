@@ -29,6 +29,7 @@ export type RootStack = {
   NewOpportunity: { pipelineUid?: string; contact?: { uid: string; name: string | null; phone: string } } | undefined;
   EmailThread: { key: string };
   NewConversation: { phone?: string } | undefined;
+  AddContact: { phone?: string } | undefined;
   /** Development builds only: static previews of planned screens (src/gallery). */
   DesignGallery: undefined;
   DesignPreview: { id: string };
