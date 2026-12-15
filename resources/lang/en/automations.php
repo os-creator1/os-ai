@@ -404,7 +404,7 @@ return [
             'card_email' => 'Email',
             'card_sms' => 'Text',
             'sms_note' => 'Texts come from the number your platform administrator set.',
-            'staff_default' => 'Nobody picked: the business owner and team members with access are told in-app.',
+            'staff_default' => 'Nobody picked: the business owner and team members with access are told in-app and by email, with the contact shown only by a masked phone number.',
             'preview_heading' => 'What they\'ll see',
             'preview_format' => 'Preview format',
             'preview_sample' => 'Shown with a sample lead. A real alert leaves out any lead detail that is blank. Nothing is sent from here.',

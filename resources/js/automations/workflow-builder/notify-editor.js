@@ -193,8 +193,21 @@ export function mountNotifyEditor({ formEl, node, catalogs, onChange }) {
         ]
     }
 
+    // Nobody picked: the step keeps its original behaviour (no `staff_alert` is saved) — the original notification goes to
+    // the owner and team members with access, in-app AND by email, naming the contact only by a masked phone.
+    function isDefaultPath() {
+        return rows.every(({ box }) => !box.checked)
+    }
+
+    function maskedSamplePhone() {
+        const digits = SAMPLE['contact.phone'].replace(/\D/g, '')
+
+        return '*'.repeat(Math.max(0, digits.length - 4)) + digits.slice(-4)
+    }
+
     function renderPreview() {
-        const channels = selectedChannels()
+        const original = isDefaultPath()
+        const channels = original ? ['in_app', 'email'] : selectedChannels()
         const formats = channels.length > 0 ? channels : ['in_app']
         const formatsEl = root.querySelector('[data-role="wf-notify-formats"]')
 
@@ -216,9 +229,10 @@ export function mountNotifyEditor({ formEl, node, catalogs, onChange }) {
         })
 
         const message = renderMessage(value()) || 'Your message appears here'
+        const workflowName = catalogs.workflowName || 'Workflow'
         const meta = {
             in_app: 'MotionGrove · now',
-            email: `Email · subject “${businessName}: new lead”`,
+            email: `Email · subject “${businessName}: ${original ? workflowName : 'new lead'}”`,
             sms: 'Text · from the platform alert number',
         }[previewFormat]
 
@@ -227,7 +241,8 @@ export function mountNotifyEditor({ formEl, node, catalogs, onChange }) {
 
         const body = root.querySelector('[data-role="wf-notify-preview-body"]')
         body.textContent = ''
-        bodyLines().forEach((line, index) => {
+        const lines = original ? [`Business: ${businessName}`, `Workflow: ${workflowName}`, `Contact: ${maskedSamplePhone()}`] : bodyLines()
+        lines.forEach((line, index) => {
             if (index > 0) {
                 body.appendChild(document.createElement('br'))
             }
@@ -445,6 +460,39 @@ export function mountNotifyEditor({ formEl, node, catalogs, onChange }) {
         clipped && insert(clipped)
     })
 
+    // Chips show a label but stand for a `{{group.key}}` token: copy and cut put the tokens on the clipboard (the browser
+    // would copy only the label), and paste above turns them back into chips.
+    function selectedRange() {
+        const selection = window.getSelection()
+
+        if (!selection || selection.rangeCount === 0 || selection.isCollapsed || !editor.contains(selection.anchorNode) || !editor.contains(selection.focusNode)) {
+            return null
+        }
+
+        return selection.getRangeAt(0)
+    }
+
+    function toClipboard(event, cut) {
+        const range = selectedRange()
+
+        if (!range || !event.clipboardData) {
+            return
+        }
+
+        const holder = document.createElement('div')
+        holder.appendChild(range.cloneContents())
+        event.clipboardData.setData('text/plain', serialize(holder))
+        event.preventDefault()
+
+        if (cut) {
+            range.deleteContents()
+            editor.normalize()
+            changed()
+        }
+    }
+
+    editor.addEventListener('copy', (event) => toClipboard(event, false))
+    editor.addEventListener('cut', (event) => toClipboard(event, true))
     editor.addEventListener('drop', (event) => event.preventDefault())
     editor.addEventListener('input', changed)
     editor.addEventListener('keyup', saveRange)

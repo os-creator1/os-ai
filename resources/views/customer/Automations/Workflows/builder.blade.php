@@ -93,6 +93,7 @@
             'callStaff' => array_values($callStaff ?? []),
             'voiceNumbers' => array_values($voiceNumbers ?? []),
             'businessName' => (string) ($businessName ?? ''),
+            'workflowName' => (string) ($workflow->name ?? ''),
             'customFields' => $customFields ?? [],
             'bookingTypes' => $toArrayList($bookingTypes ?? [], ['id', 'name', 'location_id', 'active']),
             'catalogItems' => $toArrayList($catalogItems ?? [], ['id', 'name', 'type', 'active']),

@@ -109,8 +109,8 @@ jobs:
           pass=$(grep -Eo '^# pass [0-9]+' notify-editor-js-output.txt | grep -Eo '[0-9]+')
           fail=$(grep -Eo '^# fail [0-9]+' notify-editor-js-output.txt | grep -Eo '[0-9]+')
           skipped=$(grep -Eo '^# skipped [0-9]+' notify-editor-js-output.txt | grep -Eo '[0-9]+')
-          echo "JS passed: ${pass:-none}, failed: ${fail:-none}, skipped: ${skipped:-none} (expected 11 passed)"
-          test "${pass:-0}" -eq 11 && test "${fail:-1}" -eq 0 && test "${skipped:-1}" -eq 0
+          echo "JS passed: ${pass:-none}, failed: ${fail:-none}, skipped: ${skipped:-none} (expected 17 passed)"
+          test "${pass:-0}" -eq 17 && test "${fail:-1}" -eq 0 && test "${skipped:-1}" -eq 0
       - name: Shipped builder bundle matches the versioned manifest
         run: |
           for pair in "js/automations/workflow-builder.js" "css/base/pages/automations-workflow-builder.css"; do

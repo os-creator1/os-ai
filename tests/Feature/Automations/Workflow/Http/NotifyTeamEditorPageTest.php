@@ -51,6 +51,9 @@ class NotifyTeamEditorPageTest extends LeadLifecycleTestCase
         $data = json_decode(html_entity_decode($match[1]), true);
         $roster = collect($data['catalogs']['staff'])->keyBy('id');
 
+        // The default-path preview names the workflow exactly as the original notification does.
+        $this->assertSame('Alert my team', $data['catalogs']['workflowName']);
+
         $owner = $roster->first(fn (array $row) => $row['role'] === 'Owner');
         $this->assertNotNull($owner, 'the business owner is offered, labelled Owner');
         $this->assertSame(route('user.account'), $owner['add_number_url'] ?? null, 'a person can add their own number');

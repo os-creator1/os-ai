@@ -53,7 +53,7 @@ async function withEditor(config, fn) {
             window.__m = m;
             const formEl = document.getElementById('f');
             document.querySelector('[data-field="message"]').value = config.message || '';
-            window.__ed = m.mountNotifyEditor({ formEl, node: { config }, catalogs: { staff, businessName: 'Snap Booth Co' } });
+            window.__ed = m.mountNotifyEditor({ formEl, node: { config }, catalogs: { staff, businessName: 'Snap Booth Co', workflowName: 'New inquiry follow-up' } });
         }, { config, staff: STAFF });
         await fn(page);
     } finally {
@@ -191,5 +191,102 @@ test('saved recipients no longer on the team are kept and reported, not dropped'
         assert.match(await page.$eval('[data-role="wf-staff-orphans"]', (e) => e.textContent), /1 saved recipient is no longer on this team/);
         await page.click('[data-role="wf-staff-orphans-remove"]');
         assert.deepStrictEqual(await page.evaluate(() => window.__ed.orphans), []);
+    });
+});
+
+// ---- copy / cut / paste keep merge fields as real tokens ------------------------------------------------------------
+
+const MIXED = 'Hi {{contact.first_name}}, call {{contact.last_name}} today.';
+
+// Selects from (node index, offset) to (node index, offset) among the editor's child nodes.
+const select = (page, from, to) => page.evaluate(([a, b]) => {
+    const ed = document.querySelector('[data-role="wf-notify-text"]');
+    ed.focus();
+    const r = document.createRange();
+    const kids = Array.from(ed.childNodes);
+    const at = (i, o, start) => {
+        const n = kids[i];
+        if (n.nodeType === Node.TEXT_NODE) { start ? r.setStart(n, o) : r.setEnd(n, o); } else { start ? r.setStartBefore(n) : r.setEndAfter(n); }
+    };
+    at(a[0], a[1], true);
+    at(b[0], b[1], false);
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(r);
+}, [from, to]);
+
+const clip = (page, type, text) => page.evaluate(([type, text]) => {
+    const dt = new DataTransfer();
+    if (text !== undefined) { dt.setData('text/plain', text); }
+    const ev = new ClipboardEvent(type, { clipboardData: dt, bubbles: true, cancelable: true });
+    document.querySelector('[data-role="wf-notify-text"]').dispatchEvent(ev);
+    return { text: dt.getData('text/plain'), prevented: ev.defaultPrevented };
+}, [type, text]);
+
+test('copying mixed text and several chips puts the canonical tokens on the clipboard', { skip }, async () => {
+    await withEditor({ message: MIXED }, async (page) => {
+        await select(page, [0, 0], [4, 7]);
+        const out = await clip(page, 'copy');
+        assert.strictEqual(out.text, MIXED);
+        assert.strictEqual(out.prevented, true);
+        assert.strictEqual(await stored(page), MIXED, 'copy leaves the message alone');
+    });
+});
+
+test('a partial selection copies only what is selected, chips as tokens', { skip }, async () => {
+    await withEditor({ message: MIXED }, async (page) => {
+        // from inside "Hi " through the first chip and ", call "
+        await select(page, [0, 1], [2, 7]);
+        assert.strictEqual((await clip(page, 'copy')).text, 'i {{contact.first_name}}, call ');
+    });
+});
+
+test('cut removes the selection, and pasting it back restores editable chips', { skip }, async () => {
+    await withEditor({ message: MIXED }, async (page) => {
+        await select(page, [1, 0], [2, 7]);
+        const cut = await clip(page, 'cut');
+        assert.strictEqual(cut.text, '{{contact.first_name}}, call ');
+        assert.strictEqual(await stored(page), 'Hi {{contact.last_name}} today.');
+        await page.evaluate(() => { const ed = document.querySelector('[data-role="wf-notify-text"]'); ed.focus(); const r = document.createRange(); r.selectNodeContents(ed); r.collapse(false); const s = getSelection(); s.removeAllRanges(); s.addRange(r); });
+        await clip(page, 'paste', cut.text);
+        assert.strictEqual(await stored(page), 'Hi {{contact.last_name}} today.{{contact.first_name}}, call ');
+        assert.deepStrictEqual(await page.$$eval('.wf-var', (e) => e.map((x) => `${x.textContent}|${x.dataset.token}`)), ['Last name|{{contact.last_name}}', 'First name|{{contact.first_name}}']);
+    });
+});
+
+test('pasting tokens near the limit never leaves a half token and never passes 255', { skip }, async () => {
+    await withEditor({ message: 'a'.repeat(230) }, async (page) => {
+        await page.evaluate(() => { const ed = document.querySelector('[data-role="wf-notify-text"]'); ed.focus(); const r = document.createRange(); r.selectNodeContents(ed); r.collapse(false); const s = getSelection(); s.removeAllRanges(); s.addRange(r); });
+        await clip(page, 'paste', '{{contact.first_name}}{{contact.last_name}}');
+        const value = await stored(page);
+        assert.ok(value.length <= 255, `length ${value.length}`);
+        assert.ok(!/\{\{(?![^{}]*\}\})/.test(value), 'no unterminated token');
+        assert.strictEqual(value, 'a'.repeat(230) + '{{contact.first_name}}');
+    });
+});
+
+// ---- the default (no recipients picked) step is delivered by the original notification --------------------------------
+
+test('with nobody picked the preview shows the original alert: in-app and email, masked contact', { skip }, async () => {
+    await withEditor({ message: 'Call {{contact.first_name}} now.' }, async (page) => {
+        assert.strictEqual(await page.$$eval('[data-role="wf-notify-formats"] button', (e) => e.map((x) => x.textContent).join()), 'In-app,Email');
+        assert.strictEqual(await page.$eval('[data-role="wf-notify-preview-title"]', (e) => e.textContent), 'Call Sam now.');
+        assert.strictEqual(
+            await page.$eval('[data-role="wf-notify-preview-body"]', (e) => e.innerText),
+            'Business: Snap Booth Co\nWorkflow: New inquiry follow-up\nContact: *******0142',
+        );
+        await page.click('[data-role="wf-notify-formats"] button:nth-child(2)');
+        assert.strictEqual(await page.$eval('[data-role="wf-notify-preview-meta"]', (e) => e.textContent), 'Email · subject “Snap Booth Co: New inquiry follow-up”');
+        // No lead name, email or full number is promised on this path.
+        assert.ok(!/Sam Rivera|sam@example|\+1415/.test(await page.$eval('[data-role="wf-notify-preview"]', (e) => e.innerText.replace('Call Sam now.', ''))));
+    });
+});
+
+test('picking people switches the preview to the chosen-staff alert with the lead details', { skip }, async () => {
+    await withEditor({ message: 'x' }, async (page) => {
+        await page.check('[data-role="wf-staff-member"][value="2"]');
+        await page.check('[data-role="wf-staff-channel"][value="sms"]', { force: true });
+        assert.match(await page.$eval('[data-role="wf-notify-preview-body"]', (e) => e.innerText), /Lead: Sam Rivera\nPhone: \+14155550142/);
+        assert.ok(!/Workflow:|Contact:/.test(await page.$eval('[data-role="wf-notify-preview-body"]', (e) => e.innerText)));
     });
 });
