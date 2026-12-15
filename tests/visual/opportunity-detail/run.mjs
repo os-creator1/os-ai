@@ -192,18 +192,18 @@ await step('Send quote waits for a pending edit, is blocked when it fails, and c
   page.on('request', (r) => { if (r.method() === 'POST' && /\/documents$/.test(new URL(r.url()).pathname)) log.push(['quote', Date.now() - t0]); });
   page.on('response', (r) => { if (r.request().method() === 'POST' && /\/field$/.test(new URL(r.url()).pathname)) log.push(['field-' + r.status(), Date.now() - t0]); });
   // 1. A failing save: the quote is NOT created, the error shows, and the typed value is kept.
-  await page.route(/\/crm\/opportunities\/[^/]+\/field$/, (route) => route.fulfill({ status: 422, contentType: 'application/json', body: JSON.stringify({ ok: false, message: 'Enter a value between 0 and 9.' }) }));
+  await page.route(/\/opportunities\/[^/]+\/field$/, (route) => route.fulfill({ status: 422, contentType: 'application/json', body: JSON.stringify({ ok: false, message: 'Enter a value between 0 and 9.' }) }));
   const i = page.locator('[data-od-field="value"] input'); await i.fill('7777');
   await quote.click(); await page.waitForSelector('[data-od-saves].is-err', { timeout: 8000 }); await page.waitForTimeout(700);
   if (log.some((e) => e[0] === 'quote')) throw new Error('a quote was created although the edit failed');
   if ((await i.inputValue()) !== '7777') throw new Error('typed value lost: ' + (await i.inputValue()));
   if (await quote.isDisabled()) throw new Error('Send quote stayed locked after the failure');
-  await page.unroute(/\/crm\/opportunities\/[^/]+\/field$/);
+  await page.unroute(/\/opportunities\/[^/]+\/field$/);
   // 2. A slow successful save: the quote request is sent only after the save finished; two clicks create one draft.
-  await page.route(/\/crm\/opportunities\/[^/]+\/field$/, async (route) => { await new Promise((r) => setTimeout(r, 1200)); await route.continue(); });
+  await page.route(/\/opportunities\/[^/]+\/field$/, async (route) => { await new Promise((r) => setTimeout(r, 1200)); await route.continue(); });
   await i.fill('7778'); await quote.click(); await quote.click({ force: true }).catch(() => {});
   await page.waitForNavigation({ timeout: 20000 });
-  await page.unroute(/\/crm\/opportunities\/[^/]+\/field$/);
+  await page.unroute(/\/opportunities\/[^/]+\/field$/);
   const field = log.filter((e) => e[0] === 'field-200').pop(), q = log.filter((e) => e[0] === 'quote');
   if (!field) throw new Error('the edit was never saved: ' + JSON.stringify(log));
   if (q.length !== 1) throw new Error('expected one quote request, saw ' + q.length);
