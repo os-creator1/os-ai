@@ -38,9 +38,12 @@ class OpportunityDetailVisualFixture extends TestCase
 
         // Stage names as in the design; extra stages of the standard template are archived.
         $names = ['New Lead', 'Auto Follow-Up', 'In Contact', 'Proposal Sent', 'Invoice Sent'];
-        $stages = CrmPipelineStage::query()->where('pipeline_id', $pipeline->id)->orderBy('position')->orderBy('id')->get();
-        foreach ($stages as $i => $stage) {
+        $active = CrmPipelineStage::query()->where('pipeline_id', $pipeline->id)->whereNull('archived_at')->orderBy('position')->orderBy('id')->get();
+        foreach ($active as $i => $stage) {
             $i < count($names) ? $stage->forceFill(['name' => $names[$i]])->save() : $stage->forceFill(['archived_at' => now()])->save();
+        }
+        for ($i = $active->count(); $i < count($names); $i++) {
+            app(\App\Library\Crm\CrmPipelineService::class)->addStage($pipeline, $names[$i]);
         }
 
         $form = app(FormManager::class)->activate($business, app(FormManager::class)->create($business, [
@@ -61,7 +64,9 @@ class OpportunityDetailVisualFixture extends TestCase
         ])->submission->fresh();
 
         $deal = CrmOpportunity::query()->findOrFail($submission->crm_opportunity_id);
-        $deal->forceFill(['title' => 'Website quote request', 'stage_entered_at' => now(), 'owner_user_id' => $user->id])->save();
+        // Back to the real clock so "time in stage" reads 2 min, as in the design.
+        Carbon::setTestNow();
+        $deal->forceFill(['title' => 'Website quote request', 'stage_entered_at' => now()->subMinutes(2), 'owner_user_id' => $user->id])->save();
 
         \App\Models\CatalogItem::query()->create(['business_id' => $business->id, 'type' => 'package', 'name' => '360 Booth — 3 hours', 'price_minor' => 85000, 'currency_code' => 'USD']);
 

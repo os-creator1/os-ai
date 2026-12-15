@@ -140,9 +140,7 @@ class CrmOpportunityDetail
         }
 
         if ($opportunity->contact_status === CrmContactStatus::NoContact) {
-            $age = $opportunity->created_at?->diffForHumans(null, true, true);
-
-            return ['badge' => ($fromForm ? 'New inquiry' : 'New lead') . ' · reply fast' . ($age ? ' (' . $age . ' old)' : ''), 'tone' => 'a'];
+            return ['badge' => 'New lead · reply fast', 'tone' => 'a'];
         }
 
         if ($opportunity->value_minor === null) {
@@ -294,6 +292,11 @@ class CrmOpportunityDetail
         $longRows = [];
 
         foreach ($fields as $field) {
+            // The contact's name is already the page heading.
+            if (! empty($field['contact_name']) || ! empty($field['contact_part'])) {
+                continue;
+            }
+
             $value = FormAnswerPresenter::display($field, $submission->values[$field['key']] ?? null);
 
             if ($value === '') {

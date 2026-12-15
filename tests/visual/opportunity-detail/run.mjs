@@ -189,7 +189,7 @@ await step('Send quote creates a draft (nothing sent) and opens the editor', asy
 await open();
 await step('Book a call opens the appointment form with contact preselected', async () => {
   const href = await page.locator('[data-role="opp-book"]').getAttribute('href');
-  const r = await page.goto(base + href, { waitUntil: 'networkidle' }); if (r.status() >= 400) throw new Error('status ' + r.status());
+  const r = await page.goto(href.startsWith('http') ? href : base + href, { waitUntil: 'networkidle' }); if (r.status() >= 400) throw new Error('status ' + r.status());
   await page.screenshot({ path: path.join(out, 'functional-book-call.png') }); return page.url();
 });
 await open();
