@@ -140,6 +140,7 @@ return [
         'first_business_ph' => 'Northside Photo Booth',
         'profit_hours' => 'Attendant hours incl. setup',
         'profit_rate' => 'Attendant cost per hour ($)',
+        'profit_zero_hours' => false,
         'profit_costs' => 'Travel, prints, other ($)',
         'questions' => [
             [

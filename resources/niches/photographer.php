@@ -140,6 +140,7 @@ return [
         'first_business_ph' => 'Northside Photography',
         'profit_hours' => 'Paid assistant hours',
         'profit_rate' => 'Assistant cost per hour ($)',
+        'profit_zero_hours' => true,
         'profit_costs' => 'Travel, albums, other ($)',
         'questions' => [
             [

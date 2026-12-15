@@ -55,7 +55,7 @@ final class InstantTools
         $rate = self::number($rate);
         $costs = self::number($costs);
 
-        if ($price === null || $hours === null || $rate === null || $costs === null || $price <= 0 || $hours <= 0 || $rate < 0 || $costs < 0) {
+        if ($price === null || $hours === null || $rate === null || $costs === null || $price <= 0 || $hours < 0 || ($hours == 0 && ! $niche['check.profit_zero_hours']) || $rate < 0 || $costs < 0) {
             return $niche->t('tools.profit_blank');
         }
 

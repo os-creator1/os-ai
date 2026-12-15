@@ -122,6 +122,10 @@ class NicheDictionaryTest extends TestCase
         $this->assertStringContainsString('[session and date]', InstantTools::quoteFollowUp('', '', '', $p));
         $this->assertSame('You keep about $400 per session (40% of the price) before your own shooting and editing time.', InstantTools::profit('1000', '4', '75', '300', $p));
         $this->assertSame('Fill in all four numbers to see what you keep per session.', InstantTools::profit('1000', '', '75', '300', $p));
+        // A solo photographer has no paid assistant: zero hours is a real answer. Negative is not. The booth tool is unchanged.
+        $this->assertStringContainsString('$800 per session', InstantTools::profit('1000', '0', '0', '200', $p));
+        $this->assertSame('Fill in all four numbers to see what you keep per session.', InstantTools::profit('1000', '-1', '0', '200', $p));
+        $this->assertSame('Fill in all four numbers to see what you keep per event.', InstantTools::profit('1000', '0', '0', '200'));
         $this->assertContains('Session type', InstantTools::trackerColumns($p));
         $this->assertCount(5, InstantTools::checklist($p));
     }
