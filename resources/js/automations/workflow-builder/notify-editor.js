@@ -196,7 +196,8 @@ export function mountNotifyEditor({ formEl, node, catalogs, onChange }) {
     // Nobody picked: the step keeps its original behaviour (no `staff_alert` is saved) — the original notification goes to
     // the owner and team members with access, in-app AND by email, naming the contact only by a masked phone.
     function isDefaultPath() {
-        return rows.every(({ box }) => !box.checked)
+        // A step whose saved alert still names (departed) recipients is saved with a staff_alert, so it is not the default path.
+        return rows.every(({ box }) => !box.checked) && orphans.length === 0
     }
 
     function maskedSamplePhone() {
@@ -628,6 +629,7 @@ export function mountNotifyEditor({ formEl, node, catalogs, onChange }) {
         remove.addEventListener('click', () => {
             orphans.splice(0)
             orphanEl.hidden = true
+            renderPreview()
             onChange && onChange()
         })
         orphanEl.textContent = ''

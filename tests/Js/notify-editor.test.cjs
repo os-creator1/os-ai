@@ -189,6 +189,8 @@ test('saved recipients no longer on the team are kept and reported, not dropped'
     await withEditor({ message: 'x', staff_alert: { recipients: [2, 77], channels: ['in_app'] } }, async (page) => {
         assert.deepStrictEqual(await page.evaluate(() => window.__ed.orphans), [77]);
         assert.match(await page.$eval('[data-role="wf-staff-orphans"]', (e) => e.textContent), /1 saved recipient is no longer on this team/);
+        // A saved alert naming only departed people is still a staff alert, not the original notification.
+        assert.ok(!/Workflow:/.test(await page.$eval('[data-role="wf-notify-preview-body"]', (e) => e.innerText)));
         await page.click('[data-role="wf-staff-orphans-remove"]');
         assert.deepStrictEqual(await page.evaluate(() => window.__ed.orphans), []);
     });
