@@ -13,6 +13,7 @@ import { BUSINESS_FIELD_PREFIX, FACT_SUBJECTS, GROUP_SUBJECTS, REPLIED_SUBJECT, 
 import { el, icon } from './dom.js'
 import { ACTION_TYPES, populateAction, readAction } from './drawer-actions.js'
 import { callNumber, callStaffName } from './summaries.js'
+import { MESSAGE_LIMIT, mountNotifyEditor } from './notify-editor.js'
 
 function fillSelect(select, options, valueKey, labelKey, placeholder) {
     select.innerHTML = ''
@@ -86,10 +87,15 @@ export function createDrawer({ drawerEl, catalogs, dateOffsets, limits, location
 
     let currentNode = null
     let readOnly = false
+    let saving = false
+    let notifyEditor = null
 
     function open(node, errorMessages, options = {}) {
         currentNode = node
         readOnly = Boolean(options.readOnly)
+        saving = false
+        notifyEditor = null
+        drawerEl.dataset.step = node.type
 
         const catalogEntry = STEP_CATALOG.find((entry) => entry.type === node.type)
 
@@ -100,6 +106,17 @@ export function createDrawer({ drawerEl, catalogs, dateOffsets, limits, location
         descriptionEl.textContent = node.type === 'trigger'
             ? 'Choose the moment a contact enters this workflow.'
             : (catalogEntry && catalogEntry.description) || ''
+
+        deleteButton.removeAttribute('aria-label')
+        deleteButton.removeAttribute('title')
+
+        if (node.type === 'internal_notification') {
+            deleteButton.setAttribute('aria-label', 'Delete step')
+            deleteButton.title = 'Delete step'
+            // The redesigned header: the step's name over one plain line about what it is for.
+            eyebrowEl.textContent = 'An alert when a lead needs you'
+            descriptionEl.textContent = ''
+        }
 
         formEl.innerHTML = ''
         const template = document.getElementById(`wf-node-form-${node.type}`)
@@ -119,14 +136,27 @@ export function createDrawer({ drawerEl, catalogs, dateOffsets, limits, location
             control.disabled = control.disabled || readOnly
         })
 
+        if (readOnly) {
+            formEl.querySelectorAll('[contenteditable="true"]').forEach((surface) => {
+                surface.contentEditable = 'false'
+            })
+        }
+
         drawerEl.hidden = false
 
         // A choice list takes focus on its CHOSEN option, so the focus ring never
         // sits on a card that is not the one selected.
         const first = formEl.querySelector('input[type="radio"]:checked:not([disabled]), input:not([type="hidden"]):not([type="radio"]):not([disabled]), select:not([disabled]), textarea:not([disabled])')
 
-        if (first && !options.keepFocus) {
-            first.focus({ preventScroll: true })
+        if (!options.keepFocus) {
+            if (notifyEditor && !readOnly) {
+                // On a narrow screen the on-screen keyboard would cover the rest of the editor the moment it opens.
+                if (!window.matchMedia('(max-width: 1023.98px)').matches) {
+                    notifyEditor.focus()
+                }
+            } else if (first) {
+                first.focus({ preventScroll: true })
+            }
         }
     }
 
@@ -136,6 +166,7 @@ export function createDrawer({ drawerEl, catalogs, dateOffsets, limits, location
         }
 
         drawerEl.hidden = true
+        delete drawerEl.dataset.step
         const node = currentNode
         currentNode = null
 
@@ -269,7 +300,7 @@ export function createDrawer({ drawerEl, catalogs, dateOffsets, limits, location
         attachCounter(formEl.querySelector('[data-field="message"]'), formEl.querySelector('[data-role="wf-message-counter"]'), 255)
 
         if (node.type === 'internal_notification') {
-            populateStaffAlert(node)
+            notifyEditor = mountNotifyEditor({ formEl, node, catalogs })
         }
 
         // Merge tags insert at the cursor rather than being typed from memory.
@@ -288,65 +319,6 @@ export function createDrawer({ drawerEl, catalogs, dateOffsets, limits, location
                 target.selectionStart = target.selectionEnd = start + chip.dataset.insert.length
                 target.dispatchEvent(new Event('input'))
             })
-        })
-    }
-
-    // "Notify your team": pick staff of this business and the channels. Staff with no mobile / email on file are flagged,
-    // and the matching channel is not promised for them. Nothing picked keeps the original in-app behaviour.
-    function populateStaffAlert(node) {
-        const listEl = formEl.querySelector('[data-role="wf-staff-list"]')
-        const emptyEl = formEl.querySelector('[data-role="wf-staff-empty"]')
-
-        if (!listEl) {
-            return
-        }
-
-        const saved = node.config && node.config.staff_alert ? node.config.staff_alert : {}
-        const chosen = (saved.recipients || []).map(Number)
-        const staff = catalogs.staff || []
-
-        emptyEl.hidden = staff.length > 0
-        listEl.textContent = ''
-
-        staff.forEach((member) => {
-            const label = document.createElement('label')
-            label.className = 'd-flex align-items-center gap-2 mb-1'
-
-            const box = document.createElement('input')
-            box.type = 'checkbox'
-            box.value = String(member.id)
-            box.dataset.role = 'wf-staff-member'
-            box.checked = chosen.includes(Number(member.id))
-
-            const name = document.createElement('span')
-            name.textContent = member.name
-            label.append(box, name)
-
-            const missing = []
-
-            if (!member.has_mobile) {
-                missing.push('no mobile number')
-            }
-
-            if (!member.has_email) {
-                missing.push('no email address')
-            }
-
-            if (missing.length > 0) {
-                const note = document.createElement('span')
-                note.className = 'wf-help mb-0'
-                note.dataset.role = 'wf-staff-missing'
-                note.textContent = '(' + missing.join(', ') + ')'
-                label.append(note)
-            }
-
-            listEl.append(label)
-        })
-
-        const channels = saved.channels || []
-
-        formEl.querySelectorAll('[data-role="wf-staff-channel"]').forEach((box) => {
-            box.checked = channels.includes(box.value)
         })
     }
 
@@ -1064,7 +1036,7 @@ export function createDrawer({ drawerEl, catalogs, dateOffsets, limits, location
     }
 
     function save() {
-        if (!currentNode || readOnly) {
+        if (!currentNode || readOnly || saving) {
             return
         }
 
@@ -1102,23 +1074,47 @@ export function createDrawer({ drawerEl, catalogs, dateOffsets, limits, location
 
             if (currentNode.type === 'internal_notification') {
                 const picked = readStaffAlert()
-                const hadStaffAlert = Boolean(currentNode.config && currentNode.config.staff_alert)
+                const existing = currentNode.config && currentNode.config.staff_alert ? currentNode.config.staff_alert : null
+                const orphans = notifyEditor ? notifyEditor.orphans : []
+
+                if (config.message.length > MESSAGE_LIMIT) {
+                    showErrors([`The message can be at most ${MESSAGE_LIMIT} characters.`])
+
+                    return
+                }
 
                 // A channel is chosen (or a staff alert was already saved) but nobody is selected: refuse, and keep the
                 // last valid saved configuration instead of silently turning it into a team-wide in-app notice.
-                if (picked.recipients.length === 0 && (picked.channels.length > 0 || hadStaffAlert)) {
+                if (picked.recipients.length === 0 && (picked.channels.length > 0 || existing)) {
                     showErrors(['Select at least one staff member.'])
 
                     return
                 }
 
+                // People are picked but no way to reach them: the engine would skip the step, so say so — unless that is
+                // exactly how it was already saved.
+                if (picked.recipients.length > 0 && picked.channels.length === 0 && !(existing && (existing.channels || []).length === 0)) {
+                    showErrors(['Choose at least one way to send the alert: in-app, email or text.'])
+
+                    return
+                }
+
                 if (picked.recipients.length > 0) {
-                    config.staff_alert = picked
+                    // Everything else already saved on the alert stays; saved recipients no longer on the team stay too.
+                    config.staff_alert = { ...(existing || {}), recipients: [...picked.recipients, ...orphans], channels: picked.channels }
+                }
+
+                // Keep every other saved field (including ones this form never shows).
+                config = { ...(currentNode.config || {}), ...config }
+
+                if (picked.recipients.length === 0) {
+                    delete config.staff_alert
                 }
             }
         }
 
         const node = currentNode
+        saving = true
         onSave(node, config)
         close()
     }
