@@ -10,6 +10,10 @@ const mockPlatform = {
 };
 jest.mock('../src/calling/native/platform', () => ({
   getCallingAccountStatus: () => mockPlatform.getCallingAccountStatus(),
+  getCallReadiness: async () => {
+    const s = await mockPlatform.getCallingAccountStatus();
+    return { mode: 'managed', status: s === 'enabled' ? 'ready' : s === 'disabled' ? 'off' : 'unavailable', missing: s === 'disabled' ? ['account'] : [] };
+  },
   hasCallPermissions: () => mockPlatform.hasCallPermissions(),
   requestCallPermissions: () => mockPlatform.requestCallPermissions(),
   openCallingAccountSettings: () => mockPlatform.openCallingAccountSettings(),

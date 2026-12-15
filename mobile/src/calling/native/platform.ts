@@ -1,5 +1,6 @@
 import { Linking, NativeModules, PermissionsAndroid, Platform } from 'react-native';
 import type { EndReason, NativeCallUi } from './types';
+import { createSelfManagedUi, getSelfReadiness, selfManagedCalls, type Readiness } from './androidSelf';
 
 /**
  * Real adapters for the OS call screen and the wake-up tokens. Native modules are required lazily and every call is guarded, so Jest, the
@@ -8,6 +9,9 @@ import type { EndReason, NativeCallUi } from './types';
 const lazy = <T,>(load: () => T): T | null => { try { return load(); } catch { return null; } };
 
 export const callKeepAvailable = (): boolean => lazy(() => require('react-native-callkeep').default) !== null;
+
+/** Native calls can run: the self-managed engine on Android (default build), otherwise the callkeep implementation. */
+export const nativeCallsAvailable = (): boolean => (Platform.OS === 'android' && selfManagedCalls()) || callKeepAvailable();
 
 const REASON: Record<EndReason, number> = { failed: 1, remote_ended: 2, unanswered: 3, answered_elsewhere: 4, declined_elsewhere: 5 };
 
@@ -27,6 +31,8 @@ const ANDROID_SETUP = {
  * asked afterwards, by the Incoming calls sheet (CallSetupSheet), once signed in.
  */
 export function setupCallScreen(): Promise<unknown> {
+  // Self-managed Android: the native engine registers itself; the library is not used at all (never both at once).
+  if (Platform.OS === 'android' && selfManagedCalls()) return Promise.resolve(true);
   const K = lazy(() => require('react-native-callkeep').default);
   if (!K) return Promise.resolve(false);
   if (setupDone) return setupDone;
@@ -57,7 +63,7 @@ export type CallingAccountStatus = 'enabled' | 'disabled' | 'unavailable';
  * and builds without the native module. Never throws.
  */
 export async function getCallingAccountStatus(): Promise<CallingAccountStatus> {
-  if (Platform.OS !== 'android' || !callKeepAvailable()) return 'unavailable';
+  if (Platform.OS !== 'android' || selfManagedCalls() || !callKeepAvailable()) return 'unavailable';
   try {
     const native = NativeModules.RNCallKeep;
     if (!native?.hasPhoneAccount || !(await setupCallScreen())) return 'unavailable';
@@ -88,7 +94,20 @@ export async function requestCallPermissions(): Promise<boolean> {
   return hasCallPermissions();
 }
 
+/**
+ * Calling readiness for Settings, whichever Android implementation this build uses. Self-managed: notifications, microphone, and whether
+ * Android lets us take over a locked screen. Managed fallback: the calling account the person must enable.
+ */
+export async function getCallReadiness(): Promise<Readiness> {
+  if (Platform.OS !== 'android') return { mode: 'managed', status: 'unavailable', missing: [] };
+  if (selfManagedCalls()) return getSelfReadiness();
+  const s = await getCallingAccountStatus();
+  return { mode: 'managed', status: s === 'enabled' ? 'ready' : s === 'disabled' ? 'off' : 'unavailable', missing: s === 'disabled' ? ['account'] : [] };
+}
+export type { Readiness };
+
 export function createCallKeepUi(): NativeCallUi {
+  if (Platform.OS === 'android' && selfManagedCalls()) return createSelfManagedUi();
   const K = lazy(() => require('react-native-callkeep').default);
   const subs: Array<{ remove(): void }> = [];
   const answerCbs: Array<(u: string) => void> = [];

@@ -5,8 +5,9 @@ import type { CompositeScreenProps } from '@react-navigation/native';
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useAuth } from '../auth/AuthContext';
-import { requestCallSetupSheet, useCallingAccountStatus } from '../calling/native/accountSetup';
-import { openCallingAccountSettings } from '../calling/native/platform';
+import { requestCallSetupSheet, useCallReadiness } from '../calling/native/accountSetup';
+import { getCallReadiness, openCallingAccountSettings } from '../calling/native/platform';
+import { openFullScreenSettings, openNotificationSettings, requestSelfPermissions, type MissingStep } from '../calling/native/androidSelf';
 import { Avatar, Button, LargeTitle, ListGroup, ListRow, Pill, SectionHeader, Text } from '../components';
 import type { MainTabs, RootStack } from '../navigation/types';
 import { getPushPermission, type PushPermission } from '../notifications/permission';
@@ -20,6 +21,29 @@ const PUSH_PILL: Record<PushPermission, { label: string; tone: 'success' | 'warn
   unavailable: { label: 'Not available', tone: 'neutral' },
 };
 
+const CALLS_PILL: Record<'ready' | 'limited' | 'off' | 'unavailable', { label: string; tone: 'success' | 'warning' | 'neutral' }> = {
+  ready: { label: 'On', tone: 'success' }, limited: { label: 'Limited', tone: 'warning' }, off: { label: 'Off', tone: 'warning' }, unavailable: { label: 'Not available', tone: 'neutral' },
+};
+const CALLS_SUBTITLE = {
+  ready: 'Business calls ring even when MotionGrove is closed or your phone is locked.',
+  limited: 'Calls ring as a banner with Answer and Decline, but Android is not letting MotionGrove take over a locked screen.',
+  off: 'Calls ring only while MotionGrove is open.',
+  unavailable: '',
+} as const;
+const FIX_TITLE: Record<MissingStep, string> = {
+  notifications: 'Allow notifications', microphone: 'Allow microphone', fullscreen: 'Allow full-screen calls', account: 'Set up incoming calls',
+};
+
+/** One step at a time, started by the person tapping: the standard Android prompt first, the matching settings screen only if that cannot ask. */
+async function fixCallStep(step: MissingStep): Promise<void> {
+  if (step === 'fullscreen') { openFullScreenSettings(); return; }
+  if (step === 'notifications' || step === 'microphone') {
+    await requestSelfPermissions();
+    // Android shows a permission prompt only until it is refused twice; after that only the settings screen can grant it.
+    if ((await getCallReadiness()).missing.includes(step)) { if (step === 'notifications') openNotificationSettings(); else void Linking.openSettings(); }
+  }
+}
+
 type Props = Partial<CompositeScreenProps<BottomTabScreenProps<MainTabs, 'Settings'>, NativeStackScreenProps<RootStack>>>;
 
 /** Account, current Business (switch), notification status, app version, sign out — and, in development builds, the Design gallery. */
@@ -28,7 +52,7 @@ export function SettingsScreen({ navigation }: Props = {}) {
   const topInset = useTopInset();
   const [push, setPush] = useState<PushPermission | null>(null);
   const [signingOut, setSigningOut] = useState(false);
-  const { status: calls } = useCallingAccountStatus(); // real state, re-read whenever the app returns from Android settings
+  const { readiness: calls, refresh: refreshCalls } = useCallReadiness(); // real state, re-read whenever the app returns from Android settings
 
   const readPush = useCallback(() => { void getPushPermission().then(setPush).catch(() => setPush('unavailable')); }, []);
   useEffect(() => {
@@ -73,21 +97,25 @@ export function SettingsScreen({ navigation }: Props = {}) {
         </View>
       ) : null}
 
-      {calls === 'enabled' || calls === 'disabled' ? (
+      {calls && calls.status !== 'unavailable' ? (
         <View style={s.section} testID="settings-incoming-calls">
           <SectionHeader title="Incoming calls" />
           <ListGroup>
             <ListRow
               icon={{ name: 'phone-incoming', bg: colors.brandSoft, fg: colors.brandPressed }}
               title="Calls when the app is closed"
-              subtitle={calls === 'enabled' ? 'Business calls ring even when MotionGrove is closed or your phone is locked.' : 'Calls ring only while MotionGrove is open.'}
-              accessibilityLabel={`Calls when the app is closed: ${calls === 'enabled' ? 'On' : 'Off'}`}
-              trailing={<Pill label={calls === 'enabled' ? 'On' : 'Off'} tone={calls === 'enabled' ? 'success' : 'warning'} />}
+              subtitle={CALLS_SUBTITLE[calls.status]}
+              trailing={<Pill label={CALLS_PILL[calls.status].label} tone={CALLS_PILL[calls.status].tone} />}
               wrap
             />
-            {calls === 'disabled'
-              ? <ListRow icon={{ name: 'settings' }} title="Set up incoming calls" accent chevron testID="settings-calls-setup" onPress={() => requestCallSetupSheet('manual')} />
-              : <ListRow icon={{ name: 'external-link' }} title="Open calling accounts" accent chevron testID="settings-calls-manage" onPress={() => { void openCallingAccountSettings(); }} />}
+            {calls.mode === 'managed'
+              ? (calls.status === 'off'
+                ? <ListRow icon={{ name: 'settings' }} title="Set up incoming calls" accent chevron testID="settings-calls-setup" onPress={() => requestCallSetupSheet('manual')} />
+                : <ListRow icon={{ name: 'external-link' }} title="Open calling accounts" accent chevron testID="settings-calls-manage" onPress={() => { void openCallingAccountSettings(); }} />)
+              : calls.missing[0]
+                ? <ListRow icon={{ name: 'settings' }} title={FIX_TITLE[calls.missing[0]]} accent chevron testID="settings-calls-fix"
+                    onPress={() => { void fixCallStep(calls.missing[0]).then(() => refreshCalls()); }} />
+                : null}
           </ListGroup>
         </View>
       ) : null}

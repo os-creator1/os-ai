@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
-import { getCallingAccountStatus, type CallingAccountStatus } from './platform';
+import { getCallReadiness, type CallingAccountStatus, type Readiness } from './platform';
+import { requestSelfPermissions, selfManagedCalls } from './androidSelf';
 
 /**
  * Android "Incoming calls" onboarding: when to offer it, remembering that it was offered, and the live status.
@@ -26,43 +27,63 @@ const sheetListeners = new Set<Listener>();
 export function requestCallSetupSheet(reason: SetupReason): void { sheetListeners.forEach((f) => f(reason)); }
 export function onCallSetupRequested(f: Listener): () => void { sheetListeners.add(f); return () => { sheetListeners.delete(f); }; }
 
+const PERMS_ASKED_KEY = 'mg.calls.perms.asked';
+
 let offering = false;
 /**
- * Called once calling is enabled for the signed-in person. Shows the onboarding sheet at most once per install, and only if calling
- * really is not ready yet. The flag is stored when the sheet is SHOWN, so closing the app mid-sheet, "Maybe later" and finishing are
- * all final: from then on the Settings screen is the only way back in.
+ * Called once calling is enabled for the signed-in person (Android only).
+ *
+ * Self-managed (default): no sheet and no settings redirect. The two standard Android prompts (notifications on Android 13+, microphone)
+ * are shown AT MOST ONCE per install; if they are refused the app stays fully usable and Settings -> Incoming calls offers the fix.
+ *
+ * Managed fallback: the "Never miss a call" sheet, shown at most once per install and only if calling is not ready.
+ * In both modes the "asked" flag is stored when the prompt is SHOWN, so closing the app mid-prompt never brings it back.
  */
 export async function maybeOfferCallSetup(): Promise<void> {
   if (Platform.OS !== 'android' || offering) return;
   offering = true;
   try {
+    if (selfManagedCalls()) {
+      if ((await SecureStore.getItemAsync(PERMS_ASKED_KEY).catch(() => '1')) === '1') return;
+      if ((await getCallReadiness()).status === 'ready') return;
+      await SecureStore.setItemAsync(PERMS_ASKED_KEY, '1').catch(() => undefined);
+      await requestSelfPermissions();
+      await refreshCallReadiness();
+      return;
+    }
     if (await wasCallSetupOffered()) return;
-    if ((await getCallingAccountStatus()) !== 'disabled') return;
+    if ((await getCallReadiness()).status !== 'off') return;
     await markCallSetupOffered();
     requestCallSetupSheet('onboarding');
   } catch { /* the app is fully usable without it */ } finally { offering = false; }
 }
 
-// --- live status shared by Settings and the sheet ---
-let current: CallingAccountStatus | null = null;
-const statusListeners = new Set<(s: CallingAccountStatus) => void>();
+// --- live readiness shared by Settings and the (managed-mode) sheet ---
+let current: Readiness | null = null;
+const readinessListeners = new Set<(r: Readiness) => void>();
 
-export async function refreshCallingAccountStatus(): Promise<CallingAccountStatus> {
-  const next = await getCallingAccountStatus();
+export async function refreshCallReadiness(): Promise<Readiness> {
+  const next = await getCallReadiness();
   current = next;
-  statusListeners.forEach((f) => f(next));
+  readinessListeners.forEach((f) => f(next));
   return next;
 }
 
-/** The actual enabled/disabled state, re-read on mount and every time the app returns to the foreground (e.g. from Android settings). */
-export function useCallingAccountStatus(): { status: CallingAccountStatus | null; refresh: () => Promise<CallingAccountStatus> } {
-  const [status, setStatus] = useState<CallingAccountStatus | null>(current);
-  const refresh = useCallback(() => refreshCallingAccountStatus(), []);
+/** Managed-mode sheet: the calling account is enabled (limited counts: calls ring). */
+export async function refreshCallingAccountStatus(): Promise<CallingAccountStatus> {
+  const r = await refreshCallReadiness();
+  return r.status === 'unavailable' ? 'unavailable' : r.status === 'off' ? 'disabled' : 'enabled';
+}
+
+/** The actual readiness, re-read on mount and every time the app returns to the foreground (e.g. from Android settings). */
+export function useCallReadiness(): { readiness: Readiness | null; refresh: () => Promise<Readiness> } {
+  const [readiness, setReadiness] = useState<Readiness | null>(current);
+  const refresh = useCallback(() => refreshCallReadiness(), []);
   useEffect(() => {
-    statusListeners.add(setStatus);
+    readinessListeners.add(setReadiness);
     void refresh();
     const sub = AppState.addEventListener?.('change', (state) => { if (state === 'active') void refresh(); });
-    return () => { statusListeners.delete(setStatus); sub?.remove?.(); };
+    return () => { readinessListeners.delete(setReadiness); sub?.remove?.(); };
   }, [refresh]);
-  return { status, refresh };
+  return { readiness, refresh };
 }

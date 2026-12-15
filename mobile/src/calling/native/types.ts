@@ -5,7 +5,8 @@ export type EndReason = 'failed' | 'remote_ended' | 'unanswered' | 'answered_els
 
 export interface NativeCallUi {
   displayIncoming(uuid: string, handle: string, displayName: string): void;
-  updateDisplay(uuid: string, handle: string, displayName: string): void;
+  /** `info` carries the parts of displayName separately (contact name, receiving Business) for call screens that lay them out themselves. */
+  updateDisplay(uuid: string, handle: string, displayName: string, info?: { name: string; business: string | null }): void;
   /** Dismisses the call screen. Safe to call twice. */
   end(uuid: string, reason: EndReason): void;
   setCallConnected(uuid: string): void;

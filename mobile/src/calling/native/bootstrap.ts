@@ -4,7 +4,7 @@ import * as store from '../../auth/storage';
 import { apiBaseUrl } from '../../config';
 import { createTelnyxClient } from '../telnyxClient';
 import { createNativeCallController, type NativeCallController } from './controller';
-import { bindIosAudioSession, callKeepAvailable, createCallKeepUi, ensureMicPermission, setupCallScreen } from './platform';
+import { bindIosAudioSession, createCallKeepUi, ensureMicPermission, nativeCallsAvailable, setupCallScreen } from './platform';
 import { getNativeToken } from './token';
 import type { NativeApi, NativeCtx } from './types';
 import { parseWake } from './wake';
@@ -37,7 +37,7 @@ function createNativeApi(ctx: NativeCtx): NativeApi {
  * with no screen at all, and its handlers must already exist. Does nothing (and never throws) when the native modules are not linked.
  */
 export function installNativeCalls(): void {
-  if (controller || Platform.OS === 'web' || !callKeepAvailable()) return;
+  if (controller || Platform.OS === 'web' || !nativeCallsAvailable()) return;
   const ui = createCallKeepUi();
   controller = createNativeCallController({
     ui, loadContext, createApi: createNativeApi, createClient: createTelnyxClient, pushToken: getNativeToken, ensureMic: ensureMicPermission,
