@@ -145,6 +145,8 @@ class CrmOpportunityDetailPageTest extends TestCase
         $deal->forceFill(['status' => CrmOpportunityStatus::Lost])->save();
         $this->field('value', '2000', $workspace, $business, $deal)->assertStatus(422);
         $this->assertSame(1000, $deal->refresh()->value_minor);
+        $closed = $this->get($this->crmRoute('opportunities.show', $workspace, $business, [$deal->uid]))->assertOk()->getContent();
+        $this->assertStringNotContainsString('data-od-field="value"', $closed);
     }
 
     public function test_package_and_owner_must_belong_to_this_business(): void

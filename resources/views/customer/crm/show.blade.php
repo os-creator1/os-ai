@@ -33,6 +33,7 @@
         $contactLabel = $opportunity->contact_status === $ContactStatus::InContact ? 'In contact' : 'No contact yet';
         $form = $detail['form'];
         $editable = $canManage;
+        $fieldsEditable = $canManage && $isOpen;
         $contact = $detail['contact'];
         $svg = fn (string $d, int $s = 16) => '<svg class="od-ic" viewBox="0 0 24 24" width="'.$s.'" height="'.$s.'" aria-hidden="true">'.$d.'</svg>';
     @endphp
@@ -166,7 +167,7 @@
                     <div class="od-row od-pad"><b class="od-h">Details</b><span class="od-saves" data-od-saves>{!! $svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 13) !!}<span data-od-saves-text>Saves as you go</span></span></div>
 
                     <div class="od-kv"><span>Value</span>
-                        @if ($editable)
+                        @if ($fieldsEditable)
                             <label class="od-ed od-money" data-od-field="value">
                                 <span class="od-sym">{{ $detail['currencySymbol'] }}</span>
                                 <input type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" value="{{ \App\Library\Crm\CrmMoney::toInput($opportunity->value_minor) }}" aria-label="Value" data-od-input>
@@ -179,13 +180,13 @@
                     <div class="od-kv"><span>Contact status</span>
                         <div class="od-seg" role="group" aria-label="Contact status" data-od-field="contact_status">
                             @foreach ($ContactStatus::cases() as $option)
-                                <button type="button" class="{{ $opportunity->contact_status === $option ? 'on' : '' }}" data-value="{{ $option->value }}" aria-pressed="{{ $opportunity->contact_status === $option ? 'true' : 'false' }}" @disabled(! $editable)>{{ $option->label() }}</button>
+                                <button type="button" class="{{ $opportunity->contact_status === $option ? 'on' : '' }}" data-value="{{ $option->value }}" aria-pressed="{{ $opportunity->contact_status === $option ? 'true' : 'false' }}" @disabled(! $fieldsEditable)>{{ $option->label() }}</button>
                             @endforeach
                         </div>
                     </div>
 
                     <div class="od-kv"><span>Event date</span>
-                        @if ($editable)
+                        @if ($fieldsEditable)
                             <label class="od-ed" data-od-field="event_date">
                                 <span class="{{ $opportunity->event_date ? '' : 'od-add' }}" data-od-date-label>
                                     @if ($opportunity->event_date){{ $opportunity->event_date->format('D, M j, Y') }}@else{!! $svg('<path d="M12 5v14M5 12h14"/>', 14) !!} Add date @endif
@@ -199,7 +200,7 @@
                     </div>
 
                     <div class="od-kv"><span>Package</span>
-                        @if ($editable)
+                        @if ($fieldsEditable)
                             <label class="od-ed" data-od-field="package">
                                 <span class="{{ $opportunity->catalog_item_id ? '' : 'od-add' }}" data-od-select-label>{{ $detail['packages']->firstWhere('id', $opportunity->catalog_item_id)?->name ?? 'Choose package' }}</span>
                                 {!! $svg('<path d="M7 10l5 5 5-5"/>', 14) !!}
@@ -217,7 +218,7 @@
 
                     <div class="od-kv"><span>Owner</span>
                         @php $ownerUser = $opportunity->owner; $ownerName = $ownerUser ? trim($ownerUser->first_name.' '.$ownerUser->last_name) : null; @endphp
-                        @if ($editable)
+                        @if ($fieldsEditable)
                             <label class="od-ed" data-od-field="owner">
                                 <span class="od-av" data-od-owner-av @if(! $ownerName) hidden @endif>{{ $ownerName ? \App\Library\Crm\CrmOpportunityDetail::initials($ownerName) : '' }}</span>
                                 <span class="{{ $ownerName ? '' : 'od-add' }}" data-od-select-label>{{ $ownerName ?? 'Assign owner' }}</span>
