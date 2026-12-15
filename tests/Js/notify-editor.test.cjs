@@ -317,3 +317,17 @@ test('an archived custom field reopens as a normal chip, not an unknown one', { 
         assert.strictEqual(await page.$eval('.wf-var[data-token="{{contact.old_field}}"]', (e) => e.title), '{{contact.old_field}}');
     });
 });
+
+test('the canvas card for a step with no chosen alert says it also goes by email', { skip }, async () => {
+    await withEditor({}, async (page) => {
+        const out = await page.evaluate(async () => {
+            const { summarize } = await import('/summaries.js');
+            const base = { type: 'internal_notification' };
+            return [
+                summarize({ ...base, config: { message: 'Hi' } }, { staff: [] }).summary,
+                summarize({ ...base, config: { message: 'Hi', staff_alert: { channels: ['email'], recipients: [1] } } }, { staff: [{ id: 1 }] }).summary,
+            ];
+        });
+        assert.deepStrictEqual(out, ['In-app, email · owner and team', 'Email · 1 person']);
+    });
+});

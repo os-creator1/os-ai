@@ -385,7 +385,7 @@ return [
             'recipients' => 'The business owner and team members with access are notified.',
             'staff_heading' => 'Who gets it',
             'staff_help' => 'Choose your own team members. Each gets the alert on their own phone or email.',
-            'staff_none' => 'No team members to choose from. This step notifies the business owner and team members with access in-app.',
+            'staff_none' => 'No team members to choose from. This step notifies the business owner and team members with access in-app and by email.',
             'channels_heading' => 'Send it by',
             'channel_in_app' => 'In-app',
             'channel_email' => 'Email',

@@ -198,12 +198,12 @@ export function summarize(node, catalogs) {
             }
 
             // A chosen alert reads as how and to whom ("In-app, email, text · 1 person"); a step saved before staff could
-            // be chosen still notifies the owner and members with access, in-app.
+            // be chosen still notifies the owner and members with access, in-app and by email.
             const alert = config.staff_alert
 
             return alert && typeof alert === 'object'
                 ? { summary: channelSummary(alert, (catalogs.staff || []).map((member) => Number(member.id))), incomplete: false }
-                : { summary: 'In-app · owner and team', incomplete: false }
+                : { summary: 'In-app, email · owner and team', incomplete: false }
         }
 
         case NODE_TYPES.CALL_ME_THEN_CALL_LEAD: {
