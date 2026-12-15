@@ -97,8 +97,11 @@ class ReconcileOutreachBookings extends Command
         ];
         $lines = [];
         $correct = $apply && (bool) $this->option('correct-legacy-credits');
+        // Dry run only: what earlier appointments of the same prospect WOULD already have credited / suppressed.
+        $simCredited = [];
+        $simSuppressed = [];
 
-        $query->chunkById(200, function ($appointments) use (&$totals, &$lines, $detector, $workspace, $campaign, $apply) {
+        $query->chunkById(200, function ($appointments) use (&$totals, &$lines, &$simCredited, &$simSuppressed, $detector, $workspace, $campaign, $apply) {
             foreach ($appointments as $appointment) {
                 $resolution = $detector->resolve($appointment);
 
@@ -120,6 +123,26 @@ class ReconcileOutreachBookings extends Command
                     $done = $result;
                 } else {
                     $done = $detector->plan($appointment);
+                    $pid = $done['prospect_id'] ?? null;
+
+                    if ($pid !== null && $done['attributed'] && isset($simCredited[$pid])) {
+                        // Apply would retain this booking against the credit the earlier one just made.
+                        $done['attributed'] = false;
+                        $done['state'] = AgencyProspectBooking::ATTR_RETAINED;
+                    }
+
+                    if ($pid !== null && $done['suppressed'] && isset($simSuppressed[$pid])) {
+                        $done['suppressed'] = false;
+                    }
+
+                    if ($pid !== null && $done['attributed']) {
+                        $simCredited[$pid] = true;
+                    }
+
+                    if ($pid !== null && $done['suppressed']) {
+                        $simSuppressed[$pid] = true;
+                    }
+
                     $state = (string) $done['state'];
                 }
 

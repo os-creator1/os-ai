@@ -174,7 +174,7 @@ class OutreachBookingDetector
 
                 if ($row === null) {
                     // Attribution is decided under the prospect lock, so two simultaneous appointments cannot both credit.
-                    if ($resolution['attribution'] !== AgencyProspectBooking::ATTR_EXPLICIT) {
+                    if ($this->needsAttribution($resolution)) {
                         $resolution = $this->attribute((int) $resolution['workspace_id'], (int) $prospect->id, $resolution['booked_at']) + $resolution;
                     }
 
@@ -235,7 +235,7 @@ class OutreachBookingDetector
 
         if ($existing === null || ($this->isUnresolved($existing) && ($existing->prospect_id === null || (int) $existing->prospect_id === (int) $r['prospect_id']))) {
             $at = $existing?->booked_at ?? $r['booked_at'];
-            $attr = $r['attribution'] === AgencyProspectBooking::ATTR_EXPLICIT ? $r : $this->attribute((int) $r['workspace_id'], (int) $r['prospect_id'], $at) + $r;
+            $attr = ! $this->needsAttribution($r) ? $r : $this->attribute((int) $r['workspace_id'], (int) $r['prospect_id'], $at) + $r;
             $out['state'] = $attr['attribution'];
             $out['member_id'] = $attr['member_id'];
             $out['attributed'] = in_array($attr['attribution'], [AgencyProspectBooking::ATTR_EXPLICIT, AgencyProspectBooking::ATTR_WINDOW], true) && $attr['member_id'] !== null;
@@ -247,6 +247,22 @@ class OutreachBookingDetector
         $out['suppressed'] = $prospect !== null && ($existing === null || in_array($status, ['scheduled', 'completed'], true)) && $this->needsSuppression($prospect);
 
         return $out;
+    }
+
+    /**
+     * An explicit bot link normally fixes the attribution, but never beats an existing conversion held by ANOTHER member of
+     * the same prospect (a re-engaged prospect booking through a second campaign): that booking is retained, not credited.
+     *
+     * @param  array<string, mixed>  $resolution
+     */
+    private function needsAttribution(array $resolution): bool
+    {
+        if ($resolution['attribution'] !== AgencyProspectBooking::ATTR_EXPLICIT) {
+            return true;
+        }
+
+        return AgencyProspectCampaignMember::query()->where('workspace_id', $resolution['workspace_id'])->where('prospect_id', $resolution['prospect_id'])
+            ->where('id', '!=', $resolution['member_id'])->credited()->exists();
     }
 
     /** True while a booking is unresolved: no prospect, or kept without credit for want of reliable information. */
@@ -332,17 +348,65 @@ class OutreachBookingDetector
 
         // ONE indexed lookup (appointments.contact_id, contacts.business_id+phone, the Business's own Locations), read fresh on
         // every send: nothing here is cached, so a booking made a moment ago can never be missed.
-        return Appointment::query()
+        $live = fn () => Appointment::query()
             ->select('appointments.*')
             ->join('contacts', 'contacts.id', '=', 'appointments.contact_id')
             ->join('business_locations', 'business_locations.id', '=', 'appointments.business_location_id')
             ->where('business_locations.business_id', $business->id)
             ->where('contacts.business_id', $business->id)
             ->where('appointments.status', AppointmentStatus::Scheduled->value)
-            ->where('appointments.start_at', '>', now()->utc())
+            ->where('appointments.start_at', '>', now()->utc());
+
+        $found = $live()
             ->where(fn ($q) => $q->whereIn('contacts.phone', $forms === [] ? [0] : $forms)->orWhereIn('contacts.id', $linked))
             ->orderBy('appointments.id')
             ->first();
+
+        return $found ?? $this->liveAppointmentByEmail($prospect, $business, $live);
+    }
+
+    /**
+     * Same identity rule as event-driven detection: a Contact whose email is a real address belonging to exactly this one
+     * prospect, with no other prospect matched by any signal, is this prospect. Only reached when the phone/link lookup found
+     * nothing and the prospect has an email, and it only inspects the Business's few upcoming appointments.
+     */
+    private function liveAppointmentByEmail(AgencyProspect $prospect, Business $business, \Closure $live): ?Appointment
+    {
+        $email = mb_strtolower(trim((string) $prospect->email));
+
+        if ($email === '' || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+            return null;
+        }
+
+        $workspace = Workspace::query()->find($prospect->workspace_id);
+
+        if ($workspace === null) {
+            return null;
+        }
+
+        $matches = $live()
+            ->join('contacts_custom_field as ccf', 'ccf.contact_id', '=', 'contacts.id')
+            ->join('contact_group_fields as cgf', 'cgf.id', '=', 'ccf.field_id')
+            ->where('cgf.tag', 'EMAIL')
+            ->whereRaw('LOWER(TRIM(ccf.value)) = ?', [$email])
+            ->orderBy('appointments.id')->limit(5)->get();
+
+        foreach ($matches as $appointment) {
+            $contact = Contacts::query()->find($appointment->contact_id);
+            $location = BusinessLocation::query()->find($appointment->business_location_id);
+
+            if ($contact === null || $location === null) {
+                continue;
+            }
+
+            $all = collect($this->candidates($workspace, $business, $location, $contact))->flatten()->unique()->values();
+
+            if ($all->count() === 1 && (int) $all->first() === (int) $prospect->id) {
+                return $appointment;
+            }
+        }
+
+        return null;
     }
 
     /** Persist the state a dispatch-time hit implies (outside any lock): the event may simply not have run yet. */

@@ -792,6 +792,68 @@ class OutreachBookingDetectionTest extends TestCase
         $this->assertSame('booked', $w['prospect']->fresh()->status->value);
     }
 
+    public function test_a_confirmed_upcoming_appointment_blocks_automated_sales_by_reliable_email_even_when_attribution_is_unresolved_and_no_event_ran(): void
+    {
+        $w = $this->world('12145551000', 'Snap Booth Co', '23', ['email' => 'one@maple.test']);
+        // Out of window: attribution would be unresolved. Different phone; only the unique email links the contact.
+        DB::table('agency_prospect_messages')->where('campaign_member_id', $w['member']->id)->update(['sent_at' => now()->subDays(45)]);
+        $this->appointment($w, $this->contact($w, '19995550123', 'one@maple.test'), false); // the event never ran
+        $w['member']->update(['followup_at' => now()->subMinute(), 'followup_cancelled_at' => null, 'booking_link_sent_at' => now()->subDay(), 'last_outbound_at' => now()->subDay()]);
+        $sent = count($this->sentBodies());
+
+        app()->call([new OutreachFollowUpJob($w['member']->id), 'handle']);
+        $this->inbound($w['business'], 'tell me more about your offer', self::PHONE);
+
+        $this->assertCount($sent, $this->sentBodies(), 'No automated sales message goes out.');
+        $row = AgencyProspectBooking::query()->firstOrFail();
+        $this->assertSame('unattributed', $row->attribution);
+        $this->assertSame(0, $this->booked($w), 'No credit is invented.');
+        $this->assertSame('booked', $w['prospect']->fresh()->status->value);
+
+        // A shared email is not an identity: the net does not guess.
+        $x = $this->world('12145552000', 'Shared Co', '23', ['email' => 'dup@maple.test']);
+        $this->prospect($x['workspace'], '12145552999', ['email' => 'dup@maple.test', 'company_name' => 'Twin']);
+        $this->appointment($x, $this->contact($x, '19995550999', 'dup@maple.test'), false);
+        $this->assertNull(app(OutreachBookingDetector::class)->liveAppointmentFor($x['prospect'], $x['business']));
+    }
+
+    public function test_an_explicit_bot_booking_after_re_engagement_does_not_credit_a_second_campaign(): void
+    {
+        $w = $this->world();
+        $a = $this->appointment($w, $this->contact($w));
+        $this->cancelAppointment($w, $a);
+        $second = $this->managedCampaign($w['workspace'], ['name' => 'Second']);
+        $secondMember = $this->enroll($w['workspace'], $second, $w['prospect']);
+        $b = $this->appointment($w, $this->contact($w), false, ['start_at' => '2026-12-16 15:00:00', 'end_at' => '2026-12-16 15:30:00']);
+        $secondMember->update(['booking_appointment_id' => $b->id]);
+        app(OutreachBookingDetector::class)->record($b);
+
+        $this->assertSame(1, $this->booked($w));
+        $this->assertSame(0, $this->booked($w, $second));
+        $this->assertSame('retained', AgencyProspectBooking::query()->where('appointment_id', $b->id)->firstOrFail()->attribution);
+    }
+
+    public function test_the_dry_run_matches_apply_when_one_prospect_has_several_unprocessed_appointments(): void
+    {
+        $w = $this->world();
+        $this->appointment($w, $this->contact($w), false);
+        $this->appointment($w, $this->contact($w), false, ['start_at' => '2026-12-16 15:00:00', 'end_at' => '2026-12-16 15:30:00']);
+        $args = ['--workspace' => $w['workspace']->id];
+
+        Artisan::call('outreach:reconcile-bookings', $args);
+        $dry = Artisan::output();
+        Artisan::call('outreach:reconcile-bookings', $args + ['--apply' => true]);
+        $applied = Artisan::output();
+
+        foreach (['newly attributed bookings', 'newly suppressed prospects', 'appointments with writes'] as $measure) {
+            preg_match('/' . $measure . '\s*\|\s*(\d+)/', $dry, $d);
+            preg_match('/' . $measure . '\s*\|\s*(\d+)/', $applied, $a);
+            $this->assertSame($a[1], $d[1], $measure);
+        }
+        $this->assertMatchesRegularExpression('/newly attributed bookings\s*\|\s*1\b/', $applied);
+        $this->assertSame(1, $this->booked($w));
+    }
+
     // ------------------------------------------------------------------ notifications still reach a booked prospect
 
     public function test_a_booked_prospect_still_receives_confirmation_reminders_change_notices_and_owner_messages_while_sales_stay_suppressed(): void
