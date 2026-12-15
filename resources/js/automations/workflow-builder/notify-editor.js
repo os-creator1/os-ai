@@ -96,13 +96,22 @@ export function mountNotifyEditor({ formEl, node, catalogs, onChange }) {
         labels[button.getAttribute('data-merge-insert')] = button.textContent.trim()
     })
 
+    // Archived custom fields still resolve at send time; the picker lists them (data-extra) but doesn't offer them.
+    const extra = new Set()
+    formEl.querySelectorAll('[data-merge-picker][data-extra]').forEach((picker) => {
+        try {
+            JSON.parse(picker.getAttribute('data-extra') || '[]').forEach((token) => extra.add(String(token)))
+        } catch (error) { /* a malformed list only means no extra tokens */ }
+    })
+
     function chipFor(token) {
         const inner = token.slice(2, -2).trim()
         const label = labels[token] || labels[`{{${inner}}}`]
-        const chip = el('span', `wf-var${label ? '' : ' is-unknown'}`, label || inner)
+        const known = Boolean(label) || extra.has(token) || extra.has(`{{${inner}}}`)
+        const chip = el('span', `wf-var${known ? '' : ' is-unknown'}`, label || inner)
         chip.contentEditable = 'false'
         chip.dataset.token = token
-        chip.title = label ? token : `${token} isn't a field you can use here — it will be left blank`
+        chip.title = known ? token : `${token} isn't a field you can use here — it will be left blank`
 
         return chip
     }

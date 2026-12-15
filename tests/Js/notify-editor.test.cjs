@@ -17,6 +17,7 @@ const HTML = `<!doctype html><html><head><style>[data-role="wf-notify-text"]{whi
 <textarea data-field="message"></textarea>
 <button type="button" data-merge-insert="{{contact.first_name}}">First name</button>
 <button type="button" data-merge-insert="{{contact.last_name}}">Last name</button>
+<div data-merge-picker data-extra='["{{contact.old_field}}"]'></div>
 <div data-role="wf-notify-formats"></div>
 <div data-role="wf-notify-preview"><span data-role="wf-notify-preview-meta"></span><b data-role="wf-notify-preview-title"></b><span data-role="wf-notify-preview-body"></span></div>
 <label class="wf-notify__channel"><input type="checkbox" data-role="wf-staff-channel" value="in_app"></label>
@@ -307,5 +308,12 @@ test('picking people switches the preview to the chosen-staff alert with the lea
         await page.check('[data-role="wf-staff-channel"][value="sms"]', { force: true });
         assert.match(await page.$eval('[data-role="wf-notify-preview-body"]', (e) => e.innerText), /Lead: Sam Rivera\nPhone: \+14155550142/);
         assert.ok(!/Workflow:|Contact:/.test(await page.$eval('[data-role="wf-notify-preview-body"]', (e) => e.innerText)));
+    });
+});
+
+test('an archived custom field reopens as a normal chip, not an unknown one', { skip }, async () => {
+    await withEditor({ message: 'Hi {{contact.first_name}} {{contact.old_field}} {{ contact.old_field }} {{contact.mystery}}' }, async (page) => {
+        assert.deepStrictEqual(await page.$$eval('.wf-var', (e) => e.map((x) => x.classList.contains('is-unknown'))), [false, false, false, true]);
+        assert.strictEqual(await page.$eval('.wf-var[data-token="{{contact.old_field}}"]', (e) => e.title), '{{contact.old_field}}');
     });
 });
