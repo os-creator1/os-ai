@@ -4,10 +4,14 @@ namespace App\Library\FreeTools;
 
 use App\Library\GoogleAds\Attribution\AttributionParameters;
 use App\Library\Marketing\MarketingSite;
+use App\Library\Marketing\Niche;
 use Illuminate\Http\Request;
 
 /**
  * Where every "Book a Free Consultation" button goes, and what it carries.
+ *
+ * Niche: the booking form's industry and the fallback campaign tag come from the niche of the host the visitor is on (a
+ * photographer domain preselects Photography); everything else, including the destination and the one calendar, is shared.
  *
  * The destination is the marketing site's ONE existing booking destination (MarketingSite::bookDemoUrl(): an explicit
  * cta.book_demo_url, else the native /book-demo flow once it is provisioned). On the photo booth domain that flow does not
@@ -60,22 +64,23 @@ final class BookingHandoff
      */
     public function url(Request $request, string $slot, ?array $fallbackTags = null, array $extra = []): ?string
     {
-        return $this->urlForTags($this->incoming($request), $slot, $fallbackTags, $extra);
+        return $this->urlForTags($this->incoming($request), $slot, $fallbackTags, $extra, Context::nicheFor($request));
     }
 
     /** The same destination for tags already in hand (for example the ones saved with a request). @param  array<string, string>  $incoming */
-    public function urlForTags(array $incoming, string $slot, ?array $fallbackTags = null, array $extra = []): ?string
+    public function urlForTags(array $incoming, string $slot, ?array $fallbackTags = null, array $extra = [], ?Niche $niche = null): ?string
     {
+        $niche ??= Niche::get();
         $base = $this->baseUrl();
         if ($base === null) {
             return null;
         }
 
-        $params = ['industry' => 'photo_booth_rentals'] + $extra;
+        $params = ['industry' => $niche['id.industry']] + $extra;
 
         $hasUtm = count(array_filter(array_keys($incoming), fn ($k) => str_starts_with($k, 'utm_'))) > 0;
         if (! $hasUtm) {
-            $params += $fallbackTags ?? ['utm_source' => 'outreach', 'utm_medium' => 'matt', 'utm_campaign' => 'photobooth_bookings'];
+            $params += $fallbackTags ?? ['utm_source' => 'outreach', 'utm_medium' => 'matt', 'utm_campaign' => $niche['id.outreach_campaign']];
         }
         $params = $incoming + $params;
         $params['utm_content'] = isset($incoming['utm_content']) ? $incoming['utm_content'].'.'.$slot : $slot;

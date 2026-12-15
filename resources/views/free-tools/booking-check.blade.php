@@ -5,8 +5,8 @@
 @csrf
 <div style="display:flex;flex-direction:column;gap:12px">
     <span class="kind k-i">Free · instant result · no email needed</span>
-    <h1 style="font-size:40px;line-height:1.08">What's getting in the way of more photo booth bookings?</h1>
-    <p class="lead" style="font-size:18px">Answer five short questions about your photo booth business. You'll get our read on what to fix first and a free tool to help you do it.</p>
+    <h1 style="font-size:40px;line-height:1.08">{{ $n['check.h1'] }}</h1>
+    <p class="lead" style="font-size:18px">{{ $n['check.lead'] }}</p>
 </div>
 @if (! empty($errors))
     <div class="err" role="alert">@foreach ($errors as $error){{ $error }} @endforeach</div>
@@ -28,9 +28,9 @@
     <span class="qn">Question 5 of 5</span>
     <h3>Tell us about your business.</h3>
     <label style="display:flex;flex-direction:column;gap:6px"><span class="lbl2">Which kind of booking would you most like more of?</span>
-        <input class="ta" type="text" name="focus" maxlength="240" value="{{ $old['focus'] }}" placeholder="For example, weekday corporate events in Austin."></label>
+        <input class="ta" type="text" name="focus" maxlength="240" value="{{ $old['focus'] }}" placeholder="{{ $n['check.focus_ph'] }}"></label>
     <label style="display:flex;flex-direction:column;gap:6px"><span class="lbl2">Think of the last one you missed or turned down. What happened?</span>
-        <textarea class="ta" name="story" rows="3" maxlength="1200" placeholder="For example, they asked for pricing on Friday, I was working a wedding, and I replied on Monday.">{{ $old['story'] }}</textarea></label>
+        <textarea class="ta" name="story" rows="3" maxlength="1200" placeholder="{{ $n['check.story_ph'] }}">{{ $old['story'] }}</textarea></label>
 </div>
 <button class="btnx" type="submit">Show me what to fix first</button>
 <span class="note">Your result appears right here. No email or call needed.</span>

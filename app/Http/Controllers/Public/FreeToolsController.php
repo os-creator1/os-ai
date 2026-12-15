@@ -15,9 +15,9 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 
 /**
- * Free Tools for photo booth owners: the hub, the Booking check and the two free review requests. The same actions answer on
- * the main marketing site (/free-tools) and on the photo booth domain (/free-tools), so both entry points share one set of
- * logic, forms and result copy. Public and unauthenticated; the only write is a review request (ReviewRequests).
+ * Free Tools for small outreach niches (photo booth owners, photographers, ...): the hub, the Booking check and the two free
+ * review requests. The same actions answer on the main marketing site (/free-tools) and on every niche domain (/free-tools), so
+ * all entry points share one set of logic and forms; the wording comes from the request's niche (App\Library\Marketing\Niche). Public and unauthenticated; the only write is a review request (ReviewRequests).
  */
 class FreeToolsController extends Controller
 {
@@ -44,7 +44,7 @@ class FreeToolsController extends Controller
         $ft = $this->context($request);
 
         return $this->render($ft, 'free-tools.booking-check', 'booking-check', [
-            'questions' => BookingCheck::questions(),
+            'questions' => BookingCheck::questions($ft->niche),
             'old' => ['a' => [], 'focus' => '', 'story' => ''],
             'errors' => [],
         ]);
@@ -57,13 +57,13 @@ class FreeToolsController extends Controller
     public function checkResult(Request $request): Response
     {
         $ft = $this->context($request);
-        $answers = BookingCheck::normaliseAnswers((array) $request->input('a', []));
+        $answers = BookingCheck::normaliseAnswers((array) $request->input('a', []), $ft->niche);
         $focus = $this->text($request->input('focus'), 240);
         $story = $this->text($request->input('story'), 1200);
 
         if ($answers === null) {
             return $this->render($ft, 'free-tools.booking-check', 'booking-check', [
-                'questions' => BookingCheck::questions(),
+                'questions' => BookingCheck::questions($ft->niche),
                 'old' => ['a' => (array) $request->input('a', []), 'focus' => $focus, 'story' => $story],
                 'errors' => ['Please answer all four questions so the result is based on what is really going on.'],
             ], 422);
@@ -71,27 +71,28 @@ class FreeToolsController extends Controller
 
         $tieInput = $request->input('tie');
         $tie = is_string($tieInput) && in_array($tieInput, ['0', '1'], true) ? (int) $tieInput : null;
-        $diagnosis = BookingCheck::diagnose($answers, $story, $tie);
+        $diagnosis = BookingCheck::diagnose($answers, $story, $tie, $ft->niche);
 
         if ($diagnosis['key'] === 'tie') {
             return $this->render($ft, 'free-tools.booking-check-tie', 'booking-check', [
-                'tiebreaker' => BookingCheck::tiebreaker(...$diagnosis['pair']),
+                'tiebreaker' => BookingCheck::tiebreaker(...[...$diagnosis['pair'], $ft->niche]),
                 'answers' => $answers, 'focus' => $focus, 'story' => $story,
             ]);
         }
 
-        $result = BookingCheck::result($diagnosis['key'], $answers, $focus, $story, $diagnosis);
+        $result = BookingCheck::result($diagnosis['key'], $answers, $focus, $story, $diagnosis, $ft->niche);
         $toolOpen = $request->boolean('open_tool');
         $tool = ['open' => $toolOpen, 'output' => null, 'input' => [], 'ticked' => []];
         if ($toolOpen) {
             $input = (array) $request->input('t', []);
             $tool['input'] = array_map(fn ($v) => is_string($v) ? mb_substr($v, 0, 160) : '', $input);
-            $tool['ticked'] = array_values(array_filter(array_map('intval', (array) $request->input('ck', [])), fn ($i) => isset(InstantTools::CHECKLIST[$i])));
+            $checklist = InstantTools::checklist($ft->niche);
+            $tool['ticked'] = array_values(array_filter(array_map('intval', (array) $request->input('ck', [])), fn ($i) => isset($checklist[$i])));
             $tool['output'] = match ($result['tool']) {
-                'quote' => InstantTools::quoteFollowUp($tool['input']['name'] ?? '', $tool['input']['event'] ?? '', $tool['input']['question'] ?? ''),
-                'first' => InstantTools::firstReply($tool['input']['business'] ?? '', $focus),
-                'profit' => InstantTools::profit($tool['input']['price'] ?? null, $tool['input']['hours'] ?? null, $tool['input']['rate'] ?? null, $tool['input']['costs'] ?? null),
-                'page' => InstantTools::pageCheck($tool['ticked'], $focus),
+                'quote' => InstantTools::quoteFollowUp($tool['input']['name'] ?? '', $tool['input']['event'] ?? '', $tool['input']['question'] ?? '', $ft->niche),
+                'first' => InstantTools::firstReply($tool['input']['business'] ?? '', $focus, $ft->niche),
+                'profit' => InstantTools::profit($tool['input']['price'] ?? null, $tool['input']['hours'] ?? null, $tool['input']['rate'] ?? null, $tool['input']['costs'] ?? null, $ft->niche),
+                'page' => InstantTools::pageCheck($tool['ticked'], $focus, $ft->niche),
                 default => null,
             };
         }
@@ -125,7 +126,7 @@ class FreeToolsController extends Controller
         }
 
         try {
-            $outcome = $this->reviews->submit($type, array_map(fn ($v) => is_string($v) ? trim($v) : $v, $input), $this->source($ft, $slug));
+            $outcome = $this->reviews->submit($type, array_map(fn ($v) => is_string($v) ? trim($v) : $v, $input), $this->source($ft, $slug), $ft->niche);
         } catch (ReviewIntakeUnavailable $e) {
             report($e);
 
@@ -158,6 +159,9 @@ class FreeToolsController extends Controller
             'tool' => $slug,
             'host' => strtolower($ft->request->getHost()),
             'photo_booth_domain' => $ft->onLandingHost,
+            // Which niche website and domain the request came through, for attribution (the host is the originating domain).
+            'niche' => $ft->niche->key,
+            'domain' => $this->domain($ft->request),
         ] + $this->handoff->incoming($ft->request), fn ($v) => $v !== null && $v !== '');
     }
 
@@ -172,16 +176,28 @@ class FreeToolsController extends Controller
     private function render(Context $ft, string $view, string $page, array $data, int $status = 200): Response
     {
         $meta = $this->site->meta('free-tools');
-        $meta['canonical'] = $ft->onLandingHost ? $ft->url('') : $meta['canonical'];
+        $meta['canonical'] = $ft->onLandingHost ? $ft->canonical('/'.$ft->request->path(), $ft->url('')) : $meta['canonical'];
+        if ($ft->onLandingHost) {
+            // A niche domain's pages carry that niche's title and description (the photo booth text equals the configured one).
+            $meta['title'] = $ft->niche['seo.hub_title'];
+            $meta['description'] = $ft->niche['seo.hub_description'];
+        }
 
         return response()->view($view, $data + [
             'ft' => $ft,
+            'n' => $ft->niche,
             'mg' => $this->site,
             'page' => $page === 'free-tools' && ! $ft->onLandingHost ? 'free-tools' : 'free-tool',
             'meta' => $meta,
             'analytics' => $this->analytics->forFreeTools($ft->book('cta')),
             'noindex' => $page !== 'free-tools' || $ft->onLandingHost,
         ], $status);
+    }
+
+    /** The visitor's own domain without www ("motiongrovephotos.com"): the originating domain recorded with a request. */
+    private function domain(Request $request): string
+    {
+        return preg_replace('/\Awww\./', '', strtolower($request->getHost())) ?? '';
     }
 
     private function text(mixed $value, int $max): string

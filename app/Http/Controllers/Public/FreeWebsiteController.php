@@ -10,6 +10,7 @@ use App\Library\FreeTools\ReviewIntakeUnavailable;
 use App\Library\FreeTools\ReviewRequests;
 use App\Library\GoogleAds\Attribution\AttributionParameters;
 use App\Library\Marketing\MarketingSite;
+use App\Library\Marketing\Niche;
 use App\Library\WebsiteAnalytics\AnalyticsClientConfig;
 use App\Models\FreeToolRequest;
 use Illuminate\Http\JsonResponse;
@@ -17,8 +18,8 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 
 /**
- * The free website preview landing page for photo booth owners (Meta campaign). Served at /photobooth/free-website on the
- * marketing host and at /website on a photo booth host; the existing /photobooth Growth page and the photo booth landing page
+ * The free website preview landing page for photo booth owners and photographers (Meta campaign). Served at /photobooth/free-website
+ * on the marketing host and at /website on a niche host (the wording is that niche's); the existing /photobooth Growth page and the photo booth landing page
  * are different pages and are not touched, so a campaign is switched by changing the ad destination.
  *
  * The form saves through the existing Free Tools intake (ReviewRequests): the internal MotionGrove account's Contact plus one
@@ -29,8 +30,11 @@ class FreeWebsiteController extends Controller
 {
     private const SLOT = 'free_website_preview';
 
-    /** Tags used only when the visitor arrived without any UTM tag, so the booking is still attributable to this page. */
-    private const FALLBACK_TAGS = ['utm_source' => 'meta', 'utm_medium' => 'paid_social', 'utm_campaign' => 'free_website'];
+    /** Tags used only when the visitor arrived without any UTM tag, so the booking is still attributable to this page (campaign: the niche's). */
+    private function fallbackTags(Niche $niche): array
+    {
+        return ['utm_source' => 'meta', 'utm_medium' => 'paid_social', 'utm_campaign' => $niche['id.free_website_campaign']];
+    }
 
     public function __construct(
         private readonly MarketingSite $site,
@@ -62,7 +66,10 @@ class FreeWebsiteController extends Controller
         // The same agency calendar embed as the photo booth landing page's #book; null falls back to the booking page link.
         $calendar = $this->agencyCalendar->resolve();
 
+        $n = $ft->niche;
+
         return response()->view('free-website.show', [
+            'n' => $n,
             'thanks' => $thanks,
             'pixelId' => config('marketing.free_website.meta_pixel_id'),
             // The same page's two addresses on THIS host: the form, and where the form leads once the request is saved.
@@ -71,7 +78,8 @@ class FreeWebsiteController extends Controller
             'tags' => $tags,
             'events' => ReviewRequests::WEBSITE_EVENTS,
             // The SAME approved stories as the main website, testimonial 1 first; origin disclaimers travel with them.
-            'testimonials' => $this->site->testimonials(),
+            // (Photo booth customers' words: shown on the photo booth domain only, never as another niche's testimonials.)
+            'testimonials' => $n['id.testimonials'] ? $this->site->testimonials() : null,
             'testimonialCopy' => [
                 'jazmin' => (string) $this->site->get('copy.jazmin_disclaimer_home'),
                 'unspecified' => (string) $this->site->get('copy.unspecified_disclaimer'),
@@ -91,7 +99,7 @@ class FreeWebsiteController extends Controller
             'analytics' => $calendar !== null
                 ? $this->analytics->forAgencySite($calendar['site'], false)
                 : $this->analytics->forFreeTools($this->handoff->baseUrl()),
-            'canonical' => $this->pageUrl($request, false),
+            'canonical' => $ft->canonical('/website', $this->pageUrl($request, false)),
         ])->header('X-Robots-Tag', 'noindex, nofollow');
     }
 
@@ -116,6 +124,8 @@ class FreeWebsiteController extends Controller
             'tool' => 'free-website-preview',
             'host' => strtolower($request->getHost()),
             'photo_booth_domain' => $ft->onLandingHost,
+            'niche' => $ft->niche->key,
+            'domain' => preg_replace('/\Awww\./', '', strtolower($request->getHost())),
             'page' => $this->pagePath((string) $request->input('page')),
         ] + $tags, fn ($v) => $v !== null && $v !== '');
 
@@ -149,8 +159,9 @@ class FreeWebsiteController extends Controller
             'calendarUrl' => $this->handoff->urlForTags(
                 array_intersect_key((array) $saved->source, array_flip([...AttributionParameters::CLICK_IDS, ...AttributionParameters::UTMS])),
                 self::SLOT,
-                self::FALLBACK_TAGS,
+                $this->fallbackTags($ft->niche),
                 ['offer' => 'free_website_preview'],
+                $ft->niche,
             ),
         ]);
     }

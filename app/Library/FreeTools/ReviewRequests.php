@@ -12,6 +12,7 @@ use App\Models\Contacts;
 use App\Models\ContactsCustomField;
 use App\Models\FreeToolRequest;
 use App\Models\Workspace;
+use App\Library\Marketing\Niche;
 use App\Notifications\FreeToolReviewRequested;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\DB;
@@ -19,7 +20,7 @@ use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Validator;
 
 /**
- * The two free reviews a photo booth owner can ask for: Google Ads and Local search.
+ * The two free reviews an outreach-niche owner (photo booth, photographer, ...) can ask for: Google Ads and Local search.
  *
  * It is the existing MotionGrove lead-intake path, not a new one. The destination is the internal Business that already owns
  * the /book-demo calendar: it is resolved server-side from config('demo_booking.booking_type_uuid') and never from the request.
@@ -91,11 +92,12 @@ final class ReviewRequests
      * @param  array<string, mixed>  $source  where it came from (tags, entry point, host); see FreeToolsController
      * @return array{errors: array<string, list<string>>}|array{request: FreeToolRequest}
      */
-    public function submit(string $type, array $input, array $source): array
+    public function submit(string $type, array $input, array $source, ?Niche $niche = null): array
     {
+        $niche ??= Niche::get();
         $config = self::TYPES[$type];
         $validator = Validator::make($input, $config['rules'], [], [
-            'site' => 'website', 'page' => 'booking page', 'event' => 'event type', 'city' => 'city',
+            'site' => 'website', 'page' => 'booking page', 'event' => $niche['review.event_attr'], 'city' => 'city',
         ]);
         $validator->after(function ($validator) use ($input): void {
             foreach (['site', 'page'] as $field) {
@@ -334,6 +336,10 @@ final class ReviewRequests
         }
         $source = (array) $request->source;
         $parts[] = 'source: '.($source['entry'] ?? 'direct').(isset($source['utm_content']) ? ' / '.$source['utm_content'] : '');
+        // Only a niche other than the original photo booth one is named, so existing Contacts read exactly as before.
+        if (isset($source['niche']) && $source['niche'] !== Niche::DEFAULT) {
+            $parts[] = 'niche: '.$source['niche'].(isset($source['domain']) ? ' ('.$source['domain'].')' : '');
+        }
 
         ContactsCustomField::updateOrCreate(
             ['contact_id' => $contact->id, 'field_id' => $field->id],

@@ -53,6 +53,9 @@ on:
       - 'resources/views/free-website/**'
       - 'database/migrations/*free_tool_requests*'
       - 'tests/Unit/FreeTools/**'
+      - 'tests/Unit/Marketing/**'
+      - 'app/Library/Marketing/**'
+      - 'resources/niches/**'
       - 'tests/Feature/FreeTools/**'
       - 'routes/customer.php'
       - 'resources/views/marketing/layout.blade.php'
@@ -126,8 +129,10 @@ jobs:
       - name: Test the photo booth landing page and Free Tools (logic, handoff, review intake)
         run: |
           set -o pipefail
-          php artisan test tests/Unit/FreeTools tests/Feature/FreeTools --stop-on-failure | tee test-output-free-tools.txt
+          php artisan test tests/Unit/FreeTools tests/Unit/Marketing tests/Feature/FreeTools --stop-on-failure | tee test-output-free-tools.txt
           # A zero-test success is a failure, and both suites must actually have run.
           grep -Eq 'Tests:[[:space:]]+.*[1-9][0-9]* passed' test-output-free-tools.txt
           grep -q 'BookingCheckTest' test-output-free-tools.txt
           grep -q 'PhotoBoothFreeToolsTest' test-output-free-tools.txt
+          grep -q 'PhotographerSiteTest' test-output-free-tools.txt
+          grep -q 'NicheDictionaryTest' test-output-free-tools.txt

@@ -81,6 +81,16 @@ return [
             explode(',', (string) env('MARKETING_PHOTOBOOTH_HOSTS', ''))
         ))),
 
+        // Further niches of the shared outreach website (the original photo booth one is `photobooth_hosts` above, unchanged): niche key =>
+        // exact hostnames (apex; www is implied) that serve that niche's landing page at the ROOT, plus its Free Tools and /website
+        // offer page. A niche's content is resources/niches/<key>.php (App\Library\Marketing\Niche).
+        'niches' => [
+            'photographer' => array_values(array_filter(array_map(
+                fn ($host) => strtolower(trim($host)),
+                explode(',', (string) env('MARKETING_PHOTOGRAPHER_HOSTS', 'motiongrovephotos.com'))
+            ))),
+        ],
+
         'official_paths' => [
             'photobooth' => 'e14e25d2-42f2-4c24-b840-25efcdede356', // Motion Grove Photo Booth
             'dogs' => 'cb403a56-3fb9-4694-b04e-a407495622db',       // MotionGrove

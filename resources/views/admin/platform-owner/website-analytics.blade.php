@@ -5,9 +5,25 @@
 @section('content')
     <section id="admin-platform-website-analytics">
         <p class="text-muted">
-            Traffic to the public MotionGrove marketing site (home, product, solutions, how it works, customers, pricing and the other public pages).
-            Signed-in app traffic, /photobooth, /dogs and customer websites are not included.
+            Traffic to the public MotionGrove marketing websites: getmotiongrove.com (home, product, solutions, how it works, customers, pricing and the other public pages)
+            and the photo booth and photographer websites (landing page, Free Tools and website offer page). Pick one website, or see all combined.
+            Signed-in app traffic, /photobooth, /dogs and customer websites are not included. A confirmed booking is credited to the website the visit started on, once.
         </p>
+
+        @if ($report)
+            <form method="get" action="{{ $filterAction }}" class="wa-filters mb-1" data-testid="platform-site-filter">
+                <input type="hidden" name="range" value="{{ $report['range'] }}">
+                <div>
+                    <label for="wa-site">Website</label>
+                    <select id="wa-site" name="landing" class="form-select" onchange="this.form.submit()">
+                        <option value="" @selected($report['site'] === null)>All websites combined</option>
+                        @foreach ($report['sites'] as $domain => $label)
+                            <option value="{{ $domain }}" @selected($report['site'] === $domain)>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                </div>
+            </form>
+        @endif
 
         @include('customer.website-analytics._report', ['report' => $report, 'mode' => $mode, 'filterAction' => $filterAction])
 
