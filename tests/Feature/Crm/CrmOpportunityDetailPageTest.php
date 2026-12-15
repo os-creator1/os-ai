@@ -191,7 +191,7 @@ class CrmOpportunityDetailPageTest extends TestCase
                 $this->assertSame(200, $this->field($field, $value, $workspace, $business, $deal)->getStatusCode(), $closedStatus->value . ' reopened: ' . $field);
             }
             $deal->refresh();
-            $this->assertSame([5000, $package->id, $owner->id, '2027-03-05', 'in_contact'], array_map(fn ($a) => $a[1]($deal), array_values($attempts)));
+            $this->assertSame([500000, $package->id, $owner->id, '2027-03-05', 'in_contact'], array_map(fn ($a) => $a[1]($deal), array_values($attempts)));
         }
     }
 
