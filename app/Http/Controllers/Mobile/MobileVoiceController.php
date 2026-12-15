@@ -435,7 +435,10 @@ class MobileVoiceController extends MobileController
             'id' => (string) $call->uid,
             'direction' => $inbound ? 'inbound' : 'outbound',
             'status' => $call->status,
-            'ui_state' => ['requested' => 'connecting', 'initiated' => 'ringing', 'answered' => 'connected', 'ended' => 'ended', 'failed' => 'failed'][$call->status] ?? 'connecting',
+            // An inbound call that a phone has claimed is still "connecting" until Telnyx confirms the bridge: never "connected" before that.
+            'ui_state' => $inbound && $call->status === 'initiated' && $call->claimed_leg_id !== null
+                ? 'connecting'
+                : (['requested' => 'connecting', 'initiated' => 'ringing', 'answered' => 'connected', 'ended' => 'ended', 'failed' => 'failed'][$call->status] ?? 'connecting'),
             'channel' => $call->channel,
             'outcome' => $call->outcome,
             'failure_code' => $call->failure_code,

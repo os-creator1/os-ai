@@ -20,7 +20,7 @@ Read it like this:
 | `failure_code = answer_timeout` | A phone pressed Answer (claimed) but its audio never came up within ~25 s. The call was ended and both legs released. The phone's test-build diagnostics show where it stopped. |
 | `failure_code = answer_failed`, `hangup_cause = user_busy`, `answered_at` empty | The claimed audio leg hung up before it ever answered. USER_BUSY is what the phone SDK sends for ANY hang-up before answering (including an app-side timeout or a duplicate socket), not proof that the person declined. |
 | No `call.answered` row in the events, but `claimed_leg_id` set | The phone never completed the WebRTC answer. |
-| `call.answered` present, `bridged_at` empty | The answer arrived but the bridge failed: see the log lines below (`bridge_result`). |
+| `call.answered` present, `bridged_at` empty | The audio leg answered but Telnyx never confirmed the bridge (`call.bridged`): `failure_code` is `bridge_failed` (a command was refused, or the leg dropped) or `bridge_timeout` (no confirmation within `VOICE_BRIDGE_CONFIRM_SECS`, 15 s). |
 | `outcome = answered`, `bridged_at` set | The server bridged both legs. If there was still no audio, the problem is media (microphone, network), not signalling. |
 
 ## 2. The server's step-by-step log of that call
@@ -37,4 +37,8 @@ Test builds: Settings → Call diagnostics → "Incoming call trace (last call)"
 
 ## Deploying this change
 
-No migration. `php artisan config:clear` after deploy. New optional env: `VOICE_ANSWER_CONNECT_SECS` (default 25).
+No migration. `php artisan config:clear` after deploy. New optional env: `VOICE_ANSWER_CONNECT_SECS` (default 25) and `VOICE_BRIDGE_CONFIRM_SECS` (default 15).
+
+## Where the phone's SDK answer can stall (Telnyx React Native Voice SDK 1.2.1)
+
+`Call.answer()` runs four awaits in order, and the SDK puts NO timeout on any of them: (1) `getUserMedia` (microphone), (2) `createAnswer`, (3) `waitForIceGatheringComplete` (resolved by a 1 s debounce on candidate/gathering events, so it never resolves if no such event arrives), (4) `connection.sendAndWait(answer)` (a transaction that is resolved only by a reply with the same id and rejected only when the socket closes). The phone's trace shows `provider leg state: connecting` once step 1 starts and `active` only after step 4, so a trace that ends at `connecting` is a stall inside 1-4, and one that never reaches `connecting` is a stall before the SDK was asked to answer.

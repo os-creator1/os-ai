@@ -428,6 +428,12 @@ function ConversationThread({ route, navigation }: Props) {
         <View style={s.titleBox}>
           <Text variant="headline" numberOfLines={1} accessibilityRole="header">{title}</Text>
           {phone ? <Text size={12.5} weight="500" color={colors.textSecondary} numberOfLines={1}>{phone}</Text> : null}
+          {data && !data.contact_uid && (data.conversation.phone ?? '').length > 0 ? (
+            <Pressable accessibilityRole="button" accessibilityLabel="Add contact" testID="thread-add-contact" hitSlop={6}
+              onPress={() => navigation.navigate('AddContact', { phone: data.conversation.phone ?? undefined })}>
+              <Text size={12.5} weight="700" color={colors.brandPressed}>Add contact</Text>
+            </Pressable>
+          ) : null}
         </View>
       )}
       {data && callsOn ? <IconButton icon="phone" accessibilityLabel="Call" testID="thread-call" onPress={() => void calls!.place({ conversation_uid: route.params.uid }, { name: data.conversation?.display_name ?? null, phone: data.conversation?.phone ?? null })} /> : null}

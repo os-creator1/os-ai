@@ -209,6 +209,13 @@ class MobileVoiceTest extends TestCase
         $this->api('POST', "calls/{$call->uid}/answer")->assertOk()->assertJsonPath('data.id', $call->uid);
         $this->api('POST', "calls/{$call->uid}/answer")->assertStatus(409);
         $this->assertSame([], $this->api('GET', 'calls/incoming')->json('data'));
+        // Claimed is not connected: the phone is told "connecting" until Telnyx confirms the bridge, then "connected".
+        $this->api('GET', "calls/{$call->uid}")->assertOk()->assertJsonPath('data.ui_state', 'connecting');
+        $leg = $call->legs()->where('kind', 'browser')->firstOrFail();
+        $this->hook('evt-bl-1', 'call.answered', (string) $leg->call_control_id)->assertOk();
+        $this->api('GET', "calls/{$call->uid}")->assertOk()->assertJsonPath('data.ui_state', 'connecting');
+        $this->hook('evt-bl-2', 'call.bridged', (string) $leg->call_control_id)->assertOk();
+        $this->api('GET', "calls/{$call->uid}")->assertOk()->assertJsonPath('data.ui_state', 'connected');
         $this->api('POST', "calls/{$call->uid}/hangup")->assertOk();
     }
 

@@ -289,6 +289,8 @@ return [
             'max_forward_attempts_per_day' => (int) env('VOICE_INBOUND_MAX_FORWARD_ATTEMPTS_PER_DAY', 40),
             'forward_ring_secs' => (int) env('VOICE_FORWARD_RING_SECS', 45),
             // After a phone claims a ringing call it has this long to bring its audio up; then the call ends as an 'answer_timeout' and both legs are released.
+            // After the answered leg's audio is up, Telnyx must confirm the bridge (call.bridged) within this long, or the call is ended as a 'bridge_timeout'.
+            'bridge_confirm_secs' => (int) env('VOICE_BRIDGE_CONFIRM_SECS', 15),
             'answer_connect_secs' => (int) env('VOICE_ANSWER_CONNECT_SECS', 25),
             'browser_ring_secs_min' => 10,
             'browser_ring_secs_max' => 45,

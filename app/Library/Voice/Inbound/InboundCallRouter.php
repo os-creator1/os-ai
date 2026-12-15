@@ -296,8 +296,8 @@ final class InboundCallRouter
         $busy = BusinessVoiceCall::query()->whereIn('status', [BusinessVoiceCall::STATUS_REQUESTED, BusinessVoiceCall::STATUS_INITIATED, BusinessVoiceCall::STATUS_ANSWERED])
             ->where('created_at', '>', now()->subSeconds((int) config('messaging.voice.inbound.max_duration_secs') + 300))
             ->where(fn ($q) => $q->whereNotNull('answered_by_user_id')->orWhereNotNull('initiated_by_user_id'))
-            ->get(['answered_by_user_id', 'initiated_by_user_id', 'kind', 'status'])
-            ->flatMap(fn ($c) => $c->kind === 'inbound' && $c->status === BusinessVoiceCall::STATUS_INITIATED ? [] : [(int) $c->answered_by_user_id, (int) $c->initiated_by_user_id])
+            ->get(['answered_by_user_id', 'initiated_by_user_id', 'kind', 'status', 'claimed_leg_id'])
+            ->flatMap(fn ($c) => $c->kind === 'inbound' && $c->status === BusinessVoiceCall::STATUS_INITIATED && $c->claimed_leg_id === null ? [] : [(int) $c->answered_by_user_id, (int) $c->initiated_by_user_id])
             ->filter()->all();
 
         // A user already ringing for another inbound call is busy too, so each browser has at most one ringing call.
@@ -363,7 +363,7 @@ final class InboundCallRouter
                 return fn () => $this->hangupAll($ids);
             }
 
-            return null;
+            return $type === 'call.bridged' ? $this->bridgeConfirmed($call, $at) : null;
         }
 
         if ($terminal) {
@@ -375,6 +375,10 @@ final class InboundCallRouter
             return $this->legAnswered($call, $leg, $at);
         }
 
+        if ($type === 'call.bridged') {
+            return (int) $call->claimed_leg_id === (int) $leg->id ? $this->bridgeConfirmed($call, $at) : null;
+        }
+
         if ($type === 'call.hangup') {
             if ((int) $call->claimed_leg_id === (int) $leg->id) { // the answered side hung up: the call is over
                 $callerLeg = (string) $call->telnyx_call_control_id;
@@ -384,12 +388,14 @@ final class InboundCallRouter
                 if ($call->answered_at === null) {
                     $this->trace($call, 'claimed_leg_hung_up_before_answer', ['cause' => $this->cause($payload), 'sip_code' => $payload['sip_hangup_cause'] ?? null, 'source' => $payload['hangup_source'] ?? null]);
                     // Claimed but the browser never connected the audio: a recorded miss, and the caller is released.
-                    $this->finish($call, $at, 'missed', 'answer_failed', $payload);
+                    $bridging = $call->phase === 'bridging';
+                    $this->finish($call, $at, 'missed', $bridging ? 'bridge_failed' : 'answer_failed', $payload);
                     $rejectCaller = $callerLeg;
 
-                    return function () use ($rejectCaller, $others): void {
+                    return function () use ($rejectCaller, $others, $bridging): void {
                         $this->hangupAll($others);
-                        $this->send($rejectCaller, 'reject', ['cause' => 'USER_BUSY'], 'answerfail');
+                        // Once the caller has been answered it can only be hung up, not rejected.
+                        $bridging ? $this->send($rejectCaller, 'hangup', [], 'answerfail') : $this->send($rejectCaller, 'reject', ['cause' => 'USER_BUSY'], 'answerfail');
                     };
                 }
                 $this->close($call, $at, $payload);
@@ -425,15 +431,16 @@ final class InboundCallRouter
             $call->outcome = 'answered';
         }
 
-        if ($call->bridged_at !== null) {
-            return null;
+        if ($call->bridged_at !== null || $call->phase === 'bridging') {
+            return null; // a re-delivered answer under a new event id never answers or bridges twice
         }
         $leg->status = 'claimed';
         $leg->save();
-        $call->status = BusinessVoiceCall::STATUS_ANSWERED;
-        $call->answered_at = $at;
-        $call->bridged_at = $at;
-        $call->phase = 'done';
+        // The leg's audio is up, but the call is NOT connected yet: the caller is not answered and nothing is bridged. It stays
+        // "bridging" (shown as connecting, never as connected) until Telnyx confirms the bridge with call.bridged, and that
+        // confirmation has a bounded time: the sweeper ends a call whose bridge never confirms.
+        $call->phase = 'bridging';
+        $call->ring_deadline_at = now()->addSeconds((int) config('messaging.voice.inbound.bridge_confirm_secs', 15));
         $caller = (string) $call->telnyx_call_control_id;
         $others = $this->liveLegIds($call, (int) $leg->id);
         $callId = (int) $call->id;
@@ -444,14 +451,34 @@ final class InboundCallRouter
             $this->trace($callId, 'call_answered_webhook');
             $answered = $this->send($caller, 'answer', [], 'answer');
             $bridged = $answered && $this->send($legId, 'bridge', ['call_control_id' => $caller], 'bridge');
-            $this->trace($callId, 'bridge_result', ['caller_answer_ok' => $answered, 'bridge_ok' => $bridged]);
+            $this->trace($callId, 'bridge_commands', ['caller_answer_ok' => $answered, 'bridge_ok' => $bridged]);
             if (! $answered || ! $bridged) {
                 $this->send($legId, 'hangup', [], 'bridgefail');
                 $this->send($caller, 'hangup', [], 'bridgefail');
-                BusinessVoiceCall::query()->whereKey($callId)->whereIn('status', [BusinessVoiceCall::STATUS_ANSWERED])
-                    ->update(['status' => BusinessVoiceCall::STATUS_FAILED, 'failure_code' => 'bridge_failed', 'outcome' => 'failed', 'ended_at' => now()]);
+                // Only a call that was never confirmed bridged is failed here: a call.bridged that already arrived stands.
+                BusinessVoiceCall::query()->whereKey($callId)->where('status', BusinessVoiceCall::STATUS_INITIATED)->whereNull('bridged_at')
+                    ->update(['status' => BusinessVoiceCall::STATUS_FAILED, 'phase' => 'done', 'failure_code' => 'bridge_failed', 'outcome' => 'failed', 'ended_at' => now()]);
+                $this->trace($callId, 'bridge_failed');
             }
         };
+    }
+
+    /**
+     * Telnyx's call.bridged: the two legs really are joined. Only now is the call answered and connected. Idempotent: the provider
+     * sends it for each leg, and a replay, or one for a call already ended, changes nothing.
+     */
+    private function bridgeConfirmed(BusinessVoiceCall $call, Carbon $at): ?\Closure
+    {
+        if ($call->status !== BusinessVoiceCall::STATUS_INITIATED || $call->phase !== 'bridging' || $call->claimed_leg_id === null || $call->bridged_at !== null) {
+            return null;
+        }
+        $call->status = BusinessVoiceCall::STATUS_ANSWERED;
+        $call->answered_at = $at;
+        $call->bridged_at = $at;
+        $call->phase = 'done';
+        $this->trace($call, 'bridge_confirmed');
+
+        return null;
     }
 
     // ------------------------------------------------------------------ user actions (claim / decline / hangup)
@@ -568,8 +595,9 @@ final class InboundCallRouter
         foreach (BusinessVoiceCall::query()->where('kind', 'inbound')->where('status', BusinessVoiceCall::STATUS_INITIATED)
             ->where('ring_deadline_at', '<', now()->subSeconds(5))->get() as $call) {
             if ($call->claimed_leg_id !== null) {
-                $this->trace($call, 'answer_timeout', ['claimed_leg_id' => $call->claimed_leg_id]);
-                $this->userHangup($call, 'answer_timeout'); // claimed but the audio never connected: a recorded failure, both legs released
+                $code = $call->phase === 'bridging' ? 'bridge_timeout' : 'answer_timeout';
+                $this->trace($call, $code, ['claimed_leg_id' => $call->claimed_leg_id]);
+                $this->userHangup($call, $code); // claimed but the audio never connected: a recorded failure, both legs released
             } else {
                 $this->advance((int) $call->id, true);
             }

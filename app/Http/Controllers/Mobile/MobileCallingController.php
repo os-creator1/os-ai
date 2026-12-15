@@ -137,7 +137,12 @@ class MobileCallingController extends MobileController
             'id' => (string) $call->uid,
             'direction' => $inbound ? 'inbound' : 'outbound',
             'status' => $call->status,
-            'ui_state' => ['requested' => 'connecting', 'initiated' => 'ringing', 'answered' => 'connected', 'ended' => 'ended', 'failed' => 'failed'][$call->status] ?? 'connecting',
+            // A claimed inbound call is "connecting" until Telnyx confirms the bridge, never "connected" before that.
+            'ui_state' => $inbound && $call->status === 'initiated' && $call->claimed_leg_id !== null
+                ? 'connecting'
+                : (['requested' => 'connecting', 'initiated' => 'ringing', 'answered' => 'connected', 'ended' => 'ended', 'failed' => 'failed'][$call->status] ?? 'connecting'),
+            'failure_code' => $call->failure_code,
+            'hangup_cause' => $call->hangup_cause,
             'missed' => $inbound && $call->answered_at === null && in_array($call->status, ['ended', 'failed'], true),
             'duration_seconds' => $call->duration_seconds,
             'at' => ($call->initiated_at ?? $call->created_at)?->toIso8601String(),

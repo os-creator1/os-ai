@@ -72,7 +72,7 @@ function applyManifest(manifestRoot, mode = MODE) {
       $: { 'android:name': `${PKG}.calls.MgConnectionService`, 'android:exported': 'true', 'android:permission': 'android.permission.BIND_TELECOM_CONNECTION_SERVICE', 'android:foregroundServiceType': 'phoneCall' },
       'intent-filter': [{ action: [{ $: { 'android:name': 'android.telecom.ConnectionService' } }] }],
     });
-    upsert(app.service, `${PKG}.calls.MgCallService`, { $: { 'android:name': `${PKG}.calls.MgCallService`, 'android:exported': 'false', 'android:foregroundServiceType': 'phoneCall' } });
+    upsert(app.service, `${PKG}.calls.MgCallService`, { $: { 'android:name': `${PKG}.calls.MgCallService`, 'android:exported': 'false', 'android:foregroundServiceType': 'phoneCall|microphone' } });
 
     app.receiver ??= [];
     upsert(app.receiver, `${PKG}.calls.CallActionReceiver`, { $: { 'android:name': `${PKG}.calls.CallActionReceiver`, 'android:exported': 'false' } });

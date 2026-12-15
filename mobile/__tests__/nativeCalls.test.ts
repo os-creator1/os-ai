@@ -275,6 +275,17 @@ describe('incoming call lifecycle: timers, connection, identity, cleanup', () =>
     expect(t.ui.end).not.toHaveBeenCalled();
   });
 
+  it('an answer pressed 35s into a 45s ring is honoured: the ring window outlives it and answering cancels it', async () => {
+    const t = setup({ detail: async () => ({ ui_state: 'ringing' as const }) }); await t.ring();
+    const ringWindow = t.timers.find((x) => !x.every && x.ms >= 45_000);
+    expect(ringWindow).toBeDefined();
+    expect(ringWindow!.ms).toBeGreaterThan(35_000 + 10_000); // 35s answered + the claim/answer time, still inside the window
+    t.answer(); await t.flush();
+    expect(t.api.answerCall).toHaveBeenCalled();
+    expect(t.timers.filter((x) => !x.every && x.ms >= 45_000)).toEqual([]); // the ring window is cancelled by the answer
+    expect(t.ui.end).not.toHaveBeenCalled();
+  });
+
   it('an answer whose audio never comes up is bounded: reported failed, the server call released, the leg closed, never left on Connecting', async () => {
     const t = setup(); const { leg } = await t.ring();
     leg.answer.mockImplementation(() => new Promise(() => undefined)); // the SDK never finishes answering
