@@ -97,6 +97,17 @@ class MarketingDomainAnalyticsTest extends TestCase
         $this->assertSame(1, WebsiteAnalyticsEvent::query()->distinct()->count('property_id'));
     }
 
+    public function test_the_platform_host_is_the_main_site_when_marketing_hosts_is_blank(): void
+    {
+        config(['marketing.hosts' => [], 'app.url' => 'https://app.example.test']);
+
+        $sites = new \App\Library\WebsiteAnalytics\MarketingSites();
+
+        $this->assertSame('app.example.test', $sites->domainFor('www.app.example.test'));
+        $this->assertArrayHasKey('app.example.test', $sites->options());
+        $this->assertNull($sites->domainFor('evil.example'));
+    }
+
     public function test_the_platform_owner_can_separate_each_website_and_see_all_combined(): void
     {
         $key = $this->key('https://photographer.test/');

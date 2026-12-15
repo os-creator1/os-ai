@@ -46,7 +46,13 @@ final class MarketingSites
     {
         $options = [];
 
-        foreach ((array) config('marketing.hosts', []) as $host) {
+        // Blank MARKETING_HOSTS means the platform host only (the APP_URL host), exactly as MarketingSite::servesRequest() resolves it.
+        $hosts = array_values(array_filter((array) config('marketing.hosts', [])));
+        if ($hosts === []) {
+            $hosts = array_filter([(string) parse_url((string) config('app.url'), PHP_URL_HOST)]);
+        }
+
+        foreach ($hosts as $host) {
             $options[$this->bare((string) $host)] ??= $this->bare((string) $host).' (main site)';
         }
 
