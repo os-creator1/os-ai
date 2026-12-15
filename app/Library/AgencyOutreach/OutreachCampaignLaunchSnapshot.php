@@ -64,7 +64,7 @@ final class OutreachCampaignLaunchSnapshot
                 $activity[] = [
                     'name' => $prospect?->company_name ?: ($prospect?->contact_name ?: 'Prospect'),
                     'text' => $inbound ? '“' . \Illuminate\Support\Str::limit((string) $message->body, 70) . '”' : 'Text delivered',
-                    'pill' => $inbound ? ($member?->stage === AgencyProspectStage::Booked ? 'Booked' : ($isInterested ? 'Interested' : 'Replied')) : 'Sent',
+                    'pill' => $inbound ? ($member?->isCredited() ? 'Booked' : ($isInterested ? 'Interested' : 'Replied')) : 'Sent',
                     'tone' => $inbound ? ($isInterested ? 'g' : 'b') : 'n',
                     'at' => ($message->received_at ?? $message->sent_at ?? $message->created_at)?->diffForHumans(),
                 ];

@@ -241,7 +241,42 @@ class AgencyProspectingController extends CustomerBaseController
             'workspaceUid' => $workspaceUid,
             'prospect' => $prospect,
             'memberships' => $prospect->campaignMemberships()->with('campaign')->get(),
+            // Historical conversions and the appointment's CURRENT state, newest first (a reschedule is one row, not two).
+            'bookings' => \App\Models\AgencyProspectBooking::query()
+                ->where('workspace_id', $workspace->id)->where('prospect_id', $prospect->id)->orderByDesc('booked_at')->get(),
+            // Times are held in UTC; they are DISPLAYED in the Agency calendar's own (Business) timezone.
+            'calendarTimezone' => (string) (\App\Library\AgencyOutreach\AgencyOutreachBusinessResolver::forWorkspace($workspace)?->timezone ?: config('app.timezone', 'UTC')),
+            'reEngageBlocked' => $prospect->status === AgencyProspectStatus::Booked
+                ? app(\App\Library\AgencyOutreach\OutreachReEngagement::class)->blockedReason($prospect) : 'not_booked',
         ]);
+    }
+
+    /**
+     * Explicit, confirmed owner action: return a Booked prospect whose call was cancelled or missed to Active so it can be
+     * enrolled again. Never automatic, never sends, never erases the historical conversion; refused for opt-outs, existing
+     * clients, a still-upcoming appointment, pending messages or no active campaign. Runs under the same prospect row lock
+     * as STOP and mark-booked.
+     */
+    public function reEngageProspect(Request $request, string $workspaceUid, AgencyProspect $prospect): RedirectResponse
+    {
+        $workspace = $this->resolveEntitledWorkspace($workspaceUid);
+        $this->resolveWorkspaceProspect($workspace, $prospect);
+
+        $back = fn () => redirect()->route('customer.workspaces.prospecting.prospects.show', [$workspaceUid, $prospect->uid]);
+
+        if ($request->input('confirm') !== '1') {
+            return $back()->with('flash_error', 'Confirm that you want to re-engage this prospect.');
+        }
+
+        $reason = DB::transaction(function () use ($workspace, $prospect, $request) {
+            $locked = $this->lockWorkspaceProspect($workspace, $prospect);
+
+            return app(\App\Library\AgencyOutreach\OutreachReEngagement::class)->reEngage($locked, $request->user());
+        });
+
+        return $reason === null
+            ? $back()->with('flash_success', 'Prospect re-engaged. Their booked call is still counted; enrol them in a campaign to contact them again.')
+            : $back()->with('flash_error', \App\Library\AgencyOutreach\OutreachReEngagement::REASONS[$reason] ?? 'This prospect cannot be re-engaged.');
     }
 
     /**
@@ -320,12 +355,9 @@ class AgencyProspectingController extends CustomerBaseController
                     ->with('flash_error', 'A stopped prospect cannot be marked as booked.');
             }
 
-            $locked->update([
-                'status' => AgencyProspectStatus::Booked->value,
-                'booked_at' => now(),
-            ]);
-
-            $locked->campaignMemberships()->update(['stage' => AgencyProspectStage::Booked->value]);
+            // ONE campaign gets the conversion (the one that most recently texted this prospect, or the only
+            // membership); every other membership is only closed, never counted as booked.
+            app(\App\Library\AgencyOutreach\OutreachBookingDetector::class)->recordManual($locked);
 
             return redirect()
                 ->route('customer.workspaces.prospecting.prospects.show', [$workspaceUid, $locked->uid])

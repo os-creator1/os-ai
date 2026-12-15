@@ -42,6 +42,7 @@ class OutreachScheduler
         private readonly OutreachSendPipeline $pipeline,
         private readonly OutreachConversationLinker $linker,
         private readonly OutreachUnansweredQuestions $unanswered,
+        private readonly OutreachBookingDetector $bookings,
     ) {
     }
 
@@ -468,11 +469,16 @@ class OutreachScheduler
             intent: self::INTENT,
             scriptVersion: OutreachScript::forCampaign($ctx->eligible->workspace, $ctx->eligible->campaign)->version(),
             suppressAfterManualReply: false,
+            // The booking detector may already have marked this prospect Booked: this is the one text that still goes out.
+            bookingConfirmation: true,
         ));
 
         // "Booked" is only ever said after the appointment exists; the sales sequence ends with this message.
         if ($result->send?->isSent()) {
-            AgencyProspect::query()->whereKey($ctx->eligible->prospect->id)->update(['status' => AgencyProspectStatus::Booked->value, 'booked_at' => now()]);
+            // The detector normally stamped the booking when the appointment was created; this only fills a gap and
+            // never moves a first booking time or reverses an opt-out.
+            AgencyProspect::query()->whereKey($ctx->eligible->prospect->id)->where('status', AgencyProspectStatus::Active->value)->update(['status' => AgencyProspectStatus::Booked->value]);
+            AgencyProspect::query()->whereKey($ctx->eligible->prospect->id)->whereNull('booked_at')->update(['booked_at' => now()]);
         }
 
         return new OutreachSchedulingResult($this->reason($result));
@@ -783,11 +789,26 @@ class OutreachScheduler
             return false;
         }
 
-        AgencyProspectCampaignMember::query()->whereKey($ctx->member->id)->update([
-            'stage' => AgencyProspectStage::Booked->value,
+        // Record the real appointment (booking time, attribution, suppression of every campaign) from the Calendar itself.
+        $this->bookings->syncLive($ctx->eligible->prospect);
+
+        $holder = AgencyProspectCampaignMember::query()->where('prospect_id', $ctx->eligible->prospect->id)->credited()->exists();
+
+        // No recorded conversion (an unmatched or ambiguous booking): the conversation the prospect is actively in ends here
+        // and holds the credit. When a conversion exists elsewhere this member is only closed -- never credited again.
+        AgencyProspectCampaignMember::query()->whereKey($ctx->member->id)->update($holder ? [
             'scheduling_state' => null,
             'followup_cancelled_at' => DB::raw('COALESCE(followup_cancelled_at, NOW())'),
+        ] : [
+            'stage' => AgencyProspectStage::Booked->value,
+            'scheduling_state' => null,
+            'booked_at' => now(),
+            'followup_cancelled_at' => DB::raw('COALESCE(followup_cancelled_at, NOW())'),
         ]);
+
+        AgencyProspect::query()->whereKey($ctx->eligible->prospect->id)->where('status', AgencyProspectStatus::Active->value)
+            ->update(['status' => AgencyProspectStatus::Booked->value]);
+        AgencyProspect::query()->whereKey($ctx->eligible->prospect->id)->whereNull('booked_at')->update(['booked_at' => now()]);
 
         return true;
     }

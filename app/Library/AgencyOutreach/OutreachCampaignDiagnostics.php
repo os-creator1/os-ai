@@ -38,6 +38,7 @@ final class OutreachCampaignDiagnostics
         'campaign_not_active' => 'The campaign was not active.',
         'sequence_paused' => 'Your sequence is paused.',
         'prospect_not_active' => 'The prospect was stopped or booked.',
+        'prospect_booked' => 'The prospect already has a call booked on your calendar.',
         'step_already_sent' => 'That message had already been delivered.',
         'stage_changed' => 'The conversation moved on while this reply was processed.',
         'send_in_flight' => 'Another text was still being sent.',

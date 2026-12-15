@@ -54,6 +54,39 @@
                             <x-badge variant="neutral">Stopped</x-badge>
                         @endif
                     </dd>
+
+                    @foreach(($bookings ?? collect()) as $booking)
+                        @php
+                            $bookingLabels = ['scheduled' => 'Scheduled', 'completed' => 'Completed', 'no_show' => 'No-show', 'cancelled' => 'Cancelled', 'manual' => 'Marked booked'];
+                            $bookingWhen = $booking->start_at ? $booking->start_at->copy()->setTimezone($calendarTimezone ?? 'UTC')->format('D, M j, Y g:i A T') . ' (' . ($calendarTimezone ?? 'UTC') . ')' : 'Booked manually';
+                            $bookingTone = in_array($booking->status, ['cancelled', 'no_show'], true) ? 'neutral' : 'accent';
+                            $bookingNote = 'Booked ' . $booking->booked_at->format('M j, Y') . ($booking->credited ? ' · counted as a conversion' : '');
+                        @endphp
+                        <dt class="col-sm-4" data-role="booking-label">{{ $loop->first ? 'Call booked' : 'Other appointment' }}</dt>
+                        <dd class="col-sm-8" data-role="booking-row">
+                            {{ $bookingWhen }}
+                            <x-badge variant="{{ $bookingTone }}">{{ $bookingLabels[$booking->status] ?? ucfirst($booking->status) }}</x-badge>
+                            <small class="text-muted d-block">{{ $bookingNote }}</small>
+                            @foreach((array) ($booking->evidence['re_engagements'] ?? []) as $again)
+                                <small class="text-muted d-block" data-role="re-engaged">Re-engaged {{ \Illuminate\Support\Carbon::parse($again['at'])->setTimezone($calendarTimezone ?? 'UTC')->format('M j, Y g:i A T') }}</small>
+                            @endforeach
+                        </dd>
+                    @endforeach
+
+                    @if($prospect->status->value === 'booked')
+                        <dt class="col-sm-4">Re-engage</dt>
+                        <dd class="col-sm-8" data-role="re-engage">
+                            @if(($reEngageBlocked ?? null) === null)
+                                <form method="post" action="{{ route('customer.workspaces.prospecting.prospects.re-engage', [$workspaceUid, $prospect->uid]) }}" onsubmit="return confirm('Make this prospect contactable again? Their booked call stays counted and nothing is sent until you enrol them in a campaign.');">
+                                    @csrf
+                                    <input type="hidden" name="confirm" value="1">
+                                    <x-button type="submit" variant="secondary" size="sm">Re-engage prospect</x-button>
+                                </form>
+                            @else
+                                <small class="text-muted">{{ \App\Library\AgencyOutreach\OutreachReEngagement::REASONS[$reEngageBlocked] ?? '' }}</small>
+                            @endif
+                        </dd>
+                    @endif
                 </dl>
 
                 @unless($prospect->client_won_at)

@@ -23,8 +23,11 @@ class OutreachMetrics
             ->where('status', AgencyProspectStatus::Active->value)
             ->count();
 
+        // Distinct PEOPLE who booked: Booked status, or a campaign member holding the conversion (an opted-out person
+        // who still booked). Several memberships or appointments of one prospect are still one booked call.
         $booked = AgencyProspect::where('workspace_id', $workspace->id)
-            ->where('status', AgencyProspectStatus::Booked->value)
+            ->where(fn ($q) => $q->where('status', AgencyProspectStatus::Booked->value)
+                ->orWhereHas('campaignMemberships', fn ($m) => $m->credited()))
             ->count();
 
         $distinctProspects = fn (string $direction, ?string $status) => DB::table('agency_prospect_messages as m')

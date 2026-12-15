@@ -226,6 +226,8 @@ final class OutreachAnalytics
     private function prospectSql(bool $cohort): string
     {
         $camp = $this->camp('cm');
+        $campCredit = $this->camp('cmc');
+        $campHeld = $this->camp('cmh');
         $out = $this->outConds(false);
 
         $firstSent = "(SELECT MIN(m.sent_at) FROM agency_prospect_messages m JOIN agency_prospect_campaign_members cm ON cm.id = m.campaign_member_id WHERE cm.prospect_id = p.id AND cm.workspace_id = {$this->ws}{$camp} AND {$out})";
@@ -242,10 +244,14 @@ final class OutreachAnalytics
             p.import_batch_id, p.status, p.stop_reason, p.client_won_at, p.acquisition_member_id, p.booked_at, p.created_at,
             {$firstSent} AS first_sent,
             (SELECT MAX(cm.stage) FROM agency_prospect_campaign_members cm WHERE cm.prospect_id = p.id AND cm.workspace_id = {$this->ws}{$camp}) AS max_stage,
+            COALESCE((SELECT cmc.id FROM agency_prospect_campaign_members cmc WHERE cmc.prospect_id = p.id AND cmc.workspace_id = {$this->ws}{$campCredit}
+                AND cmc.booked_at IS NOT NULL ORDER BY cmc.booked_at, cmc.id LIMIT 1),
             (SELECT mb.campaign_member_id FROM agency_prospect_messages mb JOIN agency_prospect_campaign_members cmb ON cmb.id = mb.campaign_member_id
                 WHERE cmb.prospect_id = p.id AND cmb.workspace_id = {$this->ws} AND mb.workspace_id = {$this->ws} AND mb.direction = 'outbound' AND mb.status = 'sent' AND mb.sent_at IS NOT NULL
                   AND (mb.sequence_step_id IS NOT NULL OR mb.purpose = 'initial') AND p.booked_at IS NOT NULL AND mb.sent_at <= p.booked_at
-                ORDER BY mb.sent_at DESC, mb.id DESC LIMIT 1) AS booked_member_id,
+                ORDER BY mb.sent_at DESC, mb.id DESC LIMIT 1)) AS booked_member_id,
+            EXISTS (SELECT 1 FROM agency_prospect_campaign_members cmh WHERE cmh.prospect_id = p.id AND cmh.workspace_id = {$this->ws}{$campHeld}
+                AND (cmh.booked_at IS NOT NULL OR cmh.stage = 6)) AS has_credit,
             EXISTS (SELECT 1 FROM agency_prospect_messages i JOIN agency_prospect_campaign_members cm ON cm.id = i.campaign_member_id WHERE cm.prospect_id = p.id AND cm.workspace_id = {$this->ws}{$camp} AND i.workspace_id = {$this->ws} AND i.direction = 'inbound' AND i.received_at IS NOT NULL) AS has_reply,
             EXISTS (SELECT 1 FROM agency_prospect_exclusions e WHERE e.workspace_id = {$this->ws} AND e.active_phone = p.phone) AS is_excluded
             FROM agency_prospects p WHERE" . $this->prospectConds();
@@ -262,7 +268,7 @@ final class OutreachAnalytics
                  WHEN z.has_reply = 1 AND z.max_stage BETWEEN 3 AND 5 THEN 'interested'
                  WHEN z.has_reply = 1 THEN 'replied'
                  ELSE 'no_response' END AS outcome
-            FROM (SELECT y.*, (y.client_won_at IS NOT NULL) AS is_won, COALESCE(y.status = 'booked' OR y.max_stage = 6, 0) AS is_booked FROM ({$mid}) y) z";
+            FROM (SELECT y.*, (y.client_won_at IS NOT NULL) AS is_won, COALESCE(y.has_credit = 1" . ($this->campaignId === null ? " OR y.status = 'booked'" : '') . ", 0) AS is_booked FROM ({$mid}) y) z";
     }
 
     /** Prospect-level rows after the optional outcome / "reached" filters. */

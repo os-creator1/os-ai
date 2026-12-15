@@ -313,7 +313,7 @@ class OutreachCampaignService
 
         $members = DB::table('agency_prospect_campaign_members')
             ->where('workspace_id', $workspace->id)->whereIn('campaign_id', $ids)
-            ->selectRaw('campaign_id, COUNT(*) as prospects, SUM(stage = ?) as booked', [AgencyProspectStage::Booked->value])
+            ->selectRaw('campaign_id, COUNT(*) as prospects, SUM(booked_at IS NOT NULL OR stage = ?) as booked', [AgencyProspectStage::Booked->value])
             ->groupBy('campaign_id')->get();
 
         foreach ($members as $row) {

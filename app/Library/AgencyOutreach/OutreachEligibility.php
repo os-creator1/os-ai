@@ -3,6 +3,7 @@
 namespace App\Library\AgencyOutreach;
 
 use App\Enums\AgencyProspecting\AgencyProspectCampaignStatus;
+use App\Enums\AgencyProspecting\AgencyProspectStage;
 use App\Enums\AgencyProspecting\AgencyProspectStatus;
 use App\Enums\Entitlement\PlatformFeature;
 use App\Library\AgencyProspecting\AgencyProspectPhoneNormalizer;
@@ -14,6 +15,7 @@ use App\Models\Blacklists;
 use App\Models\Business;
 use App\Models\Contacts;
 use App\Models\Workspace;
+use Illuminate\Support\Facades\DB;
 
 /**
  * May this member be texted AT THIS INSTANT? (contract §6). Every automatic send —
@@ -42,13 +44,17 @@ final class OutreachEligibility
     {
     }
 
-    public function check(?AgencyProspectCampaignMember $member, bool $requireAiActive = true): OutreachEligibilityResult
+    /**
+     * @param  bool  $bookingConfirmation  the bot's own one-time "You're booked" confirmation: the only automatic send
+     *                                     that may reach a prospect who is already Booked (everything else is refused)
+     */
+    public function check(?AgencyProspectCampaignMember $member, bool $requireAiActive = true, bool $bookingConfirmation = false): OutreachEligibilityResult
     {
         if ($member === null) {
             return OutreachEligibilityResult::refused('member_missing');
         }
 
-        if ($member->isTerminal()) {
+        if ($member->isTerminal() && ! ($bookingConfirmation && $member->stage === AgencyProspectStage::Booked)) {
             return OutreachEligibilityResult::refused('member_terminal');
         }
 
@@ -79,7 +85,7 @@ final class OutreachEligibility
             return OutreachEligibilityResult::refused('campaign_not_active');
         }
 
-        if ($prospect->status !== AgencyProspectStatus::Active) {
+        if ($prospect->status !== AgencyProspectStatus::Active && ! ($bookingConfirmation && $prospect->status === AgencyProspectStatus::Booked)) {
             return OutreachEligibilityResult::refused('prospect_not_active');
         }
 
@@ -145,6 +151,23 @@ final class OutreachEligibility
 
         if ($requireAiActive && $member->isAiPaused()) {
             return OutreachEligibilityResult::refused('manual_hold');
+        }
+
+        // The FINAL dispatch-time check, read fresh (never cached) on EVERY automatic send, delayed or not, and last so that
+        // a send already refused for a cheaper reason never pays for the lookup: a person who already holds a scheduled appointment on the
+        // Agency's calendar is never sold to, even if the calendar event has not been processed yet (the pipeline then
+        // persists the booking). Nothing is written here.
+        if (! $bookingConfirmation && app(OutreachBookingDetector::class)->liveAppointmentFor($prospect, $business) !== null) {
+            // Make the booking durable once any enclosing lock has been released; this check itself writes nothing.
+            DB::afterCommit(static function () use ($prospect): void {
+                try {
+                    app(OutreachBookingDetector::class)->syncLive($prospect);
+                } catch (\Throwable $exception) {
+                    report($exception);
+                }
+            });
+
+            return OutreachEligibilityResult::refused('prospect_booked');
         }
 
         return OutreachEligibilityResult::allowed($workspace, $campaign, $prospect, $business);

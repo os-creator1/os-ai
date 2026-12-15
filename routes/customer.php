@@ -2623,6 +2623,7 @@
             Route::get('/prospects/{prospect}', 'Workspace\AgencyProspectingController@showProspect')->name('prospects.show');
             Route::post('/prospects/{prospect}/stop', 'Workspace\AgencyProspectingController@stopProspect')->name('prospects.stop');
             Route::post('/prospects/{prospect}/mark-booked', 'Workspace\AgencyProspectingController@markProspectBooked')->name('prospects.mark-booked');
+            Route::post('/prospects/{prospect}/re-engage', 'Workspace\AgencyProspectingController@reEngageProspect')->name('prospects.re-engage');
 
             Route::get('/campaigns', 'Workspace\AgencyProspectingController@campaigns')->name('campaigns.index');
             Route::post('/campaigns', 'Workspace\AgencyProspectingController@storeCampaign')->name('campaigns.store');
