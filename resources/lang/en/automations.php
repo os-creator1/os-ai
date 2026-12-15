@@ -407,7 +407,7 @@ return [
             'staff_default' => 'Nobody picked: the business owner and team members with access are told in-app.',
             'preview_heading' => 'What they\'ll see',
             'preview_format' => 'Preview format',
-            'preview_sample' => 'Shown with sample details. Nothing is sent from here.',
+            'preview_sample' => 'Shown with a sample lead. A real alert leaves out any lead detail that is blank. Nothing is sent from here.',
         ],
         'wait_form' => [
             'mode' => 'Wait',

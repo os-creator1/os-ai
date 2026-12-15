@@ -113,6 +113,17 @@ test('the message can never pass the 255-character limit', { skip }, async () =>
     });
 });
 
+test('text that arrives past the limit without beforeinput (composition keyboards) is trimmed', { skip }, async () => {
+    await withEditor({}, async (page) => {
+        await page.evaluate(() => {
+            const ed = document.querySelector('[data-role="wf-notify-text"]');
+            ed.appendChild(document.createTextNode('y'.repeat(400)));
+            ed.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+        assert.strictEqual((await stored(page)).length, 255);
+    });
+});
+
 test('a recipient who cannot get a chosen channel is warned, never removed or switched off', { skip }, async () => {
     await withEditor({}, async (page) => {
         await page.check('[data-role="wf-staff-member"][value="1"]');
@@ -144,5 +155,7 @@ test('saved recipients no longer on the team are kept and reported, not dropped'
     await withEditor({ message: 'x', staff_alert: { recipients: [2, 77], channels: ['in_app'] } }, async (page) => {
         assert.deepStrictEqual(await page.evaluate(() => window.__ed.orphans), [77]);
         assert.match(await page.$eval('[data-role="wf-staff-orphans"]', (e) => e.textContent), /1 saved recipient is no longer on this team/);
+        await page.click('[data-role="wf-staff-orphans-remove"]');
+        assert.deepStrictEqual(await page.evaluate(() => window.__ed.orphans), []);
     });
 });

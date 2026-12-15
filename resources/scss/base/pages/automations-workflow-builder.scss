@@ -1716,6 +1716,13 @@ $nt-line-soft: #f0ebe6;
 
     &__note {
         margin: 0;
+
+        button.wf-notify__add {
+            padding: 0;
+            border: 0;
+            background: transparent;
+        }
+
         font-size: 12.5px;
         color: $nt-muted;
 

@@ -237,7 +237,37 @@ export function mountNotifyEditor({ formEl, node, catalogs, onChange }) {
 
     // ---- message editor ------------------------------------------------------------------------------------------
 
+    // Composition keyboards (Android, IME) can insert past beforeinput's reach: trim whatever overflows, from the end.
+    function clamp() {
+        let guard = 0
+
+        while (value().length > MESSAGE_LIMIT && guard++ < 1000) {
+            const walker = document.createTreeWalker(editor, NodeFilter.SHOW_ALL)
+            let last = null
+
+            while (walker.nextNode()) {
+                const n = walker.currentNode
+                if ((n.nodeType === Node.TEXT_NODE && n.nodeValue.replace(ZWSP, '') !== '') || (n.nodeType === Node.ELEMENT_NODE && n.dataset && n.dataset.token)) {
+                    last = n
+                }
+            }
+
+            if (!last) {
+                break
+            }
+
+            const over = value().length - MESSAGE_LIMIT
+
+            if (last.nodeType === Node.TEXT_NODE && last.nodeValue.length > over) {
+                last.nodeValue = last.nodeValue.slice(0, last.nodeValue.length - over)
+            } else {
+                last.remove()
+            }
+        }
+    }
+
     function changed() {
+        clamp()
         store.value = value()
         store.dispatchEvent(new Event('input', { bubbles: true }))
         editor.classList.toggle('is-empty', store.value === '')
@@ -371,10 +401,10 @@ export function mountNotifyEditor({ formEl, node, catalogs, onChange }) {
     editor.addEventListener('focusout', saveRange)
 
     // The picker's own script is pointed at nothing (data-default-target), so the chip goes in here, at the caret.
-    formEl.addEventListener('click', (event) => {
+    root.addEventListener('click', (event) => {
         const item = event.target instanceof Element ? event.target.closest('[data-merge-insert]') : null
 
-        if (!item || !root.contains(item)) {
+        if (!item) {
             return
         }
 
@@ -492,7 +522,17 @@ export function mountNotifyEditor({ formEl, node, catalogs, onChange }) {
 
     if (orphans.length > 0) {
         orphanEl.hidden = false
-        orphanEl.textContent = `${orphans.length} saved ${orphans.length === 1 ? 'recipient is' : 'recipients are'} no longer on this team and won't be contacted. They stay in the step until you remove it.`
+        const note = el('span', null, `${orphans.length} saved ${orphans.length === 1 ? 'recipient is' : 'recipients are'} no longer on this team and won't be contacted. They stay in the step unless you remove them. `)
+        const remove = el('button', 'wf-notify__add', 'Remove them')
+        remove.type = 'button'
+        remove.dataset.role = 'wf-staff-orphans-remove'
+        remove.addEventListener('click', () => {
+            orphans.splice(0)
+            orphanEl.hidden = true
+            onChange && onChange()
+        })
+        orphanEl.textContent = ''
+        orphanEl.append(note, remove)
     }
 
     // ---- first paint ---------------------------------------------------------------------------------------------
