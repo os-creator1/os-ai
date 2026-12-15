@@ -30,6 +30,7 @@ type Native = {
 
 /** The controller's placeholder when a wake-up carried neither a name nor a number: not a name worth showing. */
 const GENERIC_NAME = 'MotionGrove call';
+const GENERIC_INCOMING = 'Incoming call';
 
 const mod = (): Native | null => (Platform.OS === 'android' ? ((NativeModules.MGCalls as Native | undefined) ?? null) : null);
 
@@ -96,7 +97,7 @@ export function createSelfManagedUi(): NativeCallUi {
   };
 
   return {
-    displayIncoming(uuid, handle, name) { try { mod()?.showIncoming(uuid, handle, name === handle || name === GENERIC_NAME ? null : name, null); } catch { /* ignore */ } },
+    displayIncoming(uuid, handle, name) { try { mod()?.showIncoming(uuid, handle === GENERIC_INCOMING ? '' : handle, name === handle || name === GENERIC_NAME || name === GENERIC_INCOMING ? null : name, null); } catch { /* ignore */ } },
     updateDisplay(uuid, handle, name, info) { try { mod()?.showIncoming(uuid, handle, info ? info.name : name, info?.business ?? null); } catch { /* ignore */ } },
     end(uuid, reason: EndReason) { try { mod()?.endCall(uuid, reason); } catch { /* ignore */ } },
     setCallConnected(uuid) { try { mod()?.setActive(uuid); } catch { /* ignore */ } },

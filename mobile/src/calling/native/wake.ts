@@ -22,8 +22,9 @@ export function parseWake(raw: unknown): WakePayload | null {
     if (!meta) continue;
     const callId = meta.call_id ?? meta.callId;
     if (typeof callId !== 'string' || callId === '') continue;
-    const number = typeof meta.caller_number === 'string' && meta.caller_number ? meta.caller_number : null;
-    const name = typeof meta.caller_name === 'string' && meta.caller_name ? meta.caller_name : null;
+    // The push's caller number/name describe the provider's routing leg (our own line), not the person calling: never read here.
+    const number = null;
+    const name = null;
     // Same rule as the iOS PushKit shim: only a valid-UUID call_id is a call, and it IS the OS call id. No invented ids on either side.
     if (!UUID.test(callId)) continue;
     return { uuid: callId.toLowerCase(), number, name, raw: { metadata: meta } };

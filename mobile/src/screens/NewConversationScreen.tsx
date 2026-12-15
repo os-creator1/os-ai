@@ -5,6 +5,7 @@ import type { ContactHit, SenderNumber } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
 import { Avatar, Banner, Chip, Icon, NavBar, Text } from '../components';
 import { uuidv4 } from '../conversations/uuid';
+import { formatPhone, toE164 } from '../calling/phone';
 import type { RootStack } from '../navigation/types';
 import { colors, fontFamilyFor, space } from '../theme';
 import { useBottomInset } from './ui';
@@ -52,7 +53,7 @@ export function NewConversationScreen({ navigation, route }: Props) {
     setSending(true);
     setError(null);
     try {
-      const r = await api.startConversation(scope, picked ? { contact_uid: picked.uid, from: from!, body: body.trim() } : { phone: to.trim(), from: from!, body: body.trim() }, key.current);
+      const r = await api.startConversation(scope, picked ? { contact_uid: picked.uid, from: from!, body: body.trim() } : { phone: toE164(to), from: from!, body: body.trim() }, key.current);
       navigation.replace('ConversationDetail', { uid: r.conversation_uid, title: picked?.name ?? picked?.phone ?? to.trim() });
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not send.');
@@ -104,9 +105,15 @@ export function NewConversationScreen({ navigation, route }: Props) {
             </Pressable>
           )}
           ListFooterComponent={typedNumber ? (
-            <View style={s.hit} testID="text-new-number">
-              <View style={s.plus}><Icon name="phone" size={18} color={colors.brandPressed} /></View>
-              <Text size={16} weight="700" color={colors.brandPressed}>Text {to.trim()}</Text>
+            <View>
+              <View style={s.hit} testID="text-new-number">
+                <View style={s.plus}><Icon name="message-circle" size={18} color={colors.brandPressed} /></View>
+                <Text size={16} weight="700" color={colors.brandPressed}>Message {formatPhone(toE164(to))}</Text>
+              </View>
+              <Pressable accessibilityRole="button" testID="add-new-number" style={s.hit} onPress={() => navigation.navigate('AddContact', { phone: to.trim() })}>
+                <View style={s.plus}><Icon name="plus" size={18} color={colors.brandPressed} /></View>
+                <Text size={16} weight="700" color={colors.brandPressed}>Create new contact</Text>
+              </Pressable>
             </View>
           ) : undefined}
         />

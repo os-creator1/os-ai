@@ -60,6 +60,12 @@ internal object CallNotifications {
 
     private fun title(e: CallEngine.Entry): String = Format.displayName(e.name, e.number)
 
+    /** The smaller line under the name: the formatted number (only when the name above is not already it), then the call kind and Business. */
+    private fun detail(e: CallEngine.Entry, kind: String): String {
+        val number = if (e.number.isNotBlank() && title(e) != Format.number(e.number)) Format.number(e.number) else null
+        return listOfNotNull(number, kind, e.business).joinToString(" · ")
+    }
+
     private fun uiIntent(ctx: Context): PendingIntent =
         PendingIntent.getActivity(
             ctx, 1,
@@ -99,18 +105,17 @@ internal object CallNotifications {
             .setOngoing(true)
             .setContentIntent(uiIntent(ctx))
             .setOnlyAlertOnce(!first)
-        val where = e.business?.let { " · $it" } ?: ""
         if (ringing) {
             b.setPriority(NotificationCompat.PRIORITY_MAX)
                 .setContentTitle(title(e))
-                .setContentText("Incoming call$where")
+                .setContentText(detail(e, "Incoming call"))
                 .setFullScreenIntent(uiIntent(ctx), true)
                 .setTimeoutAfter(50_000)
                 .setStyle(NotificationCompat.CallStyle.forIncomingCall(person(e), actionIntent(ctx, 3, ACTION_DECLINE, e.callId), answerIntent(ctx, e.callId)))
         } else {
             b.setPriority(NotificationCompat.PRIORITY_LOW)
                 .setContentTitle(title(e))
-                .setContentText("MotionGrove call$where")
+                .setContentText(detail(e, "Call"))
                 .setUsesChronometer(true)
                 .setShowWhen(true)
                 .setWhen(if (e.answeredAt > 0) e.answeredAt else System.currentTimeMillis())

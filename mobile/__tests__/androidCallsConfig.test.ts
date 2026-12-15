@@ -43,7 +43,7 @@ describe('Android self-managed calling build wiring', () => {
     const conn = app.service.find((x: any) => x.$['android:name'] === `${PKG}.calls.MgConnectionService`);
     expect(conn.$['android:permission']).toBe('android.permission.BIND_TELECOM_CONNECTION_SERVICE');
     expect(conn['intent-filter'][0].action[0].$['android:name']).toBe('android.telecom.ConnectionService');
-    expect(app.service.find((x: any) => x.$['android:name'] === `${PKG}.calls.MgCallService`).$['android:foregroundServiceType']).toBe('phoneCall');
+    expect(app.service.find((x: any) => x.$['android:name'] === `${PKG}.calls.MgCallService`).$['android:foregroundServiceType']).toBe('phoneCall|microphone');
     const act = app.activity[0].$;
     expect(act['android:showWhenLocked']).toBe('true');
     expect(act['android:exported']).toBe('false');
@@ -149,7 +149,8 @@ describe('native call engine invariants (read from the sources; compiled and run
     expect(src('MgCallsModule.kt')).toMatch(/canUseFullScreenIntent\(\)/); // reads the real grant, never assumes it
     const m = plugin.applyManifest(baseManifest()).manifest;
     const svc = m.application[0].service.find((x: any) => x.$['android:name'].endsWith('MgCallService'));
-    expect(svc.$['android:foregroundServiceType']).toBe('phoneCall'); // keeps ringing without the full-screen grant
+    expect(svc.$['android:foregroundServiceType']).toBe('phoneCall|microphone'); // keeps ringing without the full-screen grant
+    expect(src('MgCallService.kt')).toMatch(/FOREGROUND_SERVICE_TYPE_MICROPHONE/); // upgraded when the person answers, with a phoneCall-only fallback
     // targetSdk is the React Native default (36), so Android 14+ full-screen-intent rules and Play's declaration apply.
     const toml = fs.readFileSync(path.join(process.cwd(), 'node_modules', 'react-native', 'gradle', 'libs.versions.toml'), 'utf8');
     expect(Number((toml.match(/targetSdk = "(\d+)"/) ?? [])[1])).toBeGreaterThanOrEqual(34);

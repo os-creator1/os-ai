@@ -157,8 +157,11 @@ class MobileVoiceController extends MobileController
         }
 
         $v = Validator::make($request->all(), [
-            'contact_uid' => ['required_without:conversation_uid', 'nullable', 'string', 'max:64'],
-            'conversation_uid' => ['required_without:contact_uid', 'nullable', 'string', 'max:64'],
+            'contact_uid' => ['required_without_all:conversation_uid,number', 'nullable', 'string', 'max:64'],
+            'conversation_uid' => ['required_without_all:contact_uid,number', 'nullable', 'string', 'max:64'],
+            // A number typed on the keypad: no saved contact needed. It goes through the same placer, so opt-outs, billing, number
+            // ownership and abuse limits apply exactly as for a contact.
+            'number' => ['required_without_all:contact_uid,conversation_uid', 'nullable', 'string', 'max:32'],
             'idempotency_key' => ['required', 'string', 'min:8', 'max:64', 'regex:/^[A-Za-z0-9_\-:.]+$/'],
             'from' => ['sometimes', 'nullable', 'string', 'max:64'],
         ]);
@@ -177,6 +180,26 @@ class MobileVoiceController extends MobileController
             if ($contact === null || ! $this->contactReachable($contact, $userId)) {
                 return $this->fail('contact_not_found', 'Contact not found.', 404);
             }
+        } elseif ($request->filled('number')) {
+            $e164 = \App\Library\Messaging\E164Normalizer::normalize(trim((string) $request->input('number')));
+
+            if ($e164 === null) {
+                return $this->fail('invalid_destination', 'Enter a valid phone number including the country code.', 422);
+            }
+
+            $region = \App\Library\Contacts\ContactPhone::regionFor($business);
+            $forms = \App\Library\Contacts\ContactPhone::candidates($e164, $region);
+            $existing = $forms === [] ? collect() : Contacts::query()->where('business_id', $business->id)->whereIn('phone', $forms)->orderBy('id')->get();
+
+            // A number that IS a saved contact is called as that contact. If that contact is one this person may not reach, typing the
+            // number must not get around it.
+            foreach ($existing as $candidate) {
+                if (! $this->contactReachable($candidate, $userId)) {
+                    return $this->fail('contact_not_found', 'Contact not found.', 404);
+                }
+            }
+            $contact = $existing->first();
+            $number = $contact === null ? $e164 : null;
         } else {
             $box = ChatBox::query()->where('uid', $request->input('conversation_uid'))->where('business_id', $business->id)->first();
 
@@ -412,7 +435,10 @@ class MobileVoiceController extends MobileController
             'id' => (string) $call->uid,
             'direction' => $inbound ? 'inbound' : 'outbound',
             'status' => $call->status,
-            'ui_state' => ['requested' => 'connecting', 'initiated' => 'ringing', 'answered' => 'connected', 'ended' => 'ended', 'failed' => 'failed'][$call->status] ?? 'connecting',
+            // An inbound call that a phone has claimed is still "connecting" until Telnyx confirms the bridge: never "connected" before that.
+            'ui_state' => $inbound && $call->status === 'initiated' && $call->claimed_leg_id !== null
+                ? 'connecting'
+                : (['requested' => 'connecting', 'initiated' => 'ringing', 'answered' => 'connected', 'ended' => 'ended', 'failed' => 'failed'][$call->status] ?? 'connecting'),
             'channel' => $call->channel,
             'outcome' => $call->outcome,
             'failure_code' => $call->failure_code,

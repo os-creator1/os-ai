@@ -130,11 +130,12 @@ describe('inbound call', () => {
     expect(leg.answered).toBe(0);
   });
 
-  it('hangs up a leg the server does not say is ringing this person, and never answers it', async () => {
+  it('never answers OR rejects a leg the server does not say is ringing this person (a pre-answer hang-up is USER_BUSY for the shared leg)', async () => {
     const a = api({ callsIncoming: jest.fn(async () => []) }); await mount(a);
     const leg = new FakeLeg();
     await act(async () => { client.ring(leg); });
-    await waitFor(() => expect(leg.hungUp).toBe(1));
+    await waitFor(() => expect(a.callsIncoming).toHaveBeenCalled());
+    expect(leg.hungUp).toBe(0);
     expect(leg.answered).toBe(0);
     expect(screen.queryByTestId('call-overlay')).toBeNull();
   });
@@ -197,7 +198,24 @@ describe('outbound call (staff-first)', () => {
     const stray = new FakeLeg();
     await act(async () => { client.ring(stray); });
     expect(stray.answered).toBe(0);
-    expect(stray.hungUp).toBe(1);
+    expect(stray.hungUp).toBe(0); // ignored, not rejected: a USER_BUSY here could end a call another phone is answering
+  });
+});
+
+describe('the in-app softphone and the native call layer on one credential', () => {
+  it('with the native layer installed, an invitation on the app\'s own socket is never answered, shown or rejected by the app', async () => {
+    const { nativeCalls } = require('../src/calling/native/registry');
+    nativeCalls.setActive(true);
+    try {
+      const a = api(); await mount(a);
+      const leg = new FakeLeg();
+      await act(async () => { client.ring(leg); });
+      await act(async () => { await Promise.resolve(); });
+      expect(leg.answered).toBe(0);
+      expect(leg.hungUp).toBe(0);
+      expect(a.callsIncoming).not.toHaveBeenCalled();
+      expect(screen.queryByTestId('call-overlay')).toBeNull();
+    } finally { nativeCalls.setActive(false); }
   });
 });
 

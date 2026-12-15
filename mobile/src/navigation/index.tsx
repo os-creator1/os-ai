@@ -14,6 +14,7 @@ import { CallsScreen } from '../screens/CallsScreen';
 import { ContactProfileScreen } from '../screens/ContactProfileScreen';
 import { ConversationDetailScreen } from '../screens/ConversationDetailScreen';
 import { ConversationsScreen } from '../screens/ConversationsScreen';
+import { AddContactScreen } from '../screens/AddContactScreen';
 import { NewConversationScreen } from '../screens/NewConversationScreen';
 import { EmailThreadScreen } from '../screens/EmailThreadScreen';
 import { ActivityScreen } from '../screens/ActivityScreen';
@@ -150,6 +151,7 @@ export function Navigation() {
             <Stack.Screen name="OpportunityDetail" component={OpportunityDetailScreen} />
             <Stack.Screen name="NewOpportunity" component={NewOpportunityScreen} options={{ presentation: 'modal' }} />
             <Stack.Screen name="EmailThread" component={EmailThreadScreen} />
+            <Stack.Screen name="AddContact" component={AddContactScreen} options={{ presentation: 'modal' }} />
             <Stack.Screen name="NewConversation" component={NewConversationScreen} options={{ presentation: 'modal' }} />
             {__DEV__ ? (
               <>

@@ -4,7 +4,7 @@ export type LiveCall = {
   channel: string | null; outcome: string | null; failure_code: string | null; hangup_cause?: string | null; answered_at: string | null; ended_at: string | null; duration_seconds: number | null;
   contact: { uid: string; name: string | null; phone: string } | null; caller: string | null;
 };
-export type PlaceTarget = { contact_uid: string } | { conversation_uid: string };
+export type PlaceTarget = { contact_uid: string } | { conversation_uid: string } | { number: string };
 
 /** "Call me, then call the lead": a request for THIS person to take a call to a new lead. Nothing is dialled until they accept. */
 export type CallInvite = {

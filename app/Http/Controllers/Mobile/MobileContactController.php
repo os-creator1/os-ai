@@ -4,12 +4,19 @@ namespace App\Http\Controllers\Mobile;
 
 use App\Library\Mobile\MobileBusinessAccess;
 use App\Library\Workspace\LocationAccessGuard;
+use App\Library\Contacts\ContactPhone;
+use App\Models\Blacklists;
+use App\Models\ContactGroups;
 use App\Models\Contacts;
+use Illuminate\Support\Facades\Validator;
+use libphonenumber\NumberParseException;
+use libphonenumber\PhoneNumberFormat;
+use libphonenumber\PhoneNumberUtil;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
-/** Read-only Contact profile. Business scope + `view_contact` + `crm` entitlement + the Contact's Location rule. */
+/** Contact profile, and creating a contact from a number the person already has on screen. Business scope + `view_contact` + `crm` entitlement + the Contact's Location rule. */
 class MobileContactController extends MobileController
 {
     public function show(Request $request, string $workspaceUid, string $businessUid, string $uid): JsonResponse
@@ -78,5 +85,100 @@ class MobileContactController extends MobileController
             'custom' => $custom,
             'created_at' => $contact->created_at?->toIso8601String(),
         ]])->header('Cache-Control', 'no-store');
+    }
+
+    /**
+     * Saves a number as a CRM contact of THIS Business (never the phone's address book). The number is the identity: a number that is
+     * already a contact returns THAT contact and nothing is overwritten. This is a manual, one-off save: it does not run automations,
+     * enroll the contact anywhere, or send a welcome message.
+     */
+    public function store(Request $request, string $workspaceUid, string $businessUid): JsonResponse
+    {
+        $resolved = $this->tenant($request, $workspaceUid, $businessUid, MobileBusinessAccess::FEATURE_CRM, 'create_contact');
+
+        if ($resolved === null) {
+            return $this->notFound();
+        }
+
+        [, $business] = $resolved;
+        $v = Validator::make($request->all(), [
+            'phone' => ['required', 'string', 'max:32'],
+            'first_name' => ['nullable', 'string', 'max:80'],
+            'last_name' => ['nullable', 'string', 'max:80'],
+            'email' => ['nullable', 'string', 'email', 'max:190'],
+        ]);
+
+        if ($v->fails()) {
+            return $this->fail('validation_failed', (string) $v->errors()->first(), 422);
+        }
+
+        $util = PhoneNumberUtil::getInstance();
+        try {
+            $parsed = $util->parse(trim((string) $request->input('phone')), null);
+        } catch (NumberParseException) {
+            $parsed = null;
+        }
+
+        if ($parsed === null || ! str_starts_with(trim((string) $request->input('phone')), '+') || ! $util->isValidNumber($parsed)) {
+            return $this->fail('validation_failed', 'Enter a valid phone number including the country code, for example +14155552671.', 422);
+        }
+
+        $e164 = $util->format($parsed, PhoneNumberFormat::E164);
+        $userId = (int) $this->actor($request)->id;
+        $forms = ContactPhone::candidates($e164, ContactPhone::regionFor($business));
+        $existing = Contacts::query()->where('business_id', $business->id)->whereIn('phone', $forms)->orderBy('id')->get();
+
+        foreach ($existing as $candidate) {
+            if ($candidate->location_id !== null) {
+                $location = $candidate->location;
+
+                // Never reveal (or bypass) a contact this person may not see: it is "not found", exactly like the profile.
+                if ($location === null || ! app(LocationAccessGuard::class)->userCanAccessLocation($userId, $location)) {
+                    return $this->notFound();
+                }
+            }
+        }
+
+        if (($found = $existing->first()) !== null) {
+            return $this->created($found, true);
+        }
+
+        if (Blacklists::query()->where('business_id', $business->id)->whereIn('number', $forms)->exists()) {
+            return $this->fail('validation_failed', 'That number is on the do-not-contact list.', 422);
+        }
+
+        $group = ContactGroups::query()->where('business_id', $business->id)->orderBy('id')->first();
+
+        if ($group === null) {
+            return $this->fail('validation_failed', 'This business has no contact list yet. Add a contact on the web first.', 422);
+        }
+
+        $contact = DB::transaction(function () use ($business, $group, $e164, $request) {
+            $contact = Contacts::create([
+                'customer_id' => $group->customer_id,
+                'business_id' => $business->id,
+                'location_id' => Contacts::singleActiveLocationIdFor($business->id),
+                'group_id' => $group->id,
+                'phone' => ltrim($e164, '+'),
+                'status' => 'subscribe',
+            ]);
+            $contact->updateFields(array_filter([
+                'FIRST_NAME' => trim((string) $request->input('first_name', '')),
+                'LAST_NAME' => trim((string) $request->input('last_name', '')),
+                'EMAIL' => trim((string) $request->input('email', '')),
+            ], fn ($x) => $x !== ''));
+
+            return $contact;
+        });
+
+        return $this->created($contact, false);
+    }
+
+    private function created(Contacts $contact, bool $duplicate): JsonResponse
+    {
+        $row = array_values(app(\App\Library\Contacts\ContactDirectory::class)->summaries($contact->business, [(int) $contact->id]))[0] ?? null;
+
+        return response()->json(['data' => ['uid' => $contact->uid, 'name' => $row['name'] ?? null, 'phone' => '+' . ltrim((string) $contact->phone, '+')], 'duplicate' => $duplicate], $duplicate ? 200 : 201)
+            ->header('Cache-Control', 'no-store');
     }
 }

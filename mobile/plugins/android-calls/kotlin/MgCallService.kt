@@ -20,8 +20,20 @@ import com.motiongrove.mobile.R
 class MgCallService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
-    private fun foreground(n: Notification): Boolean {
+    /**
+     * While the phone only RINGS the service is a plain phoneCall one. Once the person has pressed Answer, the call needs the microphone:
+     * Android only lets a service capture audio if it was started as (or upgraded to) a microphone-type one, and it allows that
+     * upgrade only while the person is interacting (they just tapped Answer). So at that moment it is re-declared as phoneCall +
+     * microphone; if the system refuses, it falls back to phoneCall alone and the call continues as before.
+     */
+    private fun foreground(n: Notification, withMic: Boolean = false): Boolean {
         try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && withMic && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                try {
+                    startForeground(CallNotifications.ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+                    return true
+                } catch (_: Throwable) { /* not allowed to hold the microphone type right now: phoneCall alone */ }
+            }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) startForeground(CallNotifications.ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL)
             else startForeground(CallNotifications.ID, n)
             return true
@@ -43,7 +55,7 @@ class MgCallService : Service() {
             return START_NOT_STICKY
         }
         val n = CallNotifications.build(this, e)
-        if (!foreground(n)) {
+        if (!foreground(n, e.state != CallEngine.State.RINGING)) {
             // Not allowed to run as a foreground service right now: the notification alone must still ring.
             CallNotifications.notify(this, n)
             stopSelf()

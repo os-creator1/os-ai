@@ -209,6 +209,13 @@ class MobileVoiceTest extends TestCase
         $this->api('POST', "calls/{$call->uid}/answer")->assertOk()->assertJsonPath('data.id', $call->uid);
         $this->api('POST', "calls/{$call->uid}/answer")->assertStatus(409);
         $this->assertSame([], $this->api('GET', 'calls/incoming')->json('data'));
+        // Claimed is not connected: the phone is told "connecting" until Telnyx confirms the bridge, then "connected".
+        $this->api('GET', "calls/{$call->uid}")->assertOk()->assertJsonPath('data.ui_state', 'connecting');
+        $leg = $call->legs()->where('kind', 'browser')->firstOrFail();
+        $this->hook('evt-bl-1', 'call.answered', (string) $leg->call_control_id)->assertOk();
+        $this->api('GET', "calls/{$call->uid}")->assertOk()->assertJsonPath('data.ui_state', 'connecting');
+        $this->hook('evt-bl-2', 'call.bridged', (string) $leg->call_control_id)->assertOk();
+        $this->api('GET', "calls/{$call->uid}")->assertOk()->assertJsonPath('data.ui_state', 'connected');
         $this->api('POST', "calls/{$call->uid}/hangup")->assertOk();
     }
 
@@ -245,6 +252,46 @@ class MobileVoiceTest extends TestCase
 
         $this->api('POST', "calls/{$uid}/hangup")->assertOk();
         $this->assertContains(BusinessVoiceCall::where('uid', $uid)->value('status'), ['ended', 'failed']);
+    }
+
+    public function test_a_typed_unsaved_number_is_called_without_a_saved_contact_and_a_known_number_uses_its_contact(): void
+    {
+        $this->online();
+        $unsaved = $this->api('POST', 'calls', ['number' => '+1 (202) 555-0143', 'idempotency_key' => 'req-key-unsaved1'])->assertStatus(202);
+        $call = BusinessVoiceCall::where('uid', $unsaved->json('data.id'))->firstOrFail();
+        $this->assertNull($call->contact_id);
+        $this->assertCount(1, $this->dials(true), 'the phone is rung first');
+        $this->assertCount(0, $this->dials(false), 'the number is not dialled until the phone answers');
+
+        $this->api('POST', "calls/{$call->uid}/hangup")->assertOk();
+        $this->api('POST', 'calls', ['number' => '+' . self::PHONE, 'idempotency_key' => 'req-key-known001'])->assertStatus(202);
+        $known = BusinessVoiceCall::where('uid', '!=', $call->uid)->latest('id')->firstOrFail();
+        $this->assertSame($this->contact->id, (int) $known->contact_id);
+    }
+
+    public function test_a_typed_number_is_validated_and_cannot_bypass_contact_access(): void
+    {
+        $this->online();
+        $this->api('POST', 'calls', ['number' => 'not a number', 'idempotency_key' => 'req-key-bad00001'])->assertStatus(422);
+        $this->api('POST', 'calls', ['idempotency_key' => 'req-key-none0001'])->assertStatus(422);
+    }
+
+    public function test_creating_a_contact_from_a_number_saves_to_the_business_once_and_starts_nothing(): void
+    {
+        \Illuminate\Support\Facades\Bus::fake();
+        ContactGroups::query()->where('id', $this->contact->group_id)->update(['business_id' => $this->business->id]);
+        $made = $this->api('POST', 'contacts', ['phone' => '+12025550143', 'first_name' => 'Dana', 'last_name' => 'Lee'])->assertStatus(201);
+        $uid = $made->json('data.id') ?? $made->json('data.uid');
+        $this->assertNotNull($uid);
+        $this->assertSame(1, Contacts::where('business_id', $this->business->id)->where('phone', 'like', '%2025550143')->count());
+
+        $again = $this->api('POST', 'contacts', ['phone' => '+1 (202) 555-0143', 'first_name' => 'Other'])->assertOk();
+        $this->assertTrue($again->json('duplicate'));
+        $this->assertSame(1, Contacts::where('business_id', $this->business->id)->where('phone', 'like', '%2025550143')->count());
+        \Illuminate\Support\Facades\Bus::assertNothingDispatched();
+
+        $this->api('POST', 'contacts', ['phone' => '12025550199'])->assertStatus(422);
+        $this->api('POST', 'contacts', ['phone' => 'abc'])->assertStatus(422);
     }
 
     public function test_tenancy_a_foreign_call_is_a_404_and_a_bad_token_is_401(): void

@@ -166,7 +166,7 @@ describe('signed-in screens', () => {
     const api = fakeApi({ callHistory: jest.fn(async () => history), callNumbers: jest.fn(async () => [{ id: 'n1', number: '+15550000000', primary: true }]) });
     await signedIn(() => <NavigationContainer><CallsScreen /></NavigationContainer>, api);
     await waitFor(() => screen.getByText('Ann Lee'));
-    expect(screen.getByText('+15552220002')).toBeTruthy();
+    expect(screen.getByText('+1 (555) 222-0002')).toBeTruthy();
     expect(screen.getByText('Missed')).toBeTruthy();
 
     await fireEvent.press(screen.getByText('Keypad'));

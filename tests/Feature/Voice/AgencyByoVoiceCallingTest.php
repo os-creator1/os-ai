@@ -193,6 +193,9 @@ class AgencyByoVoiceCallingTest extends TestCase
         $this->assertSame((int) $this->channel->id, (int) $call->agency_prospecting_channel_id);
         $this->assertSame((int) $this->business->id, (int) $call->business_id);
         $this->assertSame(64, strlen((string) $call->transport_account_hash));
+        // The stored caller is the EXTERNAL caller, never the agency's own number the provider routed the call through.
+        $this->assertSame('14155552671', ltrim((string) $call->caller_number, '+'));
+        $this->assertNotSame(ltrim(self::BYO_NUMBER, '+'), ltrim((string) $call->caller_number, '+'));
         $leg = $call->legs()->firstOrFail();
         $this->assertSame('ringing', $leg->status);
         $this->assertNotNull($leg->call_control_id);
@@ -235,6 +238,32 @@ class AgencyByoVoiceCallingTest extends TestCase
         $reject = $this->sent(fn (Request $r) => str_ends_with($r->url(), '/actions/reject'));
         $this->assertCount(1, $reject);
         $this->assertSame('Bearer ' . self::AGENCY_KEY, $reject[0]->header('Authorization')[0]);
+    }
+
+    public function test_a_claim_gives_the_phone_a_bounded_time_and_a_call_whose_audio_never_connects_is_ended_and_both_legs_released(): void
+    {
+        $this->inboundSetup();
+        $this->incoming()->assertOk();
+        $call = BusinessVoiceCall::query()->where('kind', 'inbound')->firstOrFail();
+        $leg = $call->legs()->firstOrFail();
+        $router = app(\App\Library\Voice\Inbound\InboundCallRouter::class);
+
+        $this->assertTrue($router->claim($call, (int) $leg->user_id)['ok']);
+        $deadline = $call->fresh()->ring_deadline_at;
+        $this->assertTrue($deadline->between(now()->addSeconds(20), now()->addSeconds(30)), 'the answer window is about 25s from the claim, not the ring window');
+
+        // The phone never brought its audio up (no call.answered): the sweeper ends it with a distinct, recorded reason.
+        \Illuminate\Support\Facades\Http::fake(['api.telnyx.com/v2/*' => \Illuminate\Support\Facades\Http::response(['data' => ['result' => 'ok']], 200)]);
+        $this->travel(2)->minutes();
+        $this->assertGreaterThan(0, $router->expireStale());
+        $fresh = $call->fresh();
+        $this->assertSame('answer_timeout', $fresh->failure_code);
+        $this->assertSame(\App\Models\BusinessVoiceCall::STATUS_ENDED, $fresh->status);
+        $hangups = $this->sent(fn (Request $r) => str_ends_with($r->url(), '/actions/hangup'));
+        $this->assertNotEmpty($hangups, 'the caller leg and the claimed leg are both released');
+        foreach ($hangups as $r) {
+            $this->assertSame('Bearer ' . self::AGENCY_KEY, $r->header('Authorization')[0]);
+        }
     }
 
     public function test_with_no_saved_choice_an_agency_number_rings_the_app_by_default(): void

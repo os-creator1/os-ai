@@ -35,6 +35,8 @@ internal object CallEngine {
     }
 
     private const val RING_TIMEOUT_MS = 45_000L
+    // Answered but the audio never came up (JavaScript never reported it connected): never stay on "Connecting…" for ever.
+    private const val ANSWER_TIMEOUT_MS = 30_000L
     private const val REMEMBER_ENDED_MS = 120_000L
 
     private val main = Handler(Looper.getMainLooper())
@@ -163,7 +165,15 @@ internal object CallEngine {
             e.state = State.ANSWERED
             e.answeredAt = System.currentTimeMillis()
             timeout?.let { main.removeCallbacks(it) }
-            timeout = null
+            val t = Runnable {
+                val cur = current
+                if (cur != null && cur.callId == callId && cur.state == State.ANSWERED) {
+                    toJs(app, JsEvent("end", callId)) // so JavaScript releases the server call and the audio leg too
+                    end(app, callId, "failed")
+                }
+            }
+            timeout = t
+            main.postDelayed(t, ANSWER_TIMEOUT_MS)
         }
         e.connection?.setActive()
         takeAudio(app)
@@ -207,6 +217,7 @@ internal object CallEngine {
         val e = current ?: return
         if (e.callId != callId) return
         if (e.state == State.RINGING) return
+        synchronized(lock) { timeout?.let { main.removeCallbacks(it) }; timeout = null } // connected: the answer deadline is over
         // The timer counts connected time: it starts when the audio does, not when Answer was pressed.
         if (e.state == State.ANSWERED) e.answeredAt = System.currentTimeMillis()
         e.state = State.ACTIVE

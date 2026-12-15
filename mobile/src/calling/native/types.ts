@@ -39,6 +39,10 @@ export type NativeDeps = {
   clearTimeout: (h: unknown) => void;
   setInterval: (fn: () => void, ms: number) => unknown;
   clearInterval: (h: unknown) => void;
+  /** Test-build diagnostics: one sanitized step name per call lifecycle event (no numbers, names, ids or tokens). */
+  trace?: (step: string) => void;
+  /** Removes the visible notification(s) of a finished call (its uid, or null when it was never verified). Resolves to how many were removed. */
+  cleanup?: (callUid: string | null) => Promise<number>;
 };
 
 /** What a PushKit / FCM wake-up carries that we trust: only an id to key the OS call screen, and the number for the first paint. */

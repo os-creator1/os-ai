@@ -170,6 +170,46 @@ class MobileMessagingTest extends TestCase
         $this->assertFalse($last['retryable']);
     }
 
+    public function test_a_new_conversation_to_an_unsaved_number_sends_once_and_never_forks_the_thread(): void
+    {
+        [$owner, $business, $workspace] = $this->managedTenant();
+        $token = $this->tokenFor($owner);
+        $url = $this->path($workspace, $business, 'conversations');
+
+        $first = $this->mobile($token, 'POST', $url, ['phone' => '+1 (202) 555-0143', 'body' => 'Hi, it is Pat', 'idempotency_key' => (string) Str::uuid(), 'from' => '+14155550199'])->assertCreated();
+        $this->assertCount(1, $this->fakeAdapter->sentRequests);
+        $this->assertSame(0, DB::table('contacts')->where('business_id', $business->id)->count(), 'texting a number does not silently create a contact');
+
+        // A second message to the same number, however it is typed, lands in the SAME thread.
+        $second = $this->mobile($token, 'POST', $url, ['phone' => '+1 (202) 555-0143', 'body' => 'Following up', 'idempotency_key' => (string) Str::uuid()]);
+        $second->assertStatus(201);
+        $this->assertSame($first->json('data.conversation_uid'), $second->json('data.conversation_uid'));
+        $this->assertSame(1, DB::table('chat_boxes')->where('business_id', $business->id)->count());
+
+        // A replayed key is not a second send.
+        $key = (string) Str::uuid();
+        $this->mobile($token, 'POST', $url, ['phone' => '+12025550143', 'body' => 'Once', 'idempotency_key' => $key])->assertCreated();
+        $before = count($this->fakeAdapter->sentRequests);
+        $this->mobile($token, 'POST', $url, ['phone' => '+12025550143', 'body' => 'Once', 'idempotency_key' => $key])->assertCreated();
+        $this->assertCount($before, $this->fakeAdapter->sentRequests);
+
+        $this->mobile($token, 'POST', $url, ['phone' => 'abc', 'body' => 'x', 'idempotency_key' => (string) Str::uuid()])->assertStatus(422);
+    }
+
+    public function test_a_number_from_a_conversation_can_then_be_saved_as_a_contact_once(): void
+    {
+        [$owner, $business, $workspace] = $this->managedTenant();
+        $token = $this->tokenFor($owner);
+        $this->mobile($token, 'POST', $this->path($workspace, $business, 'conversations'), ['phone' => '+12025550143', 'body' => 'Hello', 'idempotency_key' => (string) Str::uuid()])->assertCreated();
+        \App\Models\ContactGroups::query()->firstOrCreate(['business_id' => $business->id], ['customer_id' => $business->customer_id, 'name' => 'g', 'status' => true]);
+
+        $made = $this->mobile($token, 'POST', $this->path($workspace, $business, 'contacts'), ['phone' => '+12025550143', 'first_name' => 'Dana'])->assertCreated();
+        $again = $this->mobile($token, 'POST', $this->path($workspace, $business, 'contacts'), ['phone' => '+1 (202) 555-0143'])->assertOk();
+        $this->assertSame($made->json('data.uid'), $again->json('data.uid'));
+        $this->assertTrue($again->json('duplicate'));
+        $this->assertSame(1, DB::table('contacts')->where('business_id', $business->id)->where('phone', 'like', '%2025550143')->count());
+    }
+
     public function test_the_same_idempotency_key_never_sends_or_bills_twice(): void
     {
         [$owner, $business, $workspace] = $this->managedTenant();

@@ -85,8 +85,10 @@ static NSString *MGString(id value) {
   NSUUID *uuid = callId ? [[NSUUID alloc] initWithUUIDString:callId] : nil;
   BOOL isCall = (uuid != nil);
   NSString *uuidString = (uuid ?: [NSUUID UUID]).UUIDString.lowercaseString;
-  NSString *number = MGString(meta[@"caller_number"]) ?: @"Unknown caller";
-  NSString *name = MGString(meta[@"caller_name"]) ?: number;
+  // The push's caller_number/caller_name describe the provider's routing leg, which is OUR OWN business line: never shown. CallKit gets a
+  // neutral first paint; the JavaScript side replaces it with the server-authenticated caller (name, formatted number) a moment later.
+  NSString *number = @"Incoming call";
+  NSString *name = @"Incoming call";
 
   if (isCall) {
     [RNVoipPushNotificationManager didReceiveIncomingPushWithPayload:payload forType:PKPushTypeVoIP];
