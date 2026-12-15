@@ -1,0 +1,2 @@
+{ "name": "opportunity-detail-visual", "private": true, "type": "module",
+  "dependencies": { "playwright": "1.49.1", "pixelmatch": "6.0.0", "pngjs": "7.0.0" } }

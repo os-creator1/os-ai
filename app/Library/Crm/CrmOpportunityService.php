@@ -14,6 +14,14 @@ use App\Events\Crm\CrmOpportunityWon;
 use App\Library\Crm\Exceptions\CrmRuleException;
 use App\Library\Crm\Exceptions\CrmStageConflictException;
 use App\Models\Business;
+use App\Models\CatalogItem;
+use App\Models\CrmOpportunityFieldChange;
+use App\Models\CrmOpportunityNote;
+use App\Models\User;
+use App\Models\WorkspaceMembership;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Carbon;
 use App\Models\BusinessLocation;
 use App\Models\Contacts;
 use App\Models\CrmOpportunity;
@@ -337,12 +345,14 @@ class CrmOpportunityService
      * automatic update from inbound conversations can respect a customer's own
      * correction.
      *
+     * @param  bool  $requireOpen  the detail page's inline edit refuses a closed deal (checked under the row lock);
+     *                             automation and the legacy route keep writing to closed deals
      * @return bool false when it already had that status
      */
-    public function setContactStatus(CrmOpportunity $opportunity, CrmContactStatus $status, CrmContactStatusSource $source = CrmContactStatusSource::Manual, ?int $actorUserId = null): bool
+    public function setContactStatus(CrmOpportunity $opportunity, CrmContactStatus $status, CrmContactStatusSource $source = CrmContactStatusSource::Manual, ?int $actorUserId = null, bool $requireOpen = false): bool
     {
-        return DB::transaction(function () use ($opportunity, $status, $source, $actorUserId): bool {
-            $locked = $this->lock($opportunity);
+        return DB::transaction(function () use ($opportunity, $status, $source, $actorUserId, $requireOpen): bool {
+            $locked = $requireOpen ? $this->lockOpen($opportunity) : $this->lock($opportunity);
 
             if ($locked->contact_status === $status) {
                 return false;
@@ -367,6 +377,185 @@ class CrmOpportunityService
         }
 
         $opportunity->forceFill(['title' => $this->title($title), 'value_minor' => $valueMinor])->save();
+    }
+
+
+    /** Inline detail edits (the detail page's "saves as you go" card). Each locks the deal and writes one column. */
+    public function rename(CrmOpportunity $opportunity, string $title): void
+    {
+        $title = $this->title($title);
+        $this->writeColumns($opportunity, ['title' => $title]);
+    }
+
+    public function setValue(CrmOpportunity $opportunity, ?int $valueMinor, ?int $actorUserId = null): ?CrmOpportunityFieldChange
+    {
+        if ($valueMinor !== null && ($valueMinor < 0 || $valueMinor > CrmMoney::MAX_MINOR)) {
+            throw new CrmRuleException('Enter a value between 0 and ' . number_format(CrmMoney::MAX_MINOR / 100, 2) . '.');
+        }
+
+        return $this->writeTracked($opportunity, 'value', ['value_minor' => $valueMinor], $actorUserId);
+    }
+
+    public function setEventDate(CrmOpportunity $opportunity, ?string $date, ?int $actorUserId = null): ?CrmOpportunityFieldChange
+    {
+        $parsed = null;
+
+        if ($date !== null && $date !== '') {
+            $parsed = preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) === 1 ? Carbon::createFromFormat('!Y-m-d', $date) : false;
+
+            if ($parsed === false || $parsed->format('Y-m-d') !== $date || $parsed->year < 2000 || $parsed->year > 2100) {
+                throw new CrmRuleException('Choose a valid event date.');
+            }
+        }
+
+        return $this->writeTracked($opportunity, 'event_date', ['event_date' => $parsed], $actorUserId);
+    }
+
+    public function setPackage(CrmOpportunity $opportunity, ?CatalogItem $item, ?int $actorUserId = null): ?CrmOpportunityFieldChange
+    {
+        if ($item !== null) {
+            $isCurrent = (int) $opportunity->catalog_item_id === (int) $item->id;
+
+            if ((int) $item->business_id !== (int) $opportunity->business_id || (! $isCurrent && ! $item->isActive())) {
+                throw new CrmRuleException('Choose one of this Business\'s packages.');
+            }
+        }
+
+        return $this->writeTracked($opportunity, 'package', ['catalog_item_id' => $item?->id], $actorUserId);
+    }
+
+    public function setOwner(CrmOpportunity $opportunity, ?int $userId, ?int $actorUserId = null): ?CrmOpportunityFieldChange
+    {
+        if ($userId !== null && ! $this->eligibleOwners($opportunity->business_id)->contains('id', $userId)) {
+            throw new CrmRuleException('Choose a member of this Business.');
+        }
+
+        return $this->writeTracked($opportunity, 'owner', ['owner_user_id' => $userId], $actorUserId);
+    }
+
+    /**
+     * Active workspace members who can work this Business: members with access to
+     * all of the workspace's Businesses, or assigned to this one.
+     *
+     * @return Collection<int, User>
+     */
+    public function eligibleOwners(int $businessId): Collection
+    {
+        $business = Business::query()->find($businessId);
+
+        if ($business === null) {
+            return collect();
+        }
+
+        $userIds = WorkspaceMembership::query()
+            ->where('workspace_id', $business->workspace_id)
+            ->where('is_active', true)
+            ->whereNull('removed_at')
+            ->where(fn ($q) => $q->where('business_access_scope', 'all')
+                ->orWhereHas('businessAssignments', fn ($a) => $a->where('business_id', $business->id)))
+            ->pluck('user_id');
+
+        // The workspace owner can always work their own Business, membership row or not.
+        if ($business->workspace?->owner_user_id !== null) {
+            $userIds = $userIds->push((int) $business->workspace->owner_user_id);
+        }
+
+        return User::query()->whereIn('id', $userIds->unique()->values())->orderBy('first_name')->orderBy('last_name')->get();
+    }
+
+    /** Appends a note. A repeated `$clientToken` for the same deal returns the note already saved. */
+    public function addNote(CrmOpportunity $opportunity, string $body, ?int $actorUserId, ?string $clientToken = null): CrmOpportunityNote
+    {
+        $body = trim($body);
+
+        if ($body === '' || mb_strlen($body) > CrmOpportunityNote::BODY_MAX) {
+            throw new CrmRuleException('Write a note of up to ' . CrmOpportunityNote::BODY_MAX . ' characters.');
+        }
+
+        if ($clientToken !== null) {
+            $existing = CrmOpportunityNote::query()->where('opportunity_id', $opportunity->id)->where('client_token', $clientToken)->first();
+
+            if ($existing !== null) {
+                return $existing;
+            }
+        }
+
+        try {
+            return CrmOpportunityNote::create([
+                'business_id' => $opportunity->business_id,
+                'opportunity_id' => $opportunity->id,
+                'body' => $body,
+                'author_user_id' => $actorUserId,
+                'client_token' => $clientToken,
+            ]);
+        } catch (QueryException $exception) {
+            $winner = $clientToken === null ? null : CrmOpportunityNote::query()->where('opportunity_id', $opportunity->id)->where('client_token', $clientToken)->first();
+
+            if ($winner === null) {
+                throw $exception;
+            }
+
+            return $winner;
+        }
+    }
+
+    /**
+     * Writes one tracked detail field and, when what it shows really changed,
+     * appends its Activity row in the same transaction (both or neither).
+     *
+     * @param  array<string, mixed>  $columns
+     */
+    private function writeTracked(CrmOpportunity $opportunity, string $field, array $columns, ?int $actorUserId): ?CrmOpportunityFieldChange
+    {
+        return DB::transaction(function () use ($opportunity, $field, $columns, $actorUserId): ?CrmOpportunityFieldChange {
+            $locked = $this->lockOpen($opportunity);
+            $from = $this->fieldLabel($locked, $field);
+            $locked->forceFill($columns)->save();
+            $to = $this->fieldLabel($locked, $field);
+            $opportunity->setRawAttributes($locked->getAttributes(), true);
+
+            if ($from === $to) {
+                return null;
+            }
+
+            return CrmOpportunityFieldChange::create([
+                'business_id' => $locked->business_id,
+                'opportunity_id' => $locked->id,
+                'field' => $field,
+                'from_label' => $from,
+                'to_label' => $to,
+                'actor_user_id' => $actorUserId,
+            ]);
+        });
+    }
+
+    /** What the detail card shows for a tracked field, as frozen into its Activity row. */
+    private function fieldLabel(CrmOpportunity $opportunity, string $field): ?string
+    {
+        $label = match ($field) {
+            'value' => $opportunity->value_minor === null ? null
+                : CrmOpportunityDetail::symbol($opportunity->currency_code ?: Business::query()->whereKey($opportunity->business_id)->value('currency_code')) . number_format($opportunity->value_minor / 100, 2),
+            'event_date' => $opportunity->event_date?->format('M j, Y'),
+            'package' => $opportunity->catalog_item_id === null ? null : CatalogItem::query()->where('business_id', $opportunity->business_id)->whereKey($opportunity->catalog_item_id)->value('name'),
+            'owner' => $opportunity->owner_user_id === null ? null : (function () use ($opportunity): ?string {
+                $user = User::query()->whereKey($opportunity->owner_user_id)->first(['id', 'first_name', 'last_name', 'email']);
+
+                return $user === null ? null : (trim($user->first_name . ' ' . $user->last_name) ?: (string) $user->email);
+            })(),
+            default => throw new \InvalidArgumentException('Untracked field ' . $field),
+        };
+
+        return $label === null || $label === '' ? null : mb_substr((string) $label, 0, CrmOpportunityFieldChange::LABEL_MAX);
+    }
+
+    /** @param array<string, mixed> $columns */
+    private function writeColumns(CrmOpportunity $opportunity, array $columns): void
+    {
+        DB::transaction(function () use ($opportunity, $columns): void {
+            $locked = $this->lock($opportunity);
+            $locked->forceFill($columns)->save();
+            $opportunity->setRawAttributes($locked->getAttributes(), true);
+        });
     }
 
     /** Where a new deal starts: the pipeline's New inquiry, else its first active stage. */

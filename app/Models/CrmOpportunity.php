@@ -33,6 +33,9 @@ use Illuminate\Support\Str;
  * @property ?CrmContactStatusSource $contact_status_source
  * @property string $source
  * @property ?string $lost_reason
+ * @property ?\Illuminate\Support\Carbon $event_date
+ * @property ?int $catalog_item_id
+ * @property ?int $owner_user_id
  */
 class CrmOpportunity extends Model
 {
@@ -60,6 +63,9 @@ class CrmOpportunity extends Model
         'contact_status_changed_at',
         'source',
         'lost_reason',
+        'event_date',
+        'catalog_item_id',
+        'owner_user_id',
         'stage_entered_at',
         'won_at',
         'lost_at',
@@ -68,6 +74,7 @@ class CrmOpportunity extends Model
 
     protected $casts = [
         'value_minor' => 'integer',
+        'event_date' => 'date',
         'status' => CrmOpportunityStatus::class,
         'contact_status' => CrmContactStatus::class,
         'contact_status_source' => CrmContactStatusSource::class,
@@ -145,6 +152,21 @@ class CrmOpportunity extends Model
     public function history(): HasMany
     {
         return $this->hasMany(CrmOpportunityHistory::class, 'opportunity_id')->orderByDesc('id');
+    }
+
+    public function catalogItem(): BelongsTo
+    {
+        return $this->belongsTo(CatalogItem::class, 'catalog_item_id');
+    }
+
+    public function owner(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'owner_user_id');
+    }
+
+    public function notes(): HasMany
+    {
+        return $this->hasMany(CrmOpportunityNote::class, 'opportunity_id')->orderByDesc('id');
     }
 
     public function isOpen(): bool
