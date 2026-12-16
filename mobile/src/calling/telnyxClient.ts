@@ -72,7 +72,21 @@ export function instrumentPeer(call: any, emit: Emit, iceWaitMs: number = ICE_WA
           }, iceWaitMs);
         });
         const done = Promise.resolve(waitIce.call(peer)).finally(() => { if (timer) clearTimeout(timer); });
-        return Promise.race([done, limit]);
+        // The SDK's own wait finishes through a debounce timer. Resolve from the gathering events themselves as well, so completion never
+        // depends on a timer firing (timers can be late or stopped while the app is in the background).
+        let offEvents: () => void = () => undefined;
+        const viaEvents = new Promise<unknown>((resolve) => {
+          const inst = peer.instance;
+          if (!inst || typeof inst.addEventListener !== 'function') return;
+          const finish = (why: string) => { emit(`ICE gathering complete (${why})`); resolve(peer); };
+          if (inst.iceGatheringState === 'complete') { finish('already'); return; }
+          const onState = () => { if (inst.iceGatheringState === 'complete') finish('event'); };
+          const onCand = (ev: { candidate?: unknown }) => { if (!ev?.candidate) finish('end of candidates'); };
+          inst.addEventListener('icegatheringstatechange', onState);
+          inst.addEventListener('icecandidate', onCand);
+          offEvents = () => { try { inst.removeEventListener?.('icegatheringstatechange', onState); inst.removeEventListener?.('icecandidate', onCand); } catch { /* ignore */ } };
+        });
+        return Promise.race([done, limit, viaEvents]).finally(() => { offEvents(); if (timer) clearTimeout(timer); });
       };
     }
     const close = peer.close;

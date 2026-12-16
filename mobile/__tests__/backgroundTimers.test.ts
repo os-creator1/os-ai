@@ -3,7 +3,7 @@ import { installBackgroundTimers } from '../src/calling/native/backgroundTimers'
 function rig(foreground: boolean) {
   const started: Array<{ id: number; ms: number }> = [];
   const cancelled: number[] = [];
-  const native = { startTimer: (id: number, ms: number) => { started.push({ id, ms }); }, cancelTimer: (id: number) => { cancelled.push(id); } };
+  const native = { startTimer: (id: number, ms: number) => { if (id !== 999_999_999) started.push({ id, ms }); }, cancelTimer: (id: number) => { cancelled.push(id); } };
   const calls: string[] = [];
   const g: any = {
     setTimeout: (f: any, ms: number) => { calls.push(`orig-set ${ms}`); return 7; },

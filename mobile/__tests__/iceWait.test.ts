@@ -26,6 +26,19 @@ describe('bounded ICE wait', () => {
     expect(steps.some((s) => /incomplete after 1000ms: answering with 1 candidate/.test(s))).toBe(true);
   });
 
+  it('completes from the gathering events without any timer firing', async () => {
+    const steps: string[] = [];
+    const call = fakeCall(() => new Promise(() => undefined));
+    const listeners: Record<string, Array<(e?: any) => void>> = {};
+    call.peer.instance = { iceGatheringState: 'gathering', addEventListener: (n: string, f: any) => { (listeners[n] ||= []).push(f); }, removeEventListener: () => undefined };
+    instrumentPeer(call, (s) => steps.push(s), 60_000);
+    const p = call.peer.waitForIceGatheringComplete();
+    call.peer.instance.iceGatheringState = 'complete';
+    listeners.icegatheringstatechange.forEach((f) => f());
+    await expect(p).resolves.toBe(call.peer);
+    expect(steps).toContain('ICE gathering complete (event)');
+  });
+
   it('does not delay or log a timeout when ICE completes in time', async () => {
     const steps: string[] = [];
     const call = fakeCall(() => Promise.resolve('ok'));

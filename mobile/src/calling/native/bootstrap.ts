@@ -44,7 +44,7 @@ export function installNativeCalls(): void {
   if (controller || Platform.OS === 'web' || !nativeCallsAvailable()) return;
   // Before anything creates a timer: calls are answered with the app in the background. A timer created while a call is being resolved or
   // is live must be native whatever AppState says: the app can still count as active when the push arrives and pause a moment later.
-  if (backgroundTimersSupported()) installBackgroundTimers(globalThis, undefined, () => AppState.currentState === 'active' && !nativeCalls.busy() && (controller?.activeCount() ?? 0) === 0);
+  if (backgroundTimersSupported()) installBackgroundTimers(globalThis, undefined, () => AppState.currentState === 'active' && !nativeCalls.busy() && (controller?.activeCount() ?? 0) === 0, undefined, (st) => ambientStep(st));
   const ui = createCallKeepUi();
   controller = createNativeCallController({
     ui, loadContext, createApi: createNativeApi, createClient: createTelnyxClient, pushToken: getNativeToken, ensureMic: ensureMicPermission,
