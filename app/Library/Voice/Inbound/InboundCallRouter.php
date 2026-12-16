@@ -332,7 +332,7 @@ final class InboundCallRouter
         foreach ($rows as $row) {
             // A phone is reachable by its wake-up even with no open app; the browser only while its page heartbeats.
             $isPhone = BrowserCredentialProvisioner::isPhoneClient($row->client_key);
-            if (! $isPhone && ($row->presence_at === null || $row->presence_at->lte($fresh))) {
+            if (! $isPhone && ($row->presence_at === null || \Illuminate\Support\Carbon::parse($row->presence_at)->lte($fresh))) {
                 continue;
             }
             $user = User::query()->find($row->user_id);
