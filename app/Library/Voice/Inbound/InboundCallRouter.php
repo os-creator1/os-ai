@@ -225,8 +225,9 @@ final class InboundCallRouter
             $blocked = null;
             if ($active >= (int) $cfg['max_concurrent_per_business'] || $hour >= (int) $cfg['max_per_hour_per_business']) {
                 $blocked = 'limit_reached';
-            } elseif ($from !== null && ($this->isPlatformNumber($from) || $this->isForwardNumber($setting, $from))) {
-                $blocked = 'loop_prevented'; // a call from one of our own numbers (or our forward target) would loop
+            } elseif ($from !== null && (($this->isPlatformNumber($from) && ! $this->isStaffPlacedCall($from, (string) $to)) || $this->isForwardNumber($setting, $from))) {
+                // A call from one of our own numbers (or our forward target) would loop, unless a person on this platform just placed it on purpose.
+                $blocked = 'loop_prevented';
             }
 
             $call = BusinessVoiceCall::create([
@@ -349,6 +350,20 @@ final class InboundCallRouter
         }
 
         return $targets;
+    }
+
+    /**
+     * True when a person on this platform has, within the last two minutes, placed a call from this platform number to this very number (the
+     * CRM / app calling another business's line). A forwarding leg is never a customer call row, so a forward loop is still blocked.
+     */
+    private function isStaffPlacedCall(string $from, string $to): bool
+    {
+        $number = BusinessMessagingNumber::query()->where('phone_number', $from)->value('id');
+
+        return $number !== null && BusinessVoiceCall::query()->where('kind', 'customer')->where('direction', 'outbound')
+            ->where('business_messaging_number_id', $number)->where('to_hash', BusinessVoiceCall::hashDestination($to))
+            ->whereIn('status', [BusinessVoiceCall::STATUS_REQUESTED, BusinessVoiceCall::STATUS_INITIATED, BusinessVoiceCall::STATUS_ANSWERED])
+            ->where('created_at', '>', now()->subMinutes(2))->exists();
     }
 
     private function isPlatformNumber(string $e164): bool
