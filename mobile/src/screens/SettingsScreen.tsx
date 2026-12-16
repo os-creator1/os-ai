@@ -8,6 +8,7 @@ import { useAuth } from '../auth/AuthContext';
 import { useOptionalCalls } from '../calling/CallManager';
 import { requestCallSetupSheet, useCallReadiness } from '../calling/native/accountSetup';
 import { getCallReadiness, openCallingAccountSettings } from '../calling/native/platform';
+import { timerStatusLine } from '../calling/native/backgroundTimers';
 import { runBackgroundSelfTest, selfTestLines } from '../calling/selfTest';
 import { openFullScreenSettings, openNotificationSettings, requestSelfPermissions, retryAccountSetup, getSelfDiagnostics, type MissingStep } from '../calling/native/androidSelf';
 import { Avatar, Button, LargeTitle, ListGroup, ListRow, Pill, SectionHeader, Text } from '../components';
@@ -64,7 +65,7 @@ export function SettingsScreen({ navigation }: Props = {}) {
   const [fixError, setFixError] = useState<string | null>(null);
   const [diagOpen, setDiagOpen] = useState(false);
   const [diag, setDiag] = useState<string[] | null>(null);
-  const loadDiag = useCallback(async () => { const l = await getSelfDiagnostics(); const t = selfTestLines(); setDiag(t.length ? [...l, 'Self-test:', ...t.map((x) => ` ${x}`)] : l); }, []);
+  const loadDiag = useCallback(async () => { const l = [...(await getSelfDiagnostics()), timerStatusLine()]; const t = selfTestLines(); setDiag(t.length ? [...l, 'Self-test:', ...t.map((x) => ` ${x}`)] : l); }, []);
 
   /** One tap = one real attempt, with progress shown and the true outcome (or error) afterwards. Nothing is assumed to have worked. */
   const runFix = async () => {

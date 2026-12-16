@@ -90,12 +90,12 @@ export function createNativeCallController(deps: NativeDeps) {
     entries.delete(e.uuid);
   };
 
-  /** Only when BOTH the audio leg answered and the server says the caller is bridged is the call shown as connected (and timed). */
+  /** Shown as connected (and timed) once the server accepted the claim AND the audio leg answered. */
   const maybeConnected = (e: Entry) => {
     if (e.phase !== 'answering' || !e.sdkAnswered || !e.serverConnected) return;
     e.phase = 'connected';
     if (e.answerTimer) { deps.clearTimeout(e.answerTimer); e.answerTimer = null; }
-    trace(e, 'connected (audio answered and server confirmed the bridge)');
+    trace(e, 'connected (claim accepted and audio answered)');
     ui.setCallConnected(e.uuid);
   };
 
@@ -178,6 +178,10 @@ export function createNativeCallController(deps: NativeDeps) {
       await e.leg.answer();
       trace(e, 'SDK answer resolved');
       e.sdkAnswered = true;
+      // The server already accepted this phone's claim and the provider acknowledged the answer: the call is live. Waiting for a server poll
+      // to say so made the call depend on a timer, which does not run while the app is in the background; the OS then ended a call that was
+      // never marked active. The poll still runs and ends the call if the server reports it over.
+      e.serverConnected = true;
       maybeConnected(e);
     } catch (err) {
       trace(e, `SDK answer failed: ${err instanceof Error ? err.message.slice(0, 60) : 'error'}`);

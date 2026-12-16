@@ -85,15 +85,11 @@ describe('native incoming call controller', () => {
     expect(nativeCalls.handles(CALL.id)).toBe(true);
   });
 
-  it('answering claims with the server FIRST, then answers the audio leg, and reports connected only once the server confirms the bridge', async () => {
-    let state: any = { ui_state: 'ringing' };
-    const t = setup({ detail: async () => state }); const { leg } = await t.ring();
+  it('answering claims with the server FIRST, then answers the audio leg, and is connected as soon as both are done (no timer needed)', async () => {
+    const t = setup(); const { leg } = await t.ring();
     leg.answer.mockImplementation(async () => { t.order.push('audio'); });
     t.answer(); await t.flush();
     expect(t.order).toEqual(['claim', 'audio']);
-    expect(t.ui.setCallConnected).not.toHaveBeenCalled(); // the SDK promise resolving is not a connected call
-    state = { ui_state: 'connected' };
-    await t.tick(1000);
     expect(t.ui.setCallConnected).toHaveBeenCalledWith(UUID);
     t.mute(true); expect(leg.setMuted).toHaveBeenCalledWith(true);
   });
@@ -337,7 +333,8 @@ describe('incoming call lifecycle: timers, connection, identity, cleanup', () =>
 
   it('the server ending a call that is still connecting (bridge failed / caller left) fails it instead of showing connected', async () => {
     let state: any = { ui_state: 'ringing' };
-    const t = setup({ detail: async () => state }); await t.ring();
+    const t = setup({ detail: async () => state }); const { leg } = await t.ring();
+    leg.answer.mockImplementation(() => new Promise(() => undefined)); // audio still coming up
     t.answer(); await t.flush();
     state = { ui_state: 'failed' }; await t.tick(1000);
     expect(t.ui.end).toHaveBeenCalledWith(UUID, 'failed');
@@ -346,6 +343,7 @@ describe('incoming call lifecycle: timers, connection, identity, cleanup', () =>
 
   it('the provider leg ending while connecting is a failure, not "connected"', async () => {
     const t = setup(); const l = await t.ring();
+    l.leg.answer.mockImplementation(() => new Promise(() => undefined)); // audio still coming up
     t.answer(); await t.flush();
     l.state('ended'); await t.flush();
     expect(t.ui.end).toHaveBeenCalledWith(UUID, 'failed');
