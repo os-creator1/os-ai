@@ -31,7 +31,7 @@
   {
    "h": "Choose your photo booth experience",
    "p": [
-    "We rent six booth experiences and a roaming photographer. Pick one, or combine them for a bigger event. Each page below explains what is included and which events it suits best."
+    "We rent seven booth experiences and a roaming photographer. Pick one, or combine them for a bigger event. Each page below explains what is included and which events it suits best."
    ],
    "links": [
     [
@@ -63,6 +63,11 @@
      "roamer-photo-booth",
      "Roamer photo booth in Atlanta",
      "A photographer walks your event and guests get their photos instantly."
+    ],
+    [
+     "scribble-photo-booth",
+     "Scribble photo booth in Atlanta",
+     "Guests draw and write on their own photos."
     ]
    ]
   },

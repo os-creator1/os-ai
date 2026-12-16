@@ -496,6 +496,13 @@
   "src": "media/roamer-booth-attendant-photographing-guests-in-graduation-robes.mp4",
   "w": 576
  },
+ "home_video_scribble": {
+  "h": 702,
+  "kind": "video",
+  "poster": "media/scribble-booth-guests-drawing-on-their-photos-poster.webp",
+  "src": "media/scribble-booth-guests-drawing-on-their-photos.mp4",
+  "w": 464
+ },
  "home_video_swoop": {
   "h": 768,
   "kind": "video",

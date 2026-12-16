@@ -31,7 +31,7 @@ CITIES = ["Atlanta", "Smyrna", "Marietta", "Sandy Springs", "Roswell", "Alpharet
 GENERIC_ANCHORS = re.compile(r"(?i)^(explore more|learn more|read more|see more|view more|more info|click here|"
                              r"view details|get local pricing|explore|details|more|here)$")
 GENERIC_H1 = {"about us", "gallery", "contact us", "blog", "services", "testimonials", "events", "locations", "faq", "contact"}
-SERVICE = re.compile(r"^/(print-photo-booth-1|digital-photo-booth|360-photo-booth|ai-photo-booth|glam-photo-booth|roamer-photo-booth|"
+SERVICE = re.compile(r"^/(print-photo-booth-1|digital-photo-booth|360-photo-booth|ai-photo-booth|glam-photo-booth|roamer-photo-booth|scribble-photo-booth|"
                      r"wedding-photo-booth|corporate-photo-booth|private-events|photo-booth-add-ons)$")
 
 issues = []

@@ -1,13 +1,13 @@
 {
  "home": {
   "title": "Photo Booth Rental in Atlanta, GA & North Metro | Big Bang Fotos",
-  "description": "Atlanta photo booth rental for weddings and corporate events: print, digital, 360, AI, glam and roamer booths with unlimited prints from $175 an hour.",
+  "description": "Atlanta photo booth rental for weddings and corporate events: print, digital, 360, AI, glam, roamer and scribble booths with unlimited prints from $175 an hour.",
   "h1": "Photo Booth Rental in Atlanta, GA & North Metro",
   "sub": "You're the star. We're the sidekick."
  },
  "photo-booth-rental": {
   "title": "Photo Booth Rental in Atlanta, GA | Big Bang Fotos",
-  "description": "Compare six Atlanta photo booth rentals: print, digital, 360, AI, glam and roamer. Custom designs, a professional attendant and rentals from $175 per hour.",
+  "description": "Compare seven Atlanta photo booth rentals: print, digital, 360, AI, glam, roamer and scribble. A professional attendant and rentals from $175 per hour.",
   "h1": "Photo Booth Rental in Atlanta, GA",
   "sub": "Choose your photo booth experience"
  },
@@ -79,7 +79,7 @@
  },
  "about": {
   "title": "About Big Bang Fotos | Atlanta Photo Booth Rental Company",
-  "description": "Meet Big Bang Fotos, the Atlanta photo booth company behind print, digital, 360, AI, glam and roamer booths for weddings, corporate and private events.",
+  "description": "Meet Big Bang Fotos, the Atlanta photo booth company behind print, digital, 360, AI, glam, roamer and scribble booths for weddings and corporate events.",
   "h1": "About Big Bang Fotos, Atlanta Photo Booth Rental",
   "sub": "You're the star. We're the sidekick."
  },
@@ -154,5 +154,11 @@
   "description": "Event photographer in Atlanta for weddings, corporate events, birthdays and family celebrations: candid moments, portraits and party highlights.",
   "h1": "Event Photographer in Atlanta, GA",
   "sub": "Photography for every moment of your event"
+ },
+ "scribble-photo-booth": {
+  "title": "Scribble Photo Booth Rental in Atlanta, GA | Big Bang Fotos",
+  "description": "Scribble photo booth rental in Atlanta: guests draw and write on their own photos, framed in a custom design for your event.",
+  "h1": "Scribble Photo Booth Rental in Atlanta, GA",
+  "sub": "Guests write on their own photos"
  }
 }
