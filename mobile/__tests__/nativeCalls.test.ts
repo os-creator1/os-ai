@@ -244,6 +244,30 @@ describe('native incoming call controller', () => {
     expect(t.ui.end).toHaveBeenCalledWith(UUID, 'failed');
   });
 
+  it('a phone woken with no network for a moment retries the voice session instead of dismissing the call', async () => {
+    const t = setup();
+    (t.api.callSession as jest.Mock).mockRejectedValueOnce(new Error('Network request failed'));
+    void t.c.handleWake(parseWake({ metadata: { call_id: UUID } })!); await t.flush();
+    expect(t.client.connect).not.toHaveBeenCalled();
+    expect(t.ui.end).not.toHaveBeenCalledWith(UUID, 'failed');
+    expect(t.steps.some((x) => /voice session request failed \(attempt 1\)/.test(x))).toBe(true);
+    const retry = t.timers.find((x) => x.ms === 700)!;
+    retry.fn(); await t.flush();
+    expect(t.api.callSession).toHaveBeenCalledTimes(2);
+    expect(t.client.connect).toHaveBeenCalledTimes(1);
+    expect(t.ui.end).not.toHaveBeenCalledWith(UUID, 'failed');
+  });
+
+  it('gives up after four failed session requests, says why, and dismisses the call', async () => {
+    const t = setup();
+    (t.api.callSession as jest.Mock).mockRejectedValue(new Error('Network request failed'));
+    void t.c.handleWake(parseWake({ metadata: { call_id: UUID } })!); await t.flush();
+    for (const ms of [700, 1400, 2100]) { t.timers.find((x) => x.ms === ms)!.fn(); await t.flush(); }
+    expect(t.api.callSession).toHaveBeenCalledTimes(4);
+    expect(t.ui.end).toHaveBeenCalledWith(UUID, 'failed');
+    expect(t.steps.some((x) => /own client could not start/.test(x))).toBe(true);
+  });
+
   it('microphone refused: declines on the server instead of answering a silent call', async () => {
     const t = setup({ mic: false }); const { leg } = await t.ring();
     t.answer(); await t.flush();

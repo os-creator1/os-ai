@@ -243,11 +243,24 @@ export function createNativeCallController(deps: NativeDeps) {
       trace(e, 'own SDK client created');
       client.onIncomingLeg((leg) => { void onLeg(e, leg); });
       client.onError(() => undefined);
-      const session = await e.api.callSession();
+      // A phone woken from the background can have no usable network for the first second or two: the request then fails at once.
+      // Retry a few times inside the ring window instead of dismissing a call that would have connected a moment later.
+      let session: { login_token: string } | null = null;
+      let lastErr: unknown = null;
+      for (let attempt = 1; attempt <= 4 && !session; attempt++) {
+        try { session = await e.api.callSession(); } catch (err) {
+          lastErr = err;
+          trace(e, `voice session request failed (attempt ${attempt}): ${err instanceof Error ? err.message.replace(/\d{5,}/g, '#').slice(0, 50) : 'error'}`);
+          if ((e.phase as Entry['phase']) === 'done' || attempt === 4) break;
+          await new Promise<void>((resolve) => { deps.setTimeout(() => resolve(), 700 * attempt); });
+        }
+      }
+      if (!session) throw lastErr ?? new Error('no session');
       if ((e.phase as Entry['phase']) === 'done') { client.disconnect('call ended before the socket opened'); return; }
       client.processPush?.(p.raw);
       await client.connect(session.login_token, { pushToken: deps.pushToken() });
-    } catch {
+    } catch (err) {
+      trace(e, `own client could not start: ${err instanceof Error ? err.message.replace(/\d{5,}/g, '#').slice(0, 50) : 'error'}`);
       finish(e, 'failed'); // offline, expired session, calling unavailable: dismiss rather than ring a call that cannot connect
     }
   };

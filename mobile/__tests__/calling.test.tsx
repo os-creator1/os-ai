@@ -162,6 +162,21 @@ describe('inbound call', () => {
     await fireEvent.press(screen.getByTestId('call-answer'));
     await waitFor(() => expect(leg.answered).toBe(1));
   });
+
+  it('attaches an invitation the line handed to the native layer when nothing there took it, so the screen is never stuck on Connecting audio', async () => {
+    const { nativeCalls } = require('../src/calling/native/registry');
+    nativeCalls.setActive(true);
+    try {
+      const a = api(); await mount(a);
+      const leg = new FakeLeg();
+      await act(async () => { client.ring(leg); }); // offered to the native layer: no native call exists to take it
+      await act(async () => { await exposed.checkIncoming(); });
+      await waitFor(() => expect(screen.queryByText('Connecting audio…')).toBeNull());
+      expect(leg.hungUp).toBe(0);
+      await fireEvent.press(screen.getByTestId('call-answer'));
+      await waitFor(() => expect(leg.answered).toBe(1));
+    } finally { nativeCalls.releaseAll(); nativeCalls.setActive(false); }
+  });
 });
 
 describe('outbound call (staff-first)', () => {

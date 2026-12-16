@@ -328,9 +328,19 @@ export function CallManager({ children, createClient, ensureMic = defaultEnsureM
     const ringing = await api.callsIncoming(scope).catch(() => [] as LiveCall[]);
     if (ringing[0] && !callRef.current && !nativeCalls.handles(ringing[0].id) && !nativeCalls.busy()) {
       const c = ringing[0];
+      // The in-app line may already have received this call's invitation and handed it to the native layer, which never took it (its own
+      // wake-up failed or was dismissed). Nothing owns that leg now, so attach it here: otherwise the screen waits for audio forever.
+      if (!legRef.current) {
+        const t = nativeCalls.takeOffered(null, true);
+        if (t) {
+          const leg = t.leg;
+          legRef.current = leg;
+          legOff.current = leg.onState((st) => { if (st === 'ended' && callRef.current?.phase === 'incoming') finish('Missed call.'); });
+        }
+      }
       setCall({ phase: 'incoming', direction: 'inbound', callUid: c.id, name: c.contact?.name ?? null, phone: c.contact?.phone ?? c.caller, muted: false, connectedAt: null, message: null, legReady: legRef.current !== null });
     }
-  }, [api, scope]);
+  }, [api, scope, finish]);
 
   // ---- "Call me, then call the lead" ---------------------------------------------------------------------------------------------
   const acceptingRef = useRef(false);
