@@ -12,7 +12,8 @@ type Fn = (...a: unknown[]) => void;
 const FIRST_ID = 1_000_000_000;
 let installed = false;
 
-export function installBackgroundTimers(g: any = globalThis, native: Native | null = (NativeModules as any).MGCalls ?? null, foreground: () => boolean = () => AppState.currentState === 'active', onFire: (cb: (id: number) => void) => void = (cb) => { DeviceEventEmitter.addListener('MGCallsTimer', cb); }): boolean {
+export function installBackgroundTimers(g: any = globalThis, nativeArg?: Native | null, foreground: () => boolean = () => AppState.currentState === 'active', onFire: (cb: (id: number) => void) => void = (cb) => { DeviceEventEmitter.addListener('MGCallsTimer', cb); }): boolean {
+  const native: Native | null = nativeArg === undefined ? ((NativeModules as any).MGCalls ?? null) : nativeArg;
   if (installed || !native || typeof native.startTimer !== 'function') return false;
   installed = true;
   const orig = { setTimeout: g.setTimeout, clearTimeout: g.clearTimeout, setInterval: g.setInterval, clearInterval: g.clearInterval };
