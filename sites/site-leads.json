@@ -6,7 +6,8 @@
       "business_name": "Mae Photo Booths LLC",
       "phone": "+16302334716",
       "business_uid": null,
-      "origins": ["https://motiongrovebooth.com", "https://www.motiongrovebooth.com", "https://maephotobooth.com", "https://www.maephotobooth.com"]
+      "origins": ["https://motiongrovebooth.com", "https://www.motiongrovebooth.com", "https://maephotobooth.com", "https://www.maephotobooth.com"],
+      "hosts": ["maephotobooth.com"]
     },
     "bigbangfotos": {
       "business_name": "Big Bang Fotos",
