@@ -67,3 +67,13 @@ describe('background timers', () => {
     expect(r.calls).toContain('orig-clear 7');
   });
 });
+
+describe('native side of the background timers', () => {
+  it('is in the Kotlin template that every build is generated from (the android/ folder is ignored and regenerated)', () => {
+    const fs = require('fs'); const path = require('path');
+    const src = fs.readFileSync(path.join(__dirname, '..', 'plugins', 'android-calls', 'kotlin', 'MgCallsModule.kt'), 'utf8');
+    expect(src).toMatch(/fun startTimer\(id: Int, ms: Double\)/);
+    expect(src).toMatch(/fun cancelTimer\(id: Int\)/);
+    expect(src).toContain('"MGCallsTimer"');
+  });
+});

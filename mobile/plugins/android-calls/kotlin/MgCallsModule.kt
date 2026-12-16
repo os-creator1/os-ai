@@ -7,6 +7,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import androidx.core.app.NotificationManagerCompat
 import com.facebook.react.bridge.Arguments
@@ -37,9 +39,32 @@ class MgCallsModule(private val rc: ReactApplicationContext) : ReactContextBaseJ
         CallEngine.jsEmitter = emitter
     }
 
+    // React Native stops JavaScript timers while no activity is resumed (a call answered from the lock screen or the call screen, or a
+    // runtime started by a push): setTimeout never fires there, which left the audio setup waiting forever. These timers live in native
+    // code and wake JavaScript with an event, so they run in the background too.
+    private val timerHandler = Handler(Looper.getMainLooper())
+    private val timers = java.util.concurrent.ConcurrentHashMap<Int, Runnable>()
+
+    @ReactMethod
+    fun startTimer(id: Int, ms: Double) {
+        val r = Runnable {
+            timers.remove(id)
+            if (rc.hasActiveReactInstance()) {
+                rc.getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java).emit("MGCallsTimer", id)
+            }
+        }
+        timers[id] = r
+        timerHandler.postDelayed(r, ms.toLong().coerceAtLeast(0L))
+    }
+
+    @ReactMethod
+    fun cancelTimer(id: Int) { timers.remove(id)?.let { timerHandler.removeCallbacks(it) } }
+
     override fun invalidate() {
         // Only undo what this instance installed: a newer instance may already have taken over.
         if (CallEngine.jsEmitter === emitter) { CallEngine.jsEmitter = null; CallEngine.jsSubscribed = false }
+        timers.values.forEach { timerHandler.removeCallbacks(it) }
+        timers.clear()
         super.invalidate()
     }
 
