@@ -949,9 +949,8 @@ class InboundCallingTest extends TestCase
     {
         \Illuminate\Support\Facades\Gate::define('place_voice_calls', fn () => false);
 
-        $routes = \Mockery::mock(\App\Library\Workspace\BusinessRouteAccess::class)->makePartial();
-        $routes->shouldReceive('viewedBusinessIdFor')->andReturn((int) $this->business->id);
-        $this->app->instance(\App\Library\Workspace\BusinessRouteAccess::class, $routes);
+        // A real same-Workspace View-As session for the signed-in owner.
+        app(\App\Library\ViewAs\ViewAsManager::class)->start(\App\Models\User::findOrFail($this->customer->user_id), $this->workspace->uid, $this->business->uid);
 
         $this->getJson($this->url('numbers'))->assertForbidden()->assertJsonPath('error.code', 'calling_not_permitted_in_view_as')
             ->assertJsonPath('error.message', fn ($m) => str_contains($m, 'View-As'));
