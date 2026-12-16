@@ -268,7 +268,7 @@ class StaticSiteHostTest extends TestCase
 
         $this->assertSame('zandz360', app(StaticSiteHosts::class)->resolve('zandz360.com')['key']);
         // Hosts that are not confirmed yet stay unmapped.
-        $this->assertNull(app(StaticSiteHosts::class)->resolve('maephotobooth.com'));
+        $this->assertNull(app(StaticSiteHosts::class)->resolve('weddingsandeventsbydaniel.com'));
 
         $home = $this->fetch('https://zandz360.com/');
         $home->assertOk();
@@ -304,5 +304,28 @@ class StaticSiteHostTest extends TestCase
         $this->fetch('https://bigbangfotos.com/robots.txt')->assertOk()->assertSee('Sitemap: https://bigbangfotos.com/sitemap.xml', false);
         $this->fetch('https://bigbangfotos.com/no-such-page/')->assertNotFound();
         $this->fetch('https://www.bigbangfotos.com/photo-booth-rental/')->assertStatus(301)->assertHeader('Location', 'https://bigbangfotos.com/photo-booth-rental/');
+    }
+
+    public function test_the_real_maephotobooth_registration_serves_the_real_site(): void
+    {
+        config([
+            'site_leads.static_root' => base_path('sites'),
+            'site_leads.sites' => json_decode((string) file_get_contents(base_path('sites/site-leads.json')), true)['sites'],
+        ]);
+
+        $this->assertSame('maephotobooth', app(StaticSiteHosts::class)->resolve('maephotobooth.com')['key']);
+
+        $home = $this->fetch('https://maephotobooth.com/');
+        $home->assertOk();
+        $home->assertSee('<link rel="canonical" href="https://maephotobooth.com/">', false);
+        $home->assertSee('Mae Photo Booths', false);
+        // The owner asked for no street address (14 Dec 2026).
+        $home->assertDontSee('Kathleen', false);
+
+        $this->fetch('https://maephotobooth.com/assets/css/site.css')->assertOk();
+        $this->fetch('https://maephotobooth.com/events/wedding-photo-booth-rental/')->assertOk()->assertSee('https://maephotobooth.com/events/wedding-photo-booth-rental/', false);
+        $this->fetch('https://maephotobooth.com/robots.txt')->assertOk()->assertSee('Sitemap: https://maephotobooth.com/sitemap.xml', false);
+        $this->fetch('https://maephotobooth.com/no-such-page/')->assertNotFound();
+        $this->fetch('https://www.maephotobooth.com/contact-us/')->assertStatus(301)->assertHeader('Location', 'https://maephotobooth.com/contact-us/');
     }
 }
