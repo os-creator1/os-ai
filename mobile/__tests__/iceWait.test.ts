@@ -1,0 +1,38 @@
+import { instrumentPeer } from '../src/calling/telnyxClient';
+
+function fakeCall(wait: () => Promise<unknown>, sdp = 'v=0\na=candidate:1 1 udp 1 10.0.0.2 5000 typ host\n') {
+  const peer: any = {
+    instance: { iceGatheringState: 'gathering' },
+    localDescription: { sdp },
+    waitForIceGatheringComplete: wait,
+    attachLocalStream: async () => peer,
+    createAnswer: async () => peer,
+    close: () => undefined,
+  };
+  return { peer, state: 'connecting', hangup: () => undefined };
+}
+
+describe('bounded ICE wait', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  it('lets the answer proceed when ICE never completes, and records the candidate count', async () => {
+    const steps: string[] = [];
+    const call = fakeCall(() => new Promise(() => undefined));
+    instrumentPeer(call, (s) => steps.push(s), 1000);
+    const p = call.peer.waitForIceGatheringComplete();
+    jest.advanceTimersByTime(1000);
+    await expect(p).resolves.toBe(call.peer);
+    expect(steps.some((s) => /incomplete after 1000ms: answering with 1 candidate/.test(s))).toBe(true);
+  });
+
+  it('does not delay or log a timeout when ICE completes in time', async () => {
+    const steps: string[] = [];
+    const call = fakeCall(() => Promise.resolve('ok'));
+    instrumentPeer(call, (s) => steps.push(s), 1000);
+    await call.peer.waitForIceGatheringComplete();
+    jest.advanceTimersByTime(5000);
+    expect(steps.some((s) => /incomplete/.test(s))).toBe(false);
+    expect(steps).toContain('ICE gathering done');
+  });
+});

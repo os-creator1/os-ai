@@ -32,7 +32,9 @@ function who(): string {
 type Emit = (step: string) => void;
 
 /** Watches the peer connection of one call without changing what it does. Best effort: observation must never break a call. */
-function instrumentPeer(call: any, emit: Emit): void {
+export const ICE_WAIT_MS = 4000;
+
+export function instrumentPeer(call: any, emit: Emit, iceWaitMs: number = ICE_WAIT_MS): void {
   try {
     const peer = call?.peer;
     if (!peer || peer.__mgObserved) return;
@@ -54,6 +56,25 @@ function instrumentPeer(call: any, emit: Emit): void {
     wrap('attachLocalStream', 'microphone capture');
     wrap('createAnswer', 'SDP answer creation');
     wrap('waitForIceGatheringComplete', 'ICE gathering');
+    // The SDK waits for an ICE-complete signal with no timeout. On a push-woken background client that signal can
+    // never arrive, which left the call on "Connecting" until the caller gave up. Bound the wait and answer with the
+    // candidates gathered so far; the trace records how many there were.
+    const waitIce = peer.waitForIceGatheringComplete;
+    if (typeof waitIce === 'function') {
+      peer.waitForIceGatheringComplete = () => {
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const limit = new Promise<unknown>((resolve) => {
+          timer = setTimeout(() => {
+            const sdp = String(peer.localDescription?.sdp ?? '');
+            const n = (sdp.match(/^a=candidate:/gm) ?? []).length;
+            emit(`ICE gathering still incomplete after ${iceWaitMs}ms: answering with ${n} candidate(s) (state ${String(peer.instance?.iceGatheringState ?? 'unknown')})`);
+            resolve(peer);
+          }, iceWaitMs);
+        });
+        const done = Promise.resolve(waitIce.call(peer)).finally(() => { if (timer) clearTimeout(timer); });
+        return Promise.race([done, limit]);
+      };
+    }
     const close = peer.close;
     if (typeof close === 'function') {
       peer.close = (...args: unknown[]) => { emit(`peer.close called (state ${String(call.state)}) via ${who()}`); return close(...args); };
