@@ -11,6 +11,7 @@ import type { NativeApi, NativeCtx } from './types';
 import { parseWake } from './wake';
 import { ambientStep, callStep, loadPersistedTraces } from '../callTrace';
 import { dismissCallNotifications } from '../../notifications/callCleanup';
+import { backgroundTimersSupported, installBackgroundTimers } from './backgroundTimers';
 
 export const WAKE_TASK = 'motiongrove-call-wake';
 let controller: NativeCallController | null = null;
@@ -41,6 +42,7 @@ function createNativeApi(ctx: NativeCtx): NativeApi {
  */
 export function installNativeCalls(): void {
   if (controller || Platform.OS === 'web' || !nativeCallsAvailable()) return;
+  if (backgroundTimersSupported()) installBackgroundTimers(); // before anything creates a timer: calls are answered with the app in the background
   const ui = createCallKeepUi();
   controller = createNativeCallController({
     ui, loadContext, createApi: createNativeApi, createClient: createTelnyxClient, pushToken: getNativeToken, ensureMic: ensureMicPermission,
