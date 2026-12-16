@@ -1,8 +1,13 @@
+import { ambientStep, newClientId } from './callTrace';
 import type { LegState, VoiceClient, VoiceLeg } from './voiceClient';
 
 /**
  * Telnyx's React Native WebRTC SDK behind the VoiceClient seam. Required lazily so Jest and the web preview never load the native
  * WebRTC module. Only a short-lived login token is ever passed to it: no SIP password, API key or provider credential is on the phone.
+ *
+ * Every client has its own id and records why it was created, connected and closed. Every leg records the SDK's own lifecycle for its
+ * peer connection (created / microphone / SDP / ICE / closed and by which SDK function) and the provider's hang-up reason, so a call that
+ * "fails to answer" can be told apart from one whose peer was closed underneath it.
  */
 function mapState(s: string): LegState {
   switch (s) {
@@ -13,44 +18,125 @@ function mapState(s: string): LegState {
   }
 }
 
-function wrap(call: any): VoiceLeg {
+const short = (e: unknown) => (e instanceof Error ? e.message : String(e ?? 'error')).replace(/\d{5,}/g, '#').slice(0, 70);
+
+/** Names of the SDK functions that led here (function names only, never arguments or values). */
+function who(): string {
+  try {
+    const lines = String(new Error().stack ?? '').split('\n').slice(3, 7);
+    const names = lines.map((l) => /at (?:async )?(?:[\w$]+\.)?([\w$]+)/.exec(l)?.[1]).filter((n): n is string => !!n && n !== 'who' && n !== 'anonymous');
+    return names.slice(0, 3).join('<') || 'unknown';
+  } catch { return 'unknown'; }
+}
+
+type Emit = (step: string) => void;
+
+/** Watches the peer connection of one call without changing what it does. Best effort: observation must never break a call. */
+function instrumentPeer(call: any, emit: Emit): void {
+  try {
+    const peer = call?.peer;
+    if (!peer || peer.__mgObserved) return;
+    peer.__mgObserved = true;
+    emit(`peer present (instance ${peer.instance ? 'created' : 'MISSING'})`);
+    const wrap = (name: string, label: string) => {
+      const orig = peer[name];
+      if (typeof orig !== 'function') return;
+      peer[name] = (...args: unknown[]) => {
+        emit(`${label} started`);
+        let r: unknown;
+        try { r = orig(...args); } catch (e) { emit(`${label} threw: ${short(e)}`); throw e; }
+        if (r && typeof (r as Promise<unknown>).then === 'function') {
+          return (r as Promise<unknown>).then((v) => { emit(`${label} done`); return v; }, (e) => { emit(`${label} failed: ${short(e)}`); throw e; });
+        }
+        return r;
+      };
+    };
+    wrap('attachLocalStream', 'microphone capture');
+    wrap('createAnswer', 'SDP answer creation');
+    wrap('waitForIceGatheringComplete', 'ICE gathering');
+    const close = peer.close;
+    if (typeof close === 'function') {
+      peer.close = (...args: unknown[]) => { emit(`peer.close called (state ${String(call.state)}) via ${who()}`); return close(...args); };
+    }
+    const hangup = call.hangup;
+    if (typeof hangup === 'function') {
+      call.hangup = (...args: unknown[]) => { emit(`local hangup() called (state ${String(call.state)}) via ${who()}`); return hangup(...args); };
+    }
+    const dispose = call.disposePeer;
+    if (typeof dispose === 'function') {
+      call.disposePeer = (...args: unknown[]) => { emit(`disposePeer called via ${who()}`); return dispose(...args); };
+    }
+  } catch { /* never break a call for diagnostics */ }
+}
+
+function wrap(call: any, clientId: string, extra: (cb: Emit) => void): VoiceLeg {
   const listeners = new Set<(s: LegState) => void>();
-  const onState = (_c: unknown, state: string) => listeners.forEach((l) => l(mapState(state)));
+  const diag = new Set<Emit>();
+  const buffered: string[] = [];
+  const emit: Emit = (step) => {
+    if (buffered.length < 60) buffered.push(step);
+    diag.forEach((cb) => { try { cb(step); } catch { /* ignore */ } });
+  };
+  const onState = (_c: unknown, state: string) => { emit(`sdk call state: ${state}`); listeners.forEach((l) => l(mapState(state))); };
   call.on('telnyx.call.state', onState);
+  extra(emit);
+  instrumentPeer(call, emit);
   return {
     get id() { return String(call.callId); },
+    clientId,
     get direction() { return call.direction === 'outbound' ? 'outbound' as const : 'inbound' as const; },
     get state() { return mapState(call.state); },
-    answer: () => Promise.resolve(call.answer()),
+    answer: () => {
+      emit('sdk answer() called');
+      return Promise.resolve(call.answer()).then(() => { emit('sdk answer() resolved (answer signalling acknowledged)'); }, (e) => { emit(`sdk answer() rejected: ${short(e)}`); throw e; });
+    },
     hangup: () => { try { call.hangup(); } catch { /* already gone */ } },
     setMuted: (m) => { try { m ? call.mute() : call.unmute(); } catch { /* ignore */ } },
     sendDtmf: (d) => Promise.resolve(call.dtmf(d)),
     onState: (cb) => { listeners.add(cb); return () => { listeners.delete(cb); }; },
+    onDiag: (cb) => { buffered.forEach((s) => cb(s)); diag.add(cb); return () => { diag.delete(cb); }; },
   };
 }
 
 export function createTelnyxClient(): VoiceClient {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { TelnyxRTC } = require('@telnyx/react-native-voice-sdk');
+  const id = newClientId();
+  const note = (step: string) => ambientStep(step, id);
   let rtc: any = null;
   const incoming = new Set<(leg: VoiceLeg) => void>();
   const errors = new Set<(m: string) => void>();
+  const legEmits = new Map<string, Emit>(); // provider call id -> that leg's diagnostics emitter (for client-level events)
   let pendingPush: unknown = null;
   let closeDelay = 0;
+  note('client created');
 
   return {
-    processPush(payload: unknown) { pendingPush = payload; },
-    disablePush() { try { rtc?.disablePushNotification?.(); closeDelay = 600; } catch { /* ignore */ } },
+    id,
+    processPush(payload: unknown) { pendingPush = payload; note('wake-up payload handed to this client'); },
+    disablePush() { try { rtc?.disablePushNotification?.(); closeDelay = 600; note('push disabled for this phone'); } catch { /* ignore */ } },
     async connect(loginToken: string, opts?: { pushToken?: string | null }) {
-      rtc?.disconnect?.();
+      if (rtc) { note('connect: closing the previous socket of this client first'); try { rtc.disconnect?.(); } catch { /* ignore */ } }
+      note(`connecting${pendingPush ? ' (with wake-up payload)' : ''}${opts?.pushToken ? ' (push token set)' : ''}`);
       // The wake-up address is passed to Telnyx at login: that is what lets Telnyx push this phone when a call is dialled to it.
       rtc = new TelnyxRTC({ login_token: loginToken, ...(opts?.pushToken ? { pushNotificationDeviceToken: opts.pushToken, pushWhenActive: true } : {}) });
       if (pendingPush) { rtc.processVoIPNotification?.(pendingPush); pendingPush = null; }
-      rtc.on('telnyx.call.incoming', (call: any) => { const leg = wrap(call); incoming.forEach((cb) => cb(leg)); });
-      rtc.on('telnyx.client.error', (e: unknown) => errors.forEach((cb) => cb(e instanceof Error ? e.message : 'Calling connection error')));
+      rtc.on('telnyx.call.incoming', (call: any) => {
+        note('invitation received');
+        const leg = wrap(call, id, (emit) => { legEmits.set(String(call.callId), emit); emit('invitation received on this client'); });
+        incoming.forEach((cb) => cb(leg));
+      });
+      // The provider's own reason when it ends a call underneath us (cause / SIP code), correlated by call: this tells a caller hang-up
+      // from a competing socket or the server cancelling the leg.
+      rtc.on('telnyx.call.remoteEnded', (_uuid: unknown, reason: any) => {
+        const r = `provider ended the call: cause=${String(reason?.cause ?? '?')} code=${String(reason?.causeCode ?? '?')} sip=${String(reason?.sipCode ?? '?')}`;
+        note(r);
+        legEmits.forEach((emit) => emit(r));
+      });
+      rtc.on('telnyx.client.error', (e: unknown) => { note(`client error: ${short(e)}`); errors.forEach((cb) => cb(e instanceof Error ? e.message : 'Calling connection error')); });
       await new Promise<void>((resolve, reject) => {
         const t = setTimeout(() => reject(new Error('Calling did not connect in time.')), 15000);
-        rtc.on('telnyx.client.ready', () => { clearTimeout(t); resolve(); });
+        rtc.on('telnyx.client.ready', () => { clearTimeout(t); note('socket ready'); resolve(); });
         rtc.on('telnyx.client.error', (e: unknown) => { clearTimeout(t); reject(e instanceof Error ? e : new Error('Calling sign-in was refused.')); });
         // connect() rejects when the provider refuses the login (e.g. an expired or invalid token): surface that reason now instead of
         // letting it become an unhandled rejection and a silent 15-second "did not connect in time".
@@ -58,8 +144,9 @@ export function createTelnyxClient(): VoiceClient {
       });
     },
     isConnected() { try { return rtc ? rtc.connected !== false : false; } catch { return false; } },
-    disconnect() {
+    disconnect(reason?: string) {
       const r = rtc; rtc = null;
+      note(`socket closing: ${reason ?? 'no reason given'}`);
       // Give a just-sent "stop waking this phone" frame time to leave before the socket closes.
       const close = () => { try { r?.disconnect(); } catch { /* ignore */ } };
       if (closeDelay > 0) { const t = setTimeout(close, closeDelay); (t as { unref?: () => void }).unref?.(); closeDelay = 0; } else close();

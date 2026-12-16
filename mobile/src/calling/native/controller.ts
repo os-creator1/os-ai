@@ -1,4 +1,5 @@
 import type { VoiceClient, VoiceLeg } from '../voiceClient';
+import { newCallTraceId } from '../callTrace';
 import { formatPhone } from '../phone';
 import { nativeCalls } from './registry';
 import type { NativeApi, NativeCtx, NativeDeps, WakePayload } from './types';
@@ -13,6 +14,8 @@ const WATCH_MS = 2_000;
 const WATCH_ANSWERING_MS = 1_000;
 const PRIVATE_NAME = 'Private number';
 const INCOMING = 'Incoming call';
+// When the in-app line is up it already holds the invitation: wait this long for it before opening a second socket of our own.
+const LINE_WAIT_MS = 4_000;
 
 type Entry = {
   uuid: string;
@@ -32,6 +35,16 @@ type Entry = {
   serverConnected: boolean;
   claimed: boolean; // the server holds this call for THIS phone
   offLeg: (() => void) | null;
+  /** Diagnostics: this call's own trace id and the SDK client it uses (separate from every other call and client). */
+  tid: string;
+  clientId: string | undefined;
+  /** The client was opened for THIS call (closing it ends it) as opposed to the shared in-app line, which a call never closes. */
+  ownsClient: boolean;
+  heldLine: boolean; // this call is using a leg of the in-app line client: the line must not be closed or reconnected meanwhile
+  legEnded: boolean; // the SDK reported the invitation over (its peer connection is closed): it can never be answered
+  offDiag: (() => void) | null;
+  offOffer: (() => void) | null;
+  lineTimer: unknown;
 };
 
 /**
@@ -44,7 +57,9 @@ type Entry = {
  */
 export function createNativeCallController(deps: NativeDeps) {
   const { ui } = deps;
-  const trace = (step: string) => { try { deps.trace?.(step); } catch { /* diagnostics never break a call */ } };
+  const trace = (e: Pick<Entry, 'tid' | 'clientId'> | string, step: string) => {
+    try { typeof e === 'string' ? deps.trace?.(e, step) : deps.trace?.(e.tid, step, e.clientId); } catch { /* diagnostics never break a call */ }
+  };
   const entries = new Map<string, Entry>();
   const seen = new Set<string>(); // wake-up ids already handled (a push can be redelivered)
   const earlyEnds = new Set<string>(); // declined on the OS screen before this process read the wake-up
@@ -56,15 +71,22 @@ export function createNativeCallController(deps: NativeDeps) {
     if (e.watch) deps.clearInterval(e.watch);
     if (e.deadline) deps.clearTimeout(e.deadline);
     if (e.answerTimer) deps.clearTimeout(e.answerTimer);
-    e.watch = e.deadline = e.answerTimer = null;
+    if (e.lineTimer) deps.clearTimeout(e.lineTimer);
+    e.watch = e.deadline = e.answerTimer = e.lineTimer = null;
     e.offLeg?.(); e.offLeg = null;
+    e.offDiag?.(); e.offDiag = null;
+    e.offOffer?.(); e.offOffer = null;
     if (opts.hangupLeg) { try { e.leg?.hangup(); } catch { /* already gone */ } }
     if (e.callUid) nativeCalls.release(e.callUid);
     ui.end(e.uuid, reason);
     // Every presentation of this call goes with it: the OS call screen above and any visible call notification the push drew.
-    void Promise.resolve(deps.cleanup?.(e.callUid)).then((n) => trace(`notification cleanup removed ${n ?? 0}`)).catch(() => undefined);
-    trace(`call ended (${reason}); OS call screen dismissed`);
-    try { e.client?.disconnect(); } catch { /* ignore */ }
+    void Promise.resolve(deps.cleanup?.(e.callUid)).then((n) => trace(e, `notification cleanup removed ${n ?? 0}`)).catch(() => undefined);
+    trace(e, `call ended (${reason}); OS call screen dismissed`);
+    // Only a client opened for THIS call is closed with it. The in-app line is shared by every call and the next one: a finished call
+    // must never disconnect it (that is how an old call's clean-up killed the new call's invitation).
+    if (e.ownsClient) { try { e.client?.disconnect(`call ${e.tid} finished (${reason})`); } catch { /* ignore */ } trace(e, 'its own SDK client closed'); }
+    else if (e.client) trace(e, 'the shared in-app line client was left open');
+    if (e.heldLine) { e.heldLine = false; nativeCalls.releaseLine(); }
     entries.delete(e.uuid);
   };
 
@@ -73,7 +95,7 @@ export function createNativeCallController(deps: NativeDeps) {
     if (e.phase !== 'answering' || !e.sdkAnswered || !e.serverConnected) return;
     e.phase = 'connected';
     if (e.answerTimer) { deps.clearTimeout(e.answerTimer); e.answerTimer = null; }
-    trace('connected (audio answered and server confirmed the bridge)');
+    trace(e, 'connected (audio answered and server confirmed the bridge)');
     ui.setCallConnected(e.uuid);
   };
 
@@ -86,7 +108,7 @@ export function createNativeCallController(deps: NativeDeps) {
     const formatted = number ? formatPhone(number) : '';
     const shown = name ?? (formatted || PRIVATE_NAME);
     ui.updateDisplay(e.uuid, number ?? '', e.ctx.businessName ? `${shown} · ${e.ctx.businessName}` : shown, { name: name ?? (formatted ? '' : PRIVATE_NAME), business: e.ctx.businessName });
-    trace(`caller identified from server (${name ? 'saved contact' : formatted ? 'unsaved number' : 'withheld'})`);
+    trace(e, `caller identified from server (${name ? 'saved contact' : formatted ? 'unsaved number' : 'withheld'})`);
   };
 
   const resolveIdentity = async (e: Entry) => {
@@ -103,8 +125,8 @@ export function createNativeCallController(deps: NativeDeps) {
       if (!e.callUid || e.phase === 'done') return;
       e.api.callDetail(e.callUid).then((d) => {
         if (e.phase === 'done') return;
-        if (d.ui_state === 'ended' || d.ui_state === 'failed') { trace(`server reports the call ${d.ui_state}`); finish(e, e.phase === 'connected' ? 'remote_ended' : e.phase === 'answering' ? 'failed' : 'unanswered', { hangupLeg: true }); }
-        else if (d.ui_state === 'connected' && e.phase === 'ringing') { trace('server: answered by another phone'); finish(e, 'answered_elsewhere'); } // someone else's phone won the claim
+        if (d.ui_state === 'ended' || d.ui_state === 'failed') { trace(e, `server reports the call ${d.ui_state}`); finish(e, e.phase === 'connected' ? 'remote_ended' : e.phase === 'answering' ? 'failed' : 'unanswered', { hangupLeg: true }); }
+        else if (d.ui_state === 'connected' && e.phase === 'ringing') { trace(e, 'server: answered by another phone'); finish(e, 'answered_elsewhere'); } // someone else's phone won the claim
         else if (d.ui_state === 'connected' && e.phase === 'answering') { e.serverConnected = true; maybeConnected(e); }
       }).catch(() => undefined);
     }, ms);
@@ -113,90 +135,113 @@ export function createNativeCallController(deps: NativeDeps) {
   const doAnswer = async (e: Entry) => {
     if (e.phase === 'done' || e.phase === 'answering' || e.phase === 'connected' || !e.leg || !e.callUid) return;
     e.phase = 'answering';
-    trace('answer received in JavaScript');
+    trace(e, 'answer received in JavaScript');
     // From here the ring-wait deadline must NOT fire (it would hang up a call that is being answered or already connected).
     if (e.deadline) { deps.clearTimeout(e.deadline); e.deadline = null; }
     const callUid = e.callUid;
     void Promise.resolve(deps.cleanup?.(callUid)).catch(() => undefined); // answering replaces the incoming alert at once
     e.answerTimer = deps.setTimeout(() => {
       if (e.phase !== 'answering') return;
-      trace('answer timed out: audio or bridge did not come up');
+      trace(e, 'answer timed out: audio or bridge did not come up');
       void e.api.hangupCall(callUid).catch(() => undefined); // releases the server call and the caller's leg
       finish(e, 'failed', { hangupLeg: true });
     }, ANSWER_MS);
     watchServer(e, WATCH_ANSWERING_MS);
-    if (!(await deps.ensureMic())) { trace('microphone not allowed'); void e.api.declineCall(callUid).catch(() => undefined); finish(e, 'failed', { hangupLeg: true }); return; }
+    if (!(await deps.ensureMic())) { trace(e, 'microphone not allowed'); void e.api.declineCall(callUid).catch(() => undefined); finish(e, 'failed', { hangupLeg: true }); return; }
+    // The provider may have ended this invitation while the microphone prompt / the server lookup was pending. Its peer connection is
+    // then closed for good (that is exactly "Peer connection not created"): never claim the call, never answer it, never invent a new peer.
+    if (e.legEnded || e.leg.state === 'ended') {
+      trace(e, 'invitation already ended by the provider: not claimed, not answered');
+      void e.api.declineCall(callUid).catch(() => undefined);
+      finish(e, 'unanswered');
+      return;
+    }
     try {
       await e.api.answerCall(callUid); // the one-winner claim, BEFORE any audio
       e.claimed = true;
-      trace('server claim accepted');
+      trace(e, 'server claim accepted');
     } catch {
-      trace('server claim refused (answered elsewhere or no longer ringing)');
+      trace(e, 'server claim refused (answered elsewhere or no longer ringing)');
       finish(e, 'answered_elsewhere'); // 409 (someone else won) or no longer ringing
       return;
     }
     // Declined / ended on the OS screen while the claim was in flight: the server now thinks THIS phone holds the call. Release it.
     if ((e.phase as Entry['phase']) === 'done') { void e.api.hangupCall(callUid).catch(() => undefined); return; }
+    if (e.legEnded || (e.leg.state as string) === 'ended') {
+      trace(e, 'invitation ended while the claim was in flight: releasing the call');
+      void e.api.hangupCall(callUid).catch(() => undefined);
+      finish(e, 'failed');
+      return;
+    }
     try {
-      trace('SDK answer attempted');
+      trace(e, 'SDK answer attempted');
       await e.leg.answer();
-      trace('SDK answer resolved');
+      trace(e, 'SDK answer resolved');
       e.sdkAnswered = true;
       maybeConnected(e);
     } catch (err) {
-      trace(`SDK answer failed: ${err instanceof Error ? err.message.slice(0, 60) : 'error'}`);
+      trace(e, `SDK answer failed: ${err instanceof Error ? err.message.slice(0, 60) : 'error'}`);
       void e.api.hangupCall(callUid).catch(() => undefined);
       finish(e, 'failed', { hangupLeg: true });
     }
   };
 
+  /** Takes ownership of an invitation SYNCHRONOUSLY (state + SDK events subscribed before any await) and then verifies it with the server. */
   const onLeg = async (e: Entry, leg: VoiceLeg) => {
     if (e.phase === 'done' || e.leg) return; // one leg per wake-up
+    e.leg = leg;
+    if (leg.clientId) e.clientId = leg.clientId;
+    if (e.lineTimer) { deps.clearTimeout(e.lineTimer); e.lineTimer = null; }
+    e.offOffer?.(); e.offOffer = null;
+    e.legEnded = leg.state === 'ended';
+    e.offDiag = leg.onDiag ? leg.onDiag((step) => trace(e, `sdk: ${step}`)) : null;
+    e.offLeg = leg.onState((st) => {
+      trace(e, `provider leg state: ${st}`);
+      if (st !== 'ended') return;
+      e.legEnded = true; // its peer connection is closed: it can never be answered
+      if ((e.phase as Entry['phase']) !== 'done') finish(e, e.phase === 'connected' ? 'remote_ended' : e.phase === 'answering' ? 'failed' : 'unanswered');
+    });
+    trace(e, `WebRTC invitation received (${leg.state})`);
+    if (e.legEnded) { finish(e, 'unanswered'); return; }
+
     let ringing: Awaited<ReturnType<NativeApi['callsIncoming']>> = [];
     try { ringing = await e.api.callsIncoming(); } catch { /* treated as not ringing */ }
     if ((e.phase as Entry['phase']) === 'done') return;
     // The server decides which call this is. A call another wake-up (or the in-app softphone) already owns is never taken twice.
-    const mine = ringing.find((c) => !nativeCalls.handles(c.id));
-    if (!mine) { trace('invitation has no ringing server call for this person'); finish(e, 'unanswered'); return; } // never answer a leg the server does not say rings this person
-    e.leg = leg; e.callUid = mine.id; e.phase = e.phase === 'waking' ? 'ringing' : e.phase;
+    const candidates = ringing.filter((c) => !nativeCalls.handles(c.id));
+    trace(e, `${candidates.length} unowned ringing server call(s)`);
+    const mine = candidates[0];
+    if (!mine) {
+      // Not an incoming customer call. If this phone just placed a call, it is the staff-first audio leg of THAT call: the in-app softphone
+      // owns it. Hand it back untouched (never hang it up, never close its client) instead of dismissing it.
+      if (!e.ownsClient && nativeCalls.outboundPending()) {
+        e.offLeg?.(); e.offLeg = null; e.offDiag?.(); e.offDiag = null;
+        if (nativeCalls.handBackToApp(leg)) { trace(e, 'invitation is the outbound staff leg: handed back to the in-app softphone'); e.leg = null; finish(e, 'unanswered'); return; }
+      }
+      trace(e, 'invitation has no ringing server call for this person');
+      finish(e, 'unanswered');
+      return; // never answer a leg the server does not say rings this person
+    }
+    if (e.legEnded) { trace(e, 'invitation ended before the server match finished'); finish(e, 'unanswered'); return; }
+    e.callUid = mine.id; e.phase = e.phase === 'waking' ? 'ringing' : e.phase;
     nativeCalls.own(mine.id);
     if (e.declineRequested) { void e.api.declineCall(mine.id).catch(() => undefined); finish(e, 'declined_elsewhere', { hangupLeg: true }); return; }
-    trace('WebRTC invitation matched to the server call');
+    trace(e, 'WebRTC invitation matched to the server call');
     applyIdentity(e, mine);
-    e.offLeg = leg.onState((st) => {
-      trace(`provider leg state: ${st}`);
-      if (st === 'ended' && (e.phase as Entry['phase']) !== 'done') finish(e, e.phase === 'connected' ? 'remote_ended' : e.phase === 'answering' ? 'failed' : 'unanswered');
-    });
     watchServer(e);
     if (e.answerRequested) void doAnswer(e);
   };
 
-  const handleWake = async (p: WakePayload): Promise<void> => {
-    if (seen.has(p.uuid) || entries.has(p.uuid)) return; // a redelivered push: never a second ring or connection
-    seen.add(p.uuid);
-    if (seen.size > 50) seen.delete(seen.values().next().value as string);
-    nativeCalls.markPending();
-    // First paint is immediate and generic; the verified name replaces it.
-    // The push's own number/name are never shown: Telnyx puts OUR line's number there. Neutral until the server names the caller.
-    trace('native push received');
-    ui.displayIncoming(p.uuid, INCOMING, INCOMING);
-
-    const ctx = await deps.loadContext();
-    if (!ctx) { ui.end(p.uuid, 'failed'); return; } // signed out: nothing may ring
-    const e: Entry = { uuid: p.uuid, ctx, api: deps.createApi(ctx), client: null, leg: null, callUid: null, phase: 'waking', answerRequested: false, watch: null, deadline: null, answerTimer: null, identified: false, sdkAnswered: false, serverConnected: false, claimed: false, offLeg: null };
-    entries.set(p.uuid, e);
-    if (earlyAnswers.delete(p.uuid)) e.answerRequested = true;
-    if (earlyEnds.delete(p.uuid)) e.declineRequested = true;
-    e.deadline = deps.setTimeout(() => { trace('no verified call within the ring window'); finish(e, 'unanswered', { hangupLeg: true }); }, WAIT_FOR_CALL_MS);
-    void resolveIdentity(e); // name the caller now, without waiting for the audio invitation
-
+  /** No in-app line to share: this call opens (and later closes) its own SDK client. */
+  const openOwnClient = async (e: Entry, p: WakePayload) => {
     try {
       const client = deps.createClient();
-      e.client = client;
+      e.client = client; e.ownsClient = true; e.clientId = client.id;
+      trace(e, 'own SDK client created');
       client.onIncomingLeg((leg) => { void onLeg(e, leg); });
       client.onError(() => undefined);
       const session = await e.api.callSession();
-      if ((e.phase as Entry['phase']) === 'done') { client.disconnect(); return; }
+      if ((e.phase as Entry['phase']) === 'done') { client.disconnect('call ended before the socket opened'); return; }
       client.processPush?.(p.raw);
       await client.connect(session.login_token, { pushToken: deps.pushToken() });
     } catch {
@@ -204,10 +249,61 @@ export function createNativeCallController(deps: NativeDeps) {
     }
   };
 
+  const handleWake = async (p: WakePayload): Promise<void> => {
+    if (seen.has(p.uuid) || entries.has(p.uuid)) return; // a redelivered push: never a second ring or connection
+    seen.add(p.uuid);
+    if (seen.size > 50) seen.delete(seen.values().next().value as string);
+    nativeCalls.markPending();
+    const tid = newCallTraceId();
+    // First paint is immediate and generic; the verified name replaces it.
+    // The push's own number/name are never shown: Telnyx puts OUR line's number there. Neutral until the server names the caller.
+    trace(tid, 'native push received');
+    ui.displayIncoming(p.uuid, INCOMING, INCOMING);
+
+    const ctx = await deps.loadContext();
+    if (!ctx) { ui.end(p.uuid, 'failed'); return; } // signed out: nothing may ring
+    const e: Entry = { uuid: p.uuid, ctx, api: deps.createApi(ctx), client: null, leg: null, callUid: null, phase: 'waking', answerRequested: false, watch: null, deadline: null, answerTimer: null, identified: false, sdkAnswered: false, serverConnected: false, claimed: false, offLeg: null, tid, clientId: undefined, ownsClient: false, heldLine: false, legEnded: false, offDiag: null, offOffer: null, lineTimer: null };
+    entries.set(p.uuid, e);
+    if (earlyAnswers.delete(p.uuid)) e.answerRequested = true;
+    if (earlyEnds.delete(p.uuid)) e.declineRequested = true;
+    e.deadline = deps.setTimeout(() => { trace(e, 'no verified call within the ring window'); finish(e, 'unanswered', { hangupLeg: true }); }, WAIT_FOR_CALL_MS);
+    void resolveIdentity(e); // name the caller now, without waiting for the audio invitation
+
+    const line = nativeCalls.line();
+    if (line && line.isConnected?.()) {
+      // Telnyx delivers the invitation to every socket on this credential, so the in-app line already holds it. Adopt THAT leg (and its
+      // peer) rather than opening a competing second socket whose connect/hang-up could end the shared leg.
+      e.client = line; e.clientId = line.id;
+      trace(e, 'in-app line is connected: adopting its invitation (no second socket)');
+      const take = (orSole: boolean) => {
+        if (e.phase === 'done' || e.leg) return true;
+        const t = nativeCalls.takeOffered(p.uuid, orSole);
+        if (!t) return false;
+        e.heldLine = true; nativeCalls.holdLine();
+        trace(e, t.byId ? 'line invitation matched by provider call id' : 'line invitation taken (the only one waiting)');
+        void onLeg(e, t.leg);
+        return true;
+      };
+      if (!take(false)) {
+        e.offOffer = nativeCalls.onOffer(() => { take(false); });
+        e.lineTimer = deps.setTimeout(() => {
+          e.lineTimer = null;
+          if (e.leg || e.phase === 'done') return;
+          e.offOffer?.(); e.offOffer = null;
+          if (take(true)) return;
+          trace(e, 'no invitation on the line: opening its own socket');
+          void openOwnClient(e, p);
+        }, LINE_WAIT_MS);
+      }
+      return;
+    }
+    await openOwnClient(e, p);
+  };
+
   ui.onAnswer((uuid) => {
     const e = entries.get(uuid);
     if (!e) { earlyAnswers.add(uuid); if (earlyAnswers.size > 10) earlyAnswers.delete(earlyAnswers.values().next().value as string); return; }
-    trace('native Answer pressed');
+    trace(e, 'native Answer pressed');
     e.answerRequested = true; // the leg may not have arrived yet: answer as soon as it is verified
     void doAnswer(e);
   });
@@ -234,13 +330,15 @@ export function createNativeCallController(deps: NativeDeps) {
       for (const e of [...entries.values()]) {
         if (e.callUid && (e.phase === 'connected' || e.claimed)) void e.api.hangupCall(e.callUid).catch(() => undefined);
         else if (e.callUid && (e.phase === 'ringing' || e.phase === 'answering')) void e.api.declineCall(e.callUid).catch(() => undefined);
-        e.client?.disablePush?.();
+        if (e.ownsClient) e.client?.disablePush?.();
         finish(e, 'failed', { hangupLeg: true });
       }
       nativeCalls.releaseAll();
       seen.clear(); earlyAnswers.clear(); earlyEnds.clear();
     },
     activeCount: () => entries.size,
+    /** Records a lifecycle step (e.g. an app-state change) in every active call's own trace. */
+    noteAll(step: string) { for (const e of entries.values()) trace(e, step); },
   };
 }
 export type NativeCallController = ReturnType<typeof createNativeCallController>;

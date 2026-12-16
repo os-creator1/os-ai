@@ -42,3 +42,18 @@ No migration. `php artisan config:clear` after deploy. New optional env: `VOICE_
 ## Where the phone's SDK answer can stall (Telnyx React Native Voice SDK 1.2.1)
 
 `Call.answer()` runs four awaits in order, and the SDK puts NO timeout on any of them: (1) `getUserMedia` (microphone), (2) `createAnswer`, (3) `waitForIceGatheringComplete` (resolved by a 1 s debounce on candidate/gathering events, so it never resolves if no such event arrives), (4) `connection.sendAndWait(answer)` (a transaction that is resolved only by a reply with the same id and rejected only when the socket closes). The phone's trace shows `provider leg state: connecting` once step 1 starts and `active` only after step 4, so a trace that ends at `connecting` is a stall inside 1-4, and one that never reaches `connecting` is a stall before the SDK was asked to answer.
+
+## Per-call SDK lifecycle traces
+
+Each incoming call has its own trace id (`C…`) and every SDK client its own id (`K…`); steps from different calls or clients are never mixed.
+The last 5 call traces (and a short list of line events such as app-state changes, reconnects and client create/close) persist across app
+restarts and appear in the line diagnostics.
+
+A trace records: push received, which client the call uses (the shared in-app line is adopted when it is connected, otherwise the call
+opens its own), invitation received/matched, answer requested, microphone capture, SDP answer creation, ICE gathering, answer result,
+every `peer.close` with the SDK function that called it, every local hang-up, and the provider's own hang-up reason
+(`provider ended the call: cause/code/sip`). Phone numbers, ids and tokens are redacted.
+
+How to read it: if a call fails with "Peer connection not created", look just before it for `peer closed (by …)` and
+`provider ended the call`. A provider BYE means Telnyx ended the leg (another socket hung up, or the caller left); `peer closed` with no
+BYE points at a local close. Two different `K…` ids on one call mean a second socket was opened.

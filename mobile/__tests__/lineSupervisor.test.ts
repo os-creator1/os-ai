@@ -204,3 +204,17 @@ describe('ensure() for a tapped Call', () => {
     await expect(t.sup.ensure().result).resolves.toBe('cancelled');
   });
 });
+
+describe('a healthy line that carries a live call is never torn down', () => {
+  it('an app-resume / network / heartbeat reconnect is deferred while busy, and runs when the call is over', async () => {
+    let busy = true;
+    const t = make({ busy: () => busy });
+    t.sup.start(); await flush();
+    expect(t.client.connect).toHaveBeenCalledTimes(1);
+    await t.sup.reconnect('network back'); await flush();
+    expect(t.client.connect).toHaveBeenCalledTimes(1); // connect() would close the socket first, destroying the invitation's peer
+    busy = false;
+    await t.sup.reconnect('network back'); await flush();
+    expect(t.client.connect).toHaveBeenCalledTimes(2);
+  });
+});

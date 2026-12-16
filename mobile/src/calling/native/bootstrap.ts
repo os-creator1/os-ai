@@ -1,4 +1,4 @@
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { createApi } from '../../api/client';
 import * as store from '../../auth/storage';
 import { apiBaseUrl } from '../../config';
@@ -9,7 +9,7 @@ import { getNativeToken } from './token';
 import { nativeCalls } from './registry';
 import type { NativeApi, NativeCtx } from './types';
 import { parseWake } from './wake';
-import { traceIncoming } from '../lineDiagnostics';
+import { ambientStep, callStep, loadPersistedTraces } from '../callTrace';
 import { dismissCallNotifications } from '../../notifications/callCleanup';
 
 export const WAKE_TASK = 'motiongrove-call-wake';
@@ -46,10 +46,14 @@ export function installNativeCalls(): void {
     ui, loadContext, createApi: createNativeApi, createClient: createTelnyxClient, pushToken: getNativeToken, ensureMic: ensureMicPermission,
     setTimeout: (f, ms) => setTimeout(f, ms), clearTimeout: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),
     setInterval: (f, ms) => setInterval(f, ms), clearInterval: (h) => clearInterval(h as ReturnType<typeof setInterval>),
-    trace: (step) => traceIncoming(step),
+    trace: (tid, step, clientId) => { callStep(tid, step, clientId); },
     cleanup: dismissCallNotifications,
   });
   nativeCalls.setActive(true);
+  void loadPersistedTraces();
+  try {
+    AppState.addEventListener('change', (st) => { ambientStep(`app state -> ${st}`); controller?.noteAll(`app state -> ${st}`); });
+  } catch { /* diagnostics only */ }
   void setupCallScreen();
   bindIosAudioSession(ui);
   const wake = (raw: unknown) => { const p = parseWake(raw); if (p && controller) void controller.handleWake(p); return p; };

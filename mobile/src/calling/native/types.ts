@@ -39,8 +39,8 @@ export type NativeDeps = {
   clearTimeout: (h: unknown) => void;
   setInterval: (fn: () => void, ms: number) => unknown;
   clearInterval: (h: unknown) => void;
-  /** Test-build diagnostics: one sanitized step name per call lifecycle event (no numbers, names, ids or tokens). */
-  trace?: (step: string) => void;
+  /** Test-build diagnostics: one sanitized step per call lifecycle event, stored under THAT call's trace id and the SDK client it concerns. */
+  trace?: (callTraceId: string, step: string, clientId?: string) => void;
   /** Removes the visible notification(s) of a finished call (its uid, or null when it was never verified). Resolves to how many were removed. */
   cleanup?: (callUid: string | null) => Promise<number>;
 };

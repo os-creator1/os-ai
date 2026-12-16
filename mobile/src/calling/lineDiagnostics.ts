@@ -1,3 +1,4 @@
+import { callTraceLines } from './callTrace';
 /**
  * Support snapshot of the calling LINE (the connection to the calling provider), separate from permissions. Holds only statuses, counters,
  * timestamps and sanitized messages: never a token, session id, phone number, name or Business detail.
@@ -19,21 +20,6 @@ const blank = (): LineDiag => ({
 });
 
 let snapshot: LineDiag = blank();
-
-/**
- * Step-by-step trace of the LAST incoming call on this phone (test-build diagnostics): which step ran and how many milliseconds after
- * the wake-up. Step names and elapsed times only: never a number, name, id, token or Business detail.
- */
-let trace: { startedAt: number; steps: Array<{ ms: number; step: string }> } = { startedAt: 0, steps: [] };
-export function traceIncoming(step: string, now = Date.now()): void {
-  if (step === 'native push received') trace = { startedAt: now, steps: [] };
-  if (trace.startedAt === 0) trace.startedAt = now;
-  if (trace.steps.length < 40) trace.steps.push({ ms: now - trace.startedAt, step: step.replace(/\d{5,}/g, '#').slice(0, 90) });
-}
-export function incomingTraceLines(): string[] {
-  return trace.steps.length === 0 ? ['Incoming call trace: no incoming call yet'] : ['Incoming call trace (last call):', ...trace.steps.map((t) => `  +${t.ms}ms ${t.step}`)];
-}
-export function resetIncomingTrace(): void { trace = { startedAt: 0, steps: [] }; }
 
 export function setLineDiag(patch: Partial<LineDiag>): void { snapshot = { ...snapshot, ...patch }; }
 export function resetLineDiag(): void { const push = snapshot.nativePush; snapshot = { ...blank(), nativePush: push }; }
@@ -57,6 +43,6 @@ export function lineDiagLines(d: LineDiag = snapshot): string[] {
     `Reconnect attempts: ${d.reconnect.attempts} (total ${d.reconnect.total})${d.reconnect.nextInMs != null ? `, next in ${Math.round(d.reconnect.nextInMs / 1000)}s` : ''}${d.reconnect.reason ? `, last reason: ${d.reconnect.reason}` : ''}`,
     `Last call: ${d.lastCall ? `${d.lastCall.state}${d.lastCall.outcome ? ` outcome=${d.lastCall.outcome}` : ''}${d.lastCall.failure ? ` failure=${d.lastCall.failure}` : ''}${d.lastCall.hangupCause ? ` cause=${d.lastCall.hangupCause}` : ''}${d.lastCall.secsSinceDial != null ? ` after ${d.lastCall.secsSinceDial}s` : ''}` : 'none yet'}`,
     `Native push registration: ${d.nativePush.state}${d.nativePush.error ? ` — ${d.nativePush.error}` : ''}`,
-    ...incomingTraceLines(),
+    ...callTraceLines(),
   ];
 }

@@ -1,4 +1,5 @@
 import type { VoiceClient } from './voiceClient';
+import { ambientStep } from './callTrace';
 import type { VoiceSession } from '../api/voice';
 import { getLineDiag, sanitizeLineError, setLineDiag } from './lineDiagnostics';
 
@@ -156,6 +157,12 @@ export class LineSupervisor {
   reconnect(reason: string): Promise<boolean> {
     if (this.stopped) return Promise.resolve(false);
     if (this.attempt) return this.attempt;
+    // A healthy line that carries a live call (or a call being answered) is never torn down: connect() closes the socket first, and that
+    // would destroy the invitation's peer connection under the person answering it.
+    if (this.status === 'ready' && this.o.client.isConnected?.() !== false && this.o.isBusy?.()) {
+      ambientStep(`reconnect (${reason}) deferred: the line carries a live call`, this.o.client.id);
+      return Promise.resolve(true);
+    }
     this.clearRetry(); this.clearBeat();
     return this.connectNow(reason);
   }
