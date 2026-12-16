@@ -8,6 +8,7 @@ import { useAuth } from '../auth/AuthContext';
 import { useOptionalCalls } from '../calling/CallManager';
 import { requestCallSetupSheet, useCallReadiness } from '../calling/native/accountSetup';
 import { getCallReadiness, openCallingAccountSettings } from '../calling/native/platform';
+import { runBackgroundSelfTest, selfTestLines } from '../calling/selfTest';
 import { openFullScreenSettings, openNotificationSettings, requestSelfPermissions, retryAccountSetup, getSelfDiagnostics, type MissingStep } from '../calling/native/androidSelf';
 import { Avatar, Button, LargeTitle, ListGroup, ListRow, Pill, SectionHeader, Text } from '../components';
 import type { MainTabs, RootStack } from '../navigation/types';
@@ -63,7 +64,7 @@ export function SettingsScreen({ navigation }: Props = {}) {
   const [fixError, setFixError] = useState<string | null>(null);
   const [diagOpen, setDiagOpen] = useState(false);
   const [diag, setDiag] = useState<string[] | null>(null);
-  const loadDiag = useCallback(async () => { setDiag(await getSelfDiagnostics()); }, []);
+  const loadDiag = useCallback(async () => { const l = await getSelfDiagnostics(); const t = selfTestLines(); setDiag(t.length ? [...l, 'Self-test:', ...t.map((x) => ` ${x}`)] : l); }, []);
 
   /** One tap = one real attempt, with progress shown and the true outcome (or error) afterwards. Nothing is assumed to have worked. */
   const runFix = async () => {
@@ -166,6 +167,10 @@ export function SettingsScreen({ navigation }: Props = {}) {
             {callDiagnostics() && calls.mode === 'self'
               ? <ListRow icon={{ name: 'activity' }} title="Call diagnostics (test build)" chevron testID="settings-calls-diag-toggle"
                   onPress={() => { const open = !diagOpen; setDiagOpen(open); if (open) void loadDiag(); }} />
+              : null}
+            {callDiagnostics() && calls.mode === 'self' && diagOpen
+              ? <ListRow icon={{ name: 'play' }} title="Run background self-test" subtitle="Tap, press Home, wait 15s, come back and reopen diagnostics." accent wrap testID="settings-calls-selftest"
+                  onPress={() => { void runBackgroundSelfTest(); }} />
               : null}
             {callDiagnostics() && diagOpen && diag
               ? <View style={s.diag} testID="settings-calls-diag">{diag.map((l, i) => <Text key={i} size={12.5} color={colors.textSecondary} selectable>{l}</Text>)}</View>
