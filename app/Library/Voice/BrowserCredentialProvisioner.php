@@ -20,12 +20,19 @@ final class BrowserCredentialProvisioner
 {
     /** The three kinds of client. Each signs in with its OWN credential so no client is ever rung, pushed or hung up by another's call. */
     public const WEB = 'web';
-    public const CLIENTS = ['web', 'android', 'ios'];
 
-    /** Anything unknown is the browser: a mobile caller that cannot be identified must never share a phone's credential. */
+    /**
+     * `web`, or `android:<device id>` / `ios:<device id>`: every PHONE has its own credential, so two phones of one person never share a call
+     * leg either. Anything unrecognised is the browser: a caller that cannot be identified must never share a phone's credential.
+     */
     public static function normalizeClient(?string $client): string
     {
-        return in_array($client, self::CLIENTS, true) ? (string) $client : self::WEB;
+        return is_string($client) && preg_match('/^(android|ios):[0-9]{1,12}$/', $client) === 1 ? $client : self::WEB;
+    }
+
+    public static function isPhoneClient(?string $client): bool
+    {
+        return self::normalizeClient($client) !== self::WEB;
     }
 
     /** The SIP URI of a specific credential row (the server dials exactly one client). */
@@ -122,7 +129,7 @@ final class BrowserCredentialProvisioner
 
         $response = $this->client($byo)->post(self::API_BASE . '/telephony_credentials', [
             'connection_id' => $byo?->webrtcConnectionId ?? (string) config('messaging.voice.browser.credential_connection_id'),
-            'name' => 'motiongrove-b' . $business->id . '-u' . $userId . ($client === self::WEB ? '' : '-' . $client),
+            'name' => 'motiongrove-b' . $business->id . '-u' . $userId . ($client === self::WEB ? '' : '-' . str_replace(':', '', $client)),
             'tag' => 'motiongrove-browser-calling',
             'expires_at' => $expiresAt->utc()->format('Y-m-d\TH:i:s\Z'),
         ]);

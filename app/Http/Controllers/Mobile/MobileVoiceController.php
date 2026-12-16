@@ -39,15 +39,15 @@ use Illuminate\Support\Facades\Validator;
 class MobileVoiceController extends MobileController
 {
     /**
-     * Which of this person's clients is asking: 'android' or 'ios', from the phone this token was issued to. Each client has its OWN
+     * Which of this person's clients is asking: `android:<id>` / `ios:<id>`, the exact phone this token was issued to. Each client has its OWN
      * calling credential, so a phone is only ever rung (and only ever hung up) by calls meant for it.
      */
     private function clientKey(Request $request): string
     {
         $tokenId = $request->user()?->currentAccessToken()?->id;
-        $platform = $tokenId === null ? null : \App\Models\MobileDevice::query()->where('personal_access_token_id', $tokenId)->value('platform');
+        $device = $tokenId === null ? null : \App\Models\MobileDevice::query()->where('personal_access_token_id', $tokenId)->first(['id', 'platform']);
 
-        return in_array($platform, ['android', 'ios'], true) ? (string) $platform : 'android';
+        return $device === null ? 'android:0' : $device->platform . ':' . $device->id;
     }
 
     /** Start (or refresh) this person's calling session: returns only a short-lived login token for the native WebRTC client. */
@@ -100,6 +100,11 @@ class MobileVoiceController extends MobileController
         $matches = $active !== null && ($byo === null
             ? (int) $active->agency_prospecting_channel_id === 0
             : ((int) $active->agency_prospecting_channel_id === (int) $byo->id && $active->webrtc_connection_id === trim((string) $byo->voice_webrtc_connection_id)));
+
+        // A phone still signed in on the old shared credential must sign in again (its line does so by itself on this answer): only its OWN credential may report it available.
+        if ($matches && $active->client_key !== $this->clientKey($request)) {
+            $matches = false;
+        }
 
         if (! $matches) {
             return $this->fail('browser_session_required', 'Start a calling session first.', 409);

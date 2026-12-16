@@ -331,7 +331,7 @@ final class InboundCallRouter
             ->orderByDesc('presence_at')->get();
         foreach ($rows as $row) {
             // A phone is reachable by its wake-up even with no open app; the browser only while its page heartbeats.
-            $isPhone = in_array($row->client_key, ['android', 'ios'], true);
+            $isPhone = BrowserCredentialProvisioner::isPhoneClient($row->client_key);
             if (! $isPhone && ($row->presence_at === null || $row->presence_at->lte($fresh))) {
                 continue;
             }
