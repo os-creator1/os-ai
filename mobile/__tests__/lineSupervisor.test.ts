@@ -4,7 +4,7 @@ import { getLineDiag, lineDiagLines, resetLineDiag } from '../src/calling/lineDi
 type Err = Error & { status?: number; code?: string };
 const apiErr = (status: number, code: string, msg = 'nope'): Err => Object.assign(new Error(msg), { status, code });
 
-function make(over: { session?: jest.Mock; connect?: jest.Mock; heartbeat?: jest.Mock; busy?: () => boolean; connected?: () => boolean } = {}) {
+function make(over: { session?: jest.Mock; connect?: jest.Mock; heartbeat?: jest.Mock; busy?: () => boolean; connected?: () => boolean; park?: boolean } = {}) {
   const statuses: string[] = [];
   const client: any = {
     connect: over.connect ?? jest.fn(async () => undefined),
@@ -13,7 +13,7 @@ function make(over: { session?: jest.Mock; connect?: jest.Mock; heartbeat?: jest
   };
   const getSession = over.session ?? jest.fn(async () => ({ login_token: 'jwt-secret-token-value-123456789012345', expires_in: 3600, session_id: 'sess-1' }));
   const heartbeat = over.heartbeat ?? jest.fn(async () => ({ available: true }));
-  const sup = new LineSupervisor({ client, getSession, heartbeat, pushToken: () => 'push-token-abc', onStatus: (s) => statuses.push(s), isBusy: over.busy, random: () => 0.5 });
+  const sup = new LineSupervisor({ client, getSession, heartbeat, pushToken: () => 'push-token-abc', onStatus: (s) => statuses.push(s), isBusy: over.busy, parkInBackground: over.park, random: () => 0.5 });
   return { sup, client, getSession, heartbeat, statuses };
 }
 const flush = async () => { for (let i = 0; i < 6; i++) await Promise.resolve(); };
@@ -123,6 +123,39 @@ describe('failure and bounded exponential backoff', () => {
     session.mockResolvedValue({ login_token: 'x', expires_in: 3600, session_id: 's2' } as never);
     t.sup.setForeground(true); await flush();
     expect(t.sup.status).toBe('ready');
+  });
+});
+
+describe('parking in the background (Android)', () => {
+  it('closes the socket cleanly when the app goes to the background, ignores that close, and reconnects on resume', async () => {
+    const t = make({ park: true });
+    t.sup.start(); await flush();
+    t.sup.setForeground(false);
+    t.client.isConnected = () => false; // a disconnected client, as the real one reports after disconnect()
+    expect(t.client.disconnect).toHaveBeenCalledTimes(1);
+    expect(t.sup.status).toBe('off');
+    t.sup.onProviderError('WebSocket closed'); // the close we caused
+    await jest.advanceTimersByTimeAsync(120_000); await flush();
+    expect(t.getSession).toHaveBeenCalledTimes(1);
+    expect(t.heartbeat).toHaveBeenCalledTimes(1);
+    t.sup.setForeground(true); await flush();
+    expect(t.getSession).toHaveBeenCalledTimes(2);
+    expect(t.sup.status).toBe('ready');
+  });
+
+  it('never closes a socket that carries a live call', async () => {
+    const t = make({ park: true, busy: () => true });
+    t.sup.start(); await flush();
+    t.sup.setForeground(false);
+    expect(t.client.disconnect).not.toHaveBeenCalled();
+    expect(t.sup.status).toBe('ready');
+  });
+
+  it('does nothing unless parking is switched on', async () => {
+    const t = make();
+    t.sup.start(); await flush();
+    t.sup.setForeground(false);
+    expect(t.client.disconnect).not.toHaveBeenCalled();
   });
 });
 

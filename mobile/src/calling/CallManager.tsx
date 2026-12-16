@@ -198,6 +198,7 @@ export function CallManager({ children, createClient, ensureMic = defaultEnsureM
       pushToken: () => getNativeToken(),
       onStatus: (s) => setLine(s),
       isBusy: () => (!!callRef.current && callRef.current.phase !== 'ended') || nativeCalls.busy(),
+      parkInBackground: Platform.OS === 'android',
     });
     supRef.current = sup;
     nativeCalls.setLine(client);

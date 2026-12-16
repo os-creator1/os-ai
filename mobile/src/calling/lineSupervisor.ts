@@ -18,6 +18,8 @@ type Opts = {
   onStatus: (s: LineStatus) => void;
   /** True while a call is live: the line is never torn down underneath one. */
   isBusy?: () => boolean;
+  /** Android: close the socket cleanly while the app is in the background, so the provider rings this phone by push instead of into a dead socket. */
+  parkInBackground?: boolean;
   random?: () => number;
 };
 
@@ -30,6 +32,7 @@ export class LineSupervisor {
   status: LineStatus = 'off';
   private stopped = false;
   private foreground = true;
+  private parked = false;
   private attempt: Promise<boolean> | null = null;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private beatTimer: ReturnType<typeof setInterval> | null = null;
@@ -142,7 +145,7 @@ export class LineSupervisor {
 
   /** The provider connection dropped or errored after it was ready: mark it, then reconnect quickly (first retry is immediate-ish). */
   onProviderError(message: string) {
-    if (this.stopped || this.attempt) return; // an attempt in flight reports its own failure
+    if (this.stopped || this.attempt || this.parked) return; // an attempt in flight reports its own failure; a parked socket was closed on purpose
     setLineDiag({ provider: { state: 'closed', error: sanitizeLineError(message), at: Date.now() } });
     // A line that was healthy for a while and drops reconnects at the shortest delay. One that drops right after connecting (two phones
     // signing into the same calling account can displace each other) keeps its growing backoff, so they cannot ping-pong.
@@ -170,8 +173,21 @@ export class LineSupervisor {
   /** App went to the background / came back. Backgrounded apps do not hammer the server; foreground resumes immediately. */
   setForeground(fg: boolean) {
     this.foreground = fg;
-    if (!fg) { this.clearRetry(); return; }
+    if (!fg) {
+      this.clearRetry();
+      // A socket the OS has silently frozen still looks registered to the provider, which then delivers an incoming call into it and
+      // never to the phone the push wakes. Closing it cleanly while nothing is using it makes the push the only way in.
+      if (this.o.parkInBackground && !this.stopped && !this.attempt && !this.o.isBusy?.() && this.o.client.isConnected?.() !== false) {
+        this.parked = true;
+        this.clearBeat();
+        ambientStep('app in background: closing the in-app socket so the push wake-up is the only way in', this.o.client.id);
+        try { this.o.client.disconnect('app in background (the push wakes this phone)'); } catch { /* ignore */ }
+        this.set('off');
+      }
+      return;
+    }
     if (this.stopped) return;
+    if (this.parked) { this.parked = false; this.failures = 0; void this.reconnect('app resumed'); return; }
     if (this.status !== 'ready' || this.o.client.isConnected?.() === false) { this.failures = Math.min(this.failures, 1); void this.reconnect('app resumed'); }
     else if (this.sessionId) { /* healthy: the next heartbeat tick confirms it */ }
   }
