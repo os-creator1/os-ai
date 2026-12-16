@@ -955,4 +955,28 @@ class InboundCallingTest extends TestCase
         $this->getJson($this->url('numbers'))->assertForbidden()->assertJsonPath('error.code', 'calling_not_permitted_in_view_as')
             ->assertJsonPath('error.message', fn ($m) => str_contains($m, 'View-As'));
     }
+
+    public function test_a_call_a_person_just_placed_from_a_platform_number_to_another_line_rings_it_but_a_forward_loop_stays_blocked(): void
+    {
+        $this->setting('browser');
+        $this->online();
+        $to = $this->number->phone_number;
+
+        // No staff-placed call: a call from our own number is still a loop.
+        $this->ring('evt-a', $this->number->phone_number, 'caller-a', $to);
+        $this->assertSame('loop_prevented', BusinessVoiceCall::query()->where('telnyx_call_control_id', 'caller-a')->firstOrFail()->failure_code);
+
+        // A person placed this call on purpose (a customer outbound row from this number to that number): it rings the app.
+        BusinessVoiceCall::create([
+            'uid' => (string) \Illuminate\Support\Str::uuid(), 'kind' => 'customer', 'direction' => 'outbound', 'channel' => 'browser',
+            'business_id' => $this->business->id, 'business_messaging_number_id' => $this->number->id,
+            'to_hash' => BusinessVoiceCall::hashDestination($to), 'status' => BusinessVoiceCall::STATUS_INITIATED,
+        ]);
+        $this->ring('evt-b', $this->number->phone_number, 'caller-b', $to);
+
+        $call = BusinessVoiceCall::query()->where('telnyx_call_control_id', 'caller-b')->firstOrFail();
+        $this->assertNotSame('loop_prevented', $call->failure_code);
+        $this->assertSame(BusinessVoiceCall::STATUS_INITIATED, $call->status);
+        $this->assertGreaterThanOrEqual(1, $call->legs()->where('status', 'ringing')->count(), 'the app/browser is really rung');
+    }
 }
