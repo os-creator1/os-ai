@@ -82,6 +82,7 @@ BOOTHS = [("print-photo-booth-1", "Print photo booth rental in Atlanta", "Print 
           ("360-photo-booth", "360 photo booth rental in Atlanta", "360 booth"),
           ("glam-photo-booth", "Glam black and white photo booth in Atlanta", "Glam B&W booth"),
           ("roamer-photo-booth", "Roamer photo booth in Atlanta", "Roamer booth"),
+          ("scribble-photo-booth", "Scribble photo booth in Atlanta", "Scribble booth"),
           ("ai-photo-booth", "AI photo booth rental in Atlanta", "AI booth")]
 EVENTS = [("wedding-photo-booth", "Wedding photo booth rental in Atlanta", "Weddings"),
           ("corporate-photo-booth", "Corporate photo booth rental in Atlanta", "Corporate events"),
@@ -284,7 +285,7 @@ def jsonld(ctx, extra):
     lb = {"@context": "https://schema.org", "@type": "LocalBusiness", "@id": ORIGIN + "/#business", "name": BIZ["name"],
           "url": ORIGIN + "/", "telephone": BIZ["tel"], "email": BIZ["email"], "priceRange": "From $175 per hour",
           "image": ORIGIN + "/" + MEDIA[mid("logo")]["src"], "logo": ORIGIN + "/" + MEDIA[mid("logo")]["src"],
-          "description": "Photo booth rental in Atlanta, GA: print, digital, 360, AI, glam and roamer photo booths.",
+          "description": "Photo booth rental in Atlanta, GA: print, digital, 360, AI, glam, roamer and scribble photo booths.",
           "address": {"@type": "PostalAddress", "streetAddress": BIZ["street"], "addressLocality": BIZ["city"],
                       "addressRegion": BIZ["region"], "postalCode": BIZ["zip"], "addressCountry": "US"},
           "geo": {"@type": "GeoCoordinates", "latitude": BIZ["lat"], "longitude": BIZ["lng"]},
@@ -382,7 +383,7 @@ def mini_faq(ctx, p):
 HOME_FAQ = [
     ("How do I book a photo booth with Big Bang Fotos?", "Booking takes four steps: select your experience, complete the booking form, sign the contract and pay the retainer. Use the quote form on this page or call (404) 918-1205 and we will check your date."),
     ("How much does a photo booth rental cost?", "Photo booth rentals start at $175 per hour. The final price depends on the booth, the hours and the add-ons you choose, so send us your date and location for a quote."),
-    ("Which photo booths do you offer?", "We offer print, digital, 360, AI, glam black and white and roamer experiences, plus event photography, a keychain station and a trading card experience."),
+    ("Which photo booths do you offer?", "We offer print, digital, 360, AI, glam black and white, roamer and scribble experiences, plus event photography, a keychain station and a trading card experience."),
     ("Do you offer unlimited prints?", "Yes. The print photo booth gives guests unlimited prints throughout the booked service period, according to your package terms."),
     ("How far do you travel?", "We are based in Atlanta and travel up to 75 miles for events. If your venue is farther away, ask us and we will tell you what is possible."),
     ("Is an attendant included?", "Yes. A professional attendant runs your booth and helps guests. Extra attendants are available as an add-on."),
@@ -421,7 +422,7 @@ def build_home():
     why = band('<p class="eyebrow">Why choose Big Bang Fotos</p><h2 class="h2">You\'re the star. We\'re the sidekick.</h2><ul class="checks">'
                '<li>We design the experience around your event, not the other way around.</li>'
                '<li>Every booth has a professional attendant, so you can enjoy your event.</li>'
-               '<li>Six experiences in one place: print, digital, 360, AI, glam and roamer.</li>'
+               '<li>Seven experiences in one place: print, digital, 360, AI, glam, roamer and scribble.</li>'
                '<li>Clear booking: select, complete the form, sign the contract and pay the retainer.</li></ul>', "ink")
     occ = '<section class="band band--cream" id="weddings"><div class="wrap split"><div class="stack"><p class="eyebrow">Every occasion</p><h2 class="h2">Custom designs and keepsakes for every guest</h2>%s<ul class="checks cols2">%s</ul><a class="btn btn--solid" href="%s">%s</a></div>%s</div></section>' % (
         paras(["Weddings, corporate events, brand activations, birthdays, school events and reunions all get a booth designed for them. Build your perfect add-on list:"]),
@@ -507,7 +508,7 @@ def build_hub():
         '<div class="card"><h3>%s, GA</h3><p>%s</p><a class="btn btn--sm" href="%s">%s</a></div>'
         % (esc(n), esc(SEO["locations_%s-ga" % k]["description"]), ctx.url("locations_%s-ga" % k), esc(ANCHOR["locations_%s-ga" % k])) for k, n in CITIES)
     body = (hero_html(ctx, p) + band('<h2 class="h2">Photo booth rental across Atlanta and the north metro</h2>' + paras([
-        "Big Bang Fotos is based in Atlanta, at 650 Ponce De Leon Ave NE, and brings print, digital, 360, AI, glam and roamer photo booths to events up to 75 miles away. Our priority service areas start at Atlanta and Smyrna and run north through Marietta, Sandy Springs, Roswell, Alpharetta and Cumming.",
+        "Big Bang Fotos is based in Atlanta, at 650 Ponce De Leon Ave NE, and brings print, digital, 360, AI, glam, roamer and scribble photo booths to events up to 75 miles away. Our priority service areas start at Atlanta and Smyrna and run north through Marietta, Sandy Springs, Roswell, Alpharetta and Cumming.",
         "Each city page below lists what we book most there, real event spaces and local vendors we suggest, and a map from our Atlanta address. We also serve Decatur, Stone Mountain, Jonesboro and the areas between, so ask us about your venue even if it is not listed."]) + cards, "")
         + '<section class="band band--cream"><div class="wrap stack"><h2 class="h2">Find us on the map</h2><div class="map"><iframe title="Big Bang Fotos on Google Maps" src="%s" loading="lazy"></iframe></div></div></section>' % esc(BIZ["map_embed"])
         + mini_faq(ctx, p) + form_html(ctx))

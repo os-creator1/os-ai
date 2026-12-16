@@ -82,7 +82,7 @@ h1.eyebrow{line-height:1.5}
 /* gallery */
 .gallery{columns:4 220px;column-gap:16px;text-align:left;width:100%}.gallery .frame{break-inside:avoid;margin:0 0 16px}
 .strip{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;width:100%}.strip .frame img{aspect-ratio:3/4;object-fit:cover}
-.videos{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px;align-items:start;width:100%}
+.videos{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px;align-items:start;width:100%}.videos>.frame{width:100%;max-width:440px;margin-inline:auto}
 .lightbox{display:none;position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.94);align-items:center;justify-content:center}.lightbox.open{display:flex}
 .lightbox img{max-width:92vw;max-height:88vh;border:1px solid var(--gold)}.lightbox button{position:absolute;border:1px solid var(--gold);background:var(--black);color:var(--gold-l);width:46px;height:46px;font-size:1.6rem;cursor:pointer;line-height:1}.lb-close{top:18px;right:18px}.lb-prev{left:14px}.lb-next{right:14px}
 /* reviews */
