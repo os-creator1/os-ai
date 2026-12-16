@@ -25,7 +25,29 @@ class AgencyByoVoiceMigrationTest extends TestCase
 
     private function migration(): object
     {
-        return require base_path('database/migrations/2026_11_26_090000_add_byo_voice_to_agency_prospecting_channels.php');
+        $byo = require base_path('database/migrations/2026_11_26_090000_add_byo_voice_to_agency_prospecting_channels.php');
+        $client = require base_path('database/migrations/2027_02_08_100000_separate_calling_credentials_per_client.php');
+
+        // The per-client credential migration builds on this one: it is rolled back first and re-applied last, exactly as `migrate:rollback` orders them.
+        return new class($byo, $client) {
+            public function __construct(private object $byo, private object $client) {}
+
+            public function down(): void
+            {
+                if (Schema::hasColumn('business_voice_browser_credentials', 'client_key')) {
+                    $this->client->down();
+                }
+                $this->byo->down();
+            }
+
+            public function up(): void
+            {
+                $this->byo->up();
+                if (! Schema::hasColumn('business_voice_browser_credentials', 'client_key')) {
+                    $this->client->up();
+                }
+            }
+        };
     }
 
     protected function tearDown(): void
@@ -202,5 +224,24 @@ class AgencyByoVoiceMigrationTest extends TestCase
         $this->assertSame([0, 0], $rows->pluck('agency_prospecting_channel_id')->map(fn ($v) => (int) $v)->all());
         DB::table('business_voice_browser_credentials')->insert($cred(1, 5, 'byo-u1-again'));
         $this->assertSame(3, DB::table('business_voice_browser_credentials')->where('business_id', self::BUSINESS)->count());
+    }
+
+    public function test_per_client_credential_migration_rolls_back_safely_with_phone_credentials_and_reapplies(): void
+    {
+        $client = require base_path('database/migrations/2027_02_08_100000_separate_calling_credentials_per_client.php');
+        $row = fn (string $key, string $sip) => ['business_id' => self::BUSINESS, 'user_id' => 77, 'agency_prospecting_channel_id' => 0, 'client_key' => $key,
+            'telnyx_credential_id' => 'c-' . $sip, 'sip_username' => $sip, 'expires_at' => now()->addDays(5), 'created_at' => now(), 'updated_at' => now()];
+        DB::table('business_voice_browser_credentials')->insert([$row('web', 'webuser'), $row('android:5', 'ph1'), $row('ios:6', 'ph2')]);
+
+        $client->down(); // the old, narrower unique key can be restored even though one person had three credentials
+
+        $this->assertFalse(Schema::hasColumn('business_voice_browser_credentials', 'client_key'));
+        $this->assertSame(['webuser'], DB::table('business_voice_browser_credentials')->where('business_id', self::BUSINESS)->pluck('sip_username')->all(), 'only the browser credential survives; phones re-mint theirs');
+
+        $client->up();
+
+        $this->assertTrue(Schema::hasColumn('business_voice_browser_credentials', 'client_key'));
+        $this->assertSame('web', DB::table('business_voice_browser_credentials')->where('sip_username', 'webuser')->value('client_key'), 'existing credentials become the web credential');
+        $this->assertTrue(Schema::hasColumn('business_voice_call_legs', 'browser_credential_id'));
     }
 }

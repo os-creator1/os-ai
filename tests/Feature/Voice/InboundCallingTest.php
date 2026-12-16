@@ -882,4 +882,77 @@ class InboundCallingTest extends TestCase
         config(['messaging.voice.inbound.enabled' => false]);
         $this->get($page)->assertOk()->assertDontSee('id="mg-softphone"', false);
     }
+
+    // ------------------------------------------------------------------ one credential per client
+
+    private function phoneCredential(string $client = 'android:1'): BusinessVoiceBrowserCredential
+    {
+        return BusinessVoiceBrowserCredential::create([
+            'business_id' => $this->business->id, 'user_id' => $this->customer->user_id, 'agency_prospecting_channel_id' => 0, 'client_key' => $client,
+            'telnyx_credential_id' => 'cred_' . $client, 'sip_username' => 'phone' . str_replace(':', '', $client), 'expires_at' => now()->addDays(30), 'presence_at' => now(),
+        ]);
+    }
+
+    public function test_an_inbound_call_rings_every_eligible_client_on_its_own_credential_and_the_server_ends_the_losers(): void
+    {
+        $this->setting('browser');
+        $this->online();
+        $this->phoneCredential('android:1');
+        $this->phoneCredential('android:2');
+        $this->phoneCredential('ios:3');
+
+        $this->ring()->assertOk()->assertJsonPath('status', 'applied');
+
+        $to = array_map(fn ($r) => $r['to'], $this->dials('browser'));
+        sort($to);
+        $this->assertSame(['sip:gencredabc@sip.telnyx.com', 'sip:phoneandroid1@sip.telnyx.com', 'sip:phoneandroid2@sip.telnyx.com', 'sip:phoneios3@sip.telnyx.com'], $to, 'web and EVERY phone (even two Androids) ring on their OWN credential');
+        $call = $this->inboundCall();
+        $this->assertSame(4, $call->legs()->where('status', 'ringing')->count());
+
+        // The Android phone answers first: it claims ITS leg; the other two legs are ended by the server, not by a client rejecting.
+        $this->assertTrue(app(InboundCallRouter::class)->claim($call, (int) $this->customer->user_id, 'android:1')['ok']);
+        $claimed = $call->legs()->where('status', 'claimed')->first();
+        $this->assertSame(BusinessVoiceBrowserCredential::query()->where('client_key', 'android:1')->value('id'), $claimed->browser_credential_id);
+        $this->assertSame(3, count($this->actions('hangup')), 'the web, the other Android and the iPhone legs were hung up by the server, none by a client');
+        $this->assertFalse(app(InboundCallRouter::class)->claim($call->refresh(), (int) $this->customer->user_id, 'android:2')['ok'], 'the OTHER Android cannot also claim or end the winner\'s call');
+    }
+
+    public function test_a_client_can_only_claim_the_invitation_dialled_to_its_own_credential(): void
+    {
+        $this->setting('browser');
+        $this->online(); // only the web credential exists and rings
+        $this->ring()->assertOk();
+        $call = $this->inboundCall();
+
+        $this->assertSame('call_not_ringing', app(InboundCallRouter::class)->claim($call, (int) $this->customer->user_id, 'android:1')['code'], 'a phone with no invitation cannot claim the browser\'s');
+        $this->assertTrue(app(InboundCallRouter::class)->claim($call->refresh(), (int) $this->customer->user_id, 'web')['ok']);
+    }
+
+    public function test_a_mobile_session_gets_its_own_credential_separate_from_the_browsers(): void
+    {
+        $this->online(); // the web credential
+        $web = BusinessVoiceBrowserCredential::query()->where('client_key', 'web')->firstOrFail();
+        $provisioner = app(\App\Library\Voice\BrowserCredentialProvisioner::class);
+        $before = count($this->sent(fn (Request $r) => str_ends_with($r->url(), '/telephony_credentials')));
+
+        $provisioner->loginSession($this->business, (int) $this->customer->user_id, null, 'ios:3');
+
+        $this->assertSame($before + 1, count($this->sent(fn (Request $r) => str_ends_with($r->url(), '/telephony_credentials'))), 'a new credential was minted for the phone');
+        $this->assertSame(2, BusinessVoiceBrowserCredential::query()->where('business_id', $this->business->id)->count());
+        $this->assertNotNull($web->fresh()->presence_at, 'signing in on the phone does not withdraw the browser\'s presence');
+        // An outbound staff leg for a client dials only that client.
+        $this->assertSame('sip:gencredabc@sip.telnyx.com', $provisioner->sipUriFor($this->business, (int) $this->customer->user_id, null, null, 'ios:3'));
+        $this->assertNull($provisioner->sipUriFor($this->business, (int) $this->customer->user_id, null, null, 'android:9'), 'no credential for a client that never signed in');
+    }
+
+    public function test_a_refused_call_says_why_and_view_as_is_named_without_loosening_permissions(): void
+    {
+        \Illuminate\Support\Facades\Gate::define('place_voice_calls', fn () => false);
+
+        // A real same-Workspace View-As session for the signed-in owner.
+        app(\App\Library\ViewAs\ViewAsManager::class)->start(\App\Models\User::findOrFail($this->customer->user_id), $this->workspace->uid, $this->business->uid);
+
+        $this->getJson($this->url('numbers'))->assertForbidden()->assertJsonPath('error.code', 'calling_not_permitted_in_view_as')
+            ->assertJsonPath('error.message', fn ($m) => str_contains($m, 'View-As'));
+    }
 }

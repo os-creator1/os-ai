@@ -18,16 +18,18 @@ function fakeUi() {
   return { ui, answer: (u = UUID) => l.answer.forEach((f) => f(u)), hangupFromOs: (u = UUID) => l.end.forEach((f) => f(u)), mute: (m: boolean) => l.mute.forEach((f) => f(UUID, m)) };
 }
 
-function fakeLeg() {
+function fakeLeg(id = 'leg-1') {
   let cb: ((s: LegState) => void) | null = null;
-  const leg = { id: 'leg-1', direction: 'inbound' as const, state: 'ringing' as LegState, answer: jest.fn(async () => undefined), hangup: jest.fn(), setMuted: jest.fn(), sendDtmf: jest.fn(async () => undefined), onState: (c: (s: LegState) => void) => { cb = c; return () => { cb = null; }; } };
-  return { leg: leg as VoiceLeg & typeof leg, state: (s: LegState) => cb?.(s) };
+  const diag: Array<(s: string) => void> = [];
+  const leg = { id, clientId: 'Kline1', onDiag: (c: (s: string) => void) => { diag.push(c); return () => undefined; }, direction: 'inbound' as const, state: 'ringing' as LegState, answer: jest.fn(async () => undefined), hangup: jest.fn(), setMuted: jest.fn(), sendDtmf: jest.fn(async () => undefined), onState: (c: (s: LegState) => void) => { cb = c; return () => { cb = null; }; } };
+  return { leg: leg as VoiceLeg & typeof leg, state: (s: LegState) => { (leg as { state: LegState }).state = s; cb?.(s); }, diag: (m: string) => diag.forEach((f) => f(m)) };
 }
 
 function setup(over: { cleanup?: jest.Mock; ctx?: NativeCtx | null; ringing?: any[]; answer?: () => Promise<unknown>; mic?: boolean; connect?: () => Promise<void>; detail?: () => Promise<any> } = {}) {
   const f = fakeUi();
   const order: string[] = [];
   const steps: string[] = [];
+  const tids = new Set<string>();
   const api: NativeApi & Record<string, jest.Mock> = {
     callSession: jest.fn(async () => ({ login_token: 'jwt' })),
     callsIncoming: jest.fn(async () => over.ringing ?? [CALL]),
@@ -43,17 +45,17 @@ function setup(over: { cleanup?: jest.Mock; ctx?: NativeCtx | null; ringing?: an
   const timers: Array<{ fn: () => void; ms: number; id: number; every: boolean }> = [];
   let id = 0;
   const deps: NativeDeps = {
-    ui: f.ui, loadContext: async () => (over.ctx === undefined ? CTX : over.ctx), createApi: () => api, createClient: () => client, pushToken: () => 'wake-token', ensureMic: async () => over.mic ?? true, cleanup: over.cleanup ?? (async () => 0), trace: (st) => { steps.push(st); },
+    ui: f.ui, loadContext: async () => (over.ctx === undefined ? CTX : over.ctx), createApi: () => api, createClient: () => client, pushToken: () => 'wake-token', ensureMic: async () => over.mic ?? true, cleanup: over.cleanup ?? (async () => 0), trace: (tid, st) => { steps.push(st); tids.add(tid); },
     setTimeout: (fn, ms) => { timers.push({ fn, ms, id: ++id, every: false }); return id; }, clearTimeout: (h) => { const i = timers.findIndex((t) => t.id === h); if (i >= 0) timers.splice(i, 1); },
     setInterval: (fn, ms) => { timers.push({ fn, ms, id: ++id, every: true }); return id; }, clearInterval: (h) => { const i = timers.findIndex((t) => t.id === h); if (i >= 0) timers.splice(i, 1); },
   };
   const c = createNativeCallController(deps);
   const flush = async () => { for (let i = 0; i < 8; i++) await Promise.resolve(); };
   const ring = async (leg = fakeLeg()) => { await c.handleWake(parseWake({ metadata: { call_id: UUID, caller_number: '+14155552671' } })!); await flush(); onLeg!(leg.leg); await flush(); return leg; };
-  return { ...f, api, client, c, timers, order, steps, ring, flush, tick: async (ms: number) => { for (const t of [...timers].filter((x) => x.every && x.ms <= ms)) t.fn(); await flush(); } };
+  return { ...f, api, client, c, timers, order, steps, tids, ring, flush, tick: async (ms: number) => { for (const t of [...timers].filter((x) => x.every && x.ms <= ms)) t.fn(); await flush(); } };
 }
 
-beforeEach(() => nativeCalls.releaseAll());
+beforeEach(() => { nativeCalls.releaseAll(); nativeCalls.setLine(null); nativeCalls.setOutbound(null); });
 
 describe('wake-up payloads', () => {
   it('reads PushKit and FCM shapes, keeps only an id and display hints, and ignores anything that is not a call', () => {
@@ -379,5 +381,115 @@ describe('the in-app softphone stays out of native calls', () => {
     expect(nativeCalls.handles('c1')).toBe(true);
     nativeCalls.release('c1');
     expect(nativeCalls.handles('c1')).toBe(false);
+  });
+});
+
+describe('SDK peer lifecycle: one call owns one invitation, one client, one trace', () => {
+  const lineClient = () => ({ id: 'Kline1', isConnected: () => true, connect: jest.fn(), disconnect: jest.fn(), onIncomingLeg: jest.fn(() => () => undefined), onError: jest.fn(() => () => undefined) } as unknown as VoiceClient & { disconnect: jest.Mock });
+  const wake = (t: ReturnType<typeof setup>, uuid = UUID) => t.c.handleWake(parseWake({ metadata: { call_id: uuid } })!);
+
+  it('a provider leg that ends while the server match is pending is never claimed or answered (its peer is closed: "Peer connection not created")', async () => {
+    const t = setup();
+    let release!: (v: any[]) => void;
+    (t.api.callsIncoming as jest.Mock).mockImplementation(() => new Promise((r) => { release = r; }));
+        await wake(t); await t.flush();
+    t.answer(); await t.flush(); // Answer pressed before the invitation is even verified
+    const leg = fakeLeg();
+    const onLeg = (t.client.onIncomingLeg as jest.Mock).mock.calls[0][0];
+    onLeg(leg.leg); await t.flush();
+    leg.state('ended'); // the provider ends the invitation: its peer connection is closed for good
+    release([CALL]); await t.flush();
+    expect(t.api.answerCall).not.toHaveBeenCalled();
+    expect(leg.leg.answer).not.toHaveBeenCalled();
+    expect(t.ui.end).toHaveBeenCalledWith(UUID, 'unanswered');
+  });
+
+  it('adopts the invitation the in-app line already holds: no second socket on the same credential', async () => {
+    const t = setup();
+    const line = lineClient(); nativeCalls.setLine(line);
+    const leg = fakeLeg(UUID);
+    nativeCalls.offerLeg(leg.leg);
+    await wake(t); await t.flush();
+    expect(t.client.connect).not.toHaveBeenCalled(); // no competing client
+    expect(t.api.callSession).not.toHaveBeenCalled();
+    t.answer(); await t.flush();
+    expect(leg.leg.answer).toHaveBeenCalledTimes(1);
+    expect(nativeCalls.lineHeld()).toBe(true);
+    t.hangupFromOs(); await t.flush();
+    expect(line.disconnect).not.toHaveBeenCalled(); // a finished call never closes the shared line
+    expect(nativeCalls.lineHeld()).toBe(false);
+  });
+
+  it('an invitation that reaches the line after the push is matched by its provider call id', async () => {
+    const t = setup();
+    nativeCalls.setLine(lineClient());
+    await wake(t); await t.flush();
+    const other = fakeLeg('someone-else'); const mine = fakeLeg(UUID);
+    nativeCalls.offerLeg(other.leg); nativeCalls.offerLeg(mine.leg); await t.flush();
+    t.answer(); await t.flush();
+    expect(mine.leg.answer).toHaveBeenCalledTimes(1);
+    expect(other.leg.answer).not.toHaveBeenCalled();
+    expect(t.client.connect).not.toHaveBeenCalled();
+  });
+
+  it('opens its own client only when the line never delivers the invitation, and closes only that one', async () => {
+    const t = setup();
+    const line = lineClient(); nativeCalls.setLine(line);
+    await wake(t); await t.flush();
+    expect(t.client.connect).not.toHaveBeenCalled();
+    t.timers.filter((x) => !x.every && x.ms === 4000).forEach((x) => x.fn()); await t.flush();
+    expect(t.client.connect).toHaveBeenCalledTimes(1);
+    (t.client.onIncomingLeg as jest.Mock).mock.calls[0][0](fakeLeg(UUID).leg); await t.flush();
+    t.hangupFromOs(); await t.flush();
+    expect(t.client.disconnect).toHaveBeenCalled();
+    expect(line.disconnect).not.toHaveBeenCalled();
+  });
+
+  it('finishing an old call never touches the client of the next call', async () => {
+    const t = setup();
+    const line = lineClient(); nativeCalls.setLine(line);
+    const first = fakeLeg(UUID); nativeCalls.offerLeg(first.leg);
+    await wake(t); await t.flush();
+    const U2 = '0b1f6a40-5b7e-4c1e-9a53-7c9d3b2f1a22';
+    const second = fakeLeg(U2); nativeCalls.offerLeg(second.leg);
+    (t.api.callsIncoming as jest.Mock).mockResolvedValue([CALL, { ...CALL, id: 'call-uid-0002' }]);
+    await wake(t, U2); await t.flush();
+    first.state('ended'); await t.flush(); // the first call ends
+    expect(line.disconnect).not.toHaveBeenCalled();
+    expect(second.leg.hangup).not.toHaveBeenCalled();
+    expect(second.leg.state).toBe('ringing');
+    expect(t.tids.size).toBe(2); // one trace per call
+  });
+
+  it('an invitation with no server call that is the staff leg of THIS phone\'s outbound call is handed back, not dismissed or hung up', async () => {
+    const t = setup({ ringing: [] });
+    nativeCalls.setLine(lineClient());
+    const adopt = jest.fn(() => true);
+    nativeCalls.setOutbound({ pending: () => true, adopt });
+    const leg = fakeLeg(UUID); nativeCalls.offerLeg(leg.leg);
+    await wake(t); await t.flush();
+    expect(adopt).toHaveBeenCalledWith(leg.leg);
+    expect(leg.leg.hangup).not.toHaveBeenCalled();
+    expect(leg.leg.answer).not.toHaveBeenCalled();
+  });
+
+  it('the line is held (not closable) while a native call uses it', () => {
+    const closed = jest.fn();
+    nativeCalls.holdLine();
+    nativeCalls.whenLineFree(closed);
+    expect(closed).not.toHaveBeenCalled();
+    nativeCalls.releaseLine();
+    expect(closed).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('call correlation never guesses', () => {
+  it('refuses to answer when several server calls could match the invitation', async () => {
+    const t = setup({ ringing: [CALL, { ...CALL, id: 'call-uid-0002' }] });
+    const leg = await t.ring();
+    t.answer(); await t.flush();
+    expect(t.api.answerCall).not.toHaveBeenCalled();
+    expect(leg.leg.answer).not.toHaveBeenCalled();
+    expect(t.steps.some((s) => s.includes('ambiguous'))).toBe(true);
   });
 });

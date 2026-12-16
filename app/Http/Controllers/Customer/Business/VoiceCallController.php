@@ -81,7 +81,7 @@ class VoiceCallController extends CustomerBaseController
         }
 
         try {
-            [$call, $replay] = $placer->place($business, $contact, (int) Auth::id(), $data['idempotency_key'], $data['channel'] ?? 'server', $number, $data['from'] ?? null);
+            [$call, $replay] = $placer->place($business, $contact, (int) Auth::id(), $data['idempotency_key'], $data['channel'] ?? 'server', $number, $data['from'] ?? null, BrowserCredentialProvisioner::WEB);
         } catch (CustomerCallRefusedException $e) {
             return $this->error($e->reason, $e->getMessage(), $e->httpStatus);
         }
@@ -244,7 +244,12 @@ class VoiceCallController extends CustomerBaseController
     private function requireCalling(\App\Models\Business $business): void
     {
         if (! app(\App\Library\Voice\CallingAuthority::class)->mayCall(Auth::user(), $business)) {
-            throw new \Illuminate\Auth\Access\AuthorizationException('This action is unauthorized.');
+            // Say WHY, with something the person can act on. Nothing about the authority itself is loosened: View-As is a narrowing layer
+            // over the real actor, so an agency viewing a client never gains that client's calling permission.
+            $viewing = app(\App\Library\Workspace\BusinessRouteAccess::class)->viewedBusinessIdFor((int) Auth::id()) !== null;
+            abort(response()->json(['error' => $viewing
+                ? ['code' => 'calling_not_permitted_in_view_as', 'message' => 'Calls cannot be placed while viewing a business with View-As. Exit View-As and sign in as a member of this business who may place calls.']
+                : ['code' => 'calling_not_permitted', 'message' => 'You do not have permission to place calls for this business. Ask the owner to grant the "Place calls" permission.']], 403));
         }
     }
 

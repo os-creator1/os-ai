@@ -174,11 +174,11 @@ class MobileVoiceTest extends TestCase
         $this->api('POST', 'calls/session')->assertStatus(503)->assertJsonPath('error.code', 'credential_unavailable');
     }
 
-    public function test_two_phones_of_the_same_person_share_one_credential_and_both_sessions_stay_valid(): void
+    public function test_signing_in_again_on_the_same_phone_reuses_its_own_credential_and_both_sessions_stay_valid(): void
     {
         $first = $this->api('POST', 'calls/session')->assertOk();
         $second = $this->api('POST', 'calls/session')->assertOk();
-        // The session id is bound to the credential, which is per (Business, person): a second phone signing in does not invalidate the first.
+        // The session id is bound to the credential, which is per (Business, person, PHONE): signing in again on the same phone keeps the first session valid.
         $this->assertSame($first->json('data.session_id'), $second->json('data.session_id'));
         $this->api('POST', 'calls/presence', ['session_id' => $first->json('data.session_id')])->assertOk()->assertJsonPath('data.available', true);
         $this->api('POST', 'calls/presence', ['session_id' => $second->json('data.session_id')])->assertOk()->assertJsonPath('data.available', true);

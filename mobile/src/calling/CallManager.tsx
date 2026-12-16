@@ -7,6 +7,7 @@ import type { CallInvite, LiveCall, PlaceTarget } from '../api/voice';
 import { useAuth } from '../auth/AuthContext';
 import type { LegState, VoiceClient, VoiceClientFactory, VoiceLeg } from './voiceClient';
 import { nativeCalls } from './native/registry';
+import { ambientStep } from './callTrace';
 import { dismissCallNotifications } from '../notifications/callCleanup';
 import { getNativeToken } from './native/token';
 import { enableNativeCalls } from './native/register';
@@ -159,6 +160,7 @@ export function CallManager({ children, createClient, ensureMic = defaultEnsureM
     if (out && Date.now() - out.at < PENDING_OUT_MS) {
       // The staff-first leg of a call THIS person just placed: answer it so the server can dial the contact.
       if (!(await ensureMic())) { leg.hangup(); finish('Microphone access was blocked. Allow it in Settings to place calls.'); return; }
+      if (leg.state === 'ended') { finish('Could not connect your phone audio. Try again.'); return; } // the provider ended it while the microphone prompt was open
       bindLeg(leg);
       pendingOutRef.current = null; // ONE leg per placed call: anything else that rings meanwhile is busy, never auto-answered
       try { await leg.answer(); } catch { finish('Could not connect your phone audio. Try again.'); }
@@ -169,7 +171,8 @@ export function CallManager({ children, createClient, ensureMic = defaultEnsureM
     // socket could end the call for the native one too.
     // With the OS call layer installed it owns every incoming call (answer, audio, ring, timers): this second socket on the same credential
     // must not also present or answer it. (The poll in checkIncoming remains the fallback when no wake-up ever arrives.)
-    if (nativeCalls.busy() || nativeCalls.isActive()) return;
+    if (nativeCalls.isActive()) { nativeCalls.offerLeg(leg); ambientStep('invitation on the in-app line offered to the native call layer', clientRef.current?.id); return; }
+    if (nativeCalls.busy()) return;
     let ringing: LiveCall[] = [];
     try { ringing = await api.callsIncoming(scope); } catch { /* treated as not ringing */ }
     const first = ringing[0];
@@ -194,13 +197,18 @@ export function CallManager({ children, createClient, ensureMic = defaultEnsureM
       heartbeat: (id) => api.callPresence(scope, id),
       pushToken: () => getNativeToken(),
       onStatus: (s) => setLine(s),
-      isBusy: () => !!callRef.current && callRef.current.phase !== 'ended',
+      isBusy: () => (!!callRef.current && callRef.current.phase !== 'ended') || nativeCalls.busy(),
     });
     supRef.current = sup;
+    nativeCalls.setLine(client);
+    nativeCalls.setOutbound({
+      pending: () => !!pendingOutRef.current && Date.now() - pendingOutRef.current.at < PENDING_OUT_MS,
+      adopt: (leg) => { if (!pendingOutRef.current || Date.now() - pendingOutRef.current.at >= PENDING_OUT_MS) return false; void onIncomingLeg(leg); return true; },
+    });
     const offIn = client.onIncomingLeg((leg) => { void onIncomingLeg(leg); });
     const offErr = client.onError((m) => sup.onProviderError(m));
     // App resume / network back: reconnect right away instead of waiting for a backoff timer.
-    const appSub = AppState.addEventListener?.('change', (st) => sup.setForeground(st === 'active'));
+    const appSub = AppState.addEventListener?.('change', (st) => { ambientStep(`app state -> ${st}`, client.id); sup.setForeground(st === 'active'); });
     let offNet: (() => void) | null = null;
     try {
       // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -224,7 +232,9 @@ export function CallManager({ children, createClient, ensureMic = defaultEnsureM
       offIn(); offErr();
       // Leaving calling (sign-out, calls off): this phone stops being woken. A Business switch keeps it: the next login re-registers it.
       if (!enabledRef.current) { try { client.disablePush?.(); } catch { /* ignore */ } }
-      client.disconnect();
+      nativeCalls.setLine(null); nativeCalls.setOutbound(null);
+      // Never close the socket that carries a live native call's invitation/peer: wait until that call lets go.
+      nativeCalls.whenLineFree(() => { try { client.disconnect('in-app line stopped (sign-out, Business switch or calling turned off)'); } catch { /* ignore */ } });
       supRef.current = null; clientRef.current = null; sessionRef.current = null;
       stopPoll(); legOff.current?.(); legOff.current = null; legRef.current = null; pendingOutRef.current = null;
       setCall(null); setInvite(null); setLine('off');

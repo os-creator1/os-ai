@@ -34,7 +34,7 @@ class RenewCallSessions extends Command
             ->whereNotNull('d.voip_token')->where('d.voip_token', '!=', '')
             ->where('t.expires_at', '>', now())
             ->where(fn ($q) => $q->whereNull('u.password_changed_at')->orWhereColumn('t.created_at', '>', 'u.password_changed_at'))
-            ->get(['d.user_id', 'd.voip_business_uid', 't.id as token_id', 't.created_at as token_created', 't.expires_at as token_expires']);
+            ->get(['d.user_id', 'd.platform', 'd.id as device_id', 'd.voip_business_uid', 't.id as token_id', 't.created_at as token_created', 't.expires_at as token_expires']);
 
         foreach ($rows as $row) {
             $limit = \Illuminate\Support\Carbon::parse($row->token_created)->addDays($cap);
@@ -66,7 +66,7 @@ class RenewCallSessions extends Command
 
             $credential = BusinessVoiceBrowserCredential::query()
                 ->where('business_id', $business->id)
-                ->where('user_id', $row->user_id)->where('agency_prospecting_channel_id', 0)
+                ->where('user_id', $row->user_id)->where('agency_prospecting_channel_id', 0)->where('client_key', $row->platform . ':' . $row->device_id) // the phone's OWN credential
                 ->where('expires_at', '>', now())->first();
             if ($credential !== null && $credential->expires_at->lte($within) && $provisioner->extend($credential, null, $limit)) {
                 $credentials++;
