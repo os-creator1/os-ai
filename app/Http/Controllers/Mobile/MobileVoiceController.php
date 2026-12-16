@@ -159,7 +159,7 @@ class MobileVoiceController extends MobileController
             return $this->notFound();
         }
 
-        $router->decline($call, (int) $this->actor($request)->id);
+        $router->decline($call, (int) $this->actor($request)->id, $this->clientKey($request));
 
         return $this->ok($this->present($call->refresh()));
     }

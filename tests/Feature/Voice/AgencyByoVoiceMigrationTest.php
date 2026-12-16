@@ -25,7 +25,29 @@ class AgencyByoVoiceMigrationTest extends TestCase
 
     private function migration(): object
     {
-        return require base_path('database/migrations/2026_11_26_090000_add_byo_voice_to_agency_prospecting_channels.php');
+        $byo = require base_path('database/migrations/2026_11_26_090000_add_byo_voice_to_agency_prospecting_channels.php');
+        $client = require base_path('database/migrations/2027_02_08_100000_separate_calling_credentials_per_client.php');
+
+        // The per-client credential migration builds on this one: it is rolled back first and re-applied last, exactly as `migrate:rollback` orders them.
+        return new class($byo, $client) {
+            public function __construct(private object $byo, private object $client) {}
+
+            public function down(): void
+            {
+                if (Schema::hasColumn('business_voice_browser_credentials', 'client_key')) {
+                    $this->client->down();
+                }
+                $this->byo->down();
+            }
+
+            public function up(): void
+            {
+                $this->byo->up();
+                if (! Schema::hasColumn('business_voice_browser_credentials', 'client_key')) {
+                    $this->client->up();
+                }
+            }
+        };
     }
 
     protected function tearDown(): void
