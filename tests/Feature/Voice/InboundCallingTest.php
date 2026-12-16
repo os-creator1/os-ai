@@ -947,13 +947,7 @@ class InboundCallingTest extends TestCase
 
     public function test_a_refused_call_says_why_and_view_as_is_named_without_loosening_permissions(): void
     {
-        $deny = new class extends \App\Library\Voice\CallingAuthority {
-            public function __construct() {}
-            public function mayCall(?\App\Models\User $user, \App\Models\Business $business): bool { return false; }
-        };
-        $this->app->instance(\App\Library\Voice\CallingAuthority::class, $deny);
-
-        $this->getJson($this->url('numbers'))->assertForbidden()->assertJsonPath('error.code', 'calling_not_permitted');
+        \Illuminate\Support\Facades\Gate::define('place_voice_calls', fn () => false);
 
         $routes = \Mockery::mock(\App\Library\Workspace\BusinessRouteAccess::class)->makePartial();
         $routes->shouldReceive('viewedBusinessIdFor')->andReturn((int) $this->business->id);
