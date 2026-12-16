@@ -4,7 +4,7 @@ import { getLineDiag, lineDiagLines, resetLineDiag } from '../src/calling/lineDi
 type Err = Error & { status?: number; code?: string };
 const apiErr = (status: number, code: string, msg = 'nope'): Err => Object.assign(new Error(msg), { status, code });
 
-function make(over: { session?: jest.Mock; connect?: jest.Mock; heartbeat?: jest.Mock; busy?: () => boolean; connected?: () => boolean; park?: boolean } = {}) {
+function make(over: { session?: jest.Mock; connect?: jest.Mock; heartbeat?: jest.Mock; busy?: () => boolean; connected?: () => boolean; park?: boolean; pending?: () => boolean } = {}) {
   const statuses: string[] = [];
   const client: any = {
     connect: over.connect ?? jest.fn(async () => undefined),
@@ -13,7 +13,7 @@ function make(over: { session?: jest.Mock; connect?: jest.Mock; heartbeat?: jest
   };
   const getSession = over.session ?? jest.fn(async () => ({ login_token: 'jwt-secret-token-value-123456789012345', expires_in: 3600, session_id: 'sess-1' }));
   const heartbeat = over.heartbeat ?? jest.fn(async () => ({ available: true }));
-  const sup = new LineSupervisor({ client, getSession, heartbeat, pushToken: () => 'push-token-abc', onStatus: (s) => statuses.push(s), isBusy: over.busy, parkInBackground: over.park, random: () => 0.5 });
+  const sup = new LineSupervisor({ client, getSession, heartbeat, pushToken: () => 'push-token-abc', onStatus: (s) => statuses.push(s), isBusy: over.busy, parkInBackground: over.park, hasPendingInvitation: over.pending, random: () => 0.5 });
   return { sup, client, getSession, heartbeat, statuses };
 }
 const flush = async () => { for (let i = 0; i < 6; i++) await Promise.resolve(); };
@@ -149,6 +149,29 @@ describe('parking in the background (Android)', () => {
     t.sup.setForeground(false);
     expect(t.client.disconnect).not.toHaveBeenCalled();
     expect(t.sup.status).toBe('ready');
+  });
+
+  it('never closes the socket while an untaken invitation is ringing on it, and parks once the line is idle', async () => {
+    let pending = true;
+    const t = make({ park: true, pending: () => pending });
+    t.sup.start(); await flush();
+    t.sup.setForeground(false);
+    expect(t.client.disconnect).not.toHaveBeenCalled();
+    await jest.advanceTimersByTimeAsync(8_000);
+    expect(t.client.disconnect).not.toHaveBeenCalled();
+    pending = false;
+    await jest.advanceTimersByTimeAsync(8_000);
+    expect(t.client.disconnect).toHaveBeenCalledTimes(1);
+    expect(t.sup.status).toBe('off');
+  });
+
+  it('coming back to the foreground cancels a pending park', async () => {
+    const t = make({ park: true, pending: () => true });
+    t.sup.start(); await flush();
+    t.sup.setForeground(false);
+    t.sup.setForeground(true);
+    await jest.advanceTimersByTimeAsync(30_000);
+    expect(t.client.disconnect).not.toHaveBeenCalled();
   });
 
   it('does nothing unless parking is switched on', async () => {

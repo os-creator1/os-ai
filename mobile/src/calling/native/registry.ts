@@ -60,6 +60,8 @@ export const nativeCalls = {
     pick.taken = true;
     return { leg: pick.leg, byId: !!exact };
   },
+  /** An invitation the line received that nobody has taken yet (a call is ringing on it). */
+  hasFreshOffers(now = Date.now()): boolean { return fresh(now).length > 0; },
   onOffer(cb: () => void) { offerWaiters.add(cb); return () => { offerWaiters.delete(cb); }; },
   /** A native call is using a leg of the line client: the line must not be closed or reconnected until it lets go. */
   holdLine() { lineHolds += 1; },
