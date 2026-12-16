@@ -36,7 +36,7 @@ final class CustomerCallPlacer
     }
 
     /** @return array{0: BusinessVoiceCall, 1: bool} the call, and whether it is a replay of an earlier identical request */
-    public function place(Business $business, ?Contacts $contact, int $userId, string $idempotencyKey, string $channel = 'server', ?string $number = null, ?string $fromToken = null): array
+    public function place(Business $business, ?Contacts $contact, int $userId, string $idempotencyKey, string $channel = 'server', ?string $number = null, ?string $fromToken = null, ?string $client = null): array
     {
         $cfg = (array) config('messaging.voice.customer_calls');
 
@@ -67,7 +67,9 @@ final class CustomerCallPlacer
             } catch (BrowserCallsUnavailableException) {
                 throw new CustomerCallRefusedException('calling_unavailable', 'Calling is not available right now.', 503);
             }
-            $agentSipUri = $this->browserCredentials->sipUriFor($business, $userId, $byo?->channelId, $byo?->webrtcConnectionId);
+            // The staff-first leg rings exactly ONE client: the one that placed the call (an automation, which has no client, uses the person's
+            // most recently active one). Never every device of the person: another client dismissing it would end the call.
+            $agentSipUri = $this->browserCredentials->sipUriFor($business, $userId, $byo?->channelId, $byo?->webrtcConnectionId, $client);
             if ($agentSipUri === null) {
                 throw new CustomerCallRefusedException('browser_session_required', 'Start a calling session first.', 409);
             }

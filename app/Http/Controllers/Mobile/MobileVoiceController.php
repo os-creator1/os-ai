@@ -38,6 +38,18 @@ use Illuminate\Support\Facades\Validator;
  */
 class MobileVoiceController extends MobileController
 {
+    /**
+     * Which of this person's clients is asking: 'android' or 'ios', from the phone this token was issued to. Each client has its OWN
+     * calling credential, so a phone is only ever rung (and only ever hung up) by calls meant for it.
+     */
+    private function clientKey(Request $request): string
+    {
+        $tokenId = $request->user()?->currentAccessToken()?->id;
+        $platform = $tokenId === null ? null : \App\Models\MobileDevice::query()->where('personal_access_token_id', $tokenId)->value('platform');
+
+        return in_array($platform, ['android', 'ios'], true) ? (string) $platform : 'android';
+    }
+
     /** Start (or refresh) this person's calling session: returns only a short-lived login token for the native WebRTC client. */
     public function session(Request $request, string $workspaceUid, string $businessUid, BrowserCredentialProvisioner $provisioner): JsonResponse
     {
@@ -52,7 +64,7 @@ class MobileVoiceController extends MobileController
                 throw new BrowserCallsUnavailableException('browser_calling_unavailable', 'Calling is not available right now.');
             }
 
-            $session = $provisioner->loginSession($business, (int) $this->actor($request)->id, AgencyByoVoice::resolveFor($business));
+            $session = $provisioner->loginSession($business, (int) $this->actor($request)->id, AgencyByoVoice::resolveFor($business), $this->clientKey($request));
         } catch (CustomerCallRefusedException $e) {
             return $this->fail($e->reason, $e->getMessage(), $e->httpStatus);
         } catch (BrowserCallsUnavailableException $e) {
@@ -125,7 +137,7 @@ class MobileVoiceController extends MobileController
             return $this->notFound();
         }
 
-        $result = $router->claim($call, (int) $this->actor($request)->id);
+        $result = $router->claim($call, (int) $this->actor($request)->id, $this->clientKey($request));
 
         if (! $result['ok']) {
             return $this->fail((string) $result['code'], $result['code'] === 'already_answered' ? 'Someone else already answered this call.' : 'This call is no longer ringing.', 409);
@@ -225,7 +237,7 @@ class MobileVoiceController extends MobileController
         }
 
         try {
-            [$call, $replay] = $placer->place($business, $contact, $userId, (string) $request->input('idempotency_key'), 'browser', $number, $request->input('from'));
+            [$call, $replay] = $placer->place($business, $contact, $userId, (string) $request->input('idempotency_key'), 'browser', $number, $request->input('from'), $this->clientKey($request));
         } catch (CustomerCallRefusedException $e) {
             return $this->fail($e->reason, $e->getMessage(), $e->httpStatus);
         }

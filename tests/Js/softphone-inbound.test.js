@@ -381,3 +381,29 @@ test('every heartbeat carries this tab\'s own session id, and a replacement sess
   await heartbeatNow(h);
   assert.equal(ids()[ids().length - 1], 'sess-2', 'later heartbeats keep using the current session id');
 });
+
+test('an invitation this page does not own is never rejected (a pre-answer hangup is USER_BUSY for the shared leg)', async () => {
+  const h = boot();
+  await tick(); await tick(); await tick();
+  const rtc = h.clients[0];
+  // The server says nothing rings this person: it is another client's own call (e.g. their outbound staff leg).
+  const foreign = h.sdkCall();
+  rtc.emit(foreign);
+  for (let i = 0; i < 6; i++) { await tick(); }
+  await new Promise((r) => setTimeout(r, 3300));
+  assert.equal(foreign.hangups, 0, 'the foreign invitation was left alone');
+  // While busy handling one ring, a second invitation is ignored too, not rejected.
+  h.incomingQueue.push(() => h.respond({ data: [{ id: 'c1', caller: { name: 'A', number: '+1 (415) 555-0000' } }] }));
+  const first = h.sdkCall(); rtc.emit(first); await tick(); await tick();
+  const second = h.sdkCall(); rtc.emit(second); await tick(); await tick();
+  assert.equal(second.hangups, 0, 'the second invitation was ignored, not rejected');
+  assert.equal(first.hangups, 0);
+});
+
+test('a failed placement shows the real reason, not "Something went wrong"', async () => {
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '../../public/js/crm/mg-softphone.js'), 'utf8');
+  assert.ok(src.includes('function describe(r)'), 'status-aware error mapping exists');
+  assert.ok(!/friendly: say\(r/.test(src), 'start errors go through the status-aware mapper');
+  assert.match(src, /status === 403/);
+  assert.match(src, /status >= 500/);
+});

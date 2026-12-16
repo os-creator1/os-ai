@@ -140,6 +140,20 @@
         contact_not_dialable: 'The contact could not be dialled.'
     };
 
+    // The real reason a request failed, never a bare "Something went wrong": the server's own code/message, else what the HTTP status means.
+    function describe(r) {
+        var err = r && r.json && r.json.error;
+        var code = err && err.code;
+        if (code && MESSAGES[code]) { return MESSAGES[code]; }
+        var status = r && r.status;
+        if (status === 401 || status === 419) { return 'Your session expired. Reload the page and sign in again.'; }
+        if (status === 403) { return (err && err.message) || (r.json && r.json.message && r.json.message !== 'This action is unauthorized.' ? r.json.message : 'You are not allowed to place calls from this business (check your permissions, or that you are not in a read-only View-As session).'); }
+        if (status === 404) { return (err && err.message) || 'This contact or business could not be found.'; }
+        if (status === 429) { return 'Too many attempts. Wait a moment and try again.'; }
+        if (status >= 500) { return (err && err.message) || ('The calling service had a problem (error ' + status + '). Try again shortly.'); }
+        return (err && err.message) || (status ? 'The call could not be placed (error ' + status + ').' : 'Could not reach the server. Check your connection.');
+    }
+
     function say(code, fallback) {
         if (MESSAGES[code]) { return MESSAGES[code]; }
         if (code && /^http_/.test(code)) { return 'The call could not be placed. Please try again.'; }
@@ -331,7 +345,12 @@
         cleanup();
         if (call.status === 'failed') {
             showSummary('failed', 'Failed', seconds || 0);
-            setState('failed', 'Call failed', say(call.failure_code));
+            var reason = say(call.failure_code);
+            // The provider's own reason beats a guess: the browser leg was ended by another endpoint, not by this page's microphone.
+            if (call.failure_code === 'browser_not_answered' && /^(user_busy|call_rejected)$/i.test(String(call.hangup_cause || ''))) {
+                reason = 'Another device or browser tab signed in as you rejected the call before it connected. Close extra tabs and try again.';
+            }
+            setState('failed', 'Call failed', reason);
             refreshHistory();
             return;
         }
@@ -395,9 +414,9 @@
                 try { call.answer(); } catch (e) { fail('Your browser could not answer the call. Check your microphone and try again.'); }
             } else if (inboundCfg && call !== sdkCall) {
                 onInboundRing(call);
-            } else if (call !== sdkCall) {
-                try { call.hangup(); } catch (e) {} // never answer a call we did not ask for
             }
+            // Any other invitation (another tab's outbound staff leg, a call this page does not own) is IGNORED, never rejected: a
+            // pre-answer hangup() is a USER_BUSY for the call leg and ends it for the client that really owns it.
             return;
         }
 
@@ -456,7 +475,7 @@
             if (stale()) { throw CANCELLED; }
             if (r && r.shared) { client = rtc = sharedClient; return Promise.resolve(); }
             if (!r || !r.ok || !r.json || !r.json.data) {
-                throw { friendly: say(r && r.json && r.json.error && r.json.error.code) };
+                throw { friendly: describe(r) };
             }
             client = rtc = new window.TelnyxWebRTC.TelnyxRTC({ login_token: r.json.data.login_token });
             client.remoteElement = 'mg-remote-audio'; // the <audio> element id, as the SDK documents
@@ -476,7 +495,7 @@
         }).then(function (r) {
             if (!r.ok || !r.json || !r.json.data) {
                 if (stale()) { throw CANCELLED; }
-                throw { friendly: say(r.json && r.json.error && r.json.error.code, r.json && r.json.error && r.json.error.message) };
+                throw { friendly: describe(r) };
             }
             if (stale()) {
                 // The user cancelled while the call was being placed: end whatever the server just started.
@@ -551,7 +570,8 @@
 
     function onInboundRing(call) {
         // Already on / handling a call: this ring is not shown. (The server does not ring a busy user; this covers the race.)
-        if (active || inboundBusy) { try { call.hangup(); } catch (e) {} return; }
+        // (Ignored, not hung up: a reject from this page would end the call for the device that is answering it.)
+        if (active || inboundBusy) { return; }
         inboundBusy = true;
         pendingSdk = call;
         identifyInbound(0, ++identifyGen, call);
@@ -564,8 +584,8 @@
         var retry = function () {
             if (!current()) { return; }
             if (tries < 3) { setTimeout(function () { identifyInbound(tries + 1, gen, call); }, 1000); return; }
-            // Not a call the server says is ringing for this user: never show it and never answer it.
-            try { if (pendingSdk) { pendingSdk.hangup(); } } catch (e) {}
+            // Not a call the server says is ringing for this user: never show it and never answer it. Never reject it either: it is
+            // most likely another client's own call, and a reject from here would end it for that client.
             pendingSdk = null;
             inboundBusy = false;
         };

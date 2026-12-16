@@ -55,7 +55,7 @@ function setup(over: { cleanup?: jest.Mock; ctx?: NativeCtx | null; ringing?: an
   return { ...f, api, client, c, timers, order, steps, tids, ring, flush, tick: async (ms: number) => { for (const t of [...timers].filter((x) => x.every && x.ms <= ms)) t.fn(); await flush(); } };
 }
 
-beforeEach(() => nativeCalls.releaseAll());
+beforeEach(() => { nativeCalls.releaseAll(); nativeCalls.setLine(null); nativeCalls.setOutbound(null); });
 
 describe('wake-up payloads', () => {
   it('reads PushKit and FCM shapes, keeps only an id and display hints, and ignores anything that is not a call', () => {
@@ -480,5 +480,16 @@ describe('SDK peer lifecycle: one call owns one invitation, one client, one trac
     expect(closed).not.toHaveBeenCalled();
     nativeCalls.releaseLine();
     expect(closed).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('call correlation never guesses', () => {
+  it('refuses to answer when several server calls could match the invitation', async () => {
+    const t = setup({ ringing: [CALL, { ...CALL, id: 'call-uid-0002' }] });
+    const leg = await t.ring();
+    t.answer(); await t.flush();
+    expect(t.api.answerCall).not.toHaveBeenCalled();
+    expect(leg.leg.answer).not.toHaveBeenCalled();
+    expect(t.steps.some((s) => s.includes('ambiguous'))).toBe(true);
   });
 });

@@ -81,7 +81,7 @@ class VoiceCallController extends CustomerBaseController
         }
 
         try {
-            [$call, $replay] = $placer->place($business, $contact, (int) Auth::id(), $data['idempotency_key'], $data['channel'] ?? 'server', $number, $data['from'] ?? null);
+            [$call, $replay] = $placer->place($business, $contact, (int) Auth::id(), $data['idempotency_key'], $data['channel'] ?? 'server', $number, $data['from'] ?? null, BrowserCredentialProvisioner::WEB);
         } catch (CustomerCallRefusedException $e) {
             return $this->error($e->reason, $e->getMessage(), $e->httpStatus);
         }

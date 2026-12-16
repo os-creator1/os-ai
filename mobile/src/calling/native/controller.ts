@@ -210,7 +210,10 @@ export function createNativeCallController(deps: NativeDeps) {
     // The server decides which call this is. A call another wake-up (or the in-app softphone) already owns is never taken twice.
     const candidates = ringing.filter((c) => !nativeCalls.handles(c.id));
     trace(e, `${candidates.length} unowned ringing server call(s)`);
-    const mine = candidates[0];
+    // Never a guess. This client has its OWN calling credential and the server rings a person for at most one inbound call at a time, so
+    // exactly one candidate is a certain match. Several would be a contradiction: refuse rather than answer a call that may be another's.
+    const mine = candidates.length === 1 ? candidates[0] : undefined;
+    if (candidates.length > 1) { trace(e, 'ambiguous: several ringing server calls, refusing to guess'); finish(e, 'unanswered'); return; }
     if (!mine) {
       // Not an incoming customer call. If this phone just placed a call, it is the staff-first audio leg of THAT call: the in-app softphone
       // owns it. Hand it back untouched (never hang it up, never close its client) instead of dismissing it.

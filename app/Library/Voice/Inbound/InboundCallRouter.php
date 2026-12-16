@@ -252,13 +252,15 @@ final class InboundCallRouter
             ]);
 
             if ($blocked === null && $setting->usesBrowser()) {
-                foreach ($this->eligibleUsers($business, (int) $cfg['max_browser_fanout'], $channel) as $userId) {
+                // One leg per eligible CLIENT credential (web / android / ios) of each person: every device really rings, each on its own
+                // credential, and the loser legs are ended by this server (never by a client rejecting someone else's invitation).
+                foreach ($this->eligibleTargets($business, (int) $cfg['max_browser_fanout'], $channel) as [$userId, $credential]) {
                     $token = bin2hex(random_bytes(32));
                     $leg = BusinessVoiceCallLeg::create([
                         'business_voice_call_id' => $call->id, 'kind' => BusinessVoiceCallLeg::KIND_BROWSER, 'user_id' => $userId,
-                        'client_state_hash' => hash('sha256', $token),
+                        'browser_credential_id' => $credential->id, 'client_state_hash' => hash('sha256', $token),
                     ]);
-                    $tokens[$leg->id] = [$token, $userId];
+                    $tokens[$leg->id] = [$token, $userId, BrowserCredentialProvisioner::sipUriOf($credential)];
                 }
             }
 
@@ -278,11 +280,15 @@ final class InboundCallRouter
         }
 
         $this->bind($call, true);
-        foreach ($tokens as $legId => [$token, $userId]) {
-            $uri = $this->credentials->sipUriFor($business, (int) $userId, $channel?->id, $channel === null ? null : trim((string) $channel->voice_webrtc_connection_id));
+        $pushed = [];
+        foreach ($tokens as $legId => [$token, $userId, $uri]) {
             $this->dialLeg($call, (int) $legId, $uri, $channel === null ? (string) $number->phone_number : (string) $this->tx?->fromNumber, $token, (int) $setting->browser_ring_secs, (int) $cfg['max_duration_secs'] + 90);
 
-            // Wake the person's phone too (privacy-safe push). Never allowed to disturb the webhook that is routing the call.
+            // Wake the person's phone too (privacy-safe push), once per person. Never allowed to disturb the webhook that is routing the call.
+            if (isset($pushed[$userId])) {
+                continue;
+            }
+            $pushed[$userId] = true;
             try {
                 \App\Jobs\Mobile\SendMobileCallPush::dispatch((int) $userId, (int) $call->id);
             } catch (\Throwable) {
@@ -295,8 +301,8 @@ final class InboundCallRouter
         return VoiceCallStatusRecorder::APPLIED;
     }
 
-    /** Users whose browser is signed in, recently seen, permitted and not already on a call. @return list<int> */
-    private function eligibleUsers(Business $business, int $limit, ?AgencyProspectingChannel $channel = null): array
+    /** Client credentials that may ring: signed in (or natively reachable), permitted, not busy. @return list<array{0: int, 1: BusinessVoiceBrowserCredential}> */
+    private function eligibleTargets(Business $business, int $limit, ?AgencyProspectingChannel $channel = null): array
     {
         $fresh = now()->subSeconds((int) config('messaging.voice.inbound.presence_ttl_secs'));
         $busy = BusinessVoiceCall::query()->whereIn('status', [BusinessVoiceCall::STATUS_REQUESTED, BusinessVoiceCall::STATUS_INITIATED, BusinessVoiceCall::STATUS_ANSWERED])
@@ -312,7 +318,8 @@ final class InboundCallRouter
             ->pluck('user_id')->map(fn ($v) => (int) $v)->all();
         $busy = array_merge($busy, $ringing);
 
-        $ids = [];
+        $targets = [];
+        $users = [];
         // Inbound routing is platform-managed only: an agency's own-Telnyx (BYO) softphone credential is never rung from here.
         // A phone with a registered native call address (PushKit / FCM) is reachable even with no open app: Telnyx wakes it when this leg
         // is dialled. Everyone else still needs a fresh presence heartbeat.
@@ -323,19 +330,25 @@ final class InboundCallRouter
             ->where(fn ($q) => $q->where('presence_at', '>', $fresh)->orWhereIn('user_id', $native))
             ->orderByDesc('presence_at')->get();
         foreach ($rows as $row) {
+            // A phone is reachable by its wake-up even with no open app; the browser only while its page heartbeats.
+            $isPhone = in_array($row->client_key, ['android', 'ios'], true);
+            if (! $isPhone && ($row->presence_at === null || $row->presence_at->lte($fresh))) {
+                continue;
+            }
             $user = User::query()->find($row->user_id);
             if ($user === null || in_array((int) $user->id, $busy, true)
                 || ! app(\App\Library\Voice\CallingAuthority::class)->mayCall($user, $business)
                 || ! app(BusinessRouteAccess::class)->actorMayUseBusiness($user, $business)) {
                 continue;
             }
-            $ids[] = (int) $user->id;
-            if (count($ids) >= $limit) {
-                break;
+            if (! isset($users[(int) $user->id]) && count($users) >= $limit) {
+                continue;
             }
+            $users[(int) $user->id] = true;
+            $targets[] = [(int) $user->id, $row];
         }
 
-        return $ids;
+        return $targets;
     }
 
     private function isPlatformNumber(string $e164): bool
@@ -506,10 +519,10 @@ final class InboundCallRouter
     // ------------------------------------------------------------------ user actions (claim / decline / hangup)
 
     /** One-winner answer. @return array{ok: bool, code: string|null} */
-    public function claim(BusinessVoiceCall $call, int $userId): array
+    public function claim(BusinessVoiceCall $call, int $userId, string $client = BrowserCredentialProvisioner::WEB): array
     {
         $after = null;
-        $result = DB::transaction(function () use ($call, $userId, &$after): array {
+        $result = DB::transaction(function () use ($call, $userId, $client, &$after): array {
             $locked = BusinessVoiceCall::query()->whereKey($call->id)->where('kind', 'inbound')->lockForUpdate()->first();
             if ($locked === null || $locked->status !== BusinessVoiceCall::STATUS_INITIATED) {
                 return ['ok' => false, 'code' => 'call_not_ringing'];
@@ -520,7 +533,7 @@ final class InboundCallRouter
 
                 return ['ok' => false, 'code' => 'already_answered'];
             }
-            $leg = $locked->legs()->where('kind', BusinessVoiceCallLeg::KIND_BROWSER)->where('user_id', $userId)->where('status', 'ringing')->lockForUpdate()->first();
+            $leg = $this->clientLeg($locked, $userId, $client);
             if ($leg === null) {
                 return ['ok' => false, 'code' => 'call_not_ringing'];
             }
@@ -546,16 +559,25 @@ final class InboundCallRouter
         return $result;
     }
 
-    public function decline(BusinessVoiceCall $call, int $userId): bool
+    /** The ringing leg of THIS client's credential. A client can only ever claim or decline the invitation that was dialled to it. */
+    private function clientLeg(BusinessVoiceCall $locked, int $userId, string $client): ?BusinessVoiceCallLeg
+    {
+        return $locked->legs()->where('kind', BusinessVoiceCallLeg::KIND_BROWSER)->where('user_id', $userId)->where('status', 'ringing')
+            ->whereIn('browser_credential_id', BusinessVoiceBrowserCredential::query()->where('business_id', $locked->business_id)->where('user_id', $userId)
+                ->where('client_key', BrowserCredentialProvisioner::normalizeClient($client))->select('id'))
+            ->lockForUpdate()->first();
+    }
+
+    public function decline(BusinessVoiceCall $call, int $userId, string $client = BrowserCredentialProvisioner::WEB): bool
     {
         $after = null;
-        $found = DB::transaction(function () use ($call, $userId, &$after): bool {
+        $found = DB::transaction(function () use ($call, $userId, $client, &$after): bool {
             $locked = BusinessVoiceCall::query()->whereKey($call->id)->where('kind', 'inbound')->lockForUpdate()->first();
             if ($locked === null || $locked->status !== BusinessVoiceCall::STATUS_INITIATED || $locked->claimed_leg_id !== null) {
                 return false;
             }
             $this->bind($locked);
-            $leg = $locked->legs()->where('kind', BusinessVoiceCallLeg::KIND_BROWSER)->where('user_id', $userId)->where('status', 'ringing')->lockForUpdate()->first();
+            $leg = $this->clientLeg($locked, $userId, $client);
             if ($leg === null) {
                 return false;
             }

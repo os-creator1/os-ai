@@ -60,6 +60,6 @@ class SendMobileCallPush implements ShouldQueue
     {
         return ! empty($device->voip_token) && (string) $device->voip_business_uid === (string) $business->uid
             && \App\Models\BusinessVoiceBrowserCredential::query()->where('business_id', $business->id)->where('user_id', $user->id)
-                ->where('agency_prospecting_channel_id', $channelId)->where('expires_at', '>', now())->exists();
+                ->where('agency_prospecting_channel_id', $channelId)->where('client_key', (string) $device->platform)->where('expires_at', '>', now())->exists();
     }
 }
