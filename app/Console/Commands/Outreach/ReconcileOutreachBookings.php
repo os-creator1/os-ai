@@ -105,12 +105,19 @@ class ReconcileOutreachBookings extends Command
             foreach ($appointments as $appointment) {
                 $resolution = $detector->resolve($appointment);
 
-                if ($resolution === null) {
+                // A booking already recorded for this appointment is still examined when its Contact was edited since (identity
+                // no longer resolves): its lifecycle is refreshed by appointment identity and its owner is the stored prospect.
+                $recorded = AgencyProspectBooking::query()->where('appointment_id', $appointment->id)->where('workspace_id', $workspace->id)->first();
+
+                if ($resolution === null && $recorded === null) {
                     continue;
                 }
 
-                if ($campaign !== null && ($resolution['prospect_id'] === null
-                    || ! AgencyProspectCampaignMember::query()->where('workspace_id', $workspace->id)->where('prospect_id', $resolution['prospect_id'])->where('campaign_id', $campaign->id)->exists())) {
+                $ownerId = $recorded?->prospect_id ?? ($resolution['prospect_id'] ?? null);
+                $resolution = $resolution ?? ['prospect_id' => $recorded->prospect_id];
+
+                if ($campaign !== null && ($ownerId === null
+                    || ! AgencyProspectCampaignMember::query()->where('workspace_id', $workspace->id)->where('prospect_id', $ownerId)->where('campaign_id', $campaign->id)->exists())) {
                     continue;
                 }
 

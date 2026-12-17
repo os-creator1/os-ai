@@ -854,6 +854,139 @@ class OutreachBookingDetectionTest extends TestCase
         $this->assertSame(1, $this->booked($w));
     }
 
+    public function test_a_phone_match_that_also_conflicts_by_email_never_suppresses_either_prospect_at_dispatch(): void
+    {
+        $w = $this->world(self::PHONE, 'Snap Booth Co', '23', ['email' => 'one@maple.test'], false);
+        $other = $this->prospect($w['workspace'], '12145559999', ['email' => 'two@maple.test', 'company_name' => 'Other']);
+        $this->enroll($w['workspace'], $w['campaign'], $other);
+        $detector = app(OutreachBookingDetector::class);
+
+        // Phone says prospect one; email says prospect two: detection leaves it unresolved, so dispatch must too.
+        $a = $this->appointment($w, $this->contact($w, self::PHONE, 'two@maple.test'), false);
+        $this->assertNull($detector->liveAppointmentFor($w['prospect'], $w['business']));
+        $this->assertNull($detector->liveAppointmentFor($other, $w['business']));
+
+        $w['member']->update(['stage' => 4, 'followup_at' => now()->subMinute(), 'booking_link_sent_at' => now()->subDay()]);
+        $sent = count($this->sentBodies());
+        app()->call([new OutreachFollowUpJob($w['member']->id), 'handle']);
+        $this->assertCount($sent + 1, $this->sentBodies(), 'A conflicting identity is not a confirmed booking for this prospect.');
+        $this->assertSame('active', $w['prospect']->fresh()->status->value);
+        $this->assertSame('active', $other->fresh()->status->value);
+
+        $this->scheduled($w, $a);
+        $this->assertSame('conflict', AgencyProspectBooking::query()->where('appointment_id', $a->id)->firstOrFail()->attribution);
+        $this->assertSame(0, $this->booked($w));
+
+        // Many conflicting appointments never hide a genuine one behind them.
+        for ($i = 0; $i < 6; $i++) {
+            $this->appointment($w, $this->contact($w, self::PHONE, 'two@maple.test'), false);
+        }
+        $clean = $this->appointment($w, $this->contact($w, self::PHONE), false);
+        $this->assertSame((int) $clean->id, (int) $detector->liveAppointmentFor($w['prospect'], $w['business'])?->id);
+
+        // Control: the same phone with no conflicting signal IS a live booking.
+        $x = $this->world('12145552000', 'Clean Co', '23', ['email' => 'clean@maple.test'], false);
+        $this->appointment($x, $this->contact($x, '12145552000', 'clean@maple.test'), false);
+        $this->assertNotNull($detector->liveAppointmentFor($x['prospect'], $x['business']));
+    }
+
+    public function test_a_recorded_booking_still_follows_its_appointment_after_the_contact_details_are_edited(): void
+    {
+        $w = $this->world();
+        // Outside the window: the booking is recorded for this prospect (by phone) without credit or any member link.
+        DB::table('agency_prospect_messages')->where('campaign_member_id', $w['member']->id)->update(['sent_at' => now()->subDays(45)]);
+        $contact = $this->contact($w);
+        $a = $this->appointment($w, $contact);
+        $row = AgencyProspectBooking::query()->where('appointment_id', $a->id)->firstOrFail();
+        $this->assertSame('unattributed', $row->attribution);
+        $originalBookedAt = $row->booked_at->toDateTimeString();
+        $detector = app(OutreachBookingDetector::class);
+
+        // The contact's phone is edited to something unrelated: identity no longer resolves.
+        DB::table('contacts')->where('id', $contact)->update(['phone' => '19995550000']);
+        $this->assertNull($detector->resolve($a->fresh()));
+
+        // Reschedule, then no-show, then completion all still update the stored booking.
+        DB::table('appointments')->where('id', $a->id)->update(['start_at' => '2026-12-15 16:00:00', 'end_at' => '2026-12-15 16:30:00']);
+        $detector->record($a->fresh());
+        $this->assertSame('2026-12-15 16:00:00', $row->fresh()->start_at->utc()->toDateTimeString());
+
+        DB::table('appointments')->where('id', $a->id)->update(['status' => 'no_show']);
+        $detector->record($a->fresh());
+        $this->assertSame('no_show', $row->fresh()->status);
+
+        DB::table('appointments')->where('id', $a->id)->update(['status' => 'completed']);
+        $detector->record($a->fresh());
+        $this->assertSame('completed', $row->fresh()->status);
+
+        // And a cancellation event, through the real listener, still reaches the stored booking.
+        DB::table('appointments')->where('id', $a->id)->update(['status' => 'cancelled']);
+        AppointmentCancelled::dispatch((int) $a->id, (int) $w['business']->id, (int) $w['location']->id, 1, null, null);
+        $row = $row->fresh();
+        $this->assertSame('cancelled', $row->status);
+        $this->assertSame($originalBookedAt, $row->booked_at->toDateTimeString());
+        $this->assertSame((int) $w['prospect']->id, (int) $row->prospect_id);
+        $this->assertSame(0, $this->booked($w), 'No credit is invented by a lifecycle refresh.');
+        $this->assertSame('booked', $w['prospect']->fresh()->status->value);
+    }
+
+    public function test_editing_a_contact_to_another_prospects_phone_never_transfers_the_booking_or_suppresses_that_prospect(): void
+    {
+        $w = $this->world();
+        $other = $this->prospect($w['workspace'], '12145559999', ['company_name' => 'Other']);
+        $otherMember = $this->enroll($w['workspace'], $w['campaign'], $other);
+        $contact = $this->contact($w);
+        $a = $this->appointment($w, $contact);
+
+        DB::table('contacts')->where('id', $contact)->update(['phone' => '12145559999']);
+        DB::table('appointments')->where('id', $a->id)->update(['status' => 'cancelled']);
+        AppointmentCancelled::dispatch((int) $a->id, (int) $w['business']->id, (int) $w['location']->id, 1, null, null);
+
+        $row = AgencyProspectBooking::query()->where('appointment_id', $a->id)->firstOrFail();
+        $this->assertSame('cancelled', $row->status);
+        $this->assertSame((int) $w['prospect']->id, (int) $row->prospect_id, 'Ownership stays with the original prospect.');
+        $this->assertSame('active', $other->fresh()->status->value);
+        $this->assertNull($this->fresh($otherMember)->booked_at);
+        $this->assertSame(1, $this->booked($w));
+    }
+
+    public function test_a_scheduled_booking_whose_contact_is_edited_to_another_prospects_phone_stays_with_its_owner_at_dispatch(): void
+    {
+        $w = $this->world();
+        $other = $this->prospect($w['workspace'], '12145559999', ['company_name' => 'Other']);
+        $this->enroll($w['workspace'], $w['campaign'], $other);
+        $contact = $this->contact($w);
+        $this->appointment($w, $contact);
+
+        DB::table('contacts')->where('id', $contact)->update(['phone' => '12145559999']);
+        $detector = app(OutreachBookingDetector::class);
+
+        $this->assertNull($detector->liveAppointmentFor($other, $w['business']), 'The other prospect is never blocked by this call.');
+        $this->assertSame('active', $other->fresh()->status->value);
+        $this->assertSame(0, AgencyProspectBooking::query()->where('prospect_id', $other->id)->count());
+    }
+
+    public function test_reconciliation_repairs_a_stale_booking_whose_contact_was_edited_and_reports_exact_counts(): void
+    {
+        $w = $this->world();
+        DB::table('agency_prospect_messages')->where('campaign_member_id', $w['member']->id)->update(['sent_at' => now()->subDays(45)]);
+        $contact = $this->contact($w);
+        $a = $this->appointment($w, $contact);
+        DB::table('contacts')->where('id', $contact)->update(['phone' => '19995550000']);
+        DB::table('appointments')->where('id', $a->id)->update(['status' => 'cancelled']); // the cancel event was missed
+        $args = ['--workspace' => $w['workspace']->id, '--campaign' => $w['campaign']->id];
+
+        Artisan::call('outreach:reconcile-bookings', $args);
+        $this->assertSame('scheduled', AgencyProspectBooking::query()->where('appointment_id', $a->id)->firstOrFail()->status, 'A dry run writes nothing.');
+        $this->assertMatchesRegularExpression('/appointments with writes\s*\|\s*1\b/', Artisan::output());
+
+        Artisan::call('outreach:reconcile-bookings', $args + ['--apply' => true]);
+        $this->assertSame('cancelled', AgencyProspectBooking::query()->where('appointment_id', $a->id)->firstOrFail()->status);
+
+        Artisan::call('outreach:reconcile-bookings', $args + ['--apply' => true]);
+        $this->assertMatchesRegularExpression('/appointments with writes\s*\|\s*0\b/', Artisan::output());
+    }
+
     // ------------------------------------------------------------------ notifications still reach a booked prospect
 
     public function test_a_booked_prospect_still_receives_confirmation_reminders_change_notices_and_owner_messages_while_sales_stay_suppressed(): void
