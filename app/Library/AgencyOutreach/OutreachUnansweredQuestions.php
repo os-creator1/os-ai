@@ -34,9 +34,23 @@ final class OutreachUnansweredQuestions
 
         foreach ($questions as $question) {
             $question = mb_substr(trim($question), 0, 500);
-            $key = OutreachFaq::aliasKey($question);
+            $key = OutreachQuestionNormalizer::key($question);
 
             if ($key === '') {
+                continue;
+            }
+
+            // The same question in other words ("How may we help?" / "How can we assist you?") from the same prospect is ONE
+            // open item: it is never queued again while it is still waiting for the owner. Other prospects keep their own items.
+            $hash = hash('sha256', $key);
+
+            if (DB::table('agency_prospect_unanswered_questions')
+                ->where('workspace_id', (int) $member->workspace_id)
+                ->where('campaign_member_id', (int) $member->id)
+                ->where('question_hash', $hash)
+                ->where('status', AgencyProspectUnansweredQuestion::STATUS_OPEN)
+                ->where('inbound_message_id', '!=', (int) $inbound->id)
+                ->exists()) {
                 continue;
             }
 
@@ -47,7 +61,7 @@ final class OutreachUnansweredQuestions
                 'campaign_member_id' => (int) $member->id,
                 'inbound_message_id' => (int) $inbound->id,
                 'question' => $question,
-                'question_hash' => hash('sha256', $key),
+                'question_hash' => $hash,
                 'status' => AgencyProspectUnansweredQuestion::STATUS_OPEN,
                 'asked_at' => $inbound->created_at ?? $now,
                 'created_at' => $now,

@@ -427,7 +427,10 @@ class OutreachSchedulingTest extends TestCase
 
         $this->inbound($business, self::SCREENSHOT, self::PHONE);
 
-        $this->assertCount(2, $this->sentBodies());
+        // Never silence for an interested prospect: the Agency's own booking link, once, and no time or booking is claimed.
+        $this->assertCount(3, $this->sentBodies());
+        $this->assertSame('Happy to set that up. You can pick a time that works for you here: https://cal.example.test/snap', $this->last());
+        $this->assertSame([], $this->calendar->booked);
         $this->assertSame('calendar_error', $this->inboundRow($member)->failure_reason);
         $this->assertSame(1, DB::table('agency_prospect_unanswered_questions')->where('campaign_member_id', $member->id)->count());
         $this->assertStringContainsString('Call time needs a person', (string) DB::table('agency_prospect_unanswered_questions')->value('question'));

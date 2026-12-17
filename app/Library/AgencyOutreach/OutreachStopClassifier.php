@@ -80,7 +80,14 @@ final class OutreachStopClassifier
             return self::REJECTED_HARD;
         }
 
+        // A soft "no" phrase that sits in a question, a request for information or a proposal to talk is not a rejection
+        // ("we already have someone but what do you charge?").
         if (self::matchesAny($text, self::REJECTED_SOFT_PHRASES)) {
+            return OutreachRejectionClassifier::isEngaged($body) ? self::NONE : self::REJECTED_SOFT;
+        }
+
+        // A polite, indirect or contextual "no" ("we're booked to the brim", "we appreciate the offer but we're good").
+        if (OutreachRejectionClassifier::verdict($body) === OutreachRejectionClassifier::REJECT) {
             return self::REJECTED_SOFT;
         }
 

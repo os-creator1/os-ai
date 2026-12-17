@@ -67,6 +67,22 @@ final class OutreachSchedulingParser
         return preg_match(self::NEGATIVE_ACCEPT, $text) !== 1 && preg_match(self::ACCEPT, $text) === 1;
     }
 
+    /** "What times do you have?", "when are you free?", "do you have any openings?": the prospect asks for OUR availability. */
+    public static function asksForTimes(string $body): bool
+    {
+        $text = OutreachIntentClassifier::normalise($body);
+
+        return preg_match('/\b(?:what|which) (?:times?|days?|dates?|slots?|openings?) (?:do you|are you|does|work|works|would|have|are)\b|\bwhen (?:are you|do you|would you|is a good time|can you|could you|can we|works)\b|\b(?:do you|you) (?:have|got) (?:any )?(?:times?|openings?|availability|slots)\b|\bwhat(?:s| is) your availability\b|\bwhat works for you\b|\bwhen works\b|\bany (?:times?|openings?) (?:this|next|tomorrow|today)\b/', $text) === 1;
+    }
+
+    /** The prospect itself asks for a call / a talk ("can you call me tomorrow", "can we chat", "give me a call"). */
+    public static function requestsCall(string $body): bool
+    {
+        $text = OutreachIntentClassifier::normalise($body);
+
+        return preg_match('/\b(?:can|could|would|will) you (?:please )?(?:call|ring|phone|text|give)(?: me| us)?\b|\bgive (?:me|us) a (?:call|ring|buzz)\b|\bcall (?:me|us)\b|\b(?:can|could) we (?:please )?(?:talk|chat|speak|hop on|jump on|do a call|schedule|set up|connect|meet|catch up)\b|\blets (?:talk|chat|schedule|set up|hop on|jump on|connect|meet)\b/', $text) === 1;
+    }
+
     /** A scheduling cue besides the time itself, so a stray weekday in an FAQ ("price for a Saturday event?") is not a proposal. */
     public static function hasSchedulingCue(string $body): bool
     {
@@ -141,6 +157,15 @@ final class OutreachSchedulingParser
         $zone = self::timezoneMention($body);
         $local = Carbon::instance($at)->setTimezone($zone ?? $timezone);
 
+        // "give me a call in an hour", "in 30 minutes": the instant is relative to when the message was SENT.
+        $offset = self::offsetMinutes($text);
+
+        if ($offset !== null) {
+            $target = $local->copy()->addMinutes($offset);
+
+            return new OutreachTimeRequest(OutreachTimeRequest::EXACT, $target->toDateString(), (int) $target->format('G') * 60 + (int) $target->format('i'), (int) $target->format('G') * 60 + (int) $target->format('i'), null, $zone);
+        }
+
         $segment = self::correction($text);
 
         if ($segment !== null) {
@@ -204,6 +229,8 @@ final class OutreachSchedulingParser
             $exact = self::minute((int) $m[1], (int) $m[2], $hint, true);
         } elseif (preg_match('/\b(?:at|around|about|by)\s+(\d{1,2})\b/', $text, $m) === 1) {
             $exact = self::minute((int) $m[1], 0, $hint, true);
+        } elseif (preg_match('/\b(?:what about|how about|does|is|can we do|could we do|lets do|let s do|make it|maybe|try)\s+(?:around |about |at )?(\d{1,2})(?::(\d{2}))?(?!\s*(?:days?|weeks?|months?|hours?|minutes?|mins?|people|guests|k\b|%))\b/', $text, $m) === 1) {
+            $exact = self::minute((int) $m[1], (int) ($m[2] ?? 0), $hint, true);
         } elseif (preg_match('/\b(\d{1,2})\s+(?:would|works?|is better|is good|is fine|instead|please)\b/', $text, $m) === 1) {
             $exact = self::minute((int) $m[1], 0, $hint, true);
         }
@@ -221,6 +248,25 @@ final class OutreachSchedulingParser
         }
 
         return new OutreachTimeRequest(OutreachTimeRequest::NONE, null, null, null, null, $zone);
+    }
+
+    /** "in an hour" / "in 30 minutes" / "in a couple of hours" -> minutes from the message, else null. */
+    private static function offsetMinutes(string $text): ?int
+    {
+        $words = ['a' => 1, 'an' => 1, 'one' => 1, 'two' => 2, 'three' => 3, 'four' => 4, 'couple of' => 2, 'a couple of' => 2];
+
+        if (preg_match('/\bin (?:half an hour|30 minutes)\b/', $text) === 1) {
+            return 30;
+        }
+
+        if (preg_match('/\bin (a couple of|an?|one|two|three|four|\d{1,3}) ?(hours?|hrs?|minutes?|mins?)\b/', $text, $m) !== 1) {
+            return null;
+        }
+
+        $n = is_numeric($m[1]) ? (int) $m[1] : ($words[$m[1]] ?? 1);
+        $minutes = str_starts_with($m[2], 'h') ? $n * 60 : $n;
+
+        return $minutes > 0 && $minutes <= 24 * 60 ? $minutes : null;
     }
 
     /**

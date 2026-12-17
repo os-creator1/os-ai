@@ -9,6 +9,7 @@ use App\Jobs\Outreach\OutreachRespondJob;
 use App\Library\AgencyOutreach\AgencyOutreachBusinessResolver;
 use App\Library\AgencyOutreach\OutreachClassification;
 use App\Library\AgencyOutreach\OutreachConversationLinker;
+use App\Library\AgencyOutreach\OutreachDecisionDiagnostics;
 use App\Library\AgencyOutreach\OutreachInboundLedger;
 use App\Library\AgencyOutreach\OutreachReplyTiming;
 use App\Library\AgencyOutreach\OutreachSequence;
@@ -149,6 +150,11 @@ class HandleOutreachInboundMessage implements ShouldQueue
 
         if ($decision->stops()) {
             $this->stops->apply($member, $decision->action === 'opt_out', $inbound->id);
+            OutreachDecisionDiagnostics::log([
+                'member_id' => (int) $member->id, 'inbound_id' => (int) $inbound->id, 'workspace_id' => (int) $member->workspace_id,
+                'campaign_id' => $member->campaign_id, 'stage' => $member->stage->value, 'stop' => $classification->stop,
+                'action' => $decision->action, 'reason' => $decision->reason, 'intent' => $decision->action === 'opt_out' ? 'opt_out' : 'rejected',
+            ]);
 
             return;
         }

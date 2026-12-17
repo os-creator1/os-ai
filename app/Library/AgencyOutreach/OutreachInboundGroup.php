@@ -120,12 +120,25 @@ final class OutreachInboundGroup
     public function classification(bool $linkRepeatUsed = false): OutreachClassification
     {
         $body = $this->body();
+        $stop = $this->stop();
+        $uncertain = false;
+        $rule = '';
+
+        foreach ($this->rows as $row) {
+            $detected = OutreachRejectionClassifier::detect((string) $row->body);
+
+            if ($detected['verdict'] === OutreachRejectionClassifier::UNCERTAIN) {
+                [$uncertain, $rule] = [true, $detected['rule']];
+            }
+        }
 
         return new OutreachClassification(
-            $this->stop(),
+            $stop,
             OutreachIntentClassifier::classify($body),
             OutreachIntentClassifier::isSchedulingReply($body),
             $linkRepeatUsed,
+            $stop === OutreachStopClassifier::NONE && $uncertain,
+            $rule,
         );
     }
 

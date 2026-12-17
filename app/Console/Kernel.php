@@ -68,6 +68,7 @@
             CleanUpJobMonitors::class,
             \App\Console\Commands\Outreach\DispatchDueOutreachFollowUps::class,
             \App\Console\Commands\Outreach\RecoverPendingOutreachReplies::class,
+            \App\Console\Commands\Outreach\OutreachDiagnoseConversation::class,
             \App\Console\Commands\Outreach\ReconcileOutreachBookings::class,
         ];
 

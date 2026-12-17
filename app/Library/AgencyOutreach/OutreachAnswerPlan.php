@@ -20,6 +20,8 @@ final class OutreachAnswerPlan
         public readonly array $unresolved,
         public readonly bool $usedAi,
         public readonly bool $aiAttempted,
+        /** unavailable | no_match | rejected | matched when the bounded model was asked; null when it was not. */
+        public readonly ?string $aiOutcome = null,
     ) {
     }
 

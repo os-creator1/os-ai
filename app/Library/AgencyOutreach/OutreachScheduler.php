@@ -46,7 +46,34 @@ class OutreachScheduler
     ) {
     }
 
+    /**
+     * Content-free facts about the last handle() call (detected, calendar, availability, final), for the decision diagnostics.
+     *
+     * @var array<string, mixed>
+     */
+    private array $trace = [];
+
+    /** The text last sent to this prospect, and whether the reply being handled names a day, a time or asks for one (not a bare "ok"). */
+    private string $lastOutbound = '';
+
+    private bool $explicitRequest = false;
+
+    /** @return array<string, mixed> */
+    public function trace(): array
+    {
+        return $this->trace;
+    }
+
     public function handle(AgencyProspectCampaignMember $member, AgencyProspectMessage $inbound, OutreachEligibilityResult $eligible): ?OutreachSchedulingResult
+    {
+        $this->trace = ['detected' => false];
+        $result = $this->run($member, $inbound, $eligible);
+        $this->trace['final'] ??= $result === null ? 'not_scheduling' : ($result->reason ?? 'reply_sent');
+
+        return $result;
+    }
+
+    private function run(AgencyProspectCampaignMember $member, AgencyProspectMessage $inbound, OutreachEligibilityResult $eligible): ?OutreachSchedulingResult
     {
         $member = $member->fresh() ?? $member;
         $state = is_array($member->scheduling_state) ? $member->scheduling_state : [];
@@ -65,7 +92,9 @@ class OutreachScheduler
             ->value('body');
 
         // Only a conversation in which the prospect was invited to a call (or is already scheduling one).
-        if ($phase === null && ($lastOutbound === null || ! self::isCallInvitation((string) $lastOutbound))) {
+        if ($phase === null && ($lastOutbound === null || ! self::isCallInvitation((string) $lastOutbound)) && ! OutreachSchedulingParser::requestsCall($body)) {
+            $this->trace['skipped'] = $lastOutbound === null ? 'no_outbound' : 'no_call_invitation_or_request';
+
             return null;
         }
 
@@ -78,6 +107,8 @@ class OutreachScheduler
         $zoneGuess = (string) ($state['tz'] ?? $locationZone ?? $hint ?? $target?->timezone ?? config('app.timezone', 'UTC'));
         $request = OutreachSchedulingParser::parse($body, $at, $zoneGuess);
         $email = OutreachSchedulingParser::email($body);
+        $this->lastOutbound = (string) $lastOutbound;
+        $this->explicitRequest = $request->isProposal() || OutreachSchedulingParser::asksForTimes($body) || OutreachSchedulingParser::requestsCall($body);
 
         $strongFaq = in_array(OutreachIntentClassifier::classify($body), [
             OutreachIntentClassifier::PRICING, OutreachIntentClassifier::LOCATION, OutreachIntentClassifier::FOUND_YOU,
@@ -86,17 +117,18 @@ class OutreachScheduler
 
         if ($phase === null) {
             $proposal = $request->isProposal() && OutreachSchedulingParser::hasSchedulingCue($body);
+            $asks = OutreachSchedulingParser::asksForTimes($body) || OutreachSchedulingParser::requestsCall($body);
 
-            if (! ($proposal || OutreachSchedulingParser::isBareAcceptance($body)) || ($strongFaq && ! OutreachSchedulingParser::accepts($body))) {
+            if (! ($proposal || $asks || OutreachSchedulingParser::isBareAcceptance($body)) || ($strongFaq && ! OutreachSchedulingParser::accepts($body) && ! $asks)) {
+                $this->trace['skipped'] = 'not_a_scheduling_reply';
+
                 return null;
             }
+
+            $this->trace['detected'] = true;
+            $this->trace['request'] = $request->kind;
         } elseif ($strongFaq && ! $request->isProposal() && $email === null && ! OutreachSchedulingParser::affirms($body)) {
             // A real question mid-scheduling still reaches the approved answers (the slot offer stays).
-            return null;
-        }
-
-        // No calendar of this app configured: the scripted booking-link flow is the whole story, as before.
-        if ($target === null && ! $this->calendar->configured($eligible->workspace, $url)) {
             return null;
         }
 
@@ -124,8 +156,10 @@ class OutreachScheduler
         };
 
         if ($target === null) {
-            return $this->surface($ctx, 'calendar_unavailable', 'the scheduling calendar is not bookable right now');
+            return $this->unavailable($ctx, $url);
         }
+
+        $this->trace['calendar'] = 'ok';
 
         // Zone, in order: what the prospect said, a zone we saved from their own answer, the business location already
         // on file (an unambiguous state), then the area-code HINT; the calendar's own zone is only a label fallback.
@@ -149,9 +183,56 @@ class OutreachScheduler
             };
         } catch (\Throwable $exception) {
             report($exception);
+            $this->trace['availability'] = 'error';
 
             return $this->surface($ctx, 'calendar_error', 'availability could not be checked');
         }
+    }
+
+    // ------------------------------------------------------------------ no calendar / cannot continue
+
+    /**
+     * The booking link does not resolve to a bookable calendar of this Agency. An accepted call is never dropped:
+     *   - the scripted booking-link step still goes out next (OutreachRespondJob continues as before): nothing to add;
+     *   - else the Agency's own booking link is sent once (a real, public page: no time is promised) and a person is flagged;
+     *   - else (no link at all, or a calendar that exists but is not bookable) a person is flagged and the reason is recorded.
+     */
+    private function unavailable(object $ctx, ?string $url): ?OutreachSchedulingResult
+    {
+        $configured = $this->calendar->configured($ctx->eligible->workspace, $url);
+        $this->trace['calendar'] = $this->calendar->diagnose($ctx->eligible->workspace, $url);
+
+        if (! $configured && $this->scriptedLinkPending($ctx)) {
+            $this->trace['final'] = 'scripted_link_flow';
+
+            return null;
+        }
+
+        // The Agency's link is already in front of the prospect and they only said "ok": nothing to add, nobody to flag.
+        $linkJustSent = $url !== null && $this->lastOutbound !== '' && str_contains($this->lastOutbound, rtrim($url, '/'));
+
+        if ($linkJustSent && ! $this->explicitRequest) {
+            $this->trace['final'] = 'link_already_sent';
+
+            return null;
+        }
+
+        return $this->surface($ctx, 'calendar_unavailable', 'the scheduling calendar is not bookable right now', ! $configured && ! $linkJustSent);
+    }
+
+    /** Would the existing scripted sequence still send the calendar link for this very reply? */
+    private function scriptedLinkPending(object $ctx): bool
+    {
+        $sequence = OutreachSequence::forCampaign($ctx->eligible->workspace, $ctx->eligible->campaign);
+        $decision = OutreachStageMachine::decide($ctx->member->stage, OutreachClassification::of((string) $ctx->inbound->body), $sequence, $sequence->sentIdsFor($ctx->member), true);
+
+        if ($decision->action === OutreachDecision::RESEND_LINK) {
+            return true;
+        }
+
+        return $decision->action === OutreachDecision::SEND_STAGE
+            && $decision->stepId !== null
+            && OutreachSequence::stepHasCalendarLink($sequence->find($decision->stepId) ?? []);
     }
 
     // ------------------------------------------------------------------ phases
@@ -691,7 +772,7 @@ class OutreachScheduler
      *
      * @param  array<string, mixed>  $newState
      */
-    private function send(object $ctx, string $text, array $newState): OutreachSchedulingResult
+    private function send(object $ctx, string $text, array $newState, ?int $stageTo = null): OutreachSchedulingResult
     {
         $member = $ctx->member->fresh() ?? $ctx->member;
         $previous = $member->scheduling_state;
@@ -719,7 +800,7 @@ class OutreachScheduler
             source: AgencyProspectMessage::SOURCE_DETERMINISTIC,
             purpose: AgencyProspectMessage::PURPOSE_AI_REPLY,
             stageFrom: $member->stage->value,
-            stageTo: AgencyProspectStage::SchedulingConfirmation->value,
+            stageTo: $stageTo ?? AgencyProspectStage::SchedulingConfirmation->value,
             intent: self::INTENT,
             scriptVersion: OutreachScript::forCampaign($ctx->eligible->workspace, $ctx->eligible->campaign)->version(),
             suppressAfterManualReply: true,
@@ -775,11 +856,30 @@ class OutreachScheduler
      * nothing is promised to the prospect, the inbound goes to the Unanswered queue for the assigned owner, and the
      * conversation stays open and actionable (AI replies resume on the next message; the owner can reply by hand).
      */
-    private function surface(object $ctx, string $reason, string $why): OutreachSchedulingResult
+    private function surface(object $ctx, string $reason, string $why, bool $allowLink = true): OutreachSchedulingResult
     {
         $this->unanswered->record($ctx->member, $ctx->inbound, ['Call time needs a person (' . $why . '): ' . mb_substr(trim((string) $ctx->inbound->body), 0, 300)]);
+        $this->trace['surfaced'] = $reason;
 
-        return new OutreachSchedulingResult($reason);
+        // An interested prospect never gets silence. Once per conversation they get EITHER the Agency's own booking link
+        // (a real public page; no time is promised) OR an honest hand-off; every later message only flags the person again.
+        if (($ctx->state['fallback_sent'] ?? false) === true) {
+            return new OutreachSchedulingResult($reason);
+        }
+
+        $url = $allowLink && $reason !== 'no_availability'
+            ? OutreachScript::forCampaign($ctx->eligible->workspace, $ctx->eligible->campaign)->calendarUrl()
+            : null;
+        $text = $url !== null
+            ? "Happy to set that up. You can pick a time that works for you here: {$url}"
+            : "Thanks, I couldn't pull up open times just now, so I've passed this to a teammate who will follow up with you personally.";
+
+        $state = array_replace(is_array($ctx->state) ? $ctx->state : [], ['fallback_sent' => true, 'fallback_reason' => $reason, 'rev' => $ctx->baseRev + 1, 'inbound_id' => (int) $ctx->inbound->id]);
+        $sent = $this->send($ctx, $text, $state, (int) $ctx->member->stage->value);
+        $this->trace['final'] = $sent->reason === null ? 'fallback_' . ($url !== null ? 'link' : 'handoff') . '_sent' : $sent->reason;
+
+        // The recorded reason stays the CAUSE (calendar_error, no_availability ...); what was sent instead is in the trace.
+        return new OutreachSchedulingResult($sent->reason ?? $reason);
     }
 
     /** A person already booked this prospect on the Agency calendar: the sales sequence is over and nothing is sent. */
