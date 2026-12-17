@@ -131,7 +131,7 @@ class OutreachContextualDecisionsEngineTest extends TestCase
     }
 
     /** A message that arrived and is recorded but not yet answered (inside the reply delay): the next delivered message answers the whole group. */
-    private function pend(Business $business, AgencyProspectCampaignMember $member, string $body): void
+    public function pend(Business $business, AgencyProspectCampaignMember $member, string $body): void
     {
         $this->inbound($business, $body, self::CHICAGO, deliver: false);
         app(\App\Library\AgencyOutreach\OutreachInboundLedger::class)->record($member->fresh(), 'operation:' . (++$this->outreachOperationSeq), $body);
@@ -743,5 +743,29 @@ class OutreachContextualDecisionsEngineTest extends TestCase
         $state = $this->state($member);
         $this->assertSame('offered', $state['phase']);
         $this->assertStringContainsString('10:00', Carbon::parse((string) $state['slot']['start'])->setTimezone('America/Chicago')->format('H:i'));
+    }
+
+    public function test_an_ai_rejection_is_discarded_when_a_correction_arrives_while_the_model_runs(): void
+    {
+        [, $business, $member] = $this->scenario();
+        $this->inbound($business, 'yes sure', self::CHICAGO);
+
+        $test = $this;
+        $stub = new class(app(\App\Library\Ai\AiGateway::class), app(\App\Library\Ai\AiModelRouter::class)) extends \App\Library\AgencyOutreach\OutreachReplyIntentAi {
+            public ?\Closure $during = null;
+
+            public function classify(\App\Models\Workspace $workspace, string $body, ?string $lastOutbound, int $inboundMessageId): array
+            {
+                ($this->during)();
+
+                return ['intent' => 'reject', 'status' => 'ok'];
+            }
+        };
+        $stub->during = fn () => $test->pend($business, $member, 'But what do you charge?');
+        $this->app->instance(\App\Library\AgencyOutreach\OutreachReplyIntentAi::class, $stub);
+
+        $this->inbound($business, "We're busy right now.", self::CHICAGO);
+
+        $this->assertNotSame(99, $this->member($member)->stage->value, 'The older verdict must not stop a prospect who has since asked a question.');
     }
 }

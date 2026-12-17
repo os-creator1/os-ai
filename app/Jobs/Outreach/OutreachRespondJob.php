@@ -202,6 +202,14 @@ class OutreachRespondJob extends Base
                 : ['intent' => OutreachReplyIntentAi::UNCLEAR, 'status' => 'ai_disabled'];
             $diag['ai_intent'] = $read['intent'] . ':' . $read['status'];
 
+            // A newer message arrived while the model ran: this verdict is about an older turn, so it must not stop or hold the
+            // prospect. The newer responder reads the whole group, correction included.
+            if (OutreachInboundGroup::supersededFor((int) $member->id, (int) $member->workspace_id, (int) $inbound->id)) {
+                $handled(null, 'superseded_by_newer_inbound');
+
+                return;
+            }
+
             if ($read['intent'] === OutreachReplyIntentAi::REJECT) {
                 $diag['action'] = 'rejected_by_ai';
                 $stops->apply($member, false, $inbound->id);

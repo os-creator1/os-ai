@@ -90,10 +90,10 @@ final class OutreachRejectionClassifier
             return ['verdict' => self::NONE, 'rule' => 'empty'];
         }
 
-        foreach (self::ENGAGED as $i => $pattern) {
-            if (preg_match($pattern, $text) === 1) {
-                return ['verdict' => self::NONE, 'rule' => 'engaged_' . $i];
-            }
+        $engaged = self::engagedIndex($body, $text);
+
+        if ($engaged !== null) {
+            return ['verdict' => self::NONE, 'rule' => 'engaged_' . $engaged];
         }
 
         if (self::affirms($body)) {
@@ -204,16 +204,37 @@ final class OutreachRejectionClassifier
     {
         $text = OutreachIntentClassifier::normalise($body);
 
-        foreach (self::ENGAGED as $pattern) {
-            if (preg_match($pattern, $text) === 1) {
-                return true;
+        return self::engagedIndex($body, $text) !== null || self::expressesInterest($text);
+    }
+
+    /**
+     * Which ENGAGED rule the reply satisfies, or null. A negated match ("I do not want more information") is a refusal, and a bare
+     * pricing noun counts only inside a question or request ("your pricing is too high" is a complaint, not an information request).
+     */
+    private static function engagedIndex(string $body, string $text): ?int
+    {
+        $request = str_contains($body, '?') || preg_match('/\b(?:send|share|tell|give|show|what|whats|how|can|could|would|please|about|wondering|curious|need to know|want to know|looking for)\b/', $text) === 1;
+
+        foreach (self::ENGAGED as $i => $pattern) {
+            if (preg_match($pattern, $text, $m, PREG_OFFSET_CAPTURE) !== 1) {
+                continue;
             }
+
+            $before = substr($text, max(0, $m[0][1] - 24), min(24, $m[0][1]));
+
+            // Refused wanting or asking: "I do not want more information", "not interested in pricing", "please dont send info".
+            if (preg_match('/\b(?:not|dont|wont|never|no longer|isnt|arent|cant)\s+(?:\w+\s+)?(?:want|need|interested in|looking for|care about|send|give|share|tell|wish)\b(?:\s+\w+){0,2}\s*$/', $before) === 1
+                || preg_match('/\b(?:not|dont|wont|never|no longer)\s*$/', $before) === 1) {
+                continue;
+            }
+
+            if ($i === 2 && ! $request) {
+                continue;
+            }
+
+            return $i;
         }
 
-        if (self::expressesInterest($text)) {
-            return true;
-        }
-
-        return false;
+        return null;
     }
 }

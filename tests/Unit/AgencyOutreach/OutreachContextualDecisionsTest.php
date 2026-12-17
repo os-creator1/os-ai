@@ -188,6 +188,22 @@ class OutreachContextualDecisionsTest extends TestCase
         $this->assertSame(OutreachStopClassifier::OPT_OUT, OutreachStopClassifier::classify('STOP'));
     }
 
+    public function test_a_refusal_of_information_is_not_engagement_but_a_request_after_a_no_is(): void
+    {
+        foreach (['No thanks, your pricing is too high.', 'No thanks, I do not want more information.', "No thanks, please don't send me info."] as $body) {
+            $this->assertFalse(OutreachRejectionClassifier::isEngaged($body), $body);
+            $this->assertSame(OutreachStopClassifier::REJECTED_SOFT, OutreachStopClassifier::classify($body), $body);
+        }
+
+        $this->assertFalse(OutreachRejectionClassifier::isEngaged("No thanks, we're not interested in pricing."));
+        $this->assertNotSame(OutreachStopClassifier::NONE, OutreachStopClassifier::classify("No thanks, we're not interested in pricing."));
+
+        foreach (['No thanks, but what do you charge?', "Can't talk now, what do you charge?", 'No thanks, send me more information.', 'Not right now, what is your pricing?'] as $body) {
+            $this->assertTrue(OutreachRejectionClassifier::isEngaged($body), $body);
+            $this->assertSame(OutreachStopClassifier::NONE, OutreachStopClassifier::classify($body), $body);
+        }
+    }
+
     public function test_a_refused_time_is_never_the_proposed_time_within_a_message_or_across_a_group(): void
     {
         $at = Carbon::parse('2026-12-11 18:00:00', 'UTC');   // Friday 12:00 Chicago; an hour later is 13:00
