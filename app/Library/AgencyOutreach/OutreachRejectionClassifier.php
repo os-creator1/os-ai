@@ -39,7 +39,7 @@ final class OutreachRejectionClassifier
         '/\b(?:someone|somebody|a person|a team|a company|an agency|a vendor) (?:is )?(?:already )?(?:handling|covering|taking care of|managing|doing) (?:this|that|it|our|my)\b/',
         '/\b(?:happy|content|satisfied|comfortable|pleased) with (?:our|my|the) (?:current|existing|present|setup|situation|provider|vendor|arrangement|workload|bookings|business)\b/',
         '/\b(?:happy|content|satisfied|comfortable) with (?:what we have|where we are|how things are|things as they are)\b/',
-        '/\b(?:we|i) (?:dont|do not|wont|will not|no longer) (?:really )?(?:need|want|require)(?: any| anymore| any more)?(?: more| additional| new| extra)? ?(?:bookings?|help|leads?|business|clients?|customers?|events?|work|services?|assistance|support|this|that|it|anyone)\b/',
+        '/\b(?:(?:we|i) )?(?:dont|do not|wont|will not|no longer) (?:really )?(?:need|want|require)(?: any| anymore| any more)?(?: more| additional| new| extra)? ?(?:bookings?|help|leads?|business|clients?|customers?|events?|work|services?|assistance|support|this|that|it|anyone)\b/',
         '/\b(?:we|i) (?:are|re|m|am)? ?(?:all|already) (?:sorted|covered|taken care of)\b/',
         '/\b(?:we|were|im|i m|i am|we are|we re) (?:all )?(?:sorted|well covered|fully covered|set for now|covered)\b/',
         '/\b(?:thanks|thank you|appreciate (?:it|that)|we appreciate (?:the|your) (?:offer|outreach|reaching out|message|text|interest|thought)|i appreciate (?:the|your) (?:offer|outreach|reaching out|message|text|interest|thought))[ ,.]{0,3}(?:but |however |though )?(?:we|i|were|im) ?(?:are|re|m|am|ll|will)? ?(?:good|fine|ok|okay|set|all set|all good|covered|sorted|passing|going to pass|gonna pass|will pass|ll pass)\b(?! to (?:go|chat|talk|roll|start|proceed))/',
@@ -149,7 +149,7 @@ final class OutreachRejectionClassifier
         foreach (preg_split('/(?<=[.!?])\s+|\R+/u', trim($body)) ?: [] as $sentence) {
             $norm = OutreachIntentClassifier::normalise($sentence);
 
-            if ($norm === '' || str_contains($sentence, '?') || preg_match('/^(?:are|is|do|does|did|can|could|will|would|have|has|what|how|when|why|which|who|where)\b/', $norm) === 1) {
+            if ($norm === '' || str_contains($sentence, '?') || preg_match('/^(?:(?:are|is|do|does|did|can|could|will|would|have|has) (?:you|your|we|they|it|there|this|that|anyone|someone|i)|what|how|when|why|which|who|where)\b/', $norm) === 1) {
                 continue;
             }
 
@@ -162,7 +162,16 @@ final class OutreachRejectionClassifier
     /** "We're good to go!", "good with that", "ready to chat": agreement, never a refusal. */
     public static function affirms(string $body): bool
     {
-        return preg_match(self::AFFIRMS, OutreachIntentClassifier::normalise($body)) === 1;
+        $text = OutreachIntentClassifier::normalise($body);
+
+        if (preg_match(self::AFFIRMS, $text, $m, PREG_OFFSET_CAPTURE) !== 1) {
+            return false;
+        }
+
+        // "we're NOT ready to chat", "not happy to proceed": a negator just before the phrase flips it.
+        $before = substr($text, max(0, $m[0][1] - 24), min(24, $m[0][1]));
+
+        return preg_match('/\b(?:not|isnt|arent|wasnt|werent|never|no longer|dont|wont|cant|hardly|barely)\b(?:\s+\w+){0,2}\s*$/', $before) !== 1;
     }
 
     public static function verdict(string $body): string

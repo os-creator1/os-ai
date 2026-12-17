@@ -95,6 +95,9 @@ class OutreachContextualDecisionsTest extends TestCase
             'taking on new clients' => ['We are taking on new clients.', OutreachRejectionClassifier::NONE],
             'accepting new bookings' => ['We are accepting new bookings.', OutreachRejectionClassifier::NONE],
             'not accepting new bookings' => ["We aren't accepting new bookings.", $r],
+            'declarative do not need' => ['Do not need any more bookings.', $r],
+            'declarative have a team' => ['Have a team already handling this.', $r],
+            'not ready to chat is not an affirmation' => ["We're not ready to chat.", OutreachRejectionClassifier::NONE],
             'asks fully booked' => ['Are you fully booked?', OutreachRejectionClassifier::NONE],
             'asks capacity' => ['Are you at capacity?', OutreachRejectionClassifier::NONE],
             'asks capacity for event' => ['Do you have capacity for a big event?', OutreachRejectionClassifier::NONE],
@@ -134,6 +137,9 @@ class OutreachContextualDecisionsTest extends TestCase
         foreach (["We're good to go!", 'We are taking on new clients.', 'We are accepting new bookings.', 'Are you fully booked?', 'Are you at capacity?'] as $body) {
             $this->assertSame(OutreachStopClassifier::NONE, OutreachStopClassifier::classify($body), $body);
         }
+
+        $this->assertFalse(OutreachRejectionClassifier::affirms("We're not ready to chat."));
+        $this->assertTrue(OutreachRejectionClassifier::affirms("We're ready to chat."));
 
         foreach (["We aren't accepting new bookings.", "We're good, thanks.", "We're fully booked."] as $body) {
             $this->assertSame(OutreachStopClassifier::REJECTED_SOFT, OutreachStopClassifier::classify($body), $body);
