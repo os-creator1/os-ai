@@ -20,6 +20,7 @@ type Native = {
   clearContext(): void;
   showIncoming(callId: string, number: string | null, name: string | null, business: string | null): void;
   setActive(callId: string): void;
+  setSpeaker?(on: boolean): void;
   endCall(callId: string, reason: string): void;
   drainEvents(): Promise<NativeEvent[]>;
   jsReady(): void;
@@ -180,3 +181,10 @@ export async function requestSelfPermissions(): Promise<void> {
 
 export function openNotificationSettings(): void { try { mod()?.openNotificationSettings(); } catch { /* ignore */ } }
 export function openFullScreenSettings(): void { try { mod()?.openFullScreenSettings(); } catch { /* ignore */ } }
+
+/** Whether this build can route a live call to the loudspeaker from the call screen (the Android native engine). */
+export const speakerSupported = (): boolean => selfManagedCalls() && typeof mod()?.setSpeaker === 'function';
+/** Loudspeaker on/off for the call the native engine is holding. A no-op where unsupported. */
+export function setSpeakerphone(on: boolean): void {
+  try { mod()?.setSpeaker?.(on); } catch { /* the toggle just does nothing */ }
+}

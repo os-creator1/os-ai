@@ -327,4 +327,38 @@ class MobileVoiceTest extends TestCase
         $this->ring('evt-push-1', 'caller-9')->assertOk(); // provider replays the same ring
         $this->assertCount(1, $this->sent(fn (Request $r) => str_starts_with($r->url(), 'https://exp.test')));
     }
+
+    private function dealFor(string $stageName = 'Proposal sent'): \App\Models\CrmOpportunity
+    {
+        $pipeline = \App\Models\CrmPipeline::create(['business_id' => $this->business->id, 'name' => 'Sales', 'position' => 0]);
+        $stage = \App\Models\CrmPipelineStage::create(['business_id' => $this->business->id, 'pipeline_id' => $pipeline->id, 'name' => $stageName, 'position' => 0]);
+
+        return \App\Models\CrmOpportunity::create([
+            'business_id' => $this->business->id, 'pipeline_id' => $pipeline->id, 'stage_id' => $stage->id, 'contact_id' => $this->contact->id,
+            'title' => 'Wedding', 'value_minor' => 0, 'currency_code' => 'USD', 'status' => \App\Enums\Crm\CrmOpportunityStatus::Open, 'event_date' => '2027-06-13', 'stage_entered_at' => now(),
+        ]);
+    }
+
+    public function test_the_call_context_returns_the_deal_stage_date_and_its_notes_and_a_note_can_be_added_once(): void
+    {
+        $this->api('GET', 'calls/context?contact_uid=' . $this->contact->uid)->assertOk()
+            ->assertJsonPath('data.stage', null)->assertJsonPath('data.notes_count', 0);
+        $this->api('POST', 'calls/context/notes', ['contact_uid' => $this->contact->uid, 'body' => 'Too early'])->assertStatus(422)->assertJsonPath('error.code', 'no_deal');
+
+        $this->dealFor();
+        $token = (string) Str::uuid();
+        $this->api('POST', 'calls/context/notes', ['contact_uid' => $this->contact->uid, 'body' => 'Wants a backdrop', 'token' => $token])->assertCreated()
+            ->assertJsonPath('data.notes_count', 1)->assertJsonPath('data.notes.0.body', 'Wants a backdrop');
+        $this->api('POST', 'calls/context/notes', ['contact_uid' => $this->contact->uid, 'body' => 'Wants a backdrop', 'token' => $token])->assertCreated()
+            ->assertJsonPath('data.notes_count', 1);
+
+        $this->api('GET', 'calls/context?contact_uid=' . $this->contact->uid)->assertOk()
+            ->assertJsonPath('data.stage', 'Proposal sent')->assertJsonPath('data.event_date', '2027-06-13')->assertJsonPath('data.notes.0.body', 'Wants a backdrop');
+    }
+
+    public function test_the_call_context_is_a_404_for_a_contact_of_another_business_and_rejects_an_empty_note(): void
+    {
+        $this->api('GET', 'calls/context?contact_uid=' . Str::uuid())->assertNotFound();
+        $this->api('POST', 'calls/context/notes', ['contact_uid' => $this->contact->uid, 'body' => ''])->assertStatus(422);
+    }
 }

@@ -76,6 +76,7 @@ describe('native side of the background timers', () => {
     expect(src).toMatch(/fun cancelTimer\(id: Int\)/);
     expect(src).toContain('"MGCallsTimer"');
     expect(src).toMatch(/fun getExitReasons\(promise: Promise\)/);
+  expect(src).toMatch(/fun setSpeaker\(on: Boolean\)/);
     expect(src).toContain('Crumbs.all(rc)');
     expect(fs.existsSync(path.resolve('plugins', 'android-calls', 'kotlin', 'Crumbs.kt'))).toBe(true);
   });

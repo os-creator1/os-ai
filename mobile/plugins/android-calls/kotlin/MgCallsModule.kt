@@ -103,6 +103,9 @@ class MgCallsModule(private val rc: ReactApplicationContext) : ReactContextBaseJ
     }
 
     @ReactMethod
+    fun setSpeaker(on: Boolean) { CallEngine.setSpeaker(rc, on) }
+
+    @ReactMethod
     fun setActive(callId: String) { CallEngine.markActive(rc, callId) }
 
     @ReactMethod

@@ -14,7 +14,7 @@ import { enableNativeCalls } from './native/register';
 
 export type Phase = 'idle' | 'connecting' | 'incoming' | 'answering' | 'dialing' | 'ringing' | 'connected' | 'ended';
 export type CallView = {
-  phase: Phase; direction: 'inbound' | 'outbound'; callUid: string | null; name: string | null; phone: string | null;
+  phase: Phase; direction: 'inbound' | 'outbound'; callUid: string | null; name: string | null; phone: string | null; contactUid?: string | null;
   muted: boolean; connectedAt: number | null; message: string | null; legReady: boolean;
   /** After a lead that did not connect: place a manual (never automatic) call back to this contact. */
   callback?: { contact_uid: string; name: string | null } | null;
@@ -179,7 +179,7 @@ export function CallManager({ children, createClient, ensureMic = defaultEnsureM
     if (!first) return; // never answer (or reject: that is a USER_BUSY for the shared leg) an invitation the server does not say rings this person
     if (nativeCalls.handles(first.id)) return;
     legRef.current = leg;
-    setCall({ phase: 'incoming', direction: 'inbound', callUid: first.id, name: first.contact?.name ?? null, phone: first.contact?.phone ?? first.caller, muted: false, connectedAt: null, message: null, legReady: true });
+    setCall({ phase: 'incoming', direction: 'inbound', callUid: first.id, name: first.contact?.name ?? null, contactUid: first.contact?.uid ?? null, phone: first.contact?.phone ?? first.caller, muted: false, connectedAt: null, message: null, legReady: true });
     legOff.current = leg.onState((st) => { if (st === 'ended' && callRef.current?.phase === 'incoming') finish('Missed call.'); });
   }, [api, scope, ensureMic, bindLeg, finish, patch]);
 
@@ -276,7 +276,7 @@ export function CallManager({ children, createClient, ensureMic = defaultEnsureM
       // A lost answer is not a failed call: ask again with the SAME key (the server treats it as the same call), once.
       const placed = await api.placeCall(scope, target, key).catch((e: { code?: string }) => (e?.code === 'network' ? api.placeCall(scope, target, key) : Promise.reject(e)));
       if (pendingOutRef.current) pendingOutRef.current = { at: Date.now(), uid: placed.id }; // not if the staff leg already arrived and consumed it
-      patch({ callUid: placed.id, name: placed.contact?.name ?? label?.name ?? null, phone: placed.contact?.phone ?? label?.phone ?? null });
+      patch({ callUid: placed.id, contactUid: placed.contact?.uid ?? ('contact_uid' in target ? target.contact_uid : null), name: placed.contact?.name ?? label?.name ?? null, phone: placed.contact?.phone ?? label?.phone ?? null });
       startPoll(placed.id);
     } catch (e) {
       pendingOutRef.current = null;
@@ -340,7 +340,7 @@ export function CallManager({ children, createClient, ensureMic = defaultEnsureM
           legOff.current = leg.onState((st) => { if (st === 'ended' && callRef.current?.phase === 'incoming') finish('Missed call.'); });
         }
       }
-      setCall({ phase: 'incoming', direction: 'inbound', callUid: c.id, name: c.contact?.name ?? null, phone: c.contact?.phone ?? c.caller, muted: false, connectedAt: null, message: null, legReady: legRef.current !== null });
+      setCall({ phase: 'incoming', direction: 'inbound', callUid: c.id, name: c.contact?.name ?? null, contactUid: c.contact?.uid ?? null, phone: c.contact?.phone ?? c.caller, muted: false, connectedAt: null, message: null, legReady: legRef.current !== null });
     }
   }, [api, scope, finish]);
 
@@ -356,7 +356,7 @@ export function CallManager({ children, createClient, ensureMic = defaultEnsureM
     const fail = (text: string) => { pendingOutRef.current = null; stopPoll(); setCall(null); setInvite({ ...inv, ui_state: 'ended', outcome_text: text }); };
     try {
       // Show "Connecting…" at once; everything slow happens behind it.
-      setCall({ phase: 'dialing', direction: 'outbound', callUid: null, name: inv.lead.name, phone: null, muted: false, connectedAt: null, message: null, legReady: false });
+      setCall({ phase: 'dialing', direction: 'outbound', callUid: null, name: inv.lead.name, contactUid: inv.lead.contact_uid, phone: null, muted: false, connectedAt: null, message: null, legReady: false });
       const sup = supRef.current;
       if (sup?.status !== 'ready') {
         // Try to connect right now (the lead is not called unless this phone's line comes up).
