@@ -144,14 +144,21 @@ class OutreachBookingDetector
     public function process(Appointment $appointment): ?array
     {
         $resolution = $this->resolve($appointment);
+        $status = self::STATUS[$appointment->status->value] ?? 'scheduled';
+        $start = $appointment->start_at;
+        $none = ['row' => null, 'created' => false, 'attributed' => false, 'suppressed' => false, 'refreshed' => false];
+
+        // A recorded appointment keeps its stable identity (appointment_id). When the Contact's phone/email were edited since,
+        // so identity no longer resolves or now points at someone else, only its lifecycle moves; ownership never transfers.
+        $recorded = AgencyProspectBooking::query()->where('appointment_id', $appointment->id)->first();
+
+        if ($recorded !== null && $this->identityMoved($recorded, $resolution)) {
+            return $this->refreshRecorded($appointment, $recorded, $status, $start) + $none;
+        }
 
         if ($resolution === null) {
             return null;
         }
-
-        $status = self::STATUS[$appointment->status->value] ?? 'scheduled';
-        $start = $appointment->start_at;
-        $none = ['row' => null, 'created' => false, 'attributed' => false, 'suppressed' => false, 'refreshed' => false];
 
         if ($resolution['prospect_id'] === null) {
             // A prospect-less row that is still unresolved stays as it is; one that now resolves is handled below.
@@ -205,6 +212,36 @@ class OutreachBookingDetector
         }
     }
 
+    /** True when a stored booking can no longer be re-matched to the prospect it belongs to (edited contact, new conflict). */
+    private function identityMoved(AgencyProspectBooking $recorded, ?array $resolution): bool
+    {
+        if ($resolution === null) {
+            return true;
+        }
+
+        return $recorded->prospect_id !== null && (int) $resolution['prospect_id'] !== (int) $recorded->prospect_id;
+    }
+
+    /**
+     * Move a recorded booking's lifecycle (status, start) by its appointment identity alone. Ownership, credit and attribution
+     * are untouched; the owning prospect stays suppressed while the call is scheduled or completed, never after a cancel or no-show.
+     *
+     * @return array{row: ?AgencyProspectBooking, created: bool, attributed: bool, suppressed: bool, refreshed: bool}
+     */
+    private function refreshRecorded(Appointment $appointment, AgencyProspectBooking $recorded, string $status, mixed $start): array
+    {
+        return DB::transaction(function () use ($appointment, $recorded, $status, $start) {
+            $prospect = $recorded->prospect_id === null ? null
+                : AgencyProspect::query()->whereKey($recorded->prospect_id)->where('workspace_id', $recorded->workspace_id)->lockForUpdate()->first();
+            $row = AgencyProspectBooking::query()->where('appointment_id', $appointment->id)->lockForUpdate()->first() ?? $recorded;
+            $refreshed = $row->status !== $status || ($start !== null && ($row->start_at === null || $row->start_at->ne($start)));
+            $row->update(['status' => $status, 'start_at' => $start ?? $row->start_at]);
+            $suppressed = $prospect !== null && in_array($status, ['scheduled', 'completed'], true) ? $this->suppress($prospect, $row->booked_at) : false;
+
+            return ['row' => $row, 'created' => false, 'attributed' => false, 'suppressed' => $suppressed, 'refreshed' => $refreshed];
+        });
+    }
+
     /**
      * What process() WOULD do, without writing anything (the reconciliation dry run).
      *
@@ -213,14 +250,23 @@ class OutreachBookingDetector
     public function plan(Appointment $appointment): ?array
     {
         $r = $this->resolve($appointment);
+        $status = self::STATUS[$appointment->status->value] ?? 'scheduled';
+        $start = $appointment->start_at;
+        $recorded = AgencyProspectBooking::query()->where('appointment_id', $appointment->id)->first();
+
+        if ($recorded !== null && $this->identityMoved($recorded, $r)) {
+            $prospect = $recorded->prospect_id === null ? null : AgencyProspect::query()->find($recorded->prospect_id);
+
+            return ['state' => $recorded->attribution, 'created' => false, 'attributed' => false, 'refreshed' => $recorded->status !== $status || ($start !== null && ($recorded->start_at === null || $recorded->start_at->ne($start))),
+                'suppressed' => $prospect !== null && in_array($status, ['scheduled', 'completed'], true) && $this->needsSuppression($prospect),
+                'prospect_id' => $recorded->prospect_id === null ? null : (int) $recorded->prospect_id, 'member_id' => $recorded->campaign_member_id === null ? null : (int) $recorded->campaign_member_id];
+        }
 
         if ($r === null) {
             return null;
         }
 
         $existing = $r['existing'];
-        $status = self::STATUS[$appointment->status->value] ?? 'scheduled';
-        $start = $appointment->start_at;
         $out = ['state' => $r['attribution'], 'created' => $existing === null, 'attributed' => false, 'suppressed' => false, 'refreshed' => false,
             'prospect_id' => $r['prospect_id'], 'member_id' => $r['member_id']];
 
@@ -357,12 +403,37 @@ class OutreachBookingDetector
             ->where('appointments.status', AppointmentStatus::Scheduled->value)
             ->where('appointments.start_at', '>', now()->utc());
 
-        $found = $live()
+        $hits = $live()
             ->where(fn ($q) => $q->whereIn('contacts.phone', $forms === [] ? [0] : $forms)->orWhereIn('contacts.id', $linked))
             ->orderBy('appointments.id')
-            ->first();
+            ->limit(5)->get();
 
-        return $found ?? $this->liveAppointmentByEmail($prospect, $business, $live);
+        $workspace = $hits->isEmpty() ? null : Workspace::query()->find($prospect->workspace_id);
+
+        foreach ($hits as $hit) {
+            // The same identity rule as detection: a Contact that ALSO points (by email or link) at another prospect is a
+            // conflict, not this prospect's booking, and never suppresses anyone on a guess.
+            if ($workspace !== null && $this->conflictsWithOtherProspect($hit, $prospect, $business, $workspace)) {
+                continue;
+            }
+
+            return $hit;
+        }
+
+        return $this->liveAppointmentByEmail($prospect, $business, $live);
+    }
+
+    private function conflictsWithOtherProspect(Appointment $appointment, AgencyProspect $prospect, Business $business, Workspace $workspace): bool
+    {
+        $contact = Contacts::query()->find($appointment->contact_id);
+        $location = BusinessLocation::query()->find($appointment->business_location_id);
+
+        if ($contact === null || $location === null) {
+            return false;
+        }
+
+        return collect($this->candidates($workspace, $business, $location, $contact))->flatten()->unique()
+            ->contains(fn ($id) => (int) $id !== (int) $prospect->id);
     }
 
     /**
