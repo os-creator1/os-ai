@@ -24,6 +24,7 @@ type Native = {
   drainEvents(): Promise<NativeEvent[]>;
   jsReady(): void;
   getStatus(): Promise<NativeStatus>;
+  getExitReasons?(): Promise<string[]>;
   openNotificationSettings(): void;
   openFullScreenSettings(): void;
 };
@@ -137,6 +138,7 @@ export async function getSelfDiagnostics(): Promise<string[]> {
   if (lastAccountAttempt) lines.push(`Last setup attempt: ${lastAccountAttempt.ok ? 'ok' : 'FAILED'}${lastAccountAttempt.error ? ` — ${lastAccountAttempt.error}` : ''}${lastAccountAttempt.detail ? ` (${lastAccountAttempt.detail})` : ''}`);
   else lines.push('Last setup attempt: none yet this session');
   lines.push(...lineDiagLines()); // actual calling connectivity, separate from permissions above
+  try { if (M.getExitReasons) lines.push(...(await M.getExitReasons())); } catch { /* diagnostics only */ }
   return lines;
 }
 const yn = (v: boolean | undefined) => (v === undefined ? '?' : v ? 'yes' : 'no');
