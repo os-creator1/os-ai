@@ -68,6 +68,10 @@ class MgCallsModule(private val rc: ReactApplicationContext) : ReactContextBaseJ
         super.invalidate()
     }
 
+    /** One line of the JavaScript side's own progress, kept in native storage so it survives any JavaScript runtime being replaced or frozen. */
+    @ReactMethod
+    fun crumb(text: String) { Crumbs.add(rc, "js " + text) }
+
     /** JavaScript is subscribed to MGCallsEvent: from now on events are delivered live; call drainEvents right after for what came before. */
     @ReactMethod
     fun jsReady() { CallEngine.jsSubscribed = true }

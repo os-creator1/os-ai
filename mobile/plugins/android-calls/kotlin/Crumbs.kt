@@ -12,9 +12,9 @@ import java.util.Locale
 internal object Crumbs {
     private const val PREFS = "mg_calls_crumbs"
     private const val KEY = "trail"
-    private const val MAX = 14
+    private const val MAX = 90
     private val lock = Any()
-    private val clock = SimpleDateFormat("HH:mm:ss", Locale.US)
+    private val clock = SimpleDateFormat("HH:mm:ss.SSS", Locale.US)
 
     fun add(ctx: Context, text: String) {
         try {
@@ -22,7 +22,7 @@ internal object Crumbs {
                 val p = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                 val old = p.getString(KEY, "") ?: ""
                 val lines = if (old.isEmpty()) mutableListOf() else old.split("\n").toMutableList()
-                lines.add(clock.format(Date()) + " " + text.take(90).replace("\n", " "))
+                lines.add(clock.format(Date()) + " " + text.take(100).replace("\n", " "))
                 while (lines.size > MAX) lines.removeAt(0)
                 p.edit().putString(KEY, lines.joinToString("\n")).apply()
             }

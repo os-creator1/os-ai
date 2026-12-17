@@ -1,4 +1,4 @@
-import { AppState, Platform } from 'react-native';
+import { AppState, NativeModules, Platform } from 'react-native';
 import { createApi } from '../../api/client';
 import * as store from '../../auth/storage';
 import { apiBaseUrl } from '../../config';
@@ -9,7 +9,7 @@ import { getNativeToken } from './token';
 import { nativeCalls } from './registry';
 import type { NativeApi, NativeCtx } from './types';
 import { parseWake } from './wake';
-import { ambientStep, callStep, loadPersistedTraces } from '../callTrace';
+import { ambientStep, callStep, loadPersistedTraces, setTraceSink } from '../callTrace';
 import { dismissCallNotifications } from '../../notifications/callCleanup';
 import { backgroundTimersSupported, installBackgroundTimers } from './backgroundTimers';
 
@@ -44,6 +44,8 @@ export function installNativeCalls(): void {
   if (controller || Platform.OS === 'web' || !nativeCallsAvailable()) return;
   // Before anything creates a timer: calls are answered with the app in the background. A timer created while a call is being resolved or
   // is live must be native whatever AppState says: the app can still count as active when the push arrives and pause a moment later.
+  try { const m = (NativeModules as any).MGCalls; if (Platform.OS === 'android' && typeof m?.crumb === 'function') setTraceSink((l) => m.crumb(l)); } catch { /* diagnostics only */ }
+  ambientStep(`JS runtime started (app state ${AppState.currentState})`);
   if (backgroundTimersSupported()) installBackgroundTimers(globalThis, undefined, () => AppState.currentState === 'active' && !nativeCalls.busy() && (controller?.activeCount() ?? 0) === 0, undefined, (st) => ambientStep(st));
   const ui = createCallKeepUi();
   controller = createNativeCallController({
