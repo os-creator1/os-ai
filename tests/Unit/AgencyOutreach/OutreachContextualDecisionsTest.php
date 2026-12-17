@@ -92,6 +92,9 @@ class OutreachContextualDecisionsTest extends TestCase
             'booked a call' => ['I booked a call for next week.', OutreachRejectionClassifier::NONE],
             'help offer' => ['How can I help you?', OutreachRejectionClassifier::NONE],
             'accept' => ["Yeah let's do it.", OutreachRejectionClassifier::NONE],
+            'negated booked' => ["We're not fully booked, what dates do you have?", OutreachRejectionClassifier::NONE],
+            'negated capacity' => ["We aren't at capacity yet.", OutreachRejectionClassifier::UNCERTAIN],
+            'negated happy' => ["We're not happy with our current provider.", OutreachRejectionClassifier::NONE],
         ];
     }
 
@@ -172,6 +175,9 @@ class OutreachContextualDecisionsTest extends TestCase
         }
 
         $this->assertFalse(OutreachSchedulingParser::asksForTimes('What do you charge?'));
+        foreach (['Never call me', "Please don't call me, text only", 'No need to call me'] as $body) {
+            $this->assertFalse(OutreachSchedulingParser::requestsCall($body), $body);
+        }
         $this->assertTrue(OutreachSchedulingParser::isBareAcceptance('Sure.'));
         $this->assertTrue(OutreachSchedulingParser::isBareAcceptance("Yeah let's do it."));
     }

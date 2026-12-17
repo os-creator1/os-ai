@@ -80,6 +80,11 @@ final class OutreachSchedulingParser
     {
         $text = OutreachIntentClassifier::normalise($body);
 
+        // "never call me", "please dont call me", "no need to call": a refusal, not a request.
+        if (preg_match('/\b(?:never|dont|do not|not|stop|no need to|no more|without|wont)\s+(?:\w+\s+){0,2}(?:call|ring|phone|text)\b/', $text) === 1) {
+            return false;
+        }
+
         return preg_match('/\b(?:can|could|would|will) you (?:please )?(?:call|ring|phone|text|give)(?: me| us)?\b|\bgive (?:me|us) a (?:call|ring|buzz)\b|\bcall (?:me|us)\b|\b(?:can|could) we (?:please )?(?:talk|chat|speak|hop on|jump on|do a call|schedule|set up|connect|meet|catch up)\b|\blets (?:talk|chat|schedule|set up|hop on|jump on|connect|meet)\b/', $text) === 1;
     }
 

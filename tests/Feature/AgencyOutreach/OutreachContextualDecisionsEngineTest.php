@@ -256,6 +256,7 @@ class OutreachContextualDecisionsEngineTest extends TestCase
         $this->inbound($business, 'yes sure', self::CHICAGO);
         $this->assertSame(self::PITCH, $this->last());
         $before = count($this->sentBodies());
+        AgencyProspectCampaignMember::query()->whereKey($member->id)->update(['followup_cancelled_at' => null, 'followup_sent_at' => null]);
 
         $this->inbound($business, "We appreciate the offer but we are booked to the brim. Happy Holidays\nCaptureBoothNC & Coolbeans SIPS", self::CHICAGO);
 
@@ -263,7 +264,7 @@ class OutreachContextualDecisionsEngineTest extends TestCase
         $this->assertNotContains(self::INVITE, $this->sentBodies());
         $member = $this->member($member);
         $this->assertSame(99, $member->stage->value);
-        $this->assertNotNull($member->followup_cancelled_at ?? now(), 'Pending follow-ups are cancelled.');
+        $this->assertNotNull($member->followup_cancelled_at, 'Pending follow-ups are cancelled.');
         $prospect = $prospect->fresh();
         $this->assertSame('stopped', is_object($prospect->status) ? $prospect->status->value : $prospect->status);
         $this->assertSame(AgencyProspect::STOP_REJECTED, $prospect->stop_reason, 'A polite no is a rejection, not a carrier opt-out.');

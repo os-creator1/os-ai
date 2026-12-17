@@ -95,7 +95,14 @@ final class OutreachRejectionClassifier
         $strong = null;
 
         foreach (self::STRONG as $i => $pattern) {
-            if (preg_match($pattern, $text) === 1) {
+            if (preg_match($pattern, $text, $m, PREG_OFFSET_CAPTURE) === 1) {
+                // "we're NOT fully booked", "we aren't at capacity": a negator just before the phrase flips it.
+                $before = substr($text, max(0, $m[0][1] - 24), min(24, $m[0][1]));
+
+                if (preg_match('/\b(?:not|isnt|arent|wasnt|werent|never|no longer|dont|wont|cant|hardly|barely)\b(?:\s+\w+){0,2}\s*$/', $before) === 1) {
+                    continue;
+                }
+
                 $strong = $i;
                 break;
             }

@@ -427,8 +427,7 @@ class OutreachQuestionMatcher
     /** Only clear the question when every topic missed by the deterministic pass is covered. */
     private function covers(array $entry, string $request, array $entries): bool
     {
-        // The broad "event/date" reading is a last resort of the classifier: it never makes an otherwise matching answer invalid.
-        $topics = array_diff_key(self::topicsIn(OutreachIntentClassifier::normalise($request), $request), [OutreachIntentClassifier::CLARIFY => 0]);
+        $topics = self::topicsIn(OutreachIntentClassifier::normalise($request), $request);
         $about = $this->topicsOf($entry);
         foreach (array_keys($topics) as $topic) {
             if (isset($about[$topic]) || $this->addressedBy($topic, [$entry['id']], [$entry])) {
