@@ -157,6 +157,54 @@ class OutreachContextualDecisionsTest extends TestCase
         }
     }
 
+    public function test_ordinary_when_questions_are_not_scheduling_asks_but_meeting_requests_are(): void
+    {
+        foreach (['When do you send the leads?', 'When can we cancel?', 'When do I pay?', 'When does the contract renew?', 'When can you start sending leads?'] as $body) {
+            $this->assertFalse(OutreachSchedulingParser::asksForTimes($body), $body);
+        }
+
+        foreach (['When can we talk?', 'What times are available?', 'When can we schedule a call?', 'When are you free?', 'When would you be available?', 'When is a good time?', 'When can you call me?'] as $body) {
+            $this->assertTrue(OutreachSchedulingParser::asksForTimes($body), $body);
+        }
+    }
+
+    public function test_explicit_interest_overrides_a_capacity_objection_but_not_a_genuine_rejection_or_stop(): void
+    {
+        foreach (["We're fully booked this month, but we'd love to learn more.", "We're slammed right now but I'd like to hear more.", 'Booked to the brim, though we are interested in learning more.'] as $body) {
+            $this->assertSame(OutreachRejectionClassifier::NONE, OutreachRejectionClassifier::verdict($body), $body);
+            $this->assertSame(OutreachStopClassifier::NONE, OutreachStopClassifier::classify($body), $body);
+        }
+
+        foreach (["We're fully booked this month.", "We're fully booked, we wouldn't like to hear more."] as $body) {
+            $this->assertSame(OutreachStopClassifier::REJECTED_SOFT, OutreachStopClassifier::classify($body), $body);
+        }
+
+        $this->assertNotSame(OutreachStopClassifier::NONE, OutreachStopClassifier::classify("We're fully booked and not interested in learning more."));
+
+        $this->assertSame(OutreachStopClassifier::OPT_OUT, OutreachStopClassifier::classify('STOP'));
+    }
+
+    public function test_a_refused_time_is_never_the_proposed_time_within_a_message_or_across_a_group(): void
+    {
+        $at = Carbon::parse('2026-12-11 18:00:00', 'UTC');   // Friday 12:00 Chicago; an hour later is 13:00
+
+        foreach (["I can't talk in an hour, but tomorrow at 10am works.", "I can't talk in an hour.\nTomorrow at 10am works.", "Not in an hour. How about tomorrow at 10am?"] as $body) {
+            $request = OutreachSchedulingParser::parse($body, $at, 'America/Chicago');
+
+            $this->assertSame(OutreachTimeRequest::EXACT, $request->kind, $body);
+            $this->assertSame(600, $request->from, $body);
+            $this->assertSame('2026-12-12', $request->date, $body);
+        }
+
+        $this->assertNotSame(780, OutreachSchedulingParser::parse("I can't talk in an hour.", $at, 'America/Chicago')->from);
+
+        $request = OutreachSchedulingParser::parse('Can you call me in an hour?', $at, 'America/Chicago');
+        $this->assertSame([OutreachTimeRequest::EXACT, 780, '2026-12-11'], [$request->kind, $request->from, $request->date]);
+
+        $request = OutreachSchedulingParser::parse('In an hour is fine, tomorrow at 10am is not.', $at, 'America/Chicago');
+        $this->assertSame(780, $request->from);
+    }
+
     public function test_the_ai_reply_intent_parser_accepts_only_the_closed_list(): void
     {
         $this->assertSame('reject', OutreachReplyIntentAi::parse('{"intent":"reject"}'));

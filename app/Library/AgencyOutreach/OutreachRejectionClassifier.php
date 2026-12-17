@@ -73,6 +73,9 @@ final class OutreachRejectionClassifier
         '/\b(?:what|when) (?:times?|days?) (?:do you|are you|works|would)\b/',
     ];
 
+    /** Explicit, present-tense interest in continuing: "we'd love to learn more", "interested in hearing more". */
+    private const INTEREST = '/\b(?:(?:i|we|wed|id|would|d) ?(?:really )?(?:love|like|want|be (?:happy|glad|interested|keen))|interested|curious|keen)(?: to| in| about)? ?(?:learn|learning|hear|hearing|know|knowing|see|seeing|find out|discuss|talk|chat|connect|try|work|more|what|how|your|this|it|that)\b/';
+
     /** Interest that is only deferred: the door is open but the pitch is not ours to advance. */
     private const DEFERRED_INTEREST = '/\b(?:but|though|however|except)\b.{0,40}\b(?:interested|open to|keep (?:us|me|it) in mind|check back|reach (?:back )?out|circle back|get back to|follow up|contact (?:me|us) (?:again|later|in|next|after))\b|\b(?:interested|open to)\b.{0,30}\b(?:next|after|in|later|once|when)\b|\b(?:check back|reach (?:back )?out|circle back|follow up|touch base|contact (?:me|us)|get back to (?:me|us)) (?:with (?:us|me) )?(?:in|next|after|later|at the end of|around|once)\b|\bnext (?:month|season|year|quarter|week)\b.{0,30}\b(?:interested|open|available|openings?|talk|call)\b/';
 
@@ -95,6 +98,11 @@ final class OutreachRejectionClassifier
 
         if (self::affirms($body)) {
             return ['verdict' => self::NONE, 'rule' => 'affirms'];
+        }
+
+        // Explicit continued interest outranks a contextual capacity objection ("fully booked this month, but we'd love to learn more").
+        if (self::expressesInterest($text)) {
+            return ['verdict' => self::NONE, 'rule' => 'explicit_interest'];
         }
 
         // Only STATEMENTS can decline. "Are you fully booked?" asks about the Agency; it is a question for the answer path.
@@ -159,6 +167,18 @@ final class OutreachRejectionClassifier
         return $out;
     }
 
+    /** Interest in continuing, unless a negator sits just before it ("we're not interested in learning more"). */
+    public static function expressesInterest(string $text): bool
+    {
+        if (preg_match(self::INTEREST, $text, $m, PREG_OFFSET_CAPTURE) !== 1) {
+            return false;
+        }
+
+        $before = substr($text, max(0, $m[0][1] - 24), min(24, $m[0][1]));
+
+        return preg_match('/\b(?:not|isnt|arent|wasnt|werent|never|no longer|dont|wont|cant|hardly|barely|no)\b(?:\s+\w+){0,2}\s*$/', $before) !== 1;
+    }
+
     /** "We're good to go!", "good with that", "ready to chat": agreement, never a refusal. */
     public static function affirms(string $body): bool
     {
@@ -188,6 +208,10 @@ final class OutreachRejectionClassifier
             if (preg_match($pattern, $text) === 1) {
                 return true;
             }
+        }
+
+        if (self::expressesInterest($text)) {
+            return true;
         }
 
         return false;

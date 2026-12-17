@@ -697,4 +697,51 @@ class OutreachContextualDecisionsEngineTest extends TestCase
         $this->assertCount($before, $this->sentBodies());
         $this->assertSame('uncertain_reply_held', $this->reason($member));
     }
+
+    public function test_ordinary_when_questions_do_not_activate_the_scheduler_but_meeting_requests_do(): void
+    {
+        foreach (['When do I pay?', 'When can we cancel?', 'When do you send the leads?'] as $body) {
+            [, $business, $member] = $this->scenario();
+            $this->openCalendar();
+            $this->invitedVia($business, self::CHICAGO);
+
+            $this->inbound($business, $body, self::CHICAGO);
+
+            $this->assertSame([], $this->state($member), $body);
+        }
+
+        foreach (['When can we talk?', 'When can we schedule a call?'] as $body) {
+            [, $business, $member] = $this->scenario();
+            $this->openCalendar();
+            $this->invitedVia($business, self::CHICAGO);
+
+            $this->inbound($business, $body, self::CHICAGO);
+
+            $this->assertNotSame([], $this->state($member), $body);
+        }
+    }
+
+    public function test_explicit_interest_beats_a_capacity_objection_end_to_end(): void
+    {
+        [, $business, $member] = $this->scenario();
+        $this->inbound($business, 'yes sure', self::CHICAGO);
+
+        $this->inbound($business, "We're fully booked this month, but we'd love to learn more.", self::CHICAGO);
+
+        $this->assertNotSame(99, $this->member($member)->stage->value);
+    }
+
+    public function test_a_declined_time_is_not_offered_when_the_correction_arrives_in_a_second_message(): void
+    {
+        [, $business, $member] = $this->scenario();
+        $this->openCalendar();
+        $this->invitedVia($business, self::CHICAGO);
+
+        $this->pend($business, $member, "I can't talk in an hour.");
+        $this->inbound($business, 'Tomorrow at 10am works.', self::CHICAGO);
+
+        $state = $this->state($member);
+        $this->assertSame('offered', $state['phase']);
+        $this->assertStringContainsString('10:00', Carbon::parse((string) $state['slot']['start'])->setTimezone('America/Chicago')->format('H:i'));
+    }
 }

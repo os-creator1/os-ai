@@ -72,7 +72,7 @@ final class OutreachSchedulingParser
     {
         $text = OutreachIntentClassifier::normalise($body);
 
-        return preg_match('/\b(?:what|which) (?:times?|days?|dates?|slots?|openings?) (?:do you|are you|does|work|works|would|have|are)\b|\bwhen (?:are you|do you|would you|is a good time|can you|could you|can we|works)\b|\b(?:do you|you) (?:have|got) (?:any )?(?:times?|openings?|availability|slots)\b|\bwhat(?:s| is) your availability\b|\bwhat works for you\b|\bwhen works\b|\bany (?:times?|openings?) (?:this|next|tomorrow|today)\b/', $text) === 1;
+        return preg_match('/\b(?:what|which) (?:times?|days?|dates?|slots?|openings?) (?:do you|are you|does|work|works|would|have|are)\b|\bwhen (?:(?:are|would|can|could|do) you (?:be )?(?:free|available|avail|have (?:time|availability|openings?|slots?|a (?:minute|moment|chance|slot|opening))|want to (?:talk|chat|meet|speak|connect|hop on|do a call)|like to (?:talk|chat|meet|speak|connect)|call|ring|phone|talk|chat|meet|speak)|can we (?:please )?(?:talk|chat|speak|meet|connect|catch up|hop on|jump on|schedule|set up|do a call|have a call|get on a call|book|go over (?:this|it|that)|do this)|(?:is|would be) (?:a )?good time|works)\b|\b(?:do you|you) (?:have|got) (?:any )?(?:times?|openings?|availability|slots)\b|\bwhat(?:s| is) your availability\b|\bwhat works for you\b|\bwhen works\b|\bany (?:times?|openings?) (?:this|next|tomorrow|today)\b/', $text) === 1;
     }
 
     /** The prospect itself asks for a call / a talk ("can you call me tomorrow", "can we chat", "give me a call"). */
@@ -118,13 +118,47 @@ final class OutreachSchedulingParser
      * "9:30 won't work, but 10 would": the part AFTER the contrast word is what the prospect now proposes; the part
      * before it is the refusal. Null when the reply is not a refusal followed by a correction.
      */
-    private static function correction(string $text): ?string
+    private static function correction(string $body): ?string
     {
-        if (preg_match('/^(.*?)\b(?:but|instead|rather|how about|what about|however)\b(.*)$/', $text, $m) !== 1) {
+        $clauses = self::clauses($body);
+        $last = null;
+
+        foreach ($clauses as $i => $clause) {
+            if (self::refuses($clause)) {
+                $last = $i;
+            }
+        }
+
+        if ($last === null) {
             return null;
         }
 
-        return self::declines($m[1]) ? $m[2] : null;
+        // The LATEST proposal wins: everything after the last refusal, across sentences, contrast words and consecutive messages.
+        $rest = array_slice($clauses, $last + 1);
+
+        return $rest === [] ? null : implode(' ', $rest);
+    }
+
+    /** A refusal of a time: a decline word, or "not" directly before a time ("not in an hour", "not at 3"). */
+    private static function refuses(string $clause): bool
+    {
+        return self::declines($clause) || preg_match('/\bnot\b(?:\s+\w+){0,2}\s+(?:in (?:an?|one|two|three|four|half|\d+)|at \d|\d)/', $clause) === 1;
+    }
+
+    /** The reply as normalised clauses: split on sentence ends, new lines (consecutive messages) and contrast words. @return list<string> */
+    private static function clauses(string $body): array
+    {
+        $out = [];
+
+        foreach (preg_split('/(?<=[.!?;])\s+|\R+|,?\s*\b(?:but|however|instead|rather|how about|what about)\b/iu', $body) ?: [] as $part) {
+            $norm = OutreachIntentClassifier::normalise($part);
+
+            if ($norm !== '') {
+                $out[] = $norm;
+            }
+        }
+
+        return $out;
     }
 
     public static function email(string $body): ?string
@@ -162,16 +196,18 @@ final class OutreachSchedulingParser
         $zone = self::timezoneMention($body);
         $local = Carbon::instance($at)->setTimezone($zone ?? $timezone);
 
+        // The prospect's LATEST proposal: a refused clause ("I can't talk in an hour", "9:30 won't work") never supplies the time.
+        $segment = self::correction($body);
+        $live = $segment ?? implode(' ', array_filter(self::clauses($body), static fn (string $c): bool => ! self::refuses($c)));
+
         // "give me a call in an hour", "in 30 minutes": the instant is relative to when the message was SENT.
-        $offset = self::offsetMinutes($text);
+        $offset = self::offsetMinutes($live);
 
         if ($offset !== null) {
             $target = $local->copy()->addMinutes($offset);
 
             return new OutreachTimeRequest(OutreachTimeRequest::EXACT, $target->toDateString(), (int) $target->format('G') * 60 + (int) $target->format('i'), (int) $target->format('G') * 60 + (int) $target->format('i'), null, $zone);
         }
-
-        $segment = self::correction($text);
 
         if ($segment !== null) {
             [$date, $relative, $text] = self::date($segment, $local);
