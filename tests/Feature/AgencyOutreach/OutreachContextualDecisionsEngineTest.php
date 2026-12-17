@@ -130,6 +130,13 @@ class OutreachContextualDecisionsEngineTest extends TestCase
         $this->calendar->open($slots);
     }
 
+    /** A message that arrived and is recorded but not yet answered (inside the reply delay): the next delivered message answers the whole group. */
+    private function pend(Business $business, AgencyProspectCampaignMember $member, string $body): void
+    {
+        $this->inbound($business, $body, self::CHICAGO, deliver: false);
+        app(\App\Library\AgencyOutreach\OutreachInboundLedger::class)->record($member->fresh(), 'operation:' . (++$this->outreachOperationSeq), $body);
+    }
+
     /** The prospect has been pitched and invited: stage 3, the last outbound is the call invitation. */
     private function invitedVia(Business $business, string $phone): void
     {
@@ -431,7 +438,7 @@ class OutreachContextualDecisionsEngineTest extends TestCase
         $this->invitedVia($business, self::CHICAGO);
         $before = count($this->sentBodies());
 
-        $this->inbound($business, 'Yes', self::CHICAGO, deliver: false);
+        $this->pend($business, $member, 'Yes');
         $this->inbound($business, 'can we chat tomorrow?', self::CHICAGO);
 
         $this->assertCount($before + 1, $this->sentBodies());
@@ -596,5 +603,98 @@ class OutreachContextualDecisionsEngineTest extends TestCase
             ->assertSuccessful();
 
         $this->assertSame($before, [DB::table('agency_prospect_messages')->count(), DB::table('agency_prospect_unanswered_questions')->count(), (string) $this->member($member)->updated_at]);
+    }
+
+    /** @return array<string, array{0: string}> */
+    public static function repliesThatAreNotRejections(): array
+    {
+        return array_map(static fn (string $b): array => [$b], [
+            'new clients' => 'We are taking on new clients.', 'new bookings' => 'We are accepting new bookings.',
+            'asks booked' => 'Are you fully booked?', 'asks capacity' => 'Are you at capacity?', 'good to go' => "We're good to go!",
+        ]);
+    }
+
+    #[DataProvider('repliesThatAreNotRejections')]
+    public function test_positive_wording_and_availability_questions_are_never_stopped(string $body): void
+    {
+        [, $business, $member] = $this->scenario();
+        $this->inbound($business, 'yes sure', self::CHICAGO);
+
+        $this->inbound($business, $body, self::CHICAGO);
+
+        $this->assertNotSame(99, $this->member($member)->stage->value, $body);
+        $this->assertNotSame('rejected', $this->reason($member), $body);
+    }
+
+    /** @return array<string, array{0: string}> */
+    public static function informationRequests(): array
+    {
+        return array_map(static fn (string $b): array => [$b], [
+            'pricing' => 'Can you give me your pricing?', 'info' => 'Could you give me more information?', 'text' => 'Can you text me the details?',
+        ]);
+    }
+
+    #[DataProvider('informationRequests')]
+    public function test_information_requests_after_an_invitation_get_their_approved_answer_not_a_slot(string $body): void
+    {
+        [, $business, $member] = $this->scenario();
+        $this->openCalendar();
+        $this->invitedVia($business, self::CHICAGO);
+
+        $this->inbound($business, $body, self::CHICAGO);
+
+        $this->assertSame([], $this->state($member), $body);
+        $this->assertStringNotContainsString('CST', $this->last(), $body);
+        $this->assertNotSame('scheduling', $this->ledger($member, 'inbound')[count($this->ledger($member, 'inbound')) - 1]->intent, $body);
+    }
+
+    public function test_a_genuine_request_to_be_called_still_activates_the_scheduler(): void
+    {
+        [, $business, $member] = $this->scenario();
+        $this->openCalendar();
+        $this->invitedVia($business, self::CHICAGO);
+
+        $this->inbound($business, 'Can you give me a call tomorrow?', self::CHICAGO);
+
+        $this->assertSame('offered', $this->state($member)['phase']);
+    }
+
+    public function test_a_weak_signal_followed_by_a_question_in_one_burst_is_answered_not_held(): void
+    {
+        [, $business, $member] = $this->scenario(script: ['ai_enabled' => false]);
+        $this->inbound($business, 'yes sure', self::CHICAGO);
+        $before = count($this->sentBodies());
+
+        $this->pend($business, $member, "We're busy right now.");
+        $this->inbound($business, 'But what do you charge?', self::CHICAGO);
+
+        $this->assertCount($before + 1, $this->sentBodies());
+        $this->assertStringStartsWith('Our commission is 9% of booked events.', $this->last());
+        $this->assertNotSame('uncertain_reply_held', $this->reason($member));
+    }
+
+    public function test_a_soft_no_corrected_in_the_same_burst_is_not_a_rejection(): void
+    {
+        [, $business, $member] = $this->scenario();
+        $this->inbound($business, 'yes sure', self::CHICAGO);
+
+        $this->pend($business, $member, 'No thanks');
+        $this->inbound($business, 'sorry, what do you charge?', self::CHICAGO);
+
+        $this->assertNotSame(99, $this->member($member)->stage->value);
+        $this->assertStringStartsWith('Our commission is 9% of booked events.', $this->last());
+    }
+
+    public function test_a_weak_signal_alone_in_a_burst_is_still_held_when_ai_is_off(): void
+    {
+        [, $business, $member] = $this->scenario(script: ['ai_enabled' => false]);
+        $this->inbound($business, 'yes sure', self::CHICAGO);
+        $before = count($this->sentBodies());
+
+        $this->pend($business, $member, "We're busy right now.");
+        $this->inbound($business, 'Thanks', self::CHICAGO);
+
+        $this->assertCount($before, $this->sentBodies());
+        $this->assertSame('uncertain_reply_held', $this->reason($member));
     }
 }

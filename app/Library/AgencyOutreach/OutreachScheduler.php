@@ -119,7 +119,7 @@ class OutreachScheduler
             $proposal = $request->isProposal() && OutreachSchedulingParser::hasSchedulingCue($body);
             $asks = OutreachSchedulingParser::asksForTimes($body) || OutreachSchedulingParser::requestsCall($body);
 
-            if (! ($proposal || $asks || OutreachSchedulingParser::isBareAcceptance($body)) || ($strongFaq && ! OutreachSchedulingParser::accepts($body) && ! $asks)) {
+            if (! ($proposal || $asks || OutreachSchedulingParser::isBareAcceptance($body)) || ($strongFaq && ! OutreachSchedulingParser::accepts($body))) {
                 $this->trace['skipped'] = 'not_a_scheduling_reply';
 
                 return null;

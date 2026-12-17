@@ -33,16 +33,16 @@ final class OutreachRejectionClassifier
         '/\b(?:more|too much) (?:business|work|bookings|events|clients|customers|leads) than we (?:can|could|know what to|are able to|need)\b/',
         '/\b(?:swamped|slammed|buried|overwhelmed|flooded) with (?:work|business|bookings|events|leads|inquiries)\b/',
         '/\b(?:at|over|beyond|near) (?:full )?capacity\b/',
-        '/\b(?:are|re|arent|aren t|not|no longer|wont be|will not be|cant|cannot|can not|isnt|is not|not currently|are not currently) (?:be )?(?:taking(?: on)?|accepting|booking|adding|looking (?:for|to take on)) (?:on )?(?:any |anymore |any more |more |new |additional )(?:more |new |additional )?(?:events?|bookings?|clients?|customers?|work|business|jobs?|dates?)\b/',
+        '/\b(?:arent|are not|isnt|is not|not|no longer|wont be|will not be|cant|cannot|can not|not currently|are not currently|dont|do not|stopped|done) (?:be )?(?:taking(?: on)?|accepting|booking|adding|looking (?:for|to take on)) (?:on )?(?:any |anymore |any more |more |new |additional )(?:more |new |additional )?(?:events?|bookings?|clients?|customers?|work|business|jobs?|dates?)\b/',
         '/\b(?:we|i|were|weve|ive) already (?:have|got|use|work with|hired) (?:someone|somebody|a person|a team|a company|a guy|a vendor|an agency|a partner|a provider|a service|somebody else|someone else)\b/',
         '/\b(?:have|got) (?:someone|somebody|a person|a team|a company|a guy|a vendor|an agency|a partner|a provider|a service) (?:who |that )?(?:is |already )?(?:handling|doing|covering|taking care of|managing) (?:this|that|it|these|our|my|all)\b/',
         '/\b(?:someone|somebody|a person|a team|a company|an agency|a vendor) (?:is )?(?:already )?(?:handling|covering|taking care of|managing|doing) (?:this|that|it|our|my)\b/',
         '/\b(?:happy|content|satisfied|comfortable|pleased) with (?:our|my|the) (?:current|existing|present|setup|situation|provider|vendor|arrangement|workload|bookings|business)\b/',
         '/\b(?:happy|content|satisfied|comfortable) with (?:what we have|where we are|how things are|things as they are)\b/',
         '/\b(?:we|i) (?:dont|do not|wont|will not|no longer) (?:really )?(?:need|want|require)(?: any| anymore| any more)?(?: more| additional| new| extra)? ?(?:bookings?|help|leads?|business|clients?|customers?|events?|work|services?|assistance|support|this|that|it|anyone)\b/',
-        '/\b(?:we|i) (?:are|re|m|am)? ?(?:all|already) (?:sorted|set|covered|taken care of|good to go)\b/',
-        '/\b(?:we|were|im|i m|i am|we are|we re) (?:all )?(?:sorted|well covered|fully covered|good to go|set for now|covered)\b/',
-        '/\b(?:thanks|thank you|appreciate (?:it|that)|we appreciate (?:the|your) (?:offer|outreach|reaching out|message|text|interest|thought)|i appreciate (?:the|your) (?:offer|outreach|reaching out|message|text|interest|thought))[ ,.]{0,3}(?:but |however |though )?(?:we|i|were|im) ?(?:are|re|m|am|ll|will)? ?(?:good|fine|ok|okay|set|all set|all good|covered|sorted|passing|going to pass|gonna pass|will pass|ll pass)\b/',
+        '/\b(?:we|i) (?:are|re|m|am)? ?(?:all|already) (?:sorted|covered|taken care of)\b/',
+        '/\b(?:we|were|im|i m|i am|we are|we re) (?:all )?(?:sorted|well covered|fully covered|set for now|covered)\b/',
+        '/\b(?:thanks|thank you|appreciate (?:it|that)|we appreciate (?:the|your) (?:offer|outreach|reaching out|message|text|interest|thought)|i appreciate (?:the|your) (?:offer|outreach|reaching out|message|text|interest|thought))[ ,.]{0,3}(?:but |however |though )?(?:we|i|were|im) ?(?:are|re|m|am|ll|will)? ?(?:good|fine|ok|okay|set|all set|all good|covered|sorted|passing|going to pass|gonna pass|will pass|ll pass)\b(?! to (?:go|chat|talk|roll|start|proceed))/',
         '/\b(?:we|i) (?:will|ll|are going to|gonna) (?:have to )?pass\b/',
         '/\b(?:not|isnt|arent|aren t|isn t) (?:a )?(?:good|right) (?:fit|time)\b(?! (?:this|right now) (?:week|month|but)\b)/',
         '/\bnot (?:currently )?in need\b/',
@@ -50,6 +50,9 @@ final class OutreachRejectionClassifier
 
     /** A single weak word: worth a second look, never enough to end the conversation by itself. */
     private const WEAK = '/\b(?:booked|busy|slammed|swamped|capacity|handled|covered|sorted|all good|doing (?:fine|well|great)|good for now|no openings|no availability|no room)\b/';
+
+    /** Readiness / agreement: "we're good to go", "good with that", "ready to chat". It reads positive whatever "good" is near. */
+    private const AFFIRMS = '/\b(?:good|ready|set|all set|happy|down) to (?:go|chat|talk|roll|start|begin|proceed|move forward|do (?:it|this|that)|hop on|jump on)\b|\bgood (?:with|for) (?:that|this|it|me|us)\b/';
 
     /** "I booked a call" is the prospect talking about OUR appointment, not about being busy. */
     private const MADE_A_BOOKING = '/\b(?:i|we|just|already|ive|weve) booked (?:a|the|it|that|my|our|you|with|an|some|us)\b|\bbooked (?:a|the|it|that|an) (?:call|time|slot|demo|appointment|meeting|spot)\b/';
@@ -84,20 +87,29 @@ final class OutreachRejectionClassifier
             return ['verdict' => self::NONE, 'rule' => 'empty'];
         }
 
-        $question = str_contains($body, '?');
-
         foreach (self::ENGAGED as $i => $pattern) {
             if (preg_match($pattern, $text) === 1) {
                 return ['verdict' => self::NONE, 'rule' => 'engaged_' . $i];
             }
         }
 
+        if (self::affirms($body)) {
+            return ['verdict' => self::NONE, 'rule' => 'affirms'];
+        }
+
+        // Only STATEMENTS can decline. "Are you fully booked?" asks about the Agency; it is a question for the answer path.
+        $statements = OutreachIntentClassifier::normalise(implode('. ', self::statements($body)));
+
+        if ($statements === '') {
+            return ['verdict' => self::NONE, 'rule' => 'questions_only'];
+        }
+
         $strong = null;
 
         foreach (self::STRONG as $i => $pattern) {
-            if (preg_match($pattern, $text, $m, PREG_OFFSET_CAPTURE) === 1) {
+            if (preg_match($pattern, $statements, $m, PREG_OFFSET_CAPTURE) === 1) {
                 // "we're NOT fully booked", "we aren't at capacity": a negator just before the phrase flips it.
-                $before = substr($text, max(0, $m[0][1] - 24), min(24, $m[0][1]));
+                $before = substr($statements, max(0, $m[0][1] - 24), min(24, $m[0][1]));
 
                 if (preg_match('/\b(?:not|isnt|arent|wasnt|werent|never|no longer|dont|wont|cant|hardly|barely)\b(?:\s+\w+){0,2}\s*$/', $before) === 1) {
                     continue;
@@ -108,7 +120,7 @@ final class OutreachRejectionClassifier
             }
         }
 
-        $deferred = preg_match(self::DEFERRED_INTEREST, $text) === 1;
+        $deferred = preg_match(self::DEFERRED_INTEREST, $statements) === 1;
 
         if ($strong !== null) {
             // "Fully booked this month but interested in next month": a rejection with a door left open.
@@ -117,16 +129,40 @@ final class OutreachRejectionClassifier
                 : ['verdict' => self::REJECT, 'rule' => 'polite_rejection_' . $strong];
         }
 
-        if ($deferred && preg_match('/\b(?:not now|not right now|not this|not at the moment|cant right now|no for now)\b/', $text) === 1) {
+        if ($deferred && preg_match('/\b(?:not now|not right now|not this|not at the moment|cant right now|no for now)\b/', $statements) === 1) {
             return ['verdict' => self::UNCERTAIN, 'rule' => 'deferred_interest'];
         }
 
-        // A weak word in a statement (not a question) is held, never advanced and never silently rejected.
-        if (! $question && preg_match(self::WEAK, $text) === 1 && preg_match(self::MADE_A_BOOKING, $text) !== 1 && str_word_count($text) <= 40) {
+        // A weak word in a statement is held, never advanced and never silently rejected.
+        if (preg_match(self::WEAK, $statements) === 1 && preg_match(self::MADE_A_BOOKING, $statements) !== 1 && str_word_count($statements) <= 40) {
             return ['verdict' => self::UNCERTAIN, 'rule' => 'weak_signal'];
         }
 
         return ['verdict' => self::NONE, 'rule' => 'none'];
+    }
+
+    /** The sentences of a reply that are not questions (a "?" or an inverted opener such as "are you ...", "do you ..."). @return list<string> */
+    public static function statements(string $body): array
+    {
+        $out = [];
+
+        foreach (preg_split('/(?<=[.!?])\s+|\R+/u', trim($body)) ?: [] as $sentence) {
+            $norm = OutreachIntentClassifier::normalise($sentence);
+
+            if ($norm === '' || str_contains($sentence, '?') || preg_match('/^(?:are|is|do|does|did|can|could|will|would|have|has|what|how|when|why|which|who|where)\b/', $norm) === 1) {
+                continue;
+            }
+
+            $out[] = $sentence;
+        }
+
+        return $out;
+    }
+
+    /** "We're good to go!", "good with that", "ready to chat": agreement, never a refusal. */
+    public static function affirms(string $body): bool
+    {
+        return preg_match(self::AFFIRMS, OutreachIntentClassifier::normalise($body)) === 1;
     }
 
     public static function verdict(string $body): string

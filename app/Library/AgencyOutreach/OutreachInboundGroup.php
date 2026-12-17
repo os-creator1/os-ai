@@ -106,11 +106,27 @@ final class OutreachInboundGroup
         $rank = [OutreachStopClassifier::NONE => 0, OutreachStopClassifier::REJECTED_SOFT => 1, OutreachStopClassifier::REJECTED_HARD => 2, OutreachStopClassifier::OPT_OUT => 3];
         $strongest = OutreachStopClassifier::NONE;
 
-        foreach ($this->rows as $row) {
+        $softAt = null;
+
+        foreach ($this->rows->values() as $i => $row) {
             $class = OutreachStopClassifier::classify((string) $row->body);
+
+            if ($class === OutreachStopClassifier::REJECTED_SOFT) {
+                $softAt = $i;
+            }
 
             if ($rank[$class] > $rank[$strongest]) {
                 $strongest = $class;
+            }
+        }
+
+        // A polite "no" followed, in the same turn, by a question, a request to talk or an agreement ("we're busy" ... "but what do you
+        // charge?") is a correction, not a rejection: the later message is read with it. Opt-outs and plain "not interested" stand.
+        if ($strongest === OutreachStopClassifier::REJECTED_SOFT && $softAt !== null) {
+            foreach ($this->rows->values()->slice($softAt + 1) as $later) {
+                if (OutreachRejectionClassifier::isEngaged((string) $later->body) || OutreachRejectionClassifier::affirms((string) $later->body)) {
+                    return OutreachStopClassifier::NONE;
+                }
             }
         }
 
@@ -121,16 +137,11 @@ final class OutreachInboundGroup
     {
         $body = $this->body();
         $stop = $this->stop();
-        $uncertain = false;
-        $rule = '';
 
-        foreach ($this->rows as $row) {
-            $detected = OutreachRejectionClassifier::detect((string) $row->body);
-
-            if ($detected['verdict'] === OutreachRejectionClassifier::UNCERTAIN) {
-                [$uncertain, $rule] = [true, $detected['rule']];
-            }
-        }
+        // Uncertainty is judged on the whole grouped reply: a later question or agreement clears an earlier weak signal.
+        $detected = OutreachRejectionClassifier::detect($body);
+        $uncertain = $detected['verdict'] === OutreachRejectionClassifier::UNCERTAIN;
+        $rule = $detected['rule'];
 
         return new OutreachClassification(
             $stop,

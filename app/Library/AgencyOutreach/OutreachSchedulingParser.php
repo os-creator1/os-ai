@@ -85,7 +85,7 @@ final class OutreachSchedulingParser
             return false;
         }
 
-        return preg_match('/\b(?:can|could|would|will) you (?:please )?(?:call|ring|phone|text|give)(?: me| us)?\b|\bgive (?:me|us) a (?:call|ring|buzz)\b|\bcall (?:me|us)\b|\b(?:can|could) we (?:please )?(?:talk|chat|speak|hop on|jump on|do a call|schedule|set up|connect|meet|catch up)\b|\blets (?:talk|chat|schedule|set up|hop on|jump on|connect|meet)\b/', $text) === 1;
+        return preg_match('/\b(?:can|could|would|will) you (?:please )?(?:call|ring|phone)(?: me| us)?\b|\bgive (?:me|us) a (?:call|ring|buzz)\b|\bcall (?:me|us)\b|\b(?:can|could) we (?:please )?(?:talk|chat|speak|hop on|jump on|do a call|schedule|set up|connect|meet|catch up)\b|\blets (?:talk|chat|schedule|set up|hop on|jump on|connect|meet)\b/', $text) === 1;
     }
 
     /** A scheduling cue besides the time itself, so a stray weekday in an FAQ ("price for a Saturday event?") is not a proposal. */

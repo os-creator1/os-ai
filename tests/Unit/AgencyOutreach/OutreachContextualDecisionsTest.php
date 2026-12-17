@@ -92,6 +92,16 @@ class OutreachContextualDecisionsTest extends TestCase
             'booked a call' => ['I booked a call for next week.', OutreachRejectionClassifier::NONE],
             'help offer' => ['How can I help you?', OutreachRejectionClassifier::NONE],
             'accept' => ["Yeah let's do it.", OutreachRejectionClassifier::NONE],
+            'taking on new clients' => ['We are taking on new clients.', OutreachRejectionClassifier::NONE],
+            'accepting new bookings' => ['We are accepting new bookings.', OutreachRejectionClassifier::NONE],
+            'not accepting new bookings' => ["We aren't accepting new bookings.", $r],
+            'asks fully booked' => ['Are you fully booked?', OutreachRejectionClassifier::NONE],
+            'asks capacity' => ['Are you at capacity?', OutreachRejectionClassifier::NONE],
+            'asks capacity for event' => ['Do you have capacity for a big event?', OutreachRejectionClassifier::NONE],
+            'good to go' => ["We're good to go!", OutreachRejectionClassifier::NONE],
+            'ready to chat' => ["We're all set to chat.", OutreachRejectionClassifier::NONE],
+            'good with that' => ["Thanks, we're good with that.", OutreachRejectionClassifier::NONE],
+            'statement after question' => ['Are you taking bookings? We are fully booked.', $r],
             'negated booked' => ["We're not fully booked, what dates do you have?", OutreachRejectionClassifier::NONE],
             'negated capacity' => ["We aren't at capacity yet.", OutreachRejectionClassifier::UNCERTAIN],
             'negated happy' => ["We're not happy with our current provider.", OutreachRejectionClassifier::NONE],
@@ -117,6 +127,28 @@ class OutreachContextualDecisionsTest extends TestCase
         $this->assertSame(OutreachStopClassifier::OPT_OUT, OutreachStopClassifier::classify("Please stop texting me, we're fully booked."));
         $this->assertTrue(OutreachClassification::of("We're busy right now.")->uncertainRejection);
         $this->assertFalse(OutreachClassification::of("We're fully booked.")->uncertainRejection, 'A settled rejection is a stop, not an uncertainty.');
+    }
+
+    public function test_readiness_questions_and_new_booking_statements_are_not_soft_stops(): void
+    {
+        foreach (["We're good to go!", 'We are taking on new clients.', 'We are accepting new bookings.', 'Are you fully booked?', 'Are you at capacity?'] as $body) {
+            $this->assertSame(OutreachStopClassifier::NONE, OutreachStopClassifier::classify($body), $body);
+        }
+
+        foreach (["We aren't accepting new bookings.", "We're good, thanks.", "We're fully booked."] as $body) {
+            $this->assertSame(OutreachStopClassifier::REJECTED_SOFT, OutreachStopClassifier::classify($body), $body);
+        }
+    }
+
+    public function test_requests_for_information_or_texts_are_not_requests_for_a_call(): void
+    {
+        foreach (['Can you give me your pricing?', 'Could you give me more information?', 'Can you text me the details?', 'Can you send me info?'] as $body) {
+            $this->assertFalse(OutreachSchedulingParser::requestsCall($body), $body);
+        }
+
+        foreach (['Can you give me a call?', 'Give me a ring tomorrow', 'Can you call me tomorrow?', 'Could you phone me at 3?'] as $body) {
+            $this->assertTrue(OutreachSchedulingParser::requestsCall($body), $body);
+        }
     }
 
     public function test_the_ai_reply_intent_parser_accepts_only_the_closed_list(): void
