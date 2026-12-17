@@ -768,4 +768,50 @@ class OutreachContextualDecisionsEngineTest extends TestCase
 
         $this->assertNotSame(99, $this->member($member)->stage->value, 'The older verdict must not stop a prospect who has since asked a question.');
     }
+
+    private const SCHEDULING_URL = 'https://app.example.test/book/0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d';
+
+    public function test_scheduling_reads_the_chosen_calendar_while_messages_keep_the_public_link(): void
+    {
+        [, $business, $member] = $this->scenario(script: ['booking_url' => 'https://motiongrovebooth.com/', 'scheduling_booking_url' => self::SCHEDULING_URL]);
+        $this->openCalendar();
+        $this->invitedVia($business, self::CHICAGO);
+
+        $this->inbound($business, 'Can you call me tomorrow?', self::CHICAGO);
+
+        $this->assertSame(self::SCHEDULING_URL, $this->calendar->lastResolveUrl);
+        $this->assertSame('offered', $this->state($member)['phase']);
+        $this->assertStringNotContainsString('/book/', $this->last());
+    }
+
+    public function test_without_a_scheduling_calendar_the_public_link_is_read_as_before(): void
+    {
+        [, $business] = $this->scenario(script: ['booking_url' => 'https://motiongrovebooth.com/']);
+        $this->openCalendar();
+        $this->invitedVia($business, self::CHICAGO);
+
+        $this->inbound($business, 'Can you call me tomorrow?', self::CHICAGO);
+
+        $this->assertSame('https://motiongrovebooth.com/', $this->calendar->lastResolveUrl);
+    }
+
+    public function test_the_fallback_still_sends_the_public_link_never_the_hidden_calendar(): void
+    {
+        [, $business] = $this->scenario(script: ['booking_url' => 'https://motiongrovebooth.com/', 'scheduling_booking_url' => self::SCHEDULING_URL]);
+        $this->calendar->configured = false;
+        $this->invitedVia($business, self::CHICAGO);
+
+        $this->inbound($business, 'Can you call me tomorrow?', self::CHICAGO);
+
+        $this->assertStringContainsString('https://motiongrovebooth.com/', $this->last());
+        $this->assertStringNotContainsString('/book/', $this->last());
+    }
+
+    public function test_a_scheduling_calendar_must_be_an_app_booking_page(): void
+    {
+        [$workspace] = $this->scenario();
+
+        $this->expectException(\Illuminate\Validation\ValidationException::class);
+        OutreachScriptManager::save($workspace, ['scheduling_booking_url' => 'https://motiongrovebooth.com/']);
+    }
 }

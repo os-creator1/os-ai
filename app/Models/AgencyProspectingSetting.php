@@ -24,6 +24,7 @@ class AgencyProspectingSetting extends Model
         'booking_context',
         'follow_up_policy',
         'booking_url',
+        'scheduling_booking_url',
         'follow_up_delay_hours',
         'website_url',
         'message_1',

@@ -99,7 +99,7 @@ class OutreachScheduler
         }
 
         $script = OutreachScript::forCampaign($eligible->workspace, $eligible->campaign);
-        $url = $script->calendarUrl();
+        $url = $script->schedulingUrl();
         $at = $inbound->created_at instanceof Carbon ? $inbound->created_at : Carbon::now();
         $hint = OutreachAreaCodeZones::forPhone((string) $eligible->prospect->phone);
         $target = $this->calendar->resolve($eligible->workspace, $url);
