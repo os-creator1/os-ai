@@ -877,6 +877,13 @@ class OutreachBookingDetectionTest extends TestCase
         $this->assertSame('conflict', AgencyProspectBooking::query()->where('appointment_id', $a->id)->firstOrFail()->attribution);
         $this->assertSame(0, $this->booked($w));
 
+        // Many conflicting appointments never hide a genuine one behind them.
+        for ($i = 0; $i < 6; $i++) {
+            $this->appointment($w, $this->contact($w, self::PHONE, 'two@maple.test'), false);
+        }
+        $clean = $this->appointment($w, $this->contact($w, self::PHONE), false);
+        $this->assertSame((int) $clean->id, (int) $detector->liveAppointmentFor($w['prospect'], $w['business'])?->id);
+
         // Control: the same phone with no conflicting signal IS a live booking.
         $x = $this->world('12145552000', 'Clean Co', '23', ['email' => 'clean@maple.test'], false);
         $this->appointment($x, $this->contact($x, '12145552000', 'clean@maple.test'), false);

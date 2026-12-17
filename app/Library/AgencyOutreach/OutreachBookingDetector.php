@@ -406,7 +406,7 @@ class OutreachBookingDetector
         $hits = $live()
             ->where(fn ($q) => $q->whereIn('contacts.phone', $forms === [] ? [0] : $forms)->orWhereIn('contacts.id', $linked))
             ->orderBy('appointments.id')
-            ->limit(5)->get();
+            ->get(); // every upcoming match of this phone/link: a conflicting few must never hide a genuine one
 
         $workspace = $hits->isEmpty() ? null : Workspace::query()->find($prospect->workspace_id);
 
@@ -468,7 +468,7 @@ class OutreachBookingDetector
             ->join('contact_group_fields as cgf', 'cgf.id', '=', 'ccf.field_id')
             ->where('cgf.tag', 'EMAIL')
             ->whereRaw('LOWER(TRIM(ccf.value)) = ?', [$email])
-            ->orderBy('appointments.id')->limit(5)->get();
+            ->orderBy('appointments.id')->get();
 
         foreach ($matches as $appointment) {
             $contact = Contacts::query()->find($appointment->contact_id);
