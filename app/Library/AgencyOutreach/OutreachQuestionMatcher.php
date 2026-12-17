@@ -128,6 +128,11 @@ class OutreachQuestionMatcher
             return false;
         }
 
+        // "How may we help?" is a request however it is punctuated or prefaced.
+        if (OutreachQuestionNormalizer::isHelpOffer($text)) {
+            return true;
+        }
+
         // Small talk is never an unanswered question for the owner, with or without a question mark.
         if (preg_match(self::GREETING, $norm) === 1) {
             return false;
@@ -200,7 +205,7 @@ class OutreachQuestionMatcher
         $choices = $this->askModel($workspace, $body, $numbered, $entries, $inboundMessageId);
 
         if ($choices === null) {
-            return new OutreachAnswerPlan($plan->requests, $plan->answers, $plan->unresolved, false, true);
+            return new OutreachAnswerPlan($plan->requests, $plan->answers, $plan->unresolved, false, true, 'unavailable');
         }
 
         $answers = $plan->answers;
@@ -221,7 +226,7 @@ class OutreachQuestionMatcher
             $used = true;
         }
 
-        return new OutreachAnswerPlan($plan->requests, $answers, $unresolved, $used, true);
+        return new OutreachAnswerPlan($plan->requests, $answers, $unresolved, $used, true, $used ? 'matched' : ($choices === [] ? 'no_match' : 'rejected'));
     }
 
     /**
@@ -232,13 +237,14 @@ class OutreachQuestionMatcher
     private function matchRequest(string $request, array $entries, array $chosen, bool &$missing): array
     {
         $norm = OutreachIntentClassifier::normalise($request);
-        $key = OutreachFaq::aliasKey($request);
+        $key = OutreachQuestionNormalizer::key($request);
 
         $topics = self::topicsIn($norm, $request);
         $found = [];
         $exact = [];
         foreach ($entries as $entry) {
-            if ($key === OutreachFaq::aliasKey($entry['question']) || in_array($key, $entry['aliases'] ?? [], true)) {
+            if ($key === OutreachQuestionNormalizer::key($entry['question'])
+                || in_array($key, array_map([OutreachQuestionNormalizer::class, 'key'], $entry['aliases'] ?? []), true)) {
                 $exact[$entry['id']] = $entry;
             }
         }
@@ -265,6 +271,11 @@ class OutreachQuestionMatcher
             }
 
             $entry = $this->entryAbout($topic, $entries, $norm, $exact);
+
+            // "How can I help you?" with no entry written for it is answered by the Agency's own "what we do" answer.
+            if ($entry === null && $topic === OutreachQuestionNormalizer::HELP_OFFER) {
+                $entry = $this->entryAbout(OutreachIntentClassifier::WHAT_WE_DO, $entries, $norm, $exact);
+            }
 
             if ($entry !== null) {
                 $found[$entry['id']] ??= $offset;
@@ -324,6 +335,10 @@ class OutreachQuestionMatcher
     private static function topicsIn(string $norm, string $raw): array
     {
         $topics = OutreachIntentClassifier::matchingIntents($raw);
+
+        if (($helpAt = OutreachQuestionNormalizer::helpOfferOffset($raw)) !== null) {
+            $topics[OutreachQuestionNormalizer::HELP_OFFER] = $helpAt;
+        }
 
         foreach (self::TOPICS as $topic => $pattern) {
             if (preg_match($pattern, $norm, $m, PREG_OFFSET_CAPTURE) === 1) {

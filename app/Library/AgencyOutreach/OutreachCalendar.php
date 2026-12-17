@@ -175,18 +175,74 @@ class OutreachCalendar
             return null;
         }
 
-        $path = (string) parse_url($url, PHP_URL_PATH);
+        $uuid = self::uuidFromUrl($url);
 
-        if (preg_match('~/book/([0-9a-fA-F-]{36})/?$~', $path, $m) === 1) {
-            $uuid = strtolower($m[1]);
-        } elseif (preg_match('~/book-demo/?$~', $path) === 1) {
-            $uuid = strtolower(trim((string) config('demo_booking.booking_type_uuid')));
-        } else {
+        if ($uuid === null) {
             return null;
         }
 
         // Scoped to THIS Agency's own Business: another Workspace's calendar can never be reached by a pasted uuid.
         return $this->agencyCalendar->find($workspace, $uuid);
+    }
+
+    /**
+     * The public booking-type uuid a booking link names: /book/{uuid} (any host, any query string or fragment, an optional
+     * trailing slash or sub-path) or /book-demo (the one designated MotionGrove demo type from config). Null for any other
+     * shape (an external scheduler, a short link, a landing page).
+     */
+    public static function uuidFromUrl(?string $bookingUrl): ?string
+    {
+        $url = trim((string) $bookingUrl);
+
+        if ($url === '') {
+            return null;
+        }
+
+        $path = (string) parse_url($url, PHP_URL_PATH);
+
+        if (preg_match('~/book/([0-9a-fA-F-]{36})(?:/|$)~', $path, $m) === 1) {
+            $uuid = strtolower($m[1]);
+        } elseif (preg_match('~/book-demo(?:/|$)~', $path) === 1) {
+            $uuid = strtolower(trim((string) config('demo_booking.booking_type_uuid')));
+        } else {
+            return null;
+        }
+
+        return $uuid === '' ? null : $uuid;
+    }
+
+    /**
+     * WHY a booking link does not resolve to a bookable calendar of this Agency, as one short content-free code
+     * (diagnostics only; it never changes what is bookable). 'ok' when it resolves.
+     */
+    public function diagnose(Workspace $workspace, ?string $bookingUrl): string
+    {
+        if (trim((string) $bookingUrl) === '') {
+            return 'no_booking_url';
+        }
+
+        $path = (string) parse_url(trim((string) $bookingUrl), PHP_URL_PATH);
+        $uuid = self::uuidFromUrl($bookingUrl);
+
+        if ($uuid === null) {
+            return preg_match('~/book-demo(?:/|$)~', $path) === 1 ? 'book_demo_type_not_designated' : 'booking_url_not_an_app_calendar';
+        }
+
+        $type = $this->agencyCalendar->find($workspace, $uuid);
+
+        if ($type === null) {
+            return preg_match('~/book-demo(?:/|$)~', $path) === 1 ? 'book_demo_type_not_owned_by_agency' : 'booking_type_not_owned_by_agency';
+        }
+
+        $location = BusinessLocation::query()->find($type->business_location_id);
+
+        if ($location === null) {
+            return 'booking_location_missing';
+        }
+
+        $readiness = $this->agencyCalendar->readiness($workspace, $uuid);
+
+        return $readiness['ready'] === true ? 'ok' : 'booking_type_not_ready';
     }
 
     /** @return array{0: BookingType, 1: BusinessLocation, 2: Business} */

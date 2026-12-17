@@ -57,6 +57,14 @@ on:
       - 'tests/Feature/AgencyOutreach/OutreachCalendarAdapterTest.php'
       - 'tests/Feature/AgencyOutreach/Support/FakeOutreachCalendar.php'
       - 'tests/Feature/Calendar/Concerns/CreatesCalendarHttpFixtures.php'
+      - 'app/Library/AgencyOutreach/OutreachRejectionClassifier.php'
+      - 'app/Library/AgencyOutreach/OutreachQuestionNormalizer.php'
+      - 'app/Library/AgencyOutreach/OutreachReplyIntentAi.php'
+      - 'app/Library/AgencyOutreach/OutreachDecisionDiagnostics.php'
+      - 'app/Library/AgencyOutreach/OutreachStopClassifier.php'
+      - 'app/Library/AgencyOutreach/OutreachClassification.php'
+      - 'tests/Unit/AgencyOutreach/**'
+      - 'tests/Feature/AgencyOutreach/OutreachContextualDecisionsEngineTest.php'
       - '.github/workflows/outreach-sequence-continuity-tests.yml'
 
 permissions:
@@ -116,3 +124,8 @@ jobs:
           set -o pipefail
           php artisan test tests/Feature/AgencyOutreach/OutreachSchedulingParserTest.php tests/Feature/AgencyOutreach/OutreachSchedulingTest.php tests/Feature/AgencyOutreach/OutreachCalendarAdapterTest.php --stop-on-failure | tee call-scheduling-output.txt
           if grep -q 'No tests found' call-scheduling-output.txt; then echo 'No tests found'; exit 1; fi
+      - name: Contextual decisions (approved-answer paraphrases, polite rejection, scheduling fallback)
+        run: |
+          set -o pipefail
+          php artisan test tests/Unit/AgencyOutreach tests/Feature/AgencyOutreach/OutreachContextualDecisionsEngineTest.php --stop-on-failure | tee contextual-decisions-output.txt
+          if grep -q 'No tests found' contextual-decisions-output.txt; then echo 'No tests found'; exit 1; fi

@@ -87,10 +87,11 @@ class OutreachConsecutiveInboundTest extends TestCase
         $this->assertCount(1, $this->sentBodies(), 'One response for the whole burst.');
         $reply = $this->sentBodies()[0];
         $this->assertStringContainsString('Hi, Snap Booth Co here.', $reply, 'The earlier yes still moves the conversation forward.');
+        $this->assertStringStartsWith('We get venues photo booth bookings.', $reply, '"How can we help you." is answered by the Agency\'s approved "what we do" answer.');
         $this->assertSame(
-            ['How can we help you.'],
+            [],
             \App\Models\AgencyProspectUnansweredQuestion::where('campaign_member_id', $member->id)->pluck('question')->all(),
-            'The greeting is dropped; the question with no approved answer is kept for the owner.',
+            'The greeting is dropped and the answered question is not queued for the owner.',
         );
 
         foreach ($rows as $row) {

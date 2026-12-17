@@ -5,6 +5,8 @@ namespace App\Jobs\Outreach;
 use App\Jobs\Base;
 use App\Library\AgencyOutreach\OutreachClassification;
 use App\Library\AgencyOutreach\OutreachDecision;
+use App\Library\AgencyOutreach\OutreachDecisionDiagnostics;
+use App\Library\AgencyOutreach\OutreachReplyIntentAi;
 use App\Library\AgencyOutreach\OutreachEligibility;
 use App\Library\AgencyOutreach\OutreachInboundGroup;
 use App\Library\AgencyOutreach\OutreachInboundLedger;
@@ -70,6 +72,7 @@ class OutreachRespondJob extends Base
         OutreachQuestionMatcher $matcher,
         OutreachUnansweredQuestions $unansweredQueue,
         OutreachScheduler $scheduler,
+        OutreachReplyIntentAi $intentAi,
     ): void {
         $member = AgencyProspectCampaignMember::query()->where('id', $this->campaignMemberId)->first();
 
@@ -132,7 +135,15 @@ class OutreachRespondJob extends Base
             return;
         }
 
-        $handled = static fn (?string $intent, ?string $reason) => $ledger->markGroupHandled($group->ids(), $intent, $reason);
+        // Why each automated response was selected, skipped or held: content-free facts, logged once per inbound group.
+        $diag = [
+            'member_id' => (int) $member->id, 'inbound_id' => (int) $inbound->id, 'group_size' => count($group->ids()),
+            'workspace_id' => (int) $member->workspace_id, 'campaign_id' => $member->campaign_id, 'stage' => $member->stage->value,
+        ];
+        $handled = function (?string $intent, ?string $reason) use ($ledger, $group, &$diag): void {
+            $ledger->markGroupHandled($group->ids(), $intent, $reason);
+            OutreachDecisionDiagnostics::log($diag + ['intent' => $intent, 'reason' => $reason]);
+        };
 
         // Opener-only: the owner answers. A reply job queued before the mode was set (or by a redelivery)
         // stops here, before eligibility, classification, the answer matcher or any model call.
@@ -158,14 +169,17 @@ class OutreachRespondJob extends Base
 
         $body = $group->body();
         $classification = $group->classification($linkRepeatUsed);
+        $diag += ['stop' => $classification->stop, 'rejection_rule' => $classification->rejectionRule, 'uncertain_rejection' => $classification->uncertainRejection];
 
         // A call invitation that was accepted, or answered with a time, is a scheduling exchange: it is handled here, against
         // the Agency's real calendar, BEFORE FAQ matching, the unknown-question queue or another sales CTA. Anything that is
         // not a scheduling reply (null) continues below exactly as before. A stop (opt-out / rejection) is never scheduling.
         if ($classification->stop === OutreachStopClassifier::NONE) {
             $scheduled = $scheduler->handle($member, $group->asSchedulingInbound(), $eligible);
+            $diag['scheduling'] = $scheduler->trace();
 
             if ($scheduled !== null) {
+                $diag['action'] = 'scheduling';
                 // A newer message arrived while the scheduling reply was prepared: its responder takes the group.
                 if ($scheduled->reason === 'superseded_by_newer_inbound') {
                     return;
@@ -180,11 +194,46 @@ class OutreachRespondJob extends Base
             }
         }
 
+        // A possible polite "no" that no rule settles never advances the pitch: the bounded classifier decides when the Agency
+        // allows AI, otherwise (or when it cannot tell) the conversation is held for a person.
+        if ($classification->stop === OutreachStopClassifier::NONE && $classification->uncertainRejection) {
+            $read = OutreachScript::forWorkspace($eligible->workspace)->aiEnabled()
+                ? $intentAi->classify($eligible->workspace, $body, $this->lastSentBody($member), (int) $inbound->id)
+                : ['intent' => OutreachReplyIntentAi::UNCLEAR, 'status' => 'ai_disabled'];
+            $diag['ai_intent'] = $read['intent'] . ':' . $read['status'];
+
+            // A newer message arrived while the model ran: this verdict is about an older turn, so it must not stop or hold the
+            // prospect. The newer responder reads the whole group, correction included.
+            if (OutreachInboundGroup::supersededFor((int) $member->id, (int) $member->workspace_id, (int) $inbound->id)) {
+                $handled(null, 'superseded_by_newer_inbound');
+
+                return;
+            }
+
+            if ($read['intent'] === OutreachReplyIntentAi::REJECT) {
+                $diag['action'] = 'rejected_by_ai';
+                $stops->apply($member, false, $inbound->id);
+                $handled('rejected', 'rejected');
+
+                return;
+            }
+
+            if (! in_array($read['intent'], [OutreachReplyIntentAi::INTERESTED, OutreachReplyIntentAi::QUESTION], true)) {
+                $diag['action'] = 'held_for_human';
+                $unansweredQueue->record($member, $inbound, ['Needs a person (this reply may be a polite no): ' . mb_substr(trim($body), 0, 300)]);
+                $handled('uncertain_reply', 'uncertain_reply_held');
+
+                return;
+            }
+        }
+
         $sequence = OutreachSequence::forCampaign($eligible->workspace, $eligible->campaign);
         $faq = OutreachFaq::forWorkspace($eligible->workspace);
         $campaignId = $member->campaign_id === null ? null : (int) $member->campaign_id;
         $plan = $matcher->match($faq, $body, $campaignId);
         $decision = OutreachStageMachine::decide($member->stage, $classification, $sequence, $sequence->sentIdsFor($member), $plan->hasRequests());
+
+        $diag += ['action' => $decision->action, 'step_id' => $decision->stepId, 'match' => $plan->hasAnswers() ? 'deterministic' : 'none', 'answer_ids' => $plan->orderedAnswerIds(), 'unresolved' => count($plan->unresolved)];
 
         if ($decision->stops()) {
             $stops->apply($member, $decision->action === OutreachDecision::OPT_OUT, $inbound->id);
@@ -221,10 +270,18 @@ class OutreachRespondJob extends Base
 
         // The one bounded model call for the whole inbound, only for what deterministic matching
         // left and only when the Agency lets AI help. It can select approved ids, nothing else.
-        if ($plan->unresolved !== []
-            && $faq->fallback() === OutreachFaq::FALLBACK_AI
-            && OutreachScript::forWorkspace($eligible->workspace)->aiEnabled()) {
+        if ($plan->unresolved === []) {
+            $diag['ai'] = 'not_needed';
+        } elseif ($faq->fallback() !== OutreachFaq::FALLBACK_AI) {
+            $diag['ai'] = 'bypassed_fallback_' . $faq->fallback();
+        } elseif (! OutreachScript::forWorkspace($eligible->workspace)->aiEnabled()) {
+            $diag['ai'] = 'disabled';
+        } else {
             $plan = $matcher->resolveWithAi($plan, $faq, $eligible->workspace, $body, $campaignId, (int) $inbound->id);
+            $diag['ai'] = $plan->aiOutcome ?? 'no_match';
+            $diag['match'] = $plan->usedAi ? 'ai' : $diag['match'];
+            $diag['answer_ids'] = $plan->orderedAnswerIds();
+            $diag['unresolved'] = count($plan->unresolved);
         }
 
         $composed = $composer->compose(
@@ -277,6 +334,18 @@ class OutreachRespondJob extends Base
             : ($result->skipReason === 'already_claimed' ? null : $result->skipReason);
 
         $handled($classification->intent, $reason);
+    }
+
+    private function lastSentBody(AgencyProspectCampaignMember $member): ?string
+    {
+        $body = AgencyProspectMessage::query()
+            ->where('campaign_member_id', $member->id)
+            ->where('direction', AgencyProspectMessage::DIRECTION_OUTBOUND)
+            ->where('status', AgencyProspectMessage::STATUS_SENT)
+            ->orderByDesc('id')
+            ->value('body');
+
+        return $body === null ? null : (string) $body;
     }
 
     /** When a person last answered this prospect by hand in Conversations (an automatic send never counts). */
