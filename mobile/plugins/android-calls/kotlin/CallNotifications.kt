@@ -137,7 +137,9 @@ internal object CallNotifications {
     private fun post(ctx: Context, e: CallEngine.Entry) {
         try {
             ContextCompat.startForegroundService(ctx, Intent(ctx, MgCallService::class.java))
-        } catch (_: Throwable) {
+            Crumbs.add(ctx, "call service: start requested (" + e.state + ")")
+        } catch (t: Throwable) {
+            Crumbs.add(ctx, "call service: start REFUSED " + Crumbs.why(t))
             notify(ctx, build(ctx, e))
         }
     }

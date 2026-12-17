@@ -141,6 +141,7 @@ class MgCallsModule(private val rc: ReactApplicationContext) : ReactContextBaseJ
                 }
             }
         } catch (_: Throwable) { /* diagnostics only */ }
+        for (c in Crumbs.all(rc)) out.pushString("Native: " + c)
         promise.resolve(out)
     }
 

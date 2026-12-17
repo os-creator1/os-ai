@@ -27,17 +27,25 @@ class MgCallService : Service() {
      * microphone; if the system refuses, it falls back to phoneCall alone and the call continues as before.
      */
     private fun foreground(n: Notification, withMic: Boolean = false): Boolean {
+        val ok = foregroundInner(n, withMic)
+        Crumbs.add(this, "call service: foreground " + (if (ok) "ok" else "FAILED") + (if (withMic) " (mic)" else ""))
+        return ok
+    }
+
+    override fun onDestroy() { Crumbs.add(this, "call service: destroyed"); super.onDestroy() }
+
+    private fun foregroundInner(n: Notification, withMic: Boolean): Boolean {
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && withMic && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
                 try {
                     startForeground(CallNotifications.ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
                     return true
-                } catch (_: Throwable) { /* not allowed to hold the microphone type right now: phoneCall alone */ }
+                } catch (t: Throwable) { Crumbs.add(this, "mic type refused " + Crumbs.why(t)) }
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) startForeground(CallNotifications.ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL)
             else startForeground(CallNotifications.ID, n)
             return true
-        } catch (_: Throwable) { /* try without an explicit type (the manifest still declares it) */ }
+        } catch (t: Throwable) { Crumbs.add(this, "phoneCall type refused " + Crumbs.why(t)) }
         return try { startForeground(CallNotifications.ID, n); true } catch (_: Throwable) { false }
     }
 

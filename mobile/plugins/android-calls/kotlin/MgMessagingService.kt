@@ -36,6 +36,7 @@ class MgMessagingService : ExpoFirebaseMessagingService() {
         val id = meta.optString("call_id", meta.optString("callId", ""))
         // Same rule as the JavaScript and iOS sides: only a UUID call_id is a call, and it is the call's id everywhere.
         if (!UUID.matcher(id).matches()) return false
+        Crumbs.add(applicationContext, "push received, ringing")
         CallEngine.show(applicationContext, id.lowercase(), null, null, null)
         return true
     }
