@@ -912,7 +912,7 @@ class OutreachBookingDetectionTest extends TestCase
         $detector->record($a->fresh());
         $this->assertSame('completed', $row->fresh()->status);
 
-        // And a cancellation event, through the real listener, frees the prospect for owner re-engagement.
+        // And a cancellation event, through the real listener, still reaches the stored booking.
         DB::table('appointments')->where('id', $a->id)->update(['status' => 'cancelled']);
         AppointmentCancelled::dispatch((int) $a->id, (int) $w['business']->id, (int) $w['location']->id, 1, null, null);
         $row = $row->fresh();
@@ -941,6 +941,43 @@ class OutreachBookingDetectionTest extends TestCase
         $this->assertSame('active', $other->fresh()->status->value);
         $this->assertNull($this->fresh($otherMember)->booked_at);
         $this->assertSame(1, $this->booked($w));
+    }
+
+    public function test_a_scheduled_booking_whose_contact_is_edited_to_another_prospects_phone_stays_with_its_owner_at_dispatch(): void
+    {
+        $w = $this->world();
+        $other = $this->prospect($w['workspace'], '12145559999', ['company_name' => 'Other']);
+        $this->enroll($w['workspace'], $w['campaign'], $other);
+        $contact = $this->contact($w);
+        $this->appointment($w, $contact);
+
+        DB::table('contacts')->where('id', $contact)->update(['phone' => '12145559999']);
+        $detector = app(OutreachBookingDetector::class);
+
+        $this->assertNull($detector->liveAppointmentFor($other, $w['business']), 'The other prospect is never blocked by this call.');
+        $this->assertSame('active', $other->fresh()->status->value);
+        $this->assertSame(0, AgencyProspectBooking::query()->where('prospect_id', $other->id)->count());
+    }
+
+    public function test_reconciliation_repairs_a_stale_booking_whose_contact_was_edited_and_reports_exact_counts(): void
+    {
+        $w = $this->world();
+        DB::table('agency_prospect_messages')->where('campaign_member_id', $w['member']->id)->update(['sent_at' => now()->subDays(45)]);
+        $contact = $this->contact($w);
+        $a = $this->appointment($w, $contact);
+        DB::table('contacts')->where('id', $contact)->update(['phone' => '19995550000']);
+        DB::table('appointments')->where('id', $a->id)->update(['status' => 'cancelled']); // the cancel event was missed
+        $args = ['--workspace' => $w['workspace']->id, '--campaign' => $w['campaign']->id];
+
+        Artisan::call('outreach:reconcile-bookings', $args);
+        $this->assertSame('scheduled', AgencyProspectBooking::query()->where('appointment_id', $a->id)->firstOrFail()->status, 'A dry run writes nothing.');
+        $this->assertMatchesRegularExpression('/appointments with writes\s*\|\s*1\b/', Artisan::output());
+
+        Artisan::call('outreach:reconcile-bookings', $args + ['--apply' => true]);
+        $this->assertSame('cancelled', AgencyProspectBooking::query()->where('appointment_id', $a->id)->firstOrFail()->status);
+
+        Artisan::call('outreach:reconcile-bookings', $args + ['--apply' => true]);
+        $this->assertMatchesRegularExpression('/appointments with writes\s*\|\s*0\b/', Artisan::output());
     }
 
     // ------------------------------------------------------------------ notifications still reach a booked prospect

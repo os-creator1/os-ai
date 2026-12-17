@@ -413,7 +413,8 @@ class OutreachBookingDetector
         foreach ($hits as $hit) {
             // The same identity rule as detection: a Contact that ALSO points (by email or link) at another prospect is a
             // conflict, not this prospect's booking, and never suppresses anyone on a guess.
-            if ($workspace !== null && $this->conflictsWithOtherProspect($hit, $prospect, $business, $workspace)) {
+            if ($this->ownedByAnotherProspect($hit, $prospect)
+                || ($workspace !== null && $this->conflictsWithOtherProspect($hit, $prospect, $business, $workspace))) {
                 continue;
             }
 
@@ -421,6 +422,13 @@ class OutreachBookingDetector
         }
 
         return $this->liveAppointmentByEmail($prospect, $business, $live);
+    }
+
+    /** A recorded booking belongs to the prospect it was stored for, whatever the Contact's details say today. */
+    private function ownedByAnotherProspect(Appointment $appointment, AgencyProspect $prospect): bool
+    {
+        return AgencyProspectBooking::query()->where('appointment_id', $appointment->id)
+            ->whereNotNull('prospect_id')->where('prospect_id', '!=', $prospect->id)->exists();
     }
 
     private function conflictsWithOtherProspect(Appointment $appointment, AgencyProspect $prospect, Business $business, Workspace $workspace): bool
@@ -472,7 +480,7 @@ class OutreachBookingDetector
 
             $all = collect($this->candidates($workspace, $business, $location, $contact))->flatten()->unique()->values();
 
-            if ($all->count() === 1 && (int) $all->first() === (int) $prospect->id) {
+            if ($all->count() === 1 && (int) $all->first() === (int) $prospect->id && ! $this->ownedByAnotherProspect($appointment, $prospect)) {
                 return $appointment;
             }
         }
