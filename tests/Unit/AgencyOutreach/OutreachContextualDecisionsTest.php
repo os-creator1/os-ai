@@ -159,7 +159,7 @@ class OutreachContextualDecisionsTest extends TestCase
 
     public function test_ordinary_when_questions_are_not_scheduling_asks_but_meeting_requests_are(): void
     {
-        foreach (['When do you send the leads?', 'When can we cancel?', 'When do I pay?', 'When does the contract renew?', 'When can you start sending leads?'] as $body) {
+        foreach (['When do you send the leads?', 'When can we cancel?', 'When do I pay?', 'When does the contract renew?', 'When can you start sending leads?', 'When do you call the customers back?'] as $body) {
             $this->assertFalse(OutreachSchedulingParser::asksForTimes($body), $body);
         }
 
@@ -173,6 +173,10 @@ class OutreachContextualDecisionsTest extends TestCase
         foreach (["We're fully booked this month, but we'd love to learn more.", "We're slammed right now but I'd like to hear more.", 'Booked to the brim, though we are interested in learning more.'] as $body) {
             $this->assertSame(OutreachRejectionClassifier::NONE, OutreachRejectionClassifier::verdict($body), $body);
             $this->assertSame(OutreachStopClassifier::NONE, OutreachStopClassifier::classify($body), $body);
+        }
+
+        foreach (["We're fully booked, we like how our current vendor works.", "We're fully booked and we want what we already have."] as $body) {
+            $this->assertSame(OutreachStopClassifier::REJECTED_SOFT, OutreachStopClassifier::classify($body), $body);
         }
 
         foreach (["We're fully booked this month.", "We're fully booked, we wouldn't like to hear more."] as $body) {

@@ -74,7 +74,7 @@ final class OutreachRejectionClassifier
     ];
 
     /** Explicit, present-tense interest in continuing: "we'd love to learn more", "interested in hearing more". */
-    private const INTEREST = '/\b(?:(?:i|we|wed|id|would|d) ?(?:really )?(?:love|like|want|be (?:happy|glad|interested|keen))|interested|curious|keen)(?: to| in| about)? ?(?:learn|learning|hear|hearing|know|knowing|see|seeing|find out|discuss|talk|chat|connect|try|work|more|what|how|your|this|it|that)\b/';
+    private const INTEREST = '/\b(?:(?:i|we|wed|id|would|d) ?(?:really )?(?:love|like|want|be (?:happy|glad|interested|keen))|interested|curious|keen)(?: to| in| about)? ?(?:learn|learning|hear|hearing|know|knowing|find out|discuss|discussing|talk|talking|chat|chatting|connect|more)\b/';
 
     /** Interest that is only deferred: the door is open but the pitch is not ours to advance. */
     private const DEFERRED_INTEREST = '/\b(?:but|though|however|except)\b.{0,40}\b(?:interested|open to|keep (?:us|me|it) in mind|check back|reach (?:back )?out|circle back|get back to|follow up|contact (?:me|us) (?:again|later|in|next|after))\b|\b(?:interested|open to)\b.{0,30}\b(?:next|after|in|later|once|when)\b|\b(?:check back|reach (?:back )?out|circle back|follow up|touch base|contact (?:me|us)|get back to (?:me|us)) (?:with (?:us|me) )?(?:in|next|after|later|at the end of|around|once)\b|\bnext (?:month|season|year|quarter|week)\b.{0,30}\b(?:interested|open|available|openings?|talk|call)\b/';
