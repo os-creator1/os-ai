@@ -79,7 +79,7 @@ class OutreachDiagnoseConversation extends Command
         $this->line('settings: ai_enabled=' . ($script->aiEnabled() ? 'yes' : 'no') . ' faq_fallback=' . $faq->fallback() . ' approved_answers=' . count($faq->applicable($member->campaign_id === null ? null : (int) $member->campaign_id)));
 
         // Calendar resolution (host and path SHAPE only: no query string, no full uuid).
-        $url = $script->calendarUrl();
+        $url = $script->schedulingUrl();
         $parts = $url === null ? [] : (array) parse_url($url);
         $shape = $url === null ? 'none' : (preg_match('~/book-demo(?:/|$)~', (string) ($parts['path'] ?? '')) === 1 ? '/book-demo' : (preg_match('~/book/([0-9a-fA-F]{8})~', (string) ($parts['path'] ?? ''), $m) === 1 ? '/book/' . $m[1] . '...' : 'other'));
         $diagnosis = $calendar->diagnose($workspace, $url);

@@ -40,6 +40,7 @@ class UpdateOutreachScriptRequest extends FormRequest
             'agency_name' => ['nullable', 'string', 'max:255'],
             'website_url' => ['nullable', 'string', 'max:2048'],
             'booking_url' => ['nullable', 'string', 'max:2048'],
+            'scheduling_booking_url' => ['nullable', 'string', 'max:2048'],
 
             // Outreach V2: ordered, variable-length lists (normalised and bounded by OutreachScriptManager).
             'sequence_steps_present' => ['nullable', 'boolean'],

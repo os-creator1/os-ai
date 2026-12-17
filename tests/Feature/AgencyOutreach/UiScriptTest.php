@@ -191,6 +191,27 @@ class UiScriptTest extends TestCase
         $this->assertStringNotContainsString('Bravo Secret Call', $html);
     }
 
+    public function test_the_scheduling_calendar_is_saved_selected_and_never_cleared_by_an_unrelated_save(): void
+    {
+        $a = $this->outreachAgency('Alpha');
+        $location = BusinessLocation::create(['business_id' => $a['business']->id, 'service_mode' => 'storefront', 'country_code' => 'US', 'name' => 'Alpha Loc']);
+        $type = BookingType::create(['business_location_id' => $location->id, 'name' => 'Discovery Call', 'duration_minutes' => 30, 'is_active' => true]);
+        $url = route('public.booking.show', $type->public_booking_uuid);
+
+        $this->authenticateAs($a['customer']);
+        $this->post($this->outreachRoute('script.update', $a['workspace']), ['booking_url' => 'https://motiongrovebooth.com/', 'scheduling_booking_url' => $url])->assertSessionHasNoErrors();
+        $this->assertSame($url, AgencyProspectingSetting::query()->where('workspace_id', $a['workspace']->id)->value('scheduling_booking_url'));
+        $this->assertStringContainsString('value="' . $url . '" selected', preg_replace('/\s+/', ' ', $this->get($this->outreachRoute('script.show', $a['workspace']))->getContent()));
+
+        // A saved calendar whose type is no longer listed stays selected, so the next save does not silently clear it.
+        $gone = 'https://old.example.test/book/0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d';
+        AgencyProspectingSetting::query()->where('workspace_id', $a['workspace']->id)->update(['scheduling_booking_url' => $gone]);
+        $html = preg_replace('/\s+/', ' ', $this->get($this->outreachRoute('script.show', $a['workspace']))->getContent());
+        $this->assertStringContainsString('value="' . $gone . '" selected', $html);
+
+        $this->post($this->outreachRoute('script.update', $a['workspace']), ['scheduling_booking_url' => 'https://motiongrovebooth.com/'])->assertSessionHasErrors('scheduling_booking_url');
+    }
+
     public function test_the_existing_agent_setup_route_still_works(): void
     {
         $a = $this->outreachAgency('Alpha');

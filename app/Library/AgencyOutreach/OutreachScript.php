@@ -87,6 +87,17 @@ final class OutreachScript
         return AgencyProspectUrlPolicy::isValidHttpUrl($url) ? $url : null;
     }
 
+    /**
+     * The booking page the bot reads real slots from and books on. The Agency's own scheduling calendar when it picked one,
+     * otherwise the link prospects see. It is never put into a message: calendarUrl() is the only link a prospect receives.
+     */
+    public function schedulingUrl(): ?string
+    {
+        $url = trim((string) $this->settings?->scheduling_booking_url);
+
+        return $url !== '' && AgencyProspectUrlPolicy::isValidHttpUrl($url) ? $url : $this->calendarUrl();
+    }
+
     /** The name prospects see: the saved agency name, else the Agency Business's own name. */
     public function agencyName(): string
     {

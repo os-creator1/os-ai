@@ -27,7 +27,7 @@ final class OutreachScriptManager
     /** Free-text settings that are saved as given (trimmed; blank clears). */
     private const PLAIN_TEXT = ['agency_name', 'offer', 'niche', 'qualification_context'];
 
-    private const URLS = ['booking_url', 'website_url'];
+    private const URLS = ['booking_url', 'scheduling_booking_url', 'website_url'];
 
     private const BOOLEANS = ['followup_enabled', 'ai_enabled', 'sequence_paused'];
 
@@ -67,6 +67,13 @@ final class OutreachScriptManager
 
             if ($url !== null && ! AgencyProspectUrlPolicy::isValidHttpUrl($url)) {
                 $errors[$field] = 'Enter a full web address starting with http:// or https://.';
+
+                continue;
+            }
+
+            // The scheduling calendar must be an app booking page; WHOSE page it is is enforced when it is resolved (Agency-owned only).
+            if ($field === 'scheduling_booking_url' && $url !== null && OutreachCalendar::uuidFromUrl($url) === null) {
+                $errors[$field] = 'Pick one of your booking types.';
 
                 continue;
             }

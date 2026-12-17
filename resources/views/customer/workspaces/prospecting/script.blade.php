@@ -138,6 +138,26 @@
                                 </div>
                             @endif
                         </div>
+                        @if($bookingTypes !== [])
+                            <div class="sel1" data-role="scheduling-calendar">
+                                <div class="ttl"><span class="rd" aria-hidden="true"></span><b>Book times on</b></div>
+                                <select id="scheduling_booking_url" name="scheduling_booking_url" class="in @error('scheduling_booking_url') bad @enderror" aria-label="Scheduling calendar" style="height:38px;font-size:13.5px">
+                                    <option value="">Same as the link above</option>
+                                    @php
+                                        $chosen = (string) old('scheduling_booking_url', $schedulingUrl);
+                                        $chosenId = \App\Library\AgencyOutreach\OutreachCalendar::uuidFromUrl($chosen);
+                                        $listed = false;
+                                    @endphp
+                                    @foreach($bookingTypes as $type)
+                                        @php $match = $chosenId !== null && \App\Library\AgencyOutreach\OutreachCalendar::uuidFromUrl($type['url']) === $chosenId; $listed = $listed || $match; @endphp
+                                        <option value="{{ $match ? $chosen : $type['url'] }}" @selected($match)>{{ $type['name'] }}</option>
+                                    @endforeach
+                                    @if($chosen !== '' && ! $listed)<option value="{{ $chosen }}" selected>Current choice (not in your list)</option>@endif
+                                </select>
+                                @error('scheduling_booking_url')<span class="err" role="alert">{{ $message }}</span>@enderror
+                                <span class="mut">When a prospect asks for a time, the bot offers real open times from this calendar and books them. Messages still show only the link above.</span>
+                            </div>
+                        @endif
                         <div class="dis" aria-disabled="true">
                             <div class="ttl"><span class="rd o" aria-hidden="true"></span><b>Pick a time in the chat</b><span class="pl n">Coming soon</span></div>
                             <span class="mut">The AI offers times and books it for them — coming later.</span>

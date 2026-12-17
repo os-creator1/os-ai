@@ -40,6 +40,9 @@ final class FakeOutreachCalendar extends OutreachCalendar
 
     public string $timezone = 'America/Chicago';
 
+    /** The booking URL the engine last asked to resolve (to prove WHICH page scheduling reads, not which link a message shows). */
+    public ?string $lastResolveUrl = null;
+
     /** Run once, then cleared: a deterministic "another worker finished meanwhile" at the moment of the availability check / the write. */
     public ?\Closure $onSlots = null;
 
@@ -67,9 +70,16 @@ final class FakeOutreachCalendar extends OutreachCalendar
 
     public function resolve(Workspace $workspace, ?string $bookingUrl): ?OutreachCalendarTarget
     {
+        $this->lastResolveUrl = $bookingUrl;
+
         return $this->configured && $this->ready
             ? new OutreachCalendarTarget($this->typeId, 'Intro call', $this->timezone, 30, 'Zoom', null)
             : null;
+    }
+
+    public function diagnose(Workspace $workspace, ?string $bookingUrl): string
+    {
+        return $this->configured ? ($this->ready ? 'ok' : 'booking_type_not_ready') : 'booking_url_not_an_app_calendar';
     }
 
     public function hasUpcomingAppointment(OutreachCalendarTarget $target, AgencyProspect $prospect): bool
