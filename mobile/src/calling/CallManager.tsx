@@ -146,6 +146,24 @@ export function CallManager({ children, createClient, ensureMic = defaultEnsureM
 
   const onIncomingLeg = useCallback(async (leg: VoiceLeg) => {
     const cur0 = callRef.current;
+    const ignored = (why: string) => { ambientStep(`invitation ignored by the app: ${why}`, clientRef.current?.id); };
+    const placingNow = !!pendingOutRef.current && Date.now() - pendingOutRef.current.at < PENDING_OUT_MS;
+    if (nativeCalls.isActive() && !placingNow) {
+      // With the OS call layer installed it owns every incoming call, so the leg goes to it FIRST, before anything below can swallow it. (A
+      // swiped-away phone receives the invitation on the in-app line a few seconds after the push; it must never be dropped on the floor.)
+      nativeCalls.offerLeg(leg);
+      ambientStep('invitation on the in-app line offered to the native call layer', clientRef.current?.id);
+      // A call this screen shows that the native layer does not own is waiting for audio: give it the leg now.
+      if (cur0 && cur0.phase === 'incoming' && !legRef.current && !nativeCalls.handles(cur0.callUid)) {
+        const t = nativeCalls.takeOffered(null, true);
+        if (t) {
+          legRef.current = t.leg;
+          legOff.current = t.leg.onState((st) => { if (st === 'ended' && callRef.current?.phase === 'incoming') finish('Missed call.'); });
+          patch({ legReady: true });
+        }
+      }
+      return;
+    }
     if (cur0 && cur0.phase === 'incoming' && !legRef.current) {
       // The app was opened from the call push and already knows (from the server) that this call rings: attach the audio leg to it.
       legRef.current = leg;
@@ -155,7 +173,7 @@ export function CallManager({ children, createClient, ensureMic = defaultEnsureM
     }
     // Busy with another call: never reject from here. On the provider a pre-answer hang-up is a USER_BUSY for the SHARED call leg, which
     // would end it for the phone that is really answering it. The server rings out; this socket just ignores the invitation.
-    if (cur0 && cur0.phase !== 'ended' && cur0.phase !== 'idle' && !pendingOutRef.current) return;
+    if (cur0 && cur0.phase !== 'ended' && cur0.phase !== 'idle' && !pendingOutRef.current) { ignored(`busy with another call (${cur0.phase})`); return; }
     const out = pendingOutRef.current;
     if (out && Date.now() - out.at < PENDING_OUT_MS) {
       // The staff-first leg of a call THIS person just placed: answer it so the server can dial the contact.
@@ -166,18 +184,18 @@ export function CallManager({ children, createClient, ensureMic = defaultEnsureM
       try { await leg.answer(); } catch { finish('Could not connect your phone audio. Try again.'); }
       return;
     }
-    if (!scope) return;
+    if (!scope) { ignored('no business selected'); return; }
     // The OS call screen (CallKit / Telecom) is resolving this very call: it owns the audio. Stay out WITHOUT rejecting: a reject from this
     // socket could end the call for the native one too.
     // With the OS call layer installed it owns every incoming call (answer, audio, ring, timers): this second socket on the same credential
     // must not also present or answer it. (The poll in checkIncoming remains the fallback when no wake-up ever arrives.)
     if (nativeCalls.isActive()) { nativeCalls.offerLeg(leg); ambientStep('invitation on the in-app line offered to the native call layer', clientRef.current?.id); return; }
-    if (nativeCalls.busy()) return;
+    if (nativeCalls.busy()) { ignored('a native call is being resolved'); return; }
     let ringing: LiveCall[] = [];
     try { ringing = await api.callsIncoming(scope); } catch { /* treated as not ringing */ }
     const first = ringing[0];
-    if (!first) return; // never answer (or reject: that is a USER_BUSY for the shared leg) an invitation the server does not say rings this person
-    if (nativeCalls.handles(first.id)) return;
+    if (!first) { ignored('the server does not say a call is ringing'); return; } // never answer (or reject: that is a USER_BUSY for the shared leg) an invitation the server does not say rings this person
+    if (nativeCalls.handles(first.id)) { ignored('the native layer already owns this call'); return; }
     legRef.current = leg;
     setCall({ phase: 'incoming', direction: 'inbound', callUid: first.id, name: first.contact?.name ?? null, contactUid: first.contact?.uid ?? null, phone: first.contact?.phone ?? first.caller, muted: false, connectedAt: null, message: null, legReady: true });
     legOff.current = leg.onState((st) => { if (st === 'ended' && callRef.current?.phase === 'incoming') finish('Missed call.'); });
@@ -199,6 +217,7 @@ export function CallManager({ children, createClient, ensureMic = defaultEnsureM
       onStatus: (s) => setLine(s),
       isBusy: () => (!!callRef.current && callRef.current.phase !== 'ended') || nativeCalls.busy(),
       parkInBackground: Platform.OS === 'android',
+      startInBackground: Platform.OS === 'android' && AppState.currentState !== 'active',
       hasPendingInvitation: () => nativeCalls.hasFreshOffers(),
     });
     supRef.current = sup;

@@ -39,6 +39,20 @@ describe('bounded ICE wait', () => {
     expect(steps).toContain('ICE gathering complete (event)');
   });
 
+  it('answers shortly after a public address is found instead of waiting the whole limit', async () => {
+    const steps: string[] = [];
+    const call = fakeCall(() => new Promise(() => undefined));
+    const listeners: Record<string, Array<(e?: any) => void>> = {};
+    call.peer.instance = { iceGatheringState: 'gathering', addEventListener: (n: string, f: any) => { (listeners[n] ||= []).push(f); }, removeEventListener: () => undefined };
+    instrumentPeer(call, (s) => steps.push(s), 60_000);
+    const p = call.peer.waitForIceGatheringComplete();
+    listeners.icecandidate.forEach((f) => f({ candidate: { candidate: 'candidate:1 1 udp 1 10.0.0.2 5000 typ host' } }));
+    listeners.icecandidate.forEach((f) => f({ candidate: { candidate: 'candidate:2 1 udp 1 1.2.3.4 5000 typ srflx raddr 10.0.0.2' } }));
+    jest.advanceTimersByTime(300);
+    await expect(p).resolves.toBe(call.peer);
+    expect(steps).toContain('ICE gathering complete (public address found)');
+  });
+
   it('does not delay or log a timeout when ICE completes in time', async () => {
     const steps: string[] = [];
     const call = fakeCall(() => Promise.resolve('ok'));

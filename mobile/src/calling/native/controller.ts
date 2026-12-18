@@ -10,6 +10,7 @@ const WAIT_FOR_CALL_MS = 50_000;
 // From Answer to "audio really up and the server confirms the bridge". Bounded: a connection that cannot come up is reported and cleaned
 // up (server call released, audio leg closed, OS screen dismissed), never left on "Connecting…".
 const ANSWER_MS = 20_000;
+const SESSION_ATTEMPT_MS = 6_000;
 const WATCH_MS = 2_000;
 const WATCH_ANSWERING_MS = 1_000;
 const PRIVATE_NAME = 'Private number';
@@ -30,6 +31,7 @@ type Entry = {
   watch: unknown;
   deadline: unknown; // waiting for the verified call (cleared at answer)
   answerTimer: unknown; // Answer -> connected
+  hint?: { id: string; contact: { name: string | null; phone: string } | null; caller: string | null }; // the one ringing call the server named at wake-up: lets the invitation match without a second round trip
   identified: boolean; // the server named the caller: nothing later (a duplicate push, a late leg) may overwrite it
   sdkAnswered: boolean;
   serverConnected: boolean;
@@ -65,6 +67,11 @@ export function createNativeCallController(deps: NativeDeps) {
   const earlyEnds = new Set<string>(); // declined on the OS screen before this process read the wake-up
   const earlyAnswers = new Set<string>(); // answered on the OS screen before this process had even read the wake-up (Android cold start)
 
+  // Callers waiting for every call to be over (the background wake-up task stays alive until then).
+  const idleWaiters = new Set<() => void>();
+  let starting = 0; // wake-ups read but not yet registered as calls (the context is still loading)
+  const notifyIdle = () => { if (entries.size === 0 && starting === 0 && idleWaiters.size > 0) { const w = [...idleWaiters]; idleWaiters.clear(); w.forEach((f) => f()); } };
+
   const finish = (e: Entry, reason: Parameters<typeof ui.end>[1], opts: { hangupLeg?: boolean } = {}) => {
     if (e.phase === 'done') return;
     e.phase = 'done';
@@ -88,6 +95,7 @@ export function createNativeCallController(deps: NativeDeps) {
     else if (e.client) trace(e, 'the shared in-app line client was left open');
     if (e.heldLine) { e.heldLine = false; nativeCalls.releaseLine(); }
     entries.delete(e.uuid);
+    notifyIdle();
   };
 
   /** Shown as connected (and timed) once the server accepted the claim AND the audio leg answered. */
@@ -115,7 +123,7 @@ export function createNativeCallController(deps: NativeDeps) {
     try {
       const ringing = await e.api.callsIncoming();
       const mine = ringing.filter((c) => !nativeCalls.handles(c.id));
-      if (mine.length === 1) applyIdentity(e, mine[0]);
+      if (mine.length === 1) { e.hint = mine[0] as Entry['hint']; applyIdentity(e, mine[0]); }
     } catch { /* the leg path resolves it too */ }
   };
 
@@ -209,7 +217,12 @@ export function createNativeCallController(deps: NativeDeps) {
     if (e.legEnded) { finish(e, 'unanswered'); return; }
 
     let ringing: Awaited<ReturnType<NativeApi['callsIncoming']>> = [];
-    try { ringing = await e.api.callsIncoming(); } catch { /* treated as not ringing */ }
+    if (e.hint && !nativeCalls.handles(e.hint.id)) {
+      ringing = [e.hint as unknown as (typeof ringing)[number]]; // already asked at wake-up and exactly one call was ringing: no second round trip
+      trace(e, 'matching the invitation to the call the server named at wake-up');
+    } else {
+      try { ringing = await e.api.callsIncoming(); } catch { /* treated as not ringing */ }
+    }
     if ((e.phase as Entry['phase']) === 'done') return;
     // The server decides which call this is. A call another wake-up (or the in-app softphone) already owns is never taken twice.
     const candidates = ringing.filter((c) => !nativeCalls.handles(c.id));
@@ -252,7 +265,19 @@ export function createNativeCallController(deps: NativeDeps) {
       let session: { login_token: string } | null = null;
       let lastErr: unknown = null;
       for (let attempt = 1; attempt <= 4 && !session; attempt++) {
-        try { session = await e.api.callSession(); } catch (err) {
+        const began = Date.now();
+        let guard: unknown = null;
+        try {
+          trace(e, `requesting a voice session (attempt ${attempt})`);
+          // A request that never answers (a phone woken with no usable network) must not hold the call: give up on it and ask again.
+          session = await Promise.race([
+            e.api.callSession(),
+            new Promise<never>((_, reject) => { guard = deps.setTimeout(() => reject(new Error(`no answer in ${SESSION_ATTEMPT_MS}ms`)), SESSION_ATTEMPT_MS); }),
+          ]);
+          deps.clearTimeout(guard as never);
+          trace(e, `voice session ok (${Date.now() - began}ms)`);
+        } catch (err) {
+          if (guard !== null) deps.clearTimeout(guard as never);
           lastErr = err;
           trace(e, `voice session request failed (attempt ${attempt}): ${err instanceof Error ? err.message.replace(/\d{5,}/g, '#').slice(0, 50) : 'error'}`);
           if ((e.phase as Entry['phase']) === 'done' || attempt === 4) break;
@@ -270,6 +295,10 @@ export function createNativeCallController(deps: NativeDeps) {
   };
 
   const handleWake = async (p: WakePayload): Promise<void> => {
+    starting += 1;
+    try { await handleWakeInner(p); } finally { starting -= 1; notifyIdle(); }
+  };
+  const handleWakeInner = async (p: WakePayload): Promise<void> => {
     if (seen.has(p.uuid) || entries.has(p.uuid)) return; // a redelivered push: never a second ring or connection
     seen.add(p.uuid);
     if (seen.size > 50) seen.delete(seen.values().next().value as string);
@@ -317,6 +346,7 @@ export function createNativeCallController(deps: NativeDeps) {
       }
       return;
     }
+    trace(e, 'no connected in-app line yet: opening its own socket');
     await openOwnClient(e, p);
   };
 
@@ -357,6 +387,19 @@ export function createNativeCallController(deps: NativeDeps) {
       seen.clear(); earlyAnswers.clear(); earlyEnds.clear();
     },
     activeCount: () => entries.size,
+    /**
+     * Resolves when no call is left (or after `maxMs`). The Android wake-up task must not return before that: Expo releases the headless
+     * runtime shortly after the task returns, which freezes timers and closes the calling socket in the middle of the call.
+     */
+    untilIdle(maxMs: number): Promise<void> {
+      return new Promise<void>((resolve) => {
+        if (entries.size === 0 && starting === 0) { resolve(); return; }
+        let timer: unknown = null;
+        const done = () => { if (timer !== null) deps.clearTimeout(timer as never); idleWaiters.delete(done); resolve(); };
+        idleWaiters.add(done);
+        timer = deps.setTimeout(done, maxMs);
+      });
+    },
     /** Records a lifecycle step (e.g. an app-state change) in every active call's own trace. */
     noteAll(step: string) { for (const e of entries.values()) trace(e, step); },
   };

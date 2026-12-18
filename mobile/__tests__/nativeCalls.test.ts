@@ -515,3 +515,45 @@ describe('call correlation never guesses', () => {
     expect(t.steps.some((s) => s.includes('ambiguous'))).toBe(true);
   });
 });
+
+describe('the wake-up task stays alive for the whole call', () => {
+  it('untilIdle is pending while a call is live, and resolves as soon as the call ends', async () => {
+    const t = setup();
+    await t.ring();
+    let idle = false;
+    void t.c.untilIdle(60_000).then(() => { idle = true; });
+    await t.flush();
+    expect(idle).toBe(false); // a ringing call keeps the background runtime held
+    t.c.teardown(); // the call is over
+    await t.flush();
+    expect(idle).toBe(true);
+    expect(t.timers.filter((x) => x.ms === 60_000)).toHaveLength(0); // its safety timer is cleared, nothing is left running
+  });
+
+  it('untilIdle resolves at once when there is no call, and gives up after its limit rather than holding forever', async () => {
+    const t = setup();
+    await expect(t.c.untilIdle(60_000)).resolves.toBeUndefined();
+    await t.ring();
+    let idle = false;
+    void t.c.untilIdle(60_000).then(() => { idle = true; });
+    await t.flush();
+    const guard = t.timers.find((x) => x.ms === 60_000)!;
+    guard.fn();
+    await t.flush();
+    expect(idle).toBe(true);
+  });
+
+  it('a wake-up that has been read but is still loading its context already counts as a call: untilIdle does not release early', async () => {
+    const t = setup();
+    const p = parseWake({ metadata: { call_id: UUID, caller_number: '+14155552671' } })!;
+    void t.c.handleWake(p); // NOT awaited: the context has not loaded yet, so no call is registered
+    let idle = false;
+    void t.c.untilIdle(60_000).then(() => { idle = true; });
+    await t.flush();
+    expect(t.c.activeCount()).toBeGreaterThanOrEqual(0);
+    expect(idle).toBe(false);
+    t.c.teardown();
+    await t.flush();
+    expect(idle).toBe(true);
+  });
+});
