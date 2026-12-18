@@ -329,9 +329,20 @@ final class InboundCallRouter
             ->where('expires_at', '>', now())
             ->where(fn ($q) => $q->where('presence_at', '>', $fresh)->orWhereIn('user_id', $native))
             ->orderByDesc('presence_at')->get();
+        // Reinstalls and re-sign-ins leave old phone credentials behind, and every one of them still wakes the same phone. Each extra one is
+        // another leg (counted against the provider's concurrent-call limit), another wake-up, and another hangup the answer has to wait for.
+        // A user's phones ring through their NEWEST few credentials per platform (two covers a real second phone), never the whole pile.
+        $keepPerPlatform = max(1, (int) config('messaging.voice.inbound.max_phone_clients_per_platform', 2));
+        $newestPhoneIds = $rows->filter(fn ($r) => BrowserCredentialProvisioner::isPhoneClient($r->client_key))
+            ->groupBy(fn ($r) => $r->user_id . '|' . strtok((string) $r->client_key, ':'))
+            ->flatMap(fn ($group) => $group->sortByDesc(fn ($r) => sprintf('%012d-%012d', $r->updated_at?->getTimestamp() ?? 0, $r->id))->take($keepPerPlatform)->pluck('id'))
+            ->map(fn ($id) => (int) $id)->all();
         foreach ($rows as $row) {
             // A phone is reachable by its wake-up even with no open app; the browser only while its page heartbeats.
             $isPhone = BrowserCredentialProvisioner::isPhoneClient($row->client_key);
+            if ($isPhone && ! in_array((int) $row->id, $newestPhoneIds, true)) {
+                continue;
+            }
             if (! $isPhone && ($row->presence_at === null || \Illuminate\Support\Carbon::parse($row->presence_at)->lte($fresh))) {
                 continue;
             }
