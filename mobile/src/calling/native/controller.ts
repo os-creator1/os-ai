@@ -10,6 +10,7 @@ const WAIT_FOR_CALL_MS = 50_000;
 // From Answer to "audio really up and the server confirms the bridge". Bounded: a connection that cannot come up is reported and cleaned
 // up (server call released, audio leg closed, OS screen dismissed), never left on "Connecting…".
 const ANSWER_MS = 20_000;
+const SESSION_ATTEMPT_MS = 6_000;
 const WATCH_MS = 2_000;
 const WATCH_ANSWERING_MS = 1_000;
 const PRIVATE_NAME = 'Private number';
@@ -252,7 +253,19 @@ export function createNativeCallController(deps: NativeDeps) {
       let session: { login_token: string } | null = null;
       let lastErr: unknown = null;
       for (let attempt = 1; attempt <= 4 && !session; attempt++) {
-        try { session = await e.api.callSession(); } catch (err) {
+        const began = Date.now();
+        let guard: unknown = null;
+        try {
+          trace(e, `requesting a voice session (attempt ${attempt})`);
+          // A request that never answers (a phone woken with no usable network) must not hold the call: give up on it and ask again.
+          session = await Promise.race([
+            e.api.callSession(),
+            new Promise<never>((_, reject) => { guard = deps.setTimeout(() => reject(new Error(`no answer in ${SESSION_ATTEMPT_MS}ms`)), SESSION_ATTEMPT_MS); }),
+          ]);
+          deps.clearTimeout(guard as never);
+          trace(e, `voice session ok (${Date.now() - began}ms)`);
+        } catch (err) {
+          if (guard !== null) deps.clearTimeout(guard as never);
           lastErr = err;
           trace(e, `voice session request failed (attempt ${attempt}): ${err instanceof Error ? err.message.replace(/\d{5,}/g, '#').slice(0, 50) : 'error'}`);
           if ((e.phase as Entry['phase']) === 'done' || attempt === 4) break;
@@ -317,6 +330,7 @@ export function createNativeCallController(deps: NativeDeps) {
       }
       return;
     }
+    trace(e, 'no connected in-app line yet: opening its own socket');
     await openOwnClient(e, p);
   };
 
