@@ -12,6 +12,7 @@ import { parseWake } from './wake';
 import { ambientStep, callStep, loadPersistedTraces, setTraceSink } from '../callTrace';
 import { dismissCallNotifications } from '../../notifications/callCleanup';
 import { backgroundTimersSupported, installBackgroundTimers } from './backgroundTimers';
+import { installSocketTrace } from './socketTrace';
 
 export const WAKE_TASK = 'motiongrove-call-wake';
 let controller: NativeCallController | null = null;
@@ -47,6 +48,7 @@ export function installNativeCalls(): void {
   try { const m = (NativeModules as any).MGCalls; if (Platform.OS === 'android' && typeof m?.crumb === 'function') setTraceSink((l) => m.crumb(l)); } catch { /* diagnostics only */ }
   ambientStep(`JS runtime started (app state ${AppState.currentState})`);
   if (backgroundTimersSupported()) installBackgroundTimers(globalThis, undefined, () => AppState.currentState === 'active' && !nativeCalls.busy() && (controller?.activeCount() ?? 0) === 0, undefined, (st) => ambientStep(st));
+  installSocketTrace();
   const ui = createCallKeepUi();
   controller = createNativeCallController({
     ui, loadContext, createApi: createNativeApi, createClient: createTelnyxClient, pushToken: getNativeToken, ensureMic: ensureMicPermission,
