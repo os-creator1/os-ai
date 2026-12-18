@@ -581,9 +581,9 @@ final class InboundCallRouter
         if ($after !== null) {
             // The winner must not wait for the losers to be hung up: each hangup is a provider API round trip, and with several
             // ringing legs that held the phone's answer for many seconds. They are hung up right after the reply is sent.
-            // Run after the response has been sent to the client (the framework's terminate step). In the console there is no response to
-            // wait for, so it runs at once.
-            if (app()->runningInConsole() && ! app()->runningUnitTests()) {
+            // Run after the response has been sent to the client (the framework's terminate step). In the console (queue workers, commands, tests) there is
+            // no response to wait for, so it runs at once.
+            if (app()->runningInConsole()) {
                 $after();
             } else {
                 app()->terminating(function () use ($after): void {
