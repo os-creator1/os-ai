@@ -86,4 +86,5 @@ it('the Android wake-up task is async and holds the background runtime until the
   const src = fs.readFileSync(path.resolve('src', 'calling', 'native', 'bootstrap.ts'), 'utf8');
   expect(src).toMatch(/defineTask\(WAKE_TASK, async/);
   expect(src).toMatch(/await controller\.untilIdle\(WAKE_KEEP_ALIVE_MS\)/);
+  expect(src).toMatch(/controller\.handleWake\(p\)/);
 });

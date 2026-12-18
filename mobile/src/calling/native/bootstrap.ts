@@ -82,9 +82,13 @@ export function installNativeCalls(): void {
       // The task must stay pending for as long as the call is being set up or is live: when it returns, Expo stops keeping the background
       // runtime alive and tears it down about two seconds later, which freezes timers and closes the calling socket mid-call.
       TaskManager.defineTask(WAKE_TASK, async ({ data }: { data: unknown }) => {
-        const p = wake(data);
+        const p = parseWake(data);
         if (!p || !controller) return;
         ambientStep('wake-up task: keeping the background runtime alive until the call is over');
+        // Start the call HERE and wait for it: the call only registers once its context has loaded, so waiting for "idle" before that
+        // would release the runtime at once.
+        const started = controller.handleWake(p);
+        await started.catch(() => undefined);
         await controller.untilIdle(WAKE_KEEP_ALIVE_MS);
         ambientStep('wake-up task: call over, releasing the background runtime');
       });

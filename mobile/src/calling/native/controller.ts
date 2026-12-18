@@ -68,7 +68,8 @@ export function createNativeCallController(deps: NativeDeps) {
 
   // Callers waiting for every call to be over (the background wake-up task stays alive until then).
   const idleWaiters = new Set<() => void>();
-  const notifyIdle = () => { if (entries.size === 0 && idleWaiters.size > 0) { const w = [...idleWaiters]; idleWaiters.clear(); w.forEach((f) => f()); } };
+  let starting = 0; // wake-ups read but not yet registered as calls (the context is still loading)
+  const notifyIdle = () => { if (entries.size === 0 && starting === 0 && idleWaiters.size > 0) { const w = [...idleWaiters]; idleWaiters.clear(); w.forEach((f) => f()); } };
 
   const finish = (e: Entry, reason: Parameters<typeof ui.end>[1], opts: { hangupLeg?: boolean } = {}) => {
     if (e.phase === 'done') return;
@@ -288,6 +289,10 @@ export function createNativeCallController(deps: NativeDeps) {
   };
 
   const handleWake = async (p: WakePayload): Promise<void> => {
+    starting += 1;
+    try { await handleWakeInner(p); } finally { starting -= 1; notifyIdle(); }
+  };
+  const handleWakeInner = async (p: WakePayload): Promise<void> => {
     if (seen.has(p.uuid) || entries.has(p.uuid)) return; // a redelivered push: never a second ring or connection
     seen.add(p.uuid);
     if (seen.size > 50) seen.delete(seen.values().next().value as string);
@@ -382,7 +387,7 @@ export function createNativeCallController(deps: NativeDeps) {
      */
     untilIdle(maxMs: number): Promise<void> {
       return new Promise<void>((resolve) => {
-        if (entries.size === 0) { resolve(); return; }
+        if (entries.size === 0 && starting === 0) { resolve(); return; }
         let timer: unknown = null;
         const done = () => { if (timer !== null) deps.clearTimeout(timer as never); idleWaiters.delete(done); resolve(); };
         idleWaiters.add(done);

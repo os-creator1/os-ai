@@ -542,4 +542,18 @@ describe('the wake-up task stays alive for the whole call', () => {
     await t.flush();
     expect(idle).toBe(true);
   });
+
+  it('a wake-up that has been read but is still loading its context already counts as a call: untilIdle does not release early', async () => {
+    const t = setup();
+    const p = parseWake({ metadata: { call_id: UUID, caller_number: '+14155552671' } })!;
+    void t.c.handleWake(p); // NOT awaited: the context has not loaded yet, so no call is registered
+    let idle = false;
+    void t.c.untilIdle(60_000).then(() => { idle = true; });
+    await t.flush();
+    expect(t.c.activeCount()).toBeGreaterThanOrEqual(0);
+    expect(idle).toBe(false);
+    t.c.teardown();
+    await t.flush();
+    expect(idle).toBe(true);
+  });
 });
