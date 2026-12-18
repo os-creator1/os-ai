@@ -1,5 +1,6 @@
 package com.motiongrove.mobile.calls
 
+import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
 import android.media.AudioAttributes
@@ -128,9 +129,22 @@ internal object CallEngine {
         // Register with Telecom (best effort) and ALWAYS show our own UI: a refusal or a missing callback must not silence the ring.
         TelecomGlue.addIncoming(app, created)
         CallNotifications.showRinging(app, created)
+        // With MotionGrove open in front, Android only shows a small heads-up for a full-screen call notification. Open the call screen
+        // ourselves so an incoming call is never missed while the app is in use.
+        if (appInForeground()) {
+            main.post {
+                try { app.startActivity(Intent(app, CallActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)) } catch (_: Throwable) { }
+            }
+        }
         changed()
         return true
     }
+
+    private fun appInForeground(): Boolean = try {
+        val info = ActivityManager.RunningAppProcessInfo()
+        ActivityManager.getMyMemoryState(info)
+        info.importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
+    } catch (_: Throwable) { false }
 
     /** Telecom created the connection for the call. */
     fun attach(callId: String, c: MgConnection) {
