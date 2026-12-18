@@ -217,6 +217,7 @@ export function CallManager({ children, createClient, ensureMic = defaultEnsureM
       onStatus: (s) => setLine(s),
       isBusy: () => (!!callRef.current && callRef.current.phase !== 'ended') || nativeCalls.busy(),
       parkInBackground: Platform.OS === 'android',
+      startInBackground: Platform.OS === 'android' && AppState.currentState !== 'active',
       hasPendingInvitation: () => nativeCalls.hasFreshOffers(),
     });
     supRef.current = sup;

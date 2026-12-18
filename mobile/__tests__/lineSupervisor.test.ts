@@ -4,7 +4,7 @@ import { getLineDiag, lineDiagLines, resetLineDiag } from '../src/calling/lineDi
 type Err = Error & { status?: number; code?: string };
 const apiErr = (status: number, code: string, msg = 'nope'): Err => Object.assign(new Error(msg), { status, code });
 
-function make(over: { session?: jest.Mock; connect?: jest.Mock; heartbeat?: jest.Mock; busy?: () => boolean; connected?: () => boolean; park?: boolean; pending?: () => boolean } = {}) {
+function make(over: { session?: jest.Mock; connect?: jest.Mock; heartbeat?: jest.Mock; busy?: () => boolean; connected?: () => boolean; park?: boolean; bg?: boolean; pending?: () => boolean } = {}) {
   const statuses: string[] = [];
   const client: any = {
     connect: over.connect ?? jest.fn(async () => undefined),
@@ -13,7 +13,7 @@ function make(over: { session?: jest.Mock; connect?: jest.Mock; heartbeat?: jest
   };
   const getSession = over.session ?? jest.fn(async () => ({ login_token: 'jwt-secret-token-value-123456789012345', expires_in: 3600, session_id: 'sess-1' }));
   const heartbeat = over.heartbeat ?? jest.fn(async () => ({ available: true }));
-  const sup = new LineSupervisor({ client, getSession, heartbeat, pushToken: () => 'push-token-abc', onStatus: (s) => statuses.push(s), isBusy: over.busy, parkInBackground: over.park, hasPendingInvitation: over.pending, random: () => 0.5 });
+  const sup = new LineSupervisor({ client, getSession, heartbeat, pushToken: () => 'push-token-abc', onStatus: (s) => statuses.push(s), isBusy: over.busy, parkInBackground: over.park, startInBackground: over.bg, hasPendingInvitation: over.pending, random: () => 0.5 });
   return { sup, client, getSession, heartbeat, statuses };
 }
 const flush = async () => { for (let i = 0; i < 6; i++) await Promise.resolve(); };
@@ -272,5 +272,22 @@ describe('a healthy line that carries a live call is never torn down', () => {
     busy = false;
     await t.sup.reconnect('network back'); await flush();
     expect(t.client.connect).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('started by a push wake-up (background launch)', () => {
+  it('does not log in on the shared credential, then connects when the app comes to the front', async () => {
+    const t = make({ park: true, bg: true });
+    t.sup.start(); await flush();
+    expect(t.getSession).not.toHaveBeenCalled();
+    expect(t.client.connect).not.toHaveBeenCalled();
+    t.sup.setForeground(true); await flush();
+    expect(t.client.connect).toHaveBeenCalledTimes(1);
+    expect(t.sup.status).toBe('ready');
+  });
+  it('still connects at once when the app starts in front', async () => {
+    const t = make({ park: true, bg: false });
+    t.sup.start(); await flush();
+    expect(t.client.connect).toHaveBeenCalledTimes(1);
   });
 });

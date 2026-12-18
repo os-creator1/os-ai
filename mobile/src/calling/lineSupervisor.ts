@@ -20,6 +20,8 @@ type Opts = {
   isBusy?: () => boolean;
   /** Android: close the socket cleanly while the app is in the background, so the provider rings this phone by push instead of into a dead socket. */
   parkInBackground?: boolean;
+  /** The app process was started in the background (a push wake-up). Do not log in on the shared credential: the provider would punt the wake-up's own client and hang up the call. */
+  startInBackground?: boolean;
   /** True while the line holds an invitation nobody has taken yet: closing the socket then would destroy the call that is ringing. */
   hasPendingInvitation?: () => boolean;
   random?: () => number;
@@ -49,7 +51,16 @@ export class LineSupervisor {
   constructor(private o: Opts) {}
 
   /** Begin connecting (idempotent). */
-  start(): void { if (!this.stopped) void this.connectNow('start'); }
+  start(): void {
+    if (this.stopped) return;
+    if (this.o.parkInBackground && this.o.startInBackground) {
+      this.foreground = false; this.parked = true;
+      ambientStep('app started in the background: not logging in on the shared credential (the push wake-up owns it)', this.o.client.id);
+      this.set('off');
+      return;
+    }
+    void this.connectNow('start');
+  }
 
   private set(s: LineStatus) {
     if (this.status === s) return;
