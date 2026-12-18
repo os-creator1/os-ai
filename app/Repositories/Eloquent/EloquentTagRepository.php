@@ -30,12 +30,13 @@ class EloquentTagRepository extends EloquentBaseRepository implements TagReposit
             ->first();
     }
 
-    public function create(Business $business, string $name, string $normalizedName): Tag
+    public function create(Business $business, string $name, string $normalizedName, ?string $color = null): Tag
     {
         return Tag::query()->create([
             'business_id' => $business->id,
             'name' => $name,
             'normalized_name' => $normalizedName,
+            'color' => $color,
         ]);
     }
 
@@ -56,6 +57,38 @@ class EloquentTagRepository extends EloquentBaseRepository implements TagReposit
         }
 
         return $tag;
+    }
+
+    public function restore(Tag $tag): Tag
+    {
+        if ($tag->isArchived()) {
+            $tag->forceFill(['archived_at' => null])->save();
+        }
+
+        return $tag;
+    }
+
+    public function recolor(Tag $tag, ?string $color): Tag
+    {
+        $tag->forceFill(['color' => $color])->save();
+
+        return $tag;
+    }
+
+    public function delete(Tag $tag): void
+    {
+        $tag->delete();
+    }
+
+    public function contactCounts(Business $business): array
+    {
+        return \Illuminate\Support\Facades\DB::table('contact_tags')
+            ->where('business_id', $business->id)
+            ->groupBy('tag_id')
+            ->selectRaw('tag_id, count(*) as contacts')
+            ->pluck('contacts', 'tag_id')
+            ->map(fn ($count): int => (int) $count)
+            ->all();
     }
 
     public function listForBusiness(Business $business, bool $includeArchived = false): Collection

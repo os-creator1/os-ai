@@ -483,6 +483,7 @@ class CrmOpportunityDetail
             CrmOpportunityHistoryEvent::Won => self::entry('won', [['Marked '], ['won', true]], $actor, $at, $key),
             CrmOpportunityHistoryEvent::Lost => self::entry('lost', [['Marked '], ['lost', true]], $actor, $at, $key),
             CrmOpportunityHistoryEvent::Reopened => self::entry('reopened', $h->to_stage_name ? [['Reopened in '], [(string) $h->to_stage_name, true], [' (its stage was archived)']] : [['Reopened']], $actor, $at, $key),
+            CrmOpportunityHistoryEvent::PipelineChanged => self::entry('stage', [['Moved to the '], [(string) $h->to_value, true], [' pipeline, in '], [(string) $h->to_stage_name, true]], $actor, $at, $key),
             CrmOpportunityHistoryEvent::ContactStatusChanged => self::entry('contact', [['Contact status set to '], [CrmContactStatus::tryFrom((string) $h->to_value)?->label() ?? (string) $h->to_value, true]], $actor, $at, $key),
         };
     }

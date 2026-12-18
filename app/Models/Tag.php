@@ -23,6 +23,7 @@ class Tag extends Model
         'business_id',
         'name',
         'normalized_name',
+        'color',
     ];
 
     protected $casts = [
@@ -47,6 +48,12 @@ class Tag extends Model
     {
         return $this->belongsToMany(Contacts::class, 'contact_tags', 'tag_id', 'contact_id')
             ->withPivot('id', 'business_id', 'created_at');
+    }
+
+    /** The colour this tag is drawn in: its own, else a stable palette colour. */
+    public function displayColor(): string
+    {
+        return \App\Library\Crm\TagPalette::resolve($this->color, $this->id);
     }
 
     public function isArchived(): bool

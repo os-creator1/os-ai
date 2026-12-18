@@ -47,10 +47,14 @@ use Illuminate\Support\Facades\DB;
  */
 class TagManager
 {
+    private readonly TagDependencies $dependencies;
+
     public function __construct(
         private readonly TagRepository $tags,
         private readonly ContactTagRepository $contactTags,
+        ?TagDependencies $dependencies = null,
     ) {
+        $this->dependencies = $dependencies ?? app(TagDependencies::class);
     }
 
     /**
@@ -74,16 +78,17 @@ class TagManager
      * translates when that query confirms it; any other cause is rethrown
      * exactly as the database reported it.
      */
-    public function createTag(Business $business, string $name): Tag
+    public function createTag(Business $business, string $name, ?string $color = null): Tag
     {
         [$displayName, $normalized] = $this->normalize($name);
+        $color = TagPalette::normalize($color);
 
         if ($this->tags->findByNormalizedName($business, $normalized) !== null) {
             throw new CrmRuleException("A tag named \"{$displayName}\" already exists.");
         }
 
         try {
-            return DB::transaction(fn () => $this->tags->create($business, $displayName, $normalized));
+            return DB::transaction(fn () => $this->tags->create($business, $displayName, $normalized, $color));
         } catch (UniqueConstraintViolationException $exception) {
             if ($this->tags->findByNormalizedName($business, $normalized) !== null) {
                 throw new CrmRuleException("A tag named \"{$displayName}\" already exists.");
@@ -237,6 +242,119 @@ class TagManager
 
             return $membershipId;
         });
+    }
+
+    /**
+     * Inline creation ("+ Create …" in a tag picker): the existing tag when one
+     * already has this name — compared the way uniqueness is, so "VIP", "vip"
+     * and " Vip " are one tag — otherwise a new one.
+     *
+     * Creating a tag attaches it to nobody and fires no event, so it can never
+     * start an automation; only attaching it later does, as it always did.
+     * An archived tag with the same name is never silently reused or revived.
+     *
+     * @return array{0: Tag, 1: bool} the tag, and whether it was just created
+     */
+    public function findOrCreateTag(Business $business, string $name, ?string $color = null): array
+    {
+        [$displayName, $normalized] = $this->normalize($name);
+
+        $existing = $this->tags->findByNormalizedName($business, $normalized);
+
+        if ($existing !== null) {
+            if ($existing->isArchived()) {
+                throw new CrmRuleException("\"{$existing->name}\" is archived. Restore it in Settings → Tags to use it again.");
+            }
+
+            return [$existing, false];
+        }
+
+        try {
+            return [$this->createTag($business, $displayName, $color), true];
+        } catch (CrmRuleException $exception) {
+            // A concurrent create of the same name won: hand back that tag.
+            $winner = $this->tags->findByNormalizedName($business, $normalized);
+
+            if ($winner !== null && ! $winner->isArchived()) {
+                return [$winner, false];
+            }
+
+            throw $exception;
+        }
+    }
+
+    /** Rename and/or recolour in one step; a null `$color` clears it back to the default. */
+    public function updateTag(Business $business, Tag $tag, string $name, ?string $color): Tag
+    {
+        $color = TagPalette::normalize($color);
+
+        return DB::transaction(function () use ($business, $tag, $name, $color): Tag {
+            $renamed = $this->renameTag($business, $tag, $name);
+
+            return $this->tags->recolor($renamed, $color);
+        });
+    }
+
+    public function restoreTag(Business $business, Tag $tag): Tag
+    {
+        return DB::transaction(fn (): Tag => $this->tags->restore($this->authoritativeTag($business, $tag, lock: true)));
+    }
+
+    /**
+     * Permanently deletes tags. All or none: if any named tag is still used by
+     * an automation nothing is deleted and the refusal names each one.
+     *
+     * Only the tag and its memberships are removed (`contact_tags` cascades from
+     * the tag). Contacts, conversations and opportunities are untouched, and no
+     * "tag removed" occurrence is raised — an administrative clean-up is not a
+     * person taking a tag off a contact, so it never starts an automation.
+     *
+     * @param  list<Tag>  $tags
+     * @return array{deleted: int, detached: int}
+     *
+     * @throws TagInUseException
+     */
+    public function deleteTags(Business $business, array $tags, string $workspaceUid, string $businessUid): array
+    {
+        if ($tags === []) {
+            throw new CrmRuleException('Choose at least one tag.');
+        }
+
+        return DB::transaction(function () use ($business, $tags, $workspaceUid, $businessUid): array {
+            $authoritative = collect($tags)
+                ->map(fn (Tag $tag): Tag => $this->authoritativeTag($business, $tag, lock: true))
+                ->unique('id')
+                ->values();
+
+            $uses = $this->dependencies->forBusiness($business, $workspaceUid, $businessUid);
+            $blocked = $authoritative->filter(fn (Tag $tag): bool => ! empty($uses[(int) $tag->id]));
+
+            if ($blocked->isNotEmpty()) {
+                throw new TagInUseException(
+                    $blocked->map(fn (Tag $tag): array => ['tag' => $tag->name, 'uses' => $uses[(int) $tag->id]])->values()->all(),
+                );
+            }
+
+            $counts = $this->tags->contactCounts($business);
+            $detached = 0;
+
+            foreach ($authoritative as $tag) {
+                $detached += $counts[(int) $tag->id] ?? 0;
+                $this->tags->delete($tag);
+            }
+
+            return ['deleted' => $authoritative->count(), 'detached' => $detached];
+        });
+    }
+
+    /**
+     * Contacts wearing each tag, keyed by tag id.
+     *
+     * @return array<int, int>
+     */
+    public function contactCounts(Business $business): array
+    {
+        return $this->tags->contactCounts($business);
     }
 
     /** @return Collection<int, Tag> */

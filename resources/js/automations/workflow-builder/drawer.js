@@ -11,6 +11,7 @@
 import { NODE_LABELS, NODE_ICONS, STEP_CATALOG, TRIGGER_TYPES, offsetLabel, triggerTypeInfo } from './constants.js'
 import { BUSINESS_FIELD_PREFIX, FACT_SUBJECTS, GROUP_SUBJECTS, REPLIED_SUBJECT, factSubjectAvailable, isDateSubject, isNumberSubject, needsOperand, operatorLabel, optionSubject, subjectOperators } from './conditions.js'
 import { el, icon } from './dom.js'
+import { mountTagPicker } from './tag-picker.js'
 import { ACTION_TYPES, populateAction, readAction } from './drawer-actions.js'
 import { callNumber, callStaffName } from './summaries.js'
 import { MESSAGE_LIMIT, mountNotifyEditor } from './notify-editor.js'
@@ -72,7 +73,7 @@ function attachCounter(field, counterEl, max) {
     sync()
 }
 
-export function createDrawer({ drawerEl, catalogs, dateOffsets, limits, locationScope, capabilities, currency, triggerType, onSave, onDelete, onClose }) {
+export function createDrawer({ drawerEl, catalogs, tagCreateUrl, dateOffsets, limits, locationScope, capabilities, currency, triggerType, onSave, onDelete, onClose }) {
     const data = { locationScope, capabilities: capabilities || {}, currency: currency || '', triggerType }
     const iconEl = drawerEl.querySelector('[data-role="wf-drawer-icon"]')
     const eyebrowEl = drawerEl.querySelector('[data-role="wf-drawer-eyebrow"]')
@@ -577,7 +578,8 @@ export function createDrawer({ drawerEl, catalogs, dateOffsets, limits, location
 
         fillSelect(tagSelect, tags.filter((row) => !row.archived || String(row.id) === selectedTag).map((row) => ({ id: row.id, label: row.archived ? `${row.name} (archived)` : row.name })), 'id', 'label', 'Any tag')
         tagSelect.value = selectedTag
-        noTags.hidden = tags.length > 0
+        noTags.hidden = true
+        mountTagPicker({ select: tagSelect, catalogs, createUrl: tagCreateUrl, placeholder: 'Any tag', includeArchived: false })
 
         // "Form submitted" may narrow to any one form; "Questionnaire submitted" only
         // to a questionnaire (two or more pages). The list follows the chosen trigger.
@@ -618,7 +620,9 @@ export function createDrawer({ drawerEl, catalogs, dateOffsets, limits, location
 
         fillSelect(select, rows, 'id', 'label', 'Choose a tag')
         select.value = selected
-        noTags.hidden = tags.length > 0
+        noTags.hidden = true
+        // Search, or type a new name and "+ Create" it without leaving the step.
+        mountTagPicker({ select, catalogs, createUrl: tagCreateUrl, placeholder: 'Search or create a tag', includeArchived: node.type === 'remove_tag' })
     }
 
     /**

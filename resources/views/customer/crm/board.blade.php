@@ -30,6 +30,7 @@
 @section('title', 'Opportunities')
 
 @section('page-style')
+    <link rel="stylesheet" href="{{ asset('css/crm/pipeline-manager.css') }}?v={{ filemtime(public_path('css/crm/pipeline-manager.css')) }}">
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap');
         #crm-opportunities { display: flex; flex-direction: column; gap: var(--space-3, .75rem); min-width: 0; }
@@ -310,12 +311,21 @@
             <div class="crm-filters-card">
                 <div class="crm-filter-grid">
                     <div>
-                        <label for="crm-pipeline" class="form-label text-label">Pipeline</label>
-                        <select id="crm-pipeline" name="pipeline" class="form-select" data-role="crm-pipeline-select">
-                            @foreach ($pipelines as $option)
-                                <option value="{{ $option->uid }}" data-settings-url="{{ route('customer.workspaces.businesses.crm.pipelines.settings', [$workspaceUid, $businessUid, $option->uid]) }}" @selected($option->is($pipeline))>{{ $option->name }}</option>
-                            @endforeach
-                        </select>
+                        <div class="crm-pipeline-label">
+                            <label for="crm-pipeline" class="form-label text-label mb-0">Pipeline</label>
+                            @if ($canManage)
+                                <button type="button" class="btn btn-outline-secondary" data-role="crm-manage-pipelines"
+                                        data-url="{{ route('customer.workspaces.businesses.crm.pipelines.manage', [$workspaceUid, $businessUid]) }}"
+                                        data-board-url="{{ $boardUrl }}">Manage pipelines</button>
+                            @endif
+                        </div>
+                        <div>
+                            <select id="crm-pipeline" name="pipeline" class="form-select" data-role="crm-pipeline-select">
+                                @foreach ($pipelines as $option)
+                                    <option value="{{ $option->uid }}" data-settings-url="{{ route('customer.workspaces.businesses.crm.pipelines.settings', [$workspaceUid, $businessUid, $option->uid]) }}" @selected($option->is($pipeline))>{{ $option->name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
                     </div>
                     <div class="crm-filter-search">
                         <label for="crm-search" class="form-label text-label">Search</label>
@@ -351,6 +361,12 @@
             </div>
         </form>
     </section>
+
+    @if ($canManage)
+        <x-dialog id="crm-manage-pipelines-dialog" title="Manage pipelines" size="lg">
+            <div data-role="pm-body"></div>
+        </x-dialog>
+    @endif
 @endsection
 
 @section('page-script')
@@ -376,6 +392,9 @@
         }
         document.addEventListener('async-region:updated', syncCustomizeLink);
     </script>
+    @if ($canManage)
+        <script src="{{ asset('js/crm/pipeline-manager.js') }}?v={{ filemtime(public_path('js/crm/pipeline-manager.js')) }}"></script>
+    @endif
     @foreach (['board-moves', 'board'] as $script)
         <script src="{{ asset('js/crm/' . $script . '.js') }}?v={{ filemtime(public_path('js/crm/' . $script . '.js')) }}"></script>
     @endforeach

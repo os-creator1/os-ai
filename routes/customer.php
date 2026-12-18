@@ -2040,6 +2040,14 @@
             Route::post('/tasks/{taskUid}/recheck', 'Business\CrmTasksController@recheck')->middleware('throttle:30,1')->name('tasks.recheck');
 
             Route::post('/pipelines', 'Business\CrmPipelinesController@store')->name('pipelines.store');
+            // "Manage pipelines" — static segment first so it is never read as a pipeline uid.
+            Route::get('/pipelines/manage', 'Business\CrmPipelinesController@manage')->name('pipelines.manage');
+            Route::post('/pipelines/{pipelineUid}/duplicate', 'Business\CrmPipelinesController@duplicate')->name('pipelines.duplicate');
+            Route::post('/pipelines/{pipelineUid}/default', 'Business\CrmPipelinesController@makeDefault')->name('pipelines.default');
+            Route::post('/pipelines/{pipelineUid}/position', 'Business\CrmPipelinesController@reorder')->name('pipelines.reorder');
+            Route::post('/pipelines/{pipelineUid}/archive', 'Business\CrmPipelinesController@archive')->name('pipelines.archive');
+            Route::post('/pipelines/{pipelineUid}/restore', 'Business\CrmPipelinesController@restore')->name('pipelines.restore');
+            Route::post('/pipelines/{pipelineUid}/delete', 'Business\CrmPipelinesController@destroy')->name('pipelines.destroy');
             Route::get('/pipelines/{pipelineUid}', 'Business\CrmPipelinesController@settings')->name('pipelines.settings');
             Route::post('/pipelines/{pipelineUid}', 'Business\CrmPipelinesController@update')->name('pipelines.update');
             Route::post('/pipelines/{pipelineUid}/stages', 'Business\CrmPipelinesController@storeStage')->name('stages.store');
@@ -2102,6 +2110,27 @@
             Route::post('/{snippetUid}', 'Business\MessageSnippetsController@update')->name('update');
             Route::post('/{snippetUid}/duplicate', 'Business\MessageSnippetsController@duplicate')->name('duplicate');
             Route::post('/{snippetUid}/delete', 'Business\MessageSnippetsController@destroy')->name('destroy');
+        });
+
+        /*
+        |----------------------------------------------------------------
+        | Settings → Tags. The one place a Business manages its tags
+        | (colour, rename, archive/restore, delete). `view_contact` reads,
+        | `update_contact` writes; a tag uid of another Business is a 404.
+        | `search` and `quick` serve the inline tag picker. Static segments
+        | come before the `{tagUid}` ones.
+        |----------------------------------------------------------------
+        */
+        Route::prefix('{workspaceUid}/businesses/{businessUid}/settings/tags')->name('businesses.settings.tags.')->group(function () {
+            Route::get('/', 'Business\ContactTagsController@settings')->name('index');
+            Route::post('/', 'Business\ContactTagsController@storeFromSettings')->name('store');
+            Route::get('/search', 'Business\ContactTagsController@search')->middleware('throttle:120,1')->name('search');
+            Route::post('/quick', 'Business\ContactTagsController@quickCreate')->middleware('throttle:60,1')->name('quick');
+            Route::post('/bulk-delete', 'Business\ContactTagsController@bulkDestroy')->name('bulk-delete');
+            Route::post('/{tagUid}', 'Business\ContactTagsController@update')->name('update');
+            Route::post('/{tagUid}/archive', 'Business\ContactTagsController@archive')->name('archive');
+            Route::post('/{tagUid}/restore', 'Business\ContactTagsController@restore')->name('restore');
+            Route::post('/{tagUid}/delete', 'Business\ContactTagsController@destroy')->name('delete');
         });
 
         Route::prefix('{workspaceUid}/businesses/{businessUid}/tags')->name('businesses.tags.')->group(function () {

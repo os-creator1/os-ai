@@ -1,0 +1,96 @@
+name: CRM Tags and Pipelines
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'app/Library/Crm/**'
+      - 'app/Models/Tag.php'
+      - 'app/Repositories/**/*Tag*.php'
+      - 'app/Http/Controllers/Customer/Business/ContactTagsController.php'
+      - 'app/Http/Controllers/Customer/Business/CrmPipelinesController.php'
+      - 'app/Library/Automation/Workflow/WorkflowReferenceCatalogLoader.php'
+      - 'app/Library/Navigation/CustomerMenuBuilder.php'
+      - 'resources/views/customer/settings/tags/**'
+      - 'resources/views/customer/crm/**'
+      - 'resources/views/components/tag-pill.blade.php'
+      - 'public/css/crm/**'
+      - 'public/js/crm/**'
+      - 'database/migrations/*tags*'
+      - 'routes/customer.php'
+      - 'tests/Feature/Crm/**'
+      - '.github/workflows/crm-tags-pipelines-tests.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: crm-tags-pipelines-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  crm-tags-pipelines:
+    name: CRM tags and pipelines (PHP + MySQL)
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      APP_ENV: testing
+      APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: '3306'
+      DB_DATABASE: ultimatesms_testing
+      DB_USERNAME: ultimatesms_test
+      DB_PASSWORD: Choose-A-Local-Test-Password
+      EXPECTED_TEST_DATABASE: ultimatesms_testing
+      QUEUE_CONNECTION: sync
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_DATABASE: ultimatesms_testing
+          MYSQL_USER: ultimatesms_test
+          MYSQL_PASSWORD: Choose-A-Local-Test-Password
+          MYSQL_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    steps:
+      - name: Check out PR
+        uses: actions/checkout@v4
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: bcmath, curl, dom, exif, fileinfo, gd, intl, mbstring, pdo_mysql, zip
+          coverage: none
+          tools: composer:v2
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Compile Blade templates
+        run: php artisan view:cache
+      - name: Run tag tests (Settings, inline create, picker, deletion)
+        run: |
+          set -o pipefail
+          php artisan test tests/Feature/Crm/Tags 2>&1 | tee out-tags.txt
+          count=$(grep -Eo 'Tests: +[0-9]+' out-tags.txt | grep -Eo '[0-9]+' | tail -n 1)
+          echo "Reported test count: ${count:-none} (expected at least 60)"
+          test -n "$count" && test "$count" -ge 60
+      - name: Run pipeline management tests
+        run: |
+          set -o pipefail
+          php artisan test tests/Feature/Crm/Pipelines 2>&1 | tee out-pipes.txt
+          count=$(grep -Eo 'Tests: +[0-9]+' out-pipes.txt | grep -Eo '[0-9]+' | tail -n 1)
+          echo "Reported test count: ${count:-none} (expected at least 21)"
+          test -n "$count" && test "$count" -ge 21
+      - name: Run opportunity route regression
+        run: |
+          set -o pipefail
+          php artisan test tests/Feature/Crm/CrmOpportunitiesHttpTest.php tests/Feature/Crm/CrmSchemaTest.php 2>&1 | tee out-reg.txt
+          count=$(grep -Eo 'Tests: +[0-9]+' out-reg.txt | grep -Eo '[0-9]+' | tail -n 1)
+          echo "Reported test count: ${count:-none} (expected at least 1)"
+          test -n "$count" && test "$count" -ge 1
