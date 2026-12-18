@@ -159,7 +159,7 @@ class MgCallsModule(private val rc: ReactApplicationContext) : ReactContextBaseJ
             val nm = rc.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             CallNotifications.ensureChannels(rc)
             val ringChannelOk = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                (nm.getNotificationChannel("mg_calls_incoming_v1")?.importance ?: NotificationManager.IMPORTANCE_HIGH) != NotificationManager.IMPORTANCE_NONE
+                (nm.getNotificationChannel(CallNotifications.CHANNEL_RING)?.importance ?: NotificationManager.IMPORTANCE_HIGH) != NotificationManager.IMPORTANCE_NONE
             } else true
             val map = Arguments.createMap().apply {
                 putString("mode", CallsConfig.mode(rc))

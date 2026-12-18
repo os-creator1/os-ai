@@ -123,18 +123,25 @@ export function createNativeCallController(deps: NativeDeps) {
     try {
       const ringing = await e.api.callsIncoming();
       const mine = ringing.filter((c) => !nativeCalls.handles(c.id));
-      if (mine.length === 1) { e.hint = mine[0] as Entry['hint']; applyIdentity(e, mine[0]); }
+      if (mine.length === 1) { e.hint = mine[0] as Entry['hint']; applyIdentity(e, mine[0]); watchServer(e); }
+      // Nothing rings for this person any more (the caller hung up, or someone else answered, before this phone finished waking): never
+      // leave the phone ringing for a call that is gone.
+      else if (ringing.length === 0 && e.phase === 'waking' && !e.leg && !e.answerRequested && !e.declineRequested) {
+        trace(e, 'no call is ringing any more: dismissing');
+        finish(e, 'unanswered', { hangupLeg: true });
+      }
     } catch { /* the leg path resolves it too */ }
   };
 
   const watchServer = (e: Entry, ms = WATCH_MS) => {
     if (e.watch) deps.clearInterval(e.watch);
     e.watch = deps.setInterval(() => {
-      if (!e.callUid || e.phase === 'done') return;
-      e.api.callDetail(e.callUid).then((d) => {
+      const uid = e.callUid ?? e.hint?.id;
+      if (!uid || e.phase === 'done') return;
+      e.api.callDetail(uid).then((d) => {
         if (e.phase === 'done') return;
         if (d.ui_state === 'ended' || d.ui_state === 'failed') { trace(e, `server reports the call ${d.ui_state}`); finish(e, e.phase === 'connected' ? 'remote_ended' : e.phase === 'answering' ? 'failed' : 'unanswered', { hangupLeg: true }); }
-        else if (d.ui_state === 'connected' && e.phase === 'ringing') { trace(e, 'server: answered by another phone'); finish(e, 'answered_elsewhere'); } // someone else's phone won the claim
+        else if (d.ui_state === 'connected' && (e.phase === 'ringing' || e.phase === 'waking')) { trace(e, 'server: answered by another phone'); finish(e, 'answered_elsewhere'); } // someone else's phone won the claim
         else if (d.ui_state === 'connected' && e.phase === 'answering') { e.serverConnected = true; maybeConnected(e); }
       }).catch(() => undefined);
     }, ms);
