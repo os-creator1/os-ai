@@ -117,6 +117,8 @@ Route::middleware(['auth:sanctum', EnsureMobileToken::class])->group(function ()
         Route::post('calls/presence', [MobileVoiceController::class, 'presence'])->middleware('throttle:mobile-read')->name('calls.presence');
         Route::get('calls/incoming', [MobileVoiceController::class, 'incoming'])->name('calls.incoming');
         Route::post('calls', [MobileVoiceController::class, 'store'])->middleware('throttle:mobile-write')->name('calls.store');
+        Route::get('calls/context', [MobileVoiceController::class, 'context'])->name('calls.context');
+        Route::post('calls/context/notes', [MobileVoiceController::class, 'addContextNote'])->middleware('throttle:mobile-write')->name('calls.context.notes');
         Route::get('calls/invites', [MobileVoiceController::class, 'invites'])->name('calls.invites');
         Route::get('calls/invites/{inviteUid}', [MobileVoiceController::class, 'invite'])->name('calls.invite');
         Route::post('calls/invites/{inviteUid}/accept', [MobileVoiceController::class, 'acceptInvite'])->middleware('throttle:mobile-write')->name('calls.invite.accept');

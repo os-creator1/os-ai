@@ -36,3 +36,18 @@ describe('per-call diagnostics', () => {
     expect(getCallTraces()[0].events[0].step).toBe('native push received');
   });
 });
+
+describe('mirror sink', () => {
+  it('copies every call step and line event to the sink, and a failing sink never breaks tracing', () => {
+    const { setTraceSink, callStep, ambientStep, resetCallTraces } = require('../src/calling/callTrace');
+    resetCallTraces();
+    const got: string[] = [];
+    setTraceSink((l: string) => got.push(l));
+    callStep('Ca1', 'native push received');
+    ambientStep('JS runtime started', 'Kx1');
+    expect(got).toEqual(['Ca1  native push received', 'Kx1 JS runtime started']);
+    setTraceSink(() => { throw new Error('boom'); });
+    expect(() => callStep('Ca1', 'next step')).not.toThrow();
+    setTraceSink(null);
+  });
+});

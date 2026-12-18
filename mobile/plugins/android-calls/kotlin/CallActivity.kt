@@ -25,9 +25,13 @@ import com.motiongrove.mobile.R
  * the call is gone it closes itself, so a finished call can never leave a ringing screen behind.
  */
 class CallActivity : Activity() {
+    // The approved call design (same values as the app's call screens: mobile/src/screens/callUi.tsx).
     private val brand = Color.parseColor("#B4514A")
-    private val green = Color.parseColor("#2E9E5F")
-    private val red = Color.parseColor("#D64536")
+    private val green = Color.parseColor("#2FA36B")
+    private val red = Color.parseColor("#E0473B")
+    private val dark = Color.parseColor("#1E1413")
+    private val darkMid = Color.parseColor("#2A1A18")
+    private val darkGlow = Color.parseColor("#4A2724")
 
     private lateinit var business: TextView
     private lateinit var avatarText: TextView
@@ -82,6 +86,8 @@ class CallActivity : Activity() {
 
     private fun circle(color: Int): GradientDrawable = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(color) }
 
+    private fun ring(argb: Int): GradientDrawable = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.TRANSPARENT); setStroke(dp(2), argb) }
+
     private fun text(size: Float, color: Int, bold: Boolean = false, align: Int = View.TEXT_ALIGNMENT_CENTER) = TextView(this).apply {
         textSize = size; setTextColor(color); textAlignment = align; gravity = Gravity.CENTER
         if (bold) typeface = Typeface.DEFAULT_BOLD
@@ -105,12 +111,18 @@ class CallActivity : Activity() {
     }
 
     private fun buildUi(): View {
+        val frame = FrameLayout(this).apply { setBackgroundColor(dark) }
+        // Two soft discs behind the top of the screen, like the app's call screens.
+        for ((color, size) in listOf(darkMid to 520, darkGlow to 320)) {
+            frame.addView(View(this).apply { background = circle(color); alpha = if (color == darkMid) 1f else 0.75f },
+                FrameLayout.LayoutParams(dp(size), dp(size), Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = -(dp(size) * 62 / 100) })
+        }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.parseColor("#3A1B18"), Color.parseColor("#1F1A19")))
             setPadding(dp(24), dp(56), dp(24), dp(48))
         }
+        frame.addView(root, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         business = text(13f, Color.WHITE).apply {
             background = GradientDrawable().apply { cornerRadius = dp(20).toFloat(); setColor(Color.argb(46, 255, 255, 255)) }
             setPadding(dp(16), dp(8), dp(16), dp(8))
@@ -119,11 +131,15 @@ class CallActivity : Activity() {
         root.addView(View(this), LinearLayout.LayoutParams(0, 0, 1f).apply { width = 1; height = 0 })
 
         val avatar = FrameLayout(this).apply { background = circle(brand) }
-        avatarText = text(44f, Color.WHITE, true)
+        avatarText = text(40f, Color.WHITE, true)
         avatar.addView(avatarText, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        root.addView(avatar, LinearLayout.LayoutParams(dp(132), dp(132)))
+        val halo = FrameLayout(this)
+        halo.addView(View(this).apply { background = ring(Color.argb(23, 255, 255, 255)) }, FrameLayout.LayoutParams(dp(176), dp(176), Gravity.CENTER))
+        halo.addView(View(this).apply { background = ring(Color.argb(46, 255, 255, 255)) }, FrameLayout.LayoutParams(dp(144), dp(144), Gravity.CENTER))
+        halo.addView(avatar, FrameLayout.LayoutParams(dp(116), dp(116), Gravity.CENTER))
+        root.addView(halo, LinearLayout.LayoutParams(dp(176), dp(176)))
 
-        nameView = text(30f, Color.WHITE, true)
+        nameView = text(32f, Color.WHITE, true)
         root.addView(nameView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(24) })
         numberView = text(17f, Color.argb(190, 255, 255, 255))
         root.addView(numberView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) })
@@ -136,17 +152,17 @@ class CallActivity : Activity() {
         root.addView(View(this), LinearLayout.LayoutParams(0, 0, 1f).apply { width = 1; height = 0 })
 
         ringRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        ringRow.addView(action(R.drawable.mg_call_end, "Decline", 78, red) { CallEngine.current?.let { CallEngine.decline(this, it.callId) } },
+        ringRow.addView(action(R.drawable.mg_call_end, "Decline", 72, red) { CallEngine.current?.let { CallEngine.decline(this, it.callId) } },
             LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        ringRow.addView(action(R.drawable.mg_call, "Answer", 78, green) { CallEngine.current?.let { CallEngine.answer(this, it.callId) } },
+        ringRow.addView(action(R.drawable.mg_call, "Answer", 72, green) { CallEngine.current?.let { CallEngine.answer(this, it.callId) } },
             LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         root.addView(ringRow, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
         activeRow = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; visibility = View.GONE }
         val toggles = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        muteBtn = action(R.drawable.mg_mic_off, "Mute", 64, Color.argb(56, 255, 255, 255)) { CallEngine.current?.let { CallEngine.setMuted(this, it.callId, !it.muted) } }
-        speakerBtn = action(R.drawable.mg_volume_up, "Speaker", 64, Color.argb(56, 255, 255, 255)) { CallEngine.current?.let { CallEngine.setSpeaker(this, !it.speaker) } }
-        btBtn = action(R.drawable.mg_bluetooth, "Bluetooth", 64, Color.argb(56, 255, 255, 255)) { CallEngine.current?.let { CallEngine.setBluetooth(!it.bluetooth) } }
+        muteBtn = action(R.drawable.mg_mic_off, "Mute", 64, Color.argb(31, 255, 255, 255)) { CallEngine.current?.let { CallEngine.setMuted(this, it.callId, !it.muted) } }
+        speakerBtn = action(R.drawable.mg_volume_up, "Speaker", 64, Color.argb(31, 255, 255, 255)) { CallEngine.current?.let { CallEngine.setSpeaker(this, !it.speaker) } }
+        btBtn = action(R.drawable.mg_bluetooth, "Bluetooth", 64, Color.argb(31, 255, 255, 255)) { CallEngine.current?.let { CallEngine.setBluetooth(!it.bluetooth) } }
         toggles.addView(muteBtn, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         toggles.addView(speakerBtn, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         toggles.addView(btBtn, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
@@ -154,12 +170,12 @@ class CallActivity : Activity() {
         activeRow.addView(action(R.drawable.mg_call_end, "End call", 78, red) { CallEngine.current?.let { CallEngine.hangup(this, it.callId) } },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(32) })
         root.addView(activeRow, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        return root
+        return frame
     }
 
     private fun tint(box: View, on: Boolean) {
         val btn = box.tag as? View ?: return
-        btn.background = circle(if (on) Color.WHITE else Color.argb(56, 255, 255, 255))
+        btn.background = circle(if (on) Color.WHITE else Color.argb(31, 255, 255, 255))
         ((btn as ViewGroup).getChildAt(0) as ImageView).setColorFilter(if (on) Color.parseColor("#1F1A19") else Color.WHITE)
     }
 

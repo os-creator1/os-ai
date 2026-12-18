@@ -7,6 +7,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import androidx.core.app.NotificationManagerCompat
 import com.facebook.react.bridge.Arguments
@@ -37,11 +39,38 @@ class MgCallsModule(private val rc: ReactApplicationContext) : ReactContextBaseJ
         CallEngine.jsEmitter = emitter
     }
 
+    // React Native stops JavaScript timers while no activity is resumed (a call answered from the lock screen or the call screen, or a
+    // runtime started by a push): setTimeout never fires there, which left the audio setup waiting forever. These timers live in native
+    // code and wake JavaScript with an event, so they run in the background too.
+    private val timerHandler = Handler(Looper.getMainLooper())
+    private val timers = java.util.concurrent.ConcurrentHashMap<Int, Runnable>()
+
+    @ReactMethod
+    fun startTimer(id: Int, ms: Double) {
+        val r = Runnable {
+            timers.remove(id)
+            if (rc.hasActiveReactInstance()) {
+                rc.getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java).emit("MGCallsTimer", id)
+            }
+        }
+        timers[id] = r
+        timerHandler.postDelayed(r, ms.toLong().coerceAtLeast(0L))
+    }
+
+    @ReactMethod
+    fun cancelTimer(id: Int) { timers.remove(id)?.let { timerHandler.removeCallbacks(it) } }
+
     override fun invalidate() {
         // Only undo what this instance installed: a newer instance may already have taken over.
         if (CallEngine.jsEmitter === emitter) { CallEngine.jsEmitter = null; CallEngine.jsSubscribed = false }
+        timers.values.forEach { timerHandler.removeCallbacks(it) }
+        timers.clear()
         super.invalidate()
     }
+
+    /** One line of the JavaScript side's own progress, kept in native storage so it survives any JavaScript runtime being replaced or frozen. */
+    @ReactMethod
+    fun crumb(text: String) { Crumbs.add(rc, "js " + text) }
 
     /** JavaScript is subscribed to MGCallsEvent: from now on events are delivered live; call drainEvents right after for what came before. */
     @ReactMethod
@@ -74,6 +103,9 @@ class MgCallsModule(private val rc: ReactApplicationContext) : ReactContextBaseJ
     }
 
     @ReactMethod
+    fun setSpeaker(on: Boolean) { CallEngine.setSpeaker(rc, on) }
+
+    @ReactMethod
     fun setActive(callId: String) { CallEngine.markActive(rc, callId) }
 
     @ReactMethod
@@ -86,6 +118,37 @@ class MgCallsModule(private val rc: ReactApplicationContext) : ReactContextBaseJ
         for (e in CallEngine.drain(rc)) {
             out.pushMap(Arguments.createMap().apply { putString("type", e.type); putString("callId", e.callId); putBoolean("muted", e.muted) })
         }
+        promise.resolve(out)
+    }
+
+    /**
+     * Why this app's recent processes died, as recorded by Android itself (crash, low memory, frozen, stopped by the user...), newest
+     * first, plus how old the current process is. Shows whether a push-started process was killed before it could finish a call.
+     */
+    @ReactMethod
+    fun getExitReasons(promise: Promise) {
+        val out = Arguments.createArray()
+        try {
+            out.pushString("This process started " + ((android.os.SystemClock.elapsedRealtime() - android.os.Process.getStartElapsedRealtime()) / 1000) + "s ago")
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val am = rc.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+                val now = System.currentTimeMillis()
+                for (i in am.getHistoricalProcessExitReasons(rc.packageName, 0, 8)) {
+                    val name = when (i.reason) {
+                        1 -> "EXIT_SELF"; 2 -> "SIGNALED"; 3 -> "LOW_MEMORY"; 4 -> "CRASH"; 5 -> "CRASH_NATIVE"; 6 -> "ANR"; 7 -> "INIT_FAILURE"
+                        8 -> "PERMISSION_CHANGE"; 9 -> "EXCESSIVE_RESOURCE_USAGE"; 10 -> "USER_REQUESTED"; 11 -> "USER_STOPPED"; 12 -> "DEPENDENCY_DIED"
+                        13 -> "OTHER"; 14 -> "FREEZER"; 15 -> "PACKAGE_STATE_CHANGE"; 16 -> "PACKAGE_UPDATED"; else -> "UNKNOWN(" + i.reason + ")"
+                    }
+                    val imp = when (i.importance) {
+                        100 -> "foreground"; 125 -> "foreground-service"; 200 -> "visible"; 230 -> "perceptible"; 300 -> "service"; 400 -> "cached"; else -> i.importance.toString()
+                    }
+                    val ago = (now - i.timestamp) / 1000
+                    val age = if (ago < 120) ago.toString() + "s" else (ago / 60).toString() + "m"
+                    out.pushString("Exit " + age + " ago: " + name + " (was " + imp + ", status " + i.status + ")" + (i.description?.let { " " + it.take(60).replace(Regex("[0-9]{5,}"), "#") } ?: ""))
+                }
+            }
+        } catch (_: Throwable) { /* diagnostics only */ }
+        for (c in Crumbs.all(rc)) out.pushString("Native: " + c)
         promise.resolve(out)
     }
 

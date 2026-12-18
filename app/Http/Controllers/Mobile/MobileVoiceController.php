@@ -314,6 +314,100 @@ class MobileVoiceController extends MobileController
         return $location !== null && app(LocationAccessGuard::class)->userCanAccessLocation($userId, $location);
     }
 
+    // ---- What the person needs to see about the contact during a call ------------------------------------------------------------
+
+    /** The open (else latest) deal for a contact the person may call: stage, event details and its notes. */
+    public function context(Request $request, string $workspaceUid, string $businessUid): JsonResponse
+    {
+        [$business, $contact] = $this->contextTarget($request, $workspaceUid, $businessUid, (string) $request->query('contact_uid', ''));
+
+        return $business === null || $contact === null ? $this->notFound() : $this->ok($this->presentContext($business, $contact));
+    }
+
+    /** Adds a note to the contact's deal from the call screen. A repeated `token` returns the note already saved. */
+    public function addContextNote(Request $request, string $workspaceUid, string $businessUid, \App\Library\Crm\CrmOpportunityService $deals): JsonResponse
+    {
+        $v = Validator::make($request->all(), [
+            'contact_uid' => ['required', 'string', 'max:64'],
+            'body' => ['required', 'string', 'max:' . \App\Models\CrmOpportunityNote::BODY_MAX],
+            'token' => ['nullable', 'uuid'],
+        ]);
+
+        if ($v->fails()) {
+            return $this->fail('validation_failed', 'Write a note first.', 422);
+        }
+
+        [$business, $contact] = $this->contextTarget($request, $workspaceUid, $businessUid, (string) $request->input('contact_uid'));
+
+        if ($business === null || $contact === null) {
+            return $this->notFound();
+        }
+
+        $deal = $this->dealFor($business, $contact);
+
+        if ($deal === null) {
+            return $this->fail('no_deal', 'There is no deal for this contact to add the note to yet.', 422);
+        }
+
+        try {
+            $deals->addNote($deal, (string) $request->input('body'), (int) $this->actor($request)->id, $request->input('token'));
+        } catch (\App\Library\Crm\CrmRuleException $e) {
+            return $this->fail('validation_failed', $e->getMessage(), 422);
+        }
+
+        return $this->ok($this->presentContext($business, $contact), 201);
+    }
+
+    /** @return array{0: ?Business, 1: ?Contacts} */
+    private function contextTarget(Request $request, string $workspaceUid, string $businessUid, string $contactUid): array
+    {
+        $business = $this->callingBusiness($request, $workspaceUid, $businessUid);
+
+        if ($business === null || $contactUid === '') {
+            return [null, null];
+        }
+
+        $contact = Contacts::query()->where('uid', $contactUid)->where('business_id', $business->id)->first();
+
+        return [$business, $contact !== null && $this->contactReachable($contact, (int) $this->actor($request)->id) ? $contact : null];
+    }
+
+    private function dealFor(Business $business, Contacts $contact): ?\App\Models\CrmOpportunity
+    {
+        $q = \App\Models\CrmOpportunity::query()->where('business_id', $business->id)->where('contact_id', $contact->id);
+
+        return (clone $q)->where('status', \App\Enums\Crm\CrmOpportunityStatus::Open)->latest('id')->first() ?? $q->latest('id')->first();
+    }
+
+    /** @return array<string, mixed> */
+    private function presentContext(Business $business, Contacts $contact): array
+    {
+        $deal = $this->dealFor($business, $contact);
+        $values = DB::table('custom_field_values as v')
+            ->join('custom_field_definitions as d', 'd.id', '=', 'v.definition_id')
+            ->where('v.contact_id', $contact->id)->where('d.business_id', $business->id)->whereNull('d.archived_at')
+            ->get(['d.key', 'v.value_text', 'v.value_number', 'v.value_date'])
+            ->mapWithKeys(fn ($r) => [strtolower((string) $r->key) => $r->value_text !== null && $r->value_text !== '' ? (string) $r->value_text : ($r->value_number !== null ? rtrim(rtrim(number_format((float) $r->value_number, 2, '.', ''), '0'), '.') : ($r->value_date !== null ? (string) $r->value_date : null))]);
+        $pick = fn (array $keys) => collect($keys)->map(fn ($k) => $values[$k] ?? null)->first(fn ($v) => $v !== null && $v !== '');
+        $date = $deal?->event_date?->toDateString() ?? $pick(['event_date']);
+        $notes = $deal === null ? collect() : $deal->notes()->with('author:id,first_name,last_name')->limit(30)->get();
+
+        return [
+            'contact_uid' => (string) $contact->uid,
+            'deal_uid' => $deal?->uid,
+            'stage' => $deal?->stage?->name,
+            'event_type' => $pick(['event_type', 'event']),
+            'guests' => $pick(['guests', 'guest_count', 'number_of_guests']),
+            'event_date' => $date,
+            'notes_count' => $deal === null ? 0 : $deal->notes()->count(),
+            'notes' => $notes->map(fn ($n) => [
+                'uid' => (string) $n->uid, 'body' => (string) $n->body,
+                'author' => $n->author === null ? null : trim($n->author->first_name . ' ' . $n->author->last_name),
+                'created_at' => $n->created_at?->toIso8601String(),
+            ])->values()->all(),
+        ];
+    }
+
     // ---- "Call me, then call the lead" invitations --------------------------------------------------------------------------------
 
     /** Open invitations for this person (and ones that ended in the last few minutes, so an outcome can be shown). */

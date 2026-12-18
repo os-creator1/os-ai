@@ -25,7 +25,7 @@ export class ApiError extends Error {
   }
 }
 
-import type { AcceptedInvite, CallInvite, LiveCall, PlaceTarget, VoiceSession } from './voice';
+import type { AcceptedInvite, CallContext, CallInvite, LiveCall, PlaceTarget, VoiceSession } from './voice';
 import type { CallNumber, CallRow } from './calls';
 import type { Board, Deal, DealStatus, Pipeline } from './opportunities';
 import type { Appointment, Availability, AvailabilityChange, BookingType, CalendarLocation, DayAvailability, SlotDay, TimeOffKind, Window } from './calendar';
@@ -222,6 +222,8 @@ export function createApi({ baseUrl, getToken, onUnauthorized, fetchImpl }: Deps
     callNumbers: (s: Scope) => call<CallNumber[]>('GET', `${base(s)}/calls/numbers`),
     callSession: (s: Scope) => call<VoiceSession>('POST', `${base(s)}/calls/session`, {}),
     callPresence: (s: Scope, sessionId: string) => call<{ available: boolean }>('POST', `${base(s)}/calls/presence`, { session_id: sessionId }),
+    callContext: (s: Scope, contactUid: string) => call<CallContext>('GET', `${base(s)}/calls/context?contact_uid=${encodeURIComponent(contactUid)}`),
+    addCallNote: (s: Scope, contactUid: string, body: string, token: string) => call<CallContext>('POST', `${base(s)}/calls/context/notes`, { contact_uid: contactUid, body, token }),
     callInvites: (s: Scope) => call<CallInvite[]>('GET', `${base(s)}/calls/invites`),
     callInvite: (s: Scope, uid: string) => call<CallInvite>('GET', `${base(s)}/calls/invites/${encodeURIComponent(uid)}`),
     acceptInvite: (s: Scope, uid: string) => call<AcceptedInvite>('POST', `${base(s)}/calls/invites/${encodeURIComponent(uid)}/accept`, {}, true, false, CALL_SETUP_TIMEOUT_MS),

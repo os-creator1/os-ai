@@ -1,4 +1,4 @@
-import { AppState, Platform } from 'react-native';
+import { AppState, NativeModules, Platform } from 'react-native';
 import { createApi } from '../../api/client';
 import * as store from '../../auth/storage';
 import { apiBaseUrl } from '../../config';
@@ -9,10 +9,14 @@ import { getNativeToken } from './token';
 import { nativeCalls } from './registry';
 import type { NativeApi, NativeCtx } from './types';
 import { parseWake } from './wake';
-import { ambientStep, callStep, loadPersistedTraces } from '../callTrace';
+import { ambientStep, callStep, loadPersistedTraces, setTraceSink } from '../callTrace';
 import { dismissCallNotifications } from '../../notifications/callCleanup';
+import { backgroundTimersSupported, installBackgroundTimers } from './backgroundTimers';
+import { installSocketTrace } from './socketTrace';
 
 export const WAKE_TASK = 'motiongrove-call-wake';
+/** Upper bound for how long the wake-up task holds the background runtime (Expo's own safety net is 10 minutes). */
+export const WAKE_KEEP_ALIVE_MS = 9 * 60 * 1000;
 let controller: NativeCallController | null = null;
 export const getNativeController = () => controller;
 
@@ -41,6 +45,12 @@ function createNativeApi(ctx: NativeCtx): NativeApi {
  */
 export function installNativeCalls(): void {
   if (controller || Platform.OS === 'web' || !nativeCallsAvailable()) return;
+  // Before anything creates a timer: calls are answered with the app in the background. A timer created while a call is being resolved or
+  // is live must be native whatever AppState says: the app can still count as active when the push arrives and pause a moment later.
+  try { const m = (NativeModules as any).MGCalls; if (Platform.OS === 'android' && typeof m?.crumb === 'function') setTraceSink((l) => m.crumb(l)); } catch { /* diagnostics only */ }
+  ambientStep(`JS runtime started (app state ${AppState.currentState})`);
+  if (backgroundTimersSupported()) installBackgroundTimers(globalThis, undefined, () => AppState.currentState === 'active' && !nativeCalls.busy() && (controller?.activeCount() ?? 0) === 0, undefined, (st) => ambientStep(st));
+  installSocketTrace();
   const ui = createCallKeepUi();
   controller = createNativeCallController({
     ui, loadContext, createApi: createNativeApi, createClient: createTelnyxClient, pushToken: getNativeToken, ensureMic: ensureMicPermission,
@@ -69,7 +79,19 @@ export function installNativeCalls(): void {
     } else {
       const TaskManager = require('expo-task-manager');
       const Notifications = require('expo-notifications');
-      TaskManager.defineTask(WAKE_TASK, ({ data }: { data: unknown }) => { wake(data); });
+      // The task must stay pending for as long as the call is being set up or is live: when it returns, Expo stops keeping the background
+      // runtime alive and tears it down about two seconds later, which freezes timers and closes the calling socket mid-call.
+      TaskManager.defineTask(WAKE_TASK, async ({ data }: { data: unknown }) => {
+        const p = parseWake(data);
+        if (!p || !controller) return;
+        ambientStep('wake-up task: keeping the background runtime alive until the call is over');
+        // Start the call HERE and wait for it: the call only registers once its context has loaded, so waiting for "idle" before that
+        // would release the runtime at once.
+        const started = controller.handleWake(p);
+        await started.catch(() => undefined);
+        await controller.untilIdle(WAKE_KEEP_ALIVE_MS);
+        ambientStep('wake-up task: call over, releasing the background runtime');
+      });
       void Notifications.registerTaskAsync(WAKE_TASK).catch(() => undefined);
     }
   } catch { /* push modules unavailable in this build: foreground ringing still works */ }

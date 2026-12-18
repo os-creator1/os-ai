@@ -16,3 +16,10 @@ export type CallInvite = {
   from_number: string | null; call_id: string | null; manual_callback: boolean;
 };
 export type AcceptedInvite = { invite: CallInvite; call: LiveCall };
+
+/** What the person needs in front of them on a call: the contact's deal stage, event details and notes. */
+export type CallNote = { uid: string; body: string; author: string | null; created_at: string | null };
+export type CallContext = {
+  contact_uid: string; deal_uid: string | null; stage: string | null; event_type: string | null; guests: string | null; event_date: string | null;
+  notes_count: number; notes: CallNote[];
+};

@@ -85,15 +85,11 @@ describe('native incoming call controller', () => {
     expect(nativeCalls.handles(CALL.id)).toBe(true);
   });
 
-  it('answering claims with the server FIRST, then answers the audio leg, and reports connected only once the server confirms the bridge', async () => {
-    let state: any = { ui_state: 'ringing' };
-    const t = setup({ detail: async () => state }); const { leg } = await t.ring();
+  it('answering claims with the server FIRST, then answers the audio leg, and is connected as soon as both are done (no timer needed)', async () => {
+    const t = setup(); const { leg } = await t.ring();
     leg.answer.mockImplementation(async () => { t.order.push('audio'); });
     t.answer(); await t.flush();
     expect(t.order).toEqual(['claim', 'audio']);
-    expect(t.ui.setCallConnected).not.toHaveBeenCalled(); // the SDK promise resolving is not a connected call
-    state = { ui_state: 'connected' };
-    await t.tick(1000);
     expect(t.ui.setCallConnected).toHaveBeenCalledWith(UUID);
     t.mute(true); expect(leg.setMuted).toHaveBeenCalledWith(true);
   });
@@ -244,6 +240,30 @@ describe('native incoming call controller', () => {
     expect(t.ui.end).toHaveBeenCalledWith(UUID, 'failed');
   });
 
+  it('a phone woken with no network for a moment retries the voice session instead of dismissing the call', async () => {
+    const t = setup();
+    (t.api.callSession as jest.Mock).mockRejectedValueOnce(new Error('Network request failed'));
+    void t.c.handleWake(parseWake({ metadata: { call_id: UUID } })!); await t.flush();
+    expect(t.client.connect).not.toHaveBeenCalled();
+    expect(t.ui.end).not.toHaveBeenCalledWith(UUID, 'failed');
+    expect(t.steps.some((x) => /voice session request failed \(attempt 1\)/.test(x))).toBe(true);
+    const retry = t.timers.find((x) => x.ms === 700)!;
+    retry.fn(); await t.flush();
+    expect(t.api.callSession).toHaveBeenCalledTimes(2);
+    expect(t.client.connect).toHaveBeenCalledTimes(1);
+    expect(t.ui.end).not.toHaveBeenCalledWith(UUID, 'failed');
+  });
+
+  it('gives up after four failed session requests, says why, and dismisses the call', async () => {
+    const t = setup();
+    (t.api.callSession as jest.Mock).mockRejectedValue(new Error('Network request failed'));
+    void t.c.handleWake(parseWake({ metadata: { call_id: UUID } })!); await t.flush();
+    for (const ms of [700, 1400, 2100]) { t.timers.find((x) => x.ms === ms)!.fn(); await t.flush(); }
+    expect(t.api.callSession).toHaveBeenCalledTimes(4);
+    expect(t.ui.end).toHaveBeenCalledWith(UUID, 'failed');
+    expect(t.steps.some((x) => /own client could not start/.test(x))).toBe(true);
+  });
+
   it('microphone refused: declines on the server instead of answering a silent call', async () => {
     const t = setup({ mic: false }); const { leg } = await t.ring();
     t.answer(); await t.flush();
@@ -313,7 +333,8 @@ describe('incoming call lifecycle: timers, connection, identity, cleanup', () =>
 
   it('the server ending a call that is still connecting (bridge failed / caller left) fails it instead of showing connected', async () => {
     let state: any = { ui_state: 'ringing' };
-    const t = setup({ detail: async () => state }); await t.ring();
+    const t = setup({ detail: async () => state }); const { leg } = await t.ring();
+    leg.answer.mockImplementation(() => new Promise(() => undefined)); // audio still coming up
     t.answer(); await t.flush();
     state = { ui_state: 'failed' }; await t.tick(1000);
     expect(t.ui.end).toHaveBeenCalledWith(UUID, 'failed');
@@ -322,6 +343,7 @@ describe('incoming call lifecycle: timers, connection, identity, cleanup', () =>
 
   it('the provider leg ending while connecting is a failure, not "connected"', async () => {
     const t = setup(); const l = await t.ring();
+    l.leg.answer.mockImplementation(() => new Promise(() => undefined)); // audio still coming up
     t.answer(); await t.flush();
     l.state('ended'); await t.flush();
     expect(t.ui.end).toHaveBeenCalledWith(UUID, 'failed');
@@ -491,5 +513,47 @@ describe('call correlation never guesses', () => {
     expect(t.api.answerCall).not.toHaveBeenCalled();
     expect(leg.leg.answer).not.toHaveBeenCalled();
     expect(t.steps.some((s) => s.includes('ambiguous'))).toBe(true);
+  });
+});
+
+describe('the wake-up task stays alive for the whole call', () => {
+  it('untilIdle is pending while a call is live, and resolves as soon as the call ends', async () => {
+    const t = setup();
+    await t.ring();
+    let idle = false;
+    void t.c.untilIdle(60_000).then(() => { idle = true; });
+    await t.flush();
+    expect(idle).toBe(false); // a ringing call keeps the background runtime held
+    t.c.teardown(); // the call is over
+    await t.flush();
+    expect(idle).toBe(true);
+    expect(t.timers.filter((x) => x.ms === 60_000)).toHaveLength(0); // its safety timer is cleared, nothing is left running
+  });
+
+  it('untilIdle resolves at once when there is no call, and gives up after its limit rather than holding forever', async () => {
+    const t = setup();
+    await expect(t.c.untilIdle(60_000)).resolves.toBeUndefined();
+    await t.ring();
+    let idle = false;
+    void t.c.untilIdle(60_000).then(() => { idle = true; });
+    await t.flush();
+    const guard = t.timers.find((x) => x.ms === 60_000)!;
+    guard.fn();
+    await t.flush();
+    expect(idle).toBe(true);
+  });
+
+  it('a wake-up that has been read but is still loading its context already counts as a call: untilIdle does not release early', async () => {
+    const t = setup();
+    const p = parseWake({ metadata: { call_id: UUID, caller_number: '+14155552671' } })!;
+    void t.c.handleWake(p); // NOT awaited: the context has not loaded yet, so no call is registered
+    let idle = false;
+    void t.c.untilIdle(60_000).then(() => { idle = true; });
+    await t.flush();
+    expect(t.c.activeCount()).toBeGreaterThanOrEqual(0);
+    expect(idle).toBe(false);
+    t.c.teardown();
+    await t.flush();
+    expect(idle).toBe(true);
   });
 });

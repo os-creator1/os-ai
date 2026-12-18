@@ -47,6 +47,8 @@ function api(over: Record<string, any> = {}): any {
     callPresence: jest.fn(async () => ({ available: true })),
     callsIncoming: jest.fn(async () => [live()]),
     callInvites: jest.fn(async () => []),
+    callContext: jest.fn(async () => ({ contact_uid: 'k1', deal_uid: null, stage: null, event_type: null, guests: null, event_date: null, notes_count: 0, notes: [] })),
+    addCallNote: jest.fn(),
     answerCall: jest.fn(async () => live({ ui_state: 'connected' })),
     declineCall: jest.fn(async () => live({ ui_state: 'ended', outcome: 'declined' })),
     hangupCall: jest.fn(async () => live({ ui_state: 'ended' })),
@@ -161,6 +163,21 @@ describe('inbound call', () => {
     expect(leg.hungUp).toBe(0);
     await fireEvent.press(screen.getByTestId('call-answer'));
     await waitFor(() => expect(leg.answered).toBe(1));
+  });
+
+  it('attaches an invitation the line handed to the native layer when nothing there took it, so the screen is never stuck on Connecting audio', async () => {
+    const { nativeCalls } = require('../src/calling/native/registry');
+    nativeCalls.setActive(true);
+    try {
+      const a = api(); await mount(a);
+      const leg = new FakeLeg();
+      await act(async () => { client.ring(leg); }); // offered to the native layer: no native call exists to take it
+      await act(async () => { await exposed.checkIncoming(); });
+      await waitFor(() => expect(screen.queryByText('Connecting audio…')).toBeNull());
+      expect(leg.hungUp).toBe(0);
+      await fireEvent.press(screen.getByTestId('call-answer'));
+      await waitFor(() => expect(leg.answered).toBe(1));
+    } finally { nativeCalls.releaseAll(); nativeCalls.setActive(false); }
   });
 });
 
@@ -481,5 +498,66 @@ describe('ringback while the lead rings', () => {
     await act(async () => { client.ring(new FakeLeg()); });
     await waitFor(() => screen.getByTestId('call-answer'));
     expect(rb.events).not.toContain('start');
+  });
+});
+
+const CONTEXT = { contact_uid: 'k1', deal_uid: 'd1', stage: 'Proposal sent', event_type: 'Wedding', guests: '120', event_date: '2027-06-13', notes_count: 1, notes: [{ uid: 'n1', body: 'Venue is The Grove Barn', author: 'Mae', created_at: '2026-12-14T10:00:00Z' }] };
+
+describe('call screens show the lead\'s details', () => {
+  it('an incoming call shows Stage, Event and Date, and Message / Remind me', async () => {
+    const a = api({ callContext: jest.fn(async () => CONTEXT) });
+    await mount(a);
+    await act(async () => { client.ring(new FakeLeg()); });
+    await waitFor(() => screen.getByTestId('call-answer'));
+    await waitFor(() => expect(screen.getByTestId('call-info')).toHaveTextContent(/Proposal sent/));
+    expect(a.callContext).toHaveBeenCalledWith(expect.anything(), 'k1');
+    expect(screen.getByTestId('call-info')).toHaveTextContent(/Wedding\ ·\ 120/);
+    expect(screen.getByTestId('call-info')).toHaveTextContent(/Sun,\ Jun\ 13/);
+    expect(screen.getByTestId('call-message')).toBeTruthy();
+    expect(screen.getByTestId('call-remind')).toBeTruthy();
+  });
+
+  it('a call whose details are unknown draws no details card', async () => {
+    await mount(api());
+    await act(async () => { client.ring(new FakeLeg()); });
+    await waitFor(() => screen.getByTestId('call-answer'));
+    expect(screen.queryByTestId('call-info')).toBeNull();
+  });
+
+  it('a new lead shows the event, the date and where it came from, and never claims a gender', async () => {
+    const a = api({ callsIncoming: jest.fn(async () => []), callInvites: jest.fn(async () => [invite({ lead: { contact_uid: 'k1', name: 'Lee Park', first_name: 'Lee' } })]), callContext: jest.fn(async () => CONTEXT) });
+    await mount(a);
+    await act(async () => { await exposed.checkIncoming(); });
+    await waitFor(() => screen.getByTestId('invite-accept'));
+    await waitFor(() => expect(screen.getByTestId('invite-card')).toHaveTextContent(/Wedding\ ·\ 120\ guests/));
+    expect(screen.getByTestId('invite-card')).toHaveTextContent(/Sun,\ Jun\ 13,\ 2027/);
+    expect(screen.getByTestId('invite-inquiry')).toHaveTextContent(/Website\ form/);
+    expect(screen.getByTestId('invite-status')).toHaveTextContent(/Lee\ sees\ your\ business\ number\./);
+  });
+
+  it('Notes during a call saves one note with a token and lists the history', async () => {
+    const saved = { ...CONTEXT, notes_count: 2, notes: [{ uid: 'n2', body: 'Wants a backdrop', author: 'Mae', created_at: '2026-12-15T10:00:00Z' }, ...CONTEXT.notes] };
+    const a = api({ callContext: jest.fn(async () => CONTEXT), addCallNote: jest.fn(async () => saved) });
+    await mount(a);
+    await act(async () => { client.ring(new FakeLeg()); });
+    await fireEvent.press(await screen.findByTestId('call-answer'));
+    await waitFor(() => screen.getByTestId('call-notes'));
+    await fireEvent.press(screen.getByTestId('call-notes'));
+    expect(screen.getAllByTestId('notes-item')).toHaveLength(1);
+    await fireEvent.changeText(screen.getByTestId('notes-input'), 'Wants a backdrop');
+    await fireEvent.press(screen.getByTestId('notes-save'));
+    await waitFor(() => expect(a.addCallNote).toHaveBeenCalledTimes(1));
+    expect(a.addCallNote).toHaveBeenCalledWith(expect.anything(), 'k1', 'Wants a backdrop', expect.stringMatching(/^[0-9a-f-]{36}$/));
+    await waitFor(() => expect(screen.getAllByTestId('notes-item')).toHaveLength(2));
+  });
+
+  it('says so when there is no deal to attach a note to, and offers no Save', async () => {
+    const a = api({ callContext: jest.fn(async () => ({ ...CONTEXT, deal_uid: null, notes: [], notes_count: 0 })) });
+    await mount(a);
+    await act(async () => { client.ring(new FakeLeg()); });
+    await fireEvent.press(await screen.findByTestId('call-answer'));
+    await fireEvent.press(await screen.findByTestId('call-notes'));
+    await waitFor(() => screen.getByTestId('notes-nodeal'));
+    expect(screen.getByTestId('notes-save').props.accessibilityState?.disabled ?? screen.getByTestId('notes-save').props.disabled).toBeTruthy();
   });
 });

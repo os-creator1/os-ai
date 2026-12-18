@@ -27,6 +27,11 @@ export const newClientId = (): string => `K${salt}${++clientSeq}`;
 
 const clean = (s: string) => s.replace(/\d{5,}/g, '#').replace(/[A-Za-z0-9_-]{28,}/g, '…').replace(/\s+/g, ' ').trim().slice(0, 110);
 
+let sink: ((line: string) => void) | null = null;
+/** Mirrors every step to a store that outlives any one JavaScript runtime (native storage on Android). Diagnostics only: never throws. */
+export function setTraceSink(f: ((line: string) => void) | null): void { sink = f; }
+const mirror = (line: string) => { try { sink?.(line); } catch { /* diagnostics only */ } };
+
 export function beginCallTrace(id: string, now = Date.now()): void {
   if (traces.some((t) => t.id === id)) return;
   traces.push({ id, startedAt: now, events: [] });
@@ -38,6 +43,7 @@ export function callStep(id: string, step: string, client?: string, now = Date.n
   let t = traces.find((x) => x.id === id);
   if (!t) { beginCallTrace(id, now); t = traces.find((x) => x.id === id); if (!t) return; }
   if (t.events.length < MAX_EVENTS) t.events.push({ ms: now - t.startedAt, ...(client ? { client } : {}), step: clean(step) });
+  mirror(`${id} ${client ?? ''} ${clean(step)}`);
   persist();
 }
 
@@ -45,6 +51,7 @@ export function callStep(id: string, step: string, client?: string, now = Date.n
 export function ambientStep(step: string, client?: string, now = Date.now()): void {
   ambient.push({ at: now, ...(client ? { client } : {}), step: clean(step) });
   if (ambient.length > MAX_AMBIENT) ambient = ambient.slice(-MAX_AMBIENT);
+  mirror(`${client ?? '-'} ${clean(step)}`);
   persist();
 }
 

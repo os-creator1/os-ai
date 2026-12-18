@@ -4,7 +4,7 @@ import * as Notifications from 'expo-notifications';
 import { useOptionalCalls } from '../calling/CallManager';
 import { onCallWake, wakeCalls } from '../calling/wake';
 import { parseNotificationTarget } from '../notifications/target';
-import { CommonActions, DefaultTheme, NavigationContainer, createNavigationContainerRef, type Theme } from '@react-navigation/native';
+import { CommonActions, DefaultTheme, NavigationContainer, type Theme } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useAuth } from '../auth/AuthContext';
@@ -38,12 +38,12 @@ import { colors } from '../theme';
 import type { NotificationTarget } from '../notifications/target';
 import { NotificationRouter } from './NotificationRouter';
 import { TabBar } from './TabBar';
+import { navRef } from './ref';
 import type { MainTabs, RootStack } from './types';
 import { UnreadProvider } from './unread';
 
 const Stack = createNativeStackNavigator<RootStack>();
 const Tabs = createBottomTabNavigator<MainTabs>();
-const navRef = createNavigationContainerRef<RootStack>();
 
 const theme: Theme = {
   ...DefaultTheme,
