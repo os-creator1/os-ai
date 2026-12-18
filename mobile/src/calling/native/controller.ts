@@ -66,6 +66,10 @@ export function createNativeCallController(deps: NativeDeps) {
   const earlyEnds = new Set<string>(); // declined on the OS screen before this process read the wake-up
   const earlyAnswers = new Set<string>(); // answered on the OS screen before this process had even read the wake-up (Android cold start)
 
+  // Callers waiting for every call to be over (the background wake-up task stays alive until then).
+  const idleWaiters = new Set<() => void>();
+  const notifyIdle = () => { if (entries.size === 0 && idleWaiters.size > 0) { const w = [...idleWaiters]; idleWaiters.clear(); w.forEach((f) => f()); } };
+
   const finish = (e: Entry, reason: Parameters<typeof ui.end>[1], opts: { hangupLeg?: boolean } = {}) => {
     if (e.phase === 'done') return;
     e.phase = 'done';
@@ -89,6 +93,7 @@ export function createNativeCallController(deps: NativeDeps) {
     else if (e.client) trace(e, 'the shared in-app line client was left open');
     if (e.heldLine) { e.heldLine = false; nativeCalls.releaseLine(); }
     entries.delete(e.uuid);
+    notifyIdle();
   };
 
   /** Shown as connected (and timed) once the server accepted the claim AND the audio leg answered. */
@@ -371,6 +376,19 @@ export function createNativeCallController(deps: NativeDeps) {
       seen.clear(); earlyAnswers.clear(); earlyEnds.clear();
     },
     activeCount: () => entries.size,
+    /**
+     * Resolves when no call is left (or after `maxMs`). The Android wake-up task must not return before that: Expo releases the headless
+     * runtime shortly after the task returns, which freezes timers and closes the calling socket in the middle of the call.
+     */
+    untilIdle(maxMs: number): Promise<void> {
+      return new Promise<void>((resolve) => {
+        if (entries.size === 0) { resolve(); return; }
+        let timer: unknown = null;
+        const done = () => { if (timer !== null) deps.clearTimeout(timer as never); idleWaiters.delete(done); resolve(); };
+        idleWaiters.add(done);
+        timer = deps.setTimeout(done, maxMs);
+      });
+    },
     /** Records a lifecycle step (e.g. an app-state change) in every active call's own trace. */
     noteAll(step: string) { for (const e of entries.values()) trace(e, step); },
   };

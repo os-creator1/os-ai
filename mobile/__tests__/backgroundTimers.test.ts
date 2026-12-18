@@ -80,3 +80,10 @@ describe('native side of the background timers', () => {
     expect(fs.existsSync(path.resolve('plugins', 'android-calls', 'kotlin', 'Crumbs.kt'))).toBe(true);
   });
 });
+
+it('the Android wake-up task is async and holds the background runtime until the call is over (Expo tears it down ~2s after a task returns)', () => {
+  const fs = require('fs'); const path = require('path');
+  const src = fs.readFileSync(path.resolve('src', 'calling', 'native', 'bootstrap.ts'), 'utf8');
+  expect(src).toMatch(/defineTask\(WAKE_TASK, async/);
+  expect(src).toMatch(/await controller\.untilIdle\(WAKE_KEEP_ALIVE_MS\)/);
+});

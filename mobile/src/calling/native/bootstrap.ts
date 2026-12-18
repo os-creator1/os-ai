@@ -15,6 +15,8 @@ import { backgroundTimersSupported, installBackgroundTimers } from './background
 import { installSocketTrace } from './socketTrace';
 
 export const WAKE_TASK = 'motiongrove-call-wake';
+/** Upper bound for how long the wake-up task holds the background runtime (Expo's own safety net is 10 minutes). */
+export const WAKE_KEEP_ALIVE_MS = 9 * 60 * 1000;
 let controller: NativeCallController | null = null;
 export const getNativeController = () => controller;
 
@@ -77,7 +79,15 @@ export function installNativeCalls(): void {
     } else {
       const TaskManager = require('expo-task-manager');
       const Notifications = require('expo-notifications');
-      TaskManager.defineTask(WAKE_TASK, ({ data }: { data: unknown }) => { wake(data); });
+      // The task must stay pending for as long as the call is being set up or is live: when it returns, Expo stops keeping the background
+      // runtime alive and tears it down about two seconds later, which freezes timers and closes the calling socket mid-call.
+      TaskManager.defineTask(WAKE_TASK, async ({ data }: { data: unknown }) => {
+        const p = wake(data);
+        if (!p || !controller) return;
+        ambientStep('wake-up task: keeping the background runtime alive until the call is over');
+        await controller.untilIdle(WAKE_KEEP_ALIVE_MS);
+        ambientStep('wake-up task: call over, releasing the background runtime');
+      });
       void Notifications.registerTaskAsync(WAKE_TASK).catch(() => undefined);
     }
   } catch { /* push modules unavailable in this build: foreground ringing still works */ }
