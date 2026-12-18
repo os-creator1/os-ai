@@ -553,7 +553,14 @@ final class InboundCallRouter
         });
 
         if ($after !== null) {
-            $after();
+            // The winner must not wait for the losers to be hung up: each hangup is a provider API round trip, and with several
+            // ringing legs that held the phone's answer for many seconds. They are hung up right after the reply is sent.
+            $after = \Closure::fromCallable($after);
+            if (app()->runningInConsole() && ! app()->runningUnitTests()) {
+                $after();
+            } else {
+                defer($after, null, true);
+            }
         }
 
         return $result;
