@@ -601,7 +601,6 @@ def book_html(ctx, heading="Reserve your date",
             '<label>Guest count<input name="guests" inputmode="numeric"></label>'
             '<label class="full">Booth<select name="service"><option value="">Not sure yet — recommend one</option>'
             '<option>Mirror</option><option>360</option><option>Sky 360</option><option>DSLR Digital</option><option>Drop-off booth</option></select></label>'
-            '<label class="full">Message<textarea name="message"></textarea></label>'
             '<label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>'
             '<div class="btns full"><button class="btn btn--solid" type="submit">Request my quote</button></div>'
             '<p class="form-msg full" role="status" aria-live="polite"></p>'
