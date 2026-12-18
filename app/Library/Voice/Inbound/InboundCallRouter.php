@@ -581,11 +581,18 @@ final class InboundCallRouter
         if ($after !== null) {
             // The winner must not wait for the losers to be hung up: each hangup is a provider API round trip, and with several
             // ringing legs that held the phone's answer for many seconds. They are hung up right after the reply is sent.
-            $after = \Closure::fromCallable($after);
+            // Run after the response has been sent to the client (the framework's terminate step). In the console there is no response to
+            // wait for, so it runs at once.
             if (app()->runningInConsole() && ! app()->runningUnitTests()) {
                 $after();
             } else {
-                defer($after, null, true);
+                app()->terminating(function () use ($after): void {
+                    try {
+                        $after();
+                    } catch (\Throwable $e) {
+                        Log::warning('inbound_call.cleanup_hangups_failed', ['error' => class_basename($e)]);
+                    }
+                });
             }
         }
 
