@@ -56,3 +56,14 @@ it('stops logging one noisy socket after a cap', () => {
   for (let i = 0; i < 100; i++) ws.emit('message', { data: JSON.stringify({ method: 'telnyx_rtc.event' }) });
   expect(lines.length).toBeLessThanOrEqual(40);
 });
+
+it('shows the NAMES of the login flags a wake-up login sends, never their values', () => {
+  const g: any = { WebSocket: FakeWS };
+  const lines: string[] = [];
+  installSocketTrace(g, (x) => lines.push(x));
+  const ws = new g.WebSocket('wss://rtc.telnyx.com');
+  ws.send(JSON.stringify({ id: '1', method: 'login', params: { login_token: 'SECRET-TOKEN', attach_call: true, from_push: true, sessid: 'SECRET-SESS', userVariables: { push_device_token: 'SECRET-FCM' } } }));
+  const all = lines.join('\n');
+  expect(all).toMatch(/-> login params:login_token,attach_call,from_push,sessid,userVariables vars:push_device_token/);
+  expect(all).not.toMatch(/SECRET/);
+});

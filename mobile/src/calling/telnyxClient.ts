@@ -33,6 +33,8 @@ type Emit = (step: string) => void;
 
 /** Watches the peer connection of one call without changing what it does. Best effort: observation must never break a call. */
 export const ICE_WAIT_MS = 4000;
+/** How long a wake-up login may stay silent before an ordinary login is also tried. */
+export const PLAIN_LOGIN_AFTER_MS = 3000;
 
 export function instrumentPeer(call: any, emit: Emit, iceWaitMs: number = ICE_WAIT_MS): void {
   try {
@@ -152,30 +154,71 @@ export function createTelnyxClient(): VoiceClient {
     disablePush() { try { rtc?.disablePushNotification?.(); closeDelay = 600; note('push disabled for this phone'); } catch { /* ignore */ } },
     async connect(loginToken: string, opts?: { pushToken?: string | null }) {
       if (rtc) { note('connect: closing the previous socket of this client first'); try { rtc.disconnect?.(); } catch { /* ignore */ } }
-      note(`connecting${pendingPush ? ' (with wake-up payload)' : ''}${opts?.pushToken ? ' (push token set)' : ''}`);
-      // The wake-up address is passed to Telnyx at login: that is what lets Telnyx push this phone when a call is dialled to it.
-      rtc = new TelnyxRTC({ login_token: loginToken, ...(opts?.pushToken ? { pushNotificationDeviceToken: opts.pushToken, pushWhenActive: true } : {}) });
-      if (pendingPush) { rtc.processVoIPNotification?.(pendingPush); pendingPush = null; }
-      rtc.on('telnyx.call.incoming', (call: any) => {
-        note('invitation received');
-        const leg = wrap(call, id, (emit) => { legEmits.set(String(call.callId), emit); emit('invitation received on this client'); });
-        incoming.forEach((cb) => cb(leg));
-      });
-      // The provider's own reason when it ends a call underneath us (cause / SIP code), correlated by call: this tells a caller hang-up
-      // from a competing socket or the server cancelling the leg.
-      rtc.on('telnyx.call.remoteEnded', (_uuid: unknown, reason: any) => {
-        const r = `provider ended the call: cause=${String(reason?.cause ?? '?')} code=${String(reason?.causeCode ?? '?')} sip=${String(reason?.sipCode ?? '?')}`;
-        note(r);
-        legEmits.forEach((emit) => emit(r));
-      });
-      rtc.on('telnyx.client.error', (e: unknown) => { note(`client error: ${short(e)}`); errors.forEach((cb) => cb(e instanceof Error ? e.message : 'Calling connection error')); });
+      const push = pendingPush; pendingPush = null;
+      note(`connecting${push ? ' (with wake-up payload)' : ''}${opts?.pushToken ? ' (push token set)' : ''}`);
+      const live = new Set<any>(); // sockets still in play: only these may report events
+      const make = (withWakePayload: boolean) => {
+        // The wake-up address is passed to Telnyx at login: that is what lets Telnyx push this phone when a call is dialled to it.
+        const r = new TelnyxRTC({ login_token: loginToken, ...(opts?.pushToken ? { pushNotificationDeviceToken: opts.pushToken, pushWhenActive: true } : {}) });
+        if (withWakePayload && push) r.processVoIPNotification?.(push);
+        live.add(r);
+        r.on('telnyx.call.incoming', (call: any) => {
+          if (!live.has(r)) return;
+          note('invitation received');
+          const leg = wrap(call, id, (emit) => { legEmits.set(String(call.callId), emit); emit('invitation received on this client'); });
+          incoming.forEach((cb) => cb(leg));
+        });
+        // The provider's own reason when it ends a call underneath us (cause / SIP code), correlated by call: this tells a caller hang-up
+        // from a competing socket or the server cancelling the leg.
+        r.on('telnyx.call.remoteEnded', (_uuid: unknown, reason: any) => {
+          if (!live.has(r)) return;
+          const m = `provider ended the call: cause=${String(reason?.cause ?? '?')} code=${String(reason?.causeCode ?? '?')} sip=${String(reason?.sipCode ?? '?')}`;
+          note(m);
+          legEmits.forEach((emit) => emit(m));
+        });
+        r.on('telnyx.client.error', (e: unknown) => { if (!live.has(r)) return; note(`client error: ${short(e)}`); errors.forEach((cb) => cb(e instanceof Error ? e.message : 'Calling connection error')); });
+        return r;
+      };
+      const first = make(true);
+      rtc = first;
       await new Promise<void>((resolve, reject) => {
-        const t = setTimeout(() => reject(new Error('Calling did not connect in time.')), 15000);
-        rtc.on('telnyx.client.ready', () => { clearTimeout(t); note('socket ready'); resolve(); });
-        rtc.on('telnyx.client.error', (e: unknown) => { clearTimeout(t); reject(e instanceof Error ? e : new Error('Calling sign-in was refused.')); });
-        // connect() rejects when the provider refuses the login (e.g. an expired or invalid token): surface that reason now instead of
-        // letting it become an unhandled rejection and a silent 15-second "did not connect in time".
-        Promise.resolve(rtc.connect()).catch((e: unknown) => { clearTimeout(t); reject(e instanceof Error ? e : new Error('Calling sign-in was refused.')); });
+        let done = false;
+        let pending = 1;
+        let grace: ReturnType<typeof setTimeout> | null = null;
+        const total = setTimeout(() => { if (!done) { done = true; if (grace) clearTimeout(grace); reject(new Error('Calling did not connect in time.')); } }, 15000);
+        const win = (r: any, how: string) => {
+          if (done) return;
+          done = true; clearTimeout(total); if (grace) clearTimeout(grace);
+          note(`socket ready${live.size > 1 ? ` (${how} login answered first)` : ''}`);
+          live.forEach((o) => { if (o !== r) { live.delete(o); try { o.disconnect?.(); } catch { /* ignore */ } } });
+          rtc = r;
+          resolve();
+        };
+        const lose = (e: unknown) => {
+          if (done) return;
+          pending -= 1;
+          if (pending > 0) { note(`one login failed (${short(e)}); waiting for the other`); return; }
+          done = true; clearTimeout(total); if (grace) clearTimeout(grace);
+          reject(e instanceof Error ? e : new Error('Calling sign-in was refused.'));
+        };
+        const watch = (r: any, how: string) => {
+          r.on('telnyx.client.ready', () => win(r, how));
+          r.on('telnyx.client.error', (e: unknown) => lose(e));
+          // connect() rejects when the provider refuses the login (e.g. an expired or invalid token): surface that reason now instead of
+          // letting it become an unhandled rejection and a silent 15-second "did not connect in time".
+          Promise.resolve(r.connect()).catch((e: unknown) => lose(e));
+        };
+        watch(first, 'wake-up');
+        if (push) {
+          // A login that carries the wake-up payload has been seen to get NO reply at all from Telnyx on a swiped-away phone, while an ordinary
+          // login answers in about a second. If it is silent, also try the ordinary one and keep whichever answers first.
+          grace = setTimeout(() => {
+            if (done) return;
+            note(`wake-up login got no reply in ${PLAIN_LOGIN_AFTER_MS}ms: also trying an ordinary login`);
+            pending += 1;
+            watch(make(false), 'ordinary');
+          }, PLAIN_LOGIN_AFTER_MS);
+        }
       });
     },
     isConnected() { try { return rtc ? rtc.connected !== false : false; } catch { return false; } },
