@@ -33,6 +33,8 @@ type Emit = (step: string) => void;
 
 /** Watches the peer connection of one call without changing what it does. Best effort: observation must never break a call. */
 export const ICE_WAIT_MS = 4000;
+/** Once a public (server-reflexive or relay) address is known the answer is usable: wait only this long for more, not the full limit. */
+export const ICE_GRACE_MS = 250;
 /** How long a wake-up login may stay silent before an ordinary login is also tried. */
 export const PLAIN_LOGIN_AFTER_MS = 3000;
 
@@ -83,7 +85,12 @@ export function instrumentPeer(call: any, emit: Emit, iceWaitMs: number = ICE_WA
           const finish = (why: string) => { emit(`ICE gathering complete (${why})`); resolve(peer); };
           if (inst.iceGatheringState === 'complete') { finish('already'); return; }
           const onState = () => { if (inst.iceGatheringState === 'complete') finish('event'); };
-          const onCand = (ev: { candidate?: unknown }) => { if (!ev?.candidate) finish('end of candidates'); };
+          let graceSet = false;
+          const onCand = (ev: { candidate?: unknown }) => {
+            if (!ev?.candidate) { finish('end of candidates'); return; }
+            const text = String((ev.candidate as { candidate?: unknown }).candidate ?? '');
+            if (!graceSet && /\btyp (srflx|relay)\b/.test(text)) { graceSet = true; setTimeout(() => finish('public address found'), ICE_GRACE_MS); }
+          };
           inst.addEventListener('icegatheringstatechange', onState);
           inst.addEventListener('icecandidate', onCand);
           offEvents = () => { try { inst.removeEventListener?.('icegatheringstatechange', onState); inst.removeEventListener?.('icecandidate', onCand); } catch { /* ignore */ } };

@@ -31,6 +31,7 @@ type Entry = {
   watch: unknown;
   deadline: unknown; // waiting for the verified call (cleared at answer)
   answerTimer: unknown; // Answer -> connected
+  hint?: { id: string; contact: { name: string | null; phone: string } | null; caller: string | null }; // the one ringing call the server named at wake-up: lets the invitation match without a second round trip
   identified: boolean; // the server named the caller: nothing later (a duplicate push, a late leg) may overwrite it
   sdkAnswered: boolean;
   serverConnected: boolean;
@@ -122,7 +123,7 @@ export function createNativeCallController(deps: NativeDeps) {
     try {
       const ringing = await e.api.callsIncoming();
       const mine = ringing.filter((c) => !nativeCalls.handles(c.id));
-      if (mine.length === 1) applyIdentity(e, mine[0]);
+      if (mine.length === 1) { e.hint = mine[0] as Entry['hint']; applyIdentity(e, mine[0]); }
     } catch { /* the leg path resolves it too */ }
   };
 
@@ -216,7 +217,12 @@ export function createNativeCallController(deps: NativeDeps) {
     if (e.legEnded) { finish(e, 'unanswered'); return; }
 
     let ringing: Awaited<ReturnType<NativeApi['callsIncoming']>> = [];
-    try { ringing = await e.api.callsIncoming(); } catch { /* treated as not ringing */ }
+    if (e.hint && !nativeCalls.handles(e.hint.id)) {
+      ringing = [e.hint as unknown as (typeof ringing)[number]]; // already asked at wake-up and exactly one call was ringing: no second round trip
+      trace(e, 'matching the invitation to the call the server named at wake-up');
+    } else {
+      try { ringing = await e.api.callsIncoming(); } catch { /* treated as not ringing */ }
+    }
     if ((e.phase as Entry['phase']) === 'done') return;
     // The server decides which call this is. A call another wake-up (or the in-app softphone) already owns is never taken twice.
     const candidates = ringing.filter((c) => !nativeCalls.handles(c.id));
