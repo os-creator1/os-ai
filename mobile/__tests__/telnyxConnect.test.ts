@@ -52,7 +52,7 @@ it('a silent wake-up login is joined by an ordinary login (no payload); the one 
   await p;
   expect(instances[0].disconnected).toBe(true);
   expect(instances[1].disconnected).toBe(false);
-  expect(c.isConnected()).toBe(true);
+  expect(c.isConnected?.()).toBe(true);
 });
 
 it('an invitation on the loser is ignored and one on the winner reaches the call', async () => {
