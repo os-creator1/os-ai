@@ -38,23 +38,25 @@ beforeEach(() => mockNavigate.mockClear());
 
 describe('Calendar header (design: month title, Today, week strip, Agenda/Day)', () => {
   const list = (data: any[]) => jest.fn(async () => ({ data, meta: { timezone: 'UTC' } }));
-  it('shows the month, a week strip with a dot on days that have meetings, and Confirmed cards with the place', async () => {
+  it('shows the month, a week strip with a dot on days that have meetings, and agenda cards with name, title and length', async () => {
     const appointments = list([appt({ uid: 'x', title: 'Discovery call', start_at: iso(-5), end_at: iso(-4), location_name: 'Round Rock Hall', contact: { uid: 'k', name: 'Jordan Lee', phone: '+1' } })]);
     await signedIn(<CalendarScreen />, api({ appointments }));
-    await waitFor(() => screen.getByText('Discovery call · Jordan Lee'));
+    await waitFor(() => screen.getByText('Jordan Lee'));
+    expect(screen.getByText('Discovery call · 1 hr')).toBeTruthy();
     expect(screen.getByText(new Date().toLocaleString('en-US', { month: 'long', timeZone: 'UTC' }))).toBeTruthy();
-    expect(screen.getByText('Confirmed')).toBeTruthy();
-    expect(screen.getByText('Round Rock Hall')).toBeTruthy();
     expect(screen.getByTestId('week-strip')).toBeTruthy();
     expect(screen.getByLabelText('New appointment')).toBeTruthy();
   });
 
-  it('has no Past tab, and Day mode swaps the header + for a floating button', async () => {
+  it('has no Past tab, a floating + in both views, and an empty day shows the Nothing booked card', async () => {
     await signedIn(<CalendarScreen />, api({ appointments: list([]) }));
     expect(screen.queryByText('Past')).toBeNull();
+    await waitFor(() => screen.getByTestId('agenda-nothing'));
+    expect(screen.getByTestId('new-appointment-fab')).toBeTruthy();
     await fireEvent.press(await screen.findByText('Day'));
-    await waitFor(() => screen.getByTestId('new-appointment-fab'));
-    expect(screen.queryByTestId('new-appointment')).toBeNull();
+    await waitFor(() => screen.getByTestId('day-empty'));
+    expect(screen.getByText('Nothing booked')).toBeTruthy();
+    expect(screen.getByTestId('new-appointment-fab')).toBeTruthy();
   });
 
   it('Today jumps back to today', async () => {

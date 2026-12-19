@@ -172,8 +172,8 @@ describe('signed-in screens', () => {
     await fireEvent.press(screen.getByText('Keypad'));
     expect(screen.getByLabelText('Call')).toBeDisabled?.();
     for (const k of '5551234567') await fireEvent.press(screen.getByLabelText(k));
-    expect(screen.getByTestId('dial-display')).toHaveTextContent('5551234567');
-    await fireEvent.press(screen.getByText('Call'));
+    expect(screen.getByTestId('dial-display')).toHaveTextContent('(555) 123-4567');
+    await fireEvent.press(screen.getByLabelText('Call'));
     expect(screen.getByTestId('call-unavailable')).toBeTruthy();
     expect(api.callHistory).toHaveBeenCalled();
 
