@@ -44,6 +44,9 @@ export function CallsScreen() {
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [dial, setDial] = useState('');
+  // The keypad shrinks to fit short screens so the call button is never hidden behind the tab bar.
+  const [padH, setPadH] = useState(0);
+  const ks = padH ? Math.max(54, Math.min(74, Math.floor((padH - 235) / 5))) : 74;
   const [notice, setNotice] = useState<string | null>(null);
   const calls = useOptionalCalls();
   const canCall = business?.features.calls === true && !!calls;
@@ -106,7 +109,7 @@ export function CallsScreen() {
           </ScrollView>
         )
       ) : tab === 'keypad' ? (
-        <View style={s.pad}>
+        <View style={s.pad} onLayout={(e) => setPadH(Math.round(e.nativeEvent.layout.height))}>
           {cap && !cap.available ? <Banner tone="info" title="Calling isn't set up here" message={cap.reason ?? 'Calling is not available for this business.'} /> : null}
           <View style={s.displayWrap}>
             <View style={s.displayRow}>
@@ -128,7 +131,7 @@ export function CallsScreen() {
           <View style={s.keys}>
             {KEYS.map(([k, letters]) => (
               <View key={k} style={s.cell}>
-                <Pressable accessibilityRole="button" accessibilityLabel={k} onPress={() => press(k)} onLongPress={k === '0' ? () => press('+') : undefined} style={s.key}>
+                <Pressable accessibilityRole="button" accessibilityLabel={k} onPress={() => press(k)} onLongPress={k === '0' ? () => press('+') : undefined} style={[s.key, { width: ks, height: ks, borderRadius: ks / 2 }]}>
                   <Text size={30} weight="500" style={{ lineHeight: 34 }}>{k}</Text>
                   <Text size={10} weight="700" color="#8A817C" style={s.letters}>{letters}</Text>
                 </Pressable>
@@ -142,7 +145,7 @@ export function CallsScreen() {
               </Pressable>
             </View>
             <View style={s.cell}>
-              <Pressable accessibilityRole="button" accessibilityLabel="Call" accessibilityState={{ disabled: !valid }} disabled={!valid} onPress={() => void dialNumber()} style={[s.callBtn, !valid && { opacity: 0.4 }]}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Call" accessibilityState={{ disabled: !valid }} disabled={!valid} onPress={() => void dialNumber()} style={[s.callBtn, { width: ks, height: ks, borderRadius: ks / 2 }, !valid && { opacity: 0.4 }]}>
                 <Icon name="phone" size={30} color={colors.onBrand} />
               </Pressable>
             </View>
