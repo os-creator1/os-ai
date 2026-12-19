@@ -3,18 +3,22 @@
 namespace App\Http\Controllers\Mobile;
 
 use App\Enums\Messaging\BusinessMessagingNumberStatus;
+use App\Library\AgencyOutreach\AgencyByoSender;
 use App\Library\Contacts\ContactDirectory;
 use App\Library\Conversations\ConversationHistoryWriter;
 use App\Library\Conversations\ConversationSender;
 use App\Library\Messaging\BusinessMessagingIdentityResolver;
+use App\Library\Messaging\E164Normalizer;
 use App\Library\Messaging\ManagedDispatchDelegate;
 use App\Library\Mobile\MobileBusinessAccess;
 use App\Library\Workspace\LocationAccessGuard;
+use App\Models\AgencyProspectingChannel;
 use App\Models\Business;
 use App\Models\BusinessMessagingNumber;
 use App\Models\ChatBox;
 use App\Models\ChatBoxMessage;
 use App\Models\Contacts;
+use App\Models\SendingServer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -136,6 +140,24 @@ class MobileNewConversationController extends MobileController
             return $this->fail('validation_failed', 'Choose one of this business’s own numbers to send from.', 422);
         }
 
+        // Two taps / two devices racing the same first text must not fork the thread or send twice: serialise on (Business, from, to).
+        $lock = \Illuminate\Support\Facades\Cache::lock('mobile-new-conversation:' . (int) $business->id . ':' . ltrim($from, '+') . ':' . ltrim($e164, '+'), 30);
+
+        try {
+            $lock->block(10);
+        } catch (\Illuminate\Contracts\Cache\LockTimeoutException) {
+            return $this->fail('busy', 'This message is already being sent. Try again in a moment.', 409);
+        }
+
+        try {
+            return $this->startThread($request, $business, $actorId, $from, $e164, $body);
+        } finally {
+            $lock->release();
+        }
+    }
+
+    private function startThread(Request $request, Business $business, int $actorId, string $from, string $e164, string $body): JsonResponse
+    {
         $writer = app(ConversationHistoryWriter::class);
         $box = $writer->conversationFor($business, $from, $e164);
 
@@ -183,20 +205,64 @@ class MobileNewConversationController extends MobileController
             ->header('Cache-Control', 'no-store');
     }
 
-    /** @return list<array{number: string, label: string, primary: bool}> */
+    /**
+     * Every number this Business may start a text from, primary first: its managed numbers AND, for an Agency's own Business only,
+     * the agency's own connected Telnyx (BYO) numbers. Both are resolved by the same resolvers the send path uses — the BYO list is
+     * {@see AgencyByoSender::isOwnBusiness()} + {@see AgencyByoSender::sendReadiness()}, never a client Business and never an
+     * unusable channel — so a number is offered only if a send from it can actually be routed. No provider call is made here.
+     *
+     * @return list<array{number: string, label: string, primary: bool, kind: string}>
+     */
     private function senderNumbers(Business $business): array
     {
-        $identity = app(BusinessMessagingIdentityResolver::class)->resolveForBusiness($business);
+        $rows = [];
 
-        if ($identity === null) {
-            return [];
+        $byoDefault = AgencyByoSender::selectedChannel($business);
+
+        if ($byoDefault !== null) {
+            $channels = AgencyProspectingChannel::query()
+                ->where('workspace_id', (int) $business->workspace_id)
+                ->where('provider', SendingServer::TYPE_TELNYX)
+                ->where('status', AgencyProspectingChannel::STATUS_ACTIVE)
+                ->with('sendingServer')->orderBy('id')->get();
+
+            foreach ($channels as $channel) {
+                $number = E164Normalizer::normalize((string) $channel->sender_number);
+
+                if ($number === null || ! AgencyByoSender::sendReadiness($channel)['ok']) {
+                    continue;
+                }
+
+                $rows[$number] = ['number' => $number, 'label' => $this->pretty($number), 'primary' => (int) $channel->id === (int) $byoDefault->id, 'kind' => 'byo'];
+            }
         }
 
-        return BusinessMessagingNumber::query()->where('business_messaging_identity_id', $identity->id)
-            ->where('status', BusinessMessagingNumberStatus::Active->value)->orderByDesc('is_primary')->orderBy('id')->get()
-            ->map(fn (BusinessMessagingNumber $n) => [
-                'number' => (string) $n->phone_number, 'label' => $this->pretty((string) $n->phone_number), 'primary' => (bool) $n->is_primary,
-            ])->values()->all();
+        $identity = app(BusinessMessagingIdentityResolver::class)->resolveForBusiness($business);
+
+        if ($identity !== null) {
+            $managed = BusinessMessagingNumber::query()->where('business_messaging_identity_id', $identity->id)
+                ->where('status', BusinessMessagingNumberStatus::Active->value)->orderByDesc('is_primary')->orderBy('id')->get();
+
+            foreach ($managed as $n) {
+                $number = E164Normalizer::normalize((string) $n->phone_number) ?? (string) $n->phone_number;
+                // The agency's chosen BYO sender is the primary; a managed number is primary only when no BYO sender is in play.
+                $rows[$number] ??= ['number' => $number, 'label' => $this->pretty($number), 'primary' => $byoDefault === null && (bool) $n->is_primary, 'kind' => 'managed'];
+            }
+        }
+
+        $list = array_values($rows);
+        usort($list, fn (array $a, array $b) => ($b['primary'] <=> $a['primary']));
+
+        // Exactly one primary, always the first row.
+        foreach ($list as $i => $row) {
+            $list[$i]['primary'] = $i === 0 && $row['primary'];
+        }
+
+        if ($list !== [] && ! $list[0]['primary']) {
+            $list[0]['primary'] = true;
+        }
+
+        return $list;
     }
 
     private function e164(string $raw): ?string
