@@ -48,15 +48,24 @@ class CrmPipelineDependencies
             $blocking[] = ['kind' => 'automation', 'name' => $workflow['name'], 'url' => $workflow['url']];
         }
 
-        // A form whose CURRENT version opens its opportunities in this pipeline. Older
-        // versions are history (submissions keep the pipeline they were made against).
+        // A form whose CURRENT version opens its opportunities in this pipeline, or whose OLDER version does while a
+        // questionnaire already started on it is still open (unfinished and unexpired): that visitor stays pinned to the
+        // older version, so archiving its pipeline would silently skip their deal. Other older versions are history.
         $forms = DB::table('forms')
-            ->join('form_versions', function ($join): void {
-                $join->on('form_versions.form_id', '=', 'forms.id')->on('form_versions.version', '=', 'forms.current_version');
-            })
+            ->join('form_versions', 'form_versions.form_id', '=', 'forms.id')
             ->where('forms.business_id', $business->id)
             ->where('forms.lifecycle_state', '!=', 'inactive')
             ->where('form_versions.opportunity_pipeline_id', $pipeline->id)
+            ->where(function ($query): void {
+                $query->whereColumn('form_versions.version', 'forms.current_version')
+                    ->orWhereExists(function ($sessions): void {
+                        $sessions->selectRaw('1')->from('form_sessions')
+                            ->whereColumn('form_sessions.form_version_id', 'form_versions.id')
+                            ->whereNull('form_sessions.finalized_at')
+                            ->where('form_sessions.expires_at', '>', now());
+                    });
+            })
+            ->distinct()
             ->get(['forms.uid', 'forms.name']);
 
         foreach ($forms as $form) {
