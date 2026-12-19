@@ -46,4 +46,4 @@ export type NativeDeps = {
 };
 
 /** What a PushKit / FCM wake-up carries that we trust: only an id to key the OS call screen, and the number for the first paint. */
-export type WakePayload = { uuid: string; number: string | null; name: string | null; raw: unknown };
+export type WakePayload = { uuid: string; number: string | null; name: string | null; raw: unknown; /** Started by the app itself because an invitation arrived on the open line with no wake-up push: adopt that invitation at once. */ orphan?: boolean };

@@ -1,10 +1,13 @@
 package com.motiongrove.mobile.calls
 
+import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
+import android.media.RingtoneManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.telecom.CallAudioState
@@ -128,9 +131,25 @@ internal object CallEngine {
         // Register with Telecom (best effort) and ALWAYS show our own UI: a refusal or a missing callback must not silence the ring.
         TelecomGlue.addIncoming(app, created)
         CallNotifications.showRinging(app, created)
+        // With MotionGrove open in front, Android only shows a small heads-up for a full-screen call notification. Open the call screen
+        // ourselves so an incoming call is never missed while the app is in use.
+        Ringer.start(app)
+        val front = appInForeground()
+        Crumbs.add(app, if (front) "app in front: opening the call screen" else "app not in front: heads-up and full-screen notification")
+        if (front) {
+            main.post {
+                try { app.startActivity(Intent(app, CallActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)) } catch (_: Throwable) { }
+            }
+        }
         changed()
         return true
     }
+
+    private fun appInForeground(): Boolean = try {
+        val info = ActivityManager.RunningAppProcessInfo()
+        ActivityManager.getMyMemoryState(info)
+        info.importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
+    } catch (_: Throwable) { false }
 
     /** Telecom created the connection for the call. */
     fun attach(callId: String, c: MgConnection) {
@@ -175,6 +194,7 @@ internal object CallEngine {
             timeout = t
             main.postDelayed(t, ANSWER_TIMEOUT_MS)
         }
+        Ringer.stop()
         e.connection?.setActive()
         takeAudio(app)
         CallNotifications.showOngoing(app, e)
@@ -290,6 +310,7 @@ internal object CallEngine {
         val c = e.connection
         e.connection = null
         if (c != null) { try { c.setDisconnected(DisconnectCause(cause)); c.destroy() } catch (_: Throwable) { } }
+        Ringer.stop()
         CallNotifications.cancel(app)
         releaseAudio(app)
         changed()
@@ -344,5 +365,32 @@ internal object CallEngine {
                 } catch (_: Throwable) { }
             }, 400)
         } catch (_: Throwable) { }
+    }
+}
+
+/**
+ * Plays the phone's ringtone itself while a call rings. The notification channel's sound is not enough: Samsung and the user's own channel
+ * settings can silence it. Respects the ringer switch: silent and vibrate modes stay quiet.
+ */
+internal object Ringer {
+    private var ringtone: android.media.Ringtone? = null
+
+    @Synchronized fun start(ctx: Context) {
+        stop()
+        try {
+            val am = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            if (am.ringerMode != AudioManager.RINGER_MODE_NORMAL) { Crumbs.add(ctx, "ringtone skipped: phone is on silent or vibrate"); return }
+            val r = RingtoneManager.getRingtone(ctx, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)) ?: run { Crumbs.add(ctx, "ringtone skipped: none available"); return }
+            r.audioAttributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) r.isLooping = true
+            r.play()
+            ringtone = r
+            Crumbs.add(ctx, "ringtone started")
+        } catch (e: Throwable) { Crumbs.add(ctx, "ringtone failed: " + e.javaClass.simpleName) }
+    }
+
+    @Synchronized fun stop() {
+        try { ringtone?.stop() } catch (_: Throwable) { }
+        ringtone = null
     }
 }

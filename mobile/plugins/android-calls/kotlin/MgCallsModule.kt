@@ -100,6 +100,16 @@ class MgCallsModule(private val rc: ReactApplicationContext) : ReactContextBaseJ
     @ReactMethod
     fun showIncoming(callId: String, number: String?, name: String?, business: String?) {
         CallEngine.show(rc, callId, number, name, business)
+        // The app is open in front (it has a resumed screen): put the call screen on top of it. Android only shows a small banner for a
+        // call notification while an app is in use, and a missed banner is a missed call.
+        val act = rc.currentActivity
+        val cur = CallEngine.current
+        if (act != null && cur != null && cur.callId.equals(callId, ignoreCase = true) && cur.state == CallEngine.State.RINGING) {
+            Crumbs.add(rc, "app in front (screen resumed): opening the call screen")
+            Handler(Looper.getMainLooper()).post {
+                try { act.startActivity(Intent(act, CallActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP)) } catch (_: Throwable) { }
+            }
+        }
     }
 
     @ReactMethod
@@ -159,7 +169,7 @@ class MgCallsModule(private val rc: ReactApplicationContext) : ReactContextBaseJ
             val nm = rc.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             CallNotifications.ensureChannels(rc)
             val ringChannelOk = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                (nm.getNotificationChannel("mg_calls_incoming_v1")?.importance ?: NotificationManager.IMPORTANCE_HIGH) != NotificationManager.IMPORTANCE_NONE
+                (nm.getNotificationChannel(CallNotifications.CHANNEL_RING)?.importance ?: NotificationManager.IMPORTANCE_HIGH) != NotificationManager.IMPORTANCE_NONE
             } else true
             val map = Arguments.createMap().apply {
                 putString("mode", CallsConfig.mode(rc))

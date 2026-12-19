@@ -20,7 +20,8 @@ import com.motiongrove.mobile.R
  * and vibration (channel settings, so the person's own sound / Do Not Disturb choices apply), and the ongoing-call notification.
  */
 internal object CallNotifications {
-    const val CHANNEL_RING = "mg_calls_incoming_v1"
+    // v2: silent on purpose. The ringtone is played by CallEngine's Ringer, so a channel the user or the phone has muted cannot silence a call.
+    const val CHANNEL_RING = "mg_calls_incoming_v2"
     const val CHANNEL_ONGOING = "mg_calls_ongoing_v1"
     const val ID = 4207
     const val ACTION_ANSWER = "com.motiongrove.mobile.calls.ANSWER"
@@ -35,10 +36,7 @@ internal object CallNotifications {
         if (nm.getNotificationChannel(CHANNEL_RING) == null) {
             val ring = NotificationChannel(CHANNEL_RING, "Incoming calls", NotificationManager.IMPORTANCE_HIGH).apply {
                 description = "Rings when a customer calls your business"
-                setSound(
-                    RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE),
-                    AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build(),
-                )
+                setSound(null, null)
                 enableVibration(true)
                 vibrationPattern = longArrayOf(0, 900, 700, 900, 700)
                 lockscreenVisibility = Notification.VISIBILITY_PUBLIC
