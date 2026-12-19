@@ -76,7 +76,7 @@ export type ChangeType = 'received' | 'outbound' | 'status' | 'read';
 export type ConversationChange = { type: ChangeType; business_uid: string; conversation_uid: string };
 
 export type ContactHit = { uid: string; name: string | null; phone: string };
-export type SenderNumber = { number: string; label: string; primary: boolean };
+export type SenderNumber = { number: string; label: string; primary: boolean; kind?: 'managed' | 'byo' };
 export type StartedConversation = { conversation_uid: string; send_uid: string; status: SendStatus };
 
 export type EmailThreadSummary = { key: string; subject: string; counterpart: string; preview: string; direction: Direction; count: number; unread: boolean; at: string };

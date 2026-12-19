@@ -29,6 +29,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
+use Tests\Feature\AgencyOutreach\Concerns\BuildsAgencyByoChannels;
 use Tests\Feature\Automations\Concerns\CreatesAutomationFixtures;
 use Tests\Feature\Messaging\Concerns\CreatesMessagingFixtures;
 use Tests\Feature\Workspace\Concerns\CreatesCustomerContextFixtures;
@@ -45,6 +46,7 @@ class MobileMessagingTest extends TestCase
         CreatesAutomationFixtures::platformAdminId insteadof CreatesCustomerContextFixtures;
     }
     use CreatesMessagingFixtures;
+    use BuildsAgencyByoChannels;
     use RefreshDatabase;
 
     private const PERSON = '14155552671';
@@ -659,5 +661,140 @@ class MobileMessagingTest extends TestCase
         $this->assertSame('Ricardo', $rows[$person->uid]['display_name']);
         $this->assertNull($rows[$bare->uid]['display_name'], 'No contact → the app shows the number; nothing is invented.');
         $this->assertSame('Sunrise Photo Booths', $this->mobile($token, 'GET', $this->path($workspace, $business, "conversations/{$named->uid}"))->assertOk()->json('data.conversation.display_name'));
+    }
+
+    // ---- New message: sender list for managed + Agency BYO numbers -----------------------------------------------
+
+    /** Telnyx is mocked precisely here (the suite-wide catch-all fake would swallow the request). */
+    private function freshTelnyxFake(): void
+    {
+        Http::swap(new \Illuminate\Http\Client\Factory());
+        $this->fakeTelnyx();
+        Http::preventStrayRequests();
+    }
+
+    private function senderList(string $token, Workspace $w, Business $b): \Illuminate\Testing\TestResponse
+    {
+        return $this->mobile($token, 'GET', $this->path($w, $b, 'senders'))->assertOk();
+    }
+
+    public function test_senders_for_a_plain_managed_business_are_its_managed_numbers_only(): void
+    {
+        [$owner, $business, $workspace] = $this->managedTenant();
+
+        $rows = $this->senderList($this->tokenFor($owner), $workspace, $business)->json('data');
+
+        $this->assertCount(1, $rows);
+        $this->assertSame(['+14155550199', true, 'managed'], [$rows[0]['number'], $rows[0]['primary'], $rows[0]['kind']]);
+    }
+
+    public function test_senders_for_an_agency_list_every_ready_byo_number_and_the_managed_one_with_the_chosen_sender_primary(): void
+    {
+        [$owner, $business, $workspace] = $this->managedTenant();
+        $default = $this->byoChannel($workspace, ['sender' => '12025552000', 'default' => true]);
+        $this->byoChannel($workspace, ['sender' => '12025552001', 'like' => $default]);
+        $this->byoChannel($workspace, ['sender' => '12025552002', 'like' => $default, 'status' => \App\Models\AgencyProspectingChannel::STATUS_DISABLED]);
+        $this->byoChannel($workspace, ['sender' => '12025552003', 'like' => $default, 'verified' => null]);
+        // Another agency's default channel is never offered here.
+        $foreign = Workspace::create(['name' => 'Other agency', 'owner_user_id' => $owner->user_id, 'is_active' => true]);
+        $this->byoChannel($foreign, ['sender' => '12025559999', 'default' => true]);
+
+        $rows = $this->senderList($this->tokenFor($owner), $workspace, $business)->json('data');
+
+        $this->assertSame(['+12025552000', '+12025552001', '+14155550199'], array_column($rows, 'number'));
+        $this->assertSame(['byo', 'byo', 'managed'], array_column($rows, 'kind'));
+        $this->assertSame([true, false, false], array_column($rows, 'primary'), 'exactly one primary, the chosen sender, first');
+    }
+
+    public function test_an_agency_with_only_byo_numbers_gets_them_and_can_text_a_saved_contact_and_an_unsaved_number_once_each(): void
+    {
+        [$owner, $business, $workspace, $identity] = $this->managedTenant();
+        DB::table('business_messaging_identities')->where('id', $identity->id)->update(['status' => 'archived']);
+        $default = $this->byoChannel($workspace, ['sender' => '12025552000', 'default' => true]);
+        $second = $this->byoChannel($workspace, ['sender' => '12025552001', 'like' => $default]);
+        $this->freshTelnyxFake();
+        $token = $this->tokenFor($owner);
+        $url = $this->path($workspace, $business, 'conversations');
+
+        $rows = $this->senderList($token, $workspace, $business)->json('data');
+        $this->assertSame(['+12025552000', '+12025552001'], array_column($rows, 'number'));
+        $this->assertSame('+12025552000', collect($rows)->firstWhere('primary', true)['number']);
+
+        // Unsaved number, no `from`: the primary eligible number is used, through the agency's own Telnyx account.
+        $key = (string) Str::uuid();
+        $first = $this->mobile($token, 'POST', $url, ['phone' => '+1 (202) 555-0143', 'body' => 'Hello', 'idempotency_key' => $key])->assertCreated();
+        $this->assertCount(1, $this->telnyxMessageRequests());
+        $this->assertCount(0, $this->fakeAdapter->sentRequests, 'Never the platform-paid managed path.');
+        $box = ChatBox::query()->where('uid', $first->json('data.conversation_uid'))->sole();
+        $this->assertSame('12025552000', $box->from);
+
+        // The same key replayed is not a second send or a second thread.
+        $this->mobile($token, 'POST', $url, ['phone' => '+12025550143', 'body' => 'Hello', 'idempotency_key' => $key])->assertCreated();
+        $this->assertCount(1, $this->telnyxMessageRequests());
+        $this->assertSame(1, ChatBox::query()->where('business_id', $business->id)->count());
+
+        // A different, non-default BYO sender picked explicitly: a separate thread that stays on THAT number.
+        $other = $this->mobile($token, 'POST', $url, ['phone' => '+12025550143', 'from' => '+12025552001', 'body' => 'From the other', 'idempotency_key' => (string) Str::uuid()])->assertCreated();
+        $this->assertNotSame($first->json('data.conversation_uid'), $other->json('data.conversation_uid'));
+        $this->assertSame('12025552001', ChatBox::query()->where('uid', $other->json('data.conversation_uid'))->value('from'));
+        $this->assertCount(2, $this->telnyxMessageRequests());
+        $this->assertSame('byo', DB::table('business_messaging_operations')->where('sender_number', 'like', '%2025552001')->value('transport_mode'));
+
+        // A reply in the thread keeps the sender it started on, even when the default sender is changed afterwards.
+        $default->forceFill(['is_default_sender' => false])->save();
+        $second->forceFill(['is_default_sender' => true])->save();
+        $this->reply($token, $workspace, $business, $box->fresh(), 'Follow up', (string) Str::uuid())->assertOk();
+        $this->assertCount(3, $this->telnyxMessageRequests());
+        $this->assertSame('12025552000', $box->fresh()->from);
+        $this->assertSame(2, ChatBox::query()->where('business_id', $business->id)->count());
+
+        // A saved contact works the same way.
+        $group = \App\Models\ContactGroups::query()->firstOrCreate(['business_id' => $business->id], ['customer_id' => $business->customer_id, 'name' => 'g', 'status' => true]);
+        $made = $this->mobile($token, 'POST', $this->path($workspace, $business, 'contacts'), ['phone' => '+12025550177', 'first_name' => 'Dana'])->assertCreated();
+        $this->mobile($token, 'POST', $url, ['contact_uid' => $made->json('data.uid'), 'from' => '+12025552001', 'body' => 'Hi Dana', 'idempotency_key' => (string) Str::uuid()])->assertCreated();
+        $this->assertCount(4, $this->telnyxMessageRequests());
+        $this->assertNotNull($group);
+    }
+
+    public function test_a_number_that_is_not_one_of_the_businesss_senders_is_refused_with_nothing_sent(): void
+    {
+        [$owner, $business, $workspace] = $this->managedTenant();
+        $default = $this->byoChannel($workspace, ['sender' => '12025552000', 'default' => true]);
+        $this->byoChannel($workspace, ['sender' => '12025552003', 'like' => $default, 'verified' => null]);
+        $this->freshTelnyxFake();
+
+        foreach (['+12025552003', '+12025559999'] as $from) {
+            $this->mobile($this->tokenFor($owner), 'POST', $this->path($workspace, $business, 'conversations'), ['phone' => '+12025550143', 'from' => $from, 'body' => 'x', 'idempotency_key' => (string) Str::uuid()])
+                ->assertStatus(422)->assertJsonPath('error.code', 'validation_failed');
+        }
+
+        $this->assertCount(0, $this->telnyxMessageRequests());
+        $this->assertSame(0, ChatBox::query()->where('business_id', $business->id)->count());
+    }
+
+    public function test_an_opted_out_recipient_is_refused_on_a_byo_sender_with_nothing_sent_and_no_empty_thread(): void
+    {
+        [$owner, $business, $workspace, $identity] = $this->managedTenant();
+        DB::table('business_messaging_identities')->where('id', $identity->id)->update(['status' => 'archived']);
+        $this->byoChannel($workspace, ['sender' => '12025552000', 'default' => true]);
+        $this->freshTelnyxFake();
+        Blacklists::create(['uid' => (string) Str::uuid(), 'user_id' => $business->customer_id, 'business_id' => $business->id, 'number' => '12025550143', 'reason' => 'STOP']);
+
+        $this->mobile($this->tokenFor($owner), 'POST', $this->path($workspace, $business, 'conversations'), ['phone' => '+12025550143', 'body' => 'Hi', 'idempotency_key' => (string) Str::uuid()])
+            ->assertStatus(422);
+
+        $this->assertCount(0, $this->telnyxMessageRequests());
+        $this->assertSame(0, ChatBox::query()->where('business_id', $business->id)->count());
+    }
+
+    public function test_an_unusable_chosen_byo_sender_is_reported_as_not_ready_not_as_a_provider_error(): void
+    {
+        [$owner, $business, $workspace, $identity] = $this->managedTenant();
+        DB::table('business_messaging_identities')->where('id', $identity->id)->update(['status' => 'archived']);
+        $this->byoChannel($workspace, ['sender' => '12025552000', 'default' => true, 'verified' => null]);
+
+        $this->assertSame([], $this->senderList($this->tokenFor($owner), $workspace, $business)->json('data'));
+        $this->mobile($this->tokenFor($owner), 'POST', $this->path($workspace, $business, 'conversations'), ['phone' => '+12025550143', 'body' => 'Hi', 'idempotency_key' => (string) Str::uuid()])
+            ->assertStatus(422)->assertJsonPath('error.code', 'messaging_not_ready');
     }
 }
