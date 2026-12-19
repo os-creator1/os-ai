@@ -1,0 +1,60 @@
+{
+ "slug": "photo-booth-rental",
+ "kind": "service",
+ "hero": "2018-5-12-82141B-1024x683.jpeg",
+ "intro": [
+  "A photo booth gives your guests something to do between the toast and the dance floor, and it gives you a stack of pictures that were taken by the people who love you. DJ Kue Events offers a photo booth with instant prints and fun props, and it can be added to your DJ and MC package as an upgrade.",
+  "Guests step in, grab a prop, make a face and walk away with a print. That simple loop works for every age group, which is why a booth is such a good fit for weddings, quinceañeras, graduations and birthday parties where the guest list spans kids to grandparents."
+ ],
+ "bands": [
+  {
+   "h": "What you get",
+   "p": [],
+   "list": [
+    "Instant prints, so guests leave with a keepsake from the night.",
+    "Fun props that suit the mood of your event.",
+    "A photo booth upgrade on the DJ package, so it is planned alongside your music and lighting.",
+    "Add the monogram or uplighting and the booth area looks as polished as the dance floor."
+   ],
+   "img": "2018-5-12-82141B-1024x683.jpeg",
+   "dark": false,
+   "flip": false
+  },
+  {
+   "h": "Why book it with your DJ",
+   "p": [
+    "When the music, microphone, lighting and photo booth come from one company, the schedule fits together. The booth can open when the cocktail hour ends and your MC can remind guests it is there. Setup is coordinated with the venue once, not twice.",
+    "Ask us which backdrop and print style suit your theme. Because every event is different, we confirm the details, the hours and the price when you call 352-573-9572 or send your date through the quote form."
+   ],
+   "list": [],
+   "img": "20191116_211149.jpg",
+   "dark": true,
+   "flip": true
+  },
+  {
+   "h": "Good to know",
+   "p": [
+    "The photo booth is an upgrade on top of the DJ packages and is listed on the packages page. Availability follows the calendar, so book early for popular dates."
+   ],
+   "list": [],
+   "img": null,
+   "dark": false,
+   "flip": false
+  }
+ ],
+ "faq": [
+  {
+   "q": "Do guests get prints?",
+   "a": "Yes. The booth makes instant prints, and the props are part of the fun."
+  },
+  {
+   "q": "Can I book the photo booth without a DJ?",
+   "a": "The booth is offered as an upgrade to our DJ packages. If you only want a booth, call us and we will tell you what is possible for your date."
+  },
+  {
+   "q": "How far ahead should I book?",
+   "a": "As early as you can. Weekend dates, graduation season and holidays fill first, so check your date with us before you commit to a venue timeline."
+  }
+ ],
+ "svc": "photo booth rental"
+}

@@ -1,0 +1,43 @@
+{
+ "slug": "services",
+ "kind": "hub",
+ "hero": "3901B9FF-BF6C-4A0B-8D04-5F1B908BC482.jpeg",
+ "intro": [
+  "DJ Kue Events has been spinning Tampa events since 1993, and the work has grown well past the turntables. One crew can handle the music, the microphone, the photo booth and the lighting, so the people planning your day have one call to make instead of five. Each service below has its own page, and every one of them can be booked on its own or added to a DJ package.",
+  "Tell us what kind of event you are planning and we will suggest a combination that fits it. A wedding often pairs a DJ and MC with room uplighting and a monogram on the wall; a quinceañera might add La Hora Loca; a company party might only need music and a microphone. You decide what goes in, and the plan is built with you."
+ ],
+ "bands": [
+  {
+   "h": "The services",
+   "p": [
+    "Choose a service to see what it is, how it works at an event, and what to ask us when you call."
+   ],
+   "list": [
+    "DJ services: a variety of music every guest will enjoy.",
+    "MC services: announcements and timing that keep the night moving.",
+    "Photo booth rental: instant prints and fun props.",
+    "Uplighting: color for the walls to match your theme.",
+    "Lighting décor: lighting that shapes the room.",
+    "Cold spark sparklers: cold sparks for entrances and exits.",
+    "Live musicians: live music added to the set.",
+    "La Hora Loca: the Crazy Hour with costumes and props."
+   ],
+   "img": null,
+   "dark": false,
+   "flip": false
+  },
+  {
+   "h": "Packages and add-ons",
+   "p": [
+    "Our DJ packages (Bronze, Silver and Gold Experience) are laid out on the packages page, with the room uplighting upgrade, the monogram and the photo booth upgrade listed as additional services. Pricing depends on your date, hours and what you add, so call 352-573-9572 or send a message and we will quote it for your event.",
+    "We have been doing this since 1993, averaging about 200 weddings a year, and every DJ on the team has 8 to 10 years of wedding experience. Se habla español."
+   ],
+   "list": [],
+   "img": "A758521B-AF1F-4EBB-A40A-32EB87CA4C59.jpeg",
+   "dark": true,
+   "flip": false
+  }
+ ],
+ "faq": [],
+ "cards": "services"
+}

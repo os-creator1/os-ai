@@ -1,0 +1,58 @@
+{
+ "slug": "events_quinceanera-dj",
+ "kind": "event",
+ "hero": "FF76ABBA-60F9-4F75-B4AE-169A9EED6882.jpeg",
+ "intro": [
+  "A quinceañera is one of the biggest days in a family's life, with a program of its own: the entrance, the waltz, the special dances, the toasts and then a party that runs late. DJ Kue Events brings the music, the microphone and the lighting for that program, and se habla español, so planning is comfortable for the whole family.",
+  "Our DJ sets up in the venue with a white booth that can be lit to the color of your choice, which is one of the details visible in the photo here of a quinceañera at her setup in a pink draped room with green lights."
+ ],
+ "bands": [
+  {
+   "h": "What we plan with you",
+   "p": [],
+   "list": [
+    "The entrance and the waltz, with the music and MC cues you choose.",
+    "Announcements for the court, the family and the special dances.",
+    "Dance floor lighting, uplighting in the colors of the celebration and a monogram.",
+    "La Hora Loca, the Crazy Hour with costumes and props.",
+    "Sparklers for the entrance and a photo booth with instant prints."
+   ],
+   "img": "20191116_211149.jpg",
+   "dark": false,
+   "flip": false
+  },
+  {
+   "h": "Keeping the whole family on the floor",
+   "p": [
+    "A quinceañera brings together generations, so the playlist has to move from the music of the birthday girl's friends to the songs her grandparents know. Your DJ builds that mix with you ahead of time and adjusts it on the night.",
+    "Because every DJ on our team has years of experience at family celebrations, the transitions between formal moments and the party feel natural."
+   ],
+   "list": [],
+   "img": "A758521B-AF1F-4EBB-A40A-32EB87CA4C59.jpeg",
+   "dark": true,
+   "flip": true
+  },
+  {
+   "h": "Start planning",
+   "p": [
+    "Call or message us for availability and a quote at 352-573-9572."
+   ],
+   "list": [],
+   "img": null,
+   "dark": false,
+   "flip": false
+  }
+ ],
+ "faq": [
+  {
+   "q": "Do you offer La Hora Loca?",
+   "a": "Yes. La Hora Loca, the Crazy Hour with costumes and props, is one of our services."
+  },
+  {
+   "q": "Can I plan in Spanish?",
+   "a": "Sí. Se habla español."
+  }
+ ],
+ "svc": "quinceañera DJ",
+ "topic": "sweet16"
+}

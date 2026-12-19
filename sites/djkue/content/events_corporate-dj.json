@@ -1,0 +1,58 @@
+{
+ "slug": "events_corporate-dj",
+ "kind": "event",
+ "hero": "20191221_200216.jpg",
+ "intro": [
+  "Corporate events deserve entertainment that fits the room. DJ Kue Events offers DJ, MC, photo booth and uplighting services for company parties, holiday gatherings and celebrations. Whether your event is 30 people in a restaurant or a few hundred in a ballroom, we bring the same equipment and attention as we do to a wedding.",
+  "Unlike many other DJs, we have top-of-the-line equipment and a cloud library of millions of songs. For a company event, that means music that suits a mixed room, played at a level that lets people talk."
+ ],
+ "bands": [
+  {
+   "h": "What we offer for companies",
+   "p": [],
+   "list": [
+    "Background music for arrivals and dinner, with a clear change of pace when the dancing starts.",
+    "An MC for awards, introductions, raffles and announcements.",
+    "Uplighting in your brand colors.",
+    "A photo booth with instant prints and props, a favorite at holiday parties.",
+    "A single point of contact for the day."
+   ],
+   "img": "Blue-Uplights-for-weddings-e1418841134463.jpeg",
+   "dark": false,
+   "flip": false
+  },
+  {
+   "h": "How we plan it",
+   "p": [
+    "We ask about the program: who speaks, when food is served, which awards are given and how long each part runs. The MC works from that schedule so that the event stays on time.",
+    "Tell us your venue, your date and the tone you want, from relaxed to high-energy."
+   ],
+   "list": [],
+   "img": "C1042017-F8CE-44CB-9414-E572FC147EF3.jpeg",
+   "dark": true,
+   "flip": true
+  },
+  {
+   "h": "Get a quote",
+   "p": [
+    "Call 352-573-9572 or write events@dj-kue.com with the date, venue and guest count."
+   ],
+   "list": [],
+   "img": null,
+   "dark": false,
+   "flip": false
+  }
+ ],
+ "faq": [
+  {
+   "q": "Can you set up uplighting in our company colors?",
+   "a": "Yes. Room uplighting gives color for the walls to match your theme, and your brand colors work as well as wedding colors."
+  },
+  {
+   "q": "Do you provide a microphone for speeches?",
+   "a": "Yes. Our DJ/MC service covers announcements and sound for speeches."
+  }
+ ],
+ "svc": "corporate event DJ",
+ "topic": ""
+}

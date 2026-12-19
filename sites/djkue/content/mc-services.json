@@ -1,0 +1,57 @@
+{
+ "slug": "mc-services",
+ "kind": "service",
+ "hero": "C1042017-F8CE-44CB-9414-E572FC147EF3.jpeg",
+ "intro": [
+  "A great night depends on more than good music. Someone has to introduce the wedding party, call the family to the floor, tell guests when dinner is served and make sure the toasts land at the right moment. That person is the master of ceremonies, and at DJ Kue Events the DJ and the MC are one team.",
+  "Our MC work is built around your timeline. You tell us how the night should flow, and we carry it out: clear announcements, a steady pace and a calm voice when something shifts. One of our clients wrote that what mattered most to them was a DJ who keeps the bride and groom informed, and that is exactly how we approach the job."
+ ],
+ "bands": [
+  {
+   "h": "What an MC does for you",
+   "p": [],
+   "list": [
+    "Introduces the wedding party, the couple and the parents.",
+    "Announces the key moments: first dance, dinner, cake, bouquet and farewell.",
+    "Keeps speeches and toasts to the schedule you set.",
+    "Handles guest announcements, raffles and games when you want them.",
+    "Works hand in hand with your planner, venue coordinator and photographer."
+   ],
+   "img": "C1042017-F8CE-44CB-9414-E572FC147EF3.jpeg",
+   "dark": false,
+   "flip": false
+  },
+  {
+   "h": "Built with you, not read from a script",
+   "p": [
+    "We start with the order of events and who should be named, then we check pronunciations. Anything you want to say a certain way, we write down. If you would like a light touch with few announcements, or a lively host who gets people moving, tell us and the MC style follows.",
+    "Because the DJ is also the MC, the transitions between talking and music are smooth. There is no hand-off between two vendors and no gap while a microphone is passed around."
+   ],
+   "list": [],
+   "img": "112C3799-DDD4-48A2-B0AA-0FC77C536941.jpeg",
+   "dark": true,
+   "flip": true
+  },
+  {
+   "h": "For weddings and beyond",
+   "p": [
+    "MC services are part of the DJ packages and also useful at graduations, quinceañeras, sweet sixteens and company events. See our events pages for how each celebration usually runs."
+   ],
+   "list": [],
+   "img": null,
+   "dark": false,
+   "flip": false
+  }
+ ],
+ "faq": [
+  {
+   "q": "Is the MC included with the DJ?",
+   "a": "Yes. Our DJ packages are DJ/MC packages, so the person playing the music is also the one on the microphone."
+  },
+  {
+   "q": "Can I give you a timeline and a list of names?",
+   "a": "Please do. We build the announcements from your timeline and confirm how to pronounce every name beforehand."
+  }
+ ],
+ "svc": "MC services"
+}

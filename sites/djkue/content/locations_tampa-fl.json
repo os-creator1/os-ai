@@ -1,0 +1,28 @@
+{
+ "slug": "locations_tampa-fl",
+ "kind": "city",
+ "hero": "112C3799-DDD4-48A2-B0AA-0FC77C536941.jpeg",
+ "intro": [
+  "Tampa is home. DJ Kue Events is a Tampa company, and Tampa events are what we have been spinning since 1993. If you are planning a wedding, a birthday or a corporate party in the city, you are working with a local crew that knows how the rooms here sound and where the loading doors are.",
+  "Tampa's event spaces range from historic riverfront buildings and a downtown bank turned venue to garden clubs on the water and hotel ballrooms. Each one suits a different kind of lighting plan, which is something we talk through when you tell us your venue: a brick hall takes uplighting differently from a white ballroom.",
+  "Because Tampa is where we are based, a Tampa date is the easiest to plan: there is no long drive on the day, and we can talk through your room in person if that helps. Hotel ballrooms downtown, garden-club lawns on the water and historic halls in Tampa Heights each suit a different mix of DJ booth, uplighting and sparklers, and we help you choose."
+ ],
+ "bands": [],
+ "faq": [
+  {
+   "q": "Is DJ Kue Events based in Tampa?",
+   "a": "Yes. DJ Kue Events is a Tampa, Florida company and has spun Tampa events since 1993."
+  },
+  {
+   "q": "Do you know Tampa venues?",
+   "a": "We play events across Tampa. Tell us the venue and the date and we will talk through the setup, the power and the best spot for the DJ booth."
+  }
+ ],
+ "city": "Tampa",
+ "slug_short": "tampa-fl",
+ "nearby": [
+  "brandon-fl",
+  "st-petersburg-fl",
+  "clearwater-fl"
+ ]
+}

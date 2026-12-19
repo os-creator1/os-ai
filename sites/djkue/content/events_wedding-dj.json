@@ -1,0 +1,62 @@
+{
+ "slug": "events_wedding-dj",
+ "kind": "event",
+ "hero": "112C3799-DDD4-48A2-B0AA-0FC77C536941.jpeg",
+ "intro": [
+  "Your wedding should be customized for you. At DJ Kue Events, all of the music and production is catered to what you want, because you work thoroughly with your DJ throughout the entire process. We guarantee the perfect variety of music that all of your guests will enjoy.",
+  "We have been in business since 1993 and average about 200 weddings a year, with each DJ averaging 8 to 10 years of experience at weddings. That is a lot of first dances, and it means few surprises on your day."
+ ],
+ "bands": [
+  {
+   "h": "What we bring to a wedding",
+   "p": [],
+   "list": [
+    "A DJ and MC who keep the couple informed from the first announcement to the last song.",
+    "Dance floor lighting, and uplighting in the colors of your wedding.",
+    "A monogram on the wall or floor, free with the Silver and Gold packages.",
+    "Cold spark sparklers for the entrance, first dance or exit.",
+    "A photo booth with instant prints, live musicians and La Hora Loca when you want them."
+   ],
+   "img": "B4465A6F-2DD6-464C-9356-C1374CF83CAC.jpeg",
+   "dark": false,
+   "flip": false
+  },
+  {
+   "h": "What couples write",
+   "p": [
+    "A client from a wedding we played wrote that the most important thing was a DJ who kept the bride and groom informed, and that he was on time, courteous and attentive. Another called us professional, accommodating and lots of fun, with music that was diverse enough for everyone.",
+    "A third said we kept guests on their feet and moving during the reception and handled on-the-spot requests."
+   ],
+   "list": [],
+   "img": "5E087393-2024-4ED8-A606-303DE3D31123.jpeg",
+   "dark": true,
+   "flip": true
+  },
+  {
+   "h": "Plan yours",
+   "p": [
+    "Choose a Bronze, Silver or Gold DJ package and add what you like, or tell us your vision and we will suggest a combination. Call 352-573-9572 with your date."
+   ],
+   "list": [],
+   "img": null,
+   "dark": false,
+   "flip": false
+  }
+ ],
+ "faq": [
+  {
+   "q": "How many weddings do you do each year?",
+   "a": "On average, about 200 weddings a year, and each of our DJs has 8 to 10 years of wedding experience."
+  },
+  {
+   "q": "Can we choose the music?",
+   "a": "Yes. You work with your DJ throughout the process, so the music and the production match what you want."
+  },
+  {
+   "q": "Do you do ceremonies and receptions?",
+   "a": "We run the music and the microphone for your event. Tell us your timeline, including any ceremony, when you call and we will confirm what we can cover."
+  }
+ ],
+ "svc": "wedding DJ",
+ "topic": "wedding"
+}

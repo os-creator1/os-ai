@@ -1,0 +1,57 @@
+{
+ "slug": "lighting-decor",
+ "kind": "service",
+ "hero": "9C7D2C35-8A25-47D4-935F-AC1EC631AFAA.jpeg",
+ "intro": [
+  "Lighting décor is everything beyond the wall wash: the lights that give a room its shape and its energy. At DJ Kue Events that means dance floor lighting on every DJ package, lit totems with moving heads on the Gold Experience, and monograms that put your names or initials on a wall or the dance floor.",
+  "A good lighting plan makes a venue look designed. It pulls the eye toward the dance floor, flatters the people standing in it and gives photographers something beautiful to work with."
+ ],
+ "bands": [
+  {
+   "h": "Lighting we offer",
+   "p": [],
+   "list": [
+    "Dance floor lighting, included in the Bronze, Silver and Gold DJ packages.",
+    "Lit totems with moving heads, part of the Gold Experience.",
+    "A white DJ booth lit to the color of your choice.",
+    "A monogram, free with the Silver and Gold packages and available as an additional service.",
+    "Pink spotlights over a red carpet for an entrance that feels like an arrival."
+   ],
+   "img": "9F8E9083-ED54-4733-B2CF-CA2C666F4522.jpeg",
+   "dark": false,
+   "flip": false
+  },
+  {
+   "h": "The monogram",
+   "p": [
+    "A monogram is a projection of your initials or names, like the Cody and Tiffany design pictured here, cast on a wall or the floor. It makes a small, personal detail out of an ordinary room and photographs well in the background of the first dance.",
+    "Tell us the date, the names and the style you like, and we will plan the design with you."
+   ],
+   "list": [],
+   "img": "9C7D2C35-8A25-47D4-935F-AC1EC631AFAA.jpeg",
+   "dark": true,
+   "flip": true
+  },
+  {
+   "h": "Planning the whole room",
+   "p": [
+    "Lighting works best when it is planned with the music and the uplighting. Pair it with our uplighting service for wall color, and ask us about sparklers if you want a bright moment at the entrance or exit."
+   ],
+   "list": [],
+   "img": null,
+   "dark": false,
+   "flip": false
+  }
+ ],
+ "faq": [
+  {
+   "q": "What does a monogram cost?",
+   "a": "The Silver and Gold packages include a free monogram. It is also listed as an additional service for the Bronze package; call for a quote."
+  },
+  {
+   "q": "What are lit totems?",
+   "a": "They are lit stands with moving heads that add motion and color around the dance floor, part of our Gold Experience package."
+  }
+ ],
+ "svc": "lighting décor"
+}

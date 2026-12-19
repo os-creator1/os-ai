@@ -1,0 +1,57 @@
+{
+ "slug": "events_sweet-16-dj",
+ "kind": "event",
+ "hero": "20191116_211149.jpg",
+ "intro": [
+  "A sweet sixteen is a big birthday for the guest of honor and a big night for her friends and family. Our job is to keep everyone happy: the birthday girl, her friends, the parents and the grandparents. DJ Kue Events provides the music, the MC, the lights and the energy.",
+  "A parent who hired us for a sweet sixteen wrote that everything was a success, and that we did an excellent job with the music, animating the party and keeping everyone happy, especially the birthday girl."
+ ],
+ "bands": [
+  {
+   "h": "What we do at a sweet sixteen",
+   "p": [],
+   "list": [
+    "Music the guest of honor and her friends actually want to dance to.",
+    "An MC who animates the party, runs the special moments and keeps things on time.",
+    "Dance floor lighting and uplighting in her colors, plus a monogram.",
+    "A photo booth with instant prints, and La Hora Loca for a high-energy hour."
+   ],
+   "img": "20191116_211149.jpg",
+   "dark": false,
+   "flip": false
+  },
+  {
+   "h": "Planning with the birthday girl",
+   "p": [
+    "The best sweet sixteens are planned with the person they are for. We are happy to talk to the parents and to the birthday girl about her song list, the special dances and any surprises.",
+    "Tell us the theme and the colors and we will build the lighting around them."
+   ],
+   "list": [],
+   "img": "A758521B-AF1F-4EBB-A40A-32EB87CA4C59.jpeg",
+   "dark": true,
+   "flip": true
+  },
+  {
+   "h": "Check your date",
+   "p": [
+    "Call 352-573-9572 or send your date using the quote form. We will answer with availability and a quote."
+   ],
+   "list": [],
+   "img": null,
+   "dark": false,
+   "flip": false
+  }
+ ],
+ "faq": [
+  {
+   "q": "Can the birthday girl choose the music?",
+   "a": "Yes. The songs and the special moments are planned with you, so the party reflects her taste."
+  },
+  {
+   "q": "Do you offer a photo booth?",
+   "a": "Yes. A photo booth with instant prints and fun props is an upgrade for any event."
+  }
+ ],
+ "svc": "sweet 16 DJ",
+ "topic": "sweet16"
+}

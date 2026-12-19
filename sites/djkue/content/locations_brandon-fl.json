@@ -1,0 +1,27 @@
+{
+ "slug": "locations_brandon-fl",
+ "kind": "city",
+ "hero": "5E087393-2024-4ED8-A606-303DE3D31123.jpeg",
+ "intro": [
+  "Brandon is just east of Tampa, in Hillsborough County, and it has a mix of hotel ballrooms, event halls and farm-style venues, along with plenty of backyard and community parties. DJ Kue Events provides the music, MC, lighting and photo booth for celebrations of every size here.",
+  "A Brandon party might be a quinceañera in a banquet hall, a graduation in a backyard or a wedding on a farm. Each one needs a slightly different setup, and we plan it with you.",
+  "Many Brandon celebrations are family-sized and bilingual, and we are glad to run the night in English, Spanish or both. Quinceañeras, graduation parties and weddings here often blend generations, so the music plan matters more than the room: tell us the songs the grandparents love and the ones the teenagers will request, and we will build the set around both."
+ ],
+ "bands": [],
+ "faq": [
+  {
+   "q": "Do you do parties in Brandon?",
+   "a": "Yes. Call 352-573-9572 with the venue and the date and we will confirm availability."
+  },
+  {
+   "q": "Can you play a backyard party?",
+   "a": "Tell us about the space, the power and the number of guests, and we will recommend a setup."
+  }
+ ],
+ "city": "Brandon",
+ "slug_short": "brandon-fl",
+ "nearby": [
+  "tampa-fl",
+  "spring-hill-fl"
+ ]
+}

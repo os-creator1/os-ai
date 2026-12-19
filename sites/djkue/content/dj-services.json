@@ -1,0 +1,61 @@
+{
+ "slug": "dj-services",
+ "kind": "service",
+ "hero": "20191221_200216.jpg",
+ "intro": [
+  "The DJ is the heart of what we do. At DJ Kue Events, our number one priority is making sure you and all of your guests have a great time, and that starts with the music. We bring top-of-the-line equipment and a cloud library of millions of songs, so a request on the night is something we can say yes to rather than something we have to write down for next time.",
+  "Every DJ on our team has 8 to 10 years of wedding experience. You work with your DJ directly on the music and the production, and together you build a plan: the songs you cannot live without, the songs you never want to hear, and the moments that need the right track."
+ ],
+ "bands": [
+  {
+   "h": "What your DJ handles",
+   "p": [],
+   "list": [
+    "Music for the whole event, mixed so there is something for every generation in the room.",
+    "A planning conversation before the date, so the music and production are built around what you want.",
+    "Sound for speeches and toasts, with the microphone handled by your MC.",
+    "Requests from your guests, taken on the night and worked into the set.",
+    "A white DJ booth that can be lit to the color of your choice, depending on the package."
+   ],
+   "img": "3901B9FF-BF6C-4A0B-8D04-5F1B908BC482.jpeg",
+   "dark": false,
+   "flip": false
+  },
+  {
+   "h": "Reading the room",
+   "p": [
+    "A good set is not a playlist played in order. It is a series of small decisions: when to pull the energy up, when to let a slow song breathe, when a quiet room needs a familiar chorus. Our DJs have spent years at weddings, birthdays, graduations and company parties, and that experience shows in the pacing.",
+    "If you want to see what the crowd is asking for in general, the DJ Intelligence charts are a handy place to browse the songs DJs are requested most, and you are welcome to send us your own must-play and do-not-play lists."
+   ],
+   "list": [],
+   "img": "A758521B-AF1F-4EBB-A40A-32EB87CA4C59.jpeg",
+   "dark": true,
+   "flip": true
+  },
+  {
+   "h": "Pair it with the rest of the night",
+   "p": [
+    "Most clients add a microphone and master-of-ceremonies work, room lighting or a photo booth to the DJ set. See our MC services, uplighting and photo booth pages, or compare the Bronze, Silver and Gold DJ packages on the packages page."
+   ],
+   "list": [],
+   "img": null,
+   "dark": false,
+   "flip": false
+  }
+ ],
+ "faq": [
+  {
+   "q": "How many hours of music are included?",
+   "a": "Our Bronze, Silver and Gold Experience DJ packages each include up to 5 hours of music. Call 352-573-9572 if you need more or less time."
+  },
+  {
+   "q": "Can guests make requests?",
+   "a": "Yes. Your DJ takes requests on the night and works them into the set, alongside the must-play and do-not-play lists you give us beforehand."
+  },
+  {
+   "q": "Do you speak Spanish?",
+   "a": "Sí. Se habla español, so you can plan your event with us in English or Spanish."
+  }
+ ],
+ "svc": "DJ services"
+}
