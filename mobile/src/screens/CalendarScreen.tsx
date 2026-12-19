@@ -44,7 +44,8 @@ export function CalendarScreen() {
   const [selected, setSelected] = useState(() => todayInZone(deviceZone(FALLBACK_TZ)));
   // The week the strip is showing. Swiping moves this; tapping a day moves `selected`.
   const [weekStart, setWeekStart] = useState(() => weekStartOf(todayInZone(deviceZone(FALLBACK_TZ))));
-  const [dotDays, setDotDays] = useState<Set<string>>(() => new Set());
+  // uid → the day it falls on, for every booking seen in the weeks around the strip; the dots under each day count these (up to three).
+  const [dotAppts, setDotAppts] = useState<Map<string, string>>(() => new Map());
   const [dotsKey, setDotsKey] = useState(0);
   const loadedWeeks = useRef(new Set<string>());
   const [items, setItems] = useState<Appointment[] | null>(null);
@@ -82,7 +83,7 @@ export function CalendarScreen() {
     return () => { live = false; };
   }, [api, scope, selected, dotsKey]);
 
-  function resetDots() { loadedWeeks.current = new Set(); setDotDays(new Set()); setDotsKey((k) => k + 1); }
+  function resetDots() { loadedWeeks.current = new Set(); setDotAppts(new Map()); setDotsKey((k) => k + 1); }
 
   // Appointment dots for the week on screen and the weeks either side, fetched only when first needed.
   useEffect(() => {
@@ -95,7 +96,7 @@ export function CalendarScreen() {
     wanted.forEach((w) => marked.add(w));
     api.appointments(scope, addDays(from, -1), addDays(to, 1)).then((r) => {
       if (marked !== loadedWeeks.current) return; // the business changed or the list was refreshed meanwhile
-      setDotDays((prev) => { const n = new Set(prev); r.data.filter((a) => a.status !== 'cancelled').forEach((a) => n.add(ymdInZone(a.start_at, tz))); return n; });
+      setDotAppts((prev) => { const n = new Map(prev); r.data.filter((a) => a.status !== 'cancelled').forEach((a) => n.set(a.uid, ymdInZone(a.start_at, tz))); return n; });
     }).catch(() => { wanted.forEach((w) => marked.delete(w)); });
   }, [api, scope, weekStart, tz, dotsKey]);
 
@@ -103,7 +104,8 @@ export function CalendarScreen() {
   const callContact = (a: Appointment) => { if (a.contact && calls) void calls.place({ contact_uid: a.contact.uid }, { name: a.contact.name, phone: a.contact.phone }); };
   const live = (items ?? []).filter((a) => a.status !== 'cancelled');
   const today = todayInZone(tz);
-  const dots = new Set([...dotDays, ...live.map((a) => ymdInZone(a.start_at, tz))]);
+  const dots = new Map<string, number>();
+  new Map([...dotAppts, ...live.map((a) => [a.uid, ymdInZone(a.start_at, tz)] as [string, string])]).forEach((day) => dots.set(day, (dots.get(day) ?? 0) + 1));
   const browsing = weekDays(weekStart).includes(selected) ? selected : addDays(weekStart, 3);
   const heading = monthName(browsing) + (browsing.slice(0, 4) === today.slice(0, 4) ? '' : ` ${browsing.slice(0, 4)}`);
   const goToday = () => { setSelected(today); setWeekStart(weekStartOf(today)); };
@@ -157,7 +159,7 @@ export function CalendarScreen() {
   );
 }
 
-function WeekStrip({ weekStart, selected, onSelect, onWeek, dots }: { weekStart: string; selected: string; today: string; onSelect: (d: string) => void; onWeek: (monday: string) => void; dots: Set<string> }) {
+function WeekStrip({ weekStart, selected, onSelect, onWeek, dots }: { weekStart: string; selected: string; today: string; onSelect: (d: string) => void; onWeek: (monday: string) => void; dots: Map<string, number> }) {
   const [width, setWidth] = useState(() => Dimensions.get('window').width);
   const tx = useRef(new Animated.Value(0)).current;
   const busy = useRef(false);
@@ -196,7 +198,9 @@ function WeekStrip({ weekStart, selected, onSelect, onWeek, dots }: { weekStart:
                 <Pressable key={d} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={longDay(d)} onPress={() => onSelect(d)} style={[s.day, on && s.daySel]}>
                   <Text size={12} weight="600" color={on ? 'rgba(255,255,255,0.7)' : '#8A817C'}>{weekdayShort(d)}</Text>
                   <Text size={19} weight="700" color={on ? '#FFFFFF' : d === todayYmd ? colors.brand : colors.textPrimary}>{dayOfMonth(d)}</Text>
-                  <View testID={dots.has(d) ? `dot-${d}` : undefined} style={[s.dot, dots.has(d) ? { backgroundColor: on ? '#F6D27A' : colors.brand } : null]} />
+                  <View testID={dots.has(d) ? `dot-${d}` : undefined} style={s.dots}>
+                    {Array.from({ length: Math.min(dots.get(d) ?? 0, 3) }, (_, i) => <View key={i} style={[s.dot, { backgroundColor: on ? '#F6D27A' : colors.brand }]} />)}
+                  </View>
                 </Pressable>
               );
             })}
@@ -350,7 +354,8 @@ const s = StyleSheet.create({
   days: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 12, paddingTop: 14 },
   day: { flex: 1, marginHorizontal: 2, alignItems: 'center', borderRadius: 14, gap: 3, paddingTop: 8, paddingBottom: 7 },
   daySel: { backgroundColor: '#1F1A19' },
-  dot: { width: 5, height: 5, borderRadius: 3, backgroundColor: 'transparent' },
+  dots: { flexDirection: 'row', gap: 3, height: 5 },
+  dot: { width: 5, height: 5, borderRadius: 3 },
   group: { gap: 8 },
   groupTitle: { letterSpacing: 0.5, paddingHorizontal: 2 },
   nothing: { paddingVertical: 12, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1, borderStyle: 'dashed', borderColor: '#D6CFC8' },

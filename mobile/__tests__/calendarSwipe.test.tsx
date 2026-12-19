@@ -42,6 +42,17 @@ const dayNums = () => current().getAllByRole('button').map((b) => b.props.access
 beforeEach(() => { jest.useFakeTimers({ now: new Date('2026-12-11T15:00:00Z'), doNotFake: ['setTimeout', 'setInterval', 'clearTimeout', 'clearInterval', 'setImmediate', 'clearImmediate', 'nextTick', 'queueMicrotask', 'performance', 'requestAnimationFrame', 'cancelAnimationFrame'] }); });
 afterEach(() => jest.useRealTimers());
 
+describe('Calendar week strip dots', () => {
+  it('draws one dot per booking on a day, at most three, and none for cancelled ones', async () => {
+    const mk = (uid: string, over: Record<string, unknown> = {}) => ({ ...meeting, uid, ...over });
+    await open(api([mk('a'), mk('b'), mk('c'), mk('d'), mk('x', { status: 'cancelled' }), mk('e', { start_at: '2026-12-15T15:00:00Z', end_at: '2026-12-15T16:00:00Z' })]));
+    await swipe(1);
+    await waitFor(() => screen.getByTestId('dot-2026-12-14'));
+    expect(screen.getByTestId('dot-2026-12-14').children).toHaveLength(3);
+    expect(screen.getByTestId('dot-2026-12-15').children).toHaveLength(1);
+  });
+});
+
 describe('Calendar week strip swipe', () => {
   it('Friday Dec 11 → one swipe left shows Dec 14–20 with a dot on Monday; tapping Monday selects it and Day stays on Monday', async () => {
     await open(api([meeting]));

@@ -79,6 +79,13 @@ describe('Pipeline (design: switcher, stage chips, deal cards, move sheet)', () 
     expect(mockNavigate).toHaveBeenCalledWith('NewConversation', { phone: '+15551110001' });
   });
 
+  it('flags open leads nobody has been in touch with, and nothing else', async () => {
+    const b = board({ columns: [{ key: 's1', name: 'New', count: 2, label: '', cards: [card('n1', { contact_status: 'no_contact' }), card('n2', { contact_status: 'in_contact' })] }], total: 2 });
+    await signedIn(<PipelineScreen />, api({ board: jest.fn(async () => b) }));
+    await waitFor(() => screen.getByTestId('no-contact-n1'));
+    expect(screen.queryByTestId('no-contact-n2')).toBeNull();
+  });
+
   it('switches pipeline from the sheet, which lists each one with its open count', async () => {
     const a = api({ board: jest.fn(async (_s: any, uid?: string) => (uid === 'p2' ? board({ pipeline: { uid: 'p2', name: 'Inquiries' }, total: 1, columns: [{ key: 's9', name: 'Lead', count: 1, label: '', cards: [card('x1', { contact: { uid: 'k9', name: 'Sam Reed', phone: '+15552220002' } })] }] }) : board())) });
     await signedIn(<PipelineScreen />, a);

@@ -141,6 +141,8 @@ export function PipelineScreen() {
 function Card({ c, onOpen, onCall, onText, onMove, canCall }: { c: DealCard; onOpen: () => void; onCall: () => void; onText: () => void; onMove: () => void; canCall: boolean }) {
   const who = c.contact?.name ?? c.contact?.phone ?? c.title;
   const here = timeHere(c.stage_entered_at);
+  // The only reply-related fact the board carries: nobody has been in touch with this lead yet.
+  const notContacted = c.status === 'open' && c.contact_status === 'no_contact';
   return (
     <View testID={`deal-${c.uid}`} style={s.card}>
       <Pressable accessibilityRole="button" accessibilityLabel={`${c.title}${c.value ? `, ${c.value}` : ''}`} onPress={onOpen} style={{ gap: 10 }}>
@@ -152,9 +154,10 @@ function Card({ c, onOpen, onCall, onText, onMove, canCall }: { c: DealCard; onO
           </View>
           {c.value ? <Text size={16} weight="800">{c.value}</Text> : <Text size={16} weight="800" color="#A39A94">—</Text>}
         </View>
-        {here || c.status !== 'open' ? (
+        {here || c.status !== 'open' || notContacted ? (
           <View style={s.meta}>
             {c.status !== 'open' ? <View style={[s.tag, { backgroundColor: c.status === 'won' ? colors.successSoft : colors.dangerSoft }]}><Text size={12.5} weight="600" color={c.status === 'won' ? colors.success : colors.danger}>{c.status === 'won' ? 'Won' : 'Lost'}</Text></View> : null}
+            {notContacted ? <View style={[s.tag, s.tagWarn]} testID={`no-contact-${c.uid}`}><Icon name="message-circle" size={13} color={colors.warning} /><Text size={12.5} weight="600" color={colors.warning}>Not contacted yet</Text></View> : null}
             {here ? <View style={[s.tag, here.stale && s.tagWarn]}><Icon name="clock" size={13} color={here.stale ? colors.warning : colors.textInk} /><Text size={12.5} weight="600" color={here.stale ? colors.warning : colors.textInk}>{here.text}</Text></View> : null}
           </View>
         ) : null}
