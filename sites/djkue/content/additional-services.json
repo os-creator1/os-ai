@@ -1,0 +1,81 @@
+{
+ "slug": "additional-services",
+ "kind": "packages",
+ "hero": "A758521B-AF1F-4EBB-A40A-32EB87CA4C59.jpeg",
+ "intro": [
+  "Every DJ Kue Events package is a DJ/MC package with up to 5 hours of music, a white DJ booth that can be lit to the color of your choice and dance floor lighting. The three packages differ in the sound system, the lighting and the extras that come with them, so you can match the package to the size of your room and the scale of your night.",
+  "We do not publish a price list because every event is different: the date, the venue, the hours and the add-ons all change the quote. Call 352-573-9572 or send your details through the quote form, and we will price it for your event."
+ ],
+ "bands": [
+  {
+   "h": "Compare what is in each package",
+   "p": [
+    "Each package below lists exactly what the site has always said it includes. If something you need is not listed, ask: we can often add it."
+   ],
+   "list": [],
+   "img": null,
+   "dark": false,
+   "flip": false
+  },
+  {
+   "h": "Additional services",
+   "p": [],
+   "list": [
+    "Room uplighting upgrade: color for the walls to match your theme.",
+    "Monogram: your initials or names projected on a wall or floor, free with Silver and Gold.",
+    "Photo booth upgrade: instant prints and fun props, with four hours included in the Gold Experience."
+   ],
+   "img": "9C7D2C35-8A25-47D4-935F-AC1EC631AFAA.jpeg",
+   "dark": true,
+   "flip": false
+  },
+  {
+   "h": "Which package fits?",
+   "p": [
+    "Bronze suits smaller rooms and simpler nights: a DJ and MC, a two-speaker sound system and dance floor lighting. Silver steps up to an enhanced sound system and adds the free monogram. The Gold Experience is the full production: a mega sound system, lit totems with moving heads, the free monogram and four hours of photo booth.",
+    "If you are not sure, tell us about the venue and the number of guests, and we will recommend one. Every package is built with you, whichever you choose."
+   ],
+   "list": [],
+   "img": null,
+   "dark": false,
+   "flip": false
+  }
+ ],
+ "faq": [],
+ "packages": [
+  {
+   "name": "Bronze",
+   "items": [
+    "Up to 5 hours of music",
+    "DJ/MC",
+    "White DJ booth, lit to the color of your choice",
+    "2-speaker sound system",
+    "Dance floor lighting"
+   ]
+  },
+  {
+   "name": "Silver",
+   "items": [
+    "Up to 5 hours of music",
+    "DJ/MC",
+    "White DJ booth, lit to the color of your choice",
+    "Enhanced sound system",
+    "Dance floor lighting",
+    "Free monogram"
+   ]
+  },
+  {
+   "name": "Gold Experience",
+   "items": [
+    "Up to 5 hours of music",
+    "DJ/MC",
+    "White DJ booth, lit to the color of your choice",
+    "Mega sound system",
+    "Lit totems with moving heads",
+    "Dance floor lighting",
+    "Free monogram",
+    "4 hours of photo booth"
+   ]
+  }
+ ]
+}

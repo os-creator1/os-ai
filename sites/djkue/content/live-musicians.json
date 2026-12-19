@@ -1,0 +1,56 @@
+{
+ "slug": "live-musicians",
+ "kind": "service",
+ "hero": "FF76ABBA-60F9-4F75-B4AE-169A9EED6882.jpeg",
+ "intro": [
+  "Some moments deserve a live performance. DJ Kue Events can add live musicians to your DJ set, so a ceremony, a cocktail hour or a special entrance has the warmth that only real instruments and voices bring. The DJ and the musicians work as one program, with no gaps and no competing sound.",
+  "That is the idea behind the line on our service list: live music added to the set. You keep the DJ for the dance floor, and the live performance becomes one of the highlights."
+ ],
+ "bands": [
+  {
+   "h": "Where live music fits",
+   "p": [],
+   "list": [
+    "Wedding ceremony and processional music.",
+    "Cocktail hour while guests arrive.",
+    "A featured performance during a quinceañera or birthday celebration.",
+    "A special dance or entrance that you want to feel unforgettable."
+   ],
+   "img": "FF76ABBA-60F9-4F75-B4AE-169A9EED6882.jpeg",
+   "dark": false,
+   "flip": false
+  },
+  {
+   "h": "How we plan it",
+   "p": [
+    "Tell us what you have in mind: the style, the moment and the size of the room. We will talk through what is possible and how the live set connects to your DJ timeline, including sound for the performers and the cue from the MC.",
+    "Because the live music is arranged through the same crew that handles your DJ, the equipment, the schedule and the contact person stay the same."
+   ],
+   "list": [],
+   "img": "IMG_6260.JPG",
+   "dark": true,
+   "flip": true
+  },
+  {
+   "h": "Ask for what you want",
+   "p": [
+    "Live musicians are not listed with a fixed price. Call 352-573-9572 or send your date and idea through the quote form, and we will tell you what we can arrange."
+   ],
+   "list": [],
+   "img": null,
+   "dark": false,
+   "flip": false
+  }
+ ],
+ "faq": [
+  {
+   "q": "What kind of musicians can I add?",
+   "a": "It depends on your event and your date. Tell us the style you want and we will let you know what we can arrange."
+  },
+  {
+   "q": "Do I still need a DJ?",
+   "a": "Live musicians are added to the set, so the DJ still handles the rest of the night, including sound and announcements."
+  }
+ ],
+ "svc": "live musicians"
+}

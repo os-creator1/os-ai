@@ -1,0 +1,220 @@
+{
+ "tampa-fl": {
+  "venues": [
+   {
+    "name": "Armature Works",
+    "note": "A 1910 riverfront building in Tampa Heights, originally the Tampa Electric streetcar barn, with three separate wedding venues under one roof."
+   },
+   {
+    "name": "Tampa Garden Club",
+    "note": "A waterfront garden club on about three acres, with ceremonies under the oaks and receptions in its ballroom."
+   },
+   {
+    "name": "The Vault",
+    "note": "Tampa's first bank, a neo-classical building from 1923, restored as a downtown event venue."
+   }
+  ],
+  "vendors": [
+   {
+    "name": "Save The Date Florida",
+    "kind": "Florist",
+    "note": "Wedding and event floral design in the Tampa area."
+   },
+   {
+    "name": "Mintfloralstudio",
+    "kind": "Florist",
+    "note": "A wedding flower studio for bouquets and larger floral pieces."
+   },
+   {
+    "name": "Kakes by Kiersten",
+    "kind": "Bakery",
+    "note": "Custom wedding cakes, cupcakes and dessert bars."
+   },
+   {
+    "name": "StackD Cake Studio",
+    "kind": "Bakery",
+    "note": "Cakes where you choose the size, flavor, filling and toppings."
+   }
+  ],
+  "sources": [
+   "https://www.armatureworks.com/weddings/",
+   "https://www.herecomestheguide.com/wedding-ideas/best-tampa-bay-wedding-venues",
+   "https://www.zola.com/wedding-vendors/search/tampa-fl--wedding-florists",
+   "https://www.zola.com/wedding-vendors/search/tampa-fl--wedding-cakes-desserts"
+  ]
+ },
+ "st-petersburg-fl": {
+  "venues": [
+   {
+    "name": "The Vinoy Resort & Golf Club",
+    "note": "A 1920s Mediterranean Revival hotel on the National Register of Historic Places, with several ballrooms and an outdoor tea garden."
+   },
+   {
+    "name": "The Birchwood",
+    "note": "A downtown St. Pete hotel venue with indoor and outdoor event space."
+   },
+   {
+    "name": "Station House St. Pete",
+    "note": "A small indoor venue suited to intimate gatherings of up to about 30 guests."
+   }
+  ],
+  "vendors": [
+   {
+    "name": "Small Things Flower Co.",
+    "kind": "Florist",
+    "note": "A St. Pete florist for weddings and special events."
+   },
+   {
+    "name": "Ostara Floral & Events",
+    "kind": "Florist",
+    "note": "Wedding florals and event design in the St. Petersburg area."
+   },
+   {
+    "name": "Cakes by Carolynn",
+    "kind": "Bakery",
+    "note": "A family-owned wedding cake bakery in St. Petersburg."
+   },
+   {
+    "name": "Britty Bakes",
+    "kind": "Bakery",
+    "note": "A St. Petersburg bakery for wedding cakes and desserts."
+   }
+  ],
+  "sources": [
+   "https://visitstpeteclearwater.com/article/gorgeous-wedding-venues-tampa-bay",
+   "https://www.theknot.com/marketplace/the-birchwood-st-petersburg-fl-762223",
+   "https://www.zola.com/wedding-vendors/search/st-petersburg-fl--wedding-florists",
+   "https://www.theknot.com/marketplace/britty-bakes-saint-petersburg-fl-2052878"
+  ]
+ },
+ "clearwater-fl": {
+  "venues": [
+   {
+    "name": "SandPearl Resort",
+    "note": "A beachfront resort on the quiet north end of Clearwater Beach with a large indoor ballroom."
+   },
+   {
+    "name": "Countryside Country Club",
+    "note": "A Clearwater country club with indoor and outdoor event space."
+   },
+   {
+    "name": "JW Marriott Clearwater Beach Resort & Spa",
+    "note": "A Clearwater Beach resort with large event space for bigger guest lists."
+   }
+  ],
+  "vendors": [
+   {
+    "name": "Petals and Blooms Flowers",
+    "kind": "Florist",
+    "note": "A Clearwater wedding florist."
+   },
+   {
+    "name": "Garden of Eden Floral Designs",
+    "kind": "Florist",
+    "note": "A Clearwater florist that couples praise for their wedding flowers."
+   },
+   {
+    "name": "CaraMel's Bakery",
+    "kind": "Bakery",
+    "note": "A Clearwater bakery for wedding cakes and dessert tables."
+   },
+   {
+    "name": "Michelle's Delectables and Designs",
+    "kind": "Bakery",
+    "note": "A Clearwater bakery specializing in wedding cakes and sweet treats."
+   }
+  ],
+  "sources": [
+   "https://www.theknot.com/marketplace/sandpearl-resort-clearwater-beach-fl-368004",
+   "https://www.zola.com/expert-advice/best-venues/florida/best-venues-in-clearwater",
+   "https://www.theknot.com/marketplace/caramels-bakery-clearwater-fl-2038399",
+   "https://www.theknot.com/marketplace/petals-and-blooms-flowers-clearwater-fl-2040765"
+  ]
+ },
+ "brandon-fl": {
+  "venues": [
+   {
+    "name": "Ever After Farms Flower Wedding Venue",
+    "note": "A flower-farm wedding venue in the Brandon area."
+   },
+   {
+    "name": "Tabellas at Delaney Creek",
+    "note": "An outdoor event venue founded in 2018 and describing itself as Tampa Bay's premier outdoor venue."
+   },
+   {
+    "name": "Sheraton Tampa Brandon Hotel",
+    "note": "A hotel with ballrooms for receptions, rehearsal dinners and farewell brunches."
+   },
+   {
+    "name": "The Event Gallery",
+    "note": "An indoor raw-space venue for smaller celebrations of up to about 60 guests."
+   }
+  ],
+  "vendors": [
+   {
+    "name": "Gemma Floral Boutique",
+    "kind": "Florist",
+    "note": "A Brandon florist specializing in arrangements for weddings and special events."
+   },
+   {
+    "name": "Dai's Creative Creations",
+    "kind": "Bakery",
+    "note": "A Brandon wedding cake bakery serving the Tampa Bay area."
+   },
+   {
+    "name": "Sugar Flowers by Kelsie Cakes",
+    "kind": "Bakery",
+    "note": "Cake and sugar-flower work serving the Brandon area."
+   }
+  ],
+  "sources": [
+   "https://www.zola.com/wedding-vendors/search/brandon-fl--wedding-venues--all-inclusive",
+   "https://www.zola.com/wedding-vendors/search/valrico-fl--wedding-venues",
+   "https://www.theknot.com/marketplace/gemma-floral-boutique-brandon-fl-2079018",
+   "https://www.theknot.com/marketplace/dais-creative-creations-brandon-fl-2063396"
+  ]
+ },
+ "spring-hill-fl": {
+  "venues": [
+   {
+    "name": "The Waterfall Ballroom",
+    "note": "A Spring Hill ballroom listed for events of up to about 250 guests."
+   },
+   {
+    "name": "Hernando Beach Club",
+    "note": "A Spring Hill banquet and event hall for celebrations of up to about 120 guests."
+   },
+   {
+    "name": "Vista Events at Silverthorn",
+    "note": "An event space inside the Silverthorn golf community in Spring Hill."
+   },
+   {
+    "name": "La Hacienda on Snow Hill",
+    "note": "A Brooksville garden venue listed for outdoor celebrations of up to about 250 guests."
+   }
+  ],
+  "vendors": [
+   {
+    "name": "K's Petals & Dreams",
+    "kind": "Florist",
+    "note": "A veteran-owned, family-run floral studio in Spring Hill."
+   },
+   {
+    "name": "Hawthorne's",
+    "kind": "Florist",
+    "note": "A wedding and event florist serving Brooksville."
+   },
+   {
+    "name": "Chantilly Cakes",
+    "kind": "Bakery",
+    "note": "A Tampa Bay wedding cake bakery with more than 36 years of experience."
+   }
+  ],
+  "sources": [
+   "https://www.zola.com/wedding-vendors/search/spring-hill-fl--wedding-venues",
+   "https://eventective.com/spring-hill-fl/wedding-venues",
+   "https://www.zola.com/wedding-vendors/wedding-florists/k-s-petals-dreams-llc",
+   "https://www.zola.com/wedding-vendors/search/spring-hill-fl--wedding-cakes-desserts"
+  ]
+ }
+}

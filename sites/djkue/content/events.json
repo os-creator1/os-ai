@@ -1,0 +1,50 @@
+{
+ "slug": "events",
+ "kind": "hub",
+ "hero": "D3D81CC0-D885-4488-91B0-3D58E3EB2ABC.jpeg",
+ "intro": [
+  "Our motto is simple: no event too small or too big. DJ Kue Events handles weddings, birthdays, graduations, sweet sixteens, quinceañeras and corporate events in the Tampa area. Weddings are the bulk of the calendar, averaging about 200 a year since we started in 1993, but the same planning and the same attention go into every party.",
+  "Pick your kind of celebration below to see how we approach it, what we usually add and what clients have written about us."
+ ],
+ "bands": [
+  {
+   "h": "Choose your event",
+   "p": [],
+   "list": [
+    "Wedding DJ in Tampa: music, MC, lighting and the moments you plan.",
+    "Quinceañera DJ in Tampa: a night built around the birthday girl, with La Hora Loca.",
+    "Birthday party DJ in Tampa: surprise parties and milestone birthdays.",
+    "Graduation party DJ in Tampa: a party that never leaves the dance floor.",
+    "Sweet 16 DJ in Tampa: music and animation for the guest of honor.",
+    "Corporate event DJ in Tampa: music and an MC for company parties."
+   ],
+   "img": null,
+   "dark": false,
+   "flip": false
+  },
+  {
+   "h": "What we are known for",
+   "p": [
+    "Our work started in 1993 and weddings remain the heart of it. Each DJ on our team averages 8 to 10 years of experience at weddings, so a first dance, a parent announcement or a surprise request is never new to them. That same calm carries into quinceañeras, graduations, birthdays and company events.",
+    "Whatever the occasion, you are building the night with your DJ. You give us the songs, the schedule and the moments that matter, and we handle the music, the microphone and the lighting."
+   ],
+   "list": [],
+   "img": null,
+   "dark": false,
+   "flip": false
+  },
+  {
+   "h": "How every event starts",
+   "p": [
+    "It begins with a call or a message. Tell us the date, the venue, the number of guests and the feel you want. We will check availability and talk through the services that fit, from a simple DJ and MC to a full production with lighting, sparklers and a photo booth.",
+    "Reach us at 352-573-9572 or events@dj-kue.com, or use the quote form at the bottom of any page."
+   ],
+   "list": [],
+   "img": "A758521B-AF1F-4EBB-A40A-32EB87CA4C59.jpeg",
+   "dark": true,
+   "flip": false
+  }
+ ],
+ "faq": [],
+ "cards": "events"
+}

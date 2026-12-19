@@ -1,0 +1,54 @@
+{
+ "slug": "about",
+ "kind": "plain",
+ "hero": "31492402-1D75-4816-A4A0-995374176669.jpeg",
+ "intro": [
+  "Having an event? Looking for entertainment? Look no further. At DJ Kue Events, our number one priority is making sure you and all of your guests have a great time. We offer DJ, MC, photo booth, uplighting and many other services for your event. No event is too small or too big, and we can do it all, even corporate events.",
+  "Unlike many other DJs, we have top-of-the-line equipment and a cloud library of millions of songs. We look forward to hearing from you."
+ ],
+ "bands": [
+  {
+   "h": "Three reasons to hire us",
+   "p": [],
+   "list": [
+    "So much fun: lighting décor, photo booths, sparklers, live musicians, dancing on clouds, La Hora Loca (the Crazy Hour) and more.",
+    "Experience and consistency: owned and operated by DJ Kue Events, in business since 1993, averaging about 200 weddings per year, with each DJ averaging 8 to 10 years of wedding experience.",
+    "It's your wedding: everything is customized for you. All music and production are catered to what you want, because you work thoroughly with your DJ throughout the entire process."
+   ],
+   "img": "3901B9FF-BF6C-4A0B-8D04-5F1B908BC482.jpeg",
+   "dark": false,
+   "flip": false
+  },
+  {
+   "h": "Based in Tampa, Florida",
+   "p": [
+    "We are a Tampa company, and we are proud to say that Tampa events are what we have spun since 1993. Se habla español: we are glad to plan in English or Spanish.",
+    "You can follow our work on Instagram at @DjKueEvents and on TikTok at @Djkue12, and see more of our setups on Pinterest."
+   ],
+   "list": [],
+   "img": "A758521B-AF1F-4EBB-A40A-32EB87CA4C59.jpeg",
+   "dark": true,
+   "flip": true
+  },
+  {
+   "h": "Questions?",
+   "p": [
+    "If you cannot find an answer to your question, reach us at events@dj-kue.com or call 352-573-9572."
+   ],
+   "list": [],
+   "img": null,
+   "dark": false,
+   "flip": false
+  }
+ ],
+ "faq": [
+  {
+   "q": "How long has DJ Kue Events been in business?",
+   "a": "Since 1993."
+  },
+  {
+   "q": "How many weddings do you do each year?",
+   "a": "We average about 200 weddings a year, and each DJ averages 8 to 10 years of experience in weddings."
+  }
+ ]
+}

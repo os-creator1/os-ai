@@ -1,0 +1,56 @@
+{
+ "slug": "uplighting",
+ "kind": "service",
+ "hero": "Blue-Uplights-for-weddings-e1418841134463.jpeg",
+ "intro": [
+  "Uplighting is the quickest way to change the feel of a room. Small lights placed along the walls wash them in color, so a plain banquet hall can turn blue, purple, amber or blush to match your wedding colors or the theme of your party. DJ Kue Events offers room uplighting as an upgrade to every DJ package.",
+  "Because the lights are controlled, the color can be chosen to suit your event, and it can change as the night does: soft for dinner, bolder when the dance floor opens."
+ ],
+ "bands": [
+  {
+   "h": "What uplighting adds",
+   "p": [],
+   "list": [
+    "Wall color that matches your wedding palette or party theme.",
+    "A softer, warmer room for dinner and toasts.",
+    "A bigger atmosphere around the dance floor.",
+    "A finished look in photographs, because the background is no longer plain white."
+   ],
+   "img": "A758521B-AF1F-4EBB-A40A-32EB87CA4C59.jpeg",
+   "dark": false,
+   "flip": false
+  },
+  {
+   "h": "Planning your colors",
+   "p": [
+    "Pick the colors that appear in your flowers, linens or invitations and tell us. We can talk through how strong a shade will look in your venue; light-colored walls take color well, while dark or heavily patterned rooms need a different approach.",
+    "Uplighting works best with lighting décor and the DJ booth lit to the same palette, so the room reads as one design. See our lighting décor page for lighting that shapes the room, or the packages page for the room uplighting upgrade."
+   ],
+   "list": [],
+   "img": "Blue-Uplights-for-weddings-e1418841134463.jpeg",
+   "dark": true,
+   "flip": true
+  },
+  {
+   "h": "Book it with your DJ",
+   "p": [
+    "Uplighting is listed on the packages page as an additional service. Call 352-573-9572 with your venue and date and we will confirm availability and a quote."
+   ],
+   "list": [],
+   "img": null,
+   "dark": false,
+   "flip": false
+  }
+ ],
+ "faq": [
+  {
+   "q": "Can you match my wedding colors?",
+   "a": "That is the point of uplighting: color for the walls to match your theme. Tell us your colors and we will plan the lights around them."
+  },
+  {
+   "q": "Is uplighting extra?",
+   "a": "Room uplighting is an upgrade on top of the DJ packages. Ask for a quote with your date and venue."
+  }
+ ],
+ "svc": "uplighting"
+}

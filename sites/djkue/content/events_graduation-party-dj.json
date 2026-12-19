@@ -1,0 +1,57 @@
+{
+ "slug": "events_graduation-party-dj",
+ "kind": "event",
+ "hero": "6CFAC7AE-9254-4C7A-B132-FFCAA1FCD009.jpeg",
+ "intro": [
+  "A graduation party is a milestone party: family, friends, teachers and neighbors all in the same room to celebrate one person. DJ Kue Events provides the music, the microphone and the lighting that make a good party into the one people talk about all year.",
+  "A graduate who hired us wrote that the party turned out amazing, that their guests never left the dance floor and that they plan to book us again for all of their future parties."
+ ],
+ "bands": [
+  {
+   "h": "What we handle",
+   "p": [],
+   "list": [
+    "Music for every age group, from classmates to grandparents.",
+    "An MC who introduces the graduate, calls the toast and keeps the program moving.",
+    "Lighting that turns a backyard, hall or banquet room into a party.",
+    "A photo booth with props for the group pictures the graduate will keep."
+   ],
+   "img": "6CFAC7AE-9254-4C7A-B132-FFCAA1FCD009.jpeg",
+   "dark": false,
+   "flip": false
+  },
+  {
+   "h": "Spring and early summer fill quickly",
+   "p": [
+    "Graduation season concentrates parties into a few weekends, so we recommend checking your date as soon as you know it. Call 352-573-9572 and tell us the venue, the guest count and the style of party you want.",
+    "We will recommend the services that suit it, and give you a quote that matches your plan."
+   ],
+   "list": [],
+   "img": "3901B9FF-BF6C-4A0B-8D04-5F1B908BC482.jpeg",
+   "dark": true,
+   "flip": true
+  },
+  {
+   "h": "Make it personal",
+   "p": [
+    "Ask about a monogram with the graduate's initials, or the school colors in the uplighting. Details like those are easy to add and look great in photographs."
+   ],
+   "list": [],
+   "img": null,
+   "dark": false,
+   "flip": false
+  }
+ ],
+ "faq": [
+  {
+   "q": "Can you play at an outdoor party?",
+   "a": "Tell us the venue and power situation when you call and we will confirm what works."
+  },
+  {
+   "q": "Do you do both the music and the announcements?",
+   "a": "Yes. Our DJ packages are DJ/MC packages."
+  }
+ ],
+ "svc": "graduation party DJ",
+ "topic": "graduation"
+}

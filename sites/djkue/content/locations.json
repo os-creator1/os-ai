@@ -1,0 +1,42 @@
+{
+ "slug": "locations",
+ "kind": "hub",
+ "hero": "112C3799-DDD4-48A2-B0AA-0FC77C536941.jpeg",
+ "intro": [
+  "DJ Kue Events is based in Tampa, Florida, and has spun Tampa events since 1993. Below are the nearby cities we are happy to talk about for your wedding or party. Each city page has venues and vendors worth knowing in that area, a map and the services we offer.",
+  "If your venue is not on the list, call anyway. Tell us the city and the date, and we will tell you whether we can be there and what it would take."
+ ],
+ "bands": [
+  {
+   "h": "Choose your city",
+   "p": [],
+   "list": [],
+   "img": null,
+   "dark": false,
+   "flip": false
+  },
+  {
+   "h": "What every city page includes",
+   "p": [
+    "Each city page lists venues and vendors we think are worth knowing, shows a map and links to the services we bring, so you can see what planning an event there looks like. The venue and vendor suggestions come from public wedding directories and each business's own listings; we are not affiliated with any of them, and you should confirm availability with each directly.",
+    "Our home base is Tampa. The other cities are within reach of Tampa, and the trip changes the quote only in the details, such as travel time and setup timing. If your city is not listed, call 352-573-9572 and ask."
+   ],
+   "list": [],
+   "img": null,
+   "dark": false,
+   "flip": false
+  },
+  {
+   "h": "Travel and fees",
+   "p": [
+    "Travel details depend on the distance and the date, and we confirm them in your quote. Call 352-573-9572 or use the quote form on this page."
+   ],
+   "list": [],
+   "img": "B4465A6F-2DD6-464C-9356-C1374CF83CAC.jpeg",
+   "dark": true,
+   "flip": false
+  }
+ ],
+ "faq": [],
+ "cards": "cities"
+}

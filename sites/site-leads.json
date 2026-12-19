@@ -23,6 +23,12 @@
       "origins": ["https://motiongrovebooth.com", "https://www.motiongrovebooth.com", "https://zandz360.com", "https://www.zandz360.com"],
       "hosts": ["zandz360.com"]
     },
+    "djkue": {
+      "business_name": "DJ Kue Events",
+      "phone": "+13525739572",
+      "business_uid": null,
+      "origins": ["https://motiongrovebooth.com", "https://www.motiongrovebooth.com", "https://dj-kue.com", "https://www.dj-kue.com"]
+    },
     "weddingsbydaniel": {
       "business_name": "Weddings and Events by Daniel",
       "phone": "+19099292017",
