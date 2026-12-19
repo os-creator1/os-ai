@@ -94,11 +94,20 @@ class ContactDirectoryController extends CustomerBaseController
 
         $modal = Gate::allows('create_contact') ? $this->newContactModalShell($business) : null;
 
+        // Tag filter: this Business's own tags only (an unknown uid is ignored), matched any / all / none.
+        $manager = app(\App\Library\Crm\TagManager::class);
+        $tagUids = array_values(array_filter(array_map('strval', (array) $request->query('tags', []))));
+        $tagFilter = $manager->tagsForBusiness($business, true)->whereIn('uid', array_slice($tagUids, 0, 25))->values();
+        $tagMode = in_array($request->query('tag_mode'), ['any', 'all', 'none'], true) ? (string) $request->query('tag_mode') : 'any';
+
         return view('customer.people.index', [
+            'tagFilter' => $tagFilter->map(fn (\App\Models\Tag $t) => $t->pickerPayload())->all(),
+            'tagMode' => $tagMode,
+            'canTag' => Gate::allows('update_contact'),
             'browserCalling' => $this->browserCalling($workspaceUid, $businessUid, $business),
             'modal' => $modal,
             'added' => $added,
-            'contacts' => $this->directory->page($business, $search, (int) Auth::id(), $group?->id, $added),
+            'contacts' => $this->directory->page($business, $search, (int) Auth::id(), $group?->id, $added, $tagFilter->pluck('id')->map(fn ($id) => (int) $id)->all(), $tagMode),
             'search' => $search,
             'groups' => $groups,
             'selectedGroup' => $group,
@@ -125,6 +134,8 @@ class ContactDirectoryController extends CustomerBaseController
             'callHistory' => $this->callHistory($business, $contact),
             'actions' => $this->profileActions($workspace, $business, $contact, $profile, $canConverse),
             'emailActions' => $this->emailActions($workspace, $business, $contact, $canConverse),
+            'contactTags' => app(\App\Library\Crm\TagManager::class)->tagsByContact($business, [(int) $contact->id])[(int) $contact->id] ?? [],
+            'canEditTags' => Gate::allows('update_contact') && $this->locationAccessible($contact),
             // Business-defined Custom Fields: only shown for a Contact whose
             // Location the actor may access (the existing Contact Location ACL).
             'customFields' => $this->locationAccessible($contact)
@@ -410,6 +421,8 @@ class ContactDirectoryController extends CustomerBaseController
             'group' => ['nullable', 'string', 'max:64'],
             'notes' => ['nullable', 'string', 'max:5000'],
             'location' => ['nullable', 'string', 'max:64'],
+            'tag_uids' => ['nullable', 'array', 'max:25'],
+            'tag_uids.*' => ['string', 'max:64'],
         ]);
 
         $errors = [];
@@ -423,6 +436,19 @@ class ContactDirectoryController extends CustomerBaseController
 
         if ($email !== '' && \App\Library\BusinessEmail\BusinessEmailContactResolver::normalize($email) === null) {
             $errors['email'] = ['Enter a valid email address.'];
+        }
+
+        // Tags chosen in the form: only this Business's own, never an archived one, and only for someone who may tag contacts.
+        $tagUids = array_values(array_unique($input['tag_uids'] ?? []));
+
+        if ($tagUids !== []) {
+            $known = app(\App\Library\Crm\TagManager::class)->tagsForBusiness($business)->whereIn('uid', $tagUids);
+
+            if (! Gate::allows('update_contact')) {
+                $errors['tags'] = ['You do not have permission to tag contacts.'];
+            } elseif ($known->count() !== count($tagUids)) {
+                $errors['tags'] = ['One of those tags no longer exists. Remove it and try again.'];
+            }
         }
 
         // The group: only one of THIS Business's; the first list is offered, never forced on, when there is none.
@@ -482,6 +508,14 @@ class ContactDirectoryController extends CustomerBaseController
             return response()->json(['status' => 'error', 'message' => 'The contact was not saved.', 'errors' => $messages], 422);
         }
 
+        if ($tagUids !== []) {
+            try {
+                app(\App\Library\Crm\TagManager::class)->syncContactTags($business, $subscriber, $tagUids);
+            } catch (\App\Library\Crm\Exceptions\CrmRuleException) {
+                return response()->json(['status' => 'success', 'message' => 'Contact saved, but the tags could not be added. Add them from the contact.', 'contact' => ['uid' => (string) $subscriber->uid, 'url' => route('customer.workspaces.businesses.people.show', [$workspaceUid, $businessUid, $subscriber->uid])]]);
+            }
+        }
+
         return response()->json([
             'status' => 'success',
             'message' => 'Contact saved.',
@@ -520,6 +554,7 @@ class ContactDirectoryController extends CustomerBaseController
             'group' => $contact->contactGroup !== null ? (string) $contact->contactGroup->uid : '',
             'groups' => ContactGroups::query()->where('business_id', $business->id)->orderBy('name')->get(['uid', 'name'])
                 ->map(fn (ContactGroups $g) => ['uid' => (string) $g->uid, 'name' => (string) $g->name])->all(),
+            'tags' => app(\App\Library\Crm\TagManager::class)->tagsByContact($business, [(int) $contact->id])[(int) $contact->id] ?? [],
             'can_delete' => Gate::allows('delete_contact'),
             'updateUrl' => route('customer.workspaces.businesses.people.update', [$workspaceUid, $businessUid, $contact->uid]),
             'deleteUrl' => route('customer.workspaces.businesses.people.destroy', [$workspaceUid, $businessUid, $contact->uid]),
@@ -553,6 +588,8 @@ class ContactDirectoryController extends CustomerBaseController
             'company' => ['nullable', 'string', 'max:191'],
             'group' => ['nullable', 'string', 'max:64'],
             'notes' => ['nullable', 'string', 'max:5000'],
+            'tag_uids' => ['nullable', 'array', 'max:25'],
+            'tag_uids.*' => ['string', 'max:64'],
         ]);
 
         $errors = [];
@@ -623,42 +660,51 @@ class ContactDirectoryController extends CustomerBaseController
         $recorder = app(\App\Library\Contacts\ContactEditRecorder::class);
         $before = $recorder->snapshot($contact);
 
-        DB::transaction(function () use ($contact, $current, $target, $moving, $phone, $input, $notes, $normalizedEmail, $ambiguous, $identity, $recorder, $before, $business): void {
-            // The number is about to change: keep this lead's existing conversations attached to it.
-            if ($phone['ok'] && (string) $phone['digits'] !== (string) $contact->phone) {
-                \App\Models\ChatBox::linkConversationsToContact($contact);
-            }
+        try {
+            DB::transaction(function () use ($contact, $current, $target, $moving, $phone, $input, $notes, $normalizedEmail, $ambiguous, $identity, $recorder, $before, $business): void {
+                // The number is about to change: keep this lead's existing conversations attached to it.
+                if ($phone['ok'] && (string) $phone['digits'] !== (string) $contact->phone) {
+                    \App\Models\ChatBox::linkConversationsToContact($contact);
+                }
 
-            if ($moving) {
-                $this->moveToGroup($contact, $target);
-            }
+                if ($moving) {
+                    $this->moveToGroup($contact, $target);
+                }
 
-            foreach (['FIRST_NAME', 'LAST_NAME', 'COMPANY', 'NOTES'] as $tag) {
-                $identity->ensureField($target, $tag);
-            }
+                foreach (['FIRST_NAME', 'LAST_NAME', 'COMPANY', 'NOTES'] as $tag) {
+                    $identity->ensureField($target, $tag);
+                }
 
-            $contact->setRelation('contactGroup', ContactGroups::query()->find($target->id));
-            $contact->updateFields([
-                'PHONE' => (string) $phone['digits'],
-                'FIRST_NAME' => trim((string) ($input['first_name'] ?? '')),
-                'LAST_NAME' => trim((string) ($input['last_name'] ?? '')),
-                'COMPANY' => trim((string) ($input['company'] ?? '')),
-                'NOTES' => $notes,
-            ]);
+                $contact->setRelation('contactGroup', ContactGroups::query()->find($target->id));
+                $contact->updateFields([
+                    'PHONE' => (string) $phone['digits'],
+                    'FIRST_NAME' => trim((string) ($input['first_name'] ?? '')),
+                    'LAST_NAME' => trim((string) ($input['last_name'] ?? '')),
+                    'COMPANY' => trim((string) ($input['company'] ?? '')),
+                    'NOTES' => $notes,
+                ]);
 
-            // Several different stored addresses are never overwritten by a blank box.
-            if (! ($ambiguous && $normalizedEmail === null)) {
-                $identity->save($contact, $normalizedEmail);
-            }
+                // Several different stored addresses are never overwritten by a blank box.
+                if (! ($ambiguous && $normalizedEmail === null)) {
+                    $identity->save($contact, $normalizedEmail);
+                }
 
-            if ($moving) {
-                $current->updateCache();
-                $target->updateCache();
-            }
+                if ($moving) {
+                    $current->updateCache();
+                    $target->updateCache();
+                }
 
-            // Same transaction as the write: an edit and its record stand or fall together.
-            $recorder->record($business, $contact, $before, $recorder->snapshot($contact), Auth::id() !== null ? (int) Auth::id() : null);
-        });
+                // Same transaction as the write: an edit and its record stand or fall together.
+                $recorder->record($business, $contact, $before, $recorder->snapshot($contact), Auth::id() !== null ? (int) Auth::id() : null);
+
+                // The form's tags (sent only by a form that shows the picker): the contact ends up with exactly these.
+                if (array_key_exists('tag_uids', $input)) {
+                    app(\App\Library\Crm\TagManager::class)->syncContactTags($business, $contact, array_values($input['tag_uids'] ?? []));
+                }
+            });
+        } catch (\App\Library\Crm\Exceptions\CrmRuleException $exception) {
+            return response()->json(['status' => 'error', 'message' => 'Please fix the highlighted fields.', 'errors' => ['tags' => [$exception->getMessage()]]], 422);
+        }
 
         session()->flash('flash_success', 'Contact saved.');
 

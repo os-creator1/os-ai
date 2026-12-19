@@ -246,3 +246,30 @@ export function mountTagPicker({ select, catalogs, createUrl, placeholder, inclu
 
     return root
 }
+
+/**
+ * Create (or reuse) a tag by name on the one canonical tag system — the same quick-create the pickers use — for a caller that
+ * has its own control (the If/Else "has tag" condition). Resolves to the tag, or throws an Error with a message to show.
+ */
+export async function requestCreateTag(createUrl, name) {
+    let response
+
+    try {
+        response = await fetch(createUrl, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken(), 'X-Requested-With': 'XMLHttpRequest' },
+            body: JSON.stringify({ name }),
+        })
+    } catch (failure) {
+        throw new Error('That tag could not be created. Check your connection and try again.')
+    }
+
+    const body = await response.json().catch(() => ({}))
+
+    if (!response.ok || !body.tag) {
+        throw new Error(body.message || (body.errors && Object.values(body.errors)[0][0]) || 'That tag could not be created. Try again.')
+    }
+
+    return body.tag
+}

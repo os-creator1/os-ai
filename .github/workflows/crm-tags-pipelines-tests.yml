@@ -14,6 +14,13 @@ on:
       - 'resources/views/customer/settings/tags/**'
       - 'resources/views/customer/crm/**'
       - 'resources/views/components/tag-pill.blade.php'
+      - 'resources/views/components/tag-picker.blade.php'
+      - 'resources/views/customer/people/**'
+      - 'resources/views/customer/ChatBox/**'
+      - 'app/Library/Contacts/**'
+      - 'app/Http/Controllers/Customer/ChatBoxController.php'
+      - 'app/Http/Controllers/Customer/Business/ContactDirectoryController.php'
+      - 'tests/Feature/Conversations/ConversationContactTagsTest.php'
       - 'public/css/crm/**'
       - 'public/js/crm/**'
       - 'database/migrations/*tags*'
@@ -87,6 +94,13 @@ jobs:
           count=$(grep -Eo 'Tests: +[0-9]+' out-pipes.txt | grep -Eo '[0-9]+' | tail -n 1)
           echo "Reported test count: ${count:-none} (expected at least 21)"
           test -n "$count" && test "$count" -ge 21
+      - name: Run tag-surface regressions (conversations sidebar, board budget, contact profile)
+        run: |
+          set -o pipefail
+          php artisan test tests/Feature/Conversations/ConversationContactTagsTest.php tests/Feature/Crm/CrmBoardQueryBudgetTest.php tests/Feature/Contacts/ContactsPersonFirstTest.php 2>&1 | tee out-surfaces.txt
+          count=$(grep -Eo 'Tests: +[0-9]+' out-surfaces.txt | grep -Eo '[0-9]+' | tail -n 1)
+          echo "Reported test count: ${count:-none} (expected at least 30)"
+          test -n "$count" && test "$count" -ge 30
       - name: Run opportunity route regression
         run: |
           set -o pipefail

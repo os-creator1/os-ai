@@ -2136,6 +2136,7 @@
         Route::prefix('{workspaceUid}/businesses/{businessUid}/tags')->name('businesses.tags.')->group(function () {
             Route::get('/', 'Business\ContactTagsController@list')->name('index');
             Route::post('/', 'Business\ContactTagsController@store')->name('store');
+            Route::post('/bulk', 'Business\ContactTagsController@bulk')->name('bulk');
             Route::post('/{tagUid}/rename', 'Business\ContactTagsController@rename')->name('rename');
             Route::post('/{tagUid}/archive', 'Business\ContactTagsController@archive')->name('archive');
             Route::post('/{tagUid}/attach', 'Business\ContactTagsController@attach')->name('attach');

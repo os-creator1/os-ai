@@ -50,6 +50,10 @@
         <dt>Channel</dt><dd>Email</dd>
         @if ($subject !== '')<dt>Subject</dt><dd>{{ $subject }}</dd>@endif
     </dl>
+    @if ($matched && ($tagsEnabled ?? false) && ($contactUid ?? null) !== null)
+        <h6 class="conversation-context-heading">Tags</h6>
+        <x-tag-picker mode="live" :tags="$contactTags ?? []" :contact-uid="$contactUid" :can-edit="$canEditTags ?? false" label="Add a tag to this contact" empty="No tags yet" data-role="contact-panel-tags" />
+    @endif
     @if (! $matched)
         <p class="mgx-ctx-note" data-role="email-unmatched-note">This sender isn't linked to a contact yet, so no contact details are shown.</p>
     @endif

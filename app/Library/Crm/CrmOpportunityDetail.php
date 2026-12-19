@@ -65,6 +65,7 @@ class CrmOpportunityDetail
             'initials' => self::initials($name),
             'contact' => $contact,
             'contactModel' => $contactModel,
+            'contactTags' => $contactModel === null ? [] : (app(TagManager::class)->tagsByContact($business, [(int) $contactModel->id])[(int) $contactModel->id] ?? []),
             'links' => $this->links($business, $scope, $opportunity, $contactModel, $contact, $canManage),
             'stageStrip' => $this->stageStrip($opportunity, $stage, $pipeline),
             'nextStep' => $this->nextStep($opportunity, $stage, $contact !== null, $submission !== null),

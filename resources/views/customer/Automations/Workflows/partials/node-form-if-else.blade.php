@@ -68,6 +68,15 @@
                 </optgroup>
                 <optgroup label="{{ __('automations.v2.if_else_form.group_custom_fields') }}" data-role="wf-condition-custom-field-group"></optgroup>
             </select>
+            <div class="mg-newtag" data-role="wf-condition-newtag" hidden>
+                <button type="button" class="mg-newtag__open" data-role="wf-condition-newtag-open">+ Create a tag</button>
+                <div class="mg-newtag__form" data-role="wf-condition-newtag-form" hidden>
+                    <input type="text" class="form-control" maxlength="191" autocomplete="off" data-role="wf-condition-newtag-name" aria-label="New tag name" placeholder="New tag name">
+                    <button type="button" class="btn btn-primary btn-sm" data-role="wf-condition-newtag-save">Create and use</button>
+                    <button type="button" class="btn btn-flat-secondary btn-sm" data-role="wf-condition-newtag-cancel">Cancel</button>
+                </div>
+                <p class="mg-newtag__error" role="alert" data-role="wf-condition-newtag-error" hidden></p>
+            </div>
             <p class="wf-help" data-role="wf-condition-help" hidden>{{ __('automations.v2.if_else_form.replied_help') }}</p>
 
             <select class="form-select" data-role="wf-condition-operator" aria-label="{{ __('automations.v2.if_else_form.operator') }}"></select>

@@ -11,6 +11,7 @@
 
 @section('page-style')
     <!-- Page css files -->
+    <link rel="stylesheet" href="{{ asset('css/crm/tags.css') }}?v=2">
     {{-- app-chat.css / app-chat-list.css still supply this page's off-canvas
          sidebar geometry (mobile slide-in transforms, fixed header/composer
          heights, PerfectScrollbar sizing) that public/js/scripts/pages/chat.js
@@ -1912,6 +1913,8 @@
 
 @section('page-script')
     <!-- Page js files -->
+    {{-- The contact panel (inserted from JSON) hosts the shared contact-tag picker. --}}
+    <script src="{{ asset('js/crm/tag-picker.js') }}?v=1" defer></script>
     <script src="{{ asset(mix('js/scripts/pages/chat.js')) }}"></script>
     <script src="{{ asset(mix('js/scripts/sms-counter.js')) }}"></script>
     {{-- Email & SMS snippets: the composer's Snippets button, "/" search and unresolved-value handling. --}}

@@ -65,6 +65,11 @@
                         <p class="mgx-err" id="mgx-e-group-err" role="alert" data-mgx-err="group"></p>
                     </div>
                     <div class="mgx-fl">
+                        <label>Tags <span>(optional)</span></label>
+                        <x-tag-picker mode="form" name="tag_uids[]" label="Add tags to this contact" data-mgx-tags />
+                        <p class="mgx-err" role="alert" data-mgx-err="tags"></p>
+                    </div>
+                    <div class="mgx-fl">
                         <label for="mgx-e-notes">Notes <span>(optional)</span></label>
                         <textarea class="mgx-in" id="mgx-e-notes" name="notes" maxlength="5000"></textarea>
                     </div>
@@ -85,5 +90,5 @@
         </form>
     </section>
 </div>
-<script src="{{ asset('js/crm/mgx-contact-edit.js') }}?v=1" defer></script>
+<script src="{{ asset('js/crm/mgx-contact-edit.js') }}?v=2" defer></script>
 @endcan

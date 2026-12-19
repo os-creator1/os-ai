@@ -21,6 +21,9 @@ final readonly class CrmBoardFilters
         public string $search = '',
         public string $status = 'open',
         public string $contactStatus = self::CONTACT_STATUS_ANY,
+        /** @var list<string> uids of the Business's tags the contacts are narrowed by */
+        public array $tags = [],
+        public string $tagMode = 'any',
     ) {
     }
 
@@ -33,6 +36,8 @@ final readonly class CrmBoardFilters
             mb_substr(trim((string) $request->query('q', '')), 0, 100),
             in_array($status, self::statusValues(), true) ? $status : CrmOpportunityStatus::Open->value,
             in_array($contactStatus, self::contactStatusValues(), true) ? $contactStatus : self::CONTACT_STATUS_ANY,
+            array_slice(array_values(array_unique(array_filter(array_map('strval', array_filter((array) $request->query('tags', []), 'is_scalar'))))), 0, 25),
+            ContactTagFilter::mode($request->query('tag_mode')),
         );
     }
 
@@ -50,6 +55,6 @@ final readonly class CrmBoardFilters
 
     public function isDefault(): bool
     {
-        return $this->search === '' && $this->status === CrmOpportunityStatus::Open->value && $this->contactStatus === self::CONTACT_STATUS_ANY;
+        return $this->search === '' && $this->status === CrmOpportunityStatus::Open->value && $this->contactStatus === self::CONTACT_STATUS_ANY && $this->tags === [];
     }
 }

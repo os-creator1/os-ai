@@ -64,3 +64,25 @@ html.dark-layout .mg-tags-iconbtn:hover{background:rgba(255,255,255,.14)}
 .mg-tagpick-msg{padding:.4rem .5rem;font-size:.85rem;color:var(--color-text-muted,#6f6d67)}
 .mg-tagpick-error{margin-top:.25rem;font-size:.8rem;color:#b3261e}
 html.dark-layout .mg-tagpick-opt:hover,html.dark-layout .mg-tagpick-opt[aria-selected="true"]{background:rgba(255,255,255,.08)}
+
+/* The shared contact-tag picker (public/js/crm/tag-picker.js). */
+.mgtp{display:block;min-width:0}
+.mgtp-pills{display:inline-flex;flex-wrap:wrap;gap:.35rem;min-width:0}
+.mgtp-pills[hidden]{display:none}
+.mgtp-none{font-size:.85rem;color:var(--color-text-muted,#6f6d67)}
+.mgtp--readonly .mg-tagpick-field{border:0;padding:0;min-height:0;background:transparent}
+.mgtp .mg-tagpick-opt .mg-tag{pointer-events:none}
+.mgtp .mg-tag .mg-tagpick-remove{margin-left:.15rem}
+.mgtp .mg-tagpick-list{min-width:12rem}
+.mg-tags-inline{display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.3rem}
+.mg-tags-inline .mg-tag{font-size:.72rem;padding:.05rem .5rem .05rem .4rem}
+.mg-tags-more{font-size:.72rem;color:var(--color-text-muted,#6f6d67);align-self:center}
+
+/* "+ Create a tag" inside the automation If/Else condition. */
+.mg-newtag{margin-top:.1rem}
+.mg-newtag__open{border:0;background:transparent;padding:0;font-size:.8125rem;font-weight:600;color:var(--color-primary,#b5524c);cursor:pointer}
+.mg-newtag__open:hover{text-decoration:underline}
+.mg-newtag__form{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem}
+.mg-newtag__form .form-control{flex:1 1 9rem;min-width:0}
+.mg-newtag__error{margin:.25rem 0 0;font-size:.8rem;color:#b3261e}
+.mgx-btn:disabled{opacity:.5;cursor:not-allowed}

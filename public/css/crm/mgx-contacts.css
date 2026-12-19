@@ -137,3 +137,18 @@ select.mgx-in{appearance:none;-webkit-appearance:none;cursor:pointer;padding-rig
 .mgx-modal.is-edit .mgx-df>.mgx-status{order:-1}
 .mgx-modal.is-edit .mgx-db>.mgx-status{width:100%}
 @media (max-width:575.98px){.mgx-modal.is-edit{padding-top:16px}.mgx-modal.is-edit .mgx-df .mgx-df-spacer{display:none}.mgx-modal.is-edit .mgx-df{justify-content:flex-end}}
+
+/* ---- Tags in the Contacts list: filter, per-row pills, bulk bar ---- */
+.mgx-tagfilter{display:flex;flex:1 1 260px;align-items:center;gap:10px;min-width:0}
+.mgx-tagfilter .mgtp{flex:1 1 auto;min-width:0}
+.mgx-tagfilter .mg-tagpick-field{min-height:46px;border-color:#E0DAD4;border-radius:10px}
+.mgx-check{width:17px;height:17px;flex:none;margin:0;accent-color:var(--mg-brand);cursor:pointer}
+.mgx-headname{display:inline-flex;align-items:center;gap:12px}
+.mgx-who .mg-tags-inline{flex-direction:row;margin-top:4px}
+.mgx-bulk{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 16px;background:var(--mg-soft);border-top:1px solid var(--mg-line);border-bottom:1px solid var(--mg-line);font-size:14px}
+.mgx-bulk[hidden]{display:none}
+.mgx-bulk .mgx-bulk-picker{flex:1 1 240px;min-width:0;max-width:420px}
+.mgx-bulk .mg-tagpick-field{background:#fff}
+.mgx-bulk-msg{flex:1 0 100%;margin:0;font-size:13px;font-weight:600;color:#17693F}
+.mgx-bulk-msg.is-err{color:#B3261E}
+@media (max-width:575.98px){.mgx-tagfilter{flex-wrap:wrap}.mgx-bulk .mgx-btn{flex:1 1 0}}

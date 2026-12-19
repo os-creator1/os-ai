@@ -373,10 +373,104 @@ class TagManager
         return $this->contactTags->tagsForContact($authoritative);
     }
 
+    /**
+     * Every tag of each contact, for a page of contacts, in ONE query (the Contacts list, the pipeline cards). A contact of
+     * another Business can never appear: both the tag and the membership are scoped to this Business.
+     *
+     * @param  list<int>  $contactIds
+     * @return array<int, list<array{id: int, uid: string, name: string, color: string, archived: bool}>> keyed by contact id
+     */
+    public function tagsByContact(Business $business, array $contactIds): array
+    {
+        if ($contactIds === []) {
+            return [];
+        }
+
+        $rows = Tag::query()
+            ->join('contact_tags', 'contact_tags.tag_id', '=', 'tags.id')
+            ->where('tags.business_id', $business->id)
+            ->where('contact_tags.business_id', $business->id)
+            ->whereIn('contact_tags.contact_id', $contactIds)
+            ->orderBy('tags.name')
+            ->get(['tags.*', 'contact_tags.contact_id as membership_contact_id']);
+
+        $byContact = [];
+
+        foreach ($rows as $tag) {
+            $byContact[(int) $tag->membership_contact_id][] = $tag->pickerPayload();
+        }
+
+        return $byContact;
+    }
+
+    /**
+     * Make a contact carry exactly these tags (the New/Edit contact forms). Tags already on the contact are left alone —
+     * including an archived one, which is only removed when the person removes it — and only a tag of THIS Business can be
+     * named. Adds and removals go through the same canonical attach/detach as everything else, in one transaction.
+     *
+     * @param  list<string>  $tagUids
+     * @return array{added: int, removed: int}
+     */
+    public function syncContactTags(Business $business, Contacts $contact, array $tagUids): array
+    {
+        return DB::transaction(function () use ($business, $contact, $tagUids): array {
+            $wanted = $this->tags->listForBusiness($business, true)->whereIn('uid', array_values(array_unique($tagUids)))->keyBy('id');
+
+            if ($wanted->count() !== count(array_unique($tagUids))) {
+                throw new CrmRuleException('One of those tags no longer exists.');
+            }
+
+            $current = $this->contactTags->tagsForContact($this->authoritativeContact($business, $contact))->keyBy('id');
+            $added = 0;
+            $removed = 0;
+
+            foreach ($current as $id => $tag) {
+                if (! $wanted->has($id)) {
+                    $this->detachMembership($business, $contact, $tag) !== null && $removed++;
+                }
+            }
+
+            foreach ($wanted as $id => $tag) {
+                if (! $current->has($id)) {
+                    $this->attachTag($business, $contact, $tag) !== null && $added++;
+                }
+            }
+
+            return ['added' => $added, 'removed' => $removed];
+        });
+    }
+
+    /**
+     * Add (or remove) several tags on several contacts at once, all or nothing. Each pair still goes through the one
+     * canonical attach/detach, so it behaves exactly like doing it by hand (a person tagging a contact starts the same
+     * automations it always did). Returns how many contact–tag memberships actually changed.
+     *
+     * @param  list<Contacts>  $contacts
+     * @param  list<Tag>  $tags
+     */
+    public function bulkChange(Business $business, array $contacts, array $tags, bool $add): int
+    {
+        return DB::transaction(function () use ($business, $contacts, $tags, $add): int {
+            $changed = 0;
+
+            foreach ($contacts as $contact) {
+                foreach ($tags as $tag) {
+                    $done = $add
+                        ? $this->attachTag($business, $contact, $tag) !== null
+                        : $this->detachMembership($business, $contact, $tag) !== null;
+                    $changed += $done ? 1 : 0;
+                }
+            }
+
+            return $changed;
+        });
+    }
+
     /** @return array{0: string, 1: string} [display name, normalized name] */
     private function normalize(string $name): array
     {
-        $displayName = trim($name);
+        // Whitespace never makes a second tag: surrounding space is dropped and any run inside collapses to one space.
+        $displayName = trim((string) preg_replace('/\s+/u', ' ', $name));
 
         if ($displayName === '') {
             throw new CrmRuleException('A tag needs a name.');

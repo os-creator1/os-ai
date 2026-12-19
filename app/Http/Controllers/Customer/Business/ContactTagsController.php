@@ -191,7 +191,7 @@ class ContactTagsController extends CustomerBaseController
     /** @return array{id: int, uid: string, name: string, color: string, archived: bool} */
     private function payload(Tag $tag): array
     {
-        return ['id' => (int) $tag->id, 'uid' => $tag->uid, 'name' => $tag->name, 'color' => $tag->displayColor(), 'archived' => $tag->isArchived()];
+        return $tag->pickerPayload();
     }
 
     /** @param  list<Tag>  $tags */
@@ -266,7 +266,7 @@ class ContactTagsController extends CustomerBaseController
      * non-numeric identity `detach()` already resolves through, so this
      * carries no new identity scheme.
      */
-    public function attach(string $workspaceUid, string $businessUid, string $tagUid, Request $request): RedirectResponse
+    public function attach(string $workspaceUid, string $businessUid, string $tagUid, Request $request): RedirectResponse|JsonResponse
     {
         $business = $this->business($workspaceUid, $businessUid);
         $this->authorize(self::MANAGE_PERMISSION);
@@ -278,13 +278,21 @@ class ContactTagsController extends CustomerBaseController
         try {
             $this->tags->attachTag($business, $contact, $tag);
         } catch (CrmRuleException $exception) {
+            if ($request->expectsJson()) {
+                return response()->json(['message' => $exception->getMessage()], 422);
+            }
+
             return back()->withErrors(['contact_uid' => $exception->getMessage()]);
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json(['status' => 'success', 'tag' => $tag->pickerPayload()]);
         }
 
         return back()->with('status', 'Tag added.');
     }
 
-    public function detach(string $workspaceUid, string $businessUid, string $tagUid, string $contactUid): RedirectResponse
+    public function detach(Request $request, string $workspaceUid, string $businessUid, string $tagUid, string $contactUid): RedirectResponse|JsonResponse
     {
         $business = $this->business($workspaceUid, $businessUid);
         $this->authorize(self::MANAGE_PERMISSION);
@@ -293,7 +301,61 @@ class ContactTagsController extends CustomerBaseController
 
         $this->tags->detachTag($business, $contact, $tag);
 
+        if ($request->expectsJson()) {
+            return response()->json(['status' => 'success']);
+        }
+
         return back()->with('status', 'Tag removed.');
+    }
+
+    /**
+     * Add or remove tags on many contacts at once (the Contacts list's bulk bar). Every contact must belong to this Business
+     * and sit at a Location the actor may reach — one that does not answers 404 and nothing is changed — and every tag must be
+     * one of this Business's own (an archived tag can be removed but not added).
+     */
+    public function bulk(string $workspaceUid, string $businessUid, Request $request): JsonResponse
+    {
+        $business = $this->business($workspaceUid, $businessUid);
+        $this->authorize(self::MANAGE_PERMISSION);
+
+        $data = $request->validate([
+            'action' => ['required', 'in:add,remove'],
+            'contact_uids' => ['required', 'array', 'min:1', 'max:200'],
+            'contact_uids.*' => ['string', 'max:64'],
+            'tag_uids' => ['required', 'array', 'min:1', 'max:25'],
+            'tag_uids.*' => ['string', 'max:64'],
+        ]);
+
+        $contactUids = array_values(array_unique($data['contact_uids']));
+        $tagUids = array_values(array_unique($data['tag_uids']));
+
+        $contacts = Contacts::query()->where('business_id', $business->id)->whereIn('uid', $contactUids)->get();
+        $tags = $this->tags->tagsForBusiness($business, true)->whereIn('uid', $tagUids)->values();
+
+        if ($contacts->count() !== count($contactUids) || $tags->count() !== count($tagUids)) {
+            abort(404);
+        }
+
+        foreach ($contacts as $contact) {
+            $this->assertLocationAccessible($contact);
+        }
+
+        $add = $data['action'] === 'add';
+
+        try {
+            $changed = $this->tags->bulkChange($business, $contacts->all(), $tags->all(), $add);
+        } catch (CrmRuleException $exception) {
+            return response()->json(['message' => $exception->getMessage()], 422);
+        }
+
+        $people = $contacts->count() === 1 ? '1 contact' : $contacts->count() . ' contacts';
+        $names = $tags->count() === 1 ? '“' . $tags->first()->name . '”' : $tags->count() . ' tags';
+
+        return response()->json([
+            'status' => 'success',
+            'changed' => $changed,
+            'message' => $add ? "Added {$names} to {$people}." : "Removed {$names} from {$people}.",
+        ]);
     }
 
     private function business(string $workspaceUid, string $businessUid): Business

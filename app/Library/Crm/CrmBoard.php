@@ -9,6 +9,7 @@ use App\Models\Business;
 use App\Models\CrmOpportunity;
 use App\Models\CrmPipeline;
 use App\Models\CrmPipelineStage;
+use App\Models\Tag;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
@@ -82,17 +83,18 @@ final class CrmBoard
 
         $people = $this->contacts->summaries($business, $cards->pluck('contact_id')->filter()->map(fn ($id) => (int) $id)->unique()->values()->all(), $actorUserId);
         $activeIds = $stages->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $tags = app(TagManager::class)->tagsByContact($business, $cards->pluck('contact_id')->filter()->map(fn ($id) => (int) $id)->unique()->values()->all());
 
         $columns = [];
 
         foreach ($stages as $stage) {
-            $columns[] = $this->column((string) $stage->uid, $stage, $stage->name, [$stage->id], $totals, $cards, $people);
+            $columns[] = $this->column((string) $stage->uid, $stage, $stage->name, [$stage->id], $totals, $cards, $people, $tags);
         }
 
         $archivedIds = $totals->keys()->map(fn ($id) => (int) $id)->reject(fn (int $id) => in_array($id, $activeIds, true))->values()->all();
 
         if ($archivedIds !== []) {
-            $columns[] = $this->column(self::ARCHIVED_COLUMN, null, 'Archived stages', $archivedIds, $totals, $cards, $people);
+            $columns[] = $this->column(self::ARCHIVED_COLUMN, null, 'Archived stages', $archivedIds, $totals, $cards, $people, $tags);
         }
 
         return [
@@ -145,7 +147,7 @@ final class CrmBoard
      * @param  array<int, array{uid: string, name: ?string, phone: string}>  $people
      * @return array{key: string, stage: ?CrmPipelineStage, name: string, count: int, value_minor: int, cards: list<array<string, mixed>>}
      */
-    private function column(string $key, ?CrmPipelineStage $stage, string $name, array $stageIds, Collection $totals, Collection $cards, array $people): array
+    private function column(string $key, ?CrmPipelineStage $stage, string $name, array $stageIds, Collection $totals, Collection $cards, array $people, array $tags = []): array
     {
         $count = 0;
         $value = 0;
@@ -172,6 +174,7 @@ final class CrmBoard
                     'contact_status' => $deal->contact_status,
                     'stage_entered_at' => $deal->stage_entered_at,
                     'contact' => $deal->contact_id !== null ? ($people[(int) $deal->contact_id] ?? null) : null,
+                    'tags' => $deal->contact_id !== null && isset($people[(int) $deal->contact_id]) ? ($tags[(int) $deal->contact_id] ?? []) : [],
                 ])
                 ->values()
                 ->all(),
@@ -194,6 +197,12 @@ final class CrmBoard
 
         if ($filters->contactStatus !== CrmBoardFilters::CONTACT_STATUS_ANY) {
             $query->where('contact_status', CrmContactStatus::from($filters->contactStatus)->value);
+        }
+
+        // Narrowed by the linked contact's tags (this Business's own; an unknown uid matches nothing extra and is ignored).
+        if ($filters->tags !== []) {
+            $tagIds = Tag::query()->where('business_id', $business->id)->whereIn('uid', $filters->tags)->pluck('id')->map(fn ($id) => (int) $id)->all();
+            ContactTagFilter::apply($query, 'crm_opportunities.contact_id', $tagIds, $filters->tagMode);
         }
 
         if ($filters->search !== '') {

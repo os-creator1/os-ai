@@ -4,8 +4,8 @@
     A contact's profile: only what is stored (ContactDirectory::profile()) —
     identity and details from the group's fields, the group, when the contact
     was added, campaign messages and the conversation with this number.
-    There is no form, source, notes or tags section because none of those is
-    recorded for contacts today.
+    There is no form, source or notes section because none of those is
+    recorded for contacts today. Tags are the Business's canonical contact tags, edited in place.
 --}}
 
 @section('title', $profile['name'] ?? $profile['phone'])
@@ -205,6 +205,10 @@
                             </li>
                         @endif
                     </ul>
+                </div>
+                <div class="mg-cp-card" data-role="contact-tags-card">
+                    <h2 class="mg-cp-card-title">Tags</h2>
+                    <x-tag-picker mode="live" :tags="$contactTags" :contact-uid="$contactUid" :can-edit="$canEditTags" label="Add a tag to this contact" empty="No tags yet" data-role="contact-tags" />
                 </div>
                 @if (! empty($browserCalling) || ! empty($callHistory))
                     <div class="mg-cp-card" data-role="contact-call-history" data-reload="{{ ! empty($browserCalling) ? '1' : '0' }}">

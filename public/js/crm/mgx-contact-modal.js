@@ -23,6 +23,8 @@
   var save = root.querySelector('[data-mgx-save]');
   var another = root.querySelector('[data-mgx-another]');
   var region = byIso[cfg.defaultRegion] ? cfg.defaultRegion : 'US';
+  var tagsEl = root.querySelector('[data-mg-tagpicker]');
+  function tagPicker() { return tagsEl ? (tagsEl.__mgtp || (window.MgTagPicker && window.MgTagPicker.mount(tagsEl))) : null; }
   var opener = null;
   var dirty = false;
   var busy = false;
@@ -119,7 +121,7 @@
     var f = fieldFor(name);
     if (f) { f.classList.remove('is-bad'); f.removeAttribute('aria-invalid'); }
   }
-  function clearErrors() { ['phone', 'email', 'group', 'location'].forEach(clearError); }
+  function clearErrors() { ['phone', 'email', 'group', 'location', 'tags'].forEach(clearError); }
   function setStatus(text, bad) {
     status.hidden = !text;
     status.textContent = text || '';
@@ -236,6 +238,8 @@
       notes: form.elements.notes.value,
       location: form.elements.location ? form.elements.location.value : ''
     };
+    var picker = tagPicker();
+    if (picker && picker.uids().length) { body.tag_uids = picker.uids(); }
     fetch(cfg.storeUrl, {
       method: 'POST',
       credentials: 'same-origin',
@@ -249,6 +253,7 @@
         busy = false;
         if (another.checked) {
           ['phone', 'first_name', 'last_name', 'email', 'notes'].forEach(function (n) { var f = fieldFor(n); if (f) { f.value = ''; } });
+          if (picker) { picker.clear(); }
           setStatus('Contact saved. Add the next one.');
           phone.focus();
         } else {
