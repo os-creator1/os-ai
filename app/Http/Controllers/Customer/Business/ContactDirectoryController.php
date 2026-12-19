@@ -588,7 +588,7 @@ class ContactDirectoryController extends CustomerBaseController
             'company' => ['nullable', 'string', 'max:191'],
             'group' => ['nullable', 'string', 'max:64'],
             'notes' => ['nullable', 'string', 'max:5000'],
-            'tag_uids' => ['nullable', 'array', 'max:25'],
+            'tag_uids' => ['nullable', 'array', 'max:1000'],
             'tag_uids.*' => ['string', 'max:64'],
         ]);
 
@@ -699,7 +699,7 @@ class ContactDirectoryController extends CustomerBaseController
 
                 // The form's tags (sent only by a form that shows the picker): the contact ends up with exactly these.
                 if (array_key_exists('tag_uids', $input)) {
-                    app(\App\Library\Crm\TagManager::class)->syncContactTags($business, $contact, array_values($input['tag_uids'] ?? []));
+                    app(\App\Library\Crm\TagManager::class)->syncContactTags($business, $contact, array_values($input['tag_uids'] ?? []), 25);
                 }
             });
         } catch (\App\Library\Crm\Exceptions\CrmRuleException $exception) {

@@ -235,6 +235,40 @@ class ContactTagSurfacesTest extends TestCase
         $this->assertSame(['Beta', 'Gamma'], $this->names($contact));
     }
 
+    public function test_editing_a_contact_that_already_holds_many_tags_round_trips_them_and_limits_only_new_ones(): void
+    {
+        [$customer, $business, $workspace] = $this->crmTenant();
+        $this->authenticateAs($customer);
+        $group = $this->formGroup($business);
+        $created = $this->postJson($this->peopleRoute('store', $workspace, $business), ['country' => 'US', 'phone' => '(601) 692-6705', 'first_name' => 'Ann', 'group' => $group->uid])->assertOk();
+        $contact = Contacts::query()->where('uid', $created->json('contact.uid'))->firstOrFail();
+        $existing = [];
+        for ($i = 1; $i <= 30; $i++) {
+            $existing[] = $tag = $this->tag($business, 'Held ' . $i);
+            $this->giveTags($business, $contact, $tag); // the live picker / bulk add put no ceiling on a contact's tags
+        }
+        $payload = ['country' => 'US', 'phone' => '(601) 692-6705', 'first_name' => 'Ann', 'last_name' => '', 'email' => '', 'company' => '', 'notes' => '', 'group' => $group->uid];
+        $held = array_map(fn (Tag $t) => $t->uid, $existing);
+
+        // The modal submits the whole selection: an unrelated edit must save, with every tag kept.
+        $this->postJson($this->peopleRoute('update', $workspace, $business, [$contact->uid]), array_replace($payload, ['first_name' => 'Annie', 'tag_uids' => $held]))->assertOk();
+        $this->assertCount(30, $this->names($contact));
+        $this->assertSame('Annie', Contacts::query()->findOrFail($contact->id)->getValueByTag('FIRST_NAME'));
+
+        // Only NEW tags are limited per save.
+        $fresh = [];
+        for ($i = 1; $i <= 26; $i++) {
+            $fresh[] = $this->tag($business, 'Fresh ' . $i)->uid;
+        }
+        $this->postJson($this->peopleRoute('update', $workspace, $business, [$contact->uid]), array_replace($payload, ['first_name' => 'Zed', 'tag_uids' => [...$held, ...$fresh]]))
+            ->assertStatus(422)->assertJsonStructure(['errors' => ['tags']]);
+        $this->assertCount(30, $this->names($contact), 'nothing changed');
+        $this->assertSame('Annie', Contacts::query()->findOrFail($contact->id)->getValueByTag('FIRST_NAME'), 'the edit rolled back with it');
+
+        $this->postJson($this->peopleRoute('update', $workspace, $business, [$contact->uid]), array_replace($payload, ['tag_uids' => [...$held, ...array_slice($fresh, 0, 25)]]))->assertOk();
+        $this->assertCount(55, $this->names($contact));
+    }
+
     // =================================================================
     // 4. Contacts list — pills, filter any / all / none, bulk
     // =================================================================

@@ -411,9 +411,9 @@ class TagManager
      * @param  list<string>  $tagUids
      * @return array{added: int, removed: int}
      */
-    public function syncContactTags(Business $business, Contacts $contact, array $tagUids): array
+    public function syncContactTags(Business $business, Contacts $contact, array $tagUids, ?int $maxNew = null): array
     {
-        return DB::transaction(function () use ($business, $contact, $tagUids): array {
+        return DB::transaction(function () use ($business, $contact, $tagUids, $maxNew): array {
             $wanted = $this->tags->listForBusiness($business, true)->whereIn('uid', array_values(array_unique($tagUids)))->keyBy('id');
 
             if ($wanted->count() !== count(array_unique($tagUids))) {
@@ -421,6 +421,13 @@ class TagManager
             }
 
             $current = $this->contactTags->tagsForContact($this->authoritativeContact($business, $contact))->keyBy('id');
+
+            // Tags the contact already holds always round-trip; only NEW ones are limited, so an edit of a contact that
+            // already carries many tags (live picker, bulk add) never fails for the tags it was not asked to change.
+            if ($maxNew !== null && $wanted->keys()->diff($current->keys())->count() > $maxNew) {
+                throw new CrmRuleException('Add up to ' . $maxNew . ' tags at a time.');
+            }
+
             $added = 0;
             $removed = 0;
 
