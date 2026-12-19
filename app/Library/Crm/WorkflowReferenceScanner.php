@@ -20,7 +20,8 @@ use App\Models\Business;
  *
  * Definitions are read as stored (a JSON document of steps), by the same keys
  * the builder writes: `tag_id`, `pipeline_id`, `stage_id`, `from_stage_id`,
- * `to_stage_id`, and the `contact.has_tag:{id}` condition subject.
+ * `to_stage_id`, the `contact.has_tag:{id}` condition subject, and the stage id
+ * held as the operand of an `opportunity.stage` condition.
  */
 class WorkflowReferenceScanner
 {
@@ -83,6 +84,11 @@ class WorkflowReferenceScanner
     private function walk(mixed $node, callable $found): void
     {
         if (is_array($node)) {
+            // An If/Else `opportunity.stage` condition keeps its stage id in `operand`, not under one of STAGE_KEYS.
+            if (($node['subject'] ?? null) === ConditionSubjectRegistry::OPPORTUNITY_STAGE && $this->positive($node['operand'] ?? null) !== null) {
+                $found('stages', $this->positive($node['operand']));
+            }
+
             foreach ($node as $key => $value) {
                 if ($key === 'tag_id' && $this->positive($value) !== null) {
                     $found('tags', $this->positive($value));

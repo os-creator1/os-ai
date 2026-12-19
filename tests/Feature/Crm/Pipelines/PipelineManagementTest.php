@@ -623,4 +623,35 @@ class PipelineManagementTest extends TestCase
         DB::table('automation_enrollments')->where('id', $enrollmentId)->update(['status' => 'completed']);
         $this->assertSame(['moved' => 0, 'deleted' => 1], $delete());
     }
+
+    public function test_an_if_else_condition_on_a_stage_blocks_archive_and_delete_of_its_pipeline(): void
+    {
+        [, $business, $workspace] = $this->crmTenant();
+        $this->activate($business);
+        $source = $this->standardPipeline($business);
+        $target = $this->second($business);
+        $qualified = $this->stageKeyed($source, 'qualified');
+        // The only reference is the stage id held as the OPERAND of an `opportunity.stage` condition.
+        $ifElse = [
+            'key' => (string) \Illuminate\Support\Str::uuid(), 'type' => 'if_else',
+            'config' => ['match' => 'all', 'conditions' => [['subject' => 'opportunity.stage', 'operator' => 'equals', 'operand' => $qualified->id]]],
+            'yes' => [$this->endStep()], 'no' => [$this->endStep()],
+        ];
+        $this->triggerWorkflow($business, WorkflowTriggerType::ManualEnrollment, [], [$ifElse], 'Branch on stage');
+
+        foreach ([
+            fn () => $this->service()->archivePipeline($source, $workspace->uid, $business->uid, $target->uid),
+            fn () => $this->removePipeline($source, 'empty', ['new_default' => $target->uid], $workspace, $business),
+        ] as $attempt) {
+            try {
+                $attempt();
+                $this->fail('A pipeline whose stage an If/Else condition reads must not go.');
+            } catch (CrmPipelineBlockedException $exception) {
+                $this->assertSame('Branch on stage', $exception->blocking[0]['name']);
+            }
+        }
+
+        $this->assertNotNull(CrmPipeline::query()->find($source->id));
+        $this->assertNull($source->fresh()->archived_at);
+    }
 }
