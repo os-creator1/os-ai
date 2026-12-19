@@ -12,9 +12,11 @@ use App\Models\Business;
  * or pipeline, so deleting either one can stop and say which automation to fix
  * first instead of silently breaking it.
  *
- * Only versions that can still run or be edited count: the current draft and
- * the published version of every workflow that is not archived. A superseded
- * version is history, and an archived workflow never runs again.
+ * Only versions that can still run or be edited count: the current draft, the
+ * published version, and any superseded version a journey that has not finished
+ * (active or waiting) is still pinned to, of every workflow that is not
+ * archived. A purely historical version never runs again, nor does an archived
+ * workflow.
  *
  * Definitions are read as stored (a JSON document of steps), by the same keys
  * the builder writes: `tag_id`, `pipeline_id`, `stage_id`, `from_stage_id`,
@@ -45,7 +47,15 @@ class WorkflowReferenceScanner
             ->where('business_id', $business->id)
             ->whereIn('workflow_id', $workflows->keys()->all())
             ->where(function ($query): void {
-                $query->where('state', 'draft')->orWhere('state', 'published');
+                $query->where('state', 'draft')->orWhere('state', 'published')
+                    // A superseded version still runs for every unfinished journey pinned to it.
+                    ->orWhere(function ($superseded): void {
+                        $superseded->where('state', 'superseded')->whereExists(function ($enrollments): void {
+                            $enrollments->selectRaw('1')->from('automation_enrollments')
+                                ->whereColumn('automation_enrollments.version_id', 'automation_workflow_versions.id')
+                                ->whereIn('automation_enrollments.status', ['active', 'waiting']);
+                        });
+                    });
             })
             ->get(['id', 'workflow_id', 'definition']);
 

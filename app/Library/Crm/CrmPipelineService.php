@@ -358,7 +358,9 @@ class CrmPipelineService
             $total = CrmOpportunity::query()->where('pipeline_id', $pipeline->id)->count();
             $mode = $total === 0 ? 'empty' : $mode;
 
-            if (! in_array($mode, ['empty', 'move', 'delete'], true)) {
+            // `empty` is only ever valid for a pipeline that is empty right now: a dialog loaded while it was empty
+            // may submit no mode after an opportunity arrived, and that must not delete the opportunity unconfirmed.
+            if (! in_array($mode, $total === 0 ? ['empty'] : ['move', 'delete'], true)) {
                 throw new CrmRuleException('Choose what should happen to the ' . $total . ' ' . ($total === 1 ? 'opportunity' : 'opportunities') . ' in "' . $pipeline->name . '".');
             }
 

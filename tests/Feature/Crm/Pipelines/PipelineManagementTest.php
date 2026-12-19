@@ -570,4 +570,57 @@ class PipelineManagementTest extends TestCase
             $this->assertNotNull(CrmPipeline::query()->find($mine->id));
         }
     }
+
+    public function test_an_empty_mode_delete_is_refused_once_an_opportunity_has_arrived(): void
+    {
+        [, $business, $workspace] = $this->crmTenant();
+        $source = $this->standardPipeline($business);
+        $target = $this->second($business);
+        $this->deal($business, $source, null, 'Arrived after the dialog loaded');
+
+        // The controller submits `empty` when no mode was chosen (a dialog loaded while the pipeline was empty).
+        try {
+            $this->removePipeline($source, 'empty', ['new_default' => $target->uid], $workspace, $business);
+            $this->fail('A pipeline that now holds an opportunity must not be deleted without a move or a confirmed delete.');
+        } catch (CrmRuleException $exception) {
+            $this->assertStringContainsString('Choose what should happen', $exception->getMessage());
+        }
+
+        $this->assertNotNull(CrmPipeline::query()->find($source->id));
+        $this->assertSame(1, CrmOpportunity::query()->where('pipeline_id', $source->id)->count(), 'The opportunity is untouched.');
+
+        // An explicit, confirmed delete still works.
+        $this->assertSame(['moved' => 0, 'deleted' => 1], $this->removePipeline($source, 'delete', ['new_default' => $target->uid, 'confirm_name' => $source->name], $workspace, $business));
+    }
+
+    public function test_a_superseded_version_blocks_only_while_an_unfinished_journey_is_pinned_to_it(): void
+    {
+        [, $business, $workspace] = $this->crmTenant();
+        $this->activate($business);
+        $source = $this->standardPipeline($business);
+        $target = $this->second($business);
+        $workflow = $this->triggerWorkflow($business, WorkflowTriggerType::OpportunityStageChanged, ['pipeline_id' => $source->id], [$this->emailStep(), $this->endStep()], 'Pinned journey');
+        $deal = $this->deal($business, $source, null, 'A');
+        app(CrmOpportunityService::class)->moveToStage($deal, $this->stageKeyed($source, 'proposal_sent'));
+        $enrollmentId = (int) DB::table('automation_enrollments')->where('workflow_id', $workflow->id)->value('id');
+        $this->assertGreaterThan(0, $enrollmentId, 'Control: a journey is pinned to the published version.');
+
+        // The workflow is republished elsewhere: its old version is superseded and no longer references the pipeline.
+        DB::table('automation_workflow_versions')->where('workflow_id', $workflow->id)->update(['state' => 'superseded']);
+        DB::table('automation_workflows')->where('id', $workflow->id)->update(['published_version_id' => null]);
+        $delete = fn () => $this->removePipeline($source, 'delete', ['new_default' => $target->uid, 'confirm_name' => $source->name], $workspace, $business);
+
+        DB::table('automation_enrollments')->where('id', $enrollmentId)->update(['status' => 'waiting']);
+        try {
+            $delete();
+            $this->fail('An unfinished journey still uses the pipeline.');
+        } catch (CrmPipelineBlockedException $exception) {
+            $this->assertSame('Pinned journey', $exception->blocking[0]['name']);
+        }
+        $this->assertNotNull(CrmPipeline::query()->find($source->id));
+
+        // Purely historical (the journey has finished): no longer a dependency.
+        DB::table('automation_enrollments')->where('id', $enrollmentId)->update(['status' => 'completed']);
+        $this->assertSame(['moved' => 0, 'deleted' => 1], $delete());
+    }
 }
