@@ -15,7 +15,17 @@ import { colors, radius, space } from '../theme';
 import { useTopInset } from './ui';
 
 type Tab = 'recents' | 'keypad' | 'voicemail';
-const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '*', '0', '#'];
+const KEYS: Array<[string, string]> = [['1', ''], ['2', 'ABC'], ['3', 'DEF'], ['4', 'GHI'], ['5', 'JKL'], ['6', 'MNO'], ['7', 'PQRS'], ['8', 'TUV'], ['9', 'WXYZ'], ['*', ''], ['0', '+'], ['#', '']];
+/** A US number without its +1, so it reads and formats like the rest of the typing; other numbers keep their +. */
+export const nationalDigits = (phone: string) => { const d = phone.replace(/\D/g, ''); return phone.trim().startsWith('+1') && d.length === 11 ? d.slice(1) : phone.replace(/[^\d+]/g, ''); };
+/** Shows what has been typed the way a US number reads as you go: (512) 555-01. Anything else is shown as typed. */
+export function dialFormat(raw: string): string {
+  const d = raw.replace(/[^\d]/g, '');
+  if (raw.startsWith('+') || /[*#]/.test(raw) || d.length > 10) return raw;
+  if (d.length <= 3) return d;
+  if (d.length <= 6) return `(${d.slice(0, 3)}) ${d.slice(3)}`;
+  return `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}`;
+}
 const duration = (s: number | null) => (s == null ? '' : s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`);
 
 /**
@@ -34,6 +44,9 @@ export function CallsScreen() {
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [dial, setDial] = useState('');
+  // The keypad shrinks to fit short screens so the call button is never hidden behind the tab bar.
+  const [padH, setPadH] = useState(0);
+  const ks = padH ? Math.max(54, Math.min(74, Math.floor((padH - 235) / 5))) : 74;
   const [notice, setNotice] = useState<string | null>(null);
   const calls = useOptionalCalls();
   const canCall = business?.features.calls === true && !!calls;
@@ -68,6 +81,21 @@ export function CallsScreen() {
   };
   const press = (k: string) => setDial((d) => (d.length < 20 ? d + k : d));
   const valid = /^\+?[0-9]{7,15}$/.test(dial.replace(/[\s()-]/g, ''));
+  // A saved contact whose number starts with what is typed, offered as a one-tap "Use".
+  const [hit, setHit] = useState<{ name: string | null; phone: string } | null>(null);
+  useEffect(() => {
+    const digits = dial.replace(/\D/g, '');
+    if (!scope || tab !== 'keypad' || digits.length < 4) { setHit(null); return; }
+    let live = true;
+    const t = setTimeout(() => {
+      api.searchContacts(scope, digits).then((r) => {
+        if (!live) return;
+        const m = r.find((c) => c.phone && c.phone.replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '').startsWith(digits.replace(/^1(?=\d{10}$)/, '')) && c.phone.replace(/\D/g, '') !== digits);
+        setHit(m ? { name: m.name, phone: m.phone } : null);
+      }).catch(() => { if (live) setHit(null); });
+    }, 250);
+    return () => { live = false; clearTimeout(t); };
+  }, [api, scope, dial, tab]);
 
   return (
     <View testID="calls-screen" style={[s.wrap, { paddingTop: top + space.sm }]}>
@@ -81,19 +109,55 @@ export function CallsScreen() {
           </ScrollView>
         )
       ) : tab === 'keypad' ? (
-        <View style={s.pad}>
+        <View style={s.pad} onLayout={(e) => setPadH(Math.round(e.nativeEvent.layout.height))}>
           {cap && !cap.available ? <Banner tone="info" title="Calling isn't set up here" message={cap.reason ?? 'Calling is not available for this business.'} /> : null}
-          <Text testID="dial-display" variant="title" align="center" style={s.display} numberOfLines={1}>{dial || ' '}</Text>
-          {numbers.length > 0 ? <Text size={13} color={colors.textSecondary} align="center">From {numbers.find((n) => n.primary)?.number ?? numbers[0].number}</Text> : null}
+          <View style={s.displayWrap}>
+            <View style={s.displayRow}>
+              <Text testID="dial-display" size={34} weight="600" numberOfLines={1} style={s.display}>{dialFormat(dial)}</Text>
+              <View style={s.caret} />
+            </View>
+            {hit ? (
+              <Pressable accessibilityRole="button" accessibilityLabel={`Use ${hit.name ?? hit.phone}`} testID="dial-suggestion" onPress={() => setDial(nationalDigits(hit.phone))} style={s.suggest}>
+                <Avatar name={hit.name ?? hit.phone} size={26} />
+                <Text size={14} color={colors.textInk} numberOfLines={1} style={{ flexShrink: 1 }}>{hit.name ? `${hit.name} · ` : ''}{formatPhone(hit.phone)}</Text>
+                <Text size={14} weight="700" color={colors.brandPressed} style={{ paddingHorizontal: 6 }}>Use</Text>
+              </Pressable>
+            ) : valid ? (
+              <Pressable accessibilityRole="button" accessibilityLabel="Add contact" onPress={() => nav.navigate('AddContact', { phone: dial })} style={s.suggest}>
+                <Icon name="user-plus" size={15} color={colors.brandPressed} /><Text size={14} weight="700" color={colors.brandPressed}>Add contact</Text>
+              </Pressable>
+            ) : <View style={{ height: 34 }} />}
+          </View>
           <View style={s.keys}>
-            {KEYS.map((k) => <Pressable key={k} accessibilityRole="button" accessibilityLabel={k} onPress={() => press(k)} style={s.key}><Text size={26} weight="500">{k}</Text></Pressable>)}
+            {KEYS.map(([k, letters]) => (
+              <View key={k} style={s.cell}>
+                <Pressable accessibilityRole="button" accessibilityLabel={k} onPress={() => press(k)} onLongPress={k === '0' ? () => press('+') : undefined} style={[s.key, { width: ks, height: ks, borderRadius: ks / 2 }]}>
+                  <Text size={30} weight="500" style={{ lineHeight: 34 }}>{k}</Text>
+                  <Text size={10} weight="700" color="#8A817C" style={s.letters}>{letters}</Text>
+                </Pressable>
+              </View>
+            ))}
           </View>
-          <View style={s.actions}>
-            <Button title="Call" icon="phone" disabled={!valid} onPress={() => void dialNumber()} style={{ flex: 1 }} />
-            <Button title="Message" variant="secondary" disabled={!valid} onPress={() => nav.navigate('NewConversation', { phone: dial })} />
-            <Button title="Add" variant="secondary" disabled={!valid} onPress={() => nav.navigate('AddContact', { phone: dial })} />
-            <Pressable accessibilityRole="button" accessibilityLabel="Delete digit" disabled={!dial} onPress={() => setDial((d) => d.slice(0, -1))} style={s.back}><Icon name="delete" size={22} color={dial ? colors.textPrimary : colors.placeholder} /></Pressable>
+          <View style={s.bottomRow}>
+            <View style={s.side}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Message" disabled={!valid} onPress={() => nav.navigate('NewConversation', { phone: dial })} style={[s.sideBtn, !valid && { opacity: 0.4 }]}>
+                <Icon name="message-circle" size={24} color={colors.textPrimary} /><Text size={12} weight="600" color={colors.textTertiary}>Text</Text>
+              </Pressable>
+            </View>
+            <View style={s.cell}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Call" accessibilityState={{ disabled: !valid }} disabled={!valid} onPress={() => void dialNumber()} style={[s.callBtn, { width: ks, height: ks, borderRadius: ks / 2 }, !valid && { opacity: 0.4 }]}>
+                <Icon name="phone" size={30} color={colors.onBrand} />
+              </Pressable>
+            </View>
+            <View style={s.side}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Delete digit" disabled={!dial} onPress={() => setDial((d) => d.slice(0, -1))} onLongPress={() => setDial('')} style={[s.sideBtn, !dial && { opacity: 0.4 }]}>
+                <Icon name="delete" size={26} color={colors.textPrimary} />
+              </Pressable>
+            </View>
           </View>
+          {numbers.length > 0 ? (
+            <View style={s.from}><Text size={13.5} weight="600" color={colors.textTertiary}>Calling from {formatPhone(numbers.find((n) => n.primary)?.number ?? numbers[0].number)}</Text></View>
+          ) : null}
           {notice ? <Banner tone="warning" title="Can't call that number" message={notice} testID="call-unavailable" action={valid ? { label: 'Text instead', onPress: () => nav.navigate('NewConversation', { phone: dial }) } : undefined} /> : null}
         </View>
       ) : (
@@ -129,11 +193,20 @@ const s = StyleSheet.create({
   content: { padding: space.md, gap: space.sm, paddingBottom: space.xl },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 64, padding: space.md, backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.borderSoft },
   sub: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  pad: { flex: 1, paddingHorizontal: space.md, gap: space.sm },
-  display: { minHeight: 44, marginTop: space.sm },
-  keys: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' },
-  key: { width: '33.33%', height: 58, alignItems: 'center', justifyContent: 'center' },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  back: { width: 52, height: 52, alignItems: 'center', justifyContent: 'center' },
+  pad: { flex: 1, paddingHorizontal: space.md },
+  displayWrap: { alignItems: 'center', gap: 8, paddingTop: 22 },
+  displayRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 },
+  display: { letterSpacing: 0.3 },
+  caret: { width: 2, height: 34, backgroundColor: colors.brand },
+  suggest: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 34, paddingLeft: 4, paddingRight: 6, borderRadius: 17, backgroundColor: colors.surface, borderWidth: 1, borderColor: '#ECE6E0', maxWidth: '100%', alignSelf: 'center', paddingVertical: 0 },
+  keys: { flexDirection: 'row', flexWrap: 'wrap', paddingTop: 18, paddingHorizontal: 18, rowGap: 10 },
+  cell: { width: '33.33%', alignItems: 'center' },
+  key: { width: 74, height: 74, borderRadius: 37, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 1, borderBottomColor: '#E6E0DA' },
+  letters: { height: 12, marginTop: 3, letterSpacing: 1.4 },
+  bottomRow: { flexDirection: 'row', alignItems: 'center', paddingTop: 12, paddingHorizontal: 18 },
+  side: { width: '33.33%', alignItems: 'center' },
+  sideBtn: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', gap: 2 },
+  callBtn: { width: 74, height: 74, borderRadius: 37, backgroundColor: '#2FA36B', alignItems: 'center', justifyContent: 'center' },
+  from: { alignSelf: 'center', marginTop: 14, paddingHorizontal: 14, height: 34, borderRadius: 17, backgroundColor: colors.fill, justifyContent: 'center' },
   link: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, marginTop: space.sm },
 });
