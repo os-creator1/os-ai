@@ -340,7 +340,7 @@ export function createNativeCallController(deps: NativeDeps) {
         void onLeg(e, t.leg);
         return true;
       };
-      if (!take(false)) {
+      if (!take(p.orphan === true)) {
         e.offOffer = nativeCalls.onOffer(() => { take(false); });
         e.lineTimer = deps.setTimeout(() => {
           e.lineTimer = null;

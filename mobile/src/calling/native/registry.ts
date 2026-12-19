@@ -17,6 +17,8 @@ let active = false;
 const PENDING_MS = 12_000;
 const OFFER_TTL_MS = 60_000;
 const MAX_OFFERS = 6;
+/** How long an invitation may wait for the call push before the app starts the native call itself (the push never comes while the app is open). */
+export const ORPHAN_AFTER_MS = 1_500;
 
 type Offer = { leg: VoiceLeg; at: number; taken: boolean };
 let lineClient: VoiceClient | null = null;
@@ -26,6 +28,7 @@ let lineHolds = 0; // native calls currently using a leg that lives on the line 
 const lineFreed = new Set<() => void>();
 type Outbound = { pending(): boolean; adopt(leg: VoiceLeg): boolean };
 let outbound: Outbound | null = null;
+let orphanHandler: (() => void) | null = null;
 
 const fresh = (now: number) => offers.filter((o) => !o.taken && now - o.at < OFFER_TTL_MS && o.leg.state !== 'ended');
 
@@ -47,10 +50,19 @@ export const nativeCalls = {
   line(): VoiceClient | null { return lineClient; },
   /** The line client received an invitation: keep it for the native layer (never touched, answered or rejected here). */
   offerLeg(leg: VoiceLeg, now = Date.now()) {
-    offers.push({ leg, at: now, taken: false });
+    const offer: Offer = { leg, at: now, taken: false };
+    offers.push(offer);
     while (offers.length > MAX_OFFERS) offers.shift();
     offerWaiters.forEach((w) => w());
+    // With the app open, the provider delivers the call on the live socket and may send no wake-up at all: nothing would ever ring. If no
+    // wake-up is being resolved shortly after the invitation, hand it to the app to start the native call itself.
+    setTimeout(() => {
+      if (offer.taken || offer.leg.state === 'ended' || Date.now() < pendingUntil || !offers.includes(offer)) return;
+      try { orphanHandler?.(); } catch { /* never break the line */ }
+    }, ORPHAN_AFTER_MS);
   },
+  /** Called when an invitation has waited for a wake-up that is not coming. */
+  setOrphanHandler(h: (() => void) | null) { orphanHandler = h; },
   /** Takes (once) an offered invitation: the one whose provider id equals `id`, or, with `orSole`, the only fresh one there is. */
   takeOffered(id: string | null, orSole: boolean, now = Date.now()): { leg: VoiceLeg; byId: boolean } | null {
     const live = fresh(now);
