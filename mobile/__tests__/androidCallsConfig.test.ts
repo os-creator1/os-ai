@@ -93,13 +93,15 @@ describe('native call engine invariants (read from the sources; compiled and run
     expect(n).toMatch(/FLAG_INSISTENT/);
     expect(n).toMatch(/CallStyle\.forOngoingCall/);
     expect(src('MgCallService.kt')).toMatch(/FOREGROUND_SERVICE_TYPE_PHONE_CALL/);
-    expect(src('CallNotifications.kt')).toMatch(/USAGE_NOTIFICATION_RINGTONE/); // device ringtone, channel settings respected
+    expect(src('CallEngine.kt')).toMatch(/USAGE_NOTIFICATION_RINGTONE/); // the engine plays the device ringtone itself (a muted channel cannot silence a call)
+    expect(src('CallEngine.kt')).toMatch(/object Ringer/);
   });
 
   it('every ending path funnels through one dismiss that clears notification, service, Telecom and audio', () => {
     const e = src('CallEngine.kt');
     const dismiss = e.slice(e.indexOf('private fun dismiss'), e.indexOf('private fun prune'));
     expect(dismiss).toMatch(/setDisconnected/);
+    expect(dismiss).toMatch(/Ringer\.stop\(\)/); // the ringtone stops on every ending path
     expect(dismiss).toMatch(/destroy\(\)/);
     expect(dismiss).toMatch(/CallNotifications\.cancel/);
     expect(dismiss).toMatch(/releaseAudio/);

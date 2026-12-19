@@ -14,6 +14,8 @@ import { dismissCallNotifications } from '../../notifications/callCleanup';
 import { backgroundTimersSupported, installBackgroundTimers } from './backgroundTimers';
 import { installSocketTrace } from './socketTrace';
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export const WAKE_TASK = 'motiongrove-call-wake';
 /** Upper bound for how long the wake-up task holds the background runtime (Expo's own safety net is 10 minutes). */
 export const WAKE_KEEP_ALIVE_MS = 9 * 60 * 1000;
@@ -60,6 +62,23 @@ export function installNativeCalls(): void {
     cleanup: dismissCallNotifications,
   });
   nativeCalls.setActive(true);
+  // The app is open and the provider delivered a call on the live socket without a wake-up push: start the native call from the server's
+  // own word on what is ringing, so it is shown and rung like any other call.
+  let orphanBusy = false;
+  nativeCalls.setOrphanHandler(() => {
+    if (orphanBusy || !controller) return;
+    orphanBusy = true;
+    void (async () => {
+      try {
+        const ctx = await loadContext();
+        if (!ctx) return;
+        const ringing = (await createNativeApi(ctx).callsIncoming()).filter((c) => !nativeCalls.handles(c.id));
+        if (ringing.length !== 1 || !UUID_RE.test(ringing[0].id)) return;
+        ambientStep('invitation arrived with no wake-up push: starting the native call from the server');
+        await controller.handleWake({ uuid: ringing[0].id.toLowerCase(), number: null, name: null, raw: { metadata: { call_id: ringing[0].id } }, orphan: true });
+      } catch { /* the next invitation tries again */ } finally { orphanBusy = false; }
+    })();
+  });
   void loadPersistedTraces();
   try {
     AppState.addEventListener('change', (st) => { ambientStep(`app state -> ${st}`); controller?.noteAll(`app state -> ${st}`); });

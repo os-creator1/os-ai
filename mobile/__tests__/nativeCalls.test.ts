@@ -207,6 +207,25 @@ describe('native incoming call controller', () => {
     expect(t.ui.end).toHaveBeenCalledWith(UUID, 'unanswered');
   });
 
+  it('a push for a call that is already gone (caller hung up before this phone woke) dismisses the screen instead of ringing', async () => {
+    const t = setup({ ringing: [] });
+    await t.c.handleWake(parseWake({ metadata: { call_id: UUID, caller_number: '+14155552671' } })!);
+    await t.flush();
+    expect(t.ui.end).toHaveBeenCalledWith(UUID, expect.any(String));
+    expect(t.steps).toContain('no call is ringing any more: dismissing');
+  });
+
+  it('the caller hanging up while this phone is still waiting for the audio invitation stops the ringing (the server is watched from the start)', async () => {
+    let state: 'ringing' | 'ended' = 'ringing';
+    const t = setup({ detail: async () => ({ ui_state: state }) });
+    await t.c.handleWake(parseWake({ metadata: { call_id: UUID, caller_number: '+14155552671' } })!);
+    await t.flush();
+    expect(t.ui.end).not.toHaveBeenCalled(); // still ringing, no invitation yet
+    state = 'ended';
+    await t.tick(2_000);
+    expect(t.ui.end).toHaveBeenCalledWith(UUID, expect.any(String));
+  });
+
   it('a redelivered push is one call: no second screen, no second connection, no second leg', async () => {
     const t = setup(); await t.ring();
     await t.c.handleWake(parseWake({ metadata: { call_id: UUID } })!); await t.flush();
