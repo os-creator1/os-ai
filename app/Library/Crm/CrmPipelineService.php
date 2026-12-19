@@ -369,7 +369,7 @@ class CrmPipelineService
 
             if ($mode === 'move') {
                 $destination = $this->destination($business, $pipeline, $options['destination'] ?? null);
-                $this->resolveDependencies($business, $pipeline, $workspaceUid, $businessUid, $options['repoint_to'] ?? $destination->uid, [$destination->id]);
+                $this->resolveDependencies($business, $pipeline, $workspaceUid, $businessUid, $options['repoint_to'] ?? $destination->uid, [...$others->all(), $destination->id]);
                 $moved = $this->transferOpportunities($pipeline, $destination, $options['stage_map'] ?? [], $actorUserId);
             } else {
                 if ($mode === 'delete' && mb_strtolower(trim((string) ($options['confirm_name'] ?? ''))) !== mb_strtolower(trim($pipeline->name))) {

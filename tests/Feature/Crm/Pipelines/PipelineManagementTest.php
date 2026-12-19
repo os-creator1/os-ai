@@ -654,4 +654,33 @@ class PipelineManagementTest extends TestCase
         $this->assertNotNull(CrmPipeline::query()->find($source->id));
         $this->assertNull($source->fresh()->archived_at);
     }
+
+    public function test_a_move_may_repoint_forms_to_a_different_active_pipeline_than_the_one_receiving_the_opportunities(): void
+    {
+        [, $business, $workspace] = $this->crmTenant();
+        $source = $this->standardPipeline($business);
+        $destination = $this->second($business, 'Weddings');
+        $other = $this->second($business, 'Corporate');
+        [, $foreignBusiness] = $this->crmTenant('Other Business', 'Other Workspace');
+        $foreign = $this->standardPipeline($foreignBusiness);
+        $website = Website::create(['business_id' => $business->id, 'name' => 'Site']);
+        $form = $website->forms()->create(['business_id' => $business->id, 'type' => 'quote_request', 'name' => 'Quote', 'fields' => [], 'submit_label' => 'Send', 'create_opportunity' => true, 'crm_pipeline_id' => $source->id]);
+        $deal = $this->deal($business, $source, null, 'Moves');
+        $move = fn (string $repoint) => $this->removePipeline($source, 'move', ['destination' => $destination->uid, 'stage_map' => $this->mapByKey($source, $destination), 'new_default' => $destination->uid, 'repoint_to' => $repoint], $workspace, $business);
+
+        // A pipeline of another Business is never a target; nothing changed.
+        try {
+            $move($foreign->uid);
+            $this->fail('Another business\'s pipeline is not a valid target.');
+        } catch (CrmPipelineBlockedException) {
+            $this->assertNotNull(CrmPipeline::query()->find($source->id));
+            $this->assertSame($source->id, (int) $form->fresh()->crm_pipeline_id);
+        }
+
+        // Another ACTIVE pipeline of this Business is, exactly as the dialog offers.
+        $this->assertSame(['moved' => 1, 'deleted' => 0], $move($other->uid));
+        $this->assertSame($other->id, (int) $form->fresh()->crm_pipeline_id, 'The form follows the pipeline chosen for it.');
+        $this->assertSame($destination->id, (int) $deal->fresh()->pipeline_id, 'The opportunity went to the destination.');
+        $this->assertNull(CrmPipeline::query()->find($source->id));
+    }
 }
