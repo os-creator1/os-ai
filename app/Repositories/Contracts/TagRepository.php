@@ -18,11 +18,25 @@ interface TagRepository extends BaseRepository
 
     public function findByNormalizedName(Business $business, string $normalizedName): ?Tag;
 
-    public function create(Business $business, string $name, string $normalizedName): Tag;
+    public function create(Business $business, string $name, string $normalizedName, ?string $color = null): Tag;
 
     public function rename(Tag $tag, string $name, string $normalizedName): Tag;
 
     public function archive(Tag $tag): Tag;
+
+    public function restore(Tag $tag): Tag;
+
+    public function recolor(Tag $tag, ?string $color): Tag;
+
+    /** Removes the tag row; its contact memberships go with it (FK cascade). Never a contact. */
+    public function delete(Tag $tag): void;
+
+    /**
+     * Contacts wearing each tag, keyed by tag id.
+     *
+     * @return array<int, int>
+     */
+    public function contactCounts(Business $business): array;
 
     /** @return Collection<int, Tag> */
     public function listForBusiness(Business $business, bool $includeArchived = false): Collection;

@@ -815,6 +815,9 @@
                 ])->render(),
                 'context'  => view('customer.ChatBox.partials._context', [
                     'context'    => $context,
+                    'tagsEnabled' => $contact !== null && Gate::allows('view_contact'),
+                    'contactTags' => $contact !== null ? (app(\App\Library\Crm\TagManager::class)->tagsByContact($business, [(int) $contact->id])[(int) $contact->id] ?? []) : [],
+                    'canEditTags' => Gate::allows('update_contact'),
                     'call'       => $call,
                     'profileUrl' => $context->hasContact() && Gate::allows('view_contact')
                         ? route('customer.workspaces.businesses.people.show', [$workspaceUid, $businessUid, $context->contactUid])
@@ -895,6 +898,11 @@
                     'subject'     => (string) $messages->last()->subject,
                     'name'        => $name,
                     'matched'     => $contact !== null,
+                    'tagsEnabled' => $contact !== null && Gate::allows('view_contact'),
+                    'contactUid'  => $contact?->uid,
+                    'contactTags' => $contact !== null ? (app(\App\Library\Crm\TagManager::class)->tagsByContact($business, [(int) $contact->id])[(int) $contact->id] ?? []) : [],
+                    'canEditTags' => Gate::allows('update_contact'),
+
                     'profile'     => $contact !== null ? app(\App\Library\Contacts\ContactDirectory::class)->profile($business, $contact, false) : null,
                     'profileUrl'  => $contact !== null && Gate::allows('view_contact')
                         ? route('customer.workspaces.businesses.people.show', [$workspaceUid, $businessUid, $contact->uid])
@@ -982,6 +990,11 @@
                     'subject'       => '',
                     'name'          => $name ?? $label,
                     'matched'       => true,
+                    'tagsEnabled' => $contact !== null && Gate::allows('view_contact'),
+                    'contactUid'  => $contact?->uid,
+                    'contactTags' => $contact !== null ? (app(\App\Library\Crm\TagManager::class)->tagsByContact($business, [(int) $contact->id])[(int) $contact->id] ?? []) : [],
+                    'canEditTags' => Gate::allows('update_contact'),
+
                     'profile'       => app(\App\Library\Contacts\ContactDirectory::class)->profile($business, $contact, false),
                     'profileUrl'    => $profileUrl,
                     'addContactUrl' => null,

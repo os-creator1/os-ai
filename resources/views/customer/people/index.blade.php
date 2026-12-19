@@ -9,7 +9,7 @@
 
 @section('page-style')
     <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="{{ asset('css/crm/mgx-contacts.css') }}?v=1">
+    <link rel="stylesheet" href="{{ asset('css/crm/mgx-contacts.css') }}?v=2">
 @endsection
 
 @section('content')
@@ -19,7 +19,11 @@
         $listUrl = route('customer.workspaces.businesses.people.index', [$workspaceUid, $businessUid]);
         $groups = $groups ?? collect();
         $selectedGroup = $selectedGroup ?? null;
-        $filtered = $search !== '' || $selectedGroup !== null;
+        $tagFilter = $tagFilter ?? [];
+        $tagMode = $tagMode ?? 'any';
+        $canTag = $canTag ?? false;
+        $filtered = $search !== '' || $selectedGroup !== null || $tagFilter !== [];
+        $bulkUrl = route('customer.workspaces.businesses.tags.bulk', [$workspaceUid, $businessUid]);
         $initials = static function (?string $name): string {
             $parts = preg_split('/\s+/', trim((string) $name), -1, PREG_SPLIT_NO_EMPTY) ?: [];
             if ($parts === []) {
@@ -86,8 +90,31 @@
                         <svg class="mgx-ic" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></svg>
                     </span>
                 @endif
+                <div class="mgx-tagfilter" data-role="contacts-tag-filter">
+                    <x-tag-picker mode="filter" name="tags[]" :tags="$tagFilter" label="Filter by tag" placeholder="Filter by tag…" :can-edit="true" />
+                    <span class="mgx-filter" data-role="tag-mode-wrap" @if ($tagFilter === []) hidden @endif>
+                        <label for="contacts-tag-mode" class="visually-hidden">Match</label>
+                        <select id="contacts-tag-mode" name="tag_mode" data-role="contacts-tag-mode">
+                            <option value="any" @selected($tagMode === 'any')>Has any of these</option>
+                            <option value="all" @selected($tagMode === 'all')>Has all of these</option>
+                            <option value="none" @selected($tagMode === 'none')>Has none of these</option>
+                        </select>
+                        <svg class="mgx-ic" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></svg>
+                    </span>
+                </div>
                 <button type="submit" class="visually-hidden">Search</button>
             </form>
+
+            @if ($canTag)
+                <div class="mgx-bulk" data-role="contacts-bulk" data-url="{{ $bulkUrl }}" hidden>
+                    <strong data-role="bulk-count">0 selected</strong>
+                    <x-tag-picker mode="form" name="bulk_tag_uids[]" label="Tags to add or remove" placeholder="Choose tags…" class="mgx-bulk-picker" data-role="bulk-picker" />
+                    <button type="button" class="mgx-btn is-primary" data-role="bulk-add" disabled>Add tags</button>
+                    <button type="button" class="mgx-btn is-secondary" data-role="bulk-remove" disabled>Remove tags</button>
+                    <button type="button" class="mgx-btn" style="background:transparent;color:#5E5652" data-role="bulk-clear">Clear</button>
+                    <p class="mgx-bulk-msg" role="status" data-role="bulk-msg" hidden></p>
+                </div>
+            @endif
 
             <div data-async-region="contacts-list">
             <span hidden data-contacts-summary-source="{{ $summaryText }}" @unless ($filtered) data-contacts-total="{{ number_format($contacts->total()) }}" @endunless></span>
@@ -95,6 +122,8 @@
                 <div class="mgx-empty">
                     @if ($search !== '')
                         <b>No contacts match “{{ $search }}”.</b>Try a name, a phone number or an email.
+                    @elseif ($tagFilter !== [])
+                        <b>No contacts match these tags.</b>Change the tags, or the way they are matched.
                     @elseif ($selectedGroup !== null)
                         <b>No contacts in this group.</b>Choose another group, or show all contacts.
                     @else
@@ -102,7 +131,7 @@
                     @endif
                 </div>
             @else
-                <div class="mgx-row is-head" role="row"><span>Name</span><span>Phone</span><span>Group</span><span>Last activity</span><span>Added</span><span></span></div>
+                <div class="mgx-row is-head" role="row"><span class="mgx-headname">@if ($canTag)<input type="checkbox" class="mgx-check" data-role="select-all" aria-label="Select all contacts on this page">@endif Name</span><span>Phone</span><span>Group</span><span>Last activity</span><span>Added</span><span></span></div>
                 @foreach ($contacts as $contact)
                     @php
                         $showUrl = route('customer.workspaces.businesses.people.show', [$workspaceUid, $businessUid, $contact['uid']]);
@@ -110,6 +139,9 @@
                     @endphp
                     <div class="mgx-row" data-role="contact-row">
                         <div class="mgx-who">
+                            @if ($canTag)
+                                <input type="checkbox" class="mgx-check" data-role="select-contact" value="{{ $contact['uid'] }}" aria-label="Select {{ $label }}">
+                            @endif
                             <span class="mgx-av t{{ $tone($contact['uid']) }}" aria-hidden="true">{{ $initials($contact['name']) }}</span>
                             <div>
                                 <a class="mgx-name" href="{{ $showUrl }}">{{ $label }}</a>
@@ -117,6 +149,16 @@
                                     <small data-role="contact-email">{{ $contact['email'] }}@if ($contact['company'] !== null) · {{ $contact['company'] }}@endif</small>
                                 @else
                                     <small class="is-none">No email @if ($contact['company'] !== null)<span style="color:var(--mg-mute)">· {{ $contact['company'] }}</span>@endif</small>
+                                @endif
+                                @if ($contact['tags'] !== [])
+                                    <span class="mg-tags-inline" data-role="contact-tags">
+                                        @foreach (array_slice($contact['tags'], 0, 3) as $tag)
+                                            <x-tag-pill :name="$tag['name']" :color="$tag['color']" :archived="$tag['archived']" />
+                                        @endforeach
+                                        @if (count($contact['tags']) > 3)
+                                            <span class="mg-tags-more" title="{{ collect($contact['tags'])->slice(3)->pluck('name')->implode(', ') }}">+{{ count($contact['tags']) - 3 }}</span>
+                                        @endif
+                                    </span>
                                 @endif
                             </div>
                         </div>
@@ -192,6 +234,78 @@
             select.addEventListener('change', function () {
                 if (typeof select.form.requestSubmit === 'function') { select.form.requestSubmit(); } else { select.form.submit(); }
             });
+        })();
+        (function () {
+            // Tag filter + bulk tags. The filter picker lives in the search form, so choosing a tag submits it (and resets paging).
+            var section = document.getElementById('contacts-people');
+            var form = section && section.querySelector('[data-role="contacts-search"]');
+            if (!section || !form) { return; }
+            function refresh() { if (typeof form.requestSubmit === 'function') { form.requestSubmit(); } else { form.submit(); } }
+
+            var filter = section.querySelector('[data-role="contacts-tag-filter"]');
+            if (filter) {
+                var modeWrap = filter.querySelector('[data-role="tag-mode-wrap"]');
+                filter.addEventListener('mgtp:change', function (e) { modeWrap.hidden = e.detail.tags.length === 0; refresh(); });
+                filter.querySelector('select').addEventListener('change', refresh);
+            }
+
+            var bar = section.querySelector('[data-role="contacts-bulk"]');
+            if (!bar) { return; }
+            var count = bar.querySelector('[data-role="bulk-count"]');
+            var add = bar.querySelector('[data-role="bulk-add"]');
+            var remove = bar.querySelector('[data-role="bulk-remove"]');
+            var msg = bar.querySelector('[data-role="bulk-msg"]');
+            var picker = bar.querySelector('[data-mg-tagpicker]');
+            var busy = false;
+
+            function boxes() { return section.querySelectorAll('[data-role="select-contact"]'); }
+            function selected() { return Array.prototype.filter.call(boxes(), function (b) { return b.checked; }).map(function (b) { return b.value; }); }
+            function tagUids() { var p = picker.__mgtp || window.MgTagPicker.mount(picker); return p.uids(); }
+            function sync() {
+                var uids = selected();
+                bar.hidden = uids.length === 0;
+                count.textContent = uids.length + ' selected';
+                var ready = uids.length > 0 && tagUids().length > 0 && !busy;
+                add.disabled = !ready;
+                remove.disabled = !ready;
+                var all = section.querySelector('[data-role="select-all"]');
+                if (all) { all.checked = uids.length > 0 && uids.length === boxes().length; all.indeterminate = uids.length > 0 && uids.length < boxes().length; }
+            }
+            function say(text, bad) { msg.hidden = !text; msg.textContent = text || ''; msg.classList.toggle('is-err', !!bad); }
+            function clearSelection() { boxes().forEach(function (b) { b.checked = false; }); sync(); }
+
+            section.addEventListener('change', function (e) {
+                var t = e.target;
+                if (t.matches('[data-role="select-all"]')) { boxes().forEach(function (b) { b.checked = t.checked; }); }
+                if (t.matches('[data-role="select-all"], [data-role="select-contact"]')) { say(''); sync(); }
+            });
+            picker.addEventListener('mgtp:change', sync);
+            bar.querySelector('[data-role="bulk-clear"]').addEventListener('click', function () { clearSelection(); say(''); });
+            if (window.AsyncRegion && typeof window.AsyncRegion.onUpdate === 'function') {
+                window.AsyncRegion.onUpdate('contacts-list', function () { sync(); });
+            }
+
+            function run(action) {
+                if (busy) { return; }
+                busy = true; sync(); say('');
+                var meta = document.querySelector('meta[name="csrf-token"]');
+                fetch(bar.getAttribute('data-url'), {
+                    method: 'POST', credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': meta ? meta.getAttribute('content') : '' },
+                    body: JSON.stringify({ action: action, contact_uids: selected(), tag_uids: tagUids() })
+                }).then(function (res) { return res.json().catch(function () { return {}; }).then(function (json) { return { ok: res.ok, json: json }; }); })
+                  .then(function (r) {
+                    if (!r.ok) { say((r.json && r.json.message) || 'The tags could not be changed. Nothing was changed.', true); return; }
+                    say(r.json.message);
+                    clearSelection();
+                    (picker.__mgtp || window.MgTagPicker.mount(picker)).clear();
+                    refresh();
+                  })
+                  .catch(function () { say('We could not reach the server. Nothing was changed.', true); })
+                  .then(function () { busy = false; sync(); });
+            }
+            add.addEventListener('click', function () { run('add'); });
+            remove.addEventListener('click', function () { run('remove'); });
         })();
     </script>
 @endsection

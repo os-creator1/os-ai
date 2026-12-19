@@ -62,6 +62,13 @@
                     </div>
                     <p class="mgx-err" role="alert" data-mgx-err="location"></p>
                 </div>
+                @can('update_contact')
+                    <div class="mgx-fl" data-mgx-tags-wrap>
+                        <label for="mgx-tags-input">Tags <span>(optional)</span></label>
+                        <x-tag-picker mode="form" name="tag_uids[]" label="Add tags to this contact" data-mgx-tags />
+                        <p class="mgx-err" role="alert" data-mgx-err="tags"></p>
+                    </div>
+                @endcan
                 <div class="mgx-fl">
                     <label for="mgx-notes">Notes <span>(optional)</span></label>
                     <textarea class="mgx-in" id="mgx-notes" name="notes" placeholder="Event date, venue, how they found you…" maxlength="5000"></textarea>
@@ -76,4 +83,4 @@
         </form>
     </section>
 </div>
-<script src="{{ asset('js/crm/mgx-contact-modal.js') }}?v=1" defer></script>
+<script src="{{ asset('js/crm/mgx-contact-modal.js') }}?v=2" defer></script>

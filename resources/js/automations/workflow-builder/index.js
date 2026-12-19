@@ -114,6 +114,7 @@ function initBuilder(root) {
     const drawer = createDrawer({
         drawerEl: root.querySelector('[data-role="wf-drawer"]'),
         catalogs: data.catalogs,
+        tagCreateUrl: data.tagCreateUrl,
         dateOffsets: data.dateOffsets,
         limits: data.limits,
         locationScope: data.locationScope,

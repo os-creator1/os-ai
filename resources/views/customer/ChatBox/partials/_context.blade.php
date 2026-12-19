@@ -73,6 +73,12 @@
         @endif
     </dl>
 
+
+    @if ($context->hasContact() && ($tagsEnabled ?? false))
+        <h6 class="conversation-context-heading">Tags</h6>
+        <x-tag-picker mode="live" :tags="$contactTags ?? []" :contact-uid="$context->contactUid" :can-edit="$canEditTags ?? false" label="Add a tag to this contact" empty="No tags yet" data-role="contact-panel-tags" />
+    @endif
+
     @if ($context->details !== [])
         <h6 class="conversation-context-heading">Details</h6>
         <dl class="mgx-kv conversation-context-facts" data-role="contact-panel-details">

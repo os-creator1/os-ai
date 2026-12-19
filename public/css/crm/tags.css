@@ -1,0 +1,88 @@
+/* Tags — the coloured pill and the inline picker, shared by Settings → Tags and the automation builder. */
+.mg-tag{--tag:#6F6D67;display:inline-flex;align-items:center;gap:.4rem;max-width:100%;padding:.15rem .65rem .15rem .55rem;border-radius:999px;font-size:.8rem;font-weight:600;line-height:1.35;color:#1F1A19;background:#f3f1ed;background:color-mix(in srgb,var(--tag) 14%,#fff);border:1px solid #e5e1da;border-color:color-mix(in srgb,var(--tag) 32%,#fff);overflow-wrap:anywhere}
+.mg-tag::before{content:"";flex:none;width:.5rem;height:.5rem;border-radius:50%;background:var(--tag)}
+.mg-tag--archived{opacity:.65}
+html.dark-layout .mg-tag{color:#f1efe9;background:color-mix(in srgb,var(--tag) 28%,#1c1b19);border-color:color-mix(in srgb,var(--tag) 45%,#1c1b19)}
+
+.mg-tags-page{max-width:64rem}
+.mg-tags-back{display:inline-flex;align-items:center;gap:.4rem;font-size:.85rem;color:var(--color-text-muted,#6f6d67);text-decoration:none;margin-bottom:1rem}
+.mg-tags-back:hover{color:var(--color-primary,#b5524c)}
+.mg-tags-head{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:1.25rem}
+.mg-tags-title{font-size:1.6rem;font-weight:700;margin:0}
+.mg-tags-card{background:var(--color-surface-primary,#fff);border:1px solid var(--color-border-neutral,#e5e1da);border-radius:.9rem;overflow:hidden}
+.mg-tags-bar{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;padding:.75rem 1rem;border-bottom:1px solid var(--color-border-neutral,#e5e1da)}
+.mg-tags-tabs{display:inline-flex;gap:.25rem;padding:.2rem;border:1px solid var(--color-border-neutral,#e5e1da);border-radius:.6rem;background:var(--color-surface-secondary,#fbfaf7)}
+.mg-tags-tab{border:0;background:transparent;padding:.3rem .8rem;border-radius:.45rem;font-size:.85rem;color:var(--color-text-muted,#6f6d67)}
+.mg-tags-tab[aria-selected="true"]{background:var(--color-surface-primary,#fff);color:inherit;font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.mg-tags-search{flex:1 1 14rem;max-width:20rem}
+.mg-tags-bulk{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.55rem 1rem;background:var(--color-primary-soft-bg,#f4e6e4);font-size:.875rem}
+.mg-tags-bulk[hidden]{display:none}
+.mg-tags-table{width:100%;border-collapse:collapse}
+.mg-tags-table th{padding:.6rem 1rem;font-size:.7rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--color-text-muted,#6f6d67);text-align:left;white-space:nowrap}
+.mg-tags-table td{padding:.7rem 1rem;border-top:1px solid var(--color-border-neutral,#e5e1da);vertical-align:middle}
+.mg-tags-table .mg-tags-check{width:2.5rem;padding-right:0}
+.mg-tags-table .mg-tags-end{text-align:right;white-space:nowrap}
+.mg-tags-count{color:var(--color-text-muted,#6f6d67);font-variant-numeric:tabular-nums}
+.mg-tags-actions{display:inline-flex;align-items:center;gap:.4rem;justify-content:flex-end}
+.mg-tags-iconbtn{display:inline-flex;align-items:center;justify-content:center;width:1.9rem;height:1.9rem;padding:0;border:0;border-radius:.45rem;background:#efece7;color:#6f6d67;cursor:pointer}
+.mg-tags-iconbtn:hover{background:#e5e1da}
+.mg-tags-iconbtn:focus-visible{outline:2px solid var(--color-primary,#b5524c);outline-offset:1px}
+.mg-tags-menu .dropdown-menu{min-width:9rem;padding:.25rem}
+.mg-tags-menu .dropdown-item{border-radius:.4rem;font-size:.875rem}
+.mg-tags-empty{padding:1.75rem 1rem;margin:0;text-align:center;color:var(--color-text-muted,#6f6d67)}
+.mg-tags-swatches{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
+.mg-tags-swatch{width:1.9rem;height:1.9rem;border-radius:50%;border:2px solid transparent;padding:0;background:var(--sw);cursor:pointer;box-shadow:inset 0 0 0 2px #fff}
+.mg-tags-swatch[aria-checked="true"]{border-color:var(--sw);box-shadow:inset 0 0 0 3px #fff}
+.mg-tags-swatch:focus-visible{outline:2px solid var(--color-primary,#b5524c);outline-offset:2px}
+.mg-tags-custom{display:inline-flex;align-items:center;gap:.4rem;font-size:.8rem;color:var(--color-text-muted,#6f6d67)}
+.mg-tags-custom input[type=color]{width:1.9rem;height:1.9rem;padding:0;border:1px solid #e5e1da;border-radius:50%;background:none;cursor:pointer}
+.mg-tags-preview{min-height:2rem;display:flex;align-items:center}
+.mg-tags-blockers{margin:.75rem 0 0;padding:0;list-style:none}
+.mg-tags-blockers li{padding:.4rem 0;border-top:1px solid var(--color-border-neutral,#e5e1da)}
+.mg-tags-blockers li:first-child{border-top:0}
+html.dark-layout .mg-tags-iconbtn{background:rgba(255,255,255,.08);color:var(--color-text-secondary,#bdbbb5)}
+html.dark-layout .mg-tags-iconbtn:hover{background:rgba(255,255,255,.14)}
+@media (max-width:575.98px){
+    .mg-tags-head{flex-wrap:wrap}
+    .mg-tags-table th,.mg-tags-table td{padding:.6rem .6rem}
+    .mg-tags-col-count{display:none}
+    .mg-tags-search{max-width:none}
+}
+
+/* Inline tag picker (type to search, "+ Create …" when nothing matches). */
+.mg-tagpick{position:relative}
+.mg-tagpick-field{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem;min-height:2.4rem;padding:.3rem .5rem;border:1px solid var(--color-border-neutral,#d8d4cc);border-radius:.5rem;background:var(--color-surface-primary,#fff)}
+.mg-tagpick-field:focus-within{outline:2px solid var(--color-primary,#b5524c);outline-offset:1px}
+.mg-tagpick-input{flex:1 1 7rem;min-width:6rem;border:0;outline:0;background:transparent;font:inherit;padding:.15rem 0}
+.mg-tagpick-remove{border:0;background:transparent;padding:0 0 0 .1rem;margin:0;line-height:1;color:inherit;opacity:.6;cursor:pointer;font-size:1rem}
+.mg-tagpick-remove:hover{opacity:1}
+.mg-tagpick-list{position:absolute;z-index:30;left:0;right:0;top:calc(100% + .25rem);max-height:14rem;overflow:auto;margin:0;padding:.25rem;list-style:none;background:var(--color-surface-primary,#fff);border:1px solid var(--color-border-neutral,#e5e1da);border-radius:.6rem;box-shadow:0 8px 24px rgba(0,0,0,.12)}
+.mg-tagpick-list[hidden]{display:none}
+.mg-tagpick-opt{display:flex;align-items:center;gap:.5rem;width:100%;padding:.4rem .5rem;border:0;border-radius:.4rem;background:transparent;text-align:left;font:inherit;cursor:pointer}
+.mg-tagpick-opt:hover,.mg-tagpick-opt[aria-selected="true"]{background:#f4f1ec}
+.mg-tagpick-opt--create{color:var(--color-primary,#b5524c);font-weight:600}
+.mg-tagpick-msg{padding:.4rem .5rem;font-size:.85rem;color:var(--color-text-muted,#6f6d67)}
+.mg-tagpick-error{margin-top:.25rem;font-size:.8rem;color:#b3261e}
+html.dark-layout .mg-tagpick-opt:hover,html.dark-layout .mg-tagpick-opt[aria-selected="true"]{background:rgba(255,255,255,.08)}
+
+/* The shared contact-tag picker (public/js/crm/tag-picker.js). */
+.mgtp{display:block;min-width:0}
+.mgtp-pills{display:inline-flex;flex-wrap:wrap;gap:.35rem;min-width:0}
+.mgtp-pills[hidden]{display:none}
+.mgtp-none{font-size:.85rem;color:var(--color-text-muted,#6f6d67)}
+.mgtp--readonly .mg-tagpick-field{border:0;padding:0;min-height:0;background:transparent}
+.mgtp .mg-tagpick-opt .mg-tag{pointer-events:none}
+.mgtp .mg-tag .mg-tagpick-remove{margin-left:.15rem}
+.mgtp .mg-tagpick-list{min-width:12rem}
+.mg-tags-inline{display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.3rem}
+.mg-tags-inline .mg-tag{font-size:.72rem;padding:.05rem .5rem .05rem .4rem}
+.mg-tags-more{font-size:.72rem;color:var(--color-text-muted,#6f6d67);align-self:center}
+
+/* "+ Create a tag" inside the automation If/Else condition. */
+.mg-newtag{margin-top:.1rem}
+.mg-newtag__open{border:0;background:transparent;padding:0;font-size:.8125rem;font-weight:600;color:var(--color-primary,#b5524c);cursor:pointer}
+.mg-newtag__open:hover{text-decoration:underline}
+.mg-newtag__form{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem}
+.mg-newtag__form .form-control{flex:1 1 9rem;min-width:0}
+.mg-newtag__error{margin:.25rem 0 0;font-size:.8rem;color:#b3261e}
+.mgx-btn:disabled{opacity:.5;cursor:not-allowed}

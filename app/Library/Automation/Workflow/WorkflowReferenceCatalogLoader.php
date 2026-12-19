@@ -88,7 +88,8 @@ class WorkflowReferenceCatalogLoader
                 DB::raw('0 as child_position'),
                 DB::raw('null as child_id'),
                 DB::raw('null as child_name'),
-                DB::raw('null as field_type'),
+                // A tag's display colour rides in `field_type`, like a form's lifecycle state (see above).
+                'tags.color as field_type',
                 DB::raw('null as field_is_phone'),
                 DB::raw('null as stage_semantic_key'),
                 DB::raw('null as child_archived_at'),
@@ -288,6 +289,7 @@ class WorkflowReferenceCatalogLoader
                     'id' => $parentId,
                     'name' => (string) $row->parent_name,
                     'archived' => $row->parent_archived_at !== null,
+                    'color' => \App\Library\Crm\TagPalette::resolve($row->field_type !== null ? (string) $row->field_type : null, $parentId),
                 ];
 
                 continue;

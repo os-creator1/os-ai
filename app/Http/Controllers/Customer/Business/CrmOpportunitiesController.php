@@ -71,7 +71,11 @@ class CrmOpportunitiesController extends CustomerBaseController
         $pipeline = $pipelines->firstWhere('uid', (string) $request->query('pipeline')) ?? $pipelines->first();
         $filters = CrmBoardFilters::fromRequest($request);
 
+        $tagFilter = $filters->tags === [] ? [] : app(\App\Library\Crm\TagManager::class)->tagsForBusiness($business, true)
+            ->whereIn('uid', $filters->tags)->values()->map(fn (\App\Models\Tag $tag) => $tag->pickerPayload())->all();
+
         return view('customer.crm.board', [
+            'tagFilter' => $tagFilter,
             'pipelines' => $pipelines,
             'pipeline' => $pipeline,
             'filters' => $filters,

@@ -24,7 +24,7 @@ use Illuminate\Support\Facades\DB;
  * (tracking_logs → campaigns); and the Business's conversation with the same
  * number (chat_boxes, matched by normalized number exactly as the Inbox
  * does). What does not exist is never shown or implied: no form submissions,
- * no source/attribution, no notes, no contact tags.
+ * no source/attribution, no notes. Contact tags are the Business's canonical tags (TagManager).
  *
  * Every read is scoped to the Business — contacts, groups, campaign
  * messages and conversations alike — and the list costs the same fixed
@@ -47,9 +47,12 @@ final class ContactDirectory
     /**
      * @return LengthAwarePaginator rows: array{uid, name, phone, email, company, group, subscribed, added, last_activity}
      */
-    public function page(Business $business, string $search, ?int $actorUserId = null, ?int $groupId = null, ?\App\Library\Analytics\AnalyticsDateRange $added = null): LengthAwarePaginator
+    public function page(Business $business, string $search, ?int $actorUserId = null, ?int $groupId = null, ?\App\Library\Analytics\AnalyticsDateRange $added = null, array $tagIds = [], string $tagMode = 'any'): LengthAwarePaginator
     {
         $query = $this->query($business, $search, $actorUserId);
+
+        // Optional tag filter over this Business's own tags: any of them, all of them, or none of them.
+        \App\Library\Crm\ContactTagFilter::apply($query, 'contacts.id', $tagIds, $tagMode);
 
         // Optional period filter (a Home card's own range, in the same Business-local days and storage bounds its figure uses).
         if ($added !== null) {
@@ -71,6 +74,7 @@ final class ContactDirectory
         $items = collect($contacts->items());
         $identity = $this->identityFor($items->pluck('id')->all());
         $lastActivity = $this->lastActivityFor($business, $items);
+        $tags = app(\App\Library\Crm\TagManager::class)->tagsByContact($business, $items->pluck('id')->map(fn ($id) => (int) $id)->all());
 
         return $contacts->through(fn (Contacts $contact) => [
             'uid' => (string) $contact->uid,
@@ -83,6 +87,7 @@ final class ContactDirectory
             'added' => $contact->created_at,
             'last_activity' => ($lastActivity[$contact->id] ?? null)['at'] ?? null,
             'last_activity_type' => ($lastActivity[$contact->id] ?? null)['type'] ?? null,
+            'tags' => $tags[(int) $contact->id] ?? [],
         ]);
     }
 
