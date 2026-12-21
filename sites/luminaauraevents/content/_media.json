@@ -67,8 +67,8 @@
   "file": "media/360-video-booth-platform-with-guest-spinning-on-club-dance-floor.mp4",
   "poster": "media/360-video-booth-platform-with-guest-spinning-on-club-dance-floor.webp",
   "w": 480,
-  "h": 640,
-  "alt": "Guest posing on a lit 360 video booth platform on a wooden dance floor in a club with checkered and zebra-striped walls",
+  "h": 854,
+  "alt": "A 360 video booth platform with a lit ring light on a wooden dance floor in a club with checkered and zebra-striped walls, then guests dancing on it",
   "original": "99d8dceb-20251007_201008-ac90.mp4"
  },
  "guest-in-mustard-jacket-posing-on-360-video-booth-in-blue-lit-hall": {
@@ -132,7 +132,8 @@
   "w": 480,
   "h": 854,
   "alt": "Guests laughing and posing in a vertical video framed by a custom navy and gold overlay reading Vino in the Village, celebrating 10 years, with sponsor logos, under white event tents",
-  "original": "f640e641-20260822_200710-8934.mp4"
+  "original": "f640e641-20260822_200710-8934.mp4",
+  "rect": true
  },
  "30th-birthday-black-red-and-gold-balloon-columns-with-gold-crowns": {
   "file": "media/30th-birthday-black-red-and-gold-balloon-columns-with-gold-crowns.webp",
