@@ -232,6 +232,29 @@ class SiteLeadsRepairCommandTest extends TestCase
         $this->assertSame(['guest_count' => '100'], $this->values($contact), 'the date, venue and service of this inquiry are not filled around it');
     }
 
+    public function test_restoring_locks_the_contacts_field_values_before_checking_them(): void
+    {
+        $this->pastLead([]);
+        $this->artisan('site-leads:repair', ['--site' => 'maephotobooth', '--apply' => true])->assertSuccessful();
+
+        $queries = [];
+        DB::listen(function ($query) use (&$queries): void {
+            if (str_contains($query->sql, 'custom_field_values')) {
+                $queries[] = $query->sql;
+            }
+        });
+        $this->artisan('site-leads:repair', ['--site' => 'maephotobooth', '--apply' => true, '--restore-values' => true])
+            ->expectsOutputToContain('Contact fields: 4 restored')
+            ->assertSuccessful();
+
+        // An owner saving the contact's fields from the CRM waits on these locks until the restore commits, so the
+        // whole-inquiry conflict check cannot read one venue and then fill around another.
+        $lock = collect($queries)->search(fn (string $sql) => str_contains($sql, 'for update') && str_contains($sql, '`contact_id` = ?'));
+        $this->assertNotFalse($lock, 'the contact\'s field values are locked');
+        $this->assertNotFalse(collect($queries)->search(fn (string $sql, int $i) => $i > $lock && str_starts_with(strtolower($sql), 'select') && ! str_contains($sql, 'for update')), 'and read after the lock');
+        $this->assertSame([], collect($queries)->slice(0, $lock)->filter(fn (string $sql) => str_starts_with(strtolower($sql), 'insert') || str_starts_with(strtolower($sql), 'update'))->values()->all(), 'nothing is written before the lock');
+    }
+
     public function test_it_targets_one_site_or_business_and_leaves_others_alone(): void
     {
         [, $other] = $this->formsTenant(name: 'Bayside Booths');

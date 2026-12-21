@@ -86,6 +86,10 @@ final class SiteLeadHistoryRecovery
                 // Decided and written under the contact's lock, so a live inquiry arriving meanwhile is never overwritten.
                 $outcome = DB::transaction(function () use ($business, $contact, $latest, $destinations): array {
                     Contacts::query()->where('business_id', $business->id)->whereKey($contact->id)->lockForUpdate()->first();
+                    // The contact's field values too (rows and, through the contact_id index, the gaps where new ones
+                    // would go): an owner saving the contact's fields meanwhile waits, so the whole-inquiry conflict
+                    // check and the writes see one consistent set of values.
+                    CustomFieldValue::query()->where('contact_id', $contact->id)->lockForUpdate()->get(['id']);
 
                     return $this->restoreContact($business, $contact, $latest, $destinations, true);
                 });
