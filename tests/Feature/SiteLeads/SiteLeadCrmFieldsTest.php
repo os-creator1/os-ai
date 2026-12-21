@@ -379,6 +379,29 @@ class SiteLeadCrmFieldsTest extends TestCase
         $this->assertNotEmpty($current['venue']['custom_field_uid']);
     }
 
+    public function test_a_lead_falls_back_to_email_when_a_failed_repair_leaves_the_form_unable_to_keep_its_answers(): void
+    {
+        [$business, $location] = $this->business();
+        [$form] = $this->legacyForm($business, $location);
+        // The owner filled the first page to its limit, so the automatic repair cannot add the missing questions.
+        $fields = self::LEGACY_FIELDS;
+        for ($i = count($fields); $i < \App\Library\Forms\FormDefinitionNormalizer::MAX_FIELDS_PER_PAGE; $i++) {
+            $fields[] = ['key' => 'owner_q'.$i, 'label' => 'Owner question '.$i, 'type' => 'text', 'required' => false];
+        }
+        app(FormManager::class)->update($business, $form, ['name' => $form->name, 'create_opportunity' => true, 'fields' => $fields]);
+        $form = $form->fresh();
+        $version = (int) $form->current_version;
+
+        // The old version has no "event_type" question: acknowledging this lead would silently drop that answer.
+        $this->lead(array_merge(self::MAE, ['event_type' => 'Wedding']))->assertStatus(503)->assertJson(['ok' => false]);
+        $this->assertSame(0, FormSubmission::query()->count());
+        $this->assertSame($version, (int) $form->fresh()->current_version, 'the repair could not be made');
+
+        // A lead the old version can keep in full is still recorded.
+        $this->lead(self::MAE)->assertOk()->assertJson(['ok' => true]);
+        $this->assertSame('Naper Settlement', FormSubmission::query()->sole()->values['venue']);
+    }
+
     public function test_every_registered_site_form_posts_only_names_that_have_a_destination(): void
     {
         $registry = json_decode((string) file_get_contents(base_path('sites/site-leads.json')), true);

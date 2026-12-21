@@ -71,7 +71,18 @@ class SiteLeadController extends Controller
         try {
             [$business, $location] = $this->businesses->resolve($site);
             $deployment = $this->provisioner->deploymentFor($site, $business, $location);
-            $result = $this->submissions->submit((string) $deployment->uid, $this->answers($request, $site) + [
+            $answers = $this->answers($request, $site);
+
+            // The form normally asks every standard question (the provisioner adds any missing). If that repair could
+            // not be made, an answer the live version does not ask would be silently dropped: fall back to email
+            // rather than acknowledge a partly lost inquiry.
+            $asked = collect($deployment->form?->currentVersion()?->fields ?? [])->pluck('key')->all();
+
+            if (array_diff(array_keys($answers), $asked) !== []) {
+                throw new SiteLeadUnavailableException('form_incompatible');
+            }
+
+            $result = $this->submissions->submit((string) $deployment->uid, $answers + [
                 FormSubmissionService::TOKEN_FIELD => FormOperationToken::issue($deployment),
             ]);
 
