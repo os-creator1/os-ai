@@ -1,0 +1,82 @@
+{
+ "kind": "service",
+ "hero": "360-video-booth-platform-with-custom-red-vinyl-and-led-edge",
+ "slogan": "The 360 that gets <i>everyone</i> in.",
+ "sub": "A rotating camera, a simple platform and a few seconds of fun. Our 360 video booth turns any guest into the star of a cinematic clip, ready to share before they leave the platform.",
+ "bands": [
+  {
+   "tone": "blush",
+   "eyebrow": "How it works",
+   "h": "A platform, a camera arm and a crowd that cannot stop watching",
+   "p": [
+    "Bring your event to life with our 360° video booth experience. Guests step onto the platform while a rotating camera captures smooth, cinematic videos from every angle. The result is share-worthy content in seconds, and the booth is interactive enough that guests who were not planning to take part usually end up in line.",
+    "Every video can include custom overlays and music, and guests can share it instantly. It works for weddings, corporate events, birthdays and brand activations, because the format is simple: step on, strike a pose, spin, and watch the replay together."
+   ],
+   "img": "360-video-booth-platform-with-custom-red-vinyl-and-led-edge",
+   "chips": [
+    "Slo-mo",
+    "Boomerang",
+    "Classic"
+   ]
+  },
+  {
+   "eyebrow": "Make it yours",
+   "h": "Custom vinyl on the 360 platform",
+   "p": [
+    "Make your booth stand out with custom vinyl designed to match your brand or event style. The platform in the photo carries a red Denver venue logo on a black base, with an LED strip around its edge, and the same approach works for a company logo, a wedding monogram or a party theme.",
+    "If you want the content your guests create to carry your brand as well, ask about branding and custom filters. They are available for an additional cost. See [[services|all of our Denver services and add-ons]] for the full list."
+   ],
+   "img": "360-video-booth-platform-with-custom-red-vinyl-and-led-edge",
+   "rev": true,
+   "square": true,
+   "ul": [
+    "Custom vinyl designed to match your brand or event style",
+    "Branding and custom filters for guest content (additional cost)",
+    "Custom overlays and music on every video"
+   ]
+  },
+  {
+   "tone": "dark",
+   "eyebrow": "Plan your space",
+   "h": "What the booth needs on the day",
+   "p": [
+    "Plan on at least 10 by 10 feet of space with level ground. If you would like a more enclosed look, our [[backdrop-collection|inflatable booth enclosure and ivy backdrops]] are built to work with the 360 booth, and the enclosure measures 10 by 10 by 9 feet.",
+    "Allow an hour for setup and half an hour for pack-down. Setup happens before your run time begins and is included in the cost, so a 2-hour package means 1 hour of setup and 2 hours of run time. Guests usually take one to three videos before the next person steps up, and if guests are paying to use the booth we suggest at least three: slow motion, boomerang and classic."
+   ],
+   "ul": [
+    "At least 10 × 10 feet of space on level ground",
+    "Setup one hour before run time, included in the cost",
+    "Half an hour for pack-down"
+   ]
+  },
+  {
+   "eyebrow": "Where we work",
+   "h": "360 video booth rental across Denver",
+   "p": [
+    "Lumina Aura Events is based in Denver, CO and books weddings, corporate events and parties around the metro area. Read about [[locations_denver-co|360 video booth rental in Denver, CO]], or see the pages for [[locations_aurora-co|Aurora]], [[locations_castle-rock-co|Castle Rock]] and [[locations_parker-co|Parker]]. Planning a specific occasion? Start with a [[events_wedding-360-video-booth-rental|wedding 360 video booth]], a [[events_corporate-360-video-booth-rental|corporate 360 video booth]] or a [[events_party-360-video-booth-rental|party 360 video booth]]."
+   ]
+  }
+ ],
+ "faqs": [
+  [
+   "How many videos can I have during my event?",
+   "Generally guests take 1 to 3 videos before the next person in line steps up. If your guests pay to use the booth, plan on a minimum of 3 videos each: slow motion, boomerang and classic."
+  ],
+  [
+   "How long does it take to set up the booth?",
+   "Allow an hour for setup and half an hour for pack-down."
+  ],
+  [
+   "Will someone help us operate the booth?",
+   "It depends on the package. You can also designate your own people for a quick five-minute training on the machine controls."
+  ],
+  [
+   "Is the setup time included in the packages?",
+   "Yes. The booth is set up an hour before your run time starts and that hour is included in the cost. If you book a 2-hour package, that is 1 hour for setup and 2 hours of run time."
+  ],
+  [
+   "How much space do you need?",
+   "We need at least 10 by 10 feet of space and level ground. Please note that our backdrop stands are 8 feet tall."
+  ]
+ ]
+}

@@ -1,0 +1,79 @@
+{
+ "kind": "city",
+ "city": "Parker",
+ "hero": "black-and-white-inflatable-photo-booth-enclosure-on-lawn",
+ "near": [
+  "castle-rock-co",
+  "aurora-co",
+  "denver-co"
+ ],
+ "slogan": "Parker events with a <i>spin.</i>",
+ "sub": "Event centers, country clubs and ranch-style venues: Lumina Aura Events brings a 360 video booth to Parker, CO.",
+ "bands": [
+  {
+   "tone": "blush",
+   "eyebrow": "Parker, CO",
+   "h": "Where to place the booth at a Parker venue",
+   "p": [
+    "Parker venues include Villa Parker, which has separate spaces for the ceremony, cocktail hour and reception, The Pinery Country Club, Arrowhead Acres and the large Deep Space Event Center. With several spaces in one place, the best spot for the booth is usually the cocktail area or a corner of the reception, where guests wait and mingle.",
+    "A very large hall, like an event center that seats a big crowd, benefits from a backdrop that gives the booth its own identity. A [[backdrop-collection|neon sign on an ivy panel]] or a glowing inflatable enclosure keeps the booth visible from across the room."
+   ],
+   "img": "inflatable-photo-booth-enclosure-glowing-pink-at-night"
+  },
+  {
+   "eyebrow": "Plan your Parker event",
+   "h": "What to confirm with a Parker venue",
+   "p": [
+    "Ask the venue about vendor load-in, power near the space you want and the schedule between events. Our booth needs an hour of setup before your run time, half an hour of pack-down and level ground of at least 10 by 10 feet.",
+    "For work events, a [[events_corporate-360-video-booth-rental|corporate 360 video booth]] with custom vinyl suits an office celebration. For birthdays and graduations, see the [[events_party-360-video-booth-rental|party 360 video booth]]. Nearby? See [[locations_castle-rock-co|Castle Rock]] and [[locations_aurora-co|Aurora]].",
+    "Parker’s venues serve everything from graduation parties to long reception weekends, so we plan each booking around your timeline rather than a template. Tell us when the doors open, when the toasts happen and when you want the booth busiest, and we will set up an hour before your run time begins and pack down afterwards."
+   ],
+   "rev": true,
+   "img": "ivy-backdrop-panel-with-lets-get-spooky-neon-ghost-sign",
+   "square": true
+  },
+  {
+   "tone": "dark",
+   "eyebrow": "Parker venue types",
+   "h": "A raw space, a country club and a large event center",
+   "p": [
+    "Arrowhead Acres is listed as raw space with indoor and outdoor areas for up to 100 guests. That usually means you bring in what the event needs, so we will check power and the floor with you. Villa Parker describes itself as 26 miles from Denver, and The Pinery Country Club is a golf club venue with outdoor space.",
+    "Planning a graduation, a company outing or a long reception weekend? Parker’s mix of venue sizes makes the question of where to put the booth worth a few minutes on the phone. Call us, or send the quote form with your venue name and guest count."
+   ]
+  }
+ ],
+ "cards_h": "What we bring to Parker events",
+ "cards": [
+  {
+   "img": "360-video-booth-platform-with-custom-red-vinyl-and-led-edge",
+   "t": "360 video booth",
+   "d": "A 360 platform with custom vinyl, overlays and music for a Parker party or wedding.",
+   "href": "360-video-booth-rental",
+   "anchor": "360 video booth rental for Parker events"
+  },
+  {
+   "img": "tall-ivy-backdrop-panel-on-wooden-feet",
+   "t": "Ivy backdrops",
+   "d": "Ivy panels and neon signs to dress a raw space or a ballroom corner.",
+   "href": "backdrop-collection",
+   "anchor": "Ivy backdrop rental for Parker events"
+  },
+  {
+   "img": "inflatable-photo-booth-enclosure-glowing-pink-at-night",
+   "t": "Inflatable enclosure",
+   "d": "A 10 × 10 × 9 foot glowing enclosure for a large hall.",
+   "href": "backdrop-collection",
+   "anchor": "Inflatable booth rental for Parker events"
+  }
+ ],
+ "faqs": [
+  [
+   "How early do you arrive at a large Parker event hall?",
+   "The booth is set up an hour before your run time starts, and that hour is included in the cost. Pack-down takes about half an hour. Confirm the venue’s load-in window when you book."
+  ],
+  [
+   "Can guests pay to use the booth at a Parker fundraiser?",
+   "Yes. If guests are paying to use the booth, we suggest at least 3 videos each: slow motion, boomerang and classic."
+  ]
+ ]
+}

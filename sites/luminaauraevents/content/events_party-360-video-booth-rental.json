@@ -1,0 +1,64 @@
+{
+ "kind": "event",
+ "hero": "guest-in-red-dress-with-dreambig-prop-sign-gold-sequin-backdrop",
+ "slogan": "Fun, shareable videos for <i>any</i> celebration.",
+ "sub": "Birthdays, graduations, anniversaries and just-because parties: guests step on, the camera spins, and the party goes home on everyone’s phone.",
+ "bands": [
+  {
+   "tone": "blush",
+   "eyebrow": "Party 360 video booth",
+   "h": "The part of the party everyone talks about",
+   "p": [
+    "Parties run on energy, and a [[360-video-booth-rental|360 video booth]] keeps it up. Guests step onto the platform while a rotating camera captures smooth, cinematic videos from every angle. A birthday guest of honor gets a slow-motion entrance, friends get a boomerang, and the whole crew can pile on for a classic video.",
+    "Every video comes with custom overlays and music and can be shared instantly, so the best moments are already circulating while the cake is still being cut. Generally guests take one to three videos before the next person steps up, which keeps a line moving even at a big gathering."
+   ],
+   "img": "guest-in-red-dress-with-dreambig-prop-sign-gold-sequin-backdrop",
+   "ul": [
+    "Slow motion, boomerang and classic videos",
+    "Custom overlays and music",
+    "Instant sharing for every guest"
+   ]
+  },
+  {
+   "eyebrow": "Set the scene",
+   "h": "Neon, ivy and a glowing enclosure",
+   "p": [
+    "A party looks best when the background has a theme. Our [[backdrop-collection|backdrop collection]] includes ivy panels with custom neon signs, like the playful ghost sign in the photo, plus fairy lighting. For a bigger statement, the inflatable enclosure measures 10 by 10 by 9 feet and glows in any of 16 LED colors.",
+    "Ask about themed arches and backdrops built to fit your event, whether that is a pink-and-gold birthday or a seasonal celebration."
+   ],
+   "img": "ivy-backdrop-panel-with-lets-get-spooky-neon-ghost-sign",
+   "rev": true,
+   "square": true
+  },
+  {
+   "tone": "dark",
+   "eyebrow": "Plan it",
+   "h": "A simple checklist for the host",
+   "p": [
+    "Choose a spot with level ground and at least 10 by 10 feet of space. We set up an hour before your run time, included in the cost, and pack down in about half an hour. If you are hosting at home, a garage, a backyard or a hall, mention it in your quote request so we can plan the footprint.",
+    "Book early for popular dates, and tell us your guest count and theme. Planning in the Denver area? See [[locations_denver-co|Denver party venues and vendors]], or the pages for [[locations_aurora-co|Aurora]], [[locations_castle-rock-co|Castle Rock]] and [[locations_parker-co|Parker]]. Hosting something formal? See [[events_wedding-360-video-booth-rental|wedding 360 video booth rental]] too."
+   ]
+  },
+  {
+   "eyebrow": "Good to know",
+   "h": "Questions hosts ask us",
+   "p": [
+    "Most hosts ask whether guests need help. It depends on the package, and you can designate your own helpers for a five-minute training. They also ask whether they can bring their own backdrop: yes, choose a non-reflective surface if possible. For more answers, read the [[faq|360 video booth FAQs]]."
+   ]
+  }
+ ],
+ "faqs": [
+  [
+   "How many videos can I have during my event?",
+   "Generally guests take 1 to 3 videos before the next person in line steps up. If your guests pay to use the booth, plan on a minimum of 3 videos each: slow motion, boomerang and classic."
+  ],
+  [
+   "Will someone help us operate the booth?",
+   "It depends on the package. You can also designate your own people for a quick five-minute training on the machine controls."
+  ],
+  [
+   "Is the setup time included in the packages?",
+   "Yes. The booth is set up an hour before your run time starts and that hour is included in the cost. If you book a 2-hour package, that is 1 hour for setup and 2 hours of run time."
+  ]
+ ]
+}

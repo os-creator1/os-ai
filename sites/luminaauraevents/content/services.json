@@ -1,0 +1,59 @@
+{
+ "kind": "service",
+ "hero": "360-video-booth-platform-with-custom-red-vinyl-and-led-edge",
+ "slogan": "Everything for a <i>standout</i> booth.",
+ "sub": "One 360 video booth, a collection of backdrops and the add-ons that make it yours. Here is what Lumina Aura Events offers across Denver, CO.",
+ "bands": [
+  {
+   "tone": "blush",
+   "eyebrow": "The main attraction",
+   "h": "360 video booth",
+   "p": [
+    "Our [[360-video-booth-rental|360 video booth rental]] is the heart of what we do. A rotating camera captures guests from every angle in slow motion, boomerang and classic styles, with overlays, music and instant sharing. Allow an hour for setup and half an hour for pack-down, and plan on at least 10 by 10 feet of level space."
+   ],
+   "img": "360-video-booth-platform-with-custom-red-vinyl-and-led-edge",
+   "square": true
+  },
+  {
+   "eyebrow": "Backdrop collection",
+   "h": "Ivy backdrops, neon signs and fairy lights",
+   "p": [
+    "Premium ivy backdrops stand 6 feet tall and run up to 8 feet long, with 3 and 5 foot sections too. Custom neon signage and fairy lighting are available à la carte. Read more on the [[backdrop-collection|ivy backdrop and inflatable booth page]]."
+   ],
+   "img": "ivy-backdrop-wide-boxwood-wall-on-wooden-feet",
+   "rev": true,
+   "square": true
+  },
+  {
+   "tone": "dark",
+   "eyebrow": "Inflatable booth",
+   "h": "A 10 × 10 × 9 foot enclosure",
+   "p": [
+    "The inflatable photo booth enclosure fits the 360 booth, sets up quickly and includes an LED strip with 16 colors, so the glow can match your wedding palette, your brand or your party theme."
+   ],
+   "img": "black-and-white-inflatable-photo-booth-enclosure-on-lawn"
+  },
+  {
+   "eyebrow": "Make it yours",
+   "h": "Add-ons: custom vinyl, branding and filters",
+   "p": [
+    "Custom vinyl on the 360 platform is designed to match your brand or event style. Branding and custom filters for the content your guests create are available for an additional cost. Arches and themed backdrops can be arranged to fit your event, and Lumina Aura Events is open to sponsorship and social media collaborations.",
+    "Not sure which combination suits your day? Use the quote form, or read how each service fits a [[events_wedding-360-video-booth-rental|wedding]], a [[events_corporate-360-video-booth-rental|corporate event]] or a [[events_party-360-video-booth-rental|party]]."
+   ],
+   "boxes": [
+    [
+     "Custom vinyl",
+     "Designed to match your brand or event style."
+    ],
+    [
+     "Branding and filters",
+     "On the content guests create, for an additional cost."
+    ],
+    [
+     "Arches and themes",
+     "Themed backdrops built to fit your event."
+    ]
+   ]
+  }
+ ]
+}

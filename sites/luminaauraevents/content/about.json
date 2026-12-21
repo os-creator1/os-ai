@@ -1,0 +1,41 @@
+{
+ "kind": "plain",
+ "hero": "couple-in-heart-and-guitar-sunglasses-sparkle-backdrop-black-and-white",
+ "slogan": "Lights, camera, <i>memories.</i>",
+ "sub": "Lumina Aura Events is a Denver, CO company that brings modern and fun video booth experiences to weddings, corporate events and parties.",
+ "bands": [
+  {
+   "tone": "blush",
+   "eyebrow": "Who we are",
+   "h": "Modern and fun video booth experiences",
+   "p": [
+    "Lumina Aura Events is a Denver, CO company with one goal: unforgettable 360° moments for any event. We bring professional service and premium equipment to weddings, corporate events, birthdays and brand activations, and we build the look around your event, from custom vinyl on the platform to ivy backdrops, neon signs and an inflatable enclosure.",
+    "Our approach is simple. Guests step onto the platform while a rotating camera captures smooth, cinematic videos from every angle, and every clip is ready to share in seconds with your overlay and music. It is interactive and it is fun, and it turns any moment into a highlight."
+   ],
+   "img": "guest-in-red-dress-with-dreambig-prop-sign-gold-sequin-backdrop"
+  },
+  {
+   "eyebrow": "How we work",
+   "h": "Customization, branding and open collaboration",
+   "p": [
+    "Every event is different, so the booth is built to fit. Arches and themed backdrops are available, branding and custom filters for guest content can be added for an additional cost, and we are open to sponsorship and social media collaborations if you have a bigger idea.",
+    "Our setup rules are clear: an hour before your run time, included in the cost, and half an hour for pack-down. You will find the details in the [[faq|FAQs]], the [[services|services overview]] and on each [[events|event page]]."
+   ],
+   "rev": true,
+   "img": "360-video-booth-platform-with-custom-red-vinyl-and-led-edge",
+   "square": true
+  },
+  {
+   "tone": "dark",
+   "eyebrow": "Get in touch",
+   "h": "Check your date",
+   "p": [
+    "Popular dates fill early, so ask soon. Send the quote form with your date, venue and guest count, or call us. You can also read about [[locations|the Denver-area cities we serve]]."
+   ],
+   "cta": [
+    "contact",
+    "Contact Lumina Aura Events"
+   ]
+  }
+ ]
+}
