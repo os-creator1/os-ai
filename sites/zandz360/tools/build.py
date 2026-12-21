@@ -296,6 +296,8 @@ def book_html(ctx):
             '<label>Event date<input name="event_date" type="date"></label>'
             '<label>Venue or city<input name="venue"></label>'
             '<label>Guest count<input name="guests" inputmode="numeric"></label>'
+            '<label>Event type<select name="event_type"><option value="">Choose one</option><option>Wedding</option><option>Birthday</option>'
+            '<option>Quinceañera</option><option>Corporate event</option><option>School or graduation</option><option>Other</option></select></label>'
             '<label>Booth<select name="service"><option value="">Not sure yet</option><option>360 photo booth</option><option>Selfie booth (hourly)</option>'
             '<option>Selfie booth (all-day drop-off)</option><option>Audio guest book</option><option>Red carpet or backdrop</option></select></label>'
             '<label class="full">Message<textarea name="message"></textarea></label>'

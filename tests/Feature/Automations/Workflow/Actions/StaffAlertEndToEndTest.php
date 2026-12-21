@@ -100,7 +100,7 @@ class StaffAlertEndToEndTest extends LeadLifecycleTestCase
         $this->assertTrue($texts[0]->hasHeader('Authorization', 'Bearer photo-booth-key'));
         $this->assertSame((int) $chosen->id, (int) DB::table('business_messaging_operations')->value('agency_prospecting_channel_id'));
 
-        $details = ['Business: ' . $this->business->name, 'Lead: Ada Lovelace', 'Phone: +14155551234', 'Email: ada@example.test', 'Event date: 1 Jun 2027', 'Event type: Wedding'];
+        $details = ['Business: ' . $this->business->name, 'Name: Ada Lovelace', 'Phone: +14155551234', 'Email: ada@example.test', 'Event date: 1 Jun 2027', 'Event type: Wedding'];
         foreach ($details as $line) {
             $this->assertStringContainsString($line, (string) $texts[0]['text'], $line);
         }

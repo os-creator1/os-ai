@@ -274,10 +274,15 @@ def form_html(ctx):
             '<form class="form" data-quote="%s" data-lead-endpoint="%s" method="post" aria-label="Photo booth quote request">'
             '<label>Name<input name="name" required autocomplete="name"></label><label>Phone<input type="tel" name="phone" required autocomplete="tel"></label>'
             '<label>Email<input type="email" name="email" autocomplete="email"></label><label>Event date<input type="date" name="event_date"></label>'
-            '<label class="full">Event type<select name="service"><option>Wedding</option><option>Corporate event</option><option>Birthday</option><option>School event</option><option>Other</option></select></label>'
+            '<label>Event type<select name="event_type"><option value="">Choose one</option><option>Wedding</option><option>Corporate event</option><option>Birthday</option><option>School event</option><option>Other</option></select></label>'
+            '<label>Guest count<input name="guests" inputmode="numeric"></label>'
+            '<label class="full">Venue or city<input name="venue"></label>'
+            '<label class="full">Booth<select name="service"><option value="">Not sure yet, recommend one</option>%s</select></label>'
+            '<label class="full">Anything else we should know?<textarea name="message" rows="3"></textarea></label>'
             '<label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>'
             '<button class="btn btn--red full" type="submit">Check my date</button><p class="form-msg full" role="status" aria-live="polite"></p></form></div></section>'
-            % (BIZ["tel"], BIZ["phone"], BIZ["email"], BIZ["email"], EMAIL, esc(LEAD_ENDPOINT)))
+            % (BIZ["tel"], BIZ["phone"], BIZ["email"], BIZ["email"], EMAIL, esc(LEAD_ENDPOINT),
+               "".join("<option>%s</option>" % esc(short) for _, _, short in BOOTHS)))
 
 
 # --------------------------------------------------------------------------- structured data

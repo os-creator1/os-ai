@@ -7,8 +7,10 @@ use App\Library\Forms\Exceptions\FormUnavailableException;
 use App\Library\Forms\FormOperationToken;
 use App\Library\Forms\FormSubmissionService;
 use App\Library\SiteLeads\SiteLeadBusinessResolver;
+use App\Library\SiteLeads\SiteLeadFieldCatalog;
 use App\Library\SiteLeads\SiteLeadFormProvisioner;
 use App\Library\SiteLeads\SiteLeadRegistry;
+use App\Library\SiteLeads\SiteLeadSite;
 use App\Library\SiteLeads\SiteLeadUnavailableException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -25,7 +27,9 @@ use Illuminate\Validation\ValidationException;
  * The page posts a plain urlencoded body with fetch() from its own origin, so there is no preflight; the reply carries
  * Access-Control-Allow-Origin for that origin only, and only when it is one the registry lists for the site. A post
  * from any other origin, or with none, is refused before anything is read. A filled honeypot (`website`) is answered
- * like a success and stores nothing. A 422 carries only errors on the page's own fields. Refusals the visitor cannot
+ * like a success and stores nothing. Every answer is kept: the standard questions (SiteLeadFieldCatalog) go to their
+ * own question, and so to the contact's matching custom field before any automation runs, and anything else is kept,
+ * labelled, in "Other answers". A 422 carries only errors on the page's own fields. Refusals the visitor cannot
  * fix (no business, form switched off, or edited by the owner into something the page cannot answer) answer 503
  * `{ok:false}`; the page then falls back to the visitor's email app, so a lead is never silently lost.
  */
@@ -67,7 +71,7 @@ class SiteLeadController extends Controller
         try {
             [$business, $location] = $this->businesses->resolve($site);
             $deployment = $this->provisioner->deploymentFor($site, $business, $location);
-            $result = $this->submissions->submit((string) $deployment->uid, $this->answers($request) + [
+            $result = $this->submissions->submit((string) $deployment->uid, $this->answers($request, $site) + [
                 FormSubmissionService::TOKEN_FIELD => FormOperationToken::issue($deployment),
             ]);
 
@@ -79,7 +83,7 @@ class SiteLeadController extends Controller
         } catch (ValidationException $e) {
             // Only errors on fields the page actually has are the visitor's to fix. An error on any other question
             // (the owner added a required one) can never be answered here: fall back to email rather than lose the lead.
-            if (array_diff(array_keys($e->errors()), array_column(SiteLeadFormProvisioner::FIELDS, 'key')) !== []) {
+            if (array_diff(array_keys($e->errors()), SiteLeadFieldCatalog::keys()) !== []) {
                 Log::warning('site_leads.refused', ['site' => $site->key, 'reason' => 'form_incompatible']);
 
                 return $reply(['ok' => false], 503);
@@ -95,19 +99,118 @@ class SiteLeadController extends Controller
         return $reply(['ok' => true], 200);
     }
 
-    /** Only the standard field keys are passed on; anything else posted is ignored. */
-    private function answers(Request $request): array
+    /** Names that are never answers: the honeypot, the form token and Laravel's own. */
+    private const NOT_ANSWERS = [self::HONEYPOT, FormSubmissionService::TOKEN_FIELD, FormSubmissionService::HONEYPOT_FIELD, '_token', 'location_uid', 'page'];
+
+    private const TEXT_MAX = 200;
+
+    private const TEXTAREA_MAX = 2000;
+
+    /**
+     * Every posted answer, under the standard question it belongs to (SiteLeadFieldCatalog, after the site's own
+     * field_aliases). Nothing the visitor typed is dropped: an answer posted under a name no standard question has, a
+     * second answer for the same question, an event date that is not a date, and the full text of an over-long answer
+     * are all kept, labelled, in "Other answers" on the submission.
+     *
+     * @return array<string, string>
+     */
+    private function answers(Request $request, SiteLeadSite $site): array
     {
         $answers = [];
+        $other = [];
+        $standard = SiteLeadFieldCatalog::keys();
 
-        foreach (SiteLeadFormProvisioner::FIELDS as $field) {
-            $value = $request->input($field['key']);
+        foreach ($request->post() as $name => $raw) {
+            $name = (string) $name;
+            $value = $this->text($raw);
 
-            if (is_string($value)) {
-                $answers[$field['key']] = $field['type'] === 'text' ? Str::limit(trim($value), 200, '') : trim($value);
+            if ($value === '' || in_array($name, self::NOT_ANSWERS, true) || $name === SiteLeadFieldCatalog::OTHER_ANSWERS) {
+                continue;
             }
+
+            // An alias only translates a page published before it used the standard name: a page that also posts the
+            // standard name itself (even blank) is a newer page, and its field means what it says.
+            $key = $site->standardKey($name);
+            $key = $key !== $name && $request->exists($key) ? $name : $key;
+            $field = in_array($key, $standard, true) ? SiteLeadFieldCatalog::field($key) : null;
+
+            if ($field === null || isset($answers[$key])) {
+                $other[] = $this->labelFor($name).': '.$value;
+
+                continue;
+            }
+
+            if ($key === 'event_date') {
+                $date = self::eventDate($value);
+
+                if ($date === null) {
+                    $other[] = 'Event date: '.$value;
+
+                    continue;
+                }
+
+                $value = $date;
+            }
+
+            $max = $field['type'] === 'textarea' ? self::TEXTAREA_MAX : self::TEXT_MAX;
+
+            if (mb_strlen($value) > $max) {
+                $other[] = $field['label'].' (full text): '.$value;
+                $value = mb_substr($value, 0, $max);
+            }
+
+            $answers[$key] = $value;
+        }
+
+        $posted = $this->text($request->post(SiteLeadFieldCatalog::OTHER_ANSWERS));
+        $lines = array_values(array_filter(array_merge([$posted], $other), fn (string $line) => $line !== ''));
+
+        if ($lines !== []) {
+            $joined = implode("\n", $lines);
+
+            if (mb_strlen($joined) > self::TEXTAREA_MAX) {
+                Log::warning('site_leads.other_answers_truncated', ['site' => $site->key, 'length' => mb_strlen($joined)]);
+                $joined = mb_substr($joined, 0, self::TEXTAREA_MAX - 1).'…';
+            }
+
+            $answers[SiteLeadFieldCatalog::OTHER_ANSWERS] = $joined;
         }
 
         return $answers;
+    }
+
+    /** A posted value as trimmed text; a multi-choice answer (name[]) is joined with commas. */
+    private function text(mixed $raw): string
+    {
+        if (is_array($raw)) {
+            return implode(', ', array_filter(array_map(fn ($item) => is_scalar($item) ? trim((string) $item) : '', $raw), fn (string $item) => $item !== ''));
+        }
+
+        return is_scalar($raw) ? trim((string) $raw) : '';
+    }
+
+    private function labelFor(string $name): string
+    {
+        $label = trim(str_replace(['_', '-'], ' ', Str::limit($name, 40, '')));
+
+        return $label === '' ? 'Answer' : Str::ucfirst($label);
+    }
+
+    /**
+     * The event date as Y-m-d: a date picker already posts that; a typed US date ("6/12/2027", "June 12, 2027") is
+     * converted. Anything else (a range, "next spring") is not guessed at, and returns null.
+     */
+    public static function eventDate(string $value): ?string
+    {
+        foreach (['!Y-m-d', '!n/j/Y', '!n-j-Y', '!F j, Y', '!F j Y', '!M j, Y', '!M j Y', '!j F Y'] as $format) {
+            $date = \DateTimeImmutable::createFromFormat($format, $value);
+            $errors = \DateTimeImmutable::getLastErrors();
+
+            if ($date !== false && ($errors === false || ($errors['warning_count'] === 0 && $errors['error_count'] === 0))) {
+                return $date->format('Y-m-d');
+            }
+        }
+
+        return null;
     }
 }

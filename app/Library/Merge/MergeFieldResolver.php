@@ -2,6 +2,7 @@
 
 namespace App\Library\Merge;
 
+use App\Library\CustomFields\CustomFieldRuleException;
 use App\Library\CustomFields\CustomFieldValueCodec;
 use App\Models\Business;
 use App\Models\CustomFieldDefinition;
@@ -202,6 +203,12 @@ class MergeFieldResolver
             'appointment' => $appointment,
             'identity' => null,
             'custom' => null,
+            'submission' => $context->submission !== null
+                && (int) $context->submission->business_id === $businessId
+                && $contact !== null && (int) $context->submission->contact_id === (int) $contact->id
+                ? $context->submission
+                : null,
+            'submission_fields' => null,
         ];
     }
 
@@ -308,6 +315,12 @@ class MergeFieldResolver
             return null;
         }
 
+        $answer = $this->submissionAnswer($scope, $definition);
+
+        if ($answer !== false) {
+            return $answer;
+        }
+
         if ($scope['custom'] === null) {
             $scope['custom'] = CustomFieldValue::query()
                 ->where('contact_id', (int) $contact->id)
@@ -326,6 +339,47 @@ class MergeFieldResolver
         $canonical = CustomFieldValueCodec::fromRow($definition->fieldType(), $row);
 
         return $canonical === null ? null : CustomFieldValueCodec::display($definition, $canonical, $business);
+    }
+
+    /**
+     * The triggering inquiry's own answer for a custom field its form saves to: null when that inquiry left it blank
+     * (never another event's value still on the contact), false when the inquiry has no question saving to the field.
+     *
+     * @param array<string, mixed> $scope
+     */
+    private function submissionAnswer(array &$scope, CustomFieldDefinition $definition): string|false|null
+    {
+        $submission = $scope['submission'];
+
+        if ($submission === null) {
+            return false;
+        }
+
+        if ($scope['submission_fields'] === null) {
+            $fields = DB::table('form_versions')->where('id', (int) $submission->form_version_id)->value('fields');
+            $scope['submission_fields'] = is_string($fields) ? (array) json_decode($fields, true) : [];
+        }
+
+        foreach ($scope['submission_fields'] as $field) {
+            if (! is_array($field) || ($field['custom_field_uid'] ?? null) !== $definition->uid) {
+                continue;
+            }
+
+            $raw = ((array) $submission->values)[(string) ($field['key'] ?? '')] ?? null;
+
+            if (CustomFieldValueCodec::isBlank($raw)) {
+                return null;
+            }
+
+            try {
+                return CustomFieldValueCodec::display($definition, CustomFieldValueCodec::normalize($definition, $raw), $scope['business']);
+            } catch (CustomFieldRuleException) {
+                // The field could not take this answer: show what the customer actually wrote.
+                return is_scalar($raw) ? trim((string) $raw) : null;
+            }
+        }
+
+        return false;
     }
 
     /** @param array<string, mixed> $scope */

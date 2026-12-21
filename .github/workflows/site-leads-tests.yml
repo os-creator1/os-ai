@@ -16,7 +16,17 @@ on:
       - 'database/migrations/2027_02_02_100000_create_site_lead_forms_table.php'
       - 'routes/public.php'
       - 'sites/site-leads.json'
+      - 'sites/*/site/index.html'
+      - 'sites/*/tools/build.py'
+      - 'app/Console/Commands/SiteLeadsRepairCommand.php'
+      - 'app/Library/Merge/**'
+      - 'app/Library/CustomFields/**'
+      - 'app/Library/Automation/Workflow/Runtime/AutomationMergeContextFactory.php'
+      - 'app/Library/Automation/Workflow/Runtime/StaffAlert*.php'
+      - 'app/Library/Automation/Workflow/Executors/InternalNotificationNodeExecutor.php'
+      - 'app/Notifications/WorkflowStaffAlertNotification.php'
       - 'tests/Feature/SiteLeads/**'
+      - 'tests/Feature/Automations/Workflow/Actions/StaffAlert*.php'
       - '.github/workflows/site-leads-tests.yml'
 
 permissions:
@@ -76,6 +86,6 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          php artisan test tests/Feature/SiteLeads tests/Feature/Forms/FormSubmissionServiceTest.php --stop-on-failure | tee out.txt
+          php artisan test tests/Feature/SiteLeads tests/Feature/Forms/FormSubmissionServiceTest.php tests/Feature/Automations/Workflow/Actions/StaffAlertNotificationTest.php tests/Feature/Automations/Workflow/Actions/StaffAlertEndToEndTest.php --stop-on-failure | tee out.txt
           grep -Eq 'Tests:.*[1-9][0-9]* passed' out.txt
           ! grep -Eq 'Tests:.*[0-9]+ failed' out.txt
