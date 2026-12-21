@@ -186,6 +186,28 @@ class SiteLeadStaffAlertTest extends TestCase
         }
     }
 
+    public function test_a_merge_field_that_did_not_render_the_inquirys_answer_does_not_hide_it(): void
+    {
+        // An existing "Event date" text field cannot take the date question, so the question stays unmapped and
+        // {{contact.event_date}} shows the contact's own older value, not this inquiry's date.
+        $definition = \App\Models\CustomFieldDefinition::query()->where('business_id', $this->business->id)->where('key', 'event_date')->sole();
+        $definition->forceFill(['type' => 'text'])->save();
+        $this->notify('New inquiry for {{contact.event_date}}');
+
+        $this->lead(self::LEAD);
+        $contact = \App\Models\Contacts::query()->where('business_id', $this->business->id)->sole();
+        app(\App\Library\CustomFields\CustomFieldValueService::class)->set($this->business, $contact, $definition->fresh(), 'sometime in 2026');
+        $this->lead(self::LEAD);
+
+        // Both alerts (created in the same second, so in either order) show this inquiry's date.
+        $bodies = $this->inApp();
+        $this->assertCount(2, $bodies);
+        $this->assertCount(1, array_filter($bodies, fn (string $body) => str_starts_with($body, "New inquiry for sometime in 2026\n")));
+        foreach ($bodies as $body) {
+            $this->assertStringContainsString('Event date: 12 Jun 2027', $body);
+        }
+    }
+
     public function test_empty_details_are_omitted_and_nothing_is_invented(): void
     {
         $this->notify('New inquiry: {{contact.venue}}');

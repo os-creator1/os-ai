@@ -65,7 +65,7 @@ final class StaffAlertLeadFacts
         ] as $label => [$token, $tokenKeys]) {
             $value = $render($token);
 
-            if ($value !== '' && ! $this->shown($template, $rendered, $tokenKeys, $value, $label === 'Phone', true)) {
+            if ($value !== '' && ! $this->shown($template, $rendered, $render, $tokenKeys, $value, $label === 'Phone', true)) {
                 $facts['identity'][] = [$label, $value];
             }
         }
@@ -73,7 +73,7 @@ final class StaffAlertLeadFacts
         foreach (self::EVENT + ['Additional message' => 'message'] as $label => $key) {
             $value = $this->value($key, $submission, $questions->get($key), $business, $keys, $render);
 
-            if ($value === '' || $this->shown($template, $rendered, array_unique([$keys[$key] ?? $key, SiteLeadFieldMapper::baseKey((string) (SiteLeadFieldCatalog::field($key)['crm']['label'] ?? $key)), $key]), $value)) {
+            if ($value === '' || $this->shown($template, $rendered, $render, array_unique([$keys[$key] ?? $key, SiteLeadFieldMapper::baseKey((string) (SiteLeadFieldCatalog::field($key)['crm']['label'] ?? $key)), $key]), $value)) {
                 continue;
             }
 
@@ -136,10 +136,13 @@ final class StaffAlertLeadFacts
      *
      * @param  list<string>  $tokenKeys  contact.<key> merge fields that show this detail
      */
-    private function shown(string $template, string $rendered, array $tokenKeys, string $value, bool $phone = false, bool $identity = false): bool
+    private function shown(string $template, string $rendered, callable $render, array $tokenKeys, string $value, bool $phone = false, bool $identity = false): bool
     {
+        // The merge field hides the detail only when it rendered this very value: a field the inquiry's question is
+        // not mapped to shows the contact's stored value (or nothing), and the inquiry's own answer must still appear.
         foreach ($tokenKeys as $key) {
-            if (preg_match('/\{\{\s*contact\.'.preg_quote($key, '/').'\s*\}\}/i', $template) === 1) {
+            if (preg_match('/\{\{\s*contact\.'.preg_quote($key, '/').'\s*\}\}/i', $template) === 1
+                && $this->same($render('{{contact.'.$key.'}}'), $value, $phone)) {
                 return true;
             }
         }
@@ -156,6 +159,18 @@ final class StaffAlertLeadFacts
         $distinctive = mb_strlen($value) >= 10 || (mb_strlen($value) >= 5 && preg_match('/[\d@]/', $value) === 1) || ($identity && mb_strlen($value) >= 5);
 
         return $distinctive && mb_stripos($rendered, $value) !== false;
+    }
+
+    /** The rendered merge field is the detail itself (a phone compared on its last ten digits). */
+    private function same(string $rendered, string $value, bool $phone): bool
+    {
+        if ($phone) {
+            $digits = fn (string $v): string => substr(preg_replace('/\D/', '', $v) ?? '', -10);
+
+            return $digits($rendered) !== '' && $digits($rendered) === $digits($value);
+        }
+
+        return $rendered !== '' && mb_strtolower(trim($rendered)) === mb_strtolower(trim($value));
     }
 
     /**

@@ -191,6 +191,24 @@ final class SiteLeadHistoryRecovery
             }
         }
 
+        // A detail the contact already has but this inquiry left unanswered may belong to another event (an old venue,
+        // a date the owner typed in): filling the rest around it would mix two events, so it counts as a conflict too.
+        if ($fills !== []) {
+            foreach ($destinations as $key => $destination) {
+                $definition = $destination['definition'] ?? null;
+
+                if (array_key_exists($key, $source['answers']) || ! $definition instanceof CustomFieldDefinition || ! $definition->exists) {
+                    continue;
+                }
+
+                $current = $this->current($business, $contact, $definition);
+
+                if ($current !== null && ! CustomFieldValueCodec::isBlank($current)) {
+                    $out['conflicts'][] = ['contact_id' => (int) $contact->id, 'submission' => $source['uid'], 'field' => (string) $definition->label, 'contact_value' => CustomFieldValueCodec::display($definition, $current, $business), 'submission_value' => '(not answered)'];
+                }
+            }
+        }
+
         $out['to_fill'] = array_column($fills, 'row');
 
         // One event per contact: a single differing field leaves the whole inquiry unrestored.

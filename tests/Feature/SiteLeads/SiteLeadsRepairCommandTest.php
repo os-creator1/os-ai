@@ -200,6 +200,22 @@ class SiteLeadsRepairCommandTest extends TestCase
         $this->assertSame(['event_date' => '31 Dec 2027', 'guest_count' => '40', 'service_requested' => 'Mirror'], $this->values($contact));
     }
 
+    public function test_an_inquiry_is_not_restored_around_a_detail_it_left_unanswered_that_the_contact_already_has(): void
+    {
+        // The contact already has a venue (another event, or the owner typed it); this inquiry gave no venue.
+        $ada = $this->pastLead(['venue' => '']);
+        $venue = app(CustomFieldDefinitionManager::class)->create($this->business, 'Venue', 'text');
+        $contact = Contacts::query()->findOrFail($ada->contact_id);
+        app(CustomFieldValueService::class)->set($this->business, $contact, $venue, 'The Drake');
+
+        $this->artisan('site-leads:repair', ['--site' => 'maephotobooth', '--apply' => true, '--restore-values' => true, '--use-latest' => true, '--details' => true])
+            ->expectsOutputToContain('Contact fields: 0 restored, 0 already correct, 1 conflict(s) left alone')
+            ->expectsOutputToContain('Venue is "The Drake" on the contact, "(not answered)" on submission')
+            ->assertSuccessful();
+
+        $this->assertSame(['venue' => 'The Drake'], $this->values($contact), 'the date, guests and service of this inquiry are not mixed with that venue');
+    }
+
     public function test_it_targets_one_site_or_business_and_leaves_others_alone(): void
     {
         [, $other] = $this->formsTenant(name: 'Bayside Booths');
