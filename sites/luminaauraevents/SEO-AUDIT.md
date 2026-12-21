@@ -12,11 +12,11 @@ Run `python3 -I tools/seo_check.py` from this folder. Result at build time: **17
 | Google profile links | CID link, reviews link and write-a-review link (`placeid=ChIJZ6k9aYrLlkAREzmGn4NylmU`) in the footer, contact page and rating bands |
 | Structured data | `LocalBusiness` (name, address, rounded geo, areaServed, logo, image, hasMap, sameAs; no `aggregateRating`), `Service` on service and event pages, `BreadcrumbList` on every inner page, `FAQPage` where FAQs exist |
 | City pages | One page for Denver, Aurora, Castle Rock and Parker: unique copy, service cards with photos, "Venues & vendors we recommend in <city>" with a non-affiliation line, a map (profile listing for Denver, the route from Denver for the others), "<city> and nearby areas" links, 2 FAQs each. Text is a median under 40% identical across cities (word level, city names masked) |
-| Images | WebP, max 1600 px, width and height set, descriptive file names, alt text written by looking at each image (`content/_media.json`) |
+| Images and video | Photos: WebP, max 1600 px, width and height set, descriptive file names, alt text written by looking at each image, and videos described from what they show (`content/_media.json`) |
 | Anchors | Descriptive ("360 video booth rental in Denver, CO"); the checker rejects "Learn more" and similar |
 | Pages | 300+ words except contact and gallery; canonical on every page; `sitemap.xml`, `robots.txt`, designed `404.html` |
 | Leads | Quote forms post to the registered MotionGrove endpoint with the standard fields and a honeypot; tested in the browser for 200, 422 and 503 (see README) |
-| Speed | Three font files, one stylesheet, one script, lazy-loaded images, no video; photos 19-490 KB |
+| Speed | Three font files, one stylesheet, one script, lazy-loaded images; photos 19-490 KB. The 3 videos (0.4 to 1.5 MB, H.264 MP4 without sound) each have a WebP poster, load nothing but the poster until scrolled into view and pause when scrolled away; with reduced motion they get controls instead |
 
 ## Business profile (Google Business Profile, read 21 Dec 2026 from the public map listing)
 
@@ -33,7 +33,7 @@ Run `python3 -I tools/seo_check.py` from this folder. Result at build time: **17
 5. **Cities.** The design only says Denver. Aurora, Castle Rock and Parker are suggested from the Denver metro; confirm which cities you serve, your travel radius and any travel fees, and add any others.
 6. **Announcement bar.** The old site said "Now booking out for 2026"; the site says 2027.
 7. **Packages and prices.** None were supplied, so none are published. Send packages, run times and prices if you want them shown.
-8. **Photos and video.** Only 9 photos were supplied (the hero photo of guests in police and cowboy hats was only available inside a screenshot). A 360 booth video and photos of the team and of events in each city would help the booth pages. The platform photo shows another business's "Charlie's Denver" logo, and the inflatable booth photos look like supplier images: confirm you want them used.
+8. **Photos and video.** 9 photos and 3 videos were supplied (the hero photo of guests in police and cowboy hats was only available inside a screenshot). The videos sit where the old site had them: the club-floor clip in the 360 video booth section, the mustard-jacket clip on the Wedding card and page, Santa and Mrs. Claus on the Corporate card and page; all three are in the gallery. The old site's Party card showed a blurry dancing video that was not among the three, so Party keeps a photo: send it to add it. The clips show no names or places, so their descriptions say only what is visible. Photos of the team and of events in each city would help the city pages. The platform photo shows another business's "Charlie's Denver" logo, and the inflatable booth photos look like supplier images: confirm you want them used.
 9. **Social links, years in business, awards.** Not supplied, so not published.
 10. **Domain.** luminaauraevents.com sits behind a Cloudflare challenge that blocked automated access. Connecting it is a separate task.
 

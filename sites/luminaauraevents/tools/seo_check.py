@@ -108,6 +108,12 @@ for path, (f, s) in pages.items():
     for v in main.find_all("video"):
         if not v.get("aria-label") or v.get("aria-label") in ("Event video", ""):
             issue("FIX", path, "video without a description")
+        if not v.get("poster") and not v.get("data-poster"):
+            issue("FIX", path, "video without a poster")
+        if not v.has_attr("muted") and not v.has_attr("controls"):
+            issue("FIX", path, "video that is neither muted nor has controls")
+        if not v.find("source", attrs={"type": "video/mp4"}):
+            issue("FIX", path, "video is not an H.264 MP4")
     for g in main.select(".gallery"):
         shown = [x for x in g.find_all("figure", recursive=False) if not x.has_attr("hidden")]
         if len(shown) > 24:

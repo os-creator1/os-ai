@@ -96,8 +96,16 @@ def link_text(c, text):
     return re.sub(r"\[\[([^|\]]+)\|([^\]]+)\]\]", fix, text)
 
 
-def img(c, key, cls="", eager=False, sizes="(min-width: 900px) 480px, 92vw"):
+def img(c, key, cls="", eager=False, sizes="(min-width: 900px) 480px, 92vw", controls=False):
+    """A photo (<img>) or, for videos in content/_media.json, a muted looping <video> with a poster.
+
+    Videos play only while on screen (assets/js/site.js), so nothing but the poster loads at first."""
     m = MEDIA[key]
+    if m.get("kind") == "video":
+        return ('<video%s width="%d" height="%d" poster="%s%s" aria-label="%s" muted loop playsinline preload="none"%s>'
+                '<source src="%s%s" type="video/mp4"></video>' % (
+                    ' class="%s"' % cls if cls else "", m["w"], m["h"], c.pre, m["poster"], esc(m["alt"]),
+                    " controls" if controls else " data-autoplay", c.pre, m["file"]))
     return '<img src="%s%s" width="%d" height="%d" alt="%s"%s%s%s>' % (
         c.pre, m["file"], m["w"], m["h"], esc(m["alt"]), ' class="%s"' % cls if cls else "",
         "" if eager else ' loading="lazy" decoding="async"', ' sizes="%s"' % sizes)
@@ -301,7 +309,8 @@ def render(slug):
     parts = [crumbs(c, trail_for(slug, seo["h1"]))]
     if kind == "gallery":
         parts.append('<section class="hero"><div class="wrap"><div class="hero-copy"><h1 class="eyebrow">%s</h1><p class="slogan md">%s</p><p class="lede">%s</p></div></div></section>' % (esc(seo["h1"]), p["slogan"], link_text(c, p["sub"])))
-        figs = "".join('<figure><button type="button" data-zoom aria-label="Enlarge photo">%s</button></figure>' % img(c, k, sizes="(min-width: 900px) 300px, 45vw") for k in p["images"])
+        figs = "".join(('<figure>%s</figure>' % img(c, k, controls=True)) if MEDIA[k].get("kind") == "video" else
+                       '<figure><button type="button" data-zoom aria-label="Enlarge photo">%s</button></figure>' % img(c, k, sizes="(min-width: 900px) 300px, 45vw") for k in p["images"])
         parts.append('<section><div class="wrap"><div class="gallery">%s</div></div></section>' % figs)
     elif kind == "contact":
         parts.append(hero(c, p, seo, badge=False))

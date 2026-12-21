@@ -61,5 +61,32 @@
   "h": 1024,
   "alt": "Black round 360 video booth platform with custom red Charlie's Denver vinyl and an orange LED strip around the edge",
   "original": "13.png"
+ },
+ "360-video-booth-platform-with-guest-spinning-on-club-dance-floor": {
+  "kind": "video",
+  "file": "media/360-video-booth-platform-with-guest-spinning-on-club-dance-floor.mp4",
+  "poster": "media/360-video-booth-platform-with-guest-spinning-on-club-dance-floor.webp",
+  "w": 480,
+  "h": 640,
+  "alt": "Guest posing on a lit 360 video booth platform on a wooden dance floor in a club with checkered and zebra-striped walls",
+  "original": "99d8dceb-20251007_201008-ac90.mp4"
+ },
+ "guest-in-mustard-jacket-posing-on-360-video-booth-in-blue-lit-hall": {
+  "kind": "video",
+  "file": "media/guest-in-mustard-jacket-posing-on-360-video-booth-in-blue-lit-hall.mp4",
+  "poster": "media/guest-in-mustard-jacket-posing-on-360-video-booth-in-blue-lit-hall.webp",
+  "w": 480,
+  "h": 854,
+  "alt": "Guest in a mustard jacket posing for the camera on a 360 video booth platform in a large hall lit blue, with a ring light beside him",
+  "original": "d3097c4e-20251007_200412-70ce.mp4"
+ },
+ "santa-and-mrs-claus-in-holiday-glasses-laughing-for-the-camera": {
+  "kind": "video",
+  "file": "media/santa-and-mrs-claus-in-holiday-glasses-laughing-for-the-camera.mp4",
+  "poster": "media/santa-and-mrs-claus-in-holiday-glasses-laughing-for-the-camera.webp",
+  "w": 480,
+  "h": 854,
+  "alt": "Santa and Mrs. Claus in festive glasses laughing and waving at the camera in a decorated hotel lobby",
+  "original": "d562a918-20251203_074531-be2a.mp4"
  }
 }
