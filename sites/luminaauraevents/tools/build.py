@@ -101,14 +101,30 @@ def img(c, key, cls="", eager=False, sizes="(min-width: 900px) 480px, 92vw", con
 
     Videos play only while on screen (assets/js/site.js), so nothing but the poster loads at first."""
     m = MEDIA[key]
+    pos = ' style="object-position:%s"' % m["pos"] if m.get("pos") else ""
     if m.get("kind") == "video":
-        return ('<video%s width="%d" height="%d" poster="%s%s" aria-label="%s" muted loop playsinline preload="none"%s>'
+        return ('<video%s%s width="%d" height="%d" poster="%s%s" aria-label="%s" muted loop playsinline preload="metadata"%s>'
                 '<source src="%s%s" type="video/mp4"></video>' % (
-                    ' class="%s"' % cls if cls else "", m["w"], m["h"], c.pre, m["poster"], esc(m["alt"]),
+                    ' class="%s"' % cls if cls else "", pos, m["w"], m["h"], c.pre, m["poster"], esc(m["alt"]),
                     " controls" if controls else " data-autoplay", c.pre, m["file"]))
-    return '<img src="%s%s" width="%d" height="%d" alt="%s"%s%s%s>' % (
-        c.pre, m["file"], m["w"], m["h"], esc(m["alt"]), ' class="%s"' % cls if cls else "",
+    return '<img src="%s%s" width="%d" height="%d" alt="%s"%s%s%s%s>' % (
+        c.pre, m["file"], m["w"], m["h"], esc(m["alt"]), ' class="%s"' % cls if cls else "", pos,
         "" if eager else ' loading="lazy" decoding="async"', ' sizes="%s"' % sizes)
+
+
+def frame(key):
+    """Picture frame for a band: landscape photos keep their whole picture (no arch crop); portrait photos and
+    videos get the arch, with the frame's proportions following the media (never narrower than 2:3)."""
+    m = MEDIA[key]
+    r = m["w"] / m["h"]
+    if r >= 1.05 or m.get("rect"):
+        return "land", ""
+    return "", ' style="--ar:%.3f"' % max(r, 0.68)
+
+
+def media_figure(c, key, extra=""):
+    shape, style = frame(key)
+    return '<figure class="pic %s %s"%s>%s<figcaption>%s</figcaption></figure>' % (shape, extra, style, img(c, key), esc(MEDIA[key]["alt"]))
 
 
 def p_html(c, paras):
@@ -187,8 +203,7 @@ def band(c, b):
         '<div class="chips">%s</div>' % "".join("<span>%s</span>" % x for x in b["chips"]) if b.get("chips") else "",
         ('<div class="btns"><a class="btn%s" href="%s">%s</a></div>' % (" gold" if tone == "dark" else "", b["cta"][0] if b["cta"][0].startswith("#") else url(c, b["cta"][0]), b["cta"][1])) if b.get("cta") else ""))
     if b.get("img"):
-        shape = "sq" if b.get("square") else ""
-        pic = '<div class="pic %s %s">%s</div>' % (shape, "dk" if tone == "dark" else "", img(c, b["img"]))
+        pic = media_figure(c, b["img"], "dk" if tone == "dark" else "")
         inner = '<div class="split%s">%s%s</div>' % (" rev" if b.get("rev") else "", pic, txt)
     else:
         inner = '<div style="max-width:900px">%s</div>' % txt
@@ -212,8 +227,9 @@ def hero(c, p, seo, badge=True):
     return ('<section class="hero"><div class="wrap"><div class="hero-copy"><h1 class="eyebrow">%s</h1><p class="slogan">%s</p><p class="lede">%s</p>'
             '<div class="btns"><a class="btn" href="#quote">Check availability</a><a class="btn line" href="tel:%s">Call %s</a></div>'
             '<div class="tag">#LUMINAAURAEVENTS</div></div>'
-            '<div class="arch-wrap">%s%s</div></div></section>' % (
+            '<div class="arch-wrap%s"%s>%s%s</div></div></section>' % (
                 esc(seo["h1"]), p["slogan"], link_text(c, p["sub"]), BIZ["tel"], BIZ["phone"],
+                " land" if frame(m)[0] else "", frame(m)[1],
                 img(c, m, "arch", eager=True, sizes="(min-width: 900px) 460px, 92vw"),
                 '<div class="badge" aria-hidden="true">360°<span>VIDEO BOOTH</span></div>' if badge else ""))
 
@@ -347,19 +363,19 @@ def home_body(c, p, seo):
     h = [hero(c, p, seo)]
     h.append('<div class="ribbon" aria-label="Events we cover">%s</div>' % '<span class="d">✦</span>'.join("<span>%s</span>" % x for x in p["ribbon"]))
     # introduction
-    h.append('<section class="on-blush"><div class="wrap"><div class="split"><div class="pic">%s</div><div class="txt"><p class="eyebrow">%s</p><h2>%s</h2>%s'
+    h.append('<section class="on-blush"><div class="wrap"><div class="split">%s<div class="txt"><p class="eyebrow">%s</p><h2>%s</h2>%s'
              '<div class="chips">%s</div><div class="facts">%s</div></div></div></div></section>' % (
-                 img(c, p["intro_img"]), p["intro_eyebrow"], p["intro_h"], p_html(c, p["intro_p"]), "".join("<span>%s</span>" % x for x in p["chips"]),
+                 media_figure(c, p["intro_img"]), p["intro_eyebrow"], p["intro_h"], p_html(c, p["intro_p"]), "".join("<span>%s</span>" % x for x in p["chips"]),
                  "".join("<div><b>%s</b><span>%s</span></div>" % (a, b) for a, b in p["facts"])))
     # collection: one row per main service
     rows = []
     for i, r in enumerate(p["collection"]):
-        rows.append('<div class="split%s" style="margin-top:%s"><div class="pic %s">%s</div><div class="txt"><p class="eyebrow">%s</p><h3>%s</h3>%s<div class="btns"><a class="link" href="%s">%s</a></div></div></div>' % (
-            " rev" if i % 2 else "", "clamp(36px,6vw,72px)" if i else "0", r.get("shape", ""), img(c, r["img"]), r["eyebrow"], r["t"], p_html(c, [r["d"]]), url(c, r["href"]), r["anchor"]))
+        rows.append('<div class="split%s" style="margin-top:%s">%s<div class="txt"><p class="eyebrow">%s</p><h3>%s</h3>%s<div class="btns"><a class="link" href="%s">%s</a></div></div></div>' % (
+            " rev" if i % 2 else "", "clamp(36px,6vw,72px)" if i else "0", media_figure(c, r["img"]), r["eyebrow"], r["t"], p_html(c, [r["d"]]), url(c, r["href"]), r["anchor"]))
     h.append('<section id="booth"><div class="wrap"><div class="head"><p class="eyebrow">The collection</p><h2>%s</h2></div>%s</div></section>' % (p["collection_h"], "".join(rows)))
     # availability call-out
     h.append('<section class="on-dark"><div class="wrap"><div class="split"><div class="txt"><p class="eyebrow">Book ahead</p><h2>%s</h2>%s<div class="btns"><a class="btn gold" href="#quote">Check availability</a></div></div>'
-             '<div class="pic dk">%s</div></div></div></section>' % (p["avail_h"], p_html(c, p["avail_p"]), img(c, p["avail_img"])))
+             '%s</div></div></section>' % (p["avail_h"], p_html(c, p["avail_p"]), media_figure(c, p["avail_img"], "dk")))
     # included
     h.append('<section><div class="wrap"><div class="head"><p class="eyebrow">Included</p><h2>%s</h2><p>%s</p></div><div class="boxes" style="margin-top:0">%s</div></div></section>' % (
         p["included_h"], link_text(c, p["included_p"]), "".join('<div class="box"><h3>%s</h3><p>%s</p></div>' % (t, d) for t, d in p["included"])))

@@ -16,8 +16,8 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAP = {
-    "99d8dceb-20251007_201008-ac90.mp4": ("360-video-booth-platform-with-guest-spinning-on-club-dance-floor", 3,
-        "Guest posing on a lit 360 video booth platform on a wooden dance floor in a club with checkered and zebra-striped walls"),
+    "99d8dceb-20251007_201008-ac90.mp4": ("360-video-booth-platform-with-guest-spinning-on-club-dance-floor", 4,
+        "A 360 video booth platform with a lit ring light on a wooden dance floor in a club with checkered and zebra-striped walls, then guests dancing on it"),
     "d3097c4e-20251007_200412-70ce.mp4": ("guest-in-mustard-jacket-posing-on-360-video-booth-in-blue-lit-hall", 2,
         "Guest in a mustard jacket posing for the camera on a 360 video booth platform in a large hall lit blue, with a ring light beside him"),
     "d562a918-20251203_074531-be2a.mp4": ("santa-and-mrs-claus-in-holiday-glasses-laughing-for-the-camera", 1,
@@ -41,12 +41,19 @@ MAP = {
 }
 
 
+# Clips whose original has black side bars or a glitchy opening: (start second, crop filter) applied before scaling.
+CUT = {"99d8dceb-20251007_201008-ac90.mp4": ("3.4", "crop=540:960:90:0,")}
+
+
 def main(src):
     path = os.path.join(ROOT, "content", "_media.json")
     media = json.load(open(path)) if os.path.exists(path) else {}
     for orig, (name, at, alt) in MAP.items():
+        if not os.path.exists(os.path.join(src, orig)):
+            continue  # only re-encode the originals that are in the folder
         out = os.path.join(ROOT, "site", "media", name + ".mp4")
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", os.path.join(src, orig), "-an", "-vf", "scale='min(480,iw)':-2",
+        ss, crop = CUT.get(orig, (None, ""))
+        subprocess.run(["ffmpeg", "-v", "error", "-y"] + (["-ss", ss] if ss else []) + ["-i", os.path.join(src, orig), "-an", "-vf", crop + "scale='min(480,iw)':-2",
                         "-c:v", "libx264", "-crf", "32", "-preset", "slow", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out], check=True)
         with tempfile.TemporaryDirectory() as d:
             jpg = os.path.join(d, "f.jpg")

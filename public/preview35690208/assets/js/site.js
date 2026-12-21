@@ -7,16 +7,28 @@
     mb.setAttribute("aria-expanded", o ? "true" : "false");
   });
 
-  // Videos with data-autoplay play (muted, looping) only while on screen; with reduced motion they get controls instead.
+  // Videos with data-autoplay play (muted, looping) only while on screen. If a video does not actually start (data saver,
+  // autoplay blocked, slow connection) or the visitor prefers reduced motion, it gets player controls so it can still be played.
   var vids = document.querySelectorAll("video[data-autoplay]");
   var still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function needControls(v) { v.controls = true; v.removeAttribute("data-autoplay"); }
+  vids.forEach(function (v) {
+    v.muted = true;
+    v.addEventListener("error", function () { needControls(v); });
+    v.addEventListener("click", function () { if (!v.controls) { if (v.paused) v.play(); else v.pause(); } });
+  });
   if (still || !("IntersectionObserver" in window)) {
-    vids.forEach(function (v) { v.controls = true; v.removeAttribute("data-autoplay"); });
+    vids.forEach(needControls);
   } else {
     var vo = new IntersectionObserver(function (es) {
       es.forEach(function (e) {
-        if (e.isIntersecting) { var p = e.target.play(); if (p && p.catch) p.catch(function () { e.target.controls = true; }); }
-        else e.target.pause();
+        var v = e.target;
+        if (e.isIntersecting) {
+          var p = v.play();
+          if (p && p.catch) p.catch(function () { needControls(v); });
+          clearTimeout(v._chk);
+          v._chk = setTimeout(function () { if (v.paused || v.readyState < 3) needControls(v); }, 2500);
+        } else { clearTimeout(v._chk); v.pause(); }
       });
     }, { threshold: 0.25 });
     vids.forEach(function (v) { vo.observe(v); });
