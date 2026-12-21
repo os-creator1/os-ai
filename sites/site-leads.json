@@ -40,6 +40,12 @@
       "phone": "+17209178741",
       "business_uid": null,
       "origins": ["https://motiongrovebooth.com", "https://www.motiongrovebooth.com", "https://luminaauraevents.com", "https://www.luminaauraevents.com"]
+    },
+    "vilnius0": {
+      "business_name": "Vilnius0",
+      "business_uid": null,
+      "origins": ["https://motiongrovebooth.com", "https://www.motiongrovebooth.com", "https://vilnius0.lt", "https://www.vilnius0.lt"],
+      "hosts": ["vilnius0.lt"]
     }
   }
 }
