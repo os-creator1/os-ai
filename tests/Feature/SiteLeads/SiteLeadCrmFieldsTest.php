@@ -341,6 +341,44 @@ class SiteLeadCrmFieldsTest extends TestCase
         $this->assertSame('2027-06-12', $submission->values['event_date']);
     }
 
+    public function test_a_required_question_the_page_does_not_show_falls_back_to_email_even_if_it_is_standard(): void
+    {
+        [$business] = $this->business();
+        $this->lead(self::MAE)->assertOk();
+
+        // The owner makes "Event city" required; Mae's page has no such field.
+        $form = Form::query()->sole();
+        $fields = collect($form->currentVersion()->fields)->map(fn ($f) => $f['key'] === 'city' ? array_merge($f, ['required' => true]) : $f)->all();
+        app(FormManager::class)->update($business, $form, ['name' => $form->name, 'create_opportunity' => true, 'fields' => $fields]);
+
+        $this->lead(self::MAE)->assertStatus(503)->assertJson(['ok' => false])->assertJsonMissingPath('errors');
+
+        // A page that shows the field gets the error to show its visitor.
+        $this->lead(array_merge(self::MAE, ['city' => '']))->assertStatus(422)->assertJsonValidationErrors('city', 'errors');
+        $this->assertSame(1, FormSubmission::query()->count());
+    }
+
+    public function test_the_automatic_repair_never_overwrites_an_owner_edit_made_meanwhile(): void
+    {
+        [$business, $location] = $this->business();
+        [$form] = $this->legacyForm($business, $location);
+        $stale = Form::query()->findOrFail($form->id); // what a lead's request read before the owner saved
+
+        // The owner renames a question and adds their own, after that read.
+        $fields = collect($form->currentVersion()->fields)->map(fn ($f) => $f['key'] === 'venue' ? array_merge($f, ['label' => 'Where is the party?']) : $f)
+            ->push(['key' => 'budget', 'label' => 'Budget', 'type' => 'text', 'required' => false])->all();
+        app(FormManager::class)->update($business, $form, ['name' => $form->name, 'create_opportunity' => true, 'fields' => $fields]);
+
+        $result = app(\App\Library\SiteLeads\SiteLeadFormRepairer::class)->apply($business, $stale);
+
+        $this->assertTrue($result['version_written']);
+        $current = collect($form->fresh()->currentVersion()->fields)->keyBy('key');
+        $this->assertSame(3, (int) $form->fresh()->current_version, 'written on top of the owner\'s version 2');
+        $this->assertSame('Where is the party?', $current['venue']['label']);
+        $this->assertArrayHasKey('budget', $current->all());
+        $this->assertNotEmpty($current['venue']['custom_field_uid']);
+    }
+
     public function test_every_registered_site_form_posts_only_names_that_have_a_destination(): void
     {
         $registry = json_decode((string) file_get_contents(base_path('sites/site-leads.json')), true);

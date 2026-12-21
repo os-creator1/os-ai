@@ -81,9 +81,10 @@ class SiteLeadController extends Controller
                 throw new SiteLeadUnavailableException('form_incompatible');
             }
         } catch (ValidationException $e) {
-            // Only errors on fields the page actually has are the visitor's to fix. An error on any other question
-            // (the owner added a required one) can never be answered here: fall back to email rather than lose the lead.
-            if (array_diff(array_keys($e->errors()), SiteLeadFieldCatalog::keys()) !== []) {
+            // Only errors on fields the page actually posted are the visitor's to fix. An error on any other question
+            // (the owner made one required that this page does not show, standard or not) can never be answered here:
+            // fall back to email rather than lose the lead.
+            if (array_diff(array_keys($e->errors()), $this->postedKeys($request, $site)) !== []) {
                 Log::warning('site_leads.refused', ['site' => $site->key, 'reason' => 'form_incompatible']);
 
                 return $reply(['ok' => false], 503);
@@ -177,6 +178,24 @@ class SiteLeadController extends Controller
         }
 
         return $answers;
+    }
+
+    /**
+     * The standard questions this page posted a field for, answered or left blank (after the site's aliases).
+     *
+     * @return list<string>
+     */
+    private function postedKeys(Request $request, SiteLeadSite $site): array
+    {
+        $keys = [];
+
+        foreach (array_keys($request->post()) as $name) {
+            $name = (string) $name;
+            $key = $site->standardKey($name);
+            $keys[] = $key !== $name && $request->exists($key) ? $name : $key;
+        }
+
+        return array_values(array_intersect(array_unique($keys), SiteLeadFieldCatalog::keys()));
     }
 
     /** A posted value as trimmed text; a multi-choice answer (name[]) is joined with commas. */

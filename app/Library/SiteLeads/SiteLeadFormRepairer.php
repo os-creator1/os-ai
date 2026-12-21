@@ -3,6 +3,7 @@
 namespace App\Library\SiteLeads;
 
 use App\Library\CustomFields\FormFieldMapping;
+use App\Library\Forms\Exceptions\FormStaleVersionException;
 use App\Library\Forms\FormManager;
 use App\Models\Business;
 use App\Models\CustomFieldDefinition;
@@ -27,6 +28,9 @@ use App\Models\FormVersion;
  */
 final class SiteLeadFormRepairer
 {
+    /** An owner edit can land between planning and writing; re-plan on top of it this many times at most. */
+    private const ATTEMPTS = 3;
+
     public function __construct(
         private readonly SiteLeadFieldMapper $mapper,
         private readonly FormManager $forms,
@@ -119,7 +123,7 @@ final class SiteLeadFormRepairer
             }
         }
 
-        return ['changes' => $changes, 'conflicts' => $conflicts, 'fields' => $fields, 'mappings' => $mappings];
+        return ['changes' => $changes, 'conflicts' => $conflicts, 'fields' => $fields, 'mappings' => $mappings, 'version' => $version];
     }
 
     /**
@@ -129,28 +133,43 @@ final class SiteLeadFormRepairer
      */
     public function apply(Business $business, Form $form): array
     {
-        $plan = $this->plan($business, $form, true);
+        // The repair runs on live traffic, so an owner may save the form at the same moment. It is planned from the
+        // form's CURRENT version and written only on top of exactly that version and content (FormManager's stale
+        // guard, under the form lock): an owner edit in between is never overwritten, and the repair is re-planned on
+        // top of it instead.
+        for ($attempt = 1; ; $attempt++) {
+            $form = $form->fresh() ?? $form;
+            $plan = $this->plan($business, $form, true);
 
-        if ($plan['changes'] === []) {
-            return ['changes' => [], 'conflicts' => $plan['conflicts'], 'version_written' => false, 'mappings' => $plan['mappings']];
+            if ($plan['changes'] === []) {
+                return ['changes' => [], 'conflicts' => $plan['conflicts'], 'version_written' => false, 'mappings' => $plan['mappings']];
+            }
+
+            /** @var FormVersion $version */
+            $version = $plan['version'];
+
+            try {
+                $updated = $this->forms->update($business, $form, [
+                    'name' => $form->name,
+                    'intro' => $version->intro,
+                    'submit_label' => $version->submit_label,
+                    'success_message' => $version->success_message,
+                    'pages' => $version->pages ?? [],
+                    'fields' => $plan['fields'],
+                    'create_opportunity' => (bool) $version->create_opportunity,
+                    'opportunity_pipeline_id' => $version->opportunity_pipeline_id,
+                    'design' => $version->design,
+                ], null, (int) $version->version, (string) $version->content_hash);
+            } catch (FormStaleVersionException $e) {
+                if ($attempt >= self::ATTEMPTS) {
+                    throw $e;
+                }
+
+                continue;
+            }
+
+            return ['changes' => $plan['changes'], 'conflicts' => $plan['conflicts'], 'version_written' => (int) $updated->current_version !== (int) $version->version, 'mappings' => $plan['mappings']];
         }
-
-        $version = $this->currentVersion($form);
-        $before = (int) $form->current_version;
-
-        $updated = $this->forms->update($business, $form, [
-            'name' => $form->name,
-            'intro' => $version->intro,
-            'submit_label' => $version->submit_label,
-            'success_message' => $version->success_message,
-            'pages' => $version->pages ?? [],
-            'fields' => $plan['fields'],
-            'create_opportunity' => (bool) $version->create_opportunity,
-            'opportunity_pipeline_id' => $version->opportunity_pipeline_id,
-            'design' => $version->design,
-        ]);
-
-        return ['changes' => $plan['changes'], 'conflicts' => $plan['conflicts'], 'version_written' => (int) $updated->current_version !== $before, 'mappings' => $plan['mappings']];
     }
 
     /**
