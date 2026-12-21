@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Enums\Business\BusinessStatus;
 use App\Enums\Entitlement\PlatformFeature;
 use App\Enums\Forms\FormDeploymentSource;
+use App\Enums\Forms\FormFieldType;
 use App\Library\Entitlement\CustomerAccountAccessGuard;
 use App\Library\Entitlement\EntitlementManager;
 use App\Library\Forms\FormDefinitionNormalizer;
@@ -197,7 +198,9 @@ class SiteLeadsCheckCommand extends Command
         $asked = $fields->pluck('key')->all();
         $missing = array_diff(SiteLeadFieldCatalog::keys(), $asked);
         $firstPage = (string) ($fields->first()['page'] ?? ($pages[0] ?? 'page_1'));
-        $onFirstPage = $fields->filter(fn (array $field) => (string) ($field['page'] ?? $firstPage) === $firstPage)->count();
+        // Only questions count against the page limit (FormDefinitionNormalizer), never headings or dividers.
+        $onFirstPage = $fields->filter(fn (array $field) => (string) ($field['page'] ?? $firstPage) === $firstPage
+            && (FormFieldType::tryFrom((string) ($field['type'] ?? ''))?->isInput() ?? true))->count();
         $repairBlocked = $missing !== [] && $onFirstPage + count($missing) > FormDefinitionNormalizer::MAX_FIELDS_PER_PAGE
             && array_diff($posted ?? [], $asked) !== [];
 
@@ -230,8 +233,16 @@ class SiteLeadsCheckCommand extends Command
         $xpath = new \DOMXPath($dom);
         $keys = [];
 
+        $names = [];
+
         foreach ($xpath->query('//form[@data-quote]//*[@name]') ?: [] as $field) {
-            $keys[] = $site->standardKey($field->getAttribute('name'));
+            $names[] = $field->getAttribute('name');
+        }
+
+        // As SiteLeadController::answers(): an alias translates only a page that does not also post the target name.
+        foreach ($names as $name) {
+            $target = $site->standardKey($name);
+            $keys[] = $target !== $name && in_array($target, $names, true) ? $name : $target;
         }
 
         return $keys === [] ? null : array_values(array_unique($keys));

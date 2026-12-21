@@ -184,6 +184,42 @@ class SiteLeadsCheckCommandTest extends TestCase
         $this->withHeaders(['Origin' => self::ORIGIN])->post('/site-leads/maephotobooth', array_merge(self::LEAD, ['event_type' => 'Wedding']))->assertStatus(503);
     }
 
+    public function test_headings_do_not_count_against_the_page_limit_when_the_repair_fits(): void
+    {
+        // 13 questions and a heading: adding the 12 missing standard questions makes 25 questions, which fits.
+        $business = $this->liveBusiness('Mae Photo Booths LLC', '(630) 233-4716');
+        $location = \App\Models\BusinessLocation::query()->where('business_id', $business->id)->sole();
+        $this->register('maephotobooth', ['business_uid' => $business->uid]);
+        $fields = [['key' => 'name', 'label' => 'Name', 'type' => 'text', 'required' => true, 'contact_name' => true], ['key' => 'phone', 'label' => 'Phone', 'type' => 'phone', 'required' => true],
+            ['key' => 'intro_heading', 'label' => 'About your event', 'type' => 'heading']];
+        for ($i = 0; $i < 11; $i++) {
+            $fields[] = ['key' => 'owner_q'.$i, 'label' => 'Owner question '.$i, 'type' => 'text', 'required' => false];
+        }
+        $forms = app(\App\Library\Forms\FormManager::class);
+        $form = $forms->activate($business, $forms->create($business, ['name' => 'Website quote request (maephotobooth)', 'create_opportunity' => true, 'fields' => $fields]));
+        $forms->setDeployment($business, $form, $location, true, \App\Enums\Forms\FormDeploymentSource::DirectLink);
+        \App\Models\SiteLeadForm::query()->create(['site_key' => 'maephotobooth', 'business_id' => $business->id, 'form_id' => $form->id]);
+
+        $this->artisan('site-leads:check', ['--site' => 'maephotobooth'])->expectsOutputToContain('OK: leads reach this business.')->assertSuccessful();
+        $this->withHeaders(['Origin' => self::ORIGIN])->post('/site-leads/maephotobooth', array_merge(self::LEAD, ['event_type' => 'Wedding']))->assertOk();
+    }
+
+    public function test_an_alias_does_not_hide_a_question_the_page_posts_under_its_own_name(): void
+    {
+        // Big Bang's page posts both `service` and `event_type`; its legacy alias service → event_type applies only to
+        // the old page. A required Service question is answerable.
+        $business = $this->liveBusiness('Big Bang Fotos', '(404) 918-1205');
+        $this->register('bigbangfotos', ['business_uid' => $business->uid, 'field_aliases' => ['service' => 'event_type']]);
+        $this->withHeaders(['Origin' => self::ORIGIN])->post('/site-leads/bigbangfotos', array_merge(self::LEAD, ['service' => 'Mirror', 'event_type' => 'Wedding']))->assertOk();
+
+        $form = \App\Models\Form::query()->sole();
+        app(\App\Library\Forms\FormManager::class)->update($business, $form, ['name' => $form->name, 'create_opportunity' => true,
+            'fields' => collect($form->currentVersion()->fields)->map(fn (array $f) => $f['key'] === 'service' ? array_merge($f, ['required' => true]) : $f)->all()]);
+
+        $this->artisan('site-leads:check', ['--site' => 'bigbangfotos'])->expectsOutputToContain('OK: leads reach this business.')->assertSuccessful();
+        $this->withHeaders(['Origin' => self::ORIGIN])->post('/site-leads/bigbangfotos', array_merge(self::LEAD, ['service' => 'Mirror', 'event_type' => 'Wedding']))->assertOk();
+    }
+
     public function test_hosting_only_and_unusable_entries_are_told_apart(): void
     {
         $this->register('vilnius', ['leads' => false, 'hosts' => ['vilnius.example']]);
