@@ -51,7 +51,7 @@ COMPANY = [("about", "About Us"), ("gallery", "Gallery"), ("faq", "FAQs"), ("con
 NAV = [("360-video-booth-rental", "360 Booth"), ("backdrop-collection", "Backdrops"), ("events", "Events"),
        ("locations", "Locations"), ("faq", "FAQs")]
 SERVICE_PAGES = {"360-video-booth-rental", "backdrop-collection", "services"}
-SERVICE_OPTIONS = ["360 video booth", "Ivy backdrop", "Inflatable booth enclosure", "Custom vinyl or branding", "Not sure yet"]
+SERVICE_OPTIONS = ["Wedding", "Corporate event", "Party or birthday", "Other"]
 
 
 def esc(s):
@@ -168,7 +168,7 @@ def footer(c):
 def quote_section(c):
     opts = "".join("<option>%s</option>" % o for o in SERVICE_OPTIONS)
     return ('<section class="quote" id="quote"><div class="wrap"><div class="q-txt"><h2>Check availability and get a quote</h2>'
-            '<p>Tell us your date and venue. We will get in touch as soon as possible with a custom quote that covers all of your needs.</p>'
+            '<p>Tell us your date and the type of event. We will get in touch as soon as possible with a custom quote that covers all of your needs.</p>'
             '<div class="contact-lines"><a href="tel:%(tel)s">%(phone)s</a><br><a href="mailto:%(email)s">%(email)s</a></div></div>'
             '<form class="form" data-quote="%(email)s" data-lead-endpoint="%(ep)s" method="post">'
             '<label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>'
@@ -176,9 +176,7 @@ def quote_section(c):
             '<label>Phone<input name="phone" type="tel" required autocomplete="tel"></label></div>'
             '<div class="row"><label>Email<input name="email" type="email" autocomplete="email"></label>'
             '<label>Event date<input name="event_date" type="date"></label></div>'
-            '<div class="row"><label>Venue<input name="venue"></label><label>Guests<input name="guests" inputmode="numeric"></label></div>'
-            '<label>Service<select name="service">%(opts)s</select></label>'
-            '<label>Message<textarea name="message"></textarea></label>'
+            '<label>Event type<select name="service">%(opts)s</select></label>'
             '<button class="btn gold" type="submit">Check availability</button><p class="form-msg" role="status"></p></form></div></section>'
             % dict(BIZ, ep=LEAD_ENDPOINT, opts=opts))
 
