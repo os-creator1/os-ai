@@ -1,6 +1,6 @@
 {
  "kind": "event",
- "hero": "guest-in-red-dress-with-dreambig-prop-sign-gold-sequin-backdrop",
+ "hero": "30th-birthday-black-red-and-gold-balloon-columns-with-gold-crowns",
  "slogan": "Fun, shareable videos for <i>any</i> celebration.",
  "sub": "Birthdays, graduations, anniversaries and just-because parties: guests step on, the camera spins, and the party goes home on everyone’s phone.",
  "bands": [
@@ -12,7 +12,7 @@
     "Parties run on energy, and a [[360-video-booth-rental|360 video booth]] keeps it up. Guests step onto the platform while a rotating camera captures smooth, cinematic videos from every angle. A birthday guest of honor gets a slow-motion entrance, friends get a boomerang, and the whole crew can pile on for a classic video.",
     "Every video comes with custom overlays and music and can be shared instantly, so the best moments are already circulating while the cake is still being cut. Generally guests take one to three videos before the next person steps up, which keeps a line moving even at a big gathering."
    ],
-   "img": "guest-in-red-dress-with-dreambig-prop-sign-gold-sequin-backdrop",
+   "img": "guest-in-top-hat-and-feathers-on-360-video-booth-with-green-lights",
    "ul": [
     "Slow motion, boomerang and classic videos",
     "Custom overlays and music",
@@ -37,7 +37,8 @@
    "p": [
     "Choose a spot with level ground and at least 10 by 10 feet of space. We set up an hour before your run time, included in the cost, and pack down in about half an hour. If you are hosting at home, a garage, a backyard or a hall, mention it in your quote request so we can plan the footprint.",
     "Book early for popular dates, and tell us your guest count and theme. Planning in the Denver area? See [[locations_denver-co|Denver party venues and vendors]], or the pages for [[locations_aurora-co|Aurora]], [[locations_castle-rock-co|Castle Rock]] and [[locations_parker-co|Parker]]. Hosting something formal? See [[events_wedding-360-video-booth-rental|wedding 360 video booth rental]] too."
-   ]
+   ],
+   "img": "guests-around-360-video-booth-with-blue-and-red-led-ring-and-marquee-lights"
   },
   {
    "eyebrow": "Good to know",
@@ -45,6 +46,16 @@
    "p": [
     "Most hosts ask whether guests need help. It depends on the package, and you can designate your own helpers for a five-minute training. They also ask whether they can bring their own backdrop: yes, choose a non-reflective surface if possible. For more answers, read the [[faq|360 video booth FAQs]]."
    ]
+  },
+  {
+   "eyebrow": "Costumes welcome",
+   "h": "Halloween, birthdays and every themed night",
+   "p": [
+    "A themed party gives the booth extra personality. The clips here show guests in costumes dancing on the platform with an orange LED ring at a Halloween bar party, and two friends posing back to back beside pumpkins. A milestone birthday can work the same way: the photo shows a black, red and gold balloon setup with crowns and a gold number 30 behind two people who had just arrived.",
+    "Tell us your theme and your colors when you ask for a quote, and we will suggest backdrops, LED colors and overlays that suit it. See also the [[360-video-booth-rental|360 video booth rental]] page for how the booth works."
+   ],
+   "img": "guests-in-costumes-dancing-on-360-video-booth-at-halloween-bar-party",
+   "rev": true
   }
  ],
  "faqs": [
