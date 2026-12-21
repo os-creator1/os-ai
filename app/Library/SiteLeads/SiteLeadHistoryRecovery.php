@@ -172,15 +172,21 @@ final class SiteLeadHistoryRecovery
             /** @var CustomFieldDefinition $definition */
             $definition = $destination['definition'];
 
+            $current = $definition->exists ? $this->current($business, $contact, $definition) : null;
+
             try {
                 $canonical = CustomFieldValueCodec::normalize($definition, $answer);
             } catch (CustomFieldRuleException $e) {
-                $out['skipped'][] = ['contact_id' => (int) $contact->id, 'submission' => $source['uid'], 'question' => $label, 'value' => $answer, 'reason' => $e->getMessage()];
+                // An answer the field cannot hold beside a value the contact already has ("about 150" vs 100): the
+                // two cannot be reconciled, so the whole inquiry is left alone rather than filled around it.
+                if ($current !== null && ! CustomFieldValueCodec::isBlank($current)) {
+                    $out['conflicts'][] = ['contact_id' => (int) $contact->id, 'submission' => $source['uid'], 'field' => (string) $definition->label, 'contact_value' => CustomFieldValueCodec::display($definition, $current, $business), 'submission_value' => $answer];
+                } else {
+                    $out['skipped'][] = ['contact_id' => (int) $contact->id, 'submission' => $source['uid'], 'question' => $label, 'value' => $answer, 'reason' => $e->getMessage()];
+                }
 
                 continue;
             }
-
-            $current = $definition->exists ? $this->current($business, $contact, $definition) : null;
 
             if ($current === null) {
                 $fills[] = ['definition' => $definition, 'answer' => $answer, 'row' => ['submission' => $source['uid'], 'field' => (string) $definition->label, 'value' => $answer, 'pending_field' => $destination['pending'] ?? false]];

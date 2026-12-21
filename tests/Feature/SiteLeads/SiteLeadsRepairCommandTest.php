@@ -216,6 +216,22 @@ class SiteLeadsRepairCommandTest extends TestCase
         $this->assertSame(['venue' => 'The Drake'], $this->values($contact), 'the date, guests and service of this inquiry are not mixed with that venue');
     }
 
+    public function test_an_answer_the_field_cannot_hold_beside_a_stored_value_blocks_the_whole_inquiry(): void
+    {
+        // A numeric Guest count already holds 100; this inquiry wrote "about 150", which a number field cannot take.
+        $ada = $this->pastLead(['guests' => 'about 150']);
+        $guests = app(CustomFieldDefinitionManager::class)->create($this->business, 'Guest count', 'number');
+        $contact = Contacts::query()->findOrFail($ada->contact_id);
+        app(CustomFieldValueService::class)->set($this->business, $contact, $guests, '100');
+
+        $this->artisan('site-leads:repair', ['--site' => 'maephotobooth', '--apply' => true, '--restore-values' => true, '--details' => true])
+            ->expectsOutputToContain('Contact fields: 0 restored, 0 already correct, 1 conflict(s) left alone')
+            ->expectsOutputToContain('Guest count is "100" on the contact, "about 150" on submission')
+            ->assertSuccessful();
+
+        $this->assertSame(['guest_count' => '100'], $this->values($contact), 'the date, venue and service of this inquiry are not filled around it');
+    }
+
     public function test_it_targets_one_site_or_business_and_leaves_others_alone(): void
     {
         [, $other] = $this->formsTenant(name: 'Bayside Booths');
