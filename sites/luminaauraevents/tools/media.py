@@ -27,7 +27,8 @@ MAP = {
 
 
 def main(src):
-    media = {}
+    path = os.path.join(ROOT, "content", "_media.json")
+    media = json.load(open(path)) if os.path.exists(path) else {}
     for orig, (name, alt) in MAP.items():
         im = Image.open(os.path.join(src, orig)).convert("RGB")
         im.thumbnail((1600, 1600))
@@ -35,7 +36,7 @@ def main(src):
         im.save(out, "WEBP", quality=80, method=6)
         media[name] = {"file": "media/%s.webp" % name, "w": im.width, "h": im.height, "alt": alt, "original": orig}
         print(name, im.size, os.path.getsize(out) // 1024, "KB")
-    json.dump(media, open(os.path.join(ROOT, "content", "_media.json"), "w"), indent=1, ensure_ascii=False)
+    json.dump(media, open(path, "w"), indent=1, ensure_ascii=False)
 
 
 if __name__ == "__main__":

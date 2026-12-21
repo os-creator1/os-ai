@@ -11,7 +11,7 @@ A static local-SEO site for Lumina Aura Events, a Denver, CO 360 video booth com
 ```
 site/            the finished website (any static host); every page is <path>/index.html
   assets/        css, js, fonts, favicon.svg, logo.png (LocalBusiness markup)
-  media/         the 9 photos as WebP (max 1600 px), named after what they show
+  media/         the 9 photos as WebP (max 1600 px) and 3 videos (H.264 MP4 + WebP poster), named after what they show
   sitemap.xml, robots.txt, 404.html
 content/         page content (JSON) and: _seo.json (title, description, H1 per page), _media.json (file, size, alt text),
                  _local.json (venues and vendors recommended per city; re-check yearly)
@@ -19,6 +19,7 @@ tools/
   build.py       content -> site/**/index.html
   seo_check.py   audit of the built site (exit 1 on any FIX)
   media.py       original photos -> site/media + content/_media.json (alt text lives here)
+  video.py       original videos -> H.264 MP4 + poster in site/media + content/_media.json (needs ffmpeg)
   preview.py     noindex copy for the client preview (public/preview<digits>)
   logo.js        renders site/assets/logo.png (Node + Playwright)
 ```

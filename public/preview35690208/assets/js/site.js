@@ -7,6 +7,21 @@
     mb.setAttribute("aria-expanded", o ? "true" : "false");
   });
 
+  // Videos with data-autoplay play (muted, looping) only while on screen; with reduced motion they get controls instead.
+  var vids = document.querySelectorAll("video[data-autoplay]");
+  var still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (still || !("IntersectionObserver" in window)) {
+    vids.forEach(function (v) { v.controls = true; v.removeAttribute("data-autoplay"); });
+  } else {
+    var vo = new IntersectionObserver(function (es) {
+      es.forEach(function (e) {
+        if (e.isIntersecting) { var p = e.target.play(); if (p && p.catch) p.catch(function () { e.target.controls = true; }); }
+        else e.target.pause();
+      });
+    }, { threshold: 0.25 });
+    vids.forEach(function (v) { vo.observe(v); });
+  }
+
   // Gallery lightbox
   var lb, lbImg, group = [], idx = 0;
   function openLightbox(items, i) {
