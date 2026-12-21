@@ -22,6 +22,9 @@ MAP = {
     "10.webp": ("inflatable-booth-enclosure-size-diagram-10ft-by-9ft", "Black inflatable booth enclosure with size marks: 10 feet wide, 9 feet tall and a 3.3 foot doorway"),
     "11.png": ("guest-in-red-dress-with-dreambig-prop-sign-gold-sequin-backdrop", "Smiling guest in a red dress holding an acrylic plaque and a pink #DreamBig prop sign in front of a gold sequin backdrop"),
     "12.webp": ("couple-in-heart-and-guitar-sunglasses-sparkle-backdrop-black-and-white", "Black and white photo of a couple posing in heart-shaped and guitar-shaped sunglasses in front of a sparkling sequin backdrop"),
+    "bal30.jpg": ("30th-birthday-black-red-and-gold-balloon-columns-with-gold-crowns", "Two people holding hands in front of a fireplace between black, red and gold balloon columns topped with gold crown balloons and a gold number 30 balloon"),
+    "plat1.jpg": ("360-video-booth-platform-with-ring-light-between-purple-and-lime-balloon-columns", "Black round 360 video booth platform with a lit ring light on a stand, on a black round rug between purple and lime green balloon columns in a mirrored studio"),
+    "plat2.jpg": ("360-video-booth-platform-and-ring-light-in-mirrored-studio-with-vendor-tables", "Wide view of a 360 video booth platform and ring light on a black round rug in front of purple and lime balloon columns, a mirrored wall and vendor tables"),
     "13.png": ("360-video-booth-platform-with-custom-red-vinyl-and-led-edge", "Black round 360 video booth platform with custom red Charlie's Denver vinyl and an orange LED strip around the edge"),
 }
 

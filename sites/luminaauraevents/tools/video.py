@@ -22,6 +22,22 @@ MAP = {
         "Guest in a mustard jacket posing for the camera on a 360 video booth platform in a large hall lit blue, with a ring light beside him"),
     "d562a918-20251203_074531-be2a.mp4": ("santa-and-mrs-claus-in-holiday-glasses-laughing-for-the-camera", 1,
         "Santa and Mrs. Claus in festive glasses laughing and waving at the camera in a decorated hotel lobby"),
+    "c0cf8baf-20260102_231616-1f6c.mp4": ("guests-posing-on-360-video-booth-with-blue-led-ring-at-night-event", 1,
+        "Group of guests in party dresses posing on a 360 video booth platform ringed with blue LED lights while another guest in a red dress films, at a rustic venue"),
+    "f917df25-20260317_230142-0b1d.mp4": ("guest-in-top-hat-and-feathers-on-360-video-booth-with-green-lights", 1,
+        "Guest in a top hat and feathered black coat posing on a green-lit 360 video booth platform on a patio under string lights, with a red barn-style wall behind"),
+    "0a30a008-20260317_230142-4949.mp4": ("guest-in-sparkling-jumpsuit-with-fried-egg-graphic-dancing-on-360-video-booth", 1,
+        "Guest with voluminous curly hair in a sparkling dark jumpsuit with a fried-egg graphic dancing on a green-lit 360 video booth platform beside a ring light"),
+    "744b862e-20260807_184527-00e0.mp4": ("guests-around-360-video-booth-with-blue-and-red-led-ring-and-marquee-lights", 0.5,
+        "Guests mingling around a 360 video booth platform whose LED ring turns from blue to red, in front of marquee letter lights, gold fairy lights and a round dark backdrop"),
+    "f640e641-20260822_200710-8934.mp4": ("guests-laughing-in-vino-in-the-village-custom-overlay-360-video", 1,
+        "Guests laughing and posing in a vertical video framed by a custom navy and gold overlay reading Vino in the Village, celebrating 10 years, with sponsor logos, under white event tents"),
+    "9f30928b-20251007_201008-776f.mp4": ("two-guests-in-pink-and-black-dresses-posing-on-360-video-booth-at-club-bar", 2,
+        "Two guests in a pink dress and a black dress posing on a pink and green lit 360 video booth platform in front of a zebra-patterned bar"),
+    "c26c7733-20251108_203746-05f7.mp4": ("guests-in-costumes-dancing-on-360-video-booth-at-halloween-bar-party", 1,
+        "Guests in dark hooded costumes dancing on a 360 video booth platform with an orange LED ring at a busy bar party decorated for Halloween"),
+    "5b9a5565-20251108_203746-b94e.mp4": ("two-guests-in-costume-coats-posing-on-360-video-booth-beside-pumpkins", 3,
+        "Two guests in pink-and-white and yellow patterned costume coats posing together on a 360 video booth platform with an orange LED ring, beside pumpkins and a ring light"),
 }
 
 
