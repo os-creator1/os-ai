@@ -220,6 +220,29 @@ class SiteLeadsCheckCommandTest extends TestCase
         $this->withHeaders(['Origin' => self::ORIGIN])->post('/site-leads/bigbangfotos', array_merge(self::LEAD, ['service' => 'Mirror', 'event_type' => 'Wedding']))->assertOk();
     }
 
+    public function test_a_full_first_page_that_already_keeps_every_answer_the_page_posts_is_ok(): void
+    {
+        // Every answer Mae's page sends has a question (the honeypot is not an answer); only unused catalog questions
+        // (city, booth location, start time, message, other answers) are missing, and the page is full.
+        $business = $this->liveBusiness('Mae Photo Booths LLC', '(630) 233-4716');
+        $location = \App\Models\BusinessLocation::query()->where('business_id', $business->id)->sole();
+        $this->register('maephotobooth', ['business_uid' => $business->uid]);
+        $fields = [['key' => 'name', 'label' => 'Name', 'type' => 'text', 'required' => true, 'contact_name' => true], ['key' => 'phone', 'label' => 'Phone', 'type' => 'phone', 'required' => true]];
+        foreach (['email' => 'email', 'event_date' => 'date', 'event_type' => 'text', 'guests' => 'text', 'service' => 'text', 'venue' => 'text', 'source_page' => 'text'] as $key => $type) {
+            $fields[] = ['key' => $key, 'label' => ucfirst(str_replace('_', ' ', $key)), 'type' => $type, 'required' => false];
+        }
+        for ($i = count($fields); $i < \App\Library\Forms\FormDefinitionNormalizer::MAX_FIELDS_PER_PAGE; $i++) {
+            $fields[] = ['key' => 'owner_q'.$i, 'label' => 'Owner question '.$i, 'type' => 'text', 'required' => false];
+        }
+        $forms = app(\App\Library\Forms\FormManager::class);
+        $form = $forms->activate($business, $forms->create($business, ['name' => 'Website quote request (maephotobooth)', 'create_opportunity' => true, 'fields' => $fields]));
+        $forms->setDeployment($business, $form, $location, true, \App\Enums\Forms\FormDeploymentSource::DirectLink);
+        \App\Models\SiteLeadForm::query()->create(['site_key' => 'maephotobooth', 'business_id' => $business->id, 'form_id' => $form->id]);
+
+        $this->artisan('site-leads:check', ['--site' => 'maephotobooth'])->expectsOutputToContain('OK: leads reach this business.')->assertSuccessful();
+        $this->withHeaders(['Origin' => self::ORIGIN])->post('/site-leads/maephotobooth', array_merge(self::LEAD, ['event_type' => 'Wedding', 'venue' => 'Naper Settlement', 'website' => '']))->assertOk();
+    }
+
     public function test_hosting_only_and_unusable_entries_are_told_apart(): void
     {
         $this->register('vilnius', ['leads' => false, 'hosts' => ['vilnius.example']]);

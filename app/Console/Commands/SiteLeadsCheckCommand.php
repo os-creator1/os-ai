@@ -6,6 +6,7 @@ use App\Enums\Business\BusinessStatus;
 use App\Enums\Entitlement\PlatformFeature;
 use App\Enums\Forms\FormDeploymentSource;
 use App\Enums\Forms\FormFieldType;
+use App\Http\Controllers\Public\SiteLeadController;
 use App\Library\Entitlement\CustomerAccountAccessGuard;
 use App\Library\Entitlement\EntitlementManager;
 use App\Library\Forms\FormDefinitionNormalizer;
@@ -239,10 +240,19 @@ class SiteLeadsCheckCommand extends Command
             $names[] = $field->getAttribute('name');
         }
 
-        // As SiteLeadController::answers(): an alias translates only a page that does not also post the target name.
-        foreach ($names as $name) {
+        // The keys SiteLeadController::answers() stores: never the honeypot or other non-answers; an alias only for a
+        // page that does not also post the target name; any other name kept under "Other answers".
+        foreach (array_diff($names, SiteLeadController::NOT_ANSWERS) as $name) {
             $target = $site->standardKey($name);
-            $keys[] = $target !== $name && in_array($target, $names, true) ? $name : $target;
+            $key = $target !== $name && in_array($target, $names, true) ? $name : $target;
+            $keys[] = in_array($key, SiteLeadFieldCatalog::keys(), true) ? $key : SiteLeadFieldCatalog::OTHER_ANSWERS;
+        }
+
+        // The page's script adds the page it was sent from.
+        $scripts = array_merge([$path], glob(base_path('sites/'.$site->key.'/site').'/{,*/,*/*/}*.js', GLOB_BRACE) ?: []);
+
+        if (collect($scripts)->contains(fn (string $file) => str_contains((string) file_get_contents($file), SiteLeadFieldCatalog::SOURCE_PAGE))) {
+            $keys[] = SiteLeadFieldCatalog::SOURCE_PAGE;
         }
 
         return $keys === [] ? null : array_values(array_unique($keys));
