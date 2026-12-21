@@ -1,0 +1,80 @@
+{
+ "kind": "city",
+ "city": "Denver",
+ "hero": "guest-in-red-dress-with-dreambig-prop-sign-gold-sequin-backdrop",
+ "near": [
+  "aurora-co",
+  "castle-rock-co",
+  "parker-co"
+ ],
+ "slogan": "Home city: <i>Denver.</i>",
+ "sub": "Lumina Aura Events is based in Denver, CO. Bring a modern, fun 360 video booth to your Denver wedding, corporate event or party.",
+ "bands": [
+  {
+   "tone": "blush",
+   "eyebrow": "Denver, CO",
+   "h": "Your Denver 360 video booth company",
+   "p": [
+    "Denver is where Lumina Aura Events is based, so it is the city we know best. Whether you are booking a hotel ballroom downtown, a private club, a modern event space or a home celebration, the setup is the same: the booth goes in an hour before your run time, we pack down in about half an hour afterwards, and we need at least 10 by 10 feet of level space.",
+    "Denver weddings often move from ceremony to reception in a single venue, which makes the booth a good way to keep guests mingling during the gap. Corporate hosts in the city use it for launches and company parties, and Denver families use it for birthdays and graduations."
+   ],
+   "img": "360-video-booth-platform-with-custom-red-vinyl-and-led-edge",
+   "square": true
+  },
+  {
+   "eyebrow": "Plan your Denver event",
+   "h": "Booking tips for Denver venues",
+   "p": [
+    "Ask your venue about load-in times, elevators and the ceiling height of the space where the booth will sit, because our backdrop stands are 8 feet tall and the inflatable enclosure is 9 feet tall. Downtown buildings sometimes limit when vendors can arrive, so confirm the time before you confirm ours.",
+    "Not sure which of our options fits? Read about the [[360-video-booth-rental|360 video booth]], the [[backdrop-collection|ivy backdrops and inflatable enclosure]] or look at [[events|the event types we cover]].",
+    "Because Denver is our home base, local questions are the easiest to answer. Ask us which time of day works best for your neighborhood, whether the venue has a freight entrance and how to stage the booth so your photographer and DJ still have room to work. We would rather solve those details with you in advance than on the day."
+   ],
+   "rev": true,
+   "img": "ivy-backdrop-panel-with-lets-get-spooky-neon-ghost-sign",
+   "square": true
+  },
+  {
+   "tone": "dark",
+   "eyebrow": "Denver venue types",
+   "h": "Hotels, private clubs and modern event rooms",
+   "p": [
+    "The Denver spaces that wedding directories and magazines list range from the downtown Grand Hyatt Denver and the University Club of Denver to modern event venues such as Limelight Denver and Moss Denver. A hotel ballroom usually has a clear wall near the dance floor, a private club tends to have a quieter room off the main space, and a newer event venue may offer a lounge where the booth can sit.",
+    "Whichever you choose, tell us the room name when you send the quote form. We will ask about the floor, the ceiling and the nearest door so the booth is up an hour before your run time begins, with the cables out of the way."
+   ]
+  }
+ ],
+ "cards_h": "What we bring to Denver events",
+ "cards": [
+  {
+   "img": "360-video-booth-platform-with-custom-red-vinyl-and-led-edge",
+   "t": "360 video booth",
+   "d": "A rotating camera, custom vinyl and music for any Denver event.",
+   "href": "360-video-booth-rental",
+   "anchor": "360 video booth rental for Denver events"
+  },
+  {
+   "img": "tall-ivy-backdrop-panel-on-wooden-feet",
+   "t": "Ivy backdrops",
+   "d": "Ivy panels for a Denver room, with neon signs and fairy lights.",
+   "href": "backdrop-collection",
+   "anchor": "Ivy backdrop rental for Denver events"
+  },
+  {
+   "img": "inflatable-photo-booth-enclosure-glowing-pink-at-night",
+   "t": "Inflatable enclosure",
+   "d": "A glowing 10 × 10 × 9 foot enclosure for a bigger statement.",
+   "href": "backdrop-collection",
+   "anchor": "Inflatable booth rental for Denver events"
+  }
+ ],
+ "faqs": [
+  [
+   "Will the booth fit in a Denver hotel ballroom or club room?",
+   "Usually, yes. Plan on at least 10 by 10 feet of level floor near an outlet. Our backdrop stands are 8 feet tall and the inflatable enclosure is 9 feet tall, so send the room’s ceiling height with your quote request."
+  ],
+  [
+   "Do you recommend Denver venues and vendors?",
+   "The venues and vendors on this page come from our own research of public listings. We are not affiliated with them, so please confirm details and availability with each one directly."
+  ]
+ ]
+}

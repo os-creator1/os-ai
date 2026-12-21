@@ -1,0 +1,49 @@
+{
+ "kind": "hub",
+ "hero": "guest-in-red-dress-with-dreambig-prop-sign-gold-sequin-backdrop",
+ "slogan": "Any party, any <i>celebration.</i>",
+ "sub": "A 360 video booth fits whatever you are celebrating. Pick your event type for the details that matter to it, then check your date.",
+ "cards_h": "What type of event are you planning?",
+ "cards": [
+  {
+   "img": "couple-in-heart-and-guitar-sunglasses-sparkle-backdrop-black-and-white",
+   "t": "Weddings",
+   "d": "Elegant 360° videos for your special day, with ivy backdrops and themed arches.",
+   "href": "events_wedding-360-video-booth-rental",
+   "anchor": "Wedding 360 video booth rental"
+  },
+  {
+   "img": "360-video-booth-platform-with-custom-red-vinyl-and-led-edge",
+   "t": "Corporate events",
+   "d": "Professional 360° videos that elevate your brand, with custom vinyl and filters.",
+   "href": "events_corporate-360-video-booth-rental",
+   "anchor": "Corporate 360 video booth rental"
+  },
+  {
+   "img": "guest-in-red-dress-with-dreambig-prop-sign-gold-sequin-backdrop",
+   "t": "Parties",
+   "d": "Fun, shareable 360° videos for birthdays and any celebration.",
+   "href": "events_party-360-video-booth-rental",
+   "anchor": "Party 360 video booth rental"
+  }
+ ],
+ "bands": [
+  {
+   "tone": "blush",
+   "eyebrow": "Every occasion",
+   "h": "One booth, many kinds of event",
+   "p": [
+    "Lumina Aura Events books its 360 video booth for weddings, corporate events, birthdays and brand activations across Denver, CO. The format stays the same: guests step on the platform, the camera spins, and a cinematic video is ready to share in seconds. What changes is the look around it.",
+    "For a wedding that may be an ivy wall and a themed arch. For a company event it is custom vinyl and branded filters. For a birthday it might be a neon sign and a pink LED glow inside an inflatable enclosure. Each event page below explains the details that matter most for that type of celebration."
+   ]
+  },
+  {
+   "eyebrow": "Plan ahead",
+   "h": "Dates, space and timing",
+   "p": [
+    "Popular dates go first, so check availability as soon as you know your date and venue. Wherever you hold your event, plan for at least 10 by 10 feet of level space and an hour of setup before your run time begins; pack-down takes about half an hour.",
+    "Not sure what suits your event? Read the [[360-video-booth-rental|360 video booth rental details]], browse the [[backdrop-collection|backdrop collection]] or ask us through the quote form. You can also see the [[locations|cities we work in around Denver]]."
+   ]
+  }
+ ]
+}

@@ -1,0 +1,194 @@
+{
+ "kind": "home",
+ "hero": "couple-in-heart-and-guitar-sunglasses-sparkle-backdrop-black-and-white",
+ "slogan": "Lights, camera, <i>memories.</i>",
+ "sub": "Modern and fun video booth experiences in Denver. Professional service, premium equipment and unforgettable 360° moments for any event, from weddings to brand activations.",
+ "ribbon": [
+  "Any party",
+  "Weddings",
+  "Corporate events",
+  "Brand activations"
+ ],
+ "intro_img": "360-video-booth-platform-with-custom-red-vinyl-and-led-edge",
+ "intro_eyebrow": "360 video booth",
+ "intro_h": "Step on. Spin. Share in seconds.",
+ "intro_p": [
+  "Lumina Aura Events is a Denver, CO company that brings a [[360-video-booth-rental|360 video booth rental]] to the moments people want to remember. Guests step onto the platform while a rotating camera captures smooth, cinematic videos from every angle, creating share-worthy content in seconds.",
+  "Each clip can carry custom overlays and music, and it can be shared instantly, so a quiet moment on the dance floor or a laugh at a company mixer becomes something your guests post that same evening. It is interactive, fun and more than just a booth: it is an experience your guests will remember long after the event ends."
+ ],
+ "chips": [
+  "Slo-mo",
+  "Boomerang",
+  "Classic"
+ ],
+ "facts": [
+  [
+   "1 hr",
+   "Setup before your run time, included"
+  ],
+  [
+   "30 min",
+   "Pack-down after the event"
+  ],
+  [
+   "10×10 ft",
+   "Level space needed"
+  ]
+ ],
+ "collection_h": "Everything for a standout booth",
+ "collection": [
+  {
+   "img": "360-video-booth-platform-with-custom-red-vinyl-and-led-edge",
+   "eyebrow": "The main attraction",
+   "t": "360 video booth",
+   "d": "The rotating-camera platform that captures guests from every angle. Choose custom vinyl on the platform to match your brand or event style, as shown here in red for a Denver venue.",
+   "href": "360-video-booth-rental",
+   "anchor": "360 video booth rental in Denver, CO"
+  },
+  {
+   "img": "ivy-backdrop-panel-with-lets-get-spooky-neon-ghost-sign",
+   "eyebrow": "Backdrop collection",
+   "t": "Premium ivy backdrops",
+   "d": "Ivy backdrops with à la carte sizing and decoration options. Add custom neon signage and fairy lighting. Panels stand 6 feet tall and run up to 8 feet long, with smaller 3 and 5 foot sections available.",
+   "href": "backdrop-collection",
+   "anchor": "Ivy backdrop rental in Denver, CO"
+  },
+  {
+   "img": "inflatable-photo-booth-enclosure-glowing-pink-at-night",
+   "eyebrow": "Enhance the vibe",
+   "t": "Inflatable booth enclosure",
+   "d": "Enhance your video’s vibes with an inflatable enclosure that measures 10 by 10 by 9 feet, fits the 360 booth and includes an LED strip with 16 colors to choose from. Setup is quick and easy.",
+   "href": "backdrop-collection",
+   "anchor": "Inflatable photo booth enclosure rental in Denver, CO"
+  }
+ ],
+ "avail_h": "Booking now for 2027",
+ "avail_p": [
+  "Popular dates go first, so the best time to check your date is as soon as you have a venue in mind. Tell us the day, the place and roughly how many guests you expect, and we will get back to you with a custom quote.",
+  "Weekend dates for [[events_wedding-360-video-booth-rental|wedding 360 video booth rental]] tend to fill earlier than weekday [[events_corporate-360-video-booth-rental|corporate event bookings]], so ask early whichever you are planning."
+ ],
+ "avail_img": "guest-in-red-dress-with-dreambig-prop-sign-gold-sequin-backdrop",
+ "included_h": "Included with every booking",
+ "included_p": "Every [[360-video-booth-rental|360 video booth rental]] is planned around the same simple promises, so there are no surprises on the day.",
+ "included": [
+  [
+   "Setup time",
+   "The booth is set up an hour before your run time starts, and that hour is included in the cost."
+  ],
+  [
+   "Overlays and music",
+   "Custom overlays and music come with the videos your guests create."
+  ],
+  [
+   "Three video styles",
+   "Slow motion, boomerang and classic, so every guest gets a clip that suits them."
+  ],
+  [
+   "Instant sharing",
+   "Guests can share their videos right away, while the party is still going."
+  ],
+  [
+   "Pack-down",
+   "Allow half an hour for pack-down; we handle it after the event."
+  ],
+  [
+   "Training if you want it",
+   "Depending on the package, an attendant helps, or you can name your own helpers for a five-minute training on the controls."
+  ]
+ ],
+ "why_h": "What makes us different",
+ "why": [
+  [
+   "Branding",
+   "Branding and custom filters on the content your guests create, available for an additional cost."
+  ],
+  [
+   "Customization",
+   "Arches and themed backdrops, from ivy walls to neon signs, built to fit your event."
+  ],
+  [
+   "Let’s talk",
+   "We are open to sponsorship and social media collaborations. Tell us your idea."
+  ]
+ ],
+ "occasions_h": "What type of event are you planning?",
+ "occasions_p": "A 360 video booth works anywhere guests want to celebrate. Pick the closest match, or [[events|see every event type]] we cover.",
+ "cards": [
+  {
+   "img": "guest-in-red-dress-with-dreambig-prop-sign-gold-sequin-backdrop",
+   "t": "Any party",
+   "d": "Fun, shareable 360° videos for any celebration.",
+   "href": "events_party-360-video-booth-rental",
+   "anchor": "Party 360 video booth rental"
+  },
+  {
+   "img": "couple-in-heart-and-guitar-sunglasses-sparkle-backdrop-black-and-white",
+   "t": "Wedding",
+   "d": "Elegant 360° videos for your special day.",
+   "href": "events_wedding-360-video-booth-rental",
+   "anchor": "Wedding 360 video booth rental"
+  },
+  {
+   "img": "360-video-booth-platform-with-custom-red-vinyl-and-led-edge",
+   "t": "Corporate event",
+   "d": "Professional 360° videos that elevate your brand.",
+   "href": "events_corporate-360-video-booth-rental",
+   "anchor": "Corporate 360 video booth rental"
+  }
+ ],
+ "occasion_links": [
+  [
+   "events_party-360-video-booth-rental",
+   "Party 360 video booth rental in Denver"
+  ],
+  [
+   "events_wedding-360-video-booth-rental",
+   "Wedding 360 video booth rental in Denver"
+  ],
+  [
+   "events_corporate-360-video-booth-rental",
+   "Corporate 360 video booth rental in Denver"
+  ],
+  [
+   "events",
+   "All Denver event types"
+  ]
+ ],
+ "gallery_h": "Moments from our booths and backdrops",
+ "gallery": [
+  "360-video-booth-platform-with-custom-red-vinyl-and-led-edge",
+  "ivy-backdrop-wide-boxwood-wall-on-wooden-feet",
+  "couple-in-heart-and-guitar-sunglasses-sparkle-backdrop-black-and-white",
+  "black-and-white-inflatable-photo-booth-enclosure-on-lawn",
+  "guest-in-red-dress-with-dreambig-prop-sign-gold-sequin-backdrop",
+  "ivy-backdrop-panel-with-lets-get-spooky-neon-ghost-sign"
+ ],
+ "locations_h": "Denver and the cities around it",
+ "locations_p": "Lumina Aura Events is based in Denver, CO. See where we work on the [[locations|360 video booth locations page]], or go straight to your city below.",
+ "faqs": [
+  [
+   "How many videos can I have during my event?",
+   "Generally guests take 1 to 3 videos before the next person in line steps up. If your guests pay to use the booth, plan on a minimum of 3 videos each: slow motion, boomerang and classic."
+  ],
+  [
+   "How long does it take to set up the booth?",
+   "Allow an hour for setup and half an hour for pack-down."
+  ],
+  [
+   "Will someone help us operate the booth?",
+   "It depends on the package. You can also designate your own people for a quick five-minute training on the machine controls."
+  ],
+  [
+   "Is the setup time included in the packages?",
+   "Yes. The booth is set up an hour before your run time starts and that hour is included in the cost. If you book a 2-hour package, that is 1 hour for setup and 2 hours of run time."
+  ],
+  [
+   "Can we supply our own backdrop?",
+   "Definitely. Choose a non-reflective surface if possible, and it helps to brainstorm the look with your stylist as well."
+  ],
+  [
+   "How much space do you need?",
+   "We need at least 10 by 10 feet of space and level ground. Please note that our backdrop stands are 8 feet tall."
+  ]
+ ]
+}

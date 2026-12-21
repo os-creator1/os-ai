@@ -1,0 +1,49 @@
+{
+ "kind": "hub",
+ "hero": "couple-in-heart-and-guitar-sunglasses-sparkle-backdrop-black-and-white",
+ "slogan": "Denver and the <i>cities</i> around it.",
+ "sub": "Lumina Aura Events is based in Denver, CO. Find the page for your city for venue ideas, local suggestions and a map.",
+ "cards_h": "Choose your city",
+ "cards_after": 0,
+ "cards": [
+  {
+   "img": "guest-in-red-dress-with-dreambig-prop-sign-gold-sequin-backdrop",
+   "t": "Denver, CO",
+   "d": "Our home city: weddings, company events and parties across Denver.",
+   "href": "locations_denver-co",
+   "anchor": "360 video booth rental in Denver, CO"
+  },
+  {
+   "img": "inflatable-photo-booth-enclosure-glowing-pink-at-night",
+   "t": "Aurora, CO",
+   "d": "Golf clubs, banquet halls and hotels east of Denver.",
+   "href": "locations_aurora-co",
+   "anchor": "360 video booth rental in Aurora, CO"
+  },
+  {
+   "img": "tall-ivy-backdrop-panel-on-wooden-feet",
+   "t": "Castle Rock, CO",
+   "d": "Estates, boutique houses and outdoor celebrations south of Denver.",
+   "href": "locations_castle-rock-co",
+   "anchor": "360 video booth rental in Castle Rock, CO"
+  },
+  {
+   "img": "black-and-white-inflatable-photo-booth-enclosure-on-lawn",
+   "t": "Parker, CO",
+   "d": "Event centers, country clubs and ranch-style venues.",
+   "href": "locations_parker-co",
+   "anchor": "360 video booth rental in Parker, CO"
+  }
+ ],
+ "bands": [
+  {
+   "tone": "blush",
+   "eyebrow": "Service area",
+   "h": "Where Lumina Aura Events works",
+   "p": [
+    "We are a Denver, CO company, and we bring the 360 video booth, ivy backdrops and inflatable enclosure to events in the Denver metro area. Each city page below has venue and vendor ideas, a map and a list of nearby cities, and the quote form on every page asks for your venue so we can plan the setup.",
+    "Is your city not listed? Ask. Tell us where your event is and when, and we will let you know whether we can be there. Start with the [[360-video-booth-rental|360 video booth rental]] details or the [[faq|FAQs]]."
+   ]
+  }
+ ]
+}
