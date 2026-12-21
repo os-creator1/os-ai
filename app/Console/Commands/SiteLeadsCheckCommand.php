@@ -7,7 +7,9 @@ use App\Enums\Entitlement\PlatformFeature;
 use App\Enums\Forms\FormDeploymentSource;
 use App\Library\Entitlement\CustomerAccountAccessGuard;
 use App\Library\Entitlement\EntitlementManager;
+use App\Library\Forms\FormDefinitionNormalizer;
 use App\Library\SiteLeads\SiteLeadBusinessResolver;
+use App\Library\SiteLeads\SiteLeadFieldCatalog;
 use App\Library\SiteLeads\SiteLeadRegistry;
 use App\Library\SiteLeads\SiteLeadSite;
 use App\Library\SiteLeads\SiteLeadUnavailableException;
@@ -25,7 +27,7 @@ use Illuminate\Support\Collection;
  * php artisan site-leads:check — READ ONLY. For every site in sites/site-leads.json, answers "would a lead posted
  * now reach the right MotionGrove business?" by walking the same chain a lead walks: the registry entry, the business
  * it resolves to (business_uid, else the phone), an active Location, an active account and workspace, Forms access, and
- * the site's existing form and link being switched on.
+ * the site's existing form and link being switched on and asking nothing required that its page does not post.
  *
  * When no business resolves, it lists the businesses that MIGHT be the right one (same phone in any status, or a
  * similar name) with their uid, so the operator can confirm one and pin it as `business_uid`. It never picks one.
@@ -96,7 +98,7 @@ class SiteLeadsCheckCommand extends Command
             $this->line(sprintf('  Business "%s" (uid %s), found by %s; lands at location "%s".',
                 $business->name, $business->uid, $site->businessUid !== null ? 'its pinned business_uid' : 'phone '.$this->entry($key)['phone'], $location->name));
 
-            $access = $this->access($business, $accounts, $entitlements) ?? $this->formState($key, $business, $location);
+            $access = $this->access($business, $accounts, $entitlements) ?? $this->formState($site, $business, $location);
 
             if ($access !== null) {
                 $broken[] = $key;
@@ -169,9 +171,9 @@ class SiteLeadsCheckCommand extends Command
      * Why the site's existing form would refuse the lead (SiteLeadFormProvisioner::existingDeployment and the
      * controller's own checks), or null. With no form yet the first lead creates one, so there is nothing to refuse.
      */
-    private function formState(string $key, Business $business, BusinessLocation $location): ?string
+    private function formState(SiteLeadSite $site, Business $business, BusinessLocation $location): ?string
     {
-        $link = SiteLeadForm::query()->where('site_key', $key)->first();
+        $link = SiteLeadForm::query()->where('site_key', $site->key)->first();
         $form = $link !== null && (int) $link->business_id === (int) $business->id
             ? Form::query()->where('id', $link->form_id)->where('business_id', $business->id)->first()
             : null;
@@ -182,14 +184,57 @@ class SiteLeadsCheckCommand extends Command
 
         $deployment = FormDeployment::query()->where('form_id', $form->id)->where('business_location_id', $location->id)
             ->where('source', FormDeploymentSource::DirectLink->value)->first();
-        $pages = $form->currentVersion()?->pageKeys() ?? [];
+        $version = $form->currentVersion();
+        $pages = $version?->pageKeys() ?? [];
+        $posted = $this->postedKeys($site);
+        $unanswerable = $posted === null ? [] : collect($version?->fields ?? [])
+            ->filter(fn ($field) => is_array($field) && ($field['required'] ?? false) === true && ! in_array($field['key'] ?? null, $posted, true))
+            ->map(fn (array $field) => '"'.($field['label'] ?? $field['key']).'"')->values()->all();
+
+        // The next lead's repair adds every missing standard question to the first page; when that page cannot take
+        // them all, the repair fails, and a lead the old version cannot keep in full falls back to email.
+        $fields = collect($version?->fields ?? [])->filter(fn ($field) => is_array($field));
+        $asked = $fields->pluck('key')->all();
+        $missing = array_diff(SiteLeadFieldCatalog::keys(), $asked);
+        $firstPage = (string) ($fields->first()['page'] ?? ($pages[0] ?? 'page_1'));
+        $onFirstPage = $fields->filter(fn (array $field) => (string) ($field['page'] ?? $firstPage) === $firstPage)->count();
+        $repairBlocked = $missing !== [] && $onFirstPage + count($missing) > FormDefinitionNormalizer::MAX_FIELDS_PER_PAGE
+            && array_diff($posted ?? [], $asked) !== [];
 
         return match (true) {
             ! $form->isActive() => 'the site\'s form "'.$form->name.'" (#'.$form->id.') is switched off.',
             $deployment !== null && ! $deployment->is_enabled => 'the direct link of the site\'s form "'.$form->name.'" (#'.$form->id.') is switched off at location "'.$location->name.'".',
             count($pages) > 1 => 'the site\'s form "'.$form->name.'" (#'.$form->id.') was turned into a questionnaire with several pages, which the website cannot answer.',
+            $repairBlocked => 'the site\'s form "'.$form->name.'" (#'.$form->id.') has no room on its first page for the missing questions '.implode(', ', array_diff($posted ?? [], $asked)).' the page posts, so their leads fall back to email. Remove a question from that page.',
+            $unanswerable !== [] => 'the site\'s form "'.$form->name.'" (#'.$form->id.') requires '.implode(', ', $unanswerable).', which the website\'s page does not ask. Make it optional, or add it to the page.',
             default => null,
         };
+    }
+
+    /**
+     * The standard question keys the site's own built quote form posts (sites/<key>/site/index.html, deployed with
+     * the app), after its field_aliases; null when the page is not there to read.
+     *
+     * @return list<string>|null
+     */
+    private function postedKeys(SiteLeadSite $site): ?array
+    {
+        $path = base_path('sites/'.$site->key.'/site/index.html');
+
+        if (! is_file($path)) {
+            return null;
+        }
+
+        $dom = new \DOMDocument;
+        @$dom->loadHTML((string) file_get_contents($path));
+        $xpath = new \DOMXPath($dom);
+        $keys = [];
+
+        foreach ($xpath->query('//form[@data-quote]//*[@name]') ?: [] as $field) {
+            $keys[] = $site->standardKey($field->getAttribute('name'));
+        }
+
+        return $keys === [] ? null : array_values(array_unique($keys));
     }
 
     /**

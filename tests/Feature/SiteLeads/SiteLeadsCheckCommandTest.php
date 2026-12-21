@@ -145,6 +145,45 @@ class SiteLeadsCheckCommandTest extends TestCase
         $this->withHeaders(['Origin' => self::ORIGIN])->post('/site-leads/mae', self::LEAD)->assertStatus(503);
     }
 
+    public function test_a_required_question_the_sites_page_does_not_ask_is_broken(): void
+    {
+        // The real built Mae page decides what can be answered.
+        $business = $this->liveBusiness('Mae Photo Booths LLC', '(630) 233-4716');
+        $this->register('maephotobooth', ['business_uid' => $business->uid]);
+        $this->withHeaders(['Origin' => self::ORIGIN])->post('/site-leads/maephotobooth', self::LEAD)->assertOk();
+        $this->artisan('site-leads:check', ['--site' => 'maephotobooth'])->expectsOutputToContain('OK: leads reach this business.')->assertSuccessful();
+
+        $form = \App\Models\Form::query()->sole();
+        app(\App\Library\Forms\FormManager::class)->update($business, $form, ['name' => $form->name, 'create_opportunity' => true,
+            'fields' => array_merge($form->currentVersion()->fields, [['key' => 'budget', 'label' => 'Budget', 'type' => 'text', 'required' => true]])]);
+
+        $this->artisan('site-leads:check', ['--site' => 'maephotobooth'])
+            ->expectsOutputToContain('requires "Budget", which the website\'s page does not ask.')
+            ->assertFailed();
+        $this->withHeaders(['Origin' => self::ORIGIN])->post('/site-leads/maephotobooth', self::LEAD)->assertStatus(503);
+    }
+
+    public function test_a_form_whose_first_page_is_too_full_to_repair_is_broken(): void
+    {
+        // A form made before the standard questions existed, whose first page the owner then filled to the limit.
+        $business = $this->liveBusiness('Mae Photo Booths LLC', '(630) 233-4716');
+        $location = \App\Models\BusinessLocation::query()->where('business_id', $business->id)->sole();
+        $this->register('maephotobooth', ['business_uid' => $business->uid]);
+        $fields = [['key' => 'name', 'label' => 'Name', 'type' => 'text', 'required' => true, 'contact_name' => true], ['key' => 'phone', 'label' => 'Phone', 'type' => 'phone', 'required' => true]];
+        for ($i = 2; $i < \App\Library\Forms\FormDefinitionNormalizer::MAX_FIELDS_PER_PAGE; $i++) {
+            $fields[] = ['key' => 'owner_q'.$i, 'label' => 'Owner question '.$i, 'type' => 'text', 'required' => false];
+        }
+        $forms = app(\App\Library\Forms\FormManager::class);
+        $form = $forms->activate($business, $forms->create($business, ['name' => 'Website quote request (maephotobooth)', 'create_opportunity' => true, 'fields' => $fields]));
+        $forms->setDeployment($business, $form, $location, true, \App\Enums\Forms\FormDeploymentSource::DirectLink);
+        \App\Models\SiteLeadForm::query()->create(['site_key' => 'maephotobooth', 'business_id' => $business->id, 'form_id' => $form->id]);
+
+        $this->artisan('site-leads:check', ['--site' => 'maephotobooth'])
+            ->expectsOutputToContain('has no room on its first page for the missing questions')
+            ->assertFailed();
+        $this->withHeaders(['Origin' => self::ORIGIN])->post('/site-leads/maephotobooth', array_merge(self::LEAD, ['event_type' => 'Wedding']))->assertStatus(503);
+    }
+
     public function test_hosting_only_and_unusable_entries_are_told_apart(): void
     {
         $this->register('vilnius', ['leads' => false, 'hosts' => ['vilnius.example']]);
