@@ -123,6 +123,28 @@ class SiteLeadsCheckCommandTest extends TestCase
             ->assertFailed();
     }
 
+    public function test_a_site_form_or_link_the_owner_switched_off_is_broken(): void
+    {
+        $business = $this->liveBusiness('Mae Photo Booths LLC', '(630) 233-4716');
+        $this->register('mae', ['business_uid' => $business->uid]);
+        $this->withHeaders(['Origin' => self::ORIGIN])->post('/site-leads/mae', self::LEAD)->assertOk();
+        $form = \App\Models\Form::query()->sole();
+        $forms = app(\App\Library\Forms\FormManager::class);
+
+        $forms->deactivate($business, $form);
+        $this->artisan('site-leads:check', ['--site' => 'mae'])
+            ->expectsOutputToContain('BROKEN: the site\'s form "'.$form->name.'" (#'.$form->id.') is switched off.')
+            ->assertFailed();
+        $this->withHeaders(['Origin' => self::ORIGIN])->post('/site-leads/mae', self::LEAD)->assertStatus(503);
+
+        $form = $forms->activate($business, $form->fresh());
+        $forms->setDeployment($business, $form, \App\Models\BusinessLocation::query()->where('business_id', $business->id)->sole(), false);
+        $this->artisan('site-leads:check', ['--site' => 'mae'])
+            ->expectsOutputToContain('is switched off at location "Downtown".')
+            ->assertFailed();
+        $this->withHeaders(['Origin' => self::ORIGIN])->post('/site-leads/mae', self::LEAD)->assertStatus(503);
+    }
+
     public function test_hosting_only_and_unusable_entries_are_told_apart(): void
     {
         $this->register('vilnius', ['leads' => false, 'hosts' => ['vilnius.example']]);

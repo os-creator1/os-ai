@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Enums\Business\BusinessStatus;
 use App\Enums\Entitlement\PlatformFeature;
+use App\Enums\Forms\FormDeploymentSource;
 use App\Library\Entitlement\CustomerAccountAccessGuard;
 use App\Library\Entitlement\EntitlementManager;
 use App\Library\SiteLeads\SiteLeadBusinessResolver;
@@ -13,6 +14,7 @@ use App\Library\SiteLeads\SiteLeadUnavailableException;
 use App\Models\Business;
 use App\Models\BusinessLocation;
 use App\Models\Form;
+use App\Models\FormDeployment;
 use App\Models\FormSubmission;
 use App\Models\SiteLeadForm;
 use App\Models\Workspace;
@@ -22,7 +24,8 @@ use Illuminate\Support\Collection;
 /**
  * php artisan site-leads:check — READ ONLY. For every site in sites/site-leads.json, answers "would a lead posted
  * now reach the right MotionGrove business?" by walking the same chain a lead walks: the registry entry, the business
- * it resolves to (business_uid, else the phone), an active Location, an active account and workspace, and Forms access.
+ * it resolves to (business_uid, else the phone), an active Location, an active account and workspace, Forms access, and
+ * the site's existing form and link being switched on.
  *
  * When no business resolves, it lists the businesses that MIGHT be the right one (same phone in any status, or a
  * similar name) with their uid, so the operator can confirm one and pin it as `business_uid`. It never picks one.
@@ -93,7 +96,7 @@ class SiteLeadsCheckCommand extends Command
             $this->line(sprintf('  Business "%s" (uid %s), found by %s; lands at location "%s".',
                 $business->name, $business->uid, $site->businessUid !== null ? 'its pinned business_uid' : 'phone '.$this->entry($key)['phone'], $location->name));
 
-            $access = $this->access($business, $accounts, $entitlements);
+            $access = $this->access($business, $accounts, $entitlements) ?? $this->formState($key, $business, $location);
 
             if ($access !== null) {
                 $broken[] = $key;
@@ -158,6 +161,33 @@ class SiteLeadsCheckCommand extends Command
             $business->status !== BusinessStatus::Active => 'the business is not active.',
             $accounts->decisionForBusiness($business)->isLocked() => 'the customer account is locked.',
             ! $entitlements->decide($workspace, $business, PlatformFeature::Forms->value, (int) $business->customer_id)->allowed => 'the business has no Forms access on its plan.',
+            default => null,
+        };
+    }
+
+    /**
+     * Why the site's existing form would refuse the lead (SiteLeadFormProvisioner::existingDeployment and the
+     * controller's own checks), or null. With no form yet the first lead creates one, so there is nothing to refuse.
+     */
+    private function formState(string $key, Business $business, BusinessLocation $location): ?string
+    {
+        $link = SiteLeadForm::query()->where('site_key', $key)->first();
+        $form = $link !== null && (int) $link->business_id === (int) $business->id
+            ? Form::query()->where('id', $link->form_id)->where('business_id', $business->id)->first()
+            : null;
+
+        if ($form === null) {
+            return null;
+        }
+
+        $deployment = FormDeployment::query()->where('form_id', $form->id)->where('business_location_id', $location->id)
+            ->where('source', FormDeploymentSource::DirectLink->value)->first();
+        $pages = $form->currentVersion()?->pageKeys() ?? [];
+
+        return match (true) {
+            ! $form->isActive() => 'the site\'s form "'.$form->name.'" (#'.$form->id.') is switched off.',
+            $deployment !== null && ! $deployment->is_enabled => 'the direct link of the site\'s form "'.$form->name.'" (#'.$form->id.') is switched off at location "'.$location->name.'".',
+            count($pages) > 1 => 'the site\'s form "'.$form->name.'" (#'.$form->id.') was turned into a questionnaire with several pages, which the website cannot answer.',
             default => null,
         };
     }
