@@ -461,6 +461,8 @@ def main():
         for o in ("https://motiongrovebooth.com", ORIGIN):
             if o not in origins:
                 fix("sites/site-leads.json", "registry origins lack %s" % o)
+        if not LEAD_ENTRY.get("business_uid"):
+            fix("sites/site-leads.json", "business_uid is not pinned: leads are found only by phone. Run `php artisan site-leads:check --site=%s` on production and set business_uid to the uid it confirms; the site is not complete until that check reports OK" % LEAD_KEY)
 
     # ---- things only the business can answer
     owner("site", "Street address: none is published (the profile is a service-area listing and the old site shows only 'Houston, TX 77045', while the Maps pin is in north Houston). Confirm what the profile shows and whether to publish an address.")

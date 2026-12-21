@@ -44,7 +44,9 @@ class SiteLeadRegisteredSitesTest extends TestCase
     {
         $registry = json_decode((string) file_get_contents(dirname(__DIR__, 3).'/sites/site-leads.json'), true);
 
-        return collect(array_keys($registry['sites'] ?? []))->mapWithKeys(fn (string $key) => [$key => [$key]])->all();
+        // A hosting-only entry ("leads": false) has no lead form; SiteLeadRegistryFilesTest checks it posts nothing.
+        return collect($registry['sites'] ?? [])->reject(fn (array $entry) => ($entry['leads'] ?? true) === false)
+            ->keys()->mapWithKeys(fn (string $key) => [$key => [$key]])->all();
     }
 
     /**

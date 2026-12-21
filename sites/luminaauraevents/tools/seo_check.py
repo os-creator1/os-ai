@@ -233,6 +233,8 @@ else:
         issue("FIX", "sites/site-leads.json", "registry phone %r differs from the site's phone" % LEAD_ENTRY.get("phone"))
     if "https://motiongrovebooth.com" not in (LEAD_ENTRY.get("origins") or []):
         issue("FIX", "sites/site-leads.json", "registry origins lack https://motiongrovebooth.com (the preview)")
+    if not LEAD_ENTRY.get("business_uid"):
+        issue("FIX", "sites/site-leads.json", "business_uid is not pinned: leads are found only by phone. Run `php artisan site-leads:check --site=%s` on production and set business_uid to the uid it confirms; the site is not complete until that check reports OK" % os.path.basename(ROOT))
 # --- things only the business can supply (kept in SEO-AUDIT.md too)
 issue("OWNER", "/", "no review text: Google shows the 5.0 rating (5 reviews) but hides the list from signed-out visitors, so only the rating and links are on the site. Send the reviews (word for word, with names) to add them to the home, service, event and city pages")
 issue("OWNER", "/contact", "phone: the Google profile says (720) 917-8741, the design mockup says +1 720-502-8306; the site uses the profile's. Email luminauraevents@gmail.com comes from the design: confirm it")

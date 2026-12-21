@@ -408,6 +408,10 @@ class SiteLeadCrmFieldsTest extends TestCase
         $this->assertSame(SiteLeadFieldCatalog::keys(), $registry['standard_fields'], 'the registry list sites check against is the catalog');
 
         foreach ($registry['sites'] as $key => $entry) {
+            if (($entry['leads'] ?? true) === false) {
+                continue; // hosting only: no form (SiteLeadRegistryFilesTest checks it posts nothing)
+            }
+
             $pages = glob(base_path('sites/'.$key.'/site').'/{,*/,*/*/}index.html', GLOB_BRACE) ?: [];
             $this->assertNotEmpty($pages, $key.' is built');
             $forms = 0;

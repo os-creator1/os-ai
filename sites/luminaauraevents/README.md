@@ -44,6 +44,8 @@ In page JSON, `[[page-slug|anchor text]]` becomes a link. Business facts (name, 
 
 Every quote form posts to `https://getmotiongrove.com/site-leads/luminaauraevents`, registered in `sites/site-leads.json` (business "Lumina Aura Events", phone +17209178741, origins include https://motiongrovebooth.com and luminaauraevents.com). A lead becomes a Contact, an Opportunity and a submission of the form "Website quote request (luminaauraevents)", which MotionGrove creates on the first lead. Leads go to the MotionGrove business with phone +17209178741; if it isn't found (or has no Forms access), the page opens the visitor's email app addressed to luminauraevents@gmail.com instead. Server side: `app/Library/SiteLeads`. No `hosts` is set: connecting luminaauraevents.com is a separate task.
 
+**Connection status: NOT CONNECTED YET.** No active MotionGrove business has the registry phone, so production refuses every lead and the page falls back to email. Run `php artisan site-leads:check --site=luminaauraevents` in Forge → Commands (read only), confirm the right business from the list it prints, and pin its uid as `business_uid` in `sites/site-leads.json`. Leads reach MotionGrove only once that check reports OK.
+
 ## Before going live
 
 1. Answer the owner questions in `SEO-AUDIT.md` (phone, email, hours, reviews, cities, announcement bar).

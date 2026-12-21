@@ -112,7 +112,7 @@ class SiteLeadController extends Controller
     }
 
     /** Names that are never answers: the honeypot, the form token and Laravel's own. */
-    private const NOT_ANSWERS = [self::HONEYPOT, FormSubmissionService::TOKEN_FIELD, FormSubmissionService::HONEYPOT_FIELD, '_token', 'location_uid', 'page'];
+    public const NOT_ANSWERS = [self::HONEYPOT, FormSubmissionService::TOKEN_FIELD, FormSubmissionService::HONEYPOT_FIELD, '_token', 'location_uid', 'page'];
 
     private const TEXT_MAX = 200;
 

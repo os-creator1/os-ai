@@ -250,6 +250,8 @@ else:
         issue("FIX", "sites/site-leads.json", "registry phone %r differs from the site's phone" % LEAD_ENTRY.get("phone"))
     if "https://motiongrovebooth.com" not in (LEAD_ENTRY.get("origins") or []):
         issue("FIX", "sites/site-leads.json", "registry origins lack https://motiongrovebooth.com (the preview)")
+    if not LEAD_ENTRY.get("business_uid"):
+        issue("FIX", "sites/site-leads.json", "business_uid is not pinned: leads are found only by phone. Run `php artisan site-leads:check --site=%s` on production and set business_uid to the uid it confirms; the site is not complete until that check reports OK" % os.path.basename(ROOT))
 fix = [i for i in issues if i[0] == "FIX"]
 for kind, page, msg in sorted(issues):
     print("%-5s %-60s %s" % (kind, page[:60], msg))
