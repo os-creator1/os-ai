@@ -5,13 +5,14 @@ namespace App\Console\Commands;
 use App\Enums\Business\BusinessStatus;
 use App\Enums\Entitlement\PlatformFeature;
 use App\Enums\Forms\FormDeploymentSource;
-use App\Enums\Forms\FormFieldType;
 use App\Http\Controllers\Public\SiteLeadController;
 use App\Library\Entitlement\CustomerAccountAccessGuard;
 use App\Library\Entitlement\EntitlementManager;
+use App\Library\Forms\Exceptions\FormRuleException;
 use App\Library\Forms\FormDefinitionNormalizer;
 use App\Library\SiteLeads\SiteLeadBusinessResolver;
 use App\Library\SiteLeads\SiteLeadFieldCatalog;
+use App\Library\SiteLeads\SiteLeadFormRepairer;
 use App\Library\SiteLeads\SiteLeadRegistry;
 use App\Library\SiteLeads\SiteLeadSite;
 use App\Library\SiteLeads\SiteLeadUnavailableException;
@@ -193,26 +194,54 @@ class SiteLeadsCheckCommand extends Command
             ->filter(fn ($field) => is_array($field) && ($field['required'] ?? false) === true && ! in_array($field['key'] ?? null, $posted, true))
             ->map(fn (array $field) => '"'.($field['label'] ?? $field['key']).'"')->values()->all();
 
-        // The next lead's repair adds every missing standard question to the first page; when that page cannot take
-        // them all, the repair fails, and a lead the old version cannot keep in full falls back to email.
-        $fields = collect($version?->fields ?? [])->filter(fn ($field) => is_array($field));
-        $asked = $fields->pluck('key')->all();
-        $missing = array_diff(SiteLeadFieldCatalog::keys(), $asked);
-        $firstPage = (string) ($fields->first()['page'] ?? ($pages[0] ?? 'page_1'));
-        // Only questions count against the page limit (FormDefinitionNormalizer), never headings or dividers.
-        $onFirstPage = $fields->filter(fn (array $field) => (string) ($field['page'] ?? $firstPage) === $firstPage
-            && (FormFieldType::tryFrom((string) ($field['type'] ?? ''))?->isInput() ?? true))->count();
-        $repairBlocked = $missing !== [] && $onFirstPage + count($missing) > FormDefinitionNormalizer::MAX_FIELDS_PER_PAGE
-            && array_diff($posted ?? [], $asked) !== [];
+        // The next lead's repair adds every missing standard question to the first page. When the form's rules refuse
+        // the repaired definition (no room on the page, a second phone question, ...), the repair fails and a lead the
+        // current version cannot keep in full falls back to email. The repair is planned and validated here exactly as
+        // it would be, without writing anything.
+        $asked = collect($version?->fields ?? [])->filter(fn ($field) => is_array($field))->pluck('key')->all();
+        $notKept = array_values(array_diff($posted ?? [], $asked));
+        $repairBlocked = $notKept === [] ? null : $this->repairRefusal($business, $form);
 
         return match (true) {
             ! $form->isActive() => 'the site\'s form "'.$form->name.'" (#'.$form->id.') is switched off.',
             $deployment !== null && ! $deployment->is_enabled => 'the direct link of the site\'s form "'.$form->name.'" (#'.$form->id.') is switched off at location "'.$location->name.'".',
             count($pages) > 1 => 'the site\'s form "'.$form->name.'" (#'.$form->id.') was turned into a questionnaire with several pages, which the website cannot answer.',
-            $repairBlocked => 'the site\'s form "'.$form->name.'" (#'.$form->id.') has no room on its first page for the missing questions '.implode(', ', array_diff($posted ?? [], $asked)).' the page posts, so their leads fall back to email. Remove a question from that page.',
+            $repairBlocked !== null => 'the site\'s form "'.$form->name.'" (#'.$form->id.') cannot take the questions '.implode(', ', $notKept).' the page posts: the repair that adds them is refused ("'.$repairBlocked.'"), so their leads fall back to email. Fix the form so it accepts them.',
             $unanswerable !== [] => 'the site\'s form "'.$form->name.'" (#'.$form->id.') requires '.implode(', ', $unanswerable).', which the website\'s page does not ask. Make it optional, or add it to the page.',
             default => null,
         };
+    }
+
+    /**
+     * Why the form's rules refuse the repair the next lead would make (SiteLeadFormRepairer::apply), or null. A dry
+     * run: the plan creates no contact field and the definition is only validated, never saved.
+     */
+    private function repairRefusal(Business $business, Form $form): ?string
+    {
+        $plan = app(SiteLeadFormRepairer::class)->plan($business, $form);
+
+        if ($plan['changes'] === []) {
+            return null;
+        }
+
+        $version = $plan['version'];
+
+        try {
+            app(FormDefinitionNormalizer::class)->content($business, [
+                'intro' => $version->intro,
+                'submit_label' => $version->submit_label,
+                'success_message' => $version->success_message,
+                'pages' => $version->pages ?? [],
+                'fields' => $plan['fields'],
+                'create_opportunity' => (bool) $version->create_opportunity,
+                'opportunity_pipeline_id' => $version->opportunity_pipeline_id,
+                'design' => $version->design,
+            ], $version->fields ?? []);
+        } catch (FormRuleException $e) {
+            return $e->getMessage();
+        }
+
+        return null;
     }
 
     /**

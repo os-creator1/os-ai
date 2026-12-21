@@ -179,9 +179,30 @@ class SiteLeadsCheckCommandTest extends TestCase
         \App\Models\SiteLeadForm::query()->create(['site_key' => 'maephotobooth', 'business_id' => $business->id, 'form_id' => $form->id]);
 
         $this->artisan('site-leads:check', ['--site' => 'maephotobooth'])
-            ->expectsOutputToContain('has no room on its first page for the missing questions')
+            ->expectsOutputToContain('the repair that adds them is refused ("A page can have at most '.\App\Library\Forms\FormDefinitionNormalizer::MAX_FIELDS_PER_PAGE.' questions.")')
             ->assertFailed();
         $this->withHeaders(['Origin' => self::ORIGIN])->post('/site-leads/maephotobooth', array_merge(self::LEAD, ['event_type' => 'Wedding']))->assertStatus(503);
+    }
+
+    public function test_a_form_whose_repair_breaks_another_form_rule_is_broken(): void
+    {
+        // The owner replaced the standard Phone question with an optional one under another key. The page has room,
+        // but the repair's added `phone` question would make a second phone question, which forms refuse.
+        $business = $this->liveBusiness('Mae Photo Booths LLC', '(630) 233-4716');
+        $location = \App\Models\BusinessLocation::query()->where('business_id', $business->id)->sole();
+        $this->register('maephotobooth', ['business_uid' => $business->uid]);
+        $fields = [['key' => 'name', 'label' => 'Name', 'type' => 'text', 'required' => true, 'contact_name' => true], ['key' => 'mobile', 'label' => 'Mobile', 'type' => 'phone', 'required' => false]];
+        $forms = app(\App\Library\Forms\FormManager::class);
+        $form = $forms->activate($business, $forms->create($business, ['name' => 'Website quote request (maephotobooth)', 'create_opportunity' => true, 'fields' => $fields]));
+        $forms->setDeployment($business, $form, $location, true, \App\Enums\Forms\FormDeploymentSource::DirectLink);
+        \App\Models\SiteLeadForm::query()->create(['site_key' => 'maephotobooth', 'business_id' => $business->id, 'form_id' => $form->id]);
+
+        $writes = $this->writesDuring(fn () => $this->artisan('site-leads:check', ['--site' => 'maephotobooth'])
+            ->expectsOutputToContain('the repair that adds them is refused ("A form can have only one phone number question.")')
+            ->assertFailed());
+
+        $this->assertSame([], $writes, 'the check validates the repair without writing it');
+        $this->withHeaders(['Origin' => self::ORIGIN])->post('/site-leads/maephotobooth', self::LEAD)->assertStatus(503);
     }
 
     public function test_headings_do_not_count_against_the_page_limit_when_the_repair_fits(): void
