@@ -328,4 +328,24 @@ class StaticSiteHostTest extends TestCase
         $this->fetch('https://maephotobooth.com/no-such-page/')->assertNotFound();
         $this->fetch('https://www.maephotobooth.com/contact-us/')->assertStatus(301)->assertHeader('Location', 'https://maephotobooth.com/contact-us/');
     }
+
+    public function test_the_real_vilnius0_registration_serves_the_real_site(): void
+    {
+        config([
+            'site_leads.static_root' => base_path('sites'),
+            'site_leads.sites' => json_decode((string) file_get_contents(base_path('sites/site-leads.json')), true)['sites'],
+        ]);
+
+        $this->assertSame('vilnius0', app(StaticSiteHosts::class)->resolve('vilnius0.lt')['key']);
+
+        $home = $this->fetch('https://vilnius0.lt/');
+        $home->assertOk();
+        $home->assertSee('<link rel="canonical" href="https://vilnius0.lt/">', false);
+        $home->assertSee('Vilnius už 0', false);
+
+        $this->fetch('https://vilnius0.lt/robots.txt')->assertOk()->assertSee('Sitemap: https://vilnius0.lt/sitemap.xml', false);
+        $this->fetch('https://vilnius0.lt/sitemap.xml')->assertOk()->assertSee('https://vilnius0.lt/', false);
+        $this->fetch('https://vilnius0.lt/no-such-page/')->assertNotFound()->assertSee('Puslapis nerastas', false);
+        $this->fetch('https://www.vilnius0.lt/')->assertStatus(301)->assertHeader('Location', 'https://vilnius0.lt/');
+    }
 }
