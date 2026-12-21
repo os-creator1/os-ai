@@ -17,7 +17,7 @@ Build a complete, local-SEO-audited static website for the business below. Use t
 ## 1. The business (filled in by me)
 
 - **Folder name** (short, lowercase, e.g. `brightsmilebooths`):
-- **MotionGrove business ID** (optional, the business's uid; blank = found by the Google profile phone number):
+- **MotionGrove business ID** (the business's uid, as `php artisan site-leads:check --site=<folder name>` confirms it on production; blank = not known yet, and the site cannot be reported complete until it is):
 - **Business name, exactly as on the Google Business Profile:**
 - **Google Business Profile link** (share link or Maps URL):
 - **Current website URL:**
@@ -48,7 +48,7 @@ Build a complete, local-SEO-audited static website for the business below. Use t
 - **Database:** none. No production data, credentials or deployment.
 - **Verification** (commands run from `sites/<folder name>/`):
   - `python3 -I tools/build.py` builds every page.
-  - `python3 -I tools/seo_check.py` reports **0 FIX** and a positive page count.
+  - `python3 -I tools/seo_check.py` reports **0 FIX** and a positive page count. The one allowed exception is `business_uid is not pinned` when section 1 gives no business ID: the PR may then merge as a preview, but the site is **not complete** and the report must lead with the "NOT CONNECTED YET" line (section 7a, step 6).
   - A Playwright pass over the pages finds no 4xx responses and no script errors.
   - The quote form browser test in section 7a, step 3.
   - The GitHub check **"Static site lead intake (PHP + MySQL)"** passes with a positive test count. It runs `tests/Feature/SiteLeads/SiteLeadRegisteredSitesTest.php`, which posts this site's own built form to the real lead endpoint on a disposable test database and proves the backend side (section 7a, step 4).
@@ -180,9 +180,10 @@ The quote form files every lead into this business in MotionGrove, as a Contact,
 1. **Register the site.** Add one entry to `sites/site-leads.json`, keyed by the folder name:
    - `business_name`: the exact Google profile name;
    - `phone`: the Google profile phone in E.164 form, e.g. `+14045551234`;
-   - `business_uid`: the MotionGrove business ID from section 1, or `null`;
+   - `business_uid`: the MotionGrove business ID from section 1. **Never guess or copy one from another entry.** If section 1 has none, set `null`: the site then works only if the business's MotionGrove record carries exactly this phone, and it is **not complete** (see step 6);
    - `origins`: `https://motiongrovebooth.com`, `https://www.motiongrovebooth.com`, and the business's own domain with and without `www`.
    Touch no other entry and no other key (never `standard_fields`), and keep the JSON valid. A new site never needs `field_aliases`: that is only for pages published before they used the standard names.
+   A site with **no lead form** (only served from its domain, section 12) gets `"leads": false` instead of a business: it is then never reported as a broken connection. `tests/Feature/SiteLeads/SiteLeadRegistryFilesTest.php` fails if an entry is neither usable for leads nor `"leads": false`, or if any page posts to another site's endpoint.
 2. **Wire the form.** In `build.py`, read the endpoint from the registry the way Mae's `LEAD_ENDPOINT` does. Every quote form gets `data-lead-endpoint="https://getmotiongrove.com/site-leads/<folder name>"` and `data-quote="<business email>"`.
    - **Use only names from `standard_fields` in `sites/site-leads.json`.** Each one is a question of the business's "Website quote request" form and lands in its own CRM field:
 
@@ -220,7 +221,13 @@ The quote form files every lead into this business in MotionGrove, as a Contact,
    The other tests in `tests/Feature/SiteLeads/` cover existing contacts and repeat inquiries for different events, partial inquiries, value conversion, cross-business isolation and the repair command. You add no test code: the GitHub check "Static site lead intake (PHP + MySQL)" runs them all and must pass on the final HEAD with a positive test count. Run them locally only against `ultimatesms_testing` or an approved disposable test database (`AGENTS.md`), never anything else.
 5. **After the merge and deploy**, the first real lead creates the form "Website quote request (<folder name>)" in that business's MotionGrove account, with every question already saving to its contact field (the fields in the table are created on the spot, or the business's existing ones with the same name are reused). Staff alerts and the business's own automations can use those fields as merge fields (`{{contact.event_date}}`, …). An alert started by a website inquiry shows that inquiry's own answers, so a repeat customer's alert is about the right event. Forms created before this existed are repaired automatically on their next lead; `php artisan site-leads:repair --site=<folder name>` (a read-only dry run by default) shows a site's form, its mappings and any past leads whose details can be restored.
 
-The business is matched by its `business_uid`, or else by the phone number. If no business, or more than one, matches, the server refuses and the page falls back to email. The same happens if the business has no Forms access on its plan. Say this in the report as a single line: "Leads go to the MotionGrove business with phone <phone>; if it isn't found, they fall back to email."
+6. **Confirm the connection on production (the operator runs it; you never touch production).** The tests use a disposable test business, so they cannot prove which real business the site reaches. After the deploy, the operator runs the read-only check in Forge → Commands:
+   ```
+   php artisan site-leads:check --site=<folder name>
+   ```
+   It walks the same chain a lead walks (registry entry → business by `business_uid`, else phone → active location → active account → Forms access) and writes nothing. It must report `OK: leads reach this business.` with the right business name and uid. If it reports `BROKEN`, it says why and lists the businesses that might be the right one (same phone in any status, similar name; `--search="<part of a name>"` finds others): the operator confirms one, and its uid goes into `business_uid` in a follow-up PR. If it reports `OK, but not pinned`, pin the uid it prints the same way.
+
+The business is matched by its `business_uid`, or else by the phone number. If no business, or more than one, matches, the server refuses and the page falls back to email (nothing is stored: the lead is lost unless the visitor sends that email). The same happens if the business has no Forms access on its plan. A site is **complete only when `business_uid` is pinned and the production check reports OK**. Until then, say in the report, as the first open item: "NOT CONNECTED YET: run `php artisan site-leads:check --site=<folder name>` on production and send me the uid it confirms." Never report such a site as live or done.
 
 ## 8. Self-check, audit and fix loop
 
@@ -231,7 +238,7 @@ The business is matched by its `business_uid`, or else by the phone number. If n
    - all JSON-LD;
    - profile link, hours, map, nearby links, venue/vendor recommendations and reviews;
    - thin pages, duplicates, and city-page text similarity (word-level, with city names replaced);
-   - leads, exactly as Mae's checker does: every quote form posts to the registered endpoint and has the required fields (name, phone, email, the `website` honeypot); **every field name it posts is in `standard_fields`** of `sites/site-leads.json`, so every answer has a CRM destination; the registry entry exists, its phone matches the site's phone, and its origins include `https://motiongrovebooth.com`.
+   - leads, exactly as Mae's checker does: every quote form posts to the registered endpoint and has the required fields (name, phone, email, the `website` honeypot); **every field name it posts is in `standard_fields`** of `sites/site-leads.json`, so every answer has a CRM destination; the registry entry exists, its phone matches the site's phone, its origins include `https://motiongrovebooth.com`, and **its `business_uid` is pinned** (an unpinned entry is a FIX until the production check confirms the uid).
 2. Run the build, then the checker, and fix everything tagged FIX. Repeat until **0 FIX**. Only things that need the owner may remain, as OWNER.
 3. Lead capture is verified only when all of these hold (section 7a, steps 3 and 4):
    - every visible inquiry field is submitted (browser test) under a standard name (checker);
@@ -272,7 +279,7 @@ Look at every screenshot. Fix layout bugs, uneven columns, overflow, missing med
   - the PR link, final HEAD and merge SHA;
   - pages built and the checker result;
   - what you couldn't get (e.g. only N reviews collectable);
-  - where leads go (the business matched, by ID or phone);
+  - where leads go: the business name and pinned `business_uid`, and the production `site-leads:check` result; or, if either is missing, the "NOT CONNECTED YET" line from section 7a step 6 with the exact command;
   - the form's fields and the contact field each fills (the table in section 7a, for the fields this site shows);
   - lead capture results: the browser test (every visible field posted), the checker's lead checks, and the "Static site lead intake (PHP + MySQL)" check with its test count (backend persistence, contact and opportunity creation, staff alert without duplicates);
   - the owner questions;

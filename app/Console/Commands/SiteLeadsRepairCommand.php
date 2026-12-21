@@ -72,8 +72,20 @@ class SiteLeadsRepairCommand extends Command
                 continue;
             }
 
-            $site = $registry->find($key);
             $link = SiteLeadForm::query()->where('site_key', $key)->first();
+
+            if ($registry->hostingOnly($key) && $link === null) {
+                if ($siteFilter !== null) {
+                    $matched++;
+                    $this->newLine();
+                    $this->line('<options=bold>'.$key.'</> — hosting only ("leads": false): no lead form, nothing to repair.');
+                }
+
+                continue;
+            }
+
+            ['site' => $site, 'problem' => $problem] = $registry->inspect($key);
+            $reason = null;
             $business = $link !== null ? Business::query()->find($link->business_id) : null;
             $registered = null;
 
@@ -82,6 +94,7 @@ class SiteLeadsRepairCommand extends Command
                     [$registered] = $resolver->resolve($site);
                 } catch (SiteLeadUnavailableException $e) {
                     $registered = null;
+                    $reason = $e->getMessage();
                 }
             }
 
@@ -96,11 +109,12 @@ class SiteLeadsRepairCommand extends Command
             $this->line('<options=bold>'.$key.'</>'.($business !== null ? ' — business "'.$business->name.'" ('.$business->uid.')' : ''));
 
             if ($site === null) {
-                $this->warn('  Not a usable entry in sites/site-leads.json: the site cannot post leads.');
+                $this->warn('  Not a usable entry in sites/site-leads.json ('.$problem.'): the site cannot post leads.');
             }
 
             if ($business === null) {
-                $this->warn('  No business resolved: leads are refused and the page falls back to email. Fix the registry entry.');
+                $this->warn('  No business resolved'.($reason !== null ? ' ('.$reason.')' : '').': leads are refused and the page falls back to email.');
+                $this->warn('  Run php artisan site-leads:check --site='.$key.' to see why and which business uid to pin.');
 
                 continue;
             }
