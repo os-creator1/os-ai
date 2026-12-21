@@ -35,6 +35,8 @@ Preview locally: `cd site && python3 -m http.server 8000`.
 
 Every quote form posts to `https://getmotiongrove.com/site-leads/djkue` (registered in `sites/site-leads.json`, phone +13525739572). The lead lands in that business's MotionGrove account as a Contact, an Opportunity and a submission of "Website quote request (djkue)", created on the first lead. If the business is not found, has no Forms access, or MotionGrove is unreachable, the page opens the visitor's email app addressed to events@dj-kue.com. To pin the business, set `business_uid` in the registry entry.
 
+Fields (the standard names in `standard_fields` of `sites/site-leads.json`): `name`, `phone` (both required), `email`, `event_date`, `event_type`, `guests`, `venue`, `service`, `message`, the `website` honeypot and `source_page`. Each answer is saved to the business's matching contact field, created automatically on the first lead (Event date, Event type, Guest count, Venue, Service requested, Inquiry message), before automations run, and staff alerts list the inquiry's own details. `php artisan site-leads:repair --site=djkue` is a read-only dry run of the form's mappings and of past leads whose details can be restored (see `app/Console/Commands/SiteLeadsRepairCommand.php`). `tools/browser_check.js` checks that every field the form shows is posted.
+
 ## Preview link
 
 `public/preview22474927/` is the hidden, noindex copy served at `https://motiongrovebooth.com/preview22474927/index.html` once `main` is deployed. Regenerate it after every rebuild: `python3 -I tools/preview.py ../../public/preview22474927`. The business's own domain is not connected (the registry entry has no `hosts`).

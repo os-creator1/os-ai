@@ -65,6 +65,7 @@ Preview through a web server (`cd site && python3 -m http.server 8000`), because
 Every quote form posts to `https://getmotiongrove.com/site-leads/weddingsbydaniel`, registered in `sites/site-leads.json` under phone `+19099292017`. The registered origins are motiongrovebooth.com and weddingsandeventsbydaniel.com, each with and without `www`.
 
 - The first lead creates the form "Website quote request (weddingsbydaniel)" in that MotionGrove business. Each lead files a Contact, an Opportunity and a submission.
+- Fields (the standard names in `standard_fields` of `sites/site-leads.json`): `name`, `phone` (both required), `email`, `event_date`, `venue`, `guests`, `service`, `message`, the `website` honeypot and `source_page`. Each answer is saved to the business's matching contact field, created automatically on the first lead (Event date, Event type, Guest count, Venue, Service requested, Inquiry message), before automations run, and staff alerts list the inquiry's own details. `php artisan site-leads:repair --site=weddingsbydaniel` is a read-only dry run of the form's mappings and of past leads whose details can be restored (see `app/Console/Commands/SiteLeadsRepairCommand.php`).
 - If no business, or more than one, matches the phone, or the business has no Forms access, the endpoint refuses the lead. The page then opens the visitor's email app, addressed to danny@your-elitedj.com, so no lead is lost.
 
 ## Before going live

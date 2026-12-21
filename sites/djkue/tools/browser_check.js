@@ -27,12 +27,15 @@ const srv = http.createServer((q, r) => {
   const form = page.locator("form[data-quote]").first();
   const fill = async () => { await form.locator("[name=name]").fill("Test Host"); await form.locator("[name=phone]").fill("3525550101"); await form.locator("[name=email]").fill("t@example.com");
     await form.locator("[name=event_date]").fill("2027-05-01"); await form.locator("[name=venue]").fill("Tampa"); await form.locator("[name=guests]").fill("80");
+    await form.locator("[name=event_type]").selectOption({ index: 1 });
     await form.locator("[name=service]").selectOption({ index: 1 }); await form.locator("[name=message]").fill("Wedding"); };
   const msg = form.locator(".form-msg"); let posted;
   await page.route(ep, r => { posted = new URLSearchParams(r.request().postData()); r.fulfill({ status: 200, contentType: "application/json", body: '{"ok":true}' }); });
   await fill(); await form.locator("button[type=submit]").click(); await page.waitForFunction(s => /Thank you/.test(document.querySelector(s).textContent), "form .form-msg");
   const cleared = (await form.locator("[name=name]").inputValue()) === "";
-  const need = ["name", "phone", "email", "event_date", "venue", "guests", "service", "message", "website", "source_page"];
+  // every field the form shows is posted, under its standard name (see "standard_fields" in sites/site-leads.json)
+  const shown = await form.locator("[name]").evaluateAll(els => els.map(e => e.name));
+  const need = [...new Set(["name", "phone", "email", "event_date", "event_type", "venue", "guests", "service", "message", "website", "source_page", ...shown])];
   const miss = need.filter(k => !posted.has(k));
   console.log("200 ->", (await msg.textContent()).trim(), "| cleared:", cleared, "| missing fields:", miss.join(",") || "none", "| source_page:", posted.get("source_page"));
   if (!cleared || miss.length) fails++;

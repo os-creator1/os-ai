@@ -15,6 +15,14 @@ final class SiteLeadRegistry
 
     private const UID_PATTERN = '/^[A-Za-z0-9][A-Za-z0-9-]{7,63}$/';
 
+    /** @return list<string> every key the registry file lists (usable or not; find() decides) */
+    public function keys(): array
+    {
+        $sites = config('site_leads.sites');
+
+        return is_array($sites) ? array_values(array_map('strval', array_keys($sites))) : [];
+    }
+
     public function find(string $key): ?SiteLeadSite
     {
         if (preg_match(self::KEY_PATTERN, $key) !== 1) {
@@ -53,6 +61,16 @@ final class SiteLeadRegistry
             return null;
         }
 
-        return new SiteLeadSite($key, trim((string) ($raw['business_name'] ?? '')), $digits, $uid, $origins);
+        // field_aliases: {"posted name": "standard key"}. Only a standard key may be a target, and a name may not alias
+        // itself; anything else is ignored rather than guessed.
+        $aliases = [];
+        foreach (is_array($raw['field_aliases'] ?? null) ? $raw['field_aliases'] : [] as $from => $to) {
+            if (is_string($from) && is_string($to) && $from !== $to && in_array($to, SiteLeadFieldCatalog::keys(), true)
+                && preg_match('/^[a-z][a-z0-9_]{0,39}$/', $from) === 1) {
+                $aliases[$from] = $to;
+            }
+        }
+
+        return new SiteLeadSite($key, trim((string) ($raw['business_name'] ?? '')), $digits, $uid, $origins, $aliases);
     }
 }

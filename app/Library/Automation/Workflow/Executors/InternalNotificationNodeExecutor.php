@@ -79,6 +79,7 @@ class InternalNotificationNodeExecutor implements NodeExecutor
             return NodeExecutionOutcome::skipped('notification_config_invalid');
         }
 
+        $template = $message;
         $message = ContactMergeFields::renderForEnrollment($message, $contact, $enrollment, $business);
 
         // Optional manual task ("call the lead"): a real, idempotent record staff can see and complete, created before the
@@ -109,7 +110,7 @@ class InternalNotificationNodeExecutor implements NodeExecutor
         // Chosen staff and channels (in-app / email / SMS). A step saved without `staff_alert` — every existing
         // workflow — keeps the behaviour below exactly as it was.
         if (is_array($config['staff_alert'] ?? null)) {
-            return $this->notifyChosenStaff($config['staff_alert'], $node, $enrollment, $business, $contact, $message, $recipients);
+            return $this->notifyChosenStaff($config['staff_alert'], $node, $enrollment, $business, $contact, $message, $recipients, $template);
         }
 
         $workflow = $enrollment->workflow;
@@ -139,7 +140,7 @@ class InternalNotificationNodeExecutor implements NodeExecutor
      * @param array<string, mixed> $staffAlert
      * @param array<int, User>     $eligible
      */
-    private function notifyChosenStaff(array $staffAlert, AutomationWorkflowNode $node, AutomationEnrollment $enrollment, Business $business, Contacts $contact, string $message, array $eligible): NodeExecutionOutcome
+    private function notifyChosenStaff(array $staffAlert, AutomationWorkflowNode $node, AutomationEnrollment $enrollment, Business $business, Contacts $contact, string $message, array $eligible, string $template = ''): NodeExecutionOutcome
     {
         $selected = array_values(array_filter((array) ($staffAlert['recipients'] ?? []), 'is_int'));
         $channels = array_values(array_intersect(StaffAlertDispatcher::CHANNELS, (array) ($staffAlert['channels'] ?? [])));
@@ -149,7 +150,7 @@ class InternalNotificationNodeExecutor implements NodeExecutor
         }
 
         try {
-            $this->staffAlerts->deliver($node, $enrollment, $business, $contact, $message, $eligible, $selected, $channels);
+            $this->staffAlerts->deliver($node, $enrollment, $business, $contact, $message, $eligible, $selected, $channels, $template);
             $report = $this->staffAlerts->report($node, $enrollment, $selected, $channels);
         } catch (Throwable $exception) {
             return NodeExecutionOutcome::failed('notification_exception: ' . class_basename($exception));

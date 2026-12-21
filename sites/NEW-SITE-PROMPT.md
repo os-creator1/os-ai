@@ -44,24 +44,27 @@ Build a complete, local-SEO-audited static website for the business below. Use t
   - Do **not** set up GitHub Pages, Netlify, Cloudflare or the client's own domain or host.
   - Do **not** ask for any login.
   - Connecting the business's own domain is a separate step, done only when I ask (section 12). In this task, give the registry entry no `hosts`.
-- **Files:** only `sites/<folder name>/`, `public/preview<8 random digits>/`, and this site's own entry in `sites/site-leads.json`. No application code, routes, config, migrations or dependencies: the MotionGrove lead endpoint already exists (`app/Library/SiteLeads`, `POST /site-leads/{key}`).
+- **Files:** only `sites/<folder name>/`, `public/preview<8 random digits>/`, and this site's own entry in `sites/site-leads.json`. No application code, routes, config, migrations, tests or dependencies: the MotionGrove lead endpoint, the CRM field mapping and the backend integration test already exist and cover every registered site automatically (`app/Library/SiteLeads`, `POST /site-leads/{key}`, `tests/Feature/SiteLeads/SiteLeadRegisteredSitesTest.php`). If the site needs a question the standard list in section 7a does not have, stop and ask me: that is a backend change, not part of this task.
 - **Database:** none. No production data, credentials or deployment.
 - **Verification** (commands run from `sites/<folder name>/`):
   - `python3 -I tools/build.py` builds every page.
   - `python3 -I tools/seo_check.py` reports **0 FIX** and a positive page count.
   - A Playwright pass over the pages finds no 4xx responses and no script errors.
+  - The quote form browser test in section 7a, step 3.
+  - The GitHub check **"Static site lead intake (PHP + MySQL)"** passes with a positive test count. It runs `tests/Feature/SiteLeads/SiteLeadRegisteredSitesTest.php`, which posts this site's own built form to the real lead endpoint on a disposable test database and proves the backend side (section 7a, step 4).
 - **PR:** open a PR to `main`. Merge it once GitHub reports it mergeable and the checks above pass on the exact final HEAD. Merge with the expected head SHA and confirm `merged: true`.
 - I authorize this one task only, under route 3 of `CLAUDE.md`. It creates no standing authority.
 
 ## 3. Start from the reference implementation
 
-Read `sites/maephotobooth/` before writing anything: `README.md`, `SEO-AUDIT.md`, `tools/build.py`, `tools/seo_check.py`, `tools/preview.py`, `tools/name_media.py` and the `content/` files. Copy its structure and tools into `sites/<folder name>/`, then adapt them:
+Read `sites/maephotobooth/` before writing anything: `README.md`, `SEO-AUDIT.md`, `tools/build.py`, `tools/seo_check.py`, `tools/preview.py`, `tools/name_media.py` and the `content/` files. Also read the lead-capture contract the form must follow: `standard_fields` and its note in `sites/site-leads.json`, and `app/Library/SiteLeads/SiteLeadFieldCatalog.php` (which answer goes to which CRM field). Copy the structure and tools into `sites/<folder name>/`, then adapt them:
 
 - Replace every Mae-specific value:
   - the `BIZ` block, cities, `NEARBY`, the service list and `REVIEW_TOPICS`;
   - the `NAME`, `SHORT`, `GBP` and `CITIES` constants in `seo_check.py`;
   - the home-page copy.
 - Keep the mechanics: content JSON, then a generator, then a static `site/`, then the checker.
+- Keep the quote-form mechanics exactly: the standard field names, the honeypot, the `site.js` handler and the checker's lead checks (section 7a). Mae's form is the reference for the markup, but it has no Message box because Mae asked for it removed; the standard photo-booth form in section 7a includes one (see `sites/zandz360` or `sites/bigbangfotos` for a complete example).
 - Never carry over any of Mae's text, photos, reviews, venues or vendors.
 
 ## 4. Design: the Claude Design export
@@ -172,24 +175,50 @@ Read `sites/maephotobooth/` before writing anything: `README.md`, `SEO-AUDIT.md`
 
 ## 7a. Leads go straight into the business's MotionGrove account (do all of it yourself)
 
-The quote form files every lead into this business in MotionGrove, as a Contact, an Opportunity and a form submission. Nobody clicks anything in MotionGrove. The endpoint already exists in this repo; you only register the site and wire the form, exactly like `sites/maephotobooth`:
+The quote form files every lead into this business in MotionGrove, as a Contact, an Opportunity and a form submission, with **every answer saved where the business can use it**. Nobody clicks anything or configures any field in MotionGrove. The endpoint and the CRM mapping already exist in this repo; you only register the site and wire the form with the standard field names, exactly like `sites/maephotobooth`:
 
 1. **Register the site.** Add one entry to `sites/site-leads.json`, keyed by the folder name:
    - `business_name`: the exact Google profile name;
    - `phone`: the Google profile phone in E.164 form, e.g. `+14045551234`;
    - `business_uid`: the MotionGrove business ID from section 1, or `null`;
    - `origins`: `https://motiongrovebooth.com`, `https://www.motiongrovebooth.com`, and the business's own domain with and without `www`.
-   Touch no other entry, and keep the JSON valid.
-2. **Wire the form.** In `build.py`, read the endpoint from the registry the way Mae's `LEAD_ENDPOINT` does. Every quote form gets `data-lead-endpoint="https://getmotiongrove.com/site-leads/<folder name>"` and `data-quote="<business email>"`. It uses exactly these field names:
-   - `name` (required), `phone` (required), `email`, `event_date` (`type="date"`), `venue`, `guests`, `service` (the booth/service choice), `message`;
-   - a hidden honeypot `<label class="hp" aria-hidden="true">` holding `<input name="website" tabindex="-1" autocomplete="off">`, plus `<p class="form-msg" role="status">`.
+   Touch no other entry and no other key (never `standard_fields`), and keep the JSON valid. A new site never needs `field_aliases`: that is only for pages published before they used the standard names.
+2. **Wire the form.** In `build.py`, read the endpoint from the registry the way Mae's `LEAD_ENDPOINT` does. Every quote form gets `data-lead-endpoint="https://getmotiongrove.com/site-leads/<folder name>"` and `data-quote="<business email>"`.
+   - **Use only names from `standard_fields` in `sites/site-leads.json`.** Each one is a question of the business's "Website quote request" form and lands in its own CRM field:
+
+     | name | label on the page | input | saved to (created automatically) |
+     |---|---|---|---|
+     | `name` | Name | text, **required** | the contact's name |
+     | `phone` | Phone | `type="tel"`, **required** | the contact's phone |
+     | `email` | Email | `type="email"` | the contact's email |
+     | `event_date` | Event date | `type="date"` | contact field "Event date" (`{{contact.event_date}}`) |
+     | `event_type` | Event type | `<select>` of the business's real event types | "Event type" (`{{contact.event_type}}`) |
+     | `guests` | Guest count | `inputmode="numeric"` | "Guest count" (`{{contact.guest_count}}`) |
+     | `venue` | Venue or city | text | "Venue" (`{{contact.venue}}`) |
+     | `service` | Booth / Service / Package | `<select>` of the business's real services | "Service requested" (`{{contact.service_requested}}`) |
+     | `message` | Message / Anything else we should know? | `<textarea>` | "Inquiry message" (`{{contact.inquiry_message}}`) |
+     | `city` | Event city | text, only if separate from the venue | "Event city" (`{{contact.event_city}}`) |
+     | `booth_location` | Where at the venue? | text, only if the business needs it | "Booth location" (`{{contact.booth_location}}`) |
+     | `start_time` | Start time | text, only if the business needs it | "Start time" (`{{contact.start_time}}`) |
+
+     The script adds `source_page`. `other_answers` is reserved for the server.
+   - **Which fields to show.** A photo booth business gets the standard inquiry form: name, phone, email, event date, event type, venue or city, guest count, booth/service and message. Only name and phone are required; every event detail stays optional, so the form stays quick. Add `city`, `booth_location` or `start_time` only when the business asks for them. For any other kind of business show only the questions that fit it (e.g. a photographer: no booth or guest questions), and never add photo-booth questions to it. Never turn the form into a long questionnaire.
+   - **Never** post the event type under `service`, a booth's placement under `venue`, or any answer under a name that is not in the table: it would reach no CRM field. If the business needs a question the table does not have, stop and ask me.
+   - Each `<select>` starts with an empty "Choose one" / "Not sure yet" option, then the business's real choices.
+   - Add a hidden honeypot `<label class="hp" aria-hidden="true">` holding `<input name="website" tabindex="-1" autocomplete="off">`, plus `<p class="form-msg" role="status">`.
    Copy the quote-form handler from `sites/maephotobooth/site/assets/js/site.js`, and the `.hp` and `.form-msg` CSS. The handler:
-   - posts with `fetch` and adds `source_page`;
+   - posts every named field of the form with `fetch` (FormData) and adds `source_page`;
    - on 200, shows a thank-you;
    - on 422, shows the first field error;
    - on anything else (or offline), falls back to the visitor's email app, so a lead is never lost.
-3. **Test it in the browser.** In Playwright, intercept the endpoint with `page.route` and submit the form three times. On `200 {"ok":true}`, the thank-you shows and the form clears. On `422 {"ok":false,"errors":{"phone":["…"]}}`, the phone error shows. On `503`, it falls back to a `mailto:` link to the business email. Also check that the posted body has the standard field names and `source_page`.
-4. **After the merge and deploy**, the first real lead creates the form "Website quote request (<folder name>)" in that business's MotionGrove account. Every later lead lands there too.
+3. **Test the page in the browser** (proves the frontend only). In Playwright, intercept the endpoint with `page.route`, fill **every** field the form shows, and submit it three times. On `200 {"ok":true}`, the thank-you shows and the form clears. On `422 {"ok":false,"errors":{"phone":["…"]}}`, the phone error shows. On `503`, it falls back to a `mailto:` link to the business email. Check that the posted body contains every field the form shows (read the names from the form itself, as `sites/djkue/tools/browser_check.js` does), `website` and `source_page`, and nothing else.
+4. **Prove the backend with the isolated integration test** (the browser test mocks the endpoint and proves nothing about persistence). `tests/Feature/SiteLeads/SiteLeadRegisteredSitesTest.php` runs for every entry in `sites/site-leads.json`, including the new one, on a disposable test database and a test business — never a real business, contact, email or SMS. It fills in the site's own built `site/index.html` form and posts it to the real `POST /site-leads/<folder name>`, then proves:
+   - every visible field was submitted and is kept on the form submission, under its standard name (nothing fell through to "Other answers");
+   - every answer with a CRM destination is on the contact's matching custom field, created automatically, **before** automations run;
+   - a Contact and an Opportunity were created;
+   - the "Notify your team" alert lists each submitted detail exactly once, with no raw merge tokens.
+   The other tests in `tests/Feature/SiteLeads/` cover existing contacts and repeat inquiries for different events, partial inquiries, value conversion, cross-business isolation and the repair command. You add no test code: the GitHub check "Static site lead intake (PHP + MySQL)" runs them all and must pass on the final HEAD with a positive test count. Run them locally only against `ultimatesms_testing` or an approved disposable test database (`AGENTS.md`), never anything else.
+5. **After the merge and deploy**, the first real lead creates the form "Website quote request (<folder name>)" in that business's MotionGrove account, with every question already saving to its contact field (the fields in the table are created on the spot, or the business's existing ones with the same name are reused). Staff alerts and the business's own automations can use those fields as merge fields (`{{contact.event_date}}`, …). An alert started by a website inquiry shows that inquiry's own answers, so a repeat customer's alert is about the right event. Forms created before this existed are repaired automatically on their next lead; `php artisan site-leads:repair --site=<folder name>` (a read-only dry run by default) shows a site's form, its mappings and any past leads whose details can be restored.
 
 The business is matched by its `business_uid`, or else by the phone number. If no business, or more than one, matches, the server refuses and the page falls back to email. The same happens if the business has no Forms access on its plan. Say this in the report as a single line: "Leads go to the MotionGrove business with phone <phone>; if it isn't found, they fall back to email."
 
@@ -202,14 +231,20 @@ The business is matched by its `business_uid`, or else by the phone number. If n
    - all JSON-LD;
    - profile link, hours, map, nearby links, venue/vendor recommendations and reviews;
    - thin pages, duplicates, and city-page text similarity (word-level, with city names replaced);
-   - leads, exactly as Mae's checker does: every quote form posts to the registered endpoint and has the standard fields; the registry entry exists, its phone matches the site's phone, and its origins include `https://motiongrovebooth.com`.
+   - leads, exactly as Mae's checker does: every quote form posts to the registered endpoint and has the required fields (name, phone, email, the `website` honeypot); **every field name it posts is in `standard_fields`** of `sites/site-leads.json`, so every answer has a CRM destination; the registry entry exists, its phone matches the site's phone, and its origins include `https://motiongrovebooth.com`.
 2. Run the build, then the checker, and fix everything tagged FIX. Repeat until **0 FIX**. Only things that need the owner may remain, as OWNER.
-3. Write `SEO-AUDIT.md`:
+3. Lead capture is verified only when all of these hold (section 7a, steps 3 and 4):
+   - every visible inquiry field is submitted (browser test) under a standard name (checker);
+   - every supported answer has a valid CRM destination and is on the contact before automations run, and the original submission keeps all answers (integration test);
+   - a Contact and an Opportunity are created; an existing contact and a repeat inquiry for another event are handled safely (the `tests/Feature/SiteLeads/` suite);
+   - the staff alert contains the inquiry's details once each, without duplicates or raw merge tokens (integration test).
+   The GitHub check "Static site lead intake (PHP + MySQL)" is the proof for the backend items. A green browser test alone is not.
+4. Write `SEO-AUDIT.md`:
    - a status table (finding, what was done);
    - the business's profile facts;
    - what still needs the owner;
    - the original findings with each rule and its source.
-4. Write `README.md`: the folder layout, how to rebuild, how to update reviews and recommendations, how leads reach MotionGrove (section 7a), and what to do before going live (reviews, profile changes).
+5. Write `README.md`: the folder layout, how to rebuild, how to update reviews and recommendations, how leads reach MotionGrove (section 7a: the form's fields and the contact field each one fills), and what to do before going live (reviews, profile changes).
 
 ## 9. Visual check
 
@@ -237,7 +272,9 @@ Look at every screenshot. Fix layout bugs, uneven columns, overflow, missing med
   - the PR link, final HEAD and merge SHA;
   - pages built and the checker result;
   - what you couldn't get (e.g. only N reviews collectable);
-  - where leads go (the business matched, by ID or phone) and that the form was tested in the browser;
+  - where leads go (the business matched, by ID or phone);
+  - the form's fields and the contact field each fills (the table in section 7a, for the fields this site shows);
+  - lead capture results: the browser test (every visible field posted), the checker's lead checks, and the "Static site lead intake (PHP + MySQL)" check with its test count (backend persistence, contact and opportunity creation, staff alert without duplicates);
   - the owner questions;
   - the preview link `https://motiongrovebooth.com/preview<digits>/index.html`;
   - a **Sources** list of the websites used for the venue and vendor research.

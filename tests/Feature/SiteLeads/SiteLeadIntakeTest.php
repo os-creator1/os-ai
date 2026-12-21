@@ -4,7 +4,6 @@ namespace Tests\Feature\SiteLeads;
 
 use App\Library\Forms\FormManager;
 use App\Library\SiteLeads\SiteLeadBusinessResolver;
-use App\Library\SiteLeads\SiteLeadFormProvisioner;
 use App\Models\Business;
 use App\Models\BusinessLocation;
 use App\Models\Contacts;
@@ -237,7 +236,7 @@ class SiteLeadIntakeTest extends TestCase
         app(FormManager::class)->update($business, $form, [
             'name' => $form->name,
             'create_opportunity' => true,
-            'fields' => array_merge(SiteLeadFormProvisioner::FIELDS, [
+            'fields' => array_merge($form->currentVersion()->fields, [
                 ['key' => 'budget', 'label' => 'Budget', 'type' => 'text', 'required' => true],
             ]),
         ]);

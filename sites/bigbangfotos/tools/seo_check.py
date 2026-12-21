@@ -184,6 +184,10 @@ for path, (f, s) in pages.items():
         names = {el.get("name") for el in form.select("[name]")}
         if not {"name", "phone", "email", "website"} <= names:
             issue("FIX", path, "quote form lacks the standard lead fields (name, phone, email, website honeypot)")
+        # every answer must have a CRM destination: only the registry's standard names (see sites/NEW-SITE-PROMPT.md 7a)
+        unknown = names - set(LEADS.get("standard_fields", [])) - {"website"}
+        if unknown:
+            issue("FIX", path, "quote form posts non-standard field names %s: they reach no CRM field (use standard_fields in sites/site-leads.json)" % ", ".join(sorted(unknown)))
     if path == "/contact":
         if not main.find("iframe"):
             issue("FIX", path, "no map on the contact page")

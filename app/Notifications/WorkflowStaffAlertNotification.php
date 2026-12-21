@@ -5,6 +5,7 @@ namespace App\Notifications;
 use App\Library\Mail\SystemMailSender;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
+use Illuminate\Support\HtmlString;
 
 /**
  * Notify your team — the staff alert for ONE channel ('database' = in-app, or 'mail'), built by
@@ -39,8 +40,14 @@ class WorkflowStaffAlertNotification extends Notification
             ->subject($this->businessName . ': new lead')
             ->greeting(__('locale.labels.hello') . ',');
 
-        foreach (preg_split('/\R/', $this->body) ?: [] as $line) {
-            $message->line($line);
+        // One paragraph per block of the body (blocks are separated by a blank line), its lines kept as line breaks.
+        foreach (preg_split('/\R\s*\R/', trim($this->body)) ?: [] as $block) {
+            $lines = array_values(array_filter(array_map('trim', preg_split('/\R/', $block) ?: []), fn (string $l): bool => $l !== ''));
+
+            if ($lines !== []) {
+                // A plain string line is flattened to one line by the mailer; escaped HTML keeps the breaks.
+                $message->line(new HtmlString(implode("<br>\n", array_map('e', $lines))));
+            }
         }
 
         return $message->salutation(__('locale.labels.regards', ['appname' => config('app.name')]));

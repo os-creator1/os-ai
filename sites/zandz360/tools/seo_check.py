@@ -291,6 +291,10 @@ def main():
             missing = {"name", "phone", "email", "event_date", "venue", "guests", "service", "message", "website"} - f["names"]
             if missing:
                 fix(slug, "quote form lacks standard lead fields: %s" % ", ".join(sorted(missing)))
+            # every answer must have a CRM destination: only the registry's standard names (sites/NEW-SITE-PROMPT.md 7a)
+            unknown = f["names"] - set(LEADS.get("standard_fields", [])) - {"website"}
+            if unknown:
+                fix(slug, "quote form posts non-standard field names %s: they reach no CRM field" % ", ".join(sorted(unknown)))
         # links
         seen_anchor = {}
         for l in pg.links:

@@ -177,7 +177,7 @@ class StaffAlertNotificationTest extends TestCase
         $this->assertSame(self::STAFF_SELECTED, $sms[0]->toNumber);
         $this->assertNotSame(self::GROWTH_BUSINESS, $sms[0]->fromNumber);
         $this->assertStringContainsString('Business: Acme Events', $sms[0]->body);
-        $this->assertStringContainsString('Lead: Lena Lead', $sms[0]->body);
+        $this->assertStringContainsString('Name: Lena Lead', $sms[0]->body);
         $this->assertStringContainsString('Phone: ' . self::LEAD, $sms[0]->body);
         $this->assertStringContainsString('Email: lena.lead@example.test', $sms[0]->body);
         $this->assertStringContainsString('Event date: 14 Jun 2027', $sms[0]->body);
@@ -289,7 +289,7 @@ class StaffAlertNotificationTest extends TestCase
         $this->submit();
 
         $body = $this->fakeAdapter->sentRequests[0]->body;
-        $this->assertStringContainsString('Lead: Lena Lead', $body);
+        $this->assertStringContainsString('Name: Lena Lead', $body);
         $this->assertStringNotContainsString('Email:', $body);
         $this->assertStringNotContainsString('Event date:', $body);
         $this->assertStringNotContainsString('Event type:', $body);
@@ -541,7 +541,7 @@ class StaffAlertNotificationTest extends TestCase
         $items = $reader->unreadFor($this->staff);
         $this->assertCount(1, $items);
         $this->assertSame('Acme Events', $items[0]->businessName);
-        $this->assertStringContainsString('Lead: Lena Lead', $items[0]->message);
+        $this->assertStringContainsString('Name: Lena Lead', $items[0]->message);
         $this->assertSame(
             route('customer.workspaces.businesses.staff-alerts.show', [$this->business->workspace->uid, $this->business->uid, $items[0]->notificationId]),
             $items[0]->url,
@@ -639,7 +639,7 @@ class StaffAlertNotificationTest extends TestCase
         $this->actingAs($this->staffNoMobile);
         $bell = \Illuminate\Support\Facades\Blade::render('<x-topbar-notifications />');
         $this->assertStringNotContainsString('data-role="staff-alert"', $bell);
-        $this->assertStringNotContainsString('Lead: Lena Lead', $bell);
+        $this->assertStringNotContainsString('Name: Lena Lead', $bell);
         $page = $this->viewAs($this->staffNoMobile)->get($this->alertUrl($saved));
         $page->assertNotFound();
         $this->assertStringNotContainsString('Lena', (string) $page->getContent());
@@ -647,7 +647,7 @@ class StaffAlertNotificationTest extends TestCase
 
         // The recipient who still has the location keeps the alert, in the bell and in full.
         $this->assertCount(1, $reader->unreadFor($this->staff));
-        $this->viewAs($this->staff)->get($this->alertUrl($kept))->assertOk()->assertSee('Lead: Lena Lead', false);
+        $this->viewAs($this->staff)->get($this->alertUrl($kept))->assertOk()->assertSee('Name: Lena Lead', false);
     }
 
     public function test_a_business_wide_alert_needs_business_access_only(): void

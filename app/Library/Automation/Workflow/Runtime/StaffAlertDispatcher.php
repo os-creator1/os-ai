@@ -57,8 +57,10 @@ class StaffAlertDispatcher
         array $recipients,
         array $selected,
         array $channels,
+        ?string $template = null,
     ): array {
-        $body = $this->body($message, $business, $contact, $enrollment);
+        $facts = app(StaffAlertLeadFacts::class)->for($enrollment, $business, $contact, $template ?? $message, $message);
+        $bodies = ['full' => $this->body($message, $business, $facts), 'sms' => $this->smsBody($message, $business, $facts)];
         $totals = ['sent' => 0, 'failed' => 0];
 
         foreach (array_values(array_unique(array_map('intval', $selected))) as $userId) {
@@ -74,7 +76,7 @@ class StaffAlertDispatcher
                     continue;
                 }
 
-                $outcome = $this->deliverChannel($channel, $node, $enrollment, $business, $user, $body);
+                $outcome = $this->deliverChannel($channel, $node, $enrollment, $business, $user, $channel === 'sms' ? $bodies['sms'] : $bodies['full']);
 
                 if ($outcome !== null) {
                     $totals[$outcome]++;
@@ -227,7 +229,7 @@ class StaffAlertDispatcher
         // retry of a failed text needs a new key; the delivery claim guarantees one attempt per number.
         $key = sprintf('staffalert:%d:%d:%d:a%d', (int) $enrollment->getKey(), (int) $node->getKey(), (int) $user->id, $attempt);
 
-        // Segments of the FINAL rendered body (lead details and note included), counted the way campaign sends are.
+        // Segments of the FINAL rendered SMS body (lead details and note included), counted the way campaign sends are.
         $segments = (string) max(1, (int) (new SMSCounter())->count($body)->messages);
 
         try {
@@ -249,23 +251,55 @@ class StaffAlertDispatcher
         return new WorkflowStaffAlertNotification($channel, (string) $business->name, $body, (int) $business->id, (int) $enrollment->workflow_id, $enrollment->business_location_id === null ? null : (int) $enrollment->business_location_id);
     }
 
-    /** The alert text: the owner's note, the business, then only the lead facts that have a value. */
-    private function body(string $message, Business $business, Contacts $contact, AutomationEnrollment $enrollment): string
+    /** SMS lines stay short: the note and each detail on one line, the customer's message cut to this length. */
+    private const SMS_MESSAGE_MAX = 120;
+
+    /**
+     * The in-app and email alert: the owner's note, the business, then the lead's details that have a value and the
+     * note does not already show, in readable groups:
+     *
+     *   <note>
+     *
+     *   Business: Acme Events
+     *
+     *   Name: ... / Phone: ... / Email: ...
+     *
+     *   Event details
+     *   Event type: ... / Event date: ... / Guest count: ... / Venue: ... / City: ... / Service: ... / Start time: ...
+     *
+     *   Additional message:
+     *   ...
+     *
+     * @param array{identity: list<array{0: string, 1: string}>, event: list<array{0: string, 1: string}>, message: ?string, other: ?string} $facts
+     */
+    private function body(string $message, Business $business, array $facts): string
+    {
+        $line = fn (array $fact): string => $fact[0] . ': ' . $fact[1];
+
+        $blocks = [
+            trim($message),
+            'Business: ' . $business->name,
+            implode("\n", array_map($line, $facts['identity'])),
+            $facts['event'] === [] ? '' : "Event details\n" . implode("\n", array_map($line, $facts['event'])),
+            $facts['message'] === null ? '' : "Additional message:\n" . $facts['message'],
+            $facts['other'] === null ? '' : "Other answers:\n" . $facts['other'],
+        ];
+
+        return implode("\n\n", array_filter($blocks, fn (string $block): bool => trim($block) !== ''));
+    }
+
+    /** The SMS: the same details, one per line, no headings; the customer's message shortened; other answers left to the email. */
+    private function smsBody(string $message, Business $business, array $facts): string
     {
         $lines = [trim($message), 'Business: ' . $business->name];
 
-        foreach ([
-            'Lead' => '{{contact.full_name}}',
-            'Phone' => '{{contact.phone}}',
-            'Email' => '{{contact.email}}',
-            'Event date' => '{{contact.event_date}}',
-            'Event type' => '{{contact.event_type}}',
-        ] as $label => $token) {
-            $value = trim(ContactMergeFields::renderForEnrollment($token, $contact, $enrollment, $business));
+        foreach (array_merge($facts['identity'], $facts['event']) as [$label, $value]) {
+            $lines[] = $label . ': ' . $value;
+        }
 
-            if ($value !== '') {
-                $lines[] = $label . ': ' . $value;
-            }
+        if ($facts['message'] !== null) {
+            $text = preg_replace('/\s+/', ' ', $facts['message']) ?? '';
+            $lines[] = 'Message: ' . (mb_strlen($text) > self::SMS_MESSAGE_MAX ? rtrim(mb_substr($text, 0, self::SMS_MESSAGE_MAX - 1)) . '…' : $text);
         }
 
         return implode("\n", array_filter($lines, fn (string $line): bool => trim($line) !== ''));
