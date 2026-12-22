@@ -1,5 +1,8 @@
 # Agency → Client SEO (the agency SEO board)
 
+> The single-page board was replaced by the Client SEO screens. The weekly action list and the bulk Google draft
+> approval are now on the Client SEO overview. See `docs/seo/AGENCY-SEO-IMPLEMENTATION.md`.
+
 Status: implemented. Phase 4 of the local-SEO program. Related: `LOCAL-SEO-AFTER-EVENT.md`, `GBP-PUBLISHING.md`.
 
 ## What it is for
