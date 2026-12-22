@@ -41,9 +41,9 @@ use InvalidArgumentException;
  * relationship is established, a later downgrade or lock leaves the row
  * untouched, and each consuming capability re-asks it every time it acts.
  *
- * TWO WAYS IN, ONE RELATIONSHIP. create() is the product action an Agency
+ * One relationship, shared by all entry points. create() is the product action an Agency
  * takes; createForMigration() is the operator-run primitive Contract 10's
- * legacy migration uses to record the REAL human operator who ran it. They
+ * legacy migration uses. assignExisting() records an explicit operator assignment. They
  * differ only in who may act. Every structural rule — self-link refusal, both
  * Workspace locks, the Agency eligibility gate, the locking duplicate read,
  * the row write and its event — lives once, in establish(), so the two can never
@@ -58,9 +58,9 @@ class AgencyClientRelationshipManager
 {
     /**
      * The admin-side Role permission a platform actor must hold, alongside
-     * is_admin, for the two acts reserved to the platform: terminating a
+     * is_admin, for the acts reserved to the platform: terminating a
      * relationship on the platform's behalf, and establishing one through
-     * the operator-run migration primitive. Registered in
+     * migration or explicit existing-client assignment. Registered in
      * config/permissions.php — the ADMIN registry — and read directly from
      * the acting account's admin Role permissions (Role/Permission/RoleUser),
      * never through the generic mixed-account Gate; see
@@ -88,15 +88,12 @@ class AgencyClientRelationshipManager
      * Authorized ONLY through Agency-side authority. Platform status grants
      * nothing here: is_admin and admin Role permissions — including
      * PLATFORM_RELATIONSHIP_PERMISSION — add zero authority to this path, so
-     * the platform never originates a management relationship on a
-     * customer's behalf (Addendum §10's posture, applied to creation). One
+     * ordinary create() never grants platform-side authority (Addendum §10's posture, applied to creation). One
      * global User can, however, legitimately be both a platform account and
      * the real owner or an active member of an Agency Workspace; being an
      * admin does not erase that Agency-side authority, so such a User may
      * create exactly when they independently qualify on the Agency side. The
-     * operator-run legacy migration is the one sanctioned platform-originated
-     * exception, and it has its own entry point, createForMigration(), so this
-     * rule never has to bend for it.
+     * platform assignment and legacy migration have dedicated entry points.
      *
      * Deliberately NOT idempotent: this is a single human-initiated action,
      * not a retried side effect, so a second attempt on an already-managed
@@ -119,6 +116,61 @@ class AgencyClientRelationshipManager
             $clientWorkspace,
             fn (Workspace $lockedAgencyWorkspace) => $this->assertActorMayManageAgencyRelationships($actorUserId, $lockedAgencyWorkspace),
         );
+    }
+
+    /** Operator assignment is separate from both invitation and migration. */
+    public function assignExisting(
+        int $operatorId,
+        Workspace $agency,
+        Workspace $client,
+        string $reviewedScope,
+    ): AgencyClientWorkspaceRelationship {
+        return $this->establish(
+            $operatorId,
+            $agency,
+            $client,
+            function (Workspace $agency, Workspace $client) use ($operatorId, $reviewedScope) {
+                if (! $this->isPlatformRelationshipOperator($operatorId)) {
+                    throw new UnauthorizedAgencyRelationshipManagementException($operatorId, (int) $agency->id);
+                }
+
+                $current = $this->assignmentScope($agency, $client, true);
+                if (! hash_equals($current['fingerprint'], $reviewedScope)) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'agency' => 'The workspace changed. Review the businesses and agency again.',
+                    ]);
+                }
+            },
+        );
+    }
+
+    /** Preview and write use exactly the same scope, re-read under the ordered workspace locks. */
+    public function assignmentScope(Workspace $agency, Workspace $client, bool $lock = false): array
+    {
+        $businesses = $client->businesses()->orderBy('id')
+            ->when($lock, fn ($query) => $query->lockForUpdate())
+            ->get(['id', 'uid', 'name', 'status']);
+
+        if (! $client->is_active || ! $agency->is_active || $client->is($agency)
+            || $businesses->isEmpty()
+            || $this->entitlementManager->getWorkspaceEntitlementSummary($client)->tier === WorkspacePlanTier::Agency
+            || $this->accountAccessResolver->resolve($client)->isLocked()
+            || $this->findActiveForClientWorkspace((int) $agency->id)
+            || $this->findActiveForAgencyWorkspace((int) $client->id)->isNotEmpty()
+            || $this->findActiveForClientWorkspace((int) $client->id)
+            || ! $this->agencyWorkspaceHasManagementEligibility($agency)) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'agency' => 'Choose an available agency and an active, unmanaged client workspace.',
+            ]);
+        }
+
+        $fingerprint = hash('sha256', serialize([
+            $agency->only(['id', 'uid', 'name', 'owner_user_id']),
+            $client->only(['id', 'uid', 'name', 'owner_user_id']),
+            $businesses->map(fn ($business) => $business->getAttributes())->all(),
+        ]));
+
+        return compact('businesses', 'fingerprint');
     }
 
     /**
@@ -345,8 +397,8 @@ class AgencyClientRelationshipManager
     }
 
     /**
-     * The single implementation of establishing a relationship. create() and
-     * createForMigration() differ ONLY in $assertAuthority; everything else a
+     * The single implementation of establishing a relationship. Only the
+     * authority and scope check differs between entry points. Everything else a
      * relationship's integrity depends on is here, once.
      *
      * $assertAuthority runs at exactly the point the Agency authority check
@@ -363,7 +415,7 @@ class AgencyClientRelationshipManager
      * from the start is correct because every read this closure makes is
      * taken again under fresh locks. No lock reordering on either side.
      *
-     * @param  Closure(Workspace): void  $assertAuthority  throws UnauthorizedAgencyRelationshipManagementException when the actor may not act
+     * @param  Closure(Workspace, Workspace): void  $assertAuthority  throws UnauthorizedAgencyRelationshipManagementException when the actor may not act
      */
     private function establish(
         int $actorUserId,
@@ -401,7 +453,7 @@ class AgencyClientRelationshipManager
 
             $lockedAgencyWorkspace = $locked[$agencyWorkspaceId];
 
-            $assertAuthority($lockedAgencyWorkspace);
+            $assertAuthority($lockedAgencyWorkspace, $locked[$clientWorkspaceId]);
             $this->assertAgencyWorkspaceHasManagementEligibility($lockedAgencyWorkspace);
 
             // A locking read, not a snapshot one: an Active row committed by
@@ -521,7 +573,7 @@ class AgencyClientRelationshipManager
      * EloquentAccountRepository::hasPermission() — and that resolves a
      * session permission list first, then, for an account also flagged
      * is_customer, the CUSTOMER permission list, and only otherwise the admin
-     * Roles. For these two highly privileged acts that precedence is wrong:
+     * Roles. For these privileged acts that precedence is wrong:
      * a session list or a customer's own stored permissions could satisfy
      * the check by name, while a dual admin+customer account's genuine Role
      * grant could be ignored. So this reads the admin Role permissions
@@ -534,7 +586,7 @@ class AgencyClientRelationshipManager
      * admin" convention (hasPermission()'s own short-circuit), but only while
      * that account is still is_admin.
      */
-    private function isPlatformRelationshipOperator(int $userId): bool
+    public function isPlatformRelationshipOperator(int $userId): bool
     {
         $user = User::query()->find($userId);
 
