@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Client SEO prototype</title>
+<meta name="claude:search" content="A clickable prototype of an agency SEO management workspace inside a CRM: an overview of many client businesses, an approval inbox for proposed changes, client dashboards, local rank grids, keyword tracking, Google profile, website, reviews, content calendar, competitors, automation settings, reports and activity history. Warm off-white app with a white sidebar, red top bar and white cards, with a light and dark mode switch. Similar to Whitespark, BrightLocal or Local Falcon dashboards.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#F6F4F1,#171312);--card:light-dark(#FFFFFF,#211B19);--card2:light-dark(#FBF9F7,#1C1715);--line:light-dark(#E9E4DF,#3A302D);--line2:light-dark(#F0EBE6,#2E2624);
+--ink:light-dark(#1F1A19,#F3EEEA);--ink2:light-dark(#4A4340,#CFC6C0);--mute:light-dark(#6B625E,#A39A94);--faint:light-dark(#9A918B,#7E7570);
+--red:#B4514A;--redd:light-dark(#8F3B35,#E59A93);--redbg:light-dark(#FBF0EE,#3A2421);--redln:light-dark(#F0D3CF,#5A3330);
+--grn:light-dark(#17693F,#7FD1AE);--grnbg:light-dark(#E3F3EA,#1D3328);--amb:light-dark(#7A4A05,#F2C46D);--ambbg:light-dark(#FDF1DC,#3A2D16);
+--blu:light-dark(#1F5682,#9CC4E8);--blubg:light-dark(#E4EEF6,#1C2A36);--org:light-dark(#A4520E,#F5A35B);--orgbg:light-dark(#FCE9D9,#3A2717);
+--gry:light-dark(#F1EDE9,#2C2523);--side:light-dark(#FFFFFF,#1C1715);--shadow:0 1px 2px rgba(31,26,25,.05)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+a{color:inherit;text-decoration:none}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+svg.i{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.app{display:flex;min-height:100%}
+/* sidebar */
+.sb{width:252px;flex:none;background:var(--side);border-right:1px solid var(--line);padding:16px 12px;display:flex;flex-direction:column;gap:16px;position:sticky;top:0;height:100vh;overflow-y:auto}
+.brand{display:flex;align-items:center;gap:10px;padding:2px 8px;font-weight:800;font-size:16px;letter-spacing:-.02em}
+.biz{padding:0 8px;display:flex;flex-direction:column}.biz small{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}.biz b{font-size:14.5px;font-weight:600}
+.nav{display:flex;flex-direction:column;gap:1px}
+.nav a{display:flex;align-items:center;gap:11px;min-height:38px;padding:0 10px;border-radius:8px;font-size:14.5px;font-weight:500;color:var(--ink2)}
+.nav a:hover{background:var(--gry)}
+.nav a.on{background:linear-gradient(90deg,#B4514A,#D3918B);color:#FFF;font-weight:600;box-shadow:0 4px 12px rgba(180,81,74,.3)}
+.nav svg.i{width:18px;height:18px}
+.sub{display:flex;flex-direction:column;gap:1px;margin:2px 0 4px 21px;padding-left:10px;border-left:1px solid var(--line)}
+.sub a{min-height:32px;font-size:13.5px;padding:0 10px}
+.sub a.on{background:var(--redbg);color:var(--redd);box-shadow:none;font-weight:700}
+.cnt{margin-left:auto;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--red);color:#FFF;font-size:11.5px;font-weight:700;display:inline-flex;align-items:center;justify-content:center}
+.main{flex:1;min-width:0;display:flex;flex-direction:column}
+.top{display:flex;align-items:center;gap:10px;padding:10px 28px;background:#B4514A;color:#FFF;position:sticky;top:0;z-index:20}
+.top .srch{display:flex;align-items:center;gap:8px;height:40px;padding:0 14px;border-radius:999px;background:#FFF;color:#6B625E;width:280px;max-width:100%;margin-left:auto}
+.top .srch input{border:0;outline:0;background:transparent;width:100%;color:#1F1A19;font-size:14px}
+.tb{width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.16);color:#FFF;display:inline-flex;align-items:center;justify-content:center}
+.me{display:inline-flex;align-items:center;gap:9px;height:40px;padding:0 12px 0 4px;border-radius:999px;background:rgba(255,255,255,.16);font-weight:600;font-size:14px;border:0;color:#FFF}
+.me span{width:32px;height:32px;border-radius:50%;background:#FFF;color:#8F3B35;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700}
+.menu{display:none}
+.view{padding:22px 28px 90px;display:flex;flex-direction:column;gap:18px;max-width:1480px;width:100%}
+/* type + generic */
+h1{margin:0;font-size:28px;line-height:1.1;font-weight:800;letter-spacing:-.02em}
+h2{margin:0;font-size:16.5px;font-weight:700}
+h3{margin:0;font-size:14.5px;font-weight:700}
+.mut{color:var(--mute)}.sm{font-size:13px}.xs{font-size:12.5px}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.sp{flex:1}
+.ph{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap}
+.ph>div:first-child{flex:1 1 320px;display:flex;flex-direction:column;gap:5px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
+.pad{padding:16px 18px}
+.ch{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line2)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:38px;padding:0 14px;border-radius:9px;border:1px solid var(--line);background:var(--card);font-size:14px;font-weight:600;white-space:nowrap;color:var(--ink)}
+.btn:hover{border-color:var(--faint)}
+.btn.p{background:#B4514A;border-color:#B4514A;color:#FFF}.btn.p:hover{background:#A34840}
+.btn.g{background:#1F8A55;border-color:#1F8A55;color:#FFF}
+.btn.q{border-color:transparent;background:transparent}.btn.q:hover{background:var(--gry)}
+.btn.d{color:light-dark(#A3352A,#F09085);border-color:var(--redln)}
+.btn.s{min-height:32px;padding:0 10px;font-size:13px;border-radius:8px}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.ib{width:34px;height:34px;padding:0}
+.pill{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 8px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap;background:var(--gry);color:var(--ink2)}
+.pill.g{background:var(--grnbg);color:var(--grn)}.pill.a{background:var(--ambbg);color:var(--amb)}.pill.r{background:var(--redbg);color:var(--redd)}.pill.b{background:var(--blubg);color:var(--blu)}.pill.o{background:var(--orgbg);color:var(--org)}
+.dot{width:8px;height:8px;border-radius:50%;flex:none;display:inline-block}
+.seg{display:inline-flex;padding:3px;border-radius:10px;background:var(--gry);gap:2px;flex-wrap:wrap}
+.seg button{border:0;background:transparent;height:32px;padding:0 11px;border-radius:8px;font-size:13.5px;font-weight:600;color:var(--mute);white-space:nowrap}
+.seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(31,26,25,.12)}
+.tabs{display:flex;gap:22px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
+.tabs a{flex:none;padding:11px 0;font-size:14.5px;font-weight:600;color:var(--mute);border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap}
+.tabs a.on{color:var(--redd);border-color:var(--red)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:16px;border:1px solid var(--line);background:var(--card);font-size:13.5px;font-weight:600;color:var(--ink2);white-space:nowrap}
+.chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip i{font-style:normal;font-size:12px;opacity:.7}
+.in{height:38px;border-radius:9px;border:1px solid var(--line);background:var(--card);padding:0 11px;font-size:14px;display:inline-flex;align-items:center;gap:8px}
+input.in,select.in,textarea.in{font-size:15px}
+textarea.in{height:auto;padding:10px 12px;width:100%;line-height:1.5;resize:vertical}
+.av{width:30px;height:30px;border-radius:8px;flex:none;display:inline-flex;align-items:center;justify-content:center;font-size:11.5px;font-weight:800;color:#FFF}
+.av.l{width:46px;height:46px;border-radius:12px;font-size:16px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th{text-align:left;font-size:12px;font-weight:700;color:var(--mute);padding:10px 12px;border-bottom:1px solid var(--line);white-space:nowrap;background:var(--card2)}
+th.s{cursor:pointer}th.s:hover{color:var(--ink)}
+td{padding:11px 12px;border-bottom:1px solid var(--line2);vertical-align:middle;white-space:nowrap}
+tr.hov:hover td{background:var(--card2)}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.cb{width:18px;height:18px;accent-color:#B4514A;cursor:pointer}
+.up{color:var(--grn);font-weight:700}.dn{color:light-dark(#B03A2E,#F09085);font-weight:700}
+.kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.kpi{padding:14px 16px;border-left:1px solid var(--line2);display:flex;flex-direction:column;gap:2px}
+.kpi:first-child{border-left:0}
+.kpi b{font-size:24px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.15}
+.kpi span{font-size:13px;color:var(--mute)}
+.kpi.hot b{color:var(--redd)}
+.g2{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:18px;align-items:start}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.list>*{border-top:1px solid var(--line2)}.list>*:first-child{border-top:0}
+.chk{display:flex;align-items:center;gap:10px;padding:9px 18px;font-size:14px}
+.chk .ok{width:20px;height:20px;border-radius:50%;background:var(--grnbg);color:var(--grn);display:flex;align-items:center;justify-content:center;flex:none}
+.bar{height:8px;border-radius:4px;background:var(--gry);overflow:hidden}.bar i{display:block;height:100%;border-radius:4px;background:var(--red)}
+.hb{display:grid;grid-template-columns:120px minmax(0,1fr) 34px;gap:10px;align-items:center;font-size:13.5px}
+.note{font-size:12.5px;color:var(--faint)}
+.empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:48px 20px;text-align:center}
+.empty .e{width:56px;height:56px;border-radius:50%;background:var(--grnbg);color:var(--grn);display:flex;align-items:center;justify-content:center}
+.sk{background:linear-gradient(90deg,var(--gry),var(--line2),var(--gry));background-size:200% 100%;border-radius:8px;animation:sk 1.2s linear infinite}
+@keyframes sk{to{background-position:-200% 0}}
+@media(prefers-reduced-motion:reduce){.sk{animation:none}*{transition:none!important}}
+.banner{display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:12px;font-size:14px;flex-wrap:wrap}
+.banner.a{background:var(--ambbg);color:var(--amb)}.banner.r{background:var(--redbg);color:var(--redd)}.banner.g{background:var(--grnbg);color:var(--grn)}.banner.b{background:var(--blubg);color:var(--blu)}
+.banner b{color:inherit}
+.banner>svg{flex:none}.banner>span{flex:1 1 0;min-width:180px}
+.backq{display:none!important;align-self:flex-start}
+/* approval */
+.aq{display:grid;grid-template-columns:minmax(300px,400px) minmax(0,1fr);gap:0;min-height:640px;overflow:hidden}
+.aql{border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.ai{display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;padding:12px 14px;border-top:1px solid var(--line2);cursor:pointer;align-items:start}
+.ai:first-child{border-top:0}
+.ai:hover{background:var(--card2)}
+.ai.on{background:var(--redbg);box-shadow:inset 3px 0 0 #B4514A}
+.ai.done{opacity:.55}
+.ai b{font-size:14px;font-weight:700;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ai .m{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12.5px;color:var(--mute);margin-top:3px}
+.aqd{padding:20px 24px;display:flex;flex-direction:column;gap:16px;min-height:0;overflow:auto}
+.cmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.cmp>div{border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+.cmp>div.new{border-color:#B4514A;background:var(--redbg)}
+.cmp small{font-size:11.5px;font-weight:800;letter-spacing:.06em;color:var(--mute)}
+.cmp .new small{color:var(--redd)}
+.serp{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:light-dark(#FFF,#202124);font-family:Arial,sans-serif}
+.serp .u{font-size:12.5px;color:light-dark(#202124,#BDC1C6);display:flex;align-items:center;gap:8px}
+.serp .t{font-size:19px;color:light-dark(#1A0DAB,#8AB4F8);margin:4px 0 2px;line-height:1.3}
+.serp .d{font-size:13.5px;color:light-dark(#4D5156,#BDC1C6);line-height:1.5}
+.why{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.why>div{background:var(--card2);border-radius:12px;padding:12px 14px;font-size:14px}
+.why h3{font-size:12.5px;color:var(--mute);margin-bottom:4px}
+.acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding-top:14px;border-top:1px solid var(--line2)}
+.kbd{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 4px;border-radius:4px;border:1px solid var(--line);font-size:10.5px;font-weight:700;color:var(--mute);margin-left:4px}
+.btn.p .kbd,.btn.g .kbd{border-color:rgba(255,255,255,.4);color:rgba(255,255,255,.85)}
+.bulk{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:40;background:#1F1A19;color:#FFF;border-radius:14px;padding:10px 12px 10px 18px;display:flex;align-items:center;gap:12px;box-shadow:0 18px 40px rgba(0,0,0,.28);width:min(760px,calc(100% - 32px));flex-wrap:wrap}
+.bulk .btn{border-color:rgba(255,255,255,.2);background:transparent;color:#FFF}
+.bulk .btn.p{background:#B4514A;border-color:#B4514A}
+/* drawer */
+.scrim{position:fixed;inset:0;background:rgba(20,15,14,.38);z-index:50}
+.drw{position:fixed;top:0;right:0;bottom:0;width:min(560px,100%);background:var(--card);z-index:51;display:flex;flex-direction:column;box-shadow:-20px 0 40px rgba(0,0,0,.18)}
+.drw .dh{display:flex;align-items:center;gap:10px;padding:16px 20px;border-bottom:1px solid var(--line)}
+.drw .db{flex:1;overflow:auto;padding:18px 20px;display:flex;flex-direction:column;gap:14px}
+.drw .df{display:flex;gap:8px;padding:14px 20px;border-top:1px solid var(--line);flex-wrap:wrap}
+.modal{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(460px,calc(100% - 32px));background:var(--card);border-radius:16px;z-index:51;padding:22px;display:flex;flex-direction:column;gap:12px;box-shadow:0 30px 60px rgba(0,0,0,.25)}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#1F1A19;color:#FFF;padding:11px 16px;border-radius:12px;z-index:60;display:flex;align-items:center;gap:10px;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.25);max-width:calc(100% - 32px)}
+.toast button{border:0;background:transparent;color:#F6D27A;font-weight:700}
+/* tooggle */
+.tg{position:relative;width:40px;height:23px;flex:none;appearance:none;-webkit-appearance:none;border-radius:12px;background:var(--line);cursor:pointer;margin:0;transition:background .15s}
+.tg::after{content:"";position:absolute;top:3px;left:3px;width:17px;height:17px;border-radius:50%;background:#FFF;transition:left .15s;box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.tg:checked{background:#B4514A}.tg:checked::after{left:20px}
+.set{display:flex;align-items:center;gap:14px;padding:14px 18px;border-top:1px solid var(--line2)}
+.set:first-child{border-top:0}
+.set>div{flex:1;display:flex;flex-direction:column;gap:2px}
+.set b{font-size:14.5px;font-weight:600}
+.mx td{white-space:normal}
+.mx input[type=radio]{width:18px;height:18px;accent-color:#B4514A;cursor:pointer}
+/* calendar */
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1px solid var(--line2)}
+.cal>div{min-height:104px;border-right:1px solid var(--line2);border-bottom:1px solid var(--line2);padding:6px;display:flex;flex-direction:column;gap:4px}
+.cal>div:nth-child(7n){border-right:0}
+.cal .dn{font-size:12.5px;font-weight:700;color:var(--mute);background:none}
+.cal .hd{min-height:0;padding:8px;font-size:12px;font-weight:700;color:var(--mute);background:var(--card2)}
+.ci{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:600;padding:3px 6px;border-radius:6px;border:0;text-align:left;width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.ci.gbp{background:var(--blubg);color:var(--blu)}.ci.art{background:var(--redbg);color:var(--redd)}.ci.cs{background:var(--ambbg);color:var(--amb)}.ci.ph{background:var(--grnbg);color:var(--grn)}.ci.sv{background:var(--gry);color:var(--ink2)}.ci.loc{background:var(--orgbg);color:var(--org)}
+/* map */
+.mapw{position:relative;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:light-dark(#EDE9E2,#231E1B)}
+.mapw svg{display:block;width:100%;height:auto}
+.gp{cursor:pointer}
+.gp:hover circle{stroke:#1F1A19;stroke-width:2}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12.5px;color:var(--mute)}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+/* timeline */
+.tl{display:flex;flex-direction:column}
+.tli{display:grid;grid-template-columns:28px minmax(0,1fr);gap:12px;position:relative;padding-bottom:16px}
+.tli::before{content:"";position:absolute;left:13px;top:28px;bottom:0;width:2px;background:var(--line2)}
+.tli:last-child::before{display:none}
+.tli .d{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center}
+.wcol{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.wc{background:var(--card2);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.wc h3{display:flex;align-items:center;gap:7px;font-size:13px}
+.wc .it{background:var(--card);border:1px solid var(--line2);border-radius:9px;padding:8px 10px;font-size:13px;line-height:1.35}
+.wc .it small{display:block;color:var(--mute);font-size:12px;margin-top:2px}
+/* report paper */
+.paper{background:#FFF;color:#1F1A19;border-radius:6px;box-shadow:0 10px 30px rgba(0,0,0,.12);padding:34px 38px;max-width:720px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+.paper .rk{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.paper .rk div{background:#F6F4F1;border-radius:10px;padding:12px}
+.paper .rk b{font-size:22px;font-weight:800;display:block}
+.paper .rk span{font-size:12.5px;color:#6B625E}
+/* mobile */
+.bn{display:none}
+@media(max-width:1180px){.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.kpi:nth-child(4){border-left:0}.kpi:nth-child(n+4){border-top:1px solid var(--line2)}.wcol{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:980px){.g2{grid-template-columns:minmax(0,1fr)}.aq{grid-template-columns:minmax(0,1fr)}.aql{border-right:0;border-bottom:1px solid var(--line)}.aq.det .aql{display:none}.aq .backq{display:inline-flex!important}.aq:not(.det) .aqd{display:none}.g3{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:860px){.sb{position:fixed;left:0;top:0;z-index:55;transform:translateX(-100%);transition:transform .2s;box-shadow:20px 0 40px rgba(0,0,0,.2)}.sb.open{transform:none}.menu{display:inline-flex}.top{padding:10px 16px}.top .srch{width:auto;flex:1}.me b{display:none}.view{padding:16px 16px 110px}.bn{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--card);border-top:1px solid var(--line);padding:6px 4px calc(8px + env(safe-area-inset-bottom,0px))}.bn a{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;font-weight:600;color:var(--mute);min-height:48px;justify-content:center;position:relative}.bn a.on{color:var(--redd)}.bn svg.i{width:22px;height:22px}.bn .cnt{position:absolute;top:2px;left:calc(50% + 4px);margin:0}.bulk{bottom:76px}.toast{bottom:150px}}
+@media(max-width:640px){.hint{display:none!important}.rv{width:100%}h1{font-size:24px}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi{border-left:0!important;border-top:1px solid var(--line2)}.kpi:nth-child(-n+2){border-top:0}.kpi:nth-child(even){border-left:1px solid var(--line2)!important}.cmp,.why{grid-template-columns:minmax(0,1fr)}.wcol{grid-template-columns:minmax(0,1fr)}.cal>div{min-height:64px}.cal .ci span{display:none}.paper{padding:20px}.paper .rk{grid-template-columns:repeat(2,minmax(0,1fr))}.hb{grid-template-columns:96px minmax(0,1fr) 30px}}
+</style>
+</head>
+<body>
+<div class="app">
+<aside class="sb" id="sb" aria-label="Main">
+<div class="brand"><svg viewBox="0 0 64 64" width="30" height="30" aria-hidden="true"><rect width="64" height="64" rx="15" fill="#B4514A"/><path d="M15 46V24l15 15 18-19M38 19h11v11" fill="none" stroke="#FFF" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Motion<span style="color:#B4514A">Grove</span></span></div>
+<div class="biz"><small>Agency</small><b>Jazmin Media</b></div>
+<nav class="nav" id="nav"></nav>
+</aside>
+<div class="main">
+<header class="top">
+<button class="tb menu" id="menu" aria-label="Open menu"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+<label class="srch"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input id="gsearch" type="search" placeholder="Search clients, keywords, tasks" aria-label="Search"></label>
+<button class="tb" aria-label="Switch to dark mode" id="theme"><svg class="i" viewBox="0 0 24 24" style="width:18px;height:18px"><path d="M19 14.5A7.5 7.5 0 1 1 9.5 5a6 6 0 0 0 9.5 9.5z"/></svg></button>
+<button class="tb" aria-label="Notifications" id="bell"><svg class="i" viewBox="0 0 24 24" style="width:18px;height:18px"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5h4"/></svg></button>
+<button class="me"><span>GA</span><b>Gvidas Austin</b></button>
+</header>
+<main class="view" id="view" tabindex="-1"></main>
+</div>
+</div>
+<nav class="bn" id="bn" aria-label="Quick"></nav>
+<div id="layer"></div>
+<script>
+{
+// ---------- theme: MotionGrove normal (light) mode by default ----------
+const MOON='<svg class="i" viewBox="0 0 24 24" style="width:18px;height:18px"><path d="M19 14.5A7.5 7.5 0 1 1 9.5 5a6 6 0 0 0 9.5 9.5z"/></svg>',SUN='<svg class="i" viewBox="0 0 24 24" style="width:18px;height:18px"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>';
+function setTheme(t){document.documentElement.dataset.theme=t;const b=document.getElementById('theme');b.innerHTML=t==='dark'?SUN:MOON;b.setAttribute('aria-label',t==='dark'?'Switch to light mode':'Switch to dark mode');try{localStorage.setItem('mg-seo-theme',t)}catch(e){}}
+let th='light';try{th=localStorage.getItem('mg-seo-theme')||'light'}catch(e){}
+setTheme(th);
+document.getElementById('theme').addEventListener('click',()=>setTheme(document.documentElement.dataset.theme==='dark'?'light':'dark'));
+// ---------- icons ----------
+const P={home:'<path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z"/>',opp:'<path d="M5 5v14M11 5v9M17 5v12"/>',users:'<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5M16 5a3.5 3.5 0 0 1 0 6.5M18 14.8c1.8.8 3 2.6 3 5.2"/>',msg:'<path d="M4 5h16v11H9l-5 4z"/>',cal:'<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/>',auto:'<rect x="7" y="7" width="10" height="10" rx="2"/><path d="M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"/>',web:'<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.8 2.5 2.8 14.5 0 17M12 3.5c-2.8 2.5-2.8 14.5 0 17"/>',seo:'<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>',ads:'<path d="M4 10v4h3l7 4V6L7 10zM17.5 9.5a3.5 3.5 0 0 1 0 5"/>',form:'<rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M9 8.5h6M9 12.5h6M9 16.5h3"/>',pkg:'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/>',pay:'<path d="M6 3.5h8l4 4v13H6zM14 3.5v4h4M9 12.5h6M9 16.5h6"/>',gear:'<circle cx="12" cy="12" r="3"/><path d="M12 3.5v2.5M12 18v2.5M3.5 12H6M18 12h2.5M6 6l1.8 1.8M16.2 16.2L18 18M18 6l-1.8 1.8M7.8 16.2L6 18"/>',
+check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',clock:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',edit:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',play:'<path d="M8 5.5v13l10-6.5z"/>',pause:'<path d="M9 6v12M15 6v12"/>',down:'<path d="M7 10l5 5 5-5"/>',right:'<path d="M10 7l5 5-5 5"/>',left:'<path d="M14 7l-5 5 5 5"/>',plus:'<path d="M12 5v14M5 12h14"/>',search:'<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',filter:'<path d="M4 6h16M7 12h10M10 18h4"/>',alert:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5M12 16h.01"/>',info:'<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8h.01"/>',pin:'<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',star:'<path d="M12 4l2.5 5 5.5.8-4 3.9.9 5.5-4.9-2.6-4.9 2.6.9-5.5-4-3.9 5.5-.8z"/>',dollar:'<path d="M12 3v18M16.5 7.5c-.6-1.4-2.3-2.5-4.5-2.5-2.6 0-4.5 1.4-4.5 3.4 0 4.6 9.5 2.4 9.5 7 0 2-2 3.6-5 3.6-2.4 0-4.2-1.1-5-2.8"/>',undo:'<path d="M9 7L4 12l5 5M4 12h11a5 5 0 0 1 0 10h-2"/>',link:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',file:'<path d="M6 3.5h8l4 4v13H6zM14 3.5v4h4"/>',mail:'<rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="M4 7l8 6 8-6"/>',phone:'<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A16 16 0 0 1 4 5a1 1 0 0 1 1-1z"/>',bolt:'<path d="M13 3L5 13.5h6L10 21l8-10.5h-6z"/>',grid:'<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',key:'<circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l2 2"/>',inbox:'<path d="M4 13l2.5-8h11L20 13v6H4zM4 13h5l1 2h4l1-2h5"/>',chart:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',history:'<path d="M4 12a8 8 0 1 0 2.3-5.6M4 4v4.5h4.5M12 8v4l3 2"/>',refresh:'<path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"/>',more:'<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',eye:'<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',shield:'<path d="M12 3l7.5 3v5.5c0 4.5-3.2 8-7.5 9.5-4.3-1.5-7.5-5-7.5-9.5V6z"/>',copy:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',dl:'<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',img:'<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.7"/><path d="M20.5 15l-5-5-9 9"/>',flag:'<path d="M5 21V4h11l-2 4 2 4H5"/>',trend:'<path d="M3 17l6-6 4 4 8-8"/>',cpu:'<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>',comp:'<path d="M4 20V8l4-4 4 4v12M12 20V12l4-4 4 4v8M2 20h20"/>',sliders:'<path d="M5 7h9M18 7h1M5 12h3M12 12h7M5 17h11M19.9 17h.1"/><circle cx="16" cy="7" r="1.8"/><circle cx="10" cy="12" r="1.8"/><circle cx="18" cy="17" r="1.8"/>',comp2:'<path d="M3 12h4l3-7 4 14 3-7h4"/>'};
+const I=(n,s)=>`<svg class="i" viewBox="0 0 24 24"${s?` style="width:${s}px;height:${s}px"`:''} aria-hidden="true">${P[n]||''}</svg>`;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+
+// ---------- demo data ----------
+const C=[
+{id:'djkue',n:'DJ Kue Events',init:'DK',col:'#1F5682',city:'Tampa, FL',site:'djkueevents.com',health:82,map:3.4,chg:1.8,top3:9,rev:6,leads:14,auto:'on',pend:3,chk:'12 min ago',sp:[9,8.4,7.9,7.1,6.2,5.5,4.9,4.4,3.9,3.4],att:''},
+{id:'mae',n:'Maephotobooth LLC',init:'MP',col:'#B4514A',city:'Chicago, IL',site:'maephotobooth.com',health:74,map:5.1,chg:.9,top3:5,rev:3,leads:9,auto:'on',pend:2,chk:'18 min ago',sp:[7.2,6.9,6.8,6.4,6.3,6,5.8,5.6,5.3,5.1],att:''},
+{id:'lumina',n:'Lumina Aura Events',init:'LA',col:'#5B3E8A',city:'Denver, CO',site:'luminaauraevents.com',health:68,map:7.8,chg:-.4,top3:3,rev:2,leads:6,auto:'on',pend:1,chk:'25 min ago',sp:[7.1,7.2,7.3,7.2,7.5,7.4,7.6,7.5,7.7,7.8],att:''},
+{id:'bigbang',n:'Big Bang Fotos',init:'BB',col:'#A4520E',city:'Houston, TX',site:'bigbangfotos.com',health:58,map:11.2,chg:-2.3,top3:1,rev:0,leads:3,auto:'error',pend:1,chk:'Failed 2 h ago',sp:[8.6,8.8,9.1,9.4,9.9,10.2,10.4,10.8,11,11.2],att:'Website check failed: site returned errors on 4 pages'},
+{id:'zz',n:'Z and Z 360 Photobooth',init:'ZZ',col:'#17693F',city:'Phoenix, AZ',site:'zandz360.com',health:71,map:6,chg:.6,top3:4,rev:4,leads:7,auto:'on',pend:2,chk:'31 min ago',sp:[7,6.9,6.8,6.7,6.6,6.5,6.4,6.2,6.1,6],att:''},
+{id:'kaleb',n:'Kaleb Hill Photography',init:'KH',col:'#2E2826',city:'Austin, TX',site:'kalebhillphoto.com',health:88,map:2.1,chg:.7,top3:12,rev:9,leads:21,auto:'on',pend:3,chk:'9 min ago',sp:[3,2.9,2.8,2.7,2.6,2.5,2.4,2.3,2.2,2.1],att:''},
+{id:'greenbelt',n:'Greenbelt Photo Booth',init:'GP',col:'#3F7D55',city:'Greenbelt, MD',site:'greenbeltphotobooth.com',health:63,map:9.4,chg:-1.1,top3:2,rev:1,leads:4,auto:'paused',pend:1,chk:'Paused 3 days',sp:[8,8.1,8.3,8.2,8.6,8.8,9,9.1,9.3,9.4],att:'Rankings dropping for 3 weeks while automation is paused'},
+{id:'vision',n:'Vision Memories',init:'VM',col:'#7A4A05',city:'Atlanta, GA',site:'visionmemories.co',health:61,map:8.7,chg:0,top3:2,rev:2,leads:5,auto:'disc',pend:1,chk:'No access',sp:[8.7,8.7,8.6,8.8,8.7,8.7,8.6,8.7,8.7,8.7],att:'Google Business Profile disconnected, so profile work is on hold'}];
+const CB={}; C.forEach(c=>CB[c.id]=c);
+const TYPES={gbp:['Google profile','b'],web:['Website','o'],content:['Content','r'],paid:['Paid action','a']};
+const A=[
+{id:1,c:'djkue',t:'gbp',title:'Improve Google profile services',pri:'High',pub:true,cost:0,
+ why:'Your profile lists one generic service. Google matches searches like “wedding DJ Tampa” to the services a profile lists, so specific services help you show up for the jobs you actually do.',
+ ben:'Shows up for 4 more service searches. Usually lifts map views within 2–4 weeks.',kind:'list',cur:['DJ Services'],pro:['Wedding DJ Services','Corporate Event DJ','Private Party DJ','Photo Booth Rental','Event Lighting'],
+ src:'Each service is on djkueevents.com/services and in 3+ past invoices. Unverified services were left out.'},
+{id:2,c:'mae',t:'web',title:'Improve homepage SEO title',pri:'High',pub:true,cost:0,
+ why:'The page title is the blue headline people see on Google. “Home” tells searchers nothing; a title with the service and city earns more clicks and helps Google rank the page.',
+ ben:'More clicks from people searching “photo booth rental Chicago”.',kind:'serp',cur:'Mae Photo Booth | Home',pro:'Photo Booth Rental in Chicago, IL | Mae Photo Booth',url:'maephotobooth.com',desc:'Open-air and 360 photo booths for weddings, birthdays and corporate events across Chicagoland. Unlimited prints, on-site attendant. Get a quote in 2 minutes.'},
+{id:3,c:'lumina',t:'paid',title:'Start tracking 15 local keywords',pri:'Normal',pub:false,cost:3.6,costTxt:'$3.60 / month',
+ why:'We only track 5 keywords for Lumina Aura today. These 15 are what Denver couples and planners type when booking, so tracking them shows where to focus next.',
+ ben:'Weekly ranking data for 15 high-intent searches in 3 areas.',kind:'kw',kws:['wedding photo booth denver','photo booth rental denver','360 photo booth denver','event photo booth boulder','photo booth for wedding aurora co','corporate photo booth denver','party photo booth rental denver','selfie booth denver','photo booth hire lakewood co','luxury photo booth denver','wedding photo booth boulder','photo booth rental near me','graduation party photo booth denver','audio guest book denver','mirror photo booth denver'],locs:['Denver','Boulder','Aurora']},
+{id:4,c:'kaleb',t:'gbp',rv:true,title:'Reply to new 5★ review from Priya N.',pri:'Normal',pub:true,cost:0,
+ why:'Replying to reviews within a day shows future clients you care, and Google treats active owners as more trustworthy.',ben:'Keeps your response rate at 100%.',kind:'review',stars:5,rname:'Priya N.',rtext:'Kaleb shot our daughter’s graduation and the photos were stunning. Quick turnaround and so easy to work with!',reply:'Thank you so much, Priya! It was a joy celebrating with your family. Congratulations to your daughter, and we’d love to capture the next milestone too.'},
+{id:5,c:'djkue',t:'gbp',rv:true,title:'Reply to 3★ review from Marcus T.',pri:'High',pub:true,cost:0,
+ why:'A calm, helpful reply to a mixed review matters more than replies to 5★ ones. People reading reviews look at how you handle problems.',ben:'Protects your 4.9★ average and shows you listen.',kind:'review',stars:3,rname:'Marcus T.',rtext:'Music was great but setup started late and the lights were not what we discussed.',reply:'Hi Marcus, thank you for the honest feedback, and we’re sorry setup ran late. That’s not our standard. We’ve added a lighting check to every booking. Please call us at (813) 555-0148 so we can make it right.'},
+{id:6,c:'zz',t:'gbp',title:'Add 6 recent event photos to Google profile',pri:'Normal',pub:true,cost:0,
+ why:'Profiles with fresh photos get more direction requests and calls. Your last photo upload was 4 months ago.',ben:'Fresh photos for people comparing booths.',kind:'photos'},
+{id:7,c:'greenbelt',t:'gbp',title:'Add a business description to Google profile',pri:'Normal',pub:true,cost:0,
+ why:'Your profile has no description. A short, accurate one tells people what you offer and where.',ben:'A complete profile and clearer first impression.',kind:'text',cur:'(empty)',pro:'Greenbelt Photo Booth brings open-air and 360 photo booths to weddings, school events and corporate parties across Prince George’s County and the DC area. Every booking includes an attendant, unlimited prints and a digital gallery.'},
+{id:8,c:'bigbang',t:'web',title:'Write descriptions for 4 pages missing them',pri:'Normal',pub:true,cost:0,
+ why:'Without a description Google picks random text from the page for the search result. A clear one earns more clicks.',ben:'Better search snippets on 4 key pages.',kind:'pages',pages:[['/','Photo booth rentals in Houston for weddings, quinceañeras and corporate events. Get a quote today.'],['/360-booth','Rent a 360 video booth in Houston. Slow-motion videos guests share instantly.'],['/packages','Compare Big Bang Fotos photo booth packages and pricing for Houston events.'],['/contact','Contact Big Bang Fotos to check your date and book a photo booth in Houston.']]},
+{id:9,c:'kaleb',t:'web',title:'Add 3 internal links to Wedding page',pri:'Low',pub:true,cost:0,
+ why:'Your Wedding page is your best earner but only 1 page links to it. Linking from related pages helps Google and visitors find it.',ben:'Stronger ranking for “Austin wedding photographer”.',kind:'text',cur:'1 page links to /weddings',pro:'Add links from /engagements, /blog/austin-venues and /pricing'},
+{id:10,c:'djkue',t:'content',title:'Google post: Now booking 2027 weddings',pri:'Normal',pub:true,cost:0,
+ why:'Posts keep your profile active and appear in search. You have availability in 2027 and couples are booking now.',ben:'Fresh profile activity and a clear call to book.',kind:'post',pro:'Now booking 2027 weddings in Tampa Bay! 🎉 Wedding DJ, lighting and photo booth packages. Check your date in 2 minutes.'},
+{id:11,c:'mae',t:'content',title:'Article draft: Photo booth cost in Chicago',pri:'Normal',pub:true,cost:0,
+ why:'“How much does a photo booth cost” is a common question before booking. A local, honest answer brings in people who are close to deciding.',ben:'A page that can rank for price questions in Chicago.',kind:'post',pro:'How much does a photo booth cost in Chicago? Most Chicago rentals run from a few hundred dollars for 2 hours to more for 360 booths and premium backdrops. Here’s what changes the price…'},
+{id:12,c:'zz',t:'content',title:'Case study: 360 booth at a Scottsdale wedding',pri:'Low',pub:true,cost:0,
+ why:'Real event stories with photos build trust and help you rank for nearby cities.',ben:'A page for “Scottsdale 360 booth”.',kind:'post',pro:'A 360 booth for 180 guests at a Scottsdale desert wedding: how we set up, what guests loved and the videos they shared.'},
+{id:13,c:'kaleb',t:'content',title:'Location page draft: Round Rock photographer',pri:'Normal',pub:true,cost:0,
+ why:'You get Round Rock enquiries but have no page for it. A genuine local page helps you show up there.',ben:'Ranks for searches in Round Rock.',kind:'post',pro:'Wedding and family photography in Round Rock, TX. Favourite spots, recent sessions and how booking works.'},
+{id:14,c:'vision',t:'paid',title:'Run a monthly 7×7 map ranking scan',pri:'Normal',pub:false,cost:2.45,costTxt:'$2.45 / month',
+ why:'We don’t know where Vision Memories ranks around Atlanta. One scan a month shows which neighbourhoods need work.',ben:'A monthly map of rankings across 49 points.',kind:'scan'}];
+A.forEach(a=>{a.st='pending'});
+const S={q:'',filt:'all',client:'',sel:new Set(),cur:1,range:'30d',metric:'map',sort:['map',1],exp:new Set(),ctab:'overview',kw:0,grid:7,cmp:false,kwtab:'tracked',calv:'cal',pause:false,state:'normal',report:'pdf',actf:'all',tsel:{}};
+
+// ---------- shell ----------
+const SEO=[['overview','Overview','grid'],['approvals','Approvals','inbox'],['clients','Clients','users'],['rankings','Rank tracking','pin'],['keywords','Keywords','key'],['content','Content','cal'],['reviews','Reviews','star'],['reports','Reports','file'],['activity','Activity','history'],['automation','Automation','sliders'],['components','Components','grid']];
+const pend=()=>A.filter(a=>a.st==='pending').length;
+function nav(){
+ const r=route();
+ const main=[['Home','home'],['Opportunities','opp'],['Contacts','users'],['Conversations','msg'],['Calendar','cal'],['Automations','auto'],['Website','web']];
+ const sub=SEO.map(([h,t,ic])=>`<a href="#${h}" class="${isSeo(r,h)?'on':''}">${t}${h==='approvals'&&pend()?`<span class="cnt">${pend()}</span>`:''}</a>`).join('');
+ $('#nav').innerHTML=main.map(([t,ic])=>`<a href="#overview">${I(ic)}${t}</a>`).join('')+`<a href="#overview" class="on">${I('seo')}SEO<span style="margin-left:auto">${I('down',14)}</span></a><div class="sub">${sub}</div>`+[['Ads','ads'],['Forms','form'],['Packages & Products','pkg'],['Payments & Contracts','pay'],['Settings','gear']].map(([t,ic])=>`<a href="#overview">${I(ic)}${esc(t)}</a>`).join('');
+ $('#bn').innerHTML=[['overview','Overview','grid'],['approvals','Approvals','inbox'],['clients','Clients','users'],['activity','Activity','history'],['automation','Settings','sliders']].map(([h,t,ic])=>`<a href="#${h}" class="${isSeo(r,h)?'on':''}">${I(ic)}${t}${h==='approvals'&&pend()?`<span class="cnt">${pend()}</span>`:''}</a>`).join('');
+}
+function isSeo(r,h){if(r===h)return true;if(h==='clients'&&r==='client')return true;if(h==='rankings'&&r==='client'&&S.ctab==='rankings')return true;return false}
+const route=()=>(location.hash||'#overview').slice(1).split('-')[0]||'overview';
+
+// ---------- small components ----------
+const av=(c,l)=>`<span class="av${l?' l':''}" style="background:${c.col}">${c.init}</span>`;
+const autoPill=c=>({on:'<span class="pill g"><span class="dot" style="background:currentColor"></span>Running</span>',paused:'<span class="pill a">'+I('pause',11)+'Paused</span>',error:'<span class="pill r">'+I('alert',12)+'Needs a fix</span>',disc:'<span class="pill r">'+I('link',12)+'Disconnected</span>'}[c.auto]);
+const health=h=>{const col=h>=80?'#1F8A55':h>=65?'#C98A1B':'#C2463B';return `<span class="row" style="gap:8px;flex-wrap:nowrap"><svg width="26" height="26" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" fill="none" stroke="var(--gry)" stroke-width="5"/><circle cx="18" cy="18" r="15" fill="none" stroke="${col}" stroke-width="5" stroke-dasharray="${h*.942} 100" transform="rotate(-90 18 18)" stroke-linecap="round"/></svg><b style="font-variant-numeric:tabular-nums">${h}</b></span>`};
+const spark=(d,good)=>{const w=72,h=22,mx=Math.max(...d),mn=Math.min(...d),r=(mx-mn)||1;const pts=d.map((v,i)=>`${(i/(d.length-1)*w).toFixed(1)},${(2+(v-mn)/r*(h-4)).toFixed(1)}`).join(' ');return `<svg width="${w}" height="${h}" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="${good?'#1F8A55':'#C2463B'}" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>`};
+const chg=(v,unit='')=>v>0?`<span class="up">▲ ${Math.abs(v).toFixed(1)}${unit}</span>`:v<0?`<span class="dn">▼ ${Math.abs(v).toFixed(1)}${unit}</span>`:'<span class="mut">—</span>';
+const rankCol=r=>r<=3?'#1F8A55':r<=10?'#E0B020':r<=20?'#E27D2E':'#C2463B';
+const sk=(h,w='100%')=>`<div class="sk" style="height:${h}px;width:${w}"></div>`;
+function toast(msg,undo){const t=document.createElement('div');t.className='toast';t.setAttribute('role','status');t.innerHTML=`${I('check')}<span>${msg}</span>${undo?'<button>Undo</button>':''}`;$('#layer').appendChild(t);if(undo)t.querySelector('button').onclick=()=>{undo();t.remove()};setTimeout(()=>t.remove(),4200)}
+function closeLayer(){$('#layer').innerHTML=''}
+function drawer(title,body,foot){$('#layer').innerHTML=`<div class="scrim" data-x></div><aside class="drw" role="dialog" aria-label="${esc(title)}"><div class="dh"><h2 style="flex:1">${title}</h2><button class="btn q ib" data-x aria-label="Close">${I('x')}</button></div><div class="db">${body}</div>${foot?`<div class="df">${foot}</div>`:''}</aside>`;$$('#layer [data-x]').forEach(b=>b.onclick=closeLayer)}
+function modal(body){$('#layer').innerHTML=`<div class="scrim" data-x></div><div class="modal" role="dialog">${body}</div>`;$$('#layer [data-x]').forEach(b=>b.onclick=closeLayer)}
+const head=(t,sub,right)=>`<div class="ph"><div><h1>${t}</h1>${sub?`<span class="mut">${sub}</span>`:''}</div><div class="row">${right||''}</div></div>`;
+const rangeSel=()=>`<div class="seg" role="group" aria-label="Date range">${[['7d','7 days'],['30d','30 days'],['90d','90 days'],['12m','12 months']].map(([k,t])=>`<button data-range="${k}" class="${S.range===k?'on':''}">${t}</button>`).join('')}</div>`;
+const demo='<p class="note">All businesses, numbers and text here are demonstration data.</p>';
+
+// ---------- SCREEN 1: overview ----------
+function vOverview(){
+ const p=pend(),byT=t=>A.filter(a=>a.st==='pending'&&a.t===t).length,cl=new Set(A.filter(a=>a.st==='pending').map(a=>a.c)).size;
+ const auto=S.pause?'<span class="pill a">'+I('pause',11)+'Automation paused</span>':'<span class="pill g"><span class="dot" style="background:currentColor"></span>Automation running</span>';
+ const appr=p?`<div class="card" style="border-color:var(--redln);overflow:hidden"><div class="pad" style="display:flex;flex-direction:column;gap:12px;background:var(--redbg)">
+<div class="row"><span style="width:40px;height:40px;border-radius:11px;background:#B4514A;color:#FFF;display:flex;align-items:center;justify-content:center">${I('inbox',20)}</span><div style="flex:1"><h2 style="font-size:19px">${p} improvements ready for approval</h2><span class="mut sm">Across ${cl} clients · about ${Math.max(1,Math.round(p*.25))} min to review</span></div><a class="btn p rv" href="#approvals">Review all ${p}${I('right')}</a></div></div>
+<div class="list">${Object.entries(TYPES).map(([k,[t,c]])=>`<a href="#approvals" data-f="${k}" class="row" style="padding:11px 18px;flex-wrap:nowrap"><span class="pill ${c}" style="min-width:28px;justify-content:center">${byT(k)}</span><span style="flex:1">${k==='content'?'Content drafts':k==='paid'?'Paid ranking campaigns':k==='web'?'Website optimizations':'Google Business Profile improvements'}</span>${k==='paid'?`<span class="sm mut">$${A.filter(a=>a.st==='pending'&&a.t==='paid').reduce((s,a)=>s+a.cost,0).toFixed(2)}/mo</span>`:''}${I('right')}</a>`).join('')}</div></div>`
+ :`<div class="card"><div class="empty"><span class="e">${I('check',26)}</span><h2>All caught up</h2><span class="mut">Nothing waiting for approval. New improvements show up here as they’re ready.</span></div></div>`;
+ const today=[['24 websites checked',''],['18 Google profiles analyzed',''],['6 new review replies prepared','approvals'],['12 ranking improvements detected','rankings'],['4 website issues identified','client-website']];
+ return head('Client SEO','Monitor growth and manage SEO across all your clients.',`${rangeSel()}${auto}<button class="btn" id="runaudit">${I('refresh')}Run audit</button><a class="btn q ib" href="#automation" aria-label="Automation settings">${I('sliders')}</a>`)+
+ (S.pause?`<div class="banner a">${I('pause')}<span style="flex:1"><b>All automation is paused.</b> Nothing will be checked, prepared or published until you resume.</span><button class="btn s" id="resume">Resume</button></div>`:'')+
+ `<div class="kpis">${[['24','Managed clients',''],['186','Tasks done this month',''],[p,'Awaiting approval','hot'],['3','Need attention','hot'],['47','Keywords in top 3',''],['32','New reviews','']].map(([v,t,h])=>`<div class="kpi ${h}"><b>${v}</b><span>${t}</span></div>`).join('')}</div>
+<div class="g2">${appr}
+<div class="card"><div class="ch"><h2 style="flex:1">Done automatically today</h2><span class="note">Updated 6 min ago</span></div><div class="list">${today.map(([t,h])=>`<${h?`a href="#${h}"`:'div'} class="chk"><span class="ok">${I('check',12)}</span><span style="flex:1">${t}</span>${h?I('right'):''}</${h?'a':'div'}>`).join('')}</div>
+<div class="pad" style="border-top:1px solid var(--line2)"><div class="row sm"><b style="font-size:14px">Needs you</b></div>${C.filter(c=>c.att).map(c=>`<a href="#client-${c.id}" class="row" style="padding:8px 0;flex-wrap:nowrap">${av(c)}<span style="flex:1;display:flex;flex-direction:column"><b class="sm" style="color:var(--ink)">${c.n}</b><span class="xs mut" style="white-space:normal">${c.att}</span></span>${I('right')}</a>`).join('')}</div></div></div>
+<div class="card"><div class="ch" style="flex-wrap:wrap"><h2 style="flex:1">SEO performance</h2><div class="seg" role="group" aria-label="Metric">${[['map','Map rankings'],['traffic','Organic traffic'],['enq','Enquiries'],['gbp','Profile interactions'],['rev','Reviews'],['top3','Top 3 keywords']].map(([k,t])=>`<button data-metric="${k}" class="${S.metric===k?'on':''}">${t}</button>`).join('')}</div></div><div class="pad"><div id="chartcap" class="row" style="margin-bottom:6px"></div><svg id="chart" style="width:100%;height:220px;display:block" role="img" aria-label="Performance chart"></svg></div></div>
+${clientTable()}${demo}`;
+}
+const MET={map:{t:'Average map position across all clients',u:'',inv:true,d:[8.9,8.6,8.4,8.1,7.9,7.6,7.4,7.2,7,6.8,6.7,6.5]},traffic:{t:'Organic website visits',u:'',d:[3200,3350,3300,3600,3820,3900,4100,4380,4500,4720,4910,5120]},enq:{t:'Website enquiries',u:'',d:[61,64,62,70,74,73,80,84,88,90,95,98]},gbp:{t:'Calls, directions and website clicks from Google profiles',u:'',d:[1400,1460,1510,1490,1620,1700,1750,1810,1900,1960,2050,2140]},rev:{t:'New reviews per week',u:'',d:[5,6,4,7,8,6,9,8,10,9,11,12]},top3:{t:'Keywords in the top 3',u:'',d:[28,29,31,32,33,35,37,38,40,42,45,47]}};
+function drawChart(){
+ const svg=$('#chart');if(!svg)return;const m=MET[S.metric],w=svg.clientWidth,h=220,pl=44,pb=24,pt=10;const d=m.d,mx=Math.max(...d),mn=Math.min(...d),pad=(mx-mn)*.15||1;const lo=mn-pad,hi=mx+pad;
+ const X=i=>pl+i/(d.length-1)*(w-pl-8),Y=v=>{const t=(v-lo)/(hi-lo);return pt+(m.inv?t:1-t)*(h-pt-pb)};
+ let g='';for(let k=0;k<4;k++){const v=lo+(hi-lo)*k/3;g+=`<line x1="${pl}" x2="${w-8}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line2)"/><text x="${pl-8}" y="${Y(v)+4}" text-anchor="end" font-size="11.5" fill="var(--faint)">${v>=1000?(v/1000).toFixed(1)+'k':v.toFixed(v<20?1:0)}</text>`}
+ const lab=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];const step=w<500?3:1;
+ d.forEach((v,i)=>{if(i%step===0)g+=`<text x="${X(i)}" y="${h-6}" text-anchor="middle" font-size="11.5" fill="var(--faint)">${lab[i]}</text>`});
+ const line=d.map((v,i)=>`${X(i)},${Y(v)}`).join(' ');
+ g+=`<polygon points="${pl},${m.inv?pt:h-pb} ${line} ${X(d.length-1)},${m.inv?pt:h-pb}" fill="#B4514A" opacity=".08"/><polyline points="${line}" fill="none" stroke="#B4514A" stroke-width="2.4" stroke-linejoin="round"/><circle cx="${X(d.length-1)}" cy="${Y(d[d.length-1])}" r="4.5" fill="#B4514A" stroke="var(--card)" stroke-width="2"/>`;
+ svg.innerHTML=g;const first=d[0],last=d[d.length-1],better=m.inv?first-last:last-first;
+ $('#chartcap').innerHTML=`<b style="font-size:24px;font-weight:800">${last>=1000?last.toLocaleString():last}</b><span class="${better>=0?'up':'dn'}">${better>=0?'▲':'▼'} ${m.inv?Math.abs(better).toFixed(1)+' positions':Math.round(Math.abs(better)/first*100)+'%'}</span><span class="mut sm">${m.t} · ${S.range==='12m'?'12 months':'this year'}</span>`;
+}
+function clientTable(){
+ const q=S.q.toLowerCase();let rows=C.filter(c=>!q||c.n.toLowerCase().includes(q)||c.city.toLowerCase().includes(q));
+ const [k,dir]=S.sort;rows=[...rows].sort((a,b)=>(a[k]>b[k]?1:a[k]<b[k]?-1:0)*dir);
+ const att=S.tsel.att;if(att)rows=rows.filter(c=>c.att);
+ const th=(k2,t,cls='')=>`<th class="s ${cls}" data-sort="${k2}">${t}${S.sort[0]===k2?(S.sort[1]>0?' ↑':' ↓'):''}</th>`;
+ return `<div class="card" style="overflow:hidden"><div class="ch" style="flex-wrap:wrap"><h2 style="flex:1">Clients <span class="mut" style="font-weight:500">· 8 of 24</span></h2><label class="in" style="width:220px">${I('search')}<input id="cq" value="${esc(S.q)}" placeholder="Search clients" style="border:0;outline:0;background:transparent;width:100%;font-size:14px" aria-label="Search clients"></label><button class="chip ${att?'on':''}" id="attf">${I('alert',14)}Needs attention <i>3</i></button><button class="btn s" id="bulkc" ${Object.keys(S.tsel).filter(x=>x!=='att'&&S.tsel[x]).length?'':'disabled'}>Bulk actions${I('down',14)}</button></div>
+<div class="scroll"><table><thead><tr><th style="width:36px"><input type="checkbox" class="cb" id="tall" aria-label="Select all"></th>${th('n','Client')}${th('health','SEO health')}${th('map','Avg. map rank','num')}<th>Trend</th>${th('top3','Top 3','num')}${th('rev','New reviews','num')}${th('leads','Organic leads','num')}<th>Automation</th>${th('pend','Approvals','num')}<th>Last checked</th><th></th></tr></thead><tbody>
+${rows.map(c=>{const ex=S.exp.has(c.id);return `<tr class="hov" ${c.att?'style="box-shadow:inset 3px 0 0 #C2463B"':''}><td><input type="checkbox" class="cb" data-tsel="${c.id}" ${S.tsel[c.id]?'checked':''} aria-label="Select ${esc(c.n)}"></td>
+<td><a href="#client-${c.id}" class="row" style="flex-wrap:nowrap">${av(c)}<span style="display:flex;flex-direction:column;line-height:1.3"><b>${c.n}</b><span class="xs mut">${c.city}</span></span></a></td>
+<td>${health(c.health)}</td><td class="num"><b>${c.map.toFixed(1)}</b> ${chg(c.chg)}</td><td>${spark(c.sp,c.chg>=0)}</td><td class="num">${c.top3}</td><td class="num">${c.rev?'+'+c.rev:'0'}</td><td class="num">${c.leads}</td><td>${autoPill(c)}</td>
+<td class="num">${c.pend?`<a href="#approvals" data-cf="${c.id}" class="pill r">${c.pend}</a>`:'<span class="mut">0</span>'}</td><td class="xs mut">${c.chk}</td>
+<td><button class="btn q ib" data-exp="${c.id}" aria-label="Expand" aria-expanded="${ex}">${I(ex?'down':'right')}</button></td></tr>
+${ex?`<tr><td></td><td colspan="11" style="white-space:normal;background:var(--card2)"><div class="row" style="align-items:flex-start;gap:24px;padding:6px 0">
+<div style="flex:1 1 220px"><h3 class="sm mut">This month</h3><div class="sm">18 tasks done · ${c.pend} waiting · next scan Monday</div></div>
+<div style="flex:1 1 220px"><h3 class="sm mut">Biggest win</h3><div class="sm">${c.chg>=0?'“'+(c.id==='djkue'?'wedding dj tampa':'photo booth rental')+'” moved into the top 3':'No new top 3 keywords this month'}</div></div>
+<div style="flex:1 1 220px"><h3 class="sm mut">${c.att?'Needs you':'Next up'}</h3><div class="sm" ${c.att?'style="color:var(--redd)"':''}>${c.att||'Prepare January Google posts'}</div></div>
+<a class="btn s" href="#client-${c.id}">Open workspace${I('right',14)}</a></div></td></tr>`:''}`}).join('')||`<tr><td colspan="12"><div class="empty"><h2>No clients match “${esc(S.q)}”</h2><button class="btn s" id="clrq">Clear search</button></div></td></tr>`}
+</tbody></table></div><div class="row pad sm mut" style="border-top:1px solid var(--line2)"><span style="flex:1">Showing 8 of 24 clients</span><button class="btn s">Load 16 more</button></div></div>`;
+}
+
+// ---------- SCREEN 2: approvals ----------
+function aVisible(){return A.filter(a=>{if(S.client&&a.c!==S.client)return false;const f=S.filt;if(f==='all')return true;if(f==='high')return a.pri==='High';if(f==='reviews')return a.rv;return a.t===f})}
+function vApprovals(){
+ const vis=aVisible(),pv=vis.filter(a=>a.st==='pending');if(!vis.find(a=>a.id===S.cur))S.cur=(pv[0]||vis[0]||{}).id;
+ const cnt=f=>A.filter(a=>a.st==='pending'&&(f==='all'||(f==='high'?a.pri==='High':f==='reviews'?a.rv:a.t===f))).length;
+ const F=[['all','All'],['high','High priority'],['gbp','Google profile'],['web','Website'],['content','Content'],['reviews','Reviews'],['paid','Paid actions']];
+ const cur=A.find(a=>a.id===S.cur);
+ const lst=vis.length?vis.map(a=>{const c=CB[a.c];const[tn,tc]=TYPES[a.t];return `<div class="ai ${a.id===S.cur?'on':''} ${a.st!=='pending'?'done':''}" data-ai="${a.id}"><input type="checkbox" class="cb" data-asel="${a.id}" ${S.sel.has(a.id)?'checked':''} ${a.st!=='pending'?'disabled':''} aria-label="Select ${esc(a.title)}" style="margin-top:2px"><div><div class="row" style="gap:7px;flex-wrap:nowrap">${av(c)}<span class="xs mut" style="flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${c.n}</span>${a.st==='pending'?(a.pri==='High'?'<span class="pill r">High</span>':''):`<span class="pill ${a.st==='approved'?'g':a.st==='rejected'?'':'a'}">${a.st==='approved'?'Approved':a.st==='rejected'?'Rejected':'Snoozed'}</span>`}</div><b style="margin-top:6px">${a.title}</b><div class="m"><span class="pill ${tc}">${tn}</span>${a.cost?`<span class="pill a">${I('dollar',11)}${a.costTxt}</span>`:''}${a.pub?'<span>Public change</span>':'<span>Internal</span>'}</div></div></div>`}).join(''):`<div class="empty"><span class="e">${I('check',26)}</span><h2>Nothing here</h2><span class="mut sm">No improvements match this filter.</span></div>`;
+ return head('Approvals',`${pendTxt()} · review everything across clients in one place`,`<select class="in" id="cfilt" aria-label="Client">${['<option value="">All clients</option>',...C.map(c=>`<option value="${c.id}" ${S.client===c.id?'selected':''}>${esc(c.n)}</option>`)].join('')}</select><span class="note hint" style="white-space:nowrap">Keys: <span class="kbd">J</span><span class="kbd">K</span> move · <span class="kbd">A</span> approve · <span class="kbd">R</span> reject</span>`)+
+ `<div class="chips" role="group" aria-label="Filter">${F.map(([k,t])=>`<button class="chip ${S.filt===k?'on':''}" data-filt="${k}">${t} <i>${cnt(k)}</i></button>`).join('')}</div>`+
+ (pend()===0?`<div class="card"><div class="empty"><span class="e">${I('check',26)}</span><h2>You’re all caught up</h2><span class="mut">Everything has been reviewed. Approved changes are being applied. You’ll see them in Activity.</span><div class="row"><a class="btn" href="#activity">View activity</a><button class="btn q" id="resetq">Reset demo queue</button></div></div></div>`:
+ `<div class="card aq ${S.det?'det':''}"><div class="aql"><div class="row" style="padding:10px 14px;border-bottom:1px solid var(--line2);flex-wrap:nowrap"><input type="checkbox" class="cb" id="aall" aria-label="Select all visible"><span class="sm mut" style="flex:1">Select all ${pv.length} shown</span><button class="btn s q" id="selroutine" title="Selects only free changes">Select free ones</button></div><div style="overflow:auto;max-height:720px">${lst}</div></div>
+ <div class="aqd" id="aqd">${cur?detail(cur):''}</div></div>`)+
+ bulkBar();
+}
+const pendTxt=()=>{const p=pend();return p?`${p} waiting`:'Nothing waiting'};
+function detail(a){
+ const c=CB[a.c],[tn,tc]=TYPES[a.t];let body='';
+ if(a.kind==='list')body=`<div class="cmp"><div><small>CURRENT</small>${a.cur.map(s=>`<span>${s}</span>`).join('')}</div><div class="new"><small>PROPOSED</small>${a.pro.map(s=>`<span class="row" style="gap:6px;flex-wrap:nowrap">${I('check',13)}${s}</span>`).join('')}</div></div><div class="banner b sm">${I('shield')}<span>${a.src}</span></div>`;
+ else if(a.kind==='serp')body=`<div class="cmp"><div><small>CURRENT</small><span>${a.cur}</span></div><div class="new"><small>PROPOSED</small><span id="serpin" contenteditable="false">${a.pro}</span><span class="xs mut">${a.pro.length} characters · fits in Google results</span></div></div><div><h3 class="sm mut" style="margin-bottom:6px">How it will look on Google</h3><div class="serp"><div class="u"><span class="av" style="width:26px;height:26px;border-radius:50%;background:${c.col};font-size:10px">${c.init}</span><span><span style="display:block">Mae Photo Booth</span><span style="color:light-dark(#4D5156,#9AA0A6)">https://${a.url}</span></span></div><div class="t">${a.pro}</div><div class="d">${a.desc}</div></div></div>`;
+ else if(a.kind==='kw')body=`<div><h3 class="sm mut" style="margin-bottom:8px">15 keywords · tracked in ${a.locs.join(', ')}</h3><div class="chips">${a.kws.map(k=>`<span class="chip" style="height:28px;font-size:13px">${k}</span>`).join('')}</div></div><div class="banner a">${I('dollar')}<span style="flex:1">Estimated provider cost <b>${a.costTxt}</b> · charged to the agency card on file. Counts toward Lumina Aura’s $10/month limit.</span></div>`;
+ else if(a.kind==='review')body=`<div style="border:1px solid var(--line);border-radius:12px;padding:12px 14px"><div class="row sm"><b>${a.rname}</b><span style="color:#E0A21B">${'★'.repeat(a.stars)}<span style="color:var(--line)">${'★'.repeat(5-a.stars)}</span></span><span class="mut xs">Google · 2 days ago</span></div><p style="margin:6px 0 0">${a.rtext}</p></div><div class="cmp" style="grid-template-columns:minmax(0,1fr)"><div class="new"><small>PREPARED REPLY</small><textarea class="in" id="rtext" rows="3" aria-label="Reply">${a.reply}</textarea></div></div>`;
+ else if(a.kind==='text')body=`<div class="cmp"><div><small>CURRENT</small><span class="${a.cur==='(empty)'?'mut':''}">${a.cur}</span></div><div class="new"><small>PROPOSED</small><span>${a.pro}</span></div></div>`;
+ else if(a.kind==='pages')body=`<div class="card" style="box-shadow:none">${a.pages.map(([p,d])=>`<div style="padding:10px 14px;border-top:1px solid var(--line2)"><b class="sm">${c.site}${p}</b><div class="sm" style="color:var(--ink2)">${d}</div></div>`).join('')}</div>`;
+ else if(a.kind==='photos')body=`<div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px">${['#E8D3C4','#D7C2D9','#CFE0D4','#E9DFC8','#D4DDE8','#E6CFCB'].map((g,i)=>`<div style="aspect-ratio:1;border-radius:8px;background:linear-gradient(135deg,${g},#9C8A80)" role="img" aria-label="Event photo ${i+1}"></div>`).join('')}</div><span class="note">From the Nov 30 and Dec 6 events in Z and Z’s gallery. Faces of guests are excluded.</span>`;
+ else if(a.kind==='post')body=`<div class="cmp" style="grid-template-columns:minmax(0,1fr)"><div class="new"><small>DRAFT</small><span>${a.pro}</span></div></div><span class="note">Scheduled for the next open slot after approval. You can edit before it goes out.</span>`;
+ else if(a.kind==='scan')body=`<div class="row" style="gap:16px;align-items:flex-start"><div style="display:grid;grid-template-columns:repeat(7,10px);gap:4px">${Array.from({length:49},()=>`<span style="width:10px;height:10px;border-radius:50%;background:var(--line)"></span>`).join('')}</div><div class="sm" style="flex:1">49 points across a 5 mile radius of Vision Memories · keyword “photo booth rental atlanta” · first scan within 1 hour of approval.</div></div><div class="banner a">${I('dollar')}<span style="flex:1">Estimated provider cost <b>${a.costTxt}</b>.</span></div><div class="banner r sm">${I('link')}<span>Note: this client’s Google profile is disconnected. The scan still works, but profile fixes it suggests will wait until it’s reconnected.</span></div>`;
+ return `<button class="btn s q backq" id="backq">${I('left')}All approvals</button><div class="row" style="flex-wrap:nowrap">${av(c,1)}<div style="flex:1"><div class="row" style="gap:8px"><span class="sm mut">${c.n}</span><span class="pill ${tc}">${tn}</span>${a.pri==='High'?'<span class="pill r">High priority</span>':`<span class="pill">${a.pri} priority</span>`}</div><h2 style="font-size:20px;margin-top:2px">${a.title}</h2></div></div>
+<div class="why"><div><h3>Why we recommend it</h3>${a.why}</div><div><h3>Expected benefit</h3>${a.ben}<div class="row xs" style="margin-top:8px">${a.cost?`<span class="pill a">${I('dollar',11)}${a.costTxt}</span>`:'<span class="pill g">No cost</span>'}${a.pub?'<span class="pill">Visible to the public</span>':'<span class="pill">Internal only</span>'}</div></div></div>
+${body}
+${a.st!=='pending'?`<div class="banner ${a.st==='approved'?'g':'b'}">${I(a.st==='approved'?'check':'clock')}<span style="flex:1">${a.st==='approved'?'Approved. Being applied now.':a.st==='rejected'?'Rejected. We won’t suggest this again.':'Snoozed until Monday.'}</span><button class="btn s" data-undo="${a.id}">${I('undo',14)}Undo</button></div>`:
+`<div class="acts"><button class="btn" data-act="snooze" data-id="${a.id}">${I('clock')}Snooze<span class="kbd">S</span></button><button class="btn" data-act="edit" data-id="${a.id}">${I('edit')}Edit<span class="kbd">E</span></button><span class="sp"></span><button class="btn d" data-act="reject" data-id="${a.id}">Reject<span class="kbd">R</span></button><button class="btn p" data-act="approve" data-id="${a.id}">${I('check')}Approve${a.cost?' · '+a.costTxt:''}<span class="kbd">A</span></button></div>`}`;
+}
+function bulkBar(){
+ const ids=[...S.sel].filter(id=>A.find(a=>a.id===id&&a.st==='pending'));if(!ids.length||route()!=='approvals')return '';
+ const its=ids.map(id=>A.find(a=>a.id===id)),cost=its.reduce((s,a)=>s+a.cost,0),pub=its.filter(a=>a.pub).length;
+ return `<div class="bulk" role="region" aria-label="Bulk actions"><span style="flex:1;font-size:14px"><b>${ids.length} selected</b> · ${pub} public · ${cost?`<span style="color:#F6D27A;font-weight:700">$${cost.toFixed(2)}/month</span>`:'no cost'}</span><button class="btn s" id="bclear">Clear</button><button class="btn s" id="bsnooze">Snooze</button><button class="btn s" id="breject">Reject</button><button class="btn s p" id="bapprove">${I('check',14)}Approve ${ids.length}${cost?' · $'+cost.toFixed(2)+'/mo':''}</button></div>`;
+}
+function setSt(ids,st){const prev=ids.map(id=>[id,A.find(a=>a.id===id).st]);ids.forEach(id=>{A.find(a=>a.id===id).st=st;S.sel.delete(id)});
+ const nxt=aVisible().find(a=>a.st==='pending');if(nxt&&ids.includes(S.cur))S.cur=nxt.id;render();
+ toast(`${ids.length>1?ids.length+' items':'1 item'} ${st==='approved'?'approved':st==='rejected'?'rejected':'snoozed until Monday'}`,()=>{prev.forEach(([id,s])=>A.find(a=>a.id===id).st=s);render()})}
+function editApproval(a){
+ const v=a.kind==='serp'||a.kind==='text'||a.kind==='post'?a.pro:a.kind==='list'?a.pro.join('\n'):a.kind==='review'?a.reply:a.kind==='kw'?a.kws.join('\n'):'';
+ drawer('Edit before approving',`<span class="sm mut">${CB[a.c].n} · ${a.title}</span><label class="sm" for="edt"><b>${a.kind==='list'||a.kind==='kw'?'One per line':'Proposed text'}</b></label><textarea class="in" id="edt" rows="8">${esc(v)}</textarea>${a.kind==='serp'?'<div id="edprev"></div>':''}<span class="note">Your edit is saved with the approval and shown in Activity.</span>`,`<button class="btn" data-x>Cancel</button><span class="sp"></span><button class="btn p" id="edsave">${I('check')}Save & approve</button>`);
+ const upd=()=>{if(a.kind==='serp')$('#edprev').innerHTML=`<div class="serp"><div class="u">https://${a.url}</div><div class="t">${esc($('#edt').value)}</div><div class="d">${a.desc}</div></div><span class="xs mut">${$('#edt').value.length} characters${$('#edt').value.length>60?' · may be cut off on Google':''}</span>`};
+ $('#edt').oninput=upd;upd();
+ $('#edsave').onclick=()=>{const t=$('#edt').value;if(a.kind==='list')a.pro=t.split('\n').filter(Boolean);else if(a.kind==='kw')a.kws=t.split('\n').filter(Boolean);else if(a.kind==='review')a.reply=t;else a.pro=t;closeLayer();setSt([a.id],'approved')};
+}
+
+// ---------- SCREEN 3+: client workspace ----------
+const CT=[['overview','Overview'],['profile','Google Profile'],['rankings','Rankings'],['website','Website'],['reviews','Reviews'],['competitors','Competitors'],['content','Content'],['activity','Activity']];
+function vClient(){
+ const id=(location.hash.split('-')[1])||'djkue';const c=CB[id]||CB.djkue;
+ const g=c.auto==='disc'?'<span class="pill r">'+I('link',12)+'Google disconnected</span>':'<span class="pill g">'+I('check',12)+'Google connected</span>';
+ const h=`<div class="row" style="gap:6px"><a href="#clients" class="sm mut row" style="gap:4px">${I('left',14)}Clients</a></div><div class="ph"><div><div class="row" style="flex-wrap:nowrap;gap:14px">${av(c,1)}<div><h1>${c.n}</h1><div class="row sm mut" style="gap:8px;margin-top:4px"><a href="#" class="row" style="gap:4px">${I('web',14)}${c.site}</a><span>·</span><span class="row" style="gap:4px">${I('pin',14)}${c.city} + 25 mi</span>${g}${autoPill(c)}</div></div></div></div><button class="btn" data-goto="reports">${I('file')}Generate report</button><button class="btn q ib" aria-label="Client settings" data-goto="automation">${I('gear')}</button></div>
+<nav class="tabs" aria-label="Client sections">${CT.map(([k,t])=>`<a href="#client-${c.id}" data-ctab="${k}" class="${S.ctab===k?'on':''}">${t}</a>`).join('')}</nav>`;
+ let warn='';if(c.auto==='disc')warn=`<div class="banner r">${I('link')}<span style="flex:1"><b>Google Business Profile is disconnected.</b> We lost access on Dec 18. Profile checks, posts and review replies are paused for this client.</span><button class="btn s p" id="reconnect">Reconnect Google</button></div>`;
+ else if(c.auto==='error')warn=`<div class="banner r">${I('alert')}<span style="flex:1"><b>Website check failed.</b> 4 pages returned a server error during last night’s check. We’ll retry every 6 hours.</span><button class="btn s" id="retry">${I('refresh',14)}Retry now</button></div>`;
+ else if(c.auto==='paused')warn=`<div class="banner a">${I('pause')}<span style="flex:1"><b>Automation is paused for this client.</b> Rankings have slipped 1.1 positions in 3 weeks.</span><button class="btn s" id="cresume">Resume</button></div>`;
+ const T={overview:cOverview,profile:cProfile,rankings:cRankings,website:cWebsite,reviews:cReviews,competitors:cComp,content:cContent,activity:()=>activityList(c.id)}[S.ctab]||cOverview;
+ return h+warn+T(c)+demo;
+}
+function cOverview(c){
+ const br=[['Google profile',90],['Reviews',86],['Rankings',80],['Website',72],['Listings',78]];
+ const tiles=[['Map visibility','64%','+9 pts'],['Website visits','1,240','+18%'],['Organic enquiries','14','+5'],['Profile calls','38','+11'],['Direction requests','22','+4'],['Rating','4.9 ★','128 reviews']];
+ const W=[['Done automatically','check','#1F8A55',[['Replied to 2 reviews','Today 9:12 AM'],['Checked 31 pages','Today 6:00 AM'],['Scanned map rankings','Mon']]],['Working on','cpu','#2F6FA8',[['Wedding DJ page rewrite','Draft 70%'],['Citations on 4 directories','In progress']]],['Scheduled next','cal','#6B625E',[['Google post: NYE availability','Dec 27'],['Map scan','Dec 29']]],['Waiting for approval','inbox','#B4514A',A.filter(a=>a.c===c.id&&a.st==='pending').map(a=>[a.title,TYPES[a.t][0]])],['Needs your input','alert','#C98A1B',[['Confirm service area includes Clearwater','Asked Dec 20']]]];
+ return `<div class="g2" style="grid-template-columns:minmax(0,1fr) minmax(0,1.6fr)">
+<div class="card pad" style="display:flex;flex-direction:column;gap:12px"><div class="row"><h2 style="flex:1">SEO health</h2><span class="note">How it’s scored</span></div><div class="row" style="gap:18px;flex-wrap:nowrap"><svg width="112" height="112" viewBox="0 0 36 36" role="img" aria-label="Health ${c.health} of 100"><circle cx="18" cy="18" r="15" fill="none" stroke="var(--gry)" stroke-width="3.6"/><circle cx="18" cy="18" r="15" fill="none" stroke="#1F8A55" stroke-width="3.6" stroke-dasharray="${c.health*.942} 100" transform="rotate(-90 18 18)" stroke-linecap="round"/><text x="18" y="20.5" text-anchor="middle" font-size="9" font-weight="800" fill="var(--ink)">${c.health}</text></svg><div style="flex:1;display:flex;flex-direction:column;gap:8px">${br.map(([t,v])=>`<div class="hb"><span class="sm">${t}</span><div class="bar"><i style="width:${v}%;background:${v>=80?'#1F8A55':'#C98A1B'}"></i></div><b class="sm" style="text-align:right">${v}</b></div>`).join('')}</div></div><span class="sm mut">Website is lowest: 3 pages load slowly on phones and 2 service pages are missing. Fixes are prepared.</span></div>
+<div class="card" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr))">${tiles.map(([t,v,d],i)=>`<div class="kpi" style="${i%3?'':'border-left:0;'}${i>2?'border-top:1px solid var(--line2)':''}"><span>${t}</span><b>${v}</b><span class="up xs">${d}</span></div>`).join('')}</div></div>
+<div class="card"><div class="ch"><h2 style="flex:1">What MotionGrove is doing for you</h2><span class="note">This week</span></div><div class="pad"><div class="wcol">${W.map(([t,ic,col,it])=>`<div class="wc"><h3><span style="color:${col}">${I(ic,15)}</span>${t}<span class="mut" style="margin-left:auto;font-weight:600">${it.length}</span></h3>${it.length?it.map(([a,b])=>`<div class="it">${a}<small>${b}</small></div>`).join(''):'<div class="it mut">Nothing right now</div>'}${t==='Waiting for approval'&&it.length?'<a class="btn s" href="#approvals" data-cf="'+c.id+'">Review</a>':''}${t==='Needs your input'?'<button class="btn s" id="answer">Answer</button>':''}</div>`).join('')}</div></div>
+<div class="pad" style="border-top:1px solid var(--line2)"><h3 style="margin-bottom:12px">Progress since onboarding</h3><div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;position:relative">${[['Sep 2','Onboarded',1],['Sep 20','Profile fixed',1],['Oct 15','Citations cleaned',1],['Nov 28','12 top 3 keywords',1],['Jan','Service pages live',0]].map(([d,t,on],i)=>`<div style="display:flex;flex-direction:column;gap:6px;position:relative"><div class="row" style="flex-wrap:nowrap;gap:0"><span style="width:14px;height:14px;border-radius:50%;flex:none;background:${on?'#B4514A':'var(--card)'};border:2px solid ${on?'#B4514A':'var(--line)'}"></span>${i<4?`<span style="flex:1;height:2px;background:${on?'#B4514A':'var(--line)'}"></span>`:''}</div><b class="sm">${t}</b><span class="xs mut">${d}</span></div>`).join('')}</div></div></div>
+<div class="card"><div class="ch"><h2 style="flex:1">Ranking improvements</h2><a class="btn s q" href="#client-${c.id}" data-ctab="rankings">All rankings${I('right',14)}</a></div><div class="scroll"><table><thead><tr><th>Keyword</th><th class="num">Map position</th><th class="num">Change</th><th>Where</th></tr></thead><tbody>${[['wedding dj tampa',2,3],['tampa wedding dj',3,4],['corporate event dj tampa',4,6],['photo booth rental tampa',6,2]].map(([k,p,d])=>`<tr><td><b>${k}</b></td><td class="num"><span class="pill" style="background:${rankCol(p)};color:#FFF">#${p}</span></td><td class="num">${chg(d,'')}</td><td class="sm mut">Tampa · 7×7 grid</td></tr>`).join('')}</tbody></table></div></div>`;
+}
+// map grid
+const KW=['wedding dj tampa','corporate event dj tampa','photo booth rental tampa','dj services clearwater'];
+function rankAt(x,y,k,prev){const cx=3.2,cy=3.6;let d=Math.hypot(x-cx,y-cy);let r=1+d*d*(.55+k*.25)+(x<2?4+k*2:0)+((x*7+y*3+k)%5)*.6;if(prev)r+=1.5+((x+y)%3);return Math.max(1,Math.round(r))}
+function cRankings(c){
+ const n=S.grid,cells=[];let sum=0,top3=0,vis=0,prevSum=0;
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++){const sx=x*6/(n-1),sy=y*6/(n-1);const r=rankAt(sx,sy,S.kw),p=rankAt(sx,sy,S.kw,1);cells.push({x,y,r,p});sum+=r;prevSum+=p;if(r<=3)top3++;vis+=r<=3?1:r<=10?.5:r<=20?.15:0}
+ const avg=sum/cells.length,pavg=prevSum/cells.length;
+ const W=640,H=480;const gx=x=>90+x*(W-180)/(n-1),gy=y=>60+y*(H-120)/(n-1);
+ const map=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Map ranking grid for ${KW[S.kw]}">
+<rect width="${W}" height="${H}" fill="light-dark(#EDE9E2,#231E1B)"/>
+<path d="M0 0 L150 0 C140 90 170 160 120 230 C90 300 150 380 110 480 L0 480Z" fill="light-dark(#CFE0EA,#1E2C36)"/>
+<path d="M150 0 C200 60 175 140 210 210 C240 270 205 330 230 400 C245 440 235 470 240 480 L270 480 C262 420 290 360 265 300 C240 240 280 170 240 100 C225 60 235 20 230 0Z" fill="light-dark(#CFE0EA,#1E2C36)"/>
+<g fill="none" stroke="light-dark(#FFFFFF,#3A302D)" stroke-width="6" stroke-linecap="round"><path d="M260 40 C380 60 470 50 640 70"/><path d="M300 470 C340 340 420 220 520 0"/><path d="M250 250 C380 240 500 270 640 250"/></g>
+<g fill="none" stroke="light-dark(#FFFFFF,#2E2624)" stroke-width="3"><path d="M300 150 L640 160"/><path d="M380 0 L400 480"/><path d="M470 0 L520 480"/><path d="M60 120 L130 140"/><path d="M40 330 L120 320"/></g>
+<g font-size="13" font-weight="700" fill="light-dark(#8A817C,#7E7570)"><text x="40" y="200">Clearwater</text><text x="40" y="420">St. Petersburg</text><text x="420" y="350">Tampa</text><text x="520" y="110">Temple Terrace</text><text x="165" y="460" fill="light-dark(#6E93AB,#5C7A8C)">Tampa Bay</text></g>
+${cells.map(({x,y,r,p})=>{const d=p-r;return `<g class="gp" data-cell="${x},${y},${r},${p}" tabindex="0"><circle cx="${gx(x)}" cy="${gy(y)}" r="${n>7?13:16}" fill="${rankCol(r)}" stroke="var(--card)" stroke-width="2"/><text x="${gx(x)}" y="${gy(y)+4.5}" text-anchor="middle" font-size="${n>7?11:12.5}" font-weight="800" fill="${r<=10&&r>3?'#1F1A19':'#FFF'}">${r>20?'20+':r}</text>${S.cmp&&d?`<text x="${gx(x)+15}" y="${gy(y)-11}" font-size="10" font-weight="800" fill="${d>0?'#1F8A55':'#C2463B'}">${d>0?'+'+d:d}</text>`:''}</g>`}).join('')}
+<g transform="translate(${gx((n-1)*3.2/6)},${gy((n-1)*3.6/6)})"><path d="M0 0 C-10 -14 -14 -20 -14 -27 a14 14 0 0 1 28 0 C14 -20 10 -14 0 0Z" fill="#1F1A19"/><circle cy="-27" r="5" fill="#FFF"/></g></svg>`;
+ const metrics=[['Average position',avg.toFixed(1),(pavg-avg).toFixed(1)+' better'],['Local visibility',Math.round(vis/cells.length*100)+'%','+7 pts'],['Top 3 coverage',`${top3} of ${cells.length}`,'+'+Math.max(1,Math.round(top3*.3))],['Since last scan',(pavg-avg>0?'▲ ':'▼ ')+Math.abs(pavg-avg).toFixed(1),'Dec 15 → Dec 22'],['Strongest area','Downtown Tampa','#1–2'],['Weakest area','Clearwater','#14–20+']];
+ return `<div class="seg" role="group" aria-label="Rankings view" style="align-self:flex-start"><button class="on">Map grid</button><button data-goto="keywords">Keywords</button></div>
+<div class="card pad row" style="gap:10px"><label class="sm"><span class="mut xs" style="display:block">Keyword</span><select class="in" id="kwsel">${KW.map((k,i)=>`<option value="${i}" ${S.kw===i?'selected':''}>${k}</option>`).join('')}</select></label><label class="sm"><span class="mut xs" style="display:block">Grid</span><select class="in" id="gridsel">${[5,7,9].map(g=>`<option ${S.grid===g?'selected':''} value="${g}">${g}×${g}</option>`).join('')}</select></label><label class="sm"><span class="mut xs" style="display:block">Radius</span><select class="in" id="radsel"><option>3 mi</option><option selected>5 mi</option><option>10 mi</option></select></label><label class="sm"><span class="mut xs" style="display:block">Competitor</span><select class="in"><option>None</option><option>Tampa Bay DJs</option><option>Elite Event DJ</option></select></label><label class="row sm" style="gap:8px;align-self:flex-end;min-height:38px"><input type="checkbox" class="tg" id="cmpt" ${S.cmp?'checked':''}>Compare with Dec 15</label><span class="sp"></span><div style="display:flex;flex-direction:column;align-items:flex-end;align-self:flex-end"><button class="btn p" id="runscan">${I('refresh')}Run new scan</button><span class="xs mut">Est. ${(S.grid*S.grid*.05).toFixed(2)} · weekly scans on Mondays</span></div></div>
+<div class="g2" style="grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)"><div class="card pad" style="display:flex;flex-direction:column;gap:10px"><div class="mapw" id="mapw">${S.scan==='load'?`<div style="aspect-ratio:4/3;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px"><div class="sk" style="width:60%;height:12px"></div><span class="sm mut">Scanning 49 points… about 40 seconds</span></div>`:S.scan==='err'?`<div class="empty" style="aspect-ratio:4/3"><span class="e" style="background:var(--redbg);color:var(--redd)">${I('alert',24)}</span><h2>Scan didn’t finish</h2><span class="mut sm">The ranking provider timed out. You weren’t charged.</span><button class="btn s" id="runscan2">Try again</button></div>`:map}</div><div class="legend"><span><i class="dot" style="background:#1F8A55"></i>1–3</span><span><i class="dot" style="background:#E0B020"></i>4–10</span><span><i class="dot" style="background:#E27D2E"></i>11–20</span><span><i class="dot" style="background:#C2463B"></i>20+</span><span class="sp"></span><span>Map illustration · tap a point for details</span></div></div>
+<div style="display:flex;flex-direction:column;gap:14px"><div class="card" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr))">${metrics.map(([t,v,d],i)=>`<div class="kpi" style="${i%2?'':'border-left:0;'}${i>1?'border-top:1px solid var(--line2)':''}"><span>${t}</span><b style="font-size:19px">${v}</b><span class="xs ${i===5?'dn':'up'}">${d}</span></div>`).join('')}</div>
+<div class="card pad" style="display:flex;flex-direction:column;gap:10px"><h2>What we found</h2><p style="margin:0" class="sm">You rank in the top 3 around downtown Tampa, but drop to #14 and below across the bay in Clearwater, where 3 competitors have their offices and more reviews mentioning the area.</p><h3>What we’ve prepared</h3>${[['A Clearwater wedding DJ page','Content · waiting for approval'],['Add Clearwater to your Google service areas','Needs your input'],['Ask Clearwater clients for reviews','Starts after approval']].map(([a,b])=>`<div class="row sm" style="flex-wrap:nowrap"><span class="ok" style="width:20px;height:20px;border-radius:50%;background:var(--redbg);color:var(--redd);display:flex;align-items:center;justify-content:center;flex:none">${I('right',12)}</span><span style="flex:1">${a}<span class="xs mut" style="display:block">${b}</span></span></div>`).join('')}<div class="row"><button class="btn s" id="errdemo">Show failed scan state</button></div></div></div></div>`;
+}
+function cellInfo(x,y,r,p){drawer(`Point ${+y+1}·${+x+1} · ${KW[S.kw]}`,`<div class="row"><span class="pill" style="background:${rankCol(+r)};color:#FFF;height:28px;font-size:14px">#${r}</span><span class="sm mut">was #${p} on Dec 15</span></div><h3>Who ranks here</h3>${[['Tampa Bay DJs',1,412],['Elite Event DJ',2,198],[CB.djkue.n,+r,128],['Spin City Events',+r+1,76]].sort((a,b)=>a[1]-b[1]).map(([n,rk,rv])=>`<div class="row sm" style="flex-wrap:nowrap;padding:8px 0;border-top:1px solid var(--line2)"><b style="width:30px">#${rk}</b><span style="flex:1;${n===CB.djkue.n?'font-weight:700;color:var(--redd)':''}">${n}</span><span class="mut">${rv} reviews</span></div>`).join('')}<span class="note">Rankings from a single search at this point on Dec 22. Demonstration data.</span>`)}
+function cKeywords(){
+ const K=[['wedding dj tampa','Tampa',1900,'High','High',2,4,3,'/wedding-dj','tracked'],['tampa wedding dj','Tampa',880,'High','High',3,5,4,'/wedding-dj','tracked'],['corporate event dj tampa','Tampa',320,'Med','High',4,7,2,'/corporate','almost'],['photo booth rental tampa','Tampa',1300,'High','High',6,9,2,'/photo-booth','almost'],['dj services clearwater','Clearwater',390,'Med','High',14,18,-3,'—','losing'],['wedding dj st petersburg','St. Petersburg',480,'Med','High',9,12,1,'/wedding-dj','almost'],['quinceañera dj tampa','Tampa',210,'Low','High',null,null,0,'—','rec'],['sweet 16 dj tampa','Tampa',140,'Low','High',null,null,0,'—','rec'],['uplighting rental tampa','Tampa',170,'Low','Med',null,null,0,'—','comp'],['wedding dj brandon fl','Brandon',260,'Low','High',null,null,0,'—','rec']];
+ const tabs=[['tracked','Tracked',6],['rec','Recommended',3],['almost','Almost top 3',3],['losing','Losing positions',1],['comp','Competitor opportunities',1]];
+ const f=S.kwtab;const rows=K.filter(k=>f==='tracked'?['tracked','almost','losing'].includes(k[9]):k[9]===f);
+ const why={'quinceañera dj tampa':'Competitors rank for it with thin pages. You’ve done 6 quinceañeras this year.','sweet 16 dj tampa':'Buyers search close to booking. Easy to rank with one page.','wedding dj brandon fl':'Brandon is inside your service area and has no strong local DJ page.','uplighting rental tampa':'Elite Event DJ ranks #2 with a single page. You already offer lighting.'};
+ return `${head('Keywords','DJ Kue Events · Tampa, FL',`<button class="btn">${I('plus')}Add keyword</button>`)}<div class="chips">${tabs.map(([k,t,n])=>`<button class="chip ${f===k?'on':''}" data-kwtab="${k}">${t} <i>${n}</i></button>`).join('')}</div>
+<div class="card" style="overflow:hidden"><div class="scroll"><table><thead><tr><th>Keyword</th><th>Location</th><th class="num">Monthly searches</th><th>Competition</th><th>Buying intent</th><th class="num">Map</th><th class="num">Organic</th><th class="num">Change</th><th>Target page</th><th>Tracking</th></tr></thead><tbody>${rows.map(k=>`<tr class="hov"><td><b>${k[0]}</b>${why[k[0]]?`<div class="xs mut" style="white-space:normal;max-width:300px">${why[k[0]]}</div>`:''}</td><td class="sm">${k[1]}</td><td class="num">${k[2].toLocaleString()}</td><td><span class="pill ${k[3]==='High'?'r':k[3]==='Med'?'a':'g'}">${k[3]}</span></td><td><span class="pill ${k[4]==='High'?'g':'a'}">${k[4]}</span></td><td class="num">${k[5]?`<span class="pill" style="background:${rankCol(k[5])};color:${k[5]>3&&k[5]<=10?'#1F1A19':'#FFF'}">#${k[5]}</span>`:'<span class="mut">—</span>'}</td><td class="num">${k[6]?'#'+k[6]:'—'}</td><td class="num">${k[5]?chg(k[7]):'—'}</td><td class="sm">${k[8]}</td><td>${k[9]==='rec'||k[9]==='comp'?`<button class="btn s" data-track="${esc(k[0])}">${I('plus',13)}Track · $0.24/mo</button>`:'<span class="pill g">Tracking</span>'}</td></tr>`).join('')}</tbody></table></div></div><span class="note">Search volumes are estimates. Up to 20 recommended keywords per client.</span>${demo}`;
+}
+function cProfile(c){
+ const L=[['Primary category','DJ service','DJ service','ok'],['Additional categories','Wedding service','Wedding service, Event planner? No: not offered','ok'],['Business description','DJ Kue Events provides DJ services.','Tampa Bay wedding and event DJ with lighting and photo booth packages…','prep'],['Services','DJ Services','5 verified services','need'],['Service areas','Tampa','Tampa, St. Petersburg, Clearwater?','input'],['Hours','Mon–Sun 9–9','Matches website','ok'],['Photos','14 · last added Aug','Add 8 from recent events','prep'],['Reviews','128 · 4.9★','1 reply waiting','need'],['Name, address, phone','Matches on 38 of 41 sites','Fix Yelp, Bing, Apple Maps','prep'],['Website link','djkueevents.com','Link to /wedding-dj with tracking','ok'],['Booking link','—','Couldn’t confirm a booking URL','unv']];
+ const st={ok:['Optimized','g'],prep:['Improvement prepared','b'],need:['Needs approval','r'],input:['Missing information','a'],unv:['Unable to verify','']};
+ if(c.auto==='disc')return `<div class="card"><div class="empty"><span class="e" style="background:var(--redbg);color:var(--redd)">${I('link',26)}</span><h2>Google profile disconnected</h2><span class="mut" style="max-width:420px">Reconnect so we can check the profile, prepare improvements and reply to reviews. Nothing changes on the profile until you approve it.</span><button class="btn p" id="reconnect2">Reconnect Google</button></div></div>`;
+ return `<div class="g2" style="grid-template-columns:minmax(0,1fr) minmax(0,1.5fr)"><div class="card pad" style="display:flex;flex-direction:column;gap:10px"><div style="height:110px;border-radius:10px;background:linear-gradient(135deg,#2A1A18,#5A2D29)" role="img" aria-label="Cover photo"></div><div class="row">${av(c,1)}<div><h2>${c.n}</h2><span class="sm mut">DJ service in Tampa, Florida</span></div></div><div class="row sm"><b>4.9</b><span style="color:#E0A21B">★★★★★</span><span class="mut">(128)</span></div><div class="row">${['Call','Directions','Website','Book'].map(t=>`<span class="chip" style="height:30px">${t}</span>`).join('')}</div><div><div class="row"><b class="sm" style="flex:1">Profile completeness</b><b class="sm">82%</b></div><div class="bar" style="margin-top:6px"><i style="width:82%"></i></div></div><span class="note">Preview of how the profile appears on Google.</span></div>
+<div class="card" style="overflow:hidden"><div class="ch"><h2 style="flex:1">Checklist</h2><span class="xs mut">We never suggest a category the business doesn’t offer.</span></div><div class="scroll"><table><thead><tr><th>Item</th><th>Current</th><th>Recommended</th><th>Status</th></tr></thead><tbody>${L.map(([a,b,cc,s])=>`<tr class="hov"><td><b class="sm">${a}</b></td><td class="sm" style="white-space:normal;max-width:180px">${b}</td><td class="sm" style="white-space:normal;max-width:220px">${cc}</td><td><span class="pill ${st[s][1]}">${st[s][0]}</span></td></tr>`).join('')}</tbody></table></div></div></div>`;
+}
+function cWebsite(c){
+ const items=[['Technical score','78','/100'],['Pages analyzed','31',''],['Critical issues','2',''],['Improvements prepared','7','']];
+ const chk=[['Missing service pages','2','Corporate DJ, Uplighting','a'],['Missing location pages','3','Clearwater, St. Petersburg, Brandon','a'],['Internal linking','5 opportunities','Prepared','b'],['Structured data','Added on 28 pages','3 pages missing','b'],['Page speed (mobile)','3 slow pages','Images too large','r'],['Indexing','30 of 31 indexed','/old-packages blocked','g'],['Mobile usability','No issues','','g']];
+ return `<div class="row"><span class="pill b">${I('web',12)}MotionGrove website</span><span class="xs mut">Custom-hosted sites get the same checks; changes are sent as a copy-paste guide or plugin update.</span></div><div class="kpis" style="grid-template-columns:repeat(4,minmax(0,1fr))">${items.map(([t,v,u],i)=>`<div class="kpi ${i===2?'hot':''}"><b>${v}<span style="font-size:14px;color:var(--mute);font-weight:600">${u}</span></b><span>${t}</span></div>`).join('')}</div>
+<div class="g2" style="grid-template-columns:minmax(0,1fr) minmax(0,1.5fr)"><div class="card list">${chk.map(([a,b,cc,col])=>`<div class="row" style="padding:12px 16px;flex-wrap:nowrap"><span class="dot" style="background:${col==='g'?'#1F8A55':col==='r'?'#C2463B':col==='a'?'#C98A1B':'#2F6FA8'}"></span><span style="flex:1"><b class="sm">${a}</b><span class="xs mut" style="display:block">${b}${cc?' · '+cc:''}</span></span></div>`).join('')}</div>
+<div class="card"><div class="ch"><h2 style="flex:1">Page editor · /wedding-dj</h2><div class="seg"><button class="on">Before / after</button><button>Website preview</button></div></div><div class="pad" style="display:flex;flex-direction:column;gap:12px">${[['Meta title','Wedding DJ','Wedding DJ in Tampa Bay | DJ Kue Events'],['Meta description','(missing)','Tampa wedding DJ with lighting and photo booth packages. 128 five-star reviews. Check your date in 2 minutes.'],['H1','Weddings','Tampa Bay Wedding DJ'],['Image alt text','IMG_2041.jpg','Couple’s first dance with DJ Kue lighting at a Tampa wedding'],['Internal links','0 links to /photo-booth','Add “add a photo booth” link in packages']].map(([t,a,b])=>`<div><h3 class="xs mut" style="margin-bottom:4px">${t}</h3><div class="cmp"><div class="sm"><small>BEFORE</small>${a}</div><div class="new sm"><small>AFTER</small>${b}</div></div></div>`).join('')}<div><h3 class="xs mut" style="margin-bottom:4px">Google preview</h3><div class="serp"><div class="u">https://djkueevents.com › wedding-dj</div><div class="t">Wedding DJ in Tampa Bay | DJ Kue Events</div><div class="d">Tampa wedding DJ with lighting and photo booth packages. 128 five-star reviews. Check your date in 2 minutes.</div></div></div><div class="acts"><span class="sp"></span><button class="btn">${I('edit')}Edit</button><button class="btn p" data-goto="approvals">Send to approvals</button></div></div></div></div>`;
+}
+function cReviews(c){
+ const k=[['4.9','Average rating'],['128','Total reviews'],['6','This month'],['+18%','Review growth'],['100%','Response rate'],['24','Requests sent'],['25%','Request conversion']];
+ const R=[['Marcus T.',3,'Music was great but setup started late and the lights were not what we discussed.','Hi Marcus, thank you for the honest feedback, and we’re sorry setup ran late…','wait'],['Ashley R.',5,'Best DJ we could have asked for. Dance floor was packed all night!','Thank you Ashley! Your crowd made it easy. Congratulations again!','sent'],['Jorge M.',5,'Professional and fun. The photo booth was a huge hit.','Thanks Jorge! So glad the booth was a hit with your guests.','sent']];
+ return `<div class="kpis" style="grid-template-columns:repeat(7,minmax(0,1fr))">${k.map(([v,t])=>`<div class="kpi"><b>${v}</b><span>${t}</span></div>`).join('')}</div>
+<div class="g2"><div class="card"><div class="ch"><h2 style="flex:1">Latest reviews</h2><span class="pill r">1 reply waiting</span></div><div class="list">${R.map(([n,s,t,rp,st])=>`<div class="pad" style="display:flex;flex-direction:column;gap:8px"><div class="row sm"><b>${n}</b><span style="color:#E0A21B">${'★'.repeat(s)}</span><span class="xs mut">Google</span><span class="sp"></span>${st==='wait'?'<span class="pill a">Reply prepared</span>':'<span class="pill g">Replied</span>'}</div><span class="sm">${t}</span><div style="background:var(--card2);border-radius:10px;padding:10px 12px" class="sm"><b class="xs mut" style="display:block">Your reply</b>${rp}</div>${st==='wait'?'<div class="row"><span class="sp"></span><button class="btn s">Edit</button><button class="btn s p" data-goto="approvals">Approve reply</button></div>':''}</div>`).join('')}</div></div>
+<div style="display:flex;flex-direction:column;gap:14px"><div class="card"><div class="ch"><h2 style="flex:1">Review requests</h2><input type="checkbox" class="tg" checked aria-label="Review requests on"></div><div class="pad" style="display:flex;flex-direction:column;gap:12px"><div class="row"><label class="sm" style="flex:1">Send<select class="in" style="width:100%;margin-top:4px"><option>After a completed event</option><option>After final payment</option></select></label><label class="sm" style="flex:1">Delay<select class="in" style="width:100%;margin-top:4px"><option>1 day after</option><option selected>2 days after</option><option>1 week after</option></select></label></div><div class="row"><span class="sm" style="flex:1">Channel</span><div class="seg"><button class="on">SMS</button><button>Email</button><button>Both</button></div></div><div style="background:var(--card2);border-radius:12px;padding:12px" class="sm"><b class="xs mut" style="display:block;margin-bottom:4px">Message preview</b>Hi Ashley, thanks for having DJ Kue at your wedding! Would you share a quick review? It helps other couples find us: g.page/r/djkue</div><div class="row sm"><span style="flex:1">Only customers with a completed event and no open complaint</span><span class="pill g">On</span></div><div class="row sm"><span style="flex:1">Monthly SMS spending limit</span><input class="in" style="width:90px" value="$15" aria-label="SMS limit"></div></div></div>
+<div class="card pad"><h2 style="margin-bottom:10px">Compared with competitors</h2>${[['Tampa Bay DJs',412,4.8],['Elite Event DJ',198,4.7],[c.n,128,4.9],['Spin City Events',76,4.6]].map(([n,v,r])=>`<div class="hb" style="grid-template-columns:130px minmax(0,1fr) 70px;margin-bottom:8px"><span class="sm" style="${n===c.n?'font-weight:700;color:var(--redd)':''}">${n}</span><div class="bar"><i style="width:${v/4.12}%;background:${n===c.n?'#B4514A':'var(--faint)'}"></i></div><span class="sm" style="text-align:right">${v} · ${r}★</span></div>`).join('')}</div></div></div>`;
+}
+function cComp(c){
+ const R=[[c.n,3.4,128,4.9,'+6','DJ service +1',5,'Yes','9','64%'],['Tampa Bay DJs',1.8,412,4.8,'+14','DJ service +4',9,'Yes','22','81%'],['Elite Event DJ',2.9,198,4.7,'+9','DJ service +3',8,'Yes','15','70%'],['Spin City Events',6.2,76,4.6,'+2','DJ service',3,'No','4','38%']];
+ const ahead=[['Reviews','Tampa Bay DJs gets 14 reviews a month vs your 6.','Review requests now go out 2 days after every event. Expect 10+/month.','Approved'],['Clearwater visibility','Two competitors have Clearwater pages and offices.','Clearwater wedding DJ page drafted.','Waiting for approval'],['Services listed','Competitors list 8–9 services; you list 1.','5 verified services prepared for your profile.','Waiting for approval'],['Uplighting searches','Elite Event DJ ranks #2 for “uplighting rental tampa”.','Uplighting service page planned for January.','Scheduled']];
+ return `<div class="card" style="overflow:hidden"><div class="ch"><h2 style="flex:1">Nearby competitors</h2><span class="xs mut">Within 10 miles · updated weekly</span></div><div class="scroll"><table><thead><tr><th>Business</th><th class="num">Map position</th><th class="num">Reviews</th><th class="num">Rating</th><th class="num">Reviews / mo</th><th>Categories</th><th class="num">Services</th><th>Website</th><th class="num">Keywords ranked</th><th class="num">Local visibility</th></tr></thead><tbody>${R.map((r,i)=>`<tr class="hov" ${i===0?'style="background:var(--redbg)"':''}><td><b>${r[0]}</b>${i===0?' <span class="pill r">You</span>':''}</td><td class="num">${r[1]}</td><td class="num">${r[2]}</td><td class="num">${r[3]}</td><td class="num">${r[4]}</td><td class="sm">${r[5]}</td><td class="num">${r[6]}</td><td>${r[7]}</td><td class="num">${r[8]}</td><td class="num">${r[9]}</td></tr>`).join('')}</tbody></table></div></div>
+<div class="card"><div class="ch"><h2>Where competitors are ahead</h2></div><div class="list">${ahead.map(([t,a,b,s])=>`<div class="pad" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) auto;gap:14px;align-items:center"><div><b>${t}</b><div class="sm mut">${a}</div></div><div class="sm row" style="flex-wrap:nowrap;align-items:flex-start"><span style="color:var(--grn)">${I('bolt')}</span><span><b class="xs mut" style="display:block">What we’ve prepared</b>${b}</span></div><span class="pill ${s==='Approved'?'g':s==='Scheduled'?'':'r'}">${s}</span></div>`).join('')}</div></div>`;
+}
+const CAL=[[2,'gbp','Google post: NYE party slots','pub'],[3,'ph','Upload 8 event photos','pub'],[5,'art','Blog: Tampa wedding venues guide','sch'],[7,'gbp','Google post: 2027 weddings','app'],[9,'cs','Case study: Hyde Park wedding','wait'],[10,'sv','Improve Corporate DJ page','draft'],[12,'loc','Clearwater location page','wait'],[14,'gbp','Google post: Corporate events','sch'],[16,'ph','Upload 6 photos','sch'],[17,'art','Blog: First dance songs 2027','draft'],[19,'gbp','Google post: Review highlight','fail'],[21,'loc','St. Petersburg page','draft'],[23,'cs','Case study: Sweet 16','draft'],[24,'gbp','Google post: Valentine’s','sch'],[27,'sv','Uplighting service page','draft'],[28,'ph','Upload 5 photos','sch']];
+const STL={draft:['Draft',''],wait:['Waiting for approval','r'],app:['Approved','b'],sch:['Scheduled','b'],pub:['Published','g'],fail:['Failed','r']};
+const CTY={gbp:'Google post',art:'Website article',cs:'Case study',ph:'Photo upload',sv:'Service page',loc:'Location page'};
+function cContent(c){
+ const days=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+ const cal=`<div class="cal">${days.map(d=>`<div class="hd">${d}</div>`).join('')}${Array.from({length:35},(_,i)=>{const d=i-0;const it=CAL.filter(x=>x[0]===d+1);return `<div style="${d>=30?'background:var(--card2)':''}"><span class="dn">${d<30?d+1:''}</span>${d<30?it.map(x=>`<button class="ci ${x[1]}" data-ci="${x[0]}">${x[3]==='fail'?I('alert',12):x[3]==='pub'?I('check',12):''}<span>${x[2]}</span></button>`).join(''):''}</div>`}).join('')}</div>`;
+ const list=`<div class="list">${CAL.map(x=>`<button class="row" data-ci="${x[0]}" style="padding:11px 18px;width:100%;border:0;background:transparent;text-align:left;flex-wrap:nowrap"><b style="width:56px" class="sm">Jan ${x[0]}</b><span class="ci ${x[1]}" style="width:auto">${CTY[x[1]]}</span><span style="flex:1">${x[2]}</span><span class="pill ${STL[x[3]][1]}">${STL[x[3]][0]}</span></button>`).join('')}</div>`;
+ return `<div class="row"><h2 style="flex:1">January 2027</h2><div class="legend">${Object.entries(CTY).map(([k,t])=>`<span><span class="ci ${k}" style="width:12px;height:12px;padding:0"></span>${t}</span>`).join('')}</div><div class="seg"><button data-calv="cal" class="${S.calv==='cal'?'on':''}">Calendar</button><button data-calv="list" class="${S.calv==='list'?'on':''}">List</button></div></div><div class="card" style="overflow:hidden">${S.calv==='cal'?`<div class="scroll"><div style="min-width:640px">${cal}</div></div>`:list}</div>`;
+}
+function contentEditor(d){const x=CAL.find(y=>y[0]==d);const c=CB.djkue;
+ drawer(`${CTY[x[1]]} · Jan ${x[0]}`,`<div class="row"><span class="pill ${STL[x[3]][1]}">${STL[x[3]][0]}</span>${x[3]==='fail'?'<span class="sm" style="color:var(--redd)">Google rejected the image size. Replace it and try again.</span>':''}</div><label class="sm" for="ct"><b>Title</b></label><input class="in" id="ct" value="${esc(x[2])}" style="width:100%"><label class="sm" for="cb2"><b>Text</b></label><textarea class="in" id="cb2" rows="5">Now booking ${x[2].includes('Valentine')?'Valentine’s parties':'2027 events'} across Tampa Bay. DJ, lighting and photo booth packages with one easy booking. Check your date in 2 minutes.</textarea><h3 class="sm mut">Live preview</h3><div class="card pad" style="box-shadow:none;display:flex;flex-direction:column;gap:8px"><div class="row">${av(c)}<b class="sm">${c.n}</b><span class="xs mut">Google post</span></div><div style="height:140px;border-radius:10px;background:linear-gradient(135deg,#3A2421,#B4514A)" role="img" aria-label="Post image"></div><b id="pvt">${esc(x[2])}</b><span class="sm" id="pvb"></span><span class="chip" style="align-self:flex-start">Book</span></div>`,`<button class="btn d" data-x>Delete</button><span class="sp"></span><button class="btn" data-x>Save draft</button><button class="btn p" id="csend">Send for approval</button>`);
+ const u=()=>{$('#pvt').textContent=$('#ct').value;$('#pvb').textContent=$('#cb2').value};$('#ct').oninput=u;$('#cb2').oninput=u;u();$('#csend').onclick=()=>{closeLayer();toast('Sent to Approvals')}}
+
+// ---------- SCREEN 11: automation ----------
+const MX=[['Website and profile checks','auto','Internal'],['Rank tracking scans (included)','auto','Internal'],['Prepare improvements and drafts','auto','Internal'],['Fix internal listing data','auto','Internal'],['Publish website changes','appr','Public'],['Update Google profile','appr','Public'],['Publish Google posts and articles','appr','Public'],['Reply to reviews','appr','Public'],['Send review requests to customers','appr','Customer message'],['Paid keyword tracking and scans','appr','Spending'],['Directory submissions (paid)','off','Spending']];
+function vAutomation(){
+ const set=(t,d,on,id)=>`<label class="set"><div><b>${t}</b><span class="sm mut">${d}</span></div><input type="checkbox" class="tg" ${on?'checked':''} id="${id}"></label>`;
+ return head('Automation settings','Applies to all clients unless a client has its own settings.',`<button class="btn ${S.pause?'p':'d'}" id="epause">${I(S.pause?'play':'pause')}${S.pause?'Resume all automation':'Emergency pause'}</button>`)+
+ (S.pause?`<div class="banner a">${I('pause')}<span><b>Paused for all 24 clients</b> since today 10:42 AM. Scheduled posts and changes are on hold.</span></div>`:'')+
+ `<div class="g2"><div style="display:flex;flex-direction:column;gap:18px"><div class="card">${set('SEO automation for all clients','Checks, research and drafts run in the background.',1,'s1')}${set('Set up new clients automatically','New clients assigned to SEO start onboarding right away.',1,'s2')}${set('Daily monitoring','Websites, profiles and reviews checked every morning.',1,'s3')}${set('Weekly optimization','Improvements prepared every Monday.',1,'s4')}${set('Monthly reports','Sent on the 1st to each client’s contact.',1,'s5')}${set('Prepare content','Drafts Google posts, articles and case studies.',1,'s6')}${set('Review management','Prepares replies and review requests.',1,'s7')}<div class="set"><div><b>Rank tracking frequency</b><span class="sm mut">Map grid scans per client</span></div><select class="in" id="rtf"><option>Weekly</option><option>Every 2 weeks</option><option>Monthly</option></select></div></div>
+<div class="card" style="overflow:hidden"><div class="ch"><h2 style="flex:1">Who decides</h2><span class="xs mut">Public changes, customer messages and spending always start at “Require approval”.</span></div><div class="scroll"><table class="mx"><thead><tr><th>Task</th><th>Type</th><th style="text-align:center">Automatic</th><th style="text-align:center">Require approval</th><th style="text-align:center">Disabled</th></tr></thead><tbody>${MX.map(([t,v,ty],i)=>`<tr><td><b class="sm">${t}</b></td><td><span class="pill ${ty==='Internal'?'':ty==='Spending'?'a':'b'}">${ty}</span></td>${['auto','appr','off'].map(o=>`<td style="text-align:center"><input type="radio" name="mx${i}" value="${o}" ${v===o?'checked':''} aria-label="${t}: ${o}" data-mx="${i}"></td>`).join('')}</tr>`).join('')}</tbody></table></div></div></div>
+<div style="display:flex;flex-direction:column;gap:18px"><div class="card"><div class="ch"><h2>Budget</h2></div><div class="pad" style="display:flex;flex-direction:column;gap:14px"><div><div class="row"><b class="sm" style="flex:1">Agency spending this month</b><b class="sm">$41.20 of $150</b></div><div class="bar" style="margin-top:6px"><i style="width:27%"></i></div></div><label class="row sm"><span style="flex:1">Agency-wide monthly cap</span><input class="in" id="cap" value="$150" style="width:100px"></label><label class="row sm"><span style="flex:1">Default per-client limit</span><input class="in" id="pcl" value="$10" style="width:100px"></label><label class="row sm"><span style="flex:1">When a limit is reached</span><select class="in"><option>Stop and ask me</option><option>Stop silently</option></select></label></div></div>
+<div class="card"><div class="ch"><h2 style="flex:1">Client overrides</h2><button class="btn s">${I('plus',14)}Add</button></div><div class="list">${[['kaleb','Publishes Google posts automatically','$20 limit'],['greenbelt','All automation paused','Paused by you · Dec 19'],['vision','Profile work on hold','Google disconnected']].map(([id,a,b])=>{const c=CB[id];return `<div class="row" style="padding:11px 16px;flex-wrap:nowrap">${av(c)}<span style="flex:1"><b class="sm">${c.n}</b><span class="xs mut" style="display:block">${a} · ${b}</span></span><button class="btn s q">Edit</button></div>`}).join('')}</div></div></div></div>`;
+}
+// ---------- SCREEN 12: reports ----------
+function vReports(){
+ const c=CB.djkue;
+ const paper=`<div class="paper"><div class="row" style="border-bottom:1px solid #EEE;padding-bottom:14px"><span class="row" style="gap:8px"><span style="width:28px;height:28px;border-radius:7px;background:#1F1A19;color:#FFF;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center">JM</span><b>Jazmin Media</b></span><span class="sp"></span><span class="row" style="gap:8px">${av(c)}<b>${c.n}</b></span></div>
+<div><span style="font-size:13px;color:#6B625E">December 2026 SEO report</span><h2 style="font-size:28px;font-weight:800;letter-spacing:-.02em;margin-top:4px">More people found you on Google this month</h2><p style="margin:8px 0 0;color:#4A4340">You now show in the top 3 on Google Maps for “wedding DJ Tampa” across most of the city. That brought 14 enquiries from search, 5 more than November.</p></div>
+<div class="rk"><div><b>14</b><span>Enquiries from Google</span></div><div><b>38</b><span>Calls from your profile</span></div><div><b>+6</b><span>New reviews (4.9★)</span></div><div><b>1,240</b><span>Website visits</span></div></div>
+<div><b>Where you show up on Google Maps</b><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:8px">${['November','December'].map((m,j)=>`<div style="background:#F6F4F1;border-radius:10px;padding:10px"><span style="font-size:12.5px;color:#6B625E">${m}</span><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin-top:6px">${Array.from({length:49},(_,i)=>{const r=rankAt(i%7,Math.floor(i/7),0,!j);return `<span style="aspect-ratio:1;border-radius:50%;background:${rankCol(r)}"></span>`}).join('')}</div></div>`).join('')}</div><span style="font-size:12.5px;color:#6B625E">Green means you’re in the top 3 when someone searches from that spot.</span></div>
+<div><b>What we did for you</b><ul style="margin:6px 0 0;padding-left:18px;color:#4A4340;font-size:14px;line-height:1.7"><li>Replied to all 6 new reviews</li><li>Fixed your business details on 3 directories</li><li>Rewrote your wedding page so it explains your packages clearly</li><li>Published 4 Google posts</li></ul></div>
+<div><b>Next month</b><p style="margin:6px 0 0;color:#4A4340;font-size:14px">Win more searches in Clearwater with a dedicated page and more local reviews.</p></div><span style="font-size:11.5px;color:#9A918B">Demonstration report</span></div>`;
+ const email=`<div class="paper" style="max-width:560px"><span class="sm" style="color:#6B625E">From: Jazmin Media · To: owner@djkueevents.com</span><h2>Your December results: 14 enquiries from Google</h2><p style="margin:0;color:#4A4340">Hi Kue, here’s your monthly summary. The short version: more people found you on Google Maps this month, and 6 new clients left reviews.</p><span class="btn p" style="align-self:flex-start">View full report</span></div>`;
+ return head('Client reports','Monthly reports your clients can understand in two minutes.',`<select class="in" aria-label="Client">${C.map(x=>`<option>${esc(x.n)}</option>`).join('')}</select><select class="in" aria-label="Month"><option>December 2026</option><option>November 2026</option></select>`)+
+ `<div class="g2" style="grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)"><div class="card pad" style="display:flex;flex-direction:column;gap:14px;background:var(--card2)"><div class="row"><div class="seg">${[['pdf','PDF'],['email','Email']].map(([k,t])=>`<button data-rep="${k}" class="${S.report===k?'on':''}">${t} preview</button>`).join('')}</div><span class="sp"></span><button class="btn" id="dlpdf">${I('dl')}Download PDF</button><button class="btn" id="copylink">${I('copy')}Copy share link</button></div>${S.report==='pdf'?paper:email}</div>
+<div style="display:flex;flex-direction:column;gap:18px"><div class="card"><div class="ch"><h2>Branding</h2></div><div class="pad" style="display:flex;flex-direction:column;gap:12px"><div class="row sm"><span style="flex:1">Agency logo</span><span class="chip">Jazmin Media</span></div><div class="row sm"><span style="flex:1">Show client logo</span><input type="checkbox" class="tg" checked aria-label="Show client logo"></div><div class="row sm"><span style="flex:1">Hide MotionGrove branding</span><input type="checkbox" class="tg" checked aria-label="White label"></div></div></div>
+<div class="card"><div class="ch"><h2>Scheduled delivery</h2></div><div class="pad" style="display:flex;flex-direction:column;gap:12px"><label class="row sm"><span style="flex:1">Send on</span><select class="in"><option>1st of each month</option><option>First Monday</option></select></label><label class="row sm"><span style="flex:1">Recipients</span><span class="chip">owner@djkueevents.com</span></label><label class="row sm"><span style="flex:1">I review before it sends</span><input type="checkbox" class="tg" checked aria-label="Review before sending"></label><div class="banner g sm">${I('check')}<span>Next report: Jan 1 for 24 clients.</span></div></div></div></div></div>`+demo;
+}
+// ---------- SCREEN 13: activity ----------
+const ACT=[['djkue','Replied to review from Ashley R.','Today 9:12 AM','Approved','Gvidas','—','Reply posted','Thank you Ashley!…',true],['kaleb','Updated Google profile hours','Today 8:40 AM','Automatic','—','Mon–Sun 9–6 → 9–9','Matches website',null,true],['mae','Tracked 12 keywords','Today 7:15 AM','Approved','Gvidas','$2.88/mo','First data Monday',null,false],['bigbang','Website check failed','Today 6:02 AM','Automatic','—','—','Retrying in 6 h',null,false],['djkue','Published Google post “NYE party slots”','Yesterday','Approved','Gvidas','—','214 views so far',null,true],['zz','Fixed address on Yelp and Bing','Yesterday','Automatic','—','Suite 12 → Ste 12','Consistent on 41 sites',null,true],['lumina','Map scan 7×7','Dec 20','Automatic','—','$0.00 (included)','Avg 7.8',null,false]];
+function activityList(id){
+ const rows=ACT.filter(a=>(!id||a[0]===id)&&(S.actf==='all'||(S.actf==='auto'?a[3]==='Automatic':a[3]==='Approved')));
+ return `<div class="row"><div class="seg">${[['all','All'],['auto','Automatic'],['appr','Approved by you']].map(([k,t])=>`<button data-actf="${k}" class="${S.actf===k?'on':''}">${t}</button>`).join('')}</div><span class="sp"></span><button class="btn s">${I('dl',14)}Export</button></div><div class="card pad"><div class="tl">${rows.length?rows.map((a,i)=>{const c=CB[a[0]];const fail=a[1].includes('failed');return `<div class="tli"><span class="d" style="background:${fail?'var(--redbg)':a[3]==='Automatic'?'var(--gry)':'var(--grnbg)'};color:${fail?'var(--redd)':a[3]==='Automatic'?'var(--ink2)':'var(--grn)'}">${I(fail?'alert':a[3]==='Automatic'?'cpu':'check',14)}</span><div style="display:flex;flex-direction:column;gap:6px"><div class="row" style="gap:8px">${av(c)}<b class="sm">${a[1]}</b><span class="xs mut">${c.n} · ${a[2]}</span><span class="sp"></span><span class="pill ${a[3]==='Automatic'?'':'g'}">${a[3]==='Automatic'?'Automatic':'Approved by '+a[4]}</span></div><div class="row xs mut" style="gap:14px"><span><b style="color:var(--ink2)">Change:</b> ${a[5]}</span><span><b style="color:var(--ink2)">Result:</b> ${a[6]}</span>${a[8]?`<button class="btn s q" data-undoact="${i}">${I('undo',13)}Undo</button>`:''}</div></div></div>`}).join(''):'<div class="empty"><h2>No activity yet</h2></div>'}</div></div>`;
+}
+function vActivity(){return head('Activity','Everything MotionGrove did, automatically or with your approval.',rangeSel())+activityList()+demo}
+// ---------- components ----------
+function vComponents(){
+ const a=A[1];
+ return head('Components','Reusable building blocks used across Client SEO. Names match the handoff spec.','')+
+ `<div class="g3">${[
+ ['Button','<div class="row"><button class="btn p">Primary</button><button class="btn">Secondary</button><button class="btn q">Quiet</button><button class="btn d">Danger</button><button class="btn s">Small</button></div>'],
+ ['Status pill','<div class="row"><span class="pill g">Running</span><span class="pill a">Paused</span><span class="pill r">Needs a fix</span><span class="pill b">Google profile</span><span class="pill o">Website</span><span class="pill">Draft</span></div>'],
+ ['Health ring',`<div class="row">${health(88)}${health(71)}${health(58)}</div>`],
+ ['Rank badge',`<div class="row">${[2,6,14,24].map(r=>`<span class="pill" style="background:${rankCol(r)};color:${r>3&&r<=10?'#1F1A19':'#FFF'}">#${r}</span>`).join('')}</div>`],
+ ['Sparkline',`<div class="row">${spark(C[0].sp,1)}${spark(C[3].sp,0)}</div>`],
+ ['Toggle',`<div class="row"><input type="checkbox" class="tg" checked aria-label="On"><input type="checkbox" class="tg" aria-label="Off"></div>`],
+ ['Segmented control','<div class="seg"><button class="on">30 days</button><button>90 days</button></div>'],
+ ['Filter chip','<div class="chips"><button class="chip on">All <i>14</i></button><button class="chip">Website <i>3</i></button></div>'],
+ ['Banner',`<div style="display:flex;flex-direction:column;gap:6px"><div class="banner g sm">${I('check')}Success</div><div class="banner a sm">${I('pause')}Paused</div><div class="banner r sm">${I('alert')}Error or disconnected</div></div>`],
+ ['Skeleton (loading)',`<div style="display:flex;flex-direction:column;gap:8px">${sk(14)}${sk(14,'70%')}${sk(40)}</div>`],
+ ['Empty state',`<div class="empty" style="padding:16px"><span class="e">${I('check',22)}</span><b>All caught up</b></div>`],
+ ['KPI',`<div class="kpi" style="border:0;padding:0"><b>47</b><span>Keywords in top 3</span></div>`]].map(([t,b])=>`<div class="card pad" style="display:flex;flex-direction:column;gap:12px"><h3 class="sm mut">${t}</h3>${b}</div>`).join('')}</div>
+<div class="card"><div class="ch"><h2>Approval detail</h2></div><div class="aqd">${detail(Object.assign({},a,{st:'pending'}))}</div></div>`;
+}
+// ---------- clients page ----------
+function vClients(){return head('Clients','24 businesses with SEO managed by your agency.',`${rangeSel()}<button class="btn p">${I('plus')}Add client</button>`)+clientTable()+demo}
+function vRankings(){S.ctab='rankings';location.replace('#client-djkue');return ''}
+function vKeywordsPage(){return `<div class="row"><a href="#client-djkue" class="sm mut row" style="gap:4px">${I('left',14)}DJ Kue Events</a></div>`+cKeywords()}
+function vContentPage(){return head('Content calendar','DJ Kue Events · drafts, approvals and scheduled posts.',`<select class="in" aria-label="Client">${C.map(x=>`<option>${esc(x.n)}</option>`).join('')}</select><button class="btn p">${I('plus')}New content</button>`)+cContent(CB.djkue)+demo}
+function vReviewsPage(){return head('Reviews','DJ Kue Events · ratings, replies and review requests.',`<select class="in" aria-label="Client">${C.map(x=>`<option>${esc(x.n)}</option>`).join('')}</select>`)+cReviews(CB.djkue)+demo}
+
+// ---------- render + events ----------
+let lastR='';
+function render(){
+ const r=route();nav();
+ const V={overview:vOverview,approvals:vApprovals,clients:vClients,client:vClient,rankings:vRankings,keywords:vKeywordsPage,content:vContentPage,reviews:vReviewsPage,reports:vReports,activity:vActivity,automation:vAutomation,components:vComponents}[r]||vOverview;
+ const v=$('#view');
+ if(r!==lastR&&r!=='rankings'){lastR=r;v.innerHTML=`<div style="display:flex;flex-direction:column;gap:16px">${sk(34,'40%')}${sk(76)}<div class="g2">${sk(260)}${sk(260)}</div></div>`;setTimeout(()=>{v.innerHTML=V();after();v.focus({preventScroll:true})},260);return}
+ v.innerHTML=V();after();
+}
+function after(){drawChart();const b=$('.bulk');if(b&&route()!=='approvals')b.remove()}
+const ro=new ResizeObserver(()=>drawChart());ro.observe(document.body);
+addEventListener('hashchange',()=>{$('#sb').classList.remove('open');S.det=false;window.scrollTo(0,0);render()});
+document.addEventListener('click',e=>{
+ const t=e.target.closest('button,a,[data-ai],g.gp,input');if(!t)return;const d=t.dataset;
+ if(t.id==='menu'){$('#sb').classList.toggle('open');return}
+ if(d.range){S.range=d.range;render();toast('Showing last '+t.textContent.toLowerCase());return}
+ if(d.metric){S.metric=d.metric;$$('[data-metric]').forEach(x=>x.classList.toggle('on',x===t));drawChart();return}
+ if(d.sort){S.sort=[d.sort,S.sort[0]===d.sort?-S.sort[1]:1];render();return}
+ if(d.exp){S.exp.has(d.exp)?S.exp.delete(d.exp):S.exp.add(d.exp);render();return}
+ if(d.tsel!==undefined&&t.type==='checkbox'){S.tsel[d.tsel]=t.checked;render();return}
+ if(t.id==='tall'){C.forEach(c=>S.tsel[c.id]=t.checked);render();return}
+ if(t.id==='attf'){S.tsel.att=!S.tsel.att;render();return}
+ if(t.id==='bulkc'){drawer('Bulk actions',`<span class="mut sm">${Object.keys(S.tsel).filter(x=>x!=='att'&&S.tsel[x]).length} clients selected</span>${['Run audit now','Pause automation','Resume automation','Generate reports','Export to CSV'].map(x=>`<button class="btn" data-x style="justify-content:flex-start">${x}</button>`).join('')}`);return}
+ if(t.id==='clrq'){S.q='';render();return}
+ if(d.cf){S.client=d.cf;S.filt='all'}
+ if(d.f){S.filt=d.f;S.client=''}
+ if(d.filt){S.filt=d.filt;render();return}
+ if(d.ai&&!e.target.closest('input')){S.cur=+d.ai;S.det=true;render();return}
+ if(t.id==='backq'){S.det=false;render();return}
+ if(d.asel&&t.type==='checkbox'){t.checked?S.sel.add(+d.asel):S.sel.delete(+d.asel);render();return}
+ if(t.id==='aall'){aVisible().filter(a=>a.st==='pending').forEach(a=>t.checked?S.sel.add(a.id):S.sel.delete(a.id));render();return}
+ if(t.id==='selroutine'){aVisible().filter(a=>a.st==='pending'&&!a.cost).forEach(a=>S.sel.add(a.id));render();toast('Selected free changes. Paid actions stay unselected.');return}
+ if(d.act){const a=A.find(x=>x.id==d.id);if(d.act==='approve')setSt([a.id],'approved');if(d.act==='reject')rejectModal([a.id]);if(d.act==='snooze')setSt([a.id],'snoozed');if(d.act==='edit')editApproval(a);return}
+ if(d.undo){A.find(a=>a.id==d.undo).st='pending';render();return}
+ if(t.id==='bclear'){S.sel.clear();render();return}
+ if(t.id==='bapprove'){const ids=[...S.sel];const cost=ids.reduce((s,id)=>s+A.find(a=>a.id===id).cost,0);if(cost){modal(`<h2>Approve ${ids.length} items?</h2><p class="sm" style="margin:0">This includes paid actions totalling <b>$${cost.toFixed(2)}/month</b>, charged to the agency card. ${ids.filter(id=>A.find(a=>a.id===id).pub).length} changes will be visible to the public.</p><div class="row"><span class="sp"></span><button class="btn" data-x>Cancel</button><button class="btn p" id="bconf">Approve · $${cost.toFixed(2)}/mo</button></div>`);$('#bconf').onclick=()=>{closeLayer();setSt(ids,'approved')}}else setSt(ids,'approved');return}
+ if(t.id==='breject'){rejectModal([...S.sel]);return}
+ if(t.id==='bsnooze'){setSt([...S.sel],'snoozed');return}
+ if(t.id==='resetq'){A.forEach(a=>a.st='pending');render();return}
+ if(d.ctab){S.ctab=d.ctab;if(location.hash!==t.getAttribute('href')){return}e.preventDefault();render();return}
+ if(d.goto){e.preventDefault();location.hash=d.goto;return}
+ if(t.id==='runaudit'){t.innerHTML=I('refresh')+'Running…';t.disabled=true;setTimeout(()=>{toast('Audit finished: 24 clients checked, 3 new improvements prepared');render()},1400);return}
+ if(t.id==='resume'||t.id==='cresume'){S.pause=false;if(t.id==='cresume')CB.greenbelt.auto='on';render();toast('Automation resumed');return}
+ if(t.id==='epause'){if(S.pause){S.pause=false;render();toast('Automation resumed for all clients');return}modal(`<h2>Pause all automation?</h2><p class="sm" style="margin:0">Nothing will be checked, prepared or published for any of your 24 clients until you resume. Scheduled posts stay on hold. Nothing is deleted.</p><div class="row"><span class="sp"></span><button class="btn" data-x>Cancel</button><button class="btn p" id="pconf">${I('pause')}Pause everything</button></div>`);$('#pconf').onclick=()=>{S.pause=true;closeLayer();render();toast('All automation paused')};return}
+ if(t.id==='reconnect'||t.id==='reconnect2'){modal(`<h2>Reconnect Google</h2><p class="sm" style="margin:0">You’ll be sent to Google to sign in as an owner or manager of Vision Memories. In this prototype we’ll simulate a successful connection.</p><div class="row"><span class="sp"></span><button class="btn" data-x>Cancel</button><button class="btn p" id="rconf">Continue to Google</button></div>`);$('#rconf').onclick=()=>{CB.vision.auto='on';CB.vision.att='';CB.vision.chk='Just now';closeLayer();render();toast('Google profile reconnected for Vision Memories')};return}
+ if(t.id==='retry'){t.textContent='Retrying…';setTimeout(()=>{CB.bigbang.auto='on';CB.bigbang.att='';render();toast('Website check passed for Big Bang Fotos')},1200);return}
+ if(t.id==='answer'){modal(`<h2>Does DJ Kue serve Clearwater?</h2><p class="sm" style="margin:0">We found 4 past events there. If yes, we’ll add it to the Google service areas and prepare a Clearwater page.</p><div class="row"><span class="sp"></span><button class="btn" data-x>Not sure, ask the client</button><button class="btn p" data-x id="yes">Yes, add it</button></div>`);$('#yes').onclick=()=>{closeLayer();toast('Thanks. Clearwater added to the plan.')};return}
+ if(t.id==='runscan'||t.id==='runscan2'){S.scan='load';render();setTimeout(()=>{S.scan='';render();toast('Scan finished · 49 points · $'+(S.grid*S.grid*.05).toFixed(2))},1500);return}
+ if(t.id==='errdemo'){S.scan='err';render();return}
+ if(t.id==='cmpt'){S.cmp=t.checked;render();return}
+ if(t.closest&&t.closest('g.gp')){const [x,y,r,p]=t.closest('g.gp').dataset.cell.split(',');cellInfo(x,y,r,p);return}
+ if(d.kwtab){S.kwtab=d.kwtab;render();return}
+ if(d.track){t.outerHTML='<span class="pill g">Tracking</span>';toast(`Now tracking “${d.track}”`);return}
+ if(d.calv){S.calv=d.calv;render();return}
+ if(d.ci){contentEditor(d.ci);return}
+ if(d.rep){S.report=d.rep;render();return}
+ if(t.id==='copylink'){navigator.clipboard?.writeText('https://reports.example.com/djkue/dec-2026').then(()=>toast('Share link copied'),()=>toast('Share link: reports.example.com/djkue/dec-2026'));return}
+ if(t.id==='dlpdf'){toast('In the app this downloads the PDF');return}
+ if(d.actf){S.actf=d.actf;render();return}
+ if(d.undoact){modal(`<h2>Undo this change?</h2><p class="sm" style="margin:0">We’ll restore the previous version and note it in Activity.</p><div class="row"><span class="sp"></span><button class="btn" data-x>Cancel</button><button class="btn p" data-x id="uconf">Undo change</button></div>`);$('#uconf').onclick=()=>toast('Change undone');return}
+ if(t.id==='bell'){drawer('Notifications',`${[['alert','Big Bang Fotos website check failed','2 h ago'],['inbox','3 new improvements ready','This morning'],['link','Vision Memories Google access lost','Dec 18']].map(([i,a,b])=>`<div class="row sm" style="flex-wrap:nowrap;padding:8px 0;border-top:1px solid var(--line2)">${I(i)}<span style="flex:1">${a}</span><span class="xs mut">${b}</span></div>`).join('')}`);return}
+});
+function rejectModal(ids){modal(`<h2>Reject ${ids.length>1?ids.length+' items':'this improvement'}?</h2><label class="sm" for="rr">Why? This helps us suggest better next time.</label><select class="in" id="rr"><option>Not accurate for this business</option><option>Client doesn’t want this</option><option>Wrong timing</option><option>Other</option></select><div class="row"><span class="sp"></span><button class="btn" data-x>Cancel</button><button class="btn d" id="rconf2">Reject</button></div>`);$('#rconf2').onclick=()=>{closeLayer();setSt(ids,'rejected')}}
+document.addEventListener('input',e=>{if(e.target.id==='cq'){S.q=e.target.value;const pos=e.target.selectionStart;render();const n=$('#cq');if(n){n.focus();n.setSelectionRange(pos,pos)}}if(e.target.id==='gsearch'&&route()==='clients'){S.q=e.target.value;render()}});
+document.addEventListener('change',e=>{const t=e.target;if(t.id==='cfilt'){S.client=t.value;render()}if(t.id==='kwsel'){S.kw=+t.value;render()}if(t.id==='gridsel'){S.grid=+t.value;render()}if(t.dataset.mx){toast('Saved: '+MX[t.dataset.mx][0]+' → '+(t.value==='auto'?'Automatic':t.value==='appr'?'Require approval':'Disabled'))}if(t.classList.contains('tg')&&!t.id.startsWith('cmp')){toast(t.checked?'Turned on':'Turned off')}});
+document.addEventListener('keydown',e=>{if(route()!=='approvals'||e.target.closest('input,textarea,select')||$('#layer').innerHTML)return;const vis=aVisible();const i=vis.findIndex(a=>a.id===S.cur);const a=vis[i];
+ if(e.key==='j'||e.key==='ArrowDown'){if(vis[i+1]){S.cur=vis[i+1].id;render()}e.preventDefault()}
+ else if(e.key==='k'||e.key==='ArrowUp'){if(vis[i-1]){S.cur=vis[i-1].id;render()}e.preventDefault()}
+ else if(a&&a.st==='pending'){if(e.key==='a')setSt([a.id],'approved');if(e.key==='r')rejectModal([a.id]);if(e.key==='s')setSt([a.id],'snoozed');if(e.key==='e')editApproval(a)}
+ if(e.key==='Escape')closeLayer()});
+addEventListener('claude:export',e=>e.detail.setRows('#view',A.map(a=>({Client:CB[a.c].n,Improvement:a.title,Type:TYPES[a.t][0],Priority:a.pri,Cost:a.costTxt||'None',Status:a.st}))));
+render();
+}
+</script>
+</body>
+</html>
