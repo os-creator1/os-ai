@@ -207,6 +207,20 @@ class UserAppearancePreferenceTest extends TestCase
         $this->assertLessThan(strpos($html, 'css/mocha.css?'), strpos($html, 'css/mocha-surfaces.css'));
     }
 
+    public function test_light_and_dark_users_do_not_download_the_mocha_stylesheets(): void
+    {
+        $tenant = $this->tenant(WorkspacePlanTier::Growth);
+        $this->authenticateAs($tenant[0]);
+
+        foreach (['light', 'dark', 'system'] as $value) {
+            $this->save($value)->assertOk();
+            $html = $this->hubHtml($tenant);
+
+            $this->assertDoesNotMatchRegularExpression('/<link[^>]+mocha[^>]*>/', $html, $value);
+            $this->assertStringContainsString('name="mg-mocha-styles"', $html, $value);
+        }
+    }
+
     public function test_every_page_offers_the_theme_picker_in_the_top_bar(): void
     {
         $tenant = $this->tenant(WorkspacePlanTier::Growth);

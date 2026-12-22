@@ -217,7 +217,9 @@ function generate() {
     for (const { file, blade } of sources()) {
         const raw = readFileSync(join(ROOT, file), 'utf8');
         const chunks = blade ? [...raw.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)].map((m) => maskBlade(m[1])) : [raw];
-        const rules = chunks.flatMap((c) => walk(blocks(stripComments(c))));
+        // A style block that defines its own Mocha (`mocha-layout` or `data-mg=mocha`) owns that screen's colours.
+        const rules = chunks.map(stripComments).filter((c) => !(blade && /mocha-layout|data-mg=["']?mocha/.test(c)))
+            .flatMap((c) => walk(blocks(c)));
         if (rules.length) sections.push(`/* ${file} */\n${rules.join('\n')}`);
     }
     return `/*

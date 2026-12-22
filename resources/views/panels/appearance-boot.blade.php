@@ -28,9 +28,33 @@
         try { document.dispatchEvent(new CustomEvent(name, { detail: detail })); } catch (e) {}
     }
 
+    // The Mocha stylesheets are only in the page for a Mocha user. Anyone else gets them here, once, in
+    // the place panels/styles reserves for them; `done` runs when they are ready to paint.
+    function loadMocha(done) {
+        var anchor = document.querySelector('meta[name="mg-mocha-styles"]');
+        if (!anchor || document.querySelector('link[data-mg-mocha]')) { done(); return; }
+        var sheets = JSON.parse(anchor.getAttribute('content'));
+        var waiting = sheets.length;
+        var settle = function () { if (--waiting === 0) { done(); } };
+        sheets.forEach(function (href) {
+            var link = document.createElement('link');
+            link.rel = 'stylesheet';
+            link.href = href;
+            link.setAttribute('data-mg-mocha', '');
+            link.onload = link.onerror = settle;
+            anchor.parentNode.insertBefore(link, anchor);
+        });
+    }
+
     function apply() {
         // An unset/light preference leaves the server-rendered shell untouched.
         if (pref === 'light' && !explicit) { return; }
+        if (pref === 'mocha' && explicit) { loadMocha(paint); return; }
+        paint();
+    }
+
+    // Reads the current choice, so a slow stylesheet can never paint over a newer selection.
+    function paint() {
         var mocha = pref === 'mocha';
         var dark = mocha || pref === 'dark' || (pref === 'system' && !!query && query.matches);
         root.classList.toggle('dark-layout', dark);
@@ -96,6 +120,7 @@
         preference: function () { return pref; },
         isDark: function () { return root.classList.contains('dark-layout'); },
         set: set,
+        preload: function () { loadMocha(function () {}); },
         choose: function (value) {
             if (values.indexOf(value) === -1) { return; }
             wanted = value;

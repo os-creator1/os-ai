@@ -95,6 +95,13 @@
             next.focus();
             choose(next.getAttribute('data-mg-value'));
         }, true);
+        // Fetch the Mocha stylesheets as soon as someone reaches for the picker, so choosing it paints at once.
+        ['pointerover', 'focusin'].forEach(function (type) {
+            document.addEventListener(type, function (event) {
+                var target = event.target.closest && event.target.closest('[data-mg-picker], .mg-theme-item');
+                if (target && window.MGAppearance) { window.MGAppearance.preload(); }
+            });
+        });
         document.addEventListener('mg:appearance', sync);
         document.addEventListener('mg:appearance-status', function (event) {
             [].forEach.call(document.querySelectorAll('[data-role="appearance-status"]'), function (status) {

@@ -72,7 +72,7 @@ final class Appearance
      * no server-side answer, so it starts as light and the head script corrects
      * it before first paint.
      */
-    public static function themeName(?Authenticatable $user): string
+    public static function themeAttribute(?Authenticatable $user): string
     {
         $preference = self::forUser($user);
 

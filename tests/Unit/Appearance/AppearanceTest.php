@@ -37,7 +37,7 @@ class AppearanceTest extends TestCase
         foreach (['light' => ['', 'light'], 'dark' => ['dark-layout', 'dark'], 'mocha' => ['dark-layout mocha-layout', 'mocha'], 'system' => ['', 'light']] as $value => [$class, $theme]) {
             $user->appearance = $value;
             $this->assertSame($class, Appearance::htmlClass($user), $value);
-            $this->assertSame($theme, Appearance::themeName($user), $value);
+            $this->assertSame($theme, Appearance::themeAttribute($user), $value);
         }
     }
 }

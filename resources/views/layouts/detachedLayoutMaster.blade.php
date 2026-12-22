@@ -7,7 +7,7 @@
         <!DOCTYPE html>
 <html class="loading {{($configData['theme'] === 'light') ? '' : $configData['layoutTheme'] }} {{ \App\Library\Appearance\Appearance::htmlClass(Auth::user()) }}"
       lang="@if(Session::has('locale')){{Session::get('locale')}}@else{{ config('app.locale') }}@endif"
-      data-mg="{{ \App\Library\Appearance\Appearance::themeName(Auth::user()) }}"
+      data-mg="{{ \App\Library\Appearance\Appearance::themeAttribute(Auth::user()) }}"
       data-textdirection="{{ env('MIX_CONTENT_DIRECTION') === 'rtl' ? 'rtl' : 'ltr' }}"
       @if($configData['theme'] === 'dark' || \App\Library\Appearance\Appearance::htmlClass(Auth::user()) !== '') data-layout="dark-layout" @endif>
 
