@@ -21,7 +21,7 @@
 @if($facts === null)
     <div class="card empty"><h2>Not audited yet</h2><div class="mut">The first audit runs automatically. You can also start it now.</div></div>
 @elseif($tab === 'overview')
-    <div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
+    <div class="kpis">
         @foreach(['Health score' => $row['health'], 'Avg map position' => $row['position'], 'Top-3 searches' => $row['tracked'] ? $row['top3'].' / '.$row['tracked'] : null,
             'Review requests (30 days)' => $row['requests'], 'Organic visits (30 days)' => $row['visits'], 'Organic enquiries (30 days)' => $row['enquiries']] as $label => $value)
             <div class="kpi"><b>{{ $value ?? '—' }}</b><span>{{ $label }}</span>@if($value === null)<span class="note">Not measured yet</span>@endif</div>
@@ -51,7 +51,7 @@
                     </select></td></tr>
                 @endforeach
             </tbody></table></div>
-            <label class="row" style="margin-top:12px">Monthly spending cap for this client (USD) <input class="in" type="number" step="0.01" min="0" name="monthly_cap" value="{{ $settings->monthly_cap_micros !== null ? $settings->monthly_cap_micros / 1000000 : '' }}" @disabled(! $maySpend)></label>
+            <label class="mgrow" style="margin-top:12px">Monthly spending cap for this client (USD) <input class="in" type="number" step="0.01" min="0" name="monthly_cap" value="{{ $settings->monthly_cap_micros !== null ? $settings->monthly_cap_micros / 1000000 : '' }}" @disabled(! $maySpend)></label>
             <button class="btn p" style="margin-top:12px">Save</button>
         </form>
     </div>
@@ -92,10 +92,10 @@
     <div class="card"><div class="ch"><h2>Map grid</h2></div><div class="pad">
         @if($scan)
             @php $sum = \App\Library\AgencySeo\GeoScanner::summary($scan->points); $prev = $previous ? \App\Library\AgencySeo\GeoScanner::summary($previous->points) : null; @endphp
-            <form method="GET" class="row" style="margin-bottom:10px"><input type="hidden" name="tab" value="rankings">
+            <form method="GET" class="mgrow" style="margin-bottom:10px"><input type="hidden" name="tab" value="rankings">
                 <select class="in" name="scan" aria-label="Scan" onchange="this.form.submit()">@foreach($scans as $s)<option value="{{ $s->id }}" @selected($s->id === $scan->id)>{{ $s->keyword }} · {{ $s->grid_size }}×{{ $s->grid_size }} · {{ $s->completed_at->format('M j, Y') }}</option>@endforeach</select></form>
             @include('customer.agency.seo._grid', ['scan' => $scan])
-            <div class="row sm" style="margin-top:10px">
+            <div class="mgrow sm" style="margin-top:10px">
                 <span>Average <b>{{ $sum['average'] ?? '—' }}</b></span><span>Top 3 <b>{{ $sum['top3'] === null ? '—' : $sum['top3'].'%' }}</b></span>
                 <span>Top 10 <b>{{ $sum['top10'] === null ? '—' : $sum['top10'].'%' }}</b></span><span>Visible <b>{{ $sum['found'] === null ? '—' : $sum['found'].'%' }}</b></span>
                 @if($prev && $prev['top3'] !== null && $sum['top3'] !== null)<span class="mut">Top 3 was {{ $prev['top3'] }}% on {{ $previous->completed_at->format('M j') }}</span>@endif
@@ -104,7 +104,7 @@
             <div class="empty"><div class="mut">No grid scan has been bought for this client.</div></div>
         @endif
         @if($geo['available'])
-            <form method="POST" action="{{ route('customer.workspaces.agency.seo.client.scan', [$agencyWorkspace->uid, $business->uid]) }}" class="row" style="margin-top:14px">@csrf
+            <form method="POST" action="{{ route('customer.workspaces.agency.seo.client.scan', [$agencyWorkspace->uid, $business->uid]) }}" class="mgrow" style="margin-top:14px">@csrf
                 <input class="in" name="keyword" required maxlength="100" placeholder="Search to scan" value="{{ $suggestions[0]['phrase'] ?? '' }}" aria-label="Search">
                 <select class="in" name="size" aria-label="Grid">@foreach($geo['costs'] as $size => $cost)<option value="{{ $size }}" @selected($size === 5)>{{ $size }}×{{ $size }} · {{ \App\Library\AgencySeo\AgencyBudget::money($cost) }}</option>@endforeach</select>
                 <select class="in" name="radius" aria-label="Radius">@foreach(\App\Library\AgencySeo\GeoScanner::RADII_KM as $r)<option value="{{ $r }}" @selected($r === 5)>{{ $r }} km radius</option>@endforeach</select>
@@ -153,7 +153,7 @@
                 <div class="empty"><div class="mut">No competitor is recorded. They are discovered from map-grid scans, or add one below.</div></div>
             @endforelse
         </div>
-        <form class="pad row" method="POST" action="{{ route('customer.workspaces.agency.seo.client.competitor', [$agencyWorkspace->uid, $business->uid]) }}">@csrf
+        <form class="pad mgrow" method="POST" action="{{ route('customer.workspaces.agency.seo.client.competitor', [$agencyWorkspace->uid, $business->uid]) }}">@csrf
             <input class="in" name="name" required maxlength="160" placeholder="Competitor name" aria-label="Competitor name"><input class="in" name="domain" maxlength="190" placeholder="Website (optional)" aria-label="Competitor website"><button class="btn p">Add</button></form>
     </div>
     <div class="card"><div class="ch"><h2>Where competitors are ahead</h2></div><div class="pad">
@@ -170,7 +170,7 @@
             }
         @endphp
         @forelse(array_slice($ahead, 0, 8, true) as $name => $n)
-            <div class="row"><span class="sp">{{ $name }}</span><span>ahead at {{ $n }} of {{ $scan->points->count() }} points</span></div>
+            <div class="mgrow"><span class="sp">{{ $name }}</span><span>ahead at {{ $n }} of {{ $scan->points->count() }} points</span></div>
         @empty
             <div class="mut">A comparison needs a map-grid scan. Categories, reviews and authority comparisons need a competitor data provider, which is not connected.</div>
         @endforelse

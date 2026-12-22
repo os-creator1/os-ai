@@ -10,7 +10,7 @@
     @forelse($clients as $id => $c)
         @php $report = $reports->get($id); $url = route('customer.workspaces.agency.seo.report', [$agencyWorkspace->uid, $c['business']->uid, 'month' => $month]); @endphp
         <div class="pad" data-report-row="{{ $c['business']->uid }}">
-            <div class="row">
+            <div class="mgrow">
                 @include('customer.agency.seo._avatar', ['business' => $c['business']])
                 <span class="sp"><b>{{ $c['business']->name }}</b><br><span class="mut sm">{{ $report ? 'Prepared '.$report->updated_at->format('M j').($report->share_expires_at ? ' · link valid to '.$report->share_expires_at->format('M j') : '') : 'Not prepared for this month' }}</span></span>
                 <a class="btn s" href="{{ $url }}">Preview and PDF</a>

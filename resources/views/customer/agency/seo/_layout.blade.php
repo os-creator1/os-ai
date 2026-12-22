@@ -22,6 +22,14 @@
         @endif
     </div>
 
+    <nav class="tabs" aria-label="Client SEO">
+        @foreach(['index' => 'Overview', 'approvals' => 'Approvals', 'clients' => 'Clients', 'rankings' => 'Rank tracking', 'keywords' => 'Keywords',
+            'content' => 'Content', 'reviews' => 'Reviews', 'reports' => 'Reports', 'activity' => 'Activity', 'automation' => 'Automation'] as $screen => $label)
+            @php $on = request()->routeIs('customer.workspaces.agency.seo.'.$screen) || ($screen === 'clients' && request()->routeIs('customer.workspaces.agency.seo.client')); @endphp
+            <a @class(['on' => $on]) @if($on) aria-current="page" @endif href="{{ route('customer.workspaces.agency.seo.'.$screen, [$agencyWorkspace->uid]) }}">{{ $label }}</a>
+        @endforeach
+    </nav>
+
     @if(session('message'))
         <div class="banner {{ ['success' => 'g', 'error' => 'r', 'warning' => 'a'][session('status')] ?? 'b' }}" role="status"><span>{{ session('message') }}</span></div>
     @endif

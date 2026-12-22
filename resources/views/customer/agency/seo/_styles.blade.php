@@ -17,7 +17,7 @@ html[data-mg=mocha] .mgseo{color-scheme:dark;--bg:#171312;--card:#211B19;--card2
 .mgseo .mut{color:var(--mute)}
 .mgseo .sm{font-size:13px}
 .mgseo .xs{font-size:12.5px}
-.mgseo .row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.mgseo .mgrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .mgseo .sp{flex:1}
 .mgseo .ph{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap}
 .mgseo .ph>div:first-child{flex:1 1 320px;display:flex;flex-direction:column;gap:5px}
@@ -205,6 +205,8 @@ html[data-mg=mocha] .mgseo{color-scheme:dark;--bg:#171312;--card:#211B19;--card2
 .mgseo .paper{padding:20px}
 .mgseo .paper .rk{grid-template-columns:repeat(2,minmax(0,1fr))}
 .mgseo .hb{grid-template-columns:96px minmax(0,1fr) 30px}}
+.mgseo .card{margin:0;background:var(--card);color:var(--ink)}
+@@media(min-width:1181px){.mgseo .kpi:nth-child(6n+1){border-left:0}.mgseo .kpi:nth-child(n+7){border-top:1px solid var(--line2)}}
 .mgseo .kpi b{color:var(--ink)}.mgseo .kpi.hot b{color:var(--redd)}
 .mgseo .seg a{display:inline-flex;align-items:center;height:32px;padding:0 11px;border-radius:8px;font-size:13.5px;font-weight:600;color:var(--mute)}
 .mgseo .seg a.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(31,26,25,.12)}

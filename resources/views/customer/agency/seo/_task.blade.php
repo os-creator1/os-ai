@@ -10,7 +10,7 @@
     $isSerp = in_array($task->action_type, ['website_meta', 'static_patch'], true);
     $manual = in_array($task->action_type, ['manual', 'manual_public'], true);
 @endphp
-<div class="row">
+<div class="mgrow">
     @include('customer.agency.seo._avatar', ['business' => $task->business])
     <div class="sp"><h2>{{ $task->title }}</h2><div class="mut sm">{{ $task->business->name }} · {{ ucfirst($task->priority) }} priority</div></div>
     @include('customer.agency.seo._status', ['status' => $task->status])
@@ -61,10 +61,10 @@
         <form method="POST" action="{{ $act('retry') }}">@csrf<button class="btn p">Review again</button></form>
     @endif
     @if(in_array($task->status, [TaskStatus::AwaitingApproval, TaskStatus::Blocked], true))
-        <form method="POST" action="{{ $act('snooze') }}" class="row">@csrf
+        <form method="POST" action="{{ $act('snooze') }}" class="mgrow">@csrf
             <select name="days" class="in" aria-label="Snooze for"><option value="7">1 week</option><option value="30">1 month</option><option value="90">3 months</option></select>
             <button class="btn" data-key-s>Snooze<span class="kbd">S</span></button></form>
-        <form method="POST" action="{{ $act('reject') }}" class="row">@csrf
+        <form method="POST" action="{{ $act('reject') }}" class="mgrow">@csrf
             <input class="in" name="reason" maxlength="200" placeholder="Reason (optional)" aria-label="Rejection reason">
             <button class="btn d" data-key-r>Reject<span class="kbd">R</span></button></form>
     @endif

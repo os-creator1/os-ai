@@ -23,10 +23,10 @@
     </table></div><div class="pad note">Public changes, customer messages and spending can never be automatic.</div></div>
     <div class="card"><div class="ch"><h2>Budget</h2></div><div class="pad">
         @php $cap = $settings->monthly_cap_micros; $used = $cap ? min(100, (int) round(100 * $spend['total'] / max(1, $cap))) : null; @endphp
-        <div class="row"><span>Spent <b>{{ \App\Library\AgencySeo\AgencyBudget::money($spend['actual']) }}</b></span><span>Reserved <b>{{ \App\Library\AgencySeo\AgencyBudget::money($spend['reserved']) }}</b></span>
+        <div class="mgrow"><span>Spent <b>{{ \App\Library\AgencySeo\AgencyBudget::money($spend['actual']) }}</b></span><span>Reserved <b>{{ \App\Library\AgencySeo\AgencyBudget::money($spend['reserved']) }}</b></span>
             @if($cap !== null)<span>Remaining <b>{{ \App\Library\AgencySeo\AgencyBudget::money(max(0, $cap - $spend['total'])) }}</b></span>@endif</div>
         @if($used !== null)<div class="bar" style="margin:8px 0"><i style="width:{{ $used }}%"></i></div>@if($used >= $settings->alert_threshold_percent)<div class="banner a"><span>Spending has reached {{ $used }}% of the agency cap.</span></div>@endif @endif
-        <div class="row" style="margin-top:10px">
+        <div class="mgrow" style="margin-top:10px">
             <label>Agency cap per month (USD) <input class="in" type="number" step="0.01" min="0" name="monthly_cap" value="{{ $cap !== null ? $cap / 1000000 : '' }}" @disabled(! $isOwner)></label>
             <label>Cap per client (USD) <input class="in" type="number" step="0.01" min="0" name="client_monthly_cap" value="{{ $settings->client_monthly_cap_micros !== null ? $settings->client_monthly_cap_micros / 1000000 : '' }}" @disabled(! $isOwner)></label>
             <label>Alert at (%) <input class="in" type="number" min="10" max="100" name="alert_threshold_percent" value="{{ $settings->alert_threshold_percent }}"></label>

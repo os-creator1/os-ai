@@ -13,7 +13,7 @@
     <div class="card empty"><div class="e">✓</div><h2>{{ $history ? 'No history yet' : 'You are all caught up' }}</h2>
         <div class="mut">{{ $history ? 'Decided items appear here.' : 'New items appear here after the next audit.' }}</div></div>
 @else
-    <div class="row">
+    <div class="mgrow">
         <div class="chips" role="group" aria-label="Filter">
             @foreach(['all' => 'All', 'high' => 'High priority', 'gbp' => 'Google profile', 'web' => 'Website', 'content' => 'Content & rankings', 'review' => 'Reviews', 'citation' => 'Listings', 'paid' => 'Paid'] as $key => $label)
                 <button type="button" class="chip {{ $key === 'all' ? 'on' : '' }}" data-filter="{{ $key }}">{{ $label }}

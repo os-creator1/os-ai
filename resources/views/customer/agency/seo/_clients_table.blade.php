@@ -21,7 +21,7 @@
                     @foreach($clients as $c)
                         <tr class="hov {{ $c['attention'] >= 100 ? 'attn' : '' }}" data-client-row="{{ $c['business']->uid }}" data-automation="{{ str_starts_with($c['automation'], 'Paused') ? 'Paused' : $c['automation'] }}" data-google="{{ $c['google'] }}">
                             <td><input type="checkbox" class="cb" name="clients[]" value="{{ $c['business']->uid }}" data-check="clients" aria-label="Select {{ $c['business']->name }}"></td>
-                            <td data-v="{{ $c['business']->name }}"><a class="row" style="flex-wrap:nowrap" href="{{ route('customer.workspaces.agency.seo.client', [$agencyWorkspace->uid, $c['business']->uid]) }}">@include('customer.agency.seo._avatar', ['business' => $c['business']]) <b>{{ $c['business']->name }}</b></a></td>
+                            <td data-v="{{ $c['business']->name }}"><a class="mgrow" style="flex-wrap:nowrap" href="{{ route('customer.workspaces.agency.seo.client', [$agencyWorkspace->uid, $c['business']->uid]) }}">@include('customer.agency.seo._avatar', ['business' => $c['business']]) <b>{{ $c['business']->name }}</b></a></td>
                             <td>{{ ['static' => 'Hosted site', 'builder' => 'MotionGrove', 'external' => 'External', 'none' => 'None'][$c['website']] ?? '—' }}</td>
                             <td data-v="{{ $c['health'] }}">@include('customer.agency.seo._ring', ['score' => $c['health']])</td>
                             <td class="num" data-v="{{ $c['position'] }}">{{ $c['position'] ?? '—' }}</td>
@@ -40,6 +40,6 @@
                 </tbody>
             </table>
         </div>
-        <div class="pad row" data-pager="clients"><span class="note" data-count></span><span class="sp"></span><button type="button" class="btn s" data-prev>Previous</button><button type="button" class="btn s" data-next>Next</button></div>
+        <div class="pad mgrow" data-pager="clients"><span class="note" data-count></span><span class="sp"></span><button type="button" class="btn s" data-prev>Previous</button><button type="button" class="btn s" data-next>Next</button></div>
     </form>
 </div>

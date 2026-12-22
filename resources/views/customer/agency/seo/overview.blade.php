@@ -14,7 +14,7 @@
     <div class="card empty"><h2>No clients yet</h2><div class="mut">Clients you manage appear here automatically and are audited.</div>
         <a class="btn p" href="{{ route('customer.workspaces.clients.index', [$agencyWorkspace->uid]) }}">Go to Clients</a></div>
 @else
-    <div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
+    <div class="kpis">
         @foreach($kpis as $label => $kpi)
             <div class="kpi {{ in_array($label, ['Waiting for approval', 'Need attention'], true) && $kpi['value'] ? 'hot' : '' }}" data-kpi="{{ $label }}">
                 <b>{{ $kpi['value'] ?? '—' }}</b><span>{{ $label }}</span>
