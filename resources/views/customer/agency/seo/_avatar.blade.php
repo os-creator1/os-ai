@@ -1,0 +1,1 @@
+<span class="av" style="background:{{ ['#B4514A', '#1F5682', '#17693F', '#A4520E', '#6B4E8F', '#2F6F73'][$business->id % 6] }}" aria-hidden="true">{{ mb_strtoupper(mb_substr($business->name, 0, 1).mb_substr((string) \Illuminate\Support\Str::after($business->name, ' '), 0, 1)) }}</span>

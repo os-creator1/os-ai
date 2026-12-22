@@ -52,7 +52,7 @@ class AgencySeoInsightsTest extends TestCase
         ]);
 
         $this->assertSame(['gbp_category', 'rank_drop', 'approve_google', 'almost_top3'], array_column($actions, 'key'));
-        $this->assertSame('Their main Google category is "Wedding photographer": change it to "Photo booth rental service" on Google', $actions[0]['text']);
+        $this->assertSame('Check whether "Wedding photographer" describes their main business. Keep it if accurate. Use secondary categories only for real additional services.', $actions[0]['text']);
         $this->assertStringStartsWith('"photo booth rental oakville" is #5 on the map', $actions[3]['text']);
     }
 

@@ -3,7 +3,7 @@
     Agency. Standalone on purpose: no app chrome, so "Print → Save as PDF" gives a clean, agency-branded page to send to
     the client. Every value is escaped Blade output; the accent colour is a validated #rrggbb or nothing.
 --}}
-@php $accent = $report['brand']['accent'] ?? '#2563eb'; @endphp
+@php $public = $public ?? false; $accent = $report['brand']['accent'] ?? '#2563eb'; @endphp
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -39,6 +39,7 @@
     </style>
 </head>
 <body>
+    @unless($public)
     <nav class="toolbar" aria-label="Report">
         <a href="{{ route('customer.workspaces.agency.seo.index', [$agencyWorkspace->uid]) }}">Back to Client SEO</a>
         <form method="GET" action="{{ route('customer.workspaces.agency.seo.report', [$agencyWorkspace->uid, $business->uid]) }}">
@@ -48,6 +49,8 @@
         </form>
         <button type="button" onclick="window.print()">Print or save as PDF</button>
     </nav>
+    @endunless
+    @if($public)<nav class="toolbar"><button type="button" onclick="window.print()">Print or save as PDF</button></nav>@endif
 
     <main class="page" data-page="agency-seo-report">
         <header>
@@ -55,6 +58,23 @@
             <h1>{{ $report['business_name'] }}</h1>
             <div class="muted">Local SEO report · {{ $report['month_label'] }}</div>
         </header>
+
+        @isset($report['summary'])
+            <section aria-labelledby="summary-heading">
+                <h2 id="summary-heading">Summary</h2>
+                <p>{{ $report['summary'] }}</p>
+                <div class="tiles">
+                    <div class="tile"><strong>{{ $report['traffic']['visits'] ?? '—' }}</strong> visits from search {{ $report['traffic']['visits'] === null ? '(not measured)' : '' }}</div>
+                    <div class="tile"><strong>{{ $report['traffic']['enquiries'] ?? '—' }}</strong> enquiries from search</div>
+                    <div class="tile"><strong>{{ $report['traffic']['bookings'] ?? '—' }}</strong> bookings from search</div>
+                    <div class="tile"><strong>{{ $report['health'] ?? '—' }}</strong> SEO health (checklist score)</div>
+                </div>
+                @if($report['completed_work'] !== [])
+                    <h2>Completed work</h2>
+                    <ul>@foreach($report['completed_work'] as $work)<li>{{ $work['title'] }}{{ $work['verified'] ? ' (verified)' : '' }}</li>@endforeach</ul>
+                @endif
+            </section>
+        @endisset
 
         <section aria-labelledby="done-heading">
             <h2 id="done-heading">What we did this month</h2>

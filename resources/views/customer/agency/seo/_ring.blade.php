@@ -1,0 +1,1 @@
+@if($score === null)<span class="mut">—</span>@else<span class="ring" style="--v:{{ $score }};--rc:{{ $score >= 80 ? '#1F8A55' : ($score >= 65 ? '#C98A1B' : '#C2463B') }}" title="SEO health {{ $score }} of 100"><i>{{ $score }}</i></span>@endif

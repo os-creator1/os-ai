@@ -586,9 +586,7 @@ final class CustomerMenuBuilder
         // (hasAgencyAuthority()); every write stays owner-only inside the managers.
         if ($agency->hasAgencyAuthority()) {
             // Client SEO: every managed client's local-SEO to-do list on one page.
-            $items[] = $this->item($user, 'agency-seo', 'Client SEO', 'trending-up', ['access_backend'], 'customer.workspaces.agency.seo.index', [$agency->uid], $current, [
-                'customer.workspaces.agency.seo.',
-            ]);
+            $items[] = $this->agencySeoItem($user, $agency->uid, $current);
             $items[] = $this->item($user, 'agency-saas-plans', 'SaaS Plans', 'list', ['access_backend'], 'customer.workspaces.agency.saas.plans', [$agency->uid], $current, [
                 'customer.workspaces.agency.saas.plans', 'customer.workspaces.agency.saas.plans.',
             ]);
@@ -1180,6 +1178,25 @@ final class CustomerMenuBuilder
         }
 
         return null;
+    }
+
+    /** Client SEO and its screens: one sidebar entry, the screens as its children. */
+    private function agencySeoItem(User $user, string $agencyUid, string $current): ?MenuItem
+    {
+        $screens = [
+            'index' => 'Overview', 'approvals' => 'Approvals', 'clients' => 'Clients', 'rankings' => 'Rank tracking', 'keywords' => 'Keywords',
+            'content' => 'Content', 'reviews' => 'Reviews', 'reports' => 'Reports', 'activity' => 'Activity', 'automation' => 'Automation',
+        ];
+        $children = [];
+        foreach ($screens as $screen => $label) {
+            $children[] = $this->item($user, 'agency-seo-'.$screen, $label, 'circle', ['access_backend'], 'customer.workspaces.agency.seo.'.$screen,
+                [$agencyUid], $current, ['customer.workspaces.agency.seo.'.$screen]);
+        }
+        $parent = $this->item($user, 'agency-seo', 'Client SEO', 'trending-up', ['access_backend'], 'customer.workspaces.agency.seo.index',
+            [$agencyUid], $current, ['customer.workspaces.agency.seo.']);
+
+        return $parent === null ? null
+            : new MenuItem($parent->key, $parent->label, $parent->url, $parent->icon, $parent->active, array_values(array_filter($children)));
     }
 
     /**

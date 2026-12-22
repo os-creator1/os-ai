@@ -38,26 +38,6 @@ class AgencySeoBoardController extends Controller
     ) {
     }
 
-    public function index(string $workspaceUid): View
-    {
-        $agency = $this->authorizedAgency($workspaceUid);
-        $rows = $this->board->rows($agency);
-        $businessIds = array_map(fn (array $row): int => (int) $row['business']->id, $rows);
-
-        $drafts = $businessIds === [] ? collect() : GbpPublishItem::query()
-            ->whereIn('business_id', $businessIds)->where('status', GbpPublishItem::STATUS_DRAFT)
-            ->with('asset')->orderBy('business_id')->orderBy('id')->limit(200)->get();
-
-        return view('customer.agency.seo-board', [
-            'agencyWorkspace' => $agency,
-            'rows' => $rows,
-            'drafts' => $drafts,
-            'businessNames' => collect($rows)->mapWithKeys(fn (array $row): array => [(int) $row['business']->id => (string) $row['business']->name])->all(),
-            'publishingEnabled' => GbpPublisher::enabled(),
-            'capped' => count($rows) >= AgencySeoBoard::MAX_BUSINESSES,
-        ]);
-    }
-
     /**
      * The printable monthly report for one managed client (?month=YYYY-MM, default last month). A Business that is not
      * a current client of this Agency is a 404, like every other refusal here.
