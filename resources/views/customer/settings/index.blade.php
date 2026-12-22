@@ -133,11 +133,11 @@
                         <div class="mg-appearance">
                             <span class="mg-settings-text">
                                 <span class="mg-settings-name" id="mg-appearance-label">Appearance</span>
-                                <span class="mg-appearance-desc">Light, dark, or follow your device. Applies to your own account on every device.</span>
+                                <span class="mg-appearance-desc">Light, dark, mocha, or follow your device. Applies to your own account on every device.</span>
                             </span>
                             <div class="mg-appearance-seg" role="radiogroup" aria-labelledby="mg-appearance-label"
                                  data-url="{{ route('user.account.appearance') }}">
-                                @foreach (['light' => ['Light', 'sun'], 'dark' => ['Dark', 'moon'], 'system' => ['System', 'monitor']] as $value => [$text, $icon])
+                                @foreach (['light' => ['Light', 'sun'], 'dark' => ['Dark', 'moon'], 'mocha' => ['Mocha', 'coffee'], 'system' => ['System', 'monitor']] as $value => [$text, $icon])
                                     <label class="mg-appearance-opt">
                                         <input type="radio" name="appearance" value="{{ $value }}" @checked($appearance === $value)>
                                         <span><x-ds-icon :name="$icon" size="15" aria-hidden="true" />{{ $text }}</span>
