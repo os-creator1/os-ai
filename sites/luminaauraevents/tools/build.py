@@ -59,7 +59,14 @@ def esc(s):
 
 
 def load(name):
-    return json.load(open(os.path.join(CONTENT, name + ".json"), encoding="utf-8"))
+    data = json.load(open(os.path.join(CONTENT, name + ".json"), encoding="utf-8"))
+    # Approved SEO title/description changes (Agency SEO). Kept apart from _seo.json so regenerating content keeps them.
+    overrides = os.path.join(CONTENT, "_seo_overrides.json")
+    if name == "_seo" and os.path.exists(overrides):
+        for slug, fields in json.load(open(overrides, encoding="utf-8")).items():
+            if slug in data:
+                data[slug].update(fields)
+    return data
 
 
 MEDIA = load("_media")

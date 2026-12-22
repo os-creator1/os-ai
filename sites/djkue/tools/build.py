@@ -33,7 +33,14 @@ BIZ = {
 
 
 def load(n):
-    return json.load(open(os.path.join(CONTENT, n + ".json"), encoding="utf-8"))
+    data = json.load(open(os.path.join(CONTENT, n + ".json"), encoding="utf-8"))
+    # Approved SEO title/description changes (Agency SEO). Kept apart from _seo.json so regenerating content keeps them.
+    overrides = os.path.join(CONTENT, "_seo_overrides.json")
+    if n == "_seo" and os.path.exists(overrides):
+        for slug, fields in json.load(open(overrides, encoding="utf-8")).items():
+            if slug in data:
+                data[slug].update(fields)
+    return data
 
 
 MEDIA, ALT, SEO, REVIEWS, LOCAL = load("_media"), load("_alt"), load("_seo"), load("_reviews"), load("_local")
