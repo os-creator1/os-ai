@@ -225,5 +225,6 @@ class PresetsTest extends TestCase
         app(GeoSchedule::class)->authorize($this->owner(), $this->agency(), $this->business(), ['photo booth toronto'], 3, 5, 'monthly');
         $this->assertSame(0, app(GeoSchedule::class)->runDue());
         $this->assertStringContainsString('platform monthly data limit', $this->auth(SpendGate::GEO_SCHEDULE)->last_error);
+        $this->assertTrue($this->auth(SpendGate::GEO_SCHEDULE)->next_run_at->lte(now()->addDay()), 'A refused scan is retried soon, not next month.');
     }
 }

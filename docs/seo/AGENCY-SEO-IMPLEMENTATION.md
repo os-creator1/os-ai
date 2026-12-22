@@ -8,7 +8,7 @@ Nothing here promises a ranking. Nothing was published to Google, sent to a cust
 ## Where it lives
 
 Agency → Client SEO, one sidebar entry with its screens as tabs: overview, approvals, clients, rank tracking, keywords, content, reviews, reports, activity,
-automation, and one workspace per client. Code: `app/Library/AgencySeo/`, `resources/views/customer/agency/seo/`.
+presets, automation, and one workspace per client. Code: `app/Library/AgencySeo/`, `resources/views/customer/agency/seo/`.
 Rules: `docs/seo/LOCAL-SEO-RULEBOOK.md`. Visual reference: `docs/seo/prototype/client-seo-prototype.html`.
 
 ## Requirements
@@ -20,7 +20,7 @@ against the real service**, so the first real connection of each one is still to
 |---|---|---|---|
 | 1 | One approval queue runs the agency | Built, Verified | Each item says whether it runs on approval, is blocked by a connection or switch, or is manual. |
 | 2 | Versioned SEO rules engine and rulebook | Built, Verified | Expert-research rules are marked apart from Google requirements. |
-| 3 | Design, Light/Dark/Mocha, mobile | Built, Verified | 1440px and 390px. |
+| 3 | Design, Light/Dark/Mocha, mobile | Built, Verified | 1440px and 390px. The global Mocha theme itself comes from PR 885; these screens key off its `mocha-layout` class, so merge 885 for Mocha to be selectable. |
 | 4 | Automatic onboarding and checklist | Built, Verified | Picked up by the hourly planner. |
 | 5 | Agency overview and client table | Built, Verified | Missing data shows as not measured. |
 | 6 | Automation lifecycle, pause, isolation | Built, Verified | |
@@ -29,7 +29,7 @@ against the real service**, so the first real connection of each one is still to
 | 9 | Keyword research | Needs setup | DataForSEO volume, difficulty, ad competition and ranking competitors, monthly, under an owner-authorized maximum. Keywords come from services and areas (up to 100). |
 | 10 | Search Console and GA4 | Needs setup | Read-only connect, property choice, daily sync, client screen and report. |
 | 11 | Map rank tracking | Needs setup | 3x3/5x5/7x7, radius, weekly or monthly schedule with a stated maximum, history table, competitors, weak-side recommendations. Organic and map positions per search come from the existing tracking package. |
-| 12 | Competitors | Partial, Verified with fakes | From ranking data and grid scans plus manual entries. No category, review-count or authority comparison. |
+| 12 | Competitors | Built, Verified with fakes | From ranking data, grid scans and manual entries. Primary and additional categories, rating and review count are compared using what Google Maps shows in the grid scans (no extra charge). No domain-authority or backlink comparison: no provider for it is connected. |
 | 13 | Content and 30-day calendar | Built, Verified | Weekly Google post, two articles a month, missing service pages, FAQ and booking sections, internal links from the home page, and location pages only where two or more described photos name the town. Free template drafts; optional AI rewrite. Templates are deliberately plain and worth editing. |
 | 14 | Review replies | Partial | Drafts name the service the reviewer mentioned when it matches a recorded one; otherwise a standard reply by rating. No AI replies. Totals and average rating are not shown. |
 | 15 | Website publishing | Partial, Verified | See the table below. Titles, descriptions, new pages and added sections: preview, approve, publish, verify, roll back. Site source files are never written. |
@@ -53,70 +53,143 @@ against the real service**, so the first real connection of each one is still to
 A site belongs to the client whose business phone matches it (or `business_uid` when pinned). A change that would alter
 a form, script or lead attribute is refused, and if applying an override ever fails the original page is served.
 
-## Running it
+## Presets
 
-1. Deploy, then `php artisan migrate --force` (`2027_03_20_100000`, `2027_03_22_100000`, `2027_03_23_100000`).
+Client SEO → Presets. Choose clients, a preset and optionally AI drafting and report email, **Preview cost**, then
+activate (agency owner only). The preview shows the estimate per client and the agency total, and activation is refused
+above your agency cap or the platform maximum. A preset only creates the same authorizations you could create by hand.
+
+| | Standard | Growth | Intensive |
+|---|---|---|---|
+| Tracked searches, checked weekly | 5 | 20 | 20 |
+| Map grids | 2 searches, 5x5, monthly | 3 searches, 5x5, monthly | 5 searches, 7x7, weekly |
+| Keyword and competitor research, monthly | 10 competitors | 10 competitors | 25 competitors |
+| Content preparation and monthly report | Automatic | Automatic | Automatic |
+
+Each client gets a monthly cap of its estimate plus a quarter. Anything that cannot start (no map position, a server
+switch off, no search area) is listed beside the client and retried by the daily audit. A service you stop by hand is
+not switched back on. **New clients:** save a preset with a per-client and a total maximum; only clients linked after
+that are set up automatically, and only while both maximums hold.
+
+Rank check frequency for one client (daily, weekly, two-weekly, monthly): client → Connections & spending. Weekly is the
+default for agency clients. Customers not managed by an agency keep their plan's cadence.
+
+## Setup guide
+
+### 1. Google Cloud APIs
+
+Use the Cloud project already approved for Business Profile. Enable: My Business Account Management, My Business
+Business Information, My Business Place Actions, Business Profile Performance, Google My Business API (posts, photos,
+reviews; needs Google's Business Profile access approval), Google Search Console, Google Analytics Data and Google
+Analytics Admin.
+
+### 2. OAuth
+
+On the existing web OAuth client add both redirect URIs:
+
+- `https://getmotiongrove.com/gbp/oauth/callback` (Business Profile)
+- `https://getmotiongrove.com/agency/seo/google/callback` (Search Console and Analytics)
+
+Scopes on the consent screen: `business.manage`, `webmasters.readonly`, `analytics.readonly`. Publish the consent
+screen; Google may require verification for the last two.
+
+### 3. DataForSEO
+
+Create an account, add credit, and use the API login and password (not the website password). Keyword research,
+competitor research, rank checks and map grids all bill this one account. Then run `php artisan seo:rank-sync-locations`
+once to load search areas.
+
+### 4. AI
+
+Optional. AI rewriting uses the existing AI gateway: `OPENAI_ACTIVE=true`, `OPENAI_API_KEY`, then
+`AGENCY_SEO_AI_CONTENT_ENABLED=true`, then tick AI drafting when activating a preset. Without it, drafts are templates.
+
+### 5. Forge environment variables
+
+```
+QUEUE_CONNECTION=database            # any real queue; "sync" would run audits inside the scheduler
+GOOGLE_BUSINESS_PROFILE_CLIENT_ID=
+GOOGLE_BUSINESS_PROFILE_CLIENT_SECRET=
+GOOGLE_BUSINESS_PROFILE_REDIRECT=https://getmotiongrove.com/gbp/oauth/callback
+AGENCY_SEO_GOOGLE_REDIRECT=https://getmotiongrove.com/agency/seo/google/callback
+DATAFORSEO_LOGIN=
+DATAFORSEO_PASSWORD=
+SEO_RANK_TRACKING_ENABLED=true
+AGENCY_SEO_RESEARCH_ENABLED=true
+AGENCY_SEO_GEO_GRID_ENABLED=true
+AGENCY_SEO_REPORT_EMAIL_ENABLED=false   # true to email client reports (uses the existing mail setup)
+AGENCY_SEO_AI_CONTENT_ENABLED=false
+AGENCY_SEO_GBP_WRITES_ENABLED=false     # true only after a test on one real profile
+GBP_PUBLISHING_ENABLED=false            # posts, photos, replies: same advice
+```
+
+Do **not** set `SEO_RANK_COST_PER_PAGE_MICROS`; it no longer exists. Prices default to the list prices below.
+
+**Platform spending maximums.** Defaults: $25 a month per agency workspace, $10 a day and $150 a month for the whole
+platform. Only these variables raise them, and nothing else does:
+
+```
+SEO_RANK_APPROVED_WORKSPACE_MONTHLY_CAP_MICROS=   # micro-USD: 150000000 is $150
+SEO_RANK_APPROVED_GLOBAL_DAILY_CAP_MICROS=
+SEO_RANK_APPROVED_GLOBAL_MONTHLY_CAP_MICROS=
+```
+
+At the defaults one agency fits about 61 Standard, 25 Growth or 8 Intensive clients. For 100 Growth clients with AI
+(about $118 a month) 150000000 / 25000000 / 200000000 is enough; for 100 Intensive with AI (about $316) use
+400000000 / 60000000 / 500000000. The global figures are shared with every other customer of the platform. Each value is
+also bounded in code ($2,000 workspace, $1,000 daily, $10,000 monthly).
+
+### 6. Scheduler and workers
+
+1. `php artisan migrate --force` (`2027_03_20_100000`, `2027_03_22_100000`, `2027_03_23_100000`, `2027_03_24_100000`).
 2. `php artisan config:cache`, `php artisan view:clear`, `php artisan queue:restart`.
-3. `php artisan schedule:run` every minute, and a worker for the `automation` queue (the existing schedule starts one).
+3. Forge scheduler: `php artisan schedule:run` every minute. It starts a worker for the `automation` queue each minute.
 
-Schedule: planner hourly, sweep every 5 minutes, scans daily 04:40, reports monthly, report email daily 09:15.
+Planner hourly, sweep every 5 minutes, scans daily 04:40, rank checks hourly, reports monthly, report email 09:15.
 Manual: `php artisan agency-seo:run plan|sweep|reports|scans|deliver`.
 
-## Settings
+### 7. Existing client onboarding
 
-Everything paid or public is off until set.
+For each client:
 
-| Variable | Effect |
-|---|---|
-| `DATAFORSEO_LOGIN`, `DATAFORSEO_PASSWORD` | Keyword research, rank tracking, grid scans. |
-| `SEO_RANK_COST_PER_PAGE_MICROS` | Set to `660`. The older default (600) underestimates the current list price of the first result page. |
-| `AGENCY_SEO_RESEARCH_ENABLED` | Paid keyword research. |
-| `AGENCY_SEO_GEO_GRID_ENABLED`, `AGENCY_SEO_GEO_COST_PER_POINT_MICROS` | Grid scans; default price 2000 (0.002 USD). |
-| `AGENCY_SEO_GBP_WRITES_ENABLED` | Sending approved profile edits to Google. |
-| `AGENCY_SEO_GOOGLE_REDIRECT` | `https://getmotiongrove.com/agency/seo/google/callback`. Required for Search Console and GA4. |
-| `AGENCY_SEO_GOOGLE_CLIENT_ID`, `..._SECRET` | Optional; fall back to the Business Profile OAuth client. |
-| `AGENCY_SEO_AI_CONTENT_ENABLED` | AI rewriting through the existing AI gateway (which also needs AI active). |
-| `AGENCY_SEO_REPORT_EMAIL_ENABLED` | Monthly report email; uses the existing mail setup. |
+1. It must be linked to the agency and its account must have a paid (not trial) plan that includes SEO rank tracking.
+   On a Core plan only 5 searches are tracked, whatever the preset says.
+2. Services, a city, a map position for the main location, phone and website saved; an email if reports are to be sent.
+3. Connect Business Profile, Search Console and Analytics (client → Connections & spending) with an account that has
+   access.
 
-Google posts and replies keep their existing publishing switch.
+Then, once for all of them: Client SEO → Presets → select → preview → activate, and save the approval for new clients.
+Audits start within an hour (40 clients per hour), or at once with **Run audit**.
 
-## What you authorize
+### 8. Outstanding manual requirements
 
-1. **Google Cloud project** (the one already approved for Business Profile): enable Search Console API, Google Analytics
-   Data API, Google Analytics Admin API, My Business Business Information API and My Business Place Actions API.
-2. **OAuth client**: add the redirect URI above and the scopes `webmasters.readonly` and `analytics.readonly`. Google
-   may require app verification for them.
-3. **Per client**: connect the Business Profile, Search Console and Analytics with an account that has access.
-4. **DataForSEO**: an account with credit.
-5. **Per client, as agency owner**: monthly maximums for research, grid scans and AI, and report recipients
-   (Client SEO → client → Connections & spending).
+- Your Google approvals, OAuth verification and each client's Google consent.
+- DataForSEO credit, and the first real call to each provider: **none has been made**; everything is tested with fakes.
+- Approving publications; setting primary category, name, address, service areas and special hours on Google by hand.
+- Pointing the domains of `djkue`, `weddingsbydaniel` and `luminaauraevents` at this app (or applying patches by hand).
+- Directory/citation submissions.
 
 ## Monthly cost
 
-DataForSEO list prices read from the official pricing pages on 2026-12-22: search volume Live $0.09 per request; Labs
-Live $0.012 per request + $0.00012 per item; Maps Live $0.002 per point; organic Standard $0.0012 first page +
-$0.0006 per further page; local finder Standard $0.0006. AI figures are this app's own upper estimates, not a price
-list. Google APIs and report email add no per-call fee here. Hosting is not included.
+DataForSEO list prices read from the official pricing pages on 2026-12-22: organic Standard $0.0012 for the first 10
+results + $0.0006 per further 10; local finder Standard $0.0006; Maps Live $0.002 per point; search volume Live $0.09
+per request; Labs Live $0.012 per request + $0.00012 per item. One weekly check of one search is $0.0072 (five checks
+counted per month). AI is this app's own maximum, not a price list. Hosting is not included.
 
-Per client per month:
+| Per client per month | Standard | Growth | Intensive |
+|---|---|---|---|
+| Rank checks | $0.18 | $0.72 | $0.72 |
+| Map grids | $0.10 | $0.15 | $2.13 |
+| Research | $0.13 | $0.13 | $0.13 |
+| **Total** | **$0.41** | **$1.00** | **$2.98** |
+| With AI drafting (at most $0.18) | $0.59 | $1.18 | $3.16 |
 
-| | Standard | Intensive |
-|---|---|---|
-| Keyword research | $0.13 | $0.13 |
-| Rank tracking, weekly | 5 searches, $0.18 | 20 searches, $0.72 |
-| Grid scans | 2 searches, 5x5 monthly, $0.10 | 5 searches, 7x7 weekly, $2.13 |
-| AI writing | at most $0.18 | at most $0.18 |
-| **Total** | **$0.59** | **$3.16** |
-
-| Clients | 5 | 10 | 25 | 50 | 100 |
+| Clients, without / with AI | 5 | 10 | 25 | 50 | 100 |
 |---|---|---|---|---|---|
-| Standard | $2.94 | $5.87 | $14.68 | $29.35 | $58.70 |
-| Intensive | $15.80 | $31.59 | $78.98 | $157.95 | $315.90 |
+| Standard | $2.04 / $2.94 | $4.07 / $5.87 | $10.18 / $14.68 | $20.36 / $29.36 | $40.72 / $58.72 |
+| Growth | $4.99 / $5.89 | $9.97 / $11.77 | $24.93 / $29.43 | $49.86 / $58.86 | $99.72 / $117.72 |
+| Intensive | $14.90 / $15.80 | $29.81 / $31.61 | $74.51 / $79.01 | $149.03 / $158.03 | $298.05 / $316.05 |
 
-Your existing plan limits on tracked searches, and every cap, still apply.
+## Pausing
 
-## Onboarding and pausing
-
-- Existing clients are audited by the next planner runs (40 per hour), or at once with **Run audit**.
-- A new client needs only to be linked. Missing details appear as items in Approvals.
-- **Automation → Pause everything** stops publishing, sending and buying. Each client also has its own Pause.
+**Automation → Pause everything** stops publishing, sending and buying. Each client also has its own Pause.

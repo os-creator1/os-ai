@@ -69,7 +69,8 @@ final class GeoSchedule
                 $cost = $this->scanner->cost($size);
                 $reason = $this->spend->refusal((int) $auth->agency_workspace_id, $business, SpendGate::GEO_SCHEDULE, $cost);
                 if ($reason !== null) {
-                    $auth->update(['last_error' => mb_substr($reason, 0, 250)]);
+                    // Tried again tomorrow (a daily platform ceiling clears overnight); a scan already bought is never repeated.
+                    $auth->update(['last_error' => mb_substr($reason, 0, 250), 'next_run_at' => now()->addDay()->startOfDay()]);
                     break;
                 }
                 $period = $weekly ? now()->format('o-W') : now()->format('Y-m');
