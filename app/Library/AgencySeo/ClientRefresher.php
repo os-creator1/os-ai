@@ -26,6 +26,8 @@ final class ClientRefresher
     public function drafts(AgencyClientWorkspaceRelationship $link, Business $business, ?array $facts = null): array
     {
         $facts ??= $this->facts->gather($business);
+        // Drafts belong to the agency that made them.
+        $facts['contents'] = array_values(array_filter($facts['contents'] ?? [], fn ($c) => (int) $c['agency_workspace_id'] === (int) $link->agency_workspace_id));
         $package = $this->context->decision((int) $link->agency_workspace_id, (int) $business->id, 'rank_tracking') === Permissions::DISABLED
             ? null : $this->packages->build($link, $business, $facts);
 
@@ -46,6 +48,8 @@ final class ClientRefresher
             return null;
         }
 
+        // The read-only work first, so the plan below sees it: the Google profile audit and the 30-day drafts.
+        $this->prepare($agency, $business, $link);
         $facts = $this->facts->gather($business);
         $counts = $this->sync($link, $business, $this->drafts($link, $business, $facts));
         $health = HealthScore::compute($facts);
@@ -63,6 +67,40 @@ final class ClientRefresher
         $this->snapshot($agencyId, $business, $facts, $health);
 
         return $counts;
+    }
+
+    private function prepare(Workspace $agency, Business $business, AgencyClientWorkspaceRelationship $link): void
+    {
+        $on = fn (string $key): bool => $this->context->decision((int) $agency->id, (int) $business->id, $key) === Permissions::AUTOMATIC;
+        $steps = [
+            'gbp_audit' => function () use ($business) {
+                $audit = app(Gbp\ProfileAudit::class);
+                $age = DB::table('agency_seo_gbp_audits')->where('business_id', $business->id)->value('fetched_at');
+                if ($age === null || \Illuminate\Support\Carbon::parse($age)->lt(now()->subDays(7))) {
+                    $audit->run($business);
+                }
+            },
+            'content_preparation' => fn () => app(Content\ContentCalendar::class)->prepare($agency, $business, (int) $link->id),
+            'website_audit' => fn () => app(Google\GoogleSeoSync::class)->sync($business),
+            'keyword_research' => function () use ($agency, $business) {
+                $research = app(Research\KeywordResearchRunner::class);
+                if ($research->available() && app(SpendGate::class)->active((int) $agency->id, (int) $business->id, SpendGate::KEYWORD_RESEARCH) !== null) {
+                    $research->run($agency, $business);
+                }
+            },
+        ];
+        foreach ($steps as $permission => $step) {
+            if (! $on($permission)) {
+                continue;
+            }
+            try {
+                $step();
+            } catch (ExecutionRefused $e) {
+                \Illuminate\Support\Facades\Log::info('Agency SEO step not run.', ['business_id' => $business->id, 'step' => $permission, 'reason' => $e->getMessage()]);
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('Agency SEO preparation step failed.', ['business_id' => $business->id, 'step' => $permission, 'exception' => $e::class]);
+            }
+        }
     }
 
     private function snapshot(int $agencyId, Business $business, array $facts, array $health): void

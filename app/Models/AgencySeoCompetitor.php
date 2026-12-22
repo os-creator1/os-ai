@@ -11,6 +11,7 @@ class AgencySeoCompetitor extends Model
     protected $guarded = [];
 
     protected $casts = [
+        'metrics' => 'array',
         'excluded' => 'boolean',
     ];
 }

@@ -7,7 +7,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * The agency's own spending limits on top of the platform's rank-tracking caps. Money is integer micro-USD. Spend is
- * read from the two places money is recorded: the rank provider ledger and the map-grid scans.
+ * read from the places money is recorded: the rank provider ledger, the map-grid scans and agency_seo_spend
+ * (keyword research, AI content and scheduled operations).
  */
 final class AgencyBudget
 {
@@ -26,10 +27,17 @@ final class AgencyBudget
             $scans->where('business_id', $businessId);
         }
 
+        $other = DB::table('agency_seo_spend')->where('agency_workspace_id', $agencyId)->where('status', '!=', 'released')
+            ->where('created_at', '>=', $start)->where('created_at', '<', $start->copy()->addMonth());
+        if ($businessId !== null) {
+            $other->where('business_id', $businessId);
+        }
+        $o = $other->selectRaw('coalesce(sum(case when status = \'spent\' then micros else 0 end), 0) as a, coalesce(sum(case when status = \'reserved\' then micros else 0 end), 0) as r')->first();
+
         $l = $ledger->selectRaw('coalesce(sum(actual_micros), 0) as a, coalesce(sum(case when actual_micros is null then reserved_micros else 0 end), 0) as r')->first();
         $s = $scans->selectRaw('coalesce(sum(actual_micros), 0) as a, coalesce(sum(case when actual_micros is null then reserved_micros else 0 end), 0) as r')->first();
-        $actual = (int) $l->a + (int) $s->a;
-        $reserved = (int) $l->r + (int) $s->r;
+        $actual = (int) $l->a + (int) $s->a + (int) $o->a;
+        $reserved = (int) $l->r + (int) $s->r + (int) $o->r;
 
         return ['actual' => $actual, 'reserved' => $reserved, 'total' => $actual + $reserved];
     }

@@ -19,7 +19,8 @@ use Illuminate\Validation\ValidationException;
  */
 final class Approvals
 {
-    public const LIMITS = ['seo_title' => 70, 'meta_description' => 160, 'title' => 70, 'description' => 160];
+    public const LIMITS = ['seo_title' => 70, 'meta_description' => 160, 'title' => 70, 'description' => 160, 'gbp_description' => 750,
+        'content_post' => 1500, 'content_page' => 20000];
 
     public function __construct(
         private readonly AgencySeoContext $context,
@@ -56,7 +57,7 @@ final class Approvals
         $claimed = AgencySeoTask::query()->whereKey($task->id)->where('status', TaskStatus::AwaitingApproval->value)
             ->where('input_hash', $task->input_hash)->update([
                 'status' => TaskStatus::Approved->value, 'approved_by_user_id' => $actor->id, 'approved_at' => now(),
-                'attempts' => 0, 'failure_reason' => null, 'scheduled_for' => null,
+                'attempts' => 0, 'failure_reason' => null, 'scheduled_for' => $this->calendarDate($task),
             ]);
         if ($claimed !== 1) {
             throw new ExecutionRefused('This item was already handled.');
@@ -66,6 +67,17 @@ final class Approvals
         RunAgencySeoTask::dispatch((int) $task->id);
 
         return $task->refresh();
+    }
+
+    /** Posts and articles wait for their calendar date; everything else runs as soon as it is approved. */
+    private function calendarDate(AgencySeoTask $task): ?Carbon
+    {
+        if ($task->action_type !== 'content' || ! in_array($task->payload['type'] ?? null, ['gbp_post', 'article'], true)) {
+            return null;
+        }
+        $on = Carbon::parse($task->payload['on'])->setTime(14, 0);
+
+        return $on->isFuture() ? $on : null;
     }
 
     /**

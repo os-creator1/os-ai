@@ -94,10 +94,27 @@ final class GeoScanner
         if (AgencySeoGeoScan::query()->where('idempotency_key', $key)->exists()) {
             throw new ExecutionRefused('This scan was already bought. Its results are on the client\'s Rankings tab.');
         }
+        [$answered, $total, $cost] = $this->buy((int) $task->agency_workspace_id, $business, (int) $task->relationship_id, $p, (int) $task->cost_micros, $key);
+        if ($answered === 0) {
+            throw new ExecutionRefused('The provider returned no results. Nothing was charged here; request the scan again.');
+        }
+
+        return ['status' => TaskStatus::Completed, 'message' => 'Scanned '.$answered.' of '.$total.' points.', 'cost' => $cost];
+    }
+
+    /**
+     * Buys one scan and stores it. Callers have checked authority and budget; the idempotency key makes a repeat fail
+     * on the unique index before anything is bought.
+     *
+     * @param  array{keyword: string, size: int, radius: int|float, lat: float, lng: float}  $p
+     * @return array{0: int, 1: int, 2: int} points answered, points asked, cost in micro-USD
+     */
+    public function buy(int $agencyId, Business $business, int $relationshipId, array $p, int $reserved, string $key): array
+    {
         $scan = AgencySeoGeoScan::query()->create([
-            'agency_workspace_id' => $task->agency_workspace_id, 'business_id' => $business->id, 'relationship_id' => $task->relationship_id, 'keyword' => $p['keyword'],
+            'agency_workspace_id' => $agencyId, 'business_id' => $business->id, 'relationship_id' => $relationshipId, 'keyword' => $p['keyword'],
             'grid_size' => $p['size'], 'radius_km' => $p['radius'], 'center_lat' => $p['lat'], 'center_lng' => $p['lng'],
-            'status' => 'running', 'reserved_micros' => $task->cost_micros, 'provider' => $this->provider->key(), 'idempotency_key' => $key,
+            'status' => 'running', 'reserved_micros' => $reserved, 'provider' => $this->provider->key(), 'idempotency_key' => $key,
         ]);
 
         $points = self::points((float) $p['lat'], (float) $p['lng'], (int) $p['size'], (float) $p['radius']);
@@ -121,24 +138,20 @@ final class GeoScanner
             $scan->points()->create([
                 'row' => $point['row'], 'col' => $point['col'], 'lat' => $point['lat'], 'lng' => $point['lng'],
                 'status' => $items === null ? 'unavailable' : ($position === null ? 'not_found' : 'found'), 'position' => $position,
-                'competitors' => $items === null ? null : json_encode(array_slice($items, 0, 3)),
+                'competitors' => $items === null ? null : array_slice($items, 0, 3),
             ]);
         }
 
-        $cost = (int) round($task->cost_micros * $answered / max(1, count($points)));
+        $cost = (int) round($reserved * $answered / max(1, count($points)));
         $scan->update(['status' => $answered === 0 ? 'failed' : 'completed', 'actual_micros' => $cost, 'completed_at' => now(),
             'failure_reason' => $answered < count($points) ? (count($points) - $answered).' points could not be read.' : null]);
 
         foreach (array_slice($seen, 0, 10, true) as $competitor => $domain) {
             AgencySeoCompetitor::query()->firstOrCreate(
-                ['agency_workspace_id' => $task->agency_workspace_id, 'business_id' => $business->id, 'name' => mb_substr($competitor, 0, 160)],
+                ['agency_workspace_id' => $agencyId, 'business_id' => $business->id, 'name' => mb_substr($competitor, 0, 160)],
                 ['domain' => $domain ? mb_substr($domain, 0, 190) : null, 'source' => 'scan', 'excluded' => false]);
         }
-        if ($answered === 0) {
-            throw new ExecutionRefused('The provider returned no results. Nothing was charged here; request the scan again.');
-        }
-
-        return ['status' => TaskStatus::Completed, 'message' => 'Scanned '.$answered.' of '.count($points).' points.', 'cost' => $cost];
+        return [$answered, count($points), $cost];
     }
 
     /** @return list<array{row: int, col: int, lat: float, lng: float}> */

@@ -45,7 +45,8 @@ class AgencySeoTask extends Model
     /** May the agency edit the proposed text before approving it? */
     public function editable(): bool
     {
-        return in_array($this->action_type, ['website_meta', 'static_patch'], true)
+        return in_array($this->action_type, ['website_meta', 'static_patch', 'site_meta', 'content'], true)
+            || ($this->action_type === 'gbp_profile' && ($this->payload['field'] ?? null) === 'gbp_description')
             || ($this->action_type === 'gbp_item' && ($this->payload['kind'] ?? null) !== 'photo');
     }
 

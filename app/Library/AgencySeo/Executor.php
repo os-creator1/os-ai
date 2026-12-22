@@ -2,6 +2,9 @@
 
 namespace App\Library\AgencySeo;
 
+use App\Library\AgencySeo\Content\ContentPublisher;
+use App\Library\AgencySeo\Gbp\ProfileWriter;
+use App\Library\AgencySeo\Sites\SitePublisher;
 use App\Library\GbpPublishing\GbpPublisher;
 use App\Library\Seo\Content\ArticleManager;
 use App\Library\Website\Seo\WebsitePageLastModified;
@@ -40,7 +43,10 @@ final class Executor
             'review_policy' => $this->reviewPolicy($task, $business, $approver),
             'rank_package' => $this->rankPackage($task, $business, $approver),
             'website_meta' => $this->websiteMeta($task, $business, $approver),
-            'static_patch' => ['status' => TaskStatus::Blocked, 'message' => 'Approved. Download the patch, commit it to the site, rebuild and deploy; it is verified automatically once live.'],
+            'site_meta' => $this->siteMeta($task, $business, $approver),
+            'static_patch' => ['status' => TaskStatus::Blocked, 'message' => 'Approved. MotionGrove does not serve this site: download the patch and deploy it where the site is hosted, or point its domain here. It is verified automatically once live.'],
+            'content' => app(ContentPublisher::class)->run($task, $business, $approver),
+            'gbp_profile' => app(ProfileWriter::class)->apply($task, $business),
             'article' => $this->article($task, $business, $approver),
             'manual', 'manual_public' => ['status' => TaskStatus::Blocked, 'message' => 'Approved. Complete the step shown, then mark it done.'],
             'geo_scan' => app(GeoScanner::class)->execute($task, $business),
@@ -78,6 +84,13 @@ final class Executor
 
                 return 'The article was archived and is no longer public.';
 
+            case 'content':
+            case 'site_meta':
+                return app(ContentPublisher::class)->rollback($task, $business, $actor);
+
+            case 'gbp_profile':
+                return app(ProfileWriter::class)->rollback($task, $business);
+
             default:
                 throw new ExecutionRefused('This change cannot be undone from here.');
         }
@@ -105,6 +118,19 @@ final class Executor
         return ['status' => TaskStatus::Scheduled, 'message' => GbpPublisher::enabled()
             ? 'Approved and queued for Google.'
             : 'Approved. Google publishing is switched off on this server, so it waits in the queue.'];
+    }
+
+    /** A title or description on a site MotionGrove serves: published at once, then read back from the public page. */
+    private function siteMeta(AgencySeoTask $task, Business $business, User $approver): array
+    {
+        $sites = app(SitePublisher::class);
+        $slug = $task->payload['slug'] === 'home' ? '/' : '/'.$task->payload['slug'];
+        $change = $sites->publish($business, $task->payload['site'], $slug, $task->payload['field'] === 'title' ? 'title' : 'description',
+            ['text' => trim((string) ($task->proposed_value['v'] ?? ''))], (int) $approver->id);
+        $verified = $sites->verify($change);
+
+        return ['status' => $verified ? TaskStatus::Verified : TaskStatus::Completed, 'rollback' => ['change' => $change->uid],
+            'message' => $verified ? 'Published and confirmed on the live page.' : 'Published. The live page has not been confirmed yet; it is re-checked automatically.'];
     }
 
     private function reviewPolicy(AgencySeoTask $task, Business $business, User $approver): array

@@ -137,7 +137,10 @@
             // FakeSeoRankProvider; nothing else depends on a vendor class.
             $this->app->singleton(\App\Library\Seo\Rank\Provider\SeoRankProvider::class, \App\Library\Seo\Rank\Provider\DataForSeoRankProvider::class);
             $this->app->singleton(\App\Library\AgencySeo\Geo\GeoRankProvider::class, \App\Library\AgencySeo\Geo\DataForSeoGeoProvider::class);
-            $this->app->singleton(\App\Library\Seo\Rank\SeoSearchConsoleReader::class, \App\Library\Seo\Rank\NullSeoSearchConsoleReader::class);
+            $this->app->singleton(\App\Library\Seo\Rank\SeoSearchConsoleReader::class, \App\Library\AgencySeo\Google\StoredSearchConsoleReader::class);
+            $this->app->bind(\App\Library\AgencySeo\Google\GoogleSeoClient::class, \App\Library\AgencySeo\Google\HttpGoogleSeoClient::class);
+            $this->app->bind(\App\Library\AgencySeo\Research\KeywordDataProvider::class, \App\Library\AgencySeo\Research\DataForSeoKeywordProvider::class);
+            $this->app->bind(\App\Library\AgencySeo\Gbp\GbpProfileClient::class, \App\Library\AgencySeo\Gbp\HttpGbpProfileClient::class);
 
             // Customer Experience Slice 3 §4.13 step 4 — the default
             // messaging-adapter binding, behind the adapter's own

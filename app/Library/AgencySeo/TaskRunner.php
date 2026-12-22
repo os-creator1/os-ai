@@ -167,8 +167,18 @@ final class TaskRunner
     public function verify(): void
     {
         $waiting = AgencySeoTask::query()->whereIn('status', [TaskStatus::Scheduled->value, TaskStatus::Blocked->value])
-            ->whereIn('action_type', ['gbp_item', 'static_patch'])->whereNotNull('executed_at')->limit(300)->get();
+            ->whereIn('action_type', ['gbp_item', 'static_patch', 'gbp_profile', 'content'])->whereNotNull('executed_at')->limit(300)->get();
         foreach ($waiting as $task) {
+            if ($task->action_type === 'gbp_profile') {
+                $this->verifyProfile($task);
+
+                continue;
+            }
+            if ($task->action_type === 'content') {
+                $this->verifyPost($task);
+
+                continue;
+            }
             if ($task->action_type === 'gbp_item') {
                 $item = GbpPublishItem::query()->where('business_id', $task->business_id)->where('uid', $task->payload['item'])->first();
                 if ($item?->status === GbpPublishItem::STATUS_PUBLISHED) {
@@ -181,6 +191,54 @@ final class TaskRunner
                 $task->update(['status' => TaskStatus::Verified, 'verified_at' => now(), 'failure_reason' => null]);
                 ActivityLog::task($task, 'verified', $task->title.' is live on the built page.', ['verification' => 'Read from the built page.']);
             }
+        }
+        $this->verifySites();
+    }
+
+    private function verifyProfile(AgencySeoTask $task): void
+    {
+        $business = Business::query()->find($task->business_id);
+        if ($task->status !== TaskStatus::Scheduled || $business === null) {
+            return;
+        }
+        try {
+            if (app(Gbp\ProfileWriter::class)->live($task, $business)) {
+                $task->update(['status' => TaskStatus::Verified, 'verified_at' => now(), 'failure_reason' => null]);
+                ActivityLog::task($task, 'verified', $task->title.' is visible on Google.', ['verification' => 'Read back from the profile.']);
+            } elseif ($task->executed_at?->lt(now()->subDays(14))) {
+                $this->finish($task, TaskStatus::Failed, 'Google still does not show this change after 14 days. It may have been declined; check the profile.');
+            }
+        } catch (Throwable $e) {
+            Log::warning('Agency SEO could not verify a profile change.', ['task' => $task->uid, 'exception' => $e::class]);
+        }
+    }
+
+    private function verifyPost(AgencySeoTask $task): void
+    {
+        $ref = (string) \Illuminate\Support\Facades\DB::table('agency_seo_contents')->where('uid', $task->payload['content'] ?? '')->value('published_ref');
+        if ($task->status !== TaskStatus::Scheduled || ! str_starts_with($ref, 'gbp:')) {
+            return;
+        }
+        $item = GbpPublishItem::query()->where('business_id', $task->business_id)->where('uid', substr($ref, 4))->first();
+        if ($item?->status === GbpPublishItem::STATUS_PUBLISHED) {
+            $task->update(['status' => TaskStatus::Verified, 'verified_at' => now(), 'failure_reason' => null]);
+            ActivityLog::task($task, 'verified', $task->title.' is published on Google.', ['verification' => 'Google accepted the post.']);
+        } elseif ($item === null || $item->status === GbpPublishItem::STATUS_FAILED) {
+            $this->finish($task, TaskStatus::Failed, 'Google did not accept it ('.($item?->failure_reason ?: 'item removed').').');
+        }
+    }
+
+    /** Published site changes not yet seen on the live page are read again. */
+    private function verifySites(): void
+    {
+        $sites = app(Sites\SitePublisher::class);
+        foreach (\App\Models\AgencySeoSiteChange::query()->where('status', 'published')->whereNull('verified_at')->orderBy('id')->limit(20)->get() as $change) {
+            if (! $sites->verify($change)) {
+                continue;
+            }
+            $task = AgencySeoTask::query()->where('business_id', $change->business_id)->where('status', TaskStatus::Completed->value)
+                ->whereIn('action_type', ['content', 'site_meta'])->get()->first(fn ($t) => ($t->rollback['change'] ?? null) === $change->uid);
+            $task?->update(['status' => TaskStatus::Verified, 'verified_at' => now(), 'failure_reason' => null]);
         }
     }
 }

@@ -3,6 +3,8 @@
 namespace App\Console\Commands;
 
 use App\Library\AgencySeo\AgencySeoContext;
+use App\Library\AgencySeo\GeoSchedule;
+use App\Library\AgencySeo\ReportDelivery;
 use App\Library\AgencySeo\MonthlyReports;
 use App\Library\AgencySeo\ScheduledPlanner;
 use App\Library\AgencySeo\TaskRunner;
@@ -16,7 +18,7 @@ use Throwable;
 /** The Agency SEO scheduler entry points: `plan` (queue due clients), `sweep` (retries, verification), `reports`. */
 class AgencySeoRun extends Command
 {
-    protected $signature = 'agency-seo:run {step : plan, sweep or reports}';
+    protected $signature = 'agency-seo:run {step : plan, sweep, reports, scans or deliver}';
 
     protected $description = 'Agency SEO automation: queue due client refreshes, run due tasks, or prepare monthly reports';
 
@@ -26,6 +28,8 @@ class AgencySeoRun extends Command
             'plan' => $this->done(app(ScheduledPlanner::class)->queueDue().' client refreshes queued.'),
             'sweep' => $this->done(app(TaskRunner::class)->sweep().' due tasks checked.'),
             'reports' => $this->done($this->reports().' monthly reports prepared.'),
+            'scans' => $this->done(app(GeoSchedule::class)->runDue().' scheduled map scans bought.'),
+            'deliver' => $this->done(app(ReportDelivery::class)->deliver().' reports emailed.'),
             default => self::INVALID,
         };
     }

@@ -84,7 +84,7 @@ deliberately not quoted here.
 ### GBP-WEBSITE
 
 * Category: gbp · Priority: high · Risk: low · Confidence: high
-* Authority: Google requirement · Applies to: All local service businesses · Last reviewed: 2026-12-22
+* Authority: Google policy · Applies to: All local service businesses · Last reviewed: 2026-12-22
 * Reason: The profile should link to the business's own current website.
 * Evidence: Google's guidelines require accurate business information, including the website.
 * Expected benefit: Visitors from the profile reach the right site.
@@ -117,7 +117,7 @@ deliberately not quoted here.
 ### REV-AUTO
 
 * Category: review · Priority: high · Risk: medium · Confidence: high
-* Authority: Google requirement · Applies to: All local service businesses · Last reviewed: 2026-12-22
+* Authority: Google policy · Applies to: All local service businesses · Last reviewed: 2026-12-22
 * Reason: A steady flow of reviews from all customers, asked the same way, with no incentive and no filtering.
 * Evidence: Whitespark 2026: review quantity, recency and a sustained influx are top factors. Google bans incentives and selective solicitation.
 * Expected benefit: A sustained, honest stream of new reviews.
@@ -128,7 +128,7 @@ deliberately not quoted here.
 ### REV-REPLY
 
 * Category: review · Priority: normal · Risk: low · Confidence: high
-* Authority: Google requirement · Applies to: All local service businesses · Last reviewed: 2026-12-22
+* Authority: Google policy · Applies to: All local service businesses · Last reviewed: 2026-12-22
 * Reason: Replying shows future customers the business listens. Replies may only be published with the owner's prior consent.
 * Evidence: Business Profile API policy requires prior specific and express consent for review replies.
 * Expected benefit: A higher response rate.
@@ -216,7 +216,7 @@ deliberately not quoted here.
 ### WEB-ALT
 
 * Category: web · Priority: low · Risk: low · Confidence: high
-* Authority: Google requirement · Applies to: All local service businesses · Last reviewed: 2026-12-22
+* Authority: Google policy · Applies to: All local service businesses · Last reviewed: 2026-12-22
 * Reason: Alt text describes images to screen readers and search engines.
 * Evidence: Google image guidance asks for descriptive alt text without keyword stuffing.
 * Expected benefit: Accessibility and image understanding.
@@ -238,7 +238,7 @@ deliberately not quoted here.
 ### WEB-TECH
 
 * Category: web · Priority: high · Risk: low · Confidence: high
-* Authority: Google requirement · Applies to: All local service businesses · Last reviewed: 2026-12-22
+* Authority: Google policy · Applies to: All local service businesses · Last reviewed: 2026-12-22
 * Reason: Pages that fail, are blocked from indexing or link to nothing cannot perform.
 * Evidence: Google Search technical requirements.
 * Expected benefit: Pages can be found and used.
@@ -260,7 +260,7 @@ deliberately not quoted here.
 ### CONT-ARTICLE
 
 * Category: content · Priority: low · Risk: medium · Confidence: high
-* Authority: Google requirement · Applies to: All local service businesses · Last reviewed: 2026-12-22
+* Authority: Google policy · Applies to: All local service businesses · Last reviewed: 2026-12-22
 * Reason: Helpful articles answer real buying questions. Mass-produced pages are spam.
 * Evidence: Google scaled content abuse policy.
 * Expected benefit: More useful entry points from search.
@@ -279,10 +279,175 @@ deliberately not quoted here.
 * Corrective action: Correct the listing on the directory.
 * Source: https://whitespark.ca/local-search-ranking-factors/
 
+### GBP-DESCRIPTION
+
+* Category: gbp · Priority: normal · Risk: low · Confidence: high
+* Authority: Google policy · Applies to: All local service businesses · Last reviewed: 2026-12-22
+* Reason: The description tells people what the business does. It is not a ranking factor to stuff with keywords.
+* Evidence: Google allows up to 750 characters, no links or promotions.
+* Expected benefit: Clearer profile for people comparing providers.
+* Required permission: Approval of the text
+* Corrective action: Approve or edit the description.
+* Source: https://support.google.com/business/answer/3038177
+
+### GBP-PHONE
+
+* Category: gbp · Priority: high · Risk: medium · Confidence: high
+* Authority: Google policy · Applies to: All local service businesses · Last reviewed: 2026-12-22
+* Reason: Customers must reach the real business; conflicting numbers lose enquiries.
+* Evidence: Google requires accurate business information.
+* Expected benefit: Calls reach the business.
+* Required permission: Approval of the change
+* Corrective action: Send the recorded phone number.
+* Source: https://support.google.com/business/answer/3038177
+
+### GBP-SPECIAL-HOURS
+
+* Category: gbp · Priority: normal · Risk: low · Confidence: high
+* Authority: Google policy · Applies to: All local service businesses · Last reviewed: 2026-12-22
+* Reason: Wrong holiday hours send customers to a closed business.
+* Evidence: Google recommends setting special hours for holidays.
+* Expected benefit: Accurate holiday hours.
+* Required permission: Manual: only the business knows
+* Corrective action: Set or confirm special hours.
+* Source: https://support.google.com/business/answer/3038177
+
+### GBP-APPOINTMENT
+
+* Category: gbp · Priority: normal · Risk: low · Confidence: medium
+* Authority: Expert research · Applies to: All local service businesses · Last reviewed: 2026-12-22
+* Reason: A booking link gives searchers a direct way to act.
+* Evidence: Recommended profile completeness; no ranking claim.
+* Expected benefit: Easier booking from the profile.
+* Required permission: Approval of the link
+* Corrective action: Add the booking link.
+* Source: https://whitespark.ca/local-search-ranking-factors/
+
+### GBP-AREAS
+
+* Category: gbp · Priority: normal · Risk: low · Confidence: high
+* Authority: Google policy · Applies to: All local service businesses · Last reviewed: 2026-12-22
+* Reason: Service-area businesses should state the areas they really serve.
+* Evidence: Google allows up to 20 service areas; they do not extend ranking radius.
+* Expected benefit: Customers see that the business comes to them.
+* Required permission: Manual on Google
+* Corrective action: Add the real service areas.
+* Source: https://support.google.com/business/answer/3038177
+
+### GBP-PHOTOS
+
+* Category: gbp · Priority: low · Risk: low · Confidence: medium
+* Authority: Expert research · Applies to: All local service businesses · Last reviewed: 2026-12-22
+* Reason: Recent real photos help people choose.
+* Evidence: Google recommends adding photos of real work; frequency is not a proven ranking factor.
+* Expected benefit: A more convincing profile.
+* Required permission: Real photos from the business
+* Corrective action: Upload recent event photos.
+* Source: https://support.google.com/business/answer/3038177
+
+### GBP-DUPLICATE
+
+* Category: gbp · Priority: high · Risk: medium · Confidence: high
+* Authority: Google policy · Applies to: All local service businesses · Last reviewed: 2026-12-22
+* Reason: Duplicate listings split reviews and can get a profile suspended.
+* Evidence: Google allows one profile per business.
+* Expected benefit: One clean listing.
+* Required permission: Manual report to Google
+* Corrective action: Check and report the duplicate.
+* Source: https://support.google.com/business/answer/3038177
+
+### DATA-CONSISTENCY
+
+* Category: gbp · Priority: high · Risk: high · Confidence: high
+* Authority: Google policy · Applies to: All local service businesses · Last reviewed: 2026-12-22
+* Reason: The name must match the real-world business name.
+* Evidence: Google forbids keywords or extra text in the business name.
+* Expected benefit: No suspension risk from a wrong name.
+* Required permission: Manual decision
+* Corrective action: Make both records show the true name.
+* Source: https://support.google.com/business/answer/3038177
+
+### CONT-GBPCAL
+
+* Category: content · Priority: low · Risk: low · Confidence: low
+* Authority: Experimental · Applies to: All local service businesses · Last reviewed: 2026-12-22
+* Reason: Regular truthful posts keep the profile current.
+* Evidence: No published evidence that posting frequency alone lifts rankings.
+* Expected benefit: An active profile with a clear call to book.
+* Required permission: Approval of each post
+* Corrective action: Edit and approve the post.
+* Source: https://developers.google.com/my-business/content/policies
+
+### CONT-SERVICE
+
+* Category: content · Priority: high · Risk: medium · Confidence: high
+* Authority: Expert research · Applies to: All local service businesses · Last reviewed: 2026-12-22
+* Reason: A real service without its own page is hard to find.
+* Evidence: Whitespark 2026: a dedicated page for each service is the top local organic factor.
+* Expected benefit: The service can rank on its own.
+* Required permission: Publishing approval
+* Corrective action: Add real details and examples, then approve.
+* Source: https://whitespark.ca/local-search-ranking-factors/
+
+### CONT-LOCATION
+
+* Category: content · Priority: low · Risk: high · Confidence: high
+* Authority: Google policy · Applies to: All local service businesses · Last reviewed: 2026-12-22
+* Reason: A town page is only worth publishing with real work from that town.
+* Evidence: Google treats city-swapped pages as doorway spam.
+* Expected benefit: Relevance for a town the business really serves.
+* Required permission: Publishing approval
+* Corrective action: Check the page is genuinely about that town, then approve.
+* Source: https://developers.google.com/search/docs/essentials/spam-policies
+
+### CONT-IMPROVE
+
+* Category: content · Priority: normal · Risk: low · Confidence: medium
+* Authority: Expert research · Applies to: All local service businesses · Last reviewed: 2026-12-22
+* Reason: Pages that answer booking questions serve visitors better.
+* Evidence: Whitespark 2026: relevance and depth of service content matter.
+* Expected benefit: Better enquiries.
+* Required permission: Publishing approval
+* Corrective action: Check the facts and approve.
+* Source: https://whitespark.ca/local-search-ranking-factors/
+
+### CONT-FAQ
+
+* Category: content · Priority: low · Risk: low · Confidence: medium
+* Authority: Expert research · Applies to: All local service businesses · Last reviewed: 2026-12-22
+* Reason: Short honest answers help visitors decide.
+* Evidence: Google Search Essentials: helpful, people-first content.
+* Expected benefit: Fewer repeated questions.
+* Required permission: Publishing approval
+* Corrective action: Add the answers only you know, then approve.
+* Source: https://developers.google.com/search/docs/essentials
+
+### CONT-LINKS
+
+* Category: content · Priority: normal · Risk: low · Confidence: medium
+* Authority: Expert research · Applies to: All local service businesses · Last reviewed: 2026-12-22
+* Reason: Pages nobody links to are found less.
+* Evidence: Whitespark 2026: internal linking is a leading local organic factor.
+* Expected benefit: Visitors and search engines reach the page.
+* Required permission: Publishing approval
+* Corrective action: Approve the link.
+* Source: https://whitespark.ca/local-search-ranking-factors/
+
+### GEO-WEAK
+
+* Category: content · Priority: normal · Risk: low · Confidence: medium
+* Authority: Expert research · Applies to: All local service businesses · Last reviewed: 2026-12-22
+* Reason: A scan shows where around town the business is not visible.
+* Evidence: Measured map grid positions; proximity limits what is achievable.
+* Expected benefit: Effort goes where visibility is weakest.
+* Required permission: None
+* Corrective action: Publish real work and earn reviews from that side.
+* Source: https://whitespark.ca/local-search-ranking-factors/
+
 ### DATA-MISSING
 
 * Category: web · Priority: high · Risk: low · Confidence: high
-* Authority: Google requirement · Applies to: All local service businesses · Last reviewed: 2026-12-22
+* Authority: Google policy · Applies to: All local service businesses · Last reviewed: 2026-12-22
 * Reason: SEO work must use verified facts. Missing facts are asked for once, never invented.
 * Evidence: Google requires accurate representation of the business.
 * Expected benefit: Everything else can be prepared correctly.

@@ -36,14 +36,22 @@ class StaticSiteAnalyzer
         }
         sort($files);
 
+        // What visitors see: approved changes are applied, and pages that exist only as approved changes are included.
+        $changes = \App\Library\AgencySeo\Sites\SiteOverlay::published($site);
+        $virtual = $changes->where('kind', 'page')->keyBy(fn ($c) => $dir.$c->path.'/index.html');
+        $files = array_values(array_unique(array_merge($files, $virtual->keys()->all())));
+
         foreach (array_slice($files, 0, self::MAX_PAGES) as $path) {
             $doc = new \DOMDocument;
-            $html = (string) file_get_contents($path);
+            $relative = trim(str_replace('\\', '/', substr(dirname($path), strlen($dir))), '/');
+            $html = isset($virtual[$path])
+                ? (string) \App\Library\AgencySeo\Sites\SiteOverlay::page((string) file_get_contents($dir.'/index.html'), $virtual[$path], '')
+                : (string) file_get_contents($path);
+            $html = \App\Library\AgencySeo\Sites\SiteOverlay::apply($html, '/'.$relative, $changes);
             if ($html === '' || ! @$doc->loadHTML('<?xml encoding="utf-8"?>'.$html, LIBXML_NONET)) {
                 continue;
             }
             $x = new \DOMXPath($doc);
-            $relative = trim(str_replace('\\', '/', substr(dirname($path), strlen($dir))), '/');
 
             $result['pages'][] = [
                 'slug' => $relative,
@@ -54,6 +62,23 @@ class StaticSiteAnalyzer
                 'noindex' => str_contains(strtolower($x->evaluate('string(//meta[@name="robots"]/@content)')), 'noindex'),
                 'images_missing_alt' => (int) $x->evaluate('count(//img[not(@alt)])'),
                 'local_schema' => str_contains($html, 'LocalBusiness') || str_contains($html, 'ProfessionalService'),
+                // Where this page links inside the site, as site-relative paths.
+                'links' => array_values(array_unique(array_filter(array_map(function (\DOMElement $a) use ($relative): ?string {
+                    $href = explode('#', explode('?', (string) $a->getAttribute('href'))[0])[0];
+                    if ($href === '' || str_starts_with($href, '//') || preg_match('/^[a-z][a-z0-9+.-]*:/i', $href)) {
+                        return null;
+                    }
+                    $parts = str_starts_with($href, '/') || $relative === '' ? [] : explode('/', $relative);
+                    foreach (explode('/', trim($href, '/')) as $part) {
+                        if ($part === '..') {
+                            array_pop($parts);
+                        } elseif ($part !== '.' && $part !== '' && $part !== 'index.html') {
+                            $parts[] = $part;
+                        }
+                    }
+
+                    return '/'.implode('/', $parts);
+                }, iterator_to_array($x->query('//body//a[@href]')))))),
             ];
 
             foreach ($x->query('//a[@href]') as $a) {
@@ -66,7 +91,7 @@ class StaticSiteAnalyzer
                     continue;
                 }
                 $base = str_starts_with($target, '/') ? $dir.$target : dirname($path).'/'.$target;
-                if (! is_file($base) && ! is_file(rtrim($base, '/').'/index.html')) {
+                if (! is_file($base) && ! is_file(rtrim($base, '/').'/index.html') && ! isset($virtual[rtrim($base, '/').'/index.html'])) {
                     $result['broken_links'][] = '/'.$relative.' → '.$href;
                 }
             }

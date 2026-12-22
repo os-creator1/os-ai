@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Library\AgencySeo\Sites\SiteOverlay;
 use App\Library\SiteLeads\StaticSiteHosts;
 use Closure;
 use Illuminate\Http\Request;
@@ -99,7 +100,74 @@ class ServeStaticSiteHost
 
         $file = $this->inside($site['root'], $relative);
 
+        if (($overlaid = $this->overlaid($site, $relative, $file, $request)) !== null) {
+            return $overlaid;
+        }
+
         return $file === null ? $this->notFound($site['root'], $request) : $this->file($file, $request);
+    }
+
+    /**
+     * Approved SEO changes (App\Library\AgencySeo\Sites) applied on the way out. Returns null when there is nothing to
+     * apply, or when anything at all goes wrong: the site must keep serving its own files without the database.
+     */
+    private function overlaid(array $site, string $relative, ?string $file, Request $request): ?Response
+    {
+        $sitemap = $relative === 'sitemap.xml';
+        $page = $relative === 'index.html' || str_ends_with($relative, '/index.html');
+        // A new page has no folder yet, so "/blog/topic" arrives without the trailing slash.
+        $bare = $file === null && ! str_contains(basename($relative), '.');
+        if (! $sitemap && ! $page && ! $bare) {
+            return null;
+        }
+
+        try {
+            $changes = SiteOverlay::published($site['key']);
+            if ($changes->isEmpty()) {
+                return null;
+            }
+
+            if ($sitemap) {
+                $urls = $changes->where('kind', 'page')->map(fn ($c) => '<url><loc>'.e('https://'.$site['host'].$c->path.'/').'</loc></url>')->implode('');
+                if ($file === null || $urls === '') {
+                    return null;
+                }
+
+                return $this->content(str_replace('</urlset>', $urls.'</urlset>', (string) file_get_contents($file)), self::TYPES['xml'], $request);
+            }
+
+            $path = SiteOverlay::normalize('/'.$relative);
+            if ($file !== null) {
+                $original = (string) file_get_contents($file);
+                $html = SiteOverlay::apply($original, $path, $changes);
+
+                return $html === $original ? null : $this->content($html, self::TYPES['html'], $request);
+            }
+
+            $virtual = $changes->where('kind', 'page')->where('path', $path)->last();
+            if ($virtual === null) {
+                return null;
+            }
+            if ($bare) {
+                return $this->redirect($this->encoded(trim($relative, '/').'/'));
+            }
+            $html = SiteOverlay::page((string) file_get_contents($site['root'].DIRECTORY_SEPARATOR.'index.html'), $virtual, 'https://'.$site['host']);
+
+            return $html === null ? null : $this->content(SiteOverlay::apply($html, $path, $changes), self::TYPES['html'], $request);
+        } catch (\Throwable $e) {
+            report($e);
+
+            return null;
+        }
+    }
+
+    private function content(string $body, string $type, Request $request): Response
+    {
+        $response = new Response($body, 200, ['Content-Type' => $type, 'X-Content-Type-Options' => 'nosniff', 'Cache-Control' => 'public, max-age=300']);
+        $response->setEtag(sha1($body));
+        $response->isNotModified($request);
+
+        return $response;
     }
 
     /** Control characters (NUL included), backslashes, any ".." segment and any dotfile or dot-folder segment are never served. */

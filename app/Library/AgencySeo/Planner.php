@@ -2,6 +2,8 @@
 
 namespace App\Library\AgencySeo;
 
+use App\Library\AgencySeo\Content\ContentTypes;
+use App\Library\AgencySeo\Gbp\ProfilePlanner;
 use App\Models\Business;
 use Illuminate\Support\Str;
 
@@ -63,7 +65,7 @@ final class Planner
                 ['blocked' => true, 'url' => $links['google'] ?? null]);
         }
 
-        if ($mirror !== null) {
+        if ($mirror !== null && ($f['google']['audit'] ?? null) === null) {
             $categories = array_values(array_filter(array_merge([$mirror['primary_category_name'] ?? null], (array) ($mirror['additional_category_names'] ?? []))));
             $expected = self::CATEGORY[$f['business']['industry'] ?? ''] ?? null;
             if ($expected !== null && $categories !== [] && ! preg_match($expected[0], implode(' | ', $categories))) {
@@ -83,7 +85,8 @@ final class Planner
                 ]);
             }
         }
-        if ($f['google']['connected'] && $f['services'] !== []) {
+        ProfilePlanner::plan($f, $links, $add);
+        if ($f['google']['connected'] && $f['services'] !== [] && ($f['google']['audit'] ?? null) === null) {
             $add('GBP-SERVICES', 'manual_public', 'gbp_update', 'Confirm the Google profile lists every real service', [
                 'subject' => 'services', 'public' => true, 'proposed' => $f['services'], 'url' => $mirror['maps_uri'] ?? ($links['google'] ?? null),
                 'evidence' => ['Services recorded on the business in MotionGrove. The connected Google data does not include the profile\'s service list, so compare by eye.'],
@@ -177,10 +180,11 @@ final class Planner
                 'current' => array_slice($rules, 0, 10), 'evidence' => ['External website: MotionGrove can read it but cannot edit it.'], 'url' => $links['website'] ?? null]);
         }
 
-        // Services with no page of their own.
+        // Services with no page of their own (when the calendar has not drafted one).
+        $drafted = array_column(array_filter($f['contents'] ?? [], fn ($c) => $c['type'] === 'service_page'), 'title');
         if ($f['website']['pages'] !== [] || array_filter($f['website']['static'], fn ($s) => $s['pages'] !== [])) {
             foreach (array_slice($f['services'], 0, 8) as $s) {
-                if (KeywordResearch::pageFor($f, $s) === null) {
+                if (KeywordResearch::pageFor($f, $s) === null && ! array_filter($drafted, fn ($t) => str_starts_with($t, $s.' in '))) {
                     $add('WEB-PAGE', 'manual_public', 'website_publish', 'Create a page for '.$s, ['subject' => Str::limit($s, 180, ''), 'public' => true,
                         'proposed' => ['Page: '.$s.($city ? ' in '.$city : ''), 'What the service includes, in your own words', 'Photos and one or two real events', 'How to check availability', 'Link it from the home page'],
                         'evidence' => ['No existing page covers this recorded service.'], 'url' => $links['website'] ?? null]);
@@ -191,6 +195,28 @@ final class Planner
         foreach ($f['article_drafts'] as $article) {
             $add('CONT-ARTICLE', 'article', 'article_publish', 'Publish article: '.$article['title'], ['subject' => $article['uid'], 'public' => true,
                 'proposed' => $article['title'], 'payload' => ['article' => $article['uid']], 'evidence' => ['Draft written by the Content Autopilot, not yet published.']]);
+        }
+
+        // Calendar drafts.
+        foreach ($f['contents'] ?? [] as $c) {
+            [$label, $rule, $permission] = ContentTypes::ALL[$c['type']];
+            $on = substr((string) $c['scheduled_for'], 0, 10);
+            $add($rule, 'content', $permission, $label.': '.$c['title'], [
+                'subject' => $c['uid'], 'public' => true, 'proposed' => $c['body'],
+                'payload' => ['content' => $c['uid'], 'type' => $c['type'], 'on' => $on, 'field' => $c['type'] === 'gbp_post' ? 'content_post' : 'content_page'],
+                'evidence' => [$c['source'] === 'ai' ? 'Written by AI from recorded business facts, then checked for unsupported claims.' : 'Built from recorded business facts (no AI cost).',
+                    'Calendar date: '.$on.'.'],
+            ]);
+        }
+
+        // Weak areas seen in the map grid scans.
+        foreach ($f['geo_weak'] ?? [] as $weak) {
+            $add('GEO-WEAK', 'manual', 'keyword_research', 'Weak map visibility '.$weak['direction'].' for "'.$weak['keyword'].'"', [
+                'subject' => Str::limit($weak['keyword'].':'.$weak['direction'], 180, ''), 'blocked' => true, 'url' => $links['website'] ?? null,
+                'current' => $weak['visible'].' of '.$weak['points'].' points in the top 3',
+                'proposed' => ['Publish real work from towns to the '.$weak['direction'].' (photos with the town named)', 'Ask customers from that side for honest reviews, the same way as everyone else', 'Do not add a fake address or keywords to the business name'],
+                'evidence' => ['From the map grid scan of '.$weak['date'].'. Distance from the business limits map results, so not every area can be won.'],
+            ]);
         }
 
         if (($f['citations_wrong'] ?? 0) > 0) {
@@ -249,14 +275,14 @@ final class Planner
                     $more['payload']['field'] = 'title';
                     $more['current'] = $page['title'] ?: '(none)';
                     $more['proposed'] = $this->title($subjectName, $place, $city, $name);
-                    $add('WEB-TITLE', 'static_patch', 'website_publish', 'Improve the '.($page['slug'] === '' ? 'home page' : '/'.$page['slug']).' search title', $more);
+                    $add('WEB-TITLE', ($site['hosted'] ?? false) ? 'site_meta' : 'static_patch', 'website_publish', 'Improve the '.($page['slug'] === '' ? 'home page' : '/'.$page['slug']).' search title', $more);
                 }
                 if ($page['meta_description'] === '') {
                     $more = $base;
                     $more['payload']['field'] = 'description';
                     $more['current'] = '(none)';
                     $more['proposed'] = $this->description($subjectName, $place, $name);
-                    $add('WEB-META', 'static_patch', 'website_publish', 'Write the /'.$page['slug'].' search description', $more);
+                    $add('WEB-META', ($site['hosted'] ?? false) ? 'site_meta' : 'static_patch', 'website_publish', 'Write the /'.$page['slug'].' search description', $more);
                 }
                 if ($page['h1'] !== 1) {
                     $add('WEB-H1', 'manual', 'website_audit', 'Give /'.$page['slug'].' exactly one main heading', ['subject' => $site['site'].':'.$slug, 'blocked' => true, 'current' => (int) $page['h1'].' H1 headings']);

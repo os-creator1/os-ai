@@ -34,6 +34,9 @@ enum GoogleConnectionProduct: string
      */
     case GoogleAds = 'google_ads';
 
+    /** Google Analytics 4, read-only, for Agency SEO reporting (App\Library\AgencySeo\Google). */
+    case Analytics = 'analytics';
+
     /**
      * §7.2's scope column. Business Profile's is the existing, unchanged
      * HttpGoogleBusinessProfileReadClient::SCOPE constant, duplicated here
@@ -46,6 +49,7 @@ enum GoogleConnectionProduct: string
             self::BusinessProfile => 'https://www.googleapis.com/auth/business.manage',
             self::SearchConsole => 'https://www.googleapis.com/auth/webmasters.readonly',
             self::GoogleAds => 'https://www.googleapis.com/auth/adwords',
+            self::Analytics => 'https://www.googleapis.com/auth/analytics.readonly',
         };
     }
 }
