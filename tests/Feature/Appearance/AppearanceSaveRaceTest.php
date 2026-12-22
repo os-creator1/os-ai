@@ -9,8 +9,8 @@ use Tests\TestCase;
 
 /**
  * Rapid Appearance changes must converge on the LAST selection. Server side, saves
- * are applied in order; client side, the Settings script serializes requests. The
- * script that the hub really renders is executed in Node against a controllable
+ * are applied in order; client side, the appearance script serializes requests. The
+ * script that the Settings hub really renders is executed in Node against a controllable
  * fake fetch, so overlapping, out-of-order and failing saves are exercised for real.
  */
 class AppearanceSaveRaceTest extends TestCase
@@ -23,23 +23,21 @@ const code = require('fs').readFileSync(0, 'utf8');
 const scenario = process.argv[2];
 const inbox = [];            // requests the page has sent, each with resolve/reject controls
 const log = { shown: [], status: [] };
-const radios = {};
-// Radios in one group: checking one unchecks the others, as in a browser.
-let current = 'light';
-const mk = (v) => (radios[v] = { value: v, get checked() { return current === v; }, set checked(on) { if (on) { current = v; } } });
-['light', 'dark', 'system'].forEach(mk);
-let onChange;
-const group = {
-  getAttribute: () => '/account/appearance',
-  addEventListener: (e, fn) => { onChange = fn; },
-  querySelector: (q) => q === 'input:checked' ? Object.values(radios).find(r => r.checked) : radios[(q.match(/value="(\w+)"/) || [])[1]],
+const listeners = {};
+const root = { classList: { toggle() {}, contains: () => false }, setAttribute() {}, removeAttribute() {}, style: {} };
+const document = {
+  documentElement: root,
+  querySelector: () => null,
+  addEventListener: (name, fn) => { (listeners[name] = listeners[name] || []).push(fn); },
+  dispatchEvent: (event) => { (listeners[event.type] || []).forEach(fn => fn(event)); },
 };
-const status = { textContent: '', classList: { toggle() {} } };
-const document = { querySelector: (q) => q === '.mg-appearance-seg' ? group : q.indexOf('appearance-status') > -1 ? status : null };
-const window = { MGAppearance: { set: (v) => log.shown.push(v) } };
+const window = {};
 const fetch = (url, opts) => new Promise((resolve, reject) => inbox.push({ value: JSON.parse(opts.body).appearance, ok: () => resolve({ ok: true }), bad: () => resolve({ ok: false }), drop: () => reject(new Error('net')) }));
 new Function('document', 'window', 'fetch', code)(document, window, fetch);
-const pick = (v) => { radios[v].checked = true; onChange({ target: { value: v } }); };
+document.addEventListener('mg:appearance', (e) => log.shown.push(e.detail.preference));
+document.addEventListener('mg:appearance-status', (e) => log.status.push(e.detail.text));
+const pick = (v) => window.MGAppearance.choose(v);
+const checked = () => [window.MGAppearance.preference()];
 const tick = () => new Promise(r => setTimeout(r, 0));
 (async () => {
   const out = {};
@@ -58,14 +56,14 @@ const tick = () => new Promise(r => setTimeout(r, 0));
     out.sent = inbox.map(r => r.value);
     inbox[1].ok(); await tick();
     out.shown = log.shown;
-    out.checked = Object.values(radios).filter(r => r.checked).map(r => r.value);
+    out.checked = checked();
   }
   if (scenario === 'latest-fails') {
     pick('dark');
     inbox[0].bad(); await tick();
     out.shown = log.shown;
-    out.checked = Object.values(radios).filter(r => r.checked).map(r => r.value);
-    out.status = status.textContent;
+    out.checked = checked();
+    out.status = log.status[log.status.length - 1];
   }
   if (scenario === 'retry-after-failure') {
     pick('dark'); inbox[0].drop(); await tick();   // server value is now uncertain, screen fell back to light
@@ -81,11 +79,8 @@ JS;
         $this->authenticateAs($customer);
         $html = $this->get(route('customer.workspaces.businesses.settings.show', [$workspace->uid, $business->uid]))->assertOk()->getContent();
 
-        preg_match_all('#<script>(.*?)</script>#s', $html, $m);
-        foreach ($m[1] as $script) {
-            if (str_contains($script, 'mg-appearance-seg')) {
-                return $script;
-            }
+        if (preg_match('#<script data-role="appearance-boot">(.*?)</script>#s', $html, $m)) {
+            return $m[1];
         }
         $this->fail('The Appearance script is not on the Settings hub.');
     }

@@ -51,6 +51,13 @@
      styles so the tokens it re-derives win, and before the runtime theme blocks below. --}}
 <link rel="stylesheet" href="{{ asset('css/dark-surfaces.css') }}?v={{ @filemtime(public_path('css/dark-surfaces.css')) }}"/>
 
+{{-- Mocha: the warm espresso theme. It is Dark plus `mocha-layout`, so these two files only re-colour:
+     mocha-surfaces.css is generated from every dark rule (scripts/generate-mocha-theme.mjs) and mocha.css
+     holds the design tokens. Every selector needs html.mocha-layout, so Light and Dark never match. --}}
+@foreach (['css/mocha-surfaces.css', 'css/mocha.css'] as $mochaSheet)
+    <link rel="stylesheet" href="{{ asset($mochaSheet) }}?v={{ @filemtime(public_path($mochaSheet)) }}"/>
+@endforeach
+
 {{-- Design System M2 §6.3: runtime platform theme override, applied
      before visible rendering. Fails safe to the compiled defaults above
      whenever no active preset exists or its token data is unusable. --}}
