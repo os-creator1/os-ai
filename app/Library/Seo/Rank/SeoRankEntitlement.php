@@ -79,15 +79,33 @@ class SeoRankEntitlement
             ? min($trialEnds->subDays(self::TRIAL_WINDOW_DAYS), $now->subSecond())
             : $now->startOfMonth();
 
+        $budgetWorkspaceId = $this->budgetWorkspaceId($business);
+        $cadence = $limits['cadence_days'];
+
+        // An agency-managed client is checked weekly unless the agency chose otherwise for it; never faster than the
+        // plan allows. A Business with no managing agency keeps its plan's cadence.
+        if ($budgetWorkspaceId !== null && $budgetWorkspaceId !== (int) $business->workspace_id) {
+            $cadence = max($cadence, AgencyRankCadence::days($budgetWorkspaceId, (int) $business->id));
+        }
+
         return new SeoRankPlan(
             $tier,
             $isTrial,
             $limits['tracked_targets'],
-            $limits['cadence_days'],
+            $cadence,
             $limits['monthly_cap_micros'],
             $periodStart,
-            $this->budgetWorkspaceId($business),
+            $budgetWorkspaceId,
         );
+    }
+
+    /** Days after which a position is shown as possibly out of date: never sooner than a few days past its cadence. */
+    public function staleAfterDays(Business $business): int
+    {
+        $configured = $this->config->rankStaleAfterDays();
+        $cadence = $this->planFor($business)?->cadenceDays;
+
+        return $cadence === null ? $configured : max($configured, $cadence + 3);
     }
 
     /** The Workspace that owns the aggregate cap for this Business. */

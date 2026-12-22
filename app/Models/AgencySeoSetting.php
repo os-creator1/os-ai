@@ -15,6 +15,7 @@ class AgencySeoSetting extends Model
         'auto_onboard' => 'boolean',
         'paused_at' => 'datetime',
         'policies' => 'array',
+        'preset_policy' => 'array',
         'monthly_cap_micros' => 'integer',
         'client_monthly_cap_micros' => 'integer',
         'alert_threshold_percent' => 'integer',

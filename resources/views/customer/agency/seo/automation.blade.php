@@ -42,7 +42,7 @@
         <p class="note">Estimates from this server's configured provider prices. Audits, recommendations, drafts and reports use no paid service.</p>
     </div></div>
     <div class="card"><div class="ch"><h2>Connections</h2></div><div class="list">
-        @foreach(['Google publishing (posts, photos, replies)' => $publishingEnabled, 'Paid rank tracking' => $rankEnabled, 'Map-grid scans' => $geoAvailable, 'Google Search Console' => false, 'Google Analytics 4' => false, 'Competitor and keyword data provider' => false] as $label => $on)
+        @foreach(['Google publishing (posts, photos, replies)' => $publishingEnabled, 'Paid rank tracking' => $rankEnabled, 'Map-grid scans' => $geoAvailable, 'Google Search Console and Analytics 4 (OAuth client)' => $googleConfigured, 'Keyword and competitor data provider' => $researchAvailable] as $label => $on)
             <div class="chk"><span class="sp">{{ $label }}</span><span class="pill {{ $on ? 'g' : 'a' }}">{{ $on ? 'On' : 'Not connected' }}</span></div>
         @endforeach
     </div></div>

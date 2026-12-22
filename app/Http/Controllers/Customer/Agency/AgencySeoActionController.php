@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers\Customer\Agency;
 
+use App\Library\AgencySeo\AgencyBudget;
+use App\Library\AgencySeo\AgencyRankApproval;
+use App\Library\AgencySeo\Presets;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Customer\Agency\Concerns\AuthorizesAgencyWorkspace;
 use App\Jobs\AgencySeo\RefreshAgencySeoClient;
@@ -112,6 +115,74 @@ class AgencySeoActionController extends Controller
         return back()->with(['status' => 'success', 'message' => $pause ? 'Everything is paused. Nothing will be published, sent or bought.' : 'Automation resumed.']);
     }
 
+    /** Activate a preset for the chosen clients. The owner confirms the total they were shown. */
+    public function activatePreset(Request $request, string $workspaceUid, Presets $presets): RedirectResponse
+    {
+        $agency = $this->authorizedAgency($workspaceUid);
+        $input = $request->validate(['preset' => ['required', 'string', 'max:32'], 'clients' => ['required', 'array', 'max:300'],
+            'clients.*' => ['string', 'max:64'], 'expected_total' => ['required', 'integer', 'min:0'], 'confirm' => ['accepted']]);
+
+        return $this->attempt(function () use ($request, $agency, $presets, $input) {
+            $chosen = array_values(array_filter($this->board->businesses($agency), fn (Business $b) => in_array($b->uid, $input['clients'], true)));
+            $total = $presets->committed((int) $agency->id, array_map(fn ($b) => $b->id, $chosen))
+                + $presets->estimate($input['preset'], $request->boolean('ai'))['total'] * count($chosen);
+            if ($total !== (int) $input['expected_total']) {
+                throw new ExecutionRefused('The estimate changed since you previewed it. Preview again; nothing was switched on.');
+            }
+            $n = $presets->assign(Auth::user(), $agency, $chosen, $input['preset'], $request->boolean('ai'), $request->boolean('email'));
+
+            return $n.' clients are set up. Anything that could not start yet is listed beside the client.';
+        });
+    }
+
+    /** The owner's standing approval for newly linked clients, or switching it off. */
+    public function presetPolicy(Request $request, string $workspaceUid, Presets $presets): RedirectResponse
+    {
+        $agency = $this->authorizedAgency($workspaceUid);
+        $input = $request->validate(['preset' => ['nullable', 'in:'.implode(',', array_keys(Presets::all()))],
+            'max_client' => ['required_with:preset', 'nullable', 'numeric', 'min:0', 'max:10000'],
+            'max_agency' => ['required_with:preset', 'nullable', 'numeric', 'min:0', 'max:100000']]);
+
+        return $this->attempt(function () use ($request, $agency, $presets, $input) {
+            if (! $this->context->maySpend(Auth::user(), $agency)) {
+                throw new ExecutionRefused('Only the agency owner can approve automatic setup.');
+            }
+            $settings = $this->context->settings((int) $agency->id);
+            $preset = $input['preset'] ?? null;
+            if ($preset === null) {
+                $settings->preset_policy = null;
+                $settings->save();
+
+                return 'Newly linked clients are no longer set up automatically with a preset.';
+            }
+            $each = $presets->estimate($preset, $request->boolean('ai'))['total'];
+            $maxClient = (int) round($input['max_client'] * 1_000_000);
+            if ($each > $maxClient) {
+                throw new ExecutionRefused('That preset is estimated at '.AgencyBudget::money($each).' per client, above the maximum you entered.');
+            }
+            $settings->preset_policy = ['preset' => $preset, 'ai' => $request->boolean('ai'), 'email' => $request->boolean('email'),
+                'max_client_micros' => $maxClient, 'max_agency_micros' => (int) round($input['max_agency'] * 1_000_000),
+                'approved_by' => Auth::id(), 'approved_at' => now()->toDateTimeString()];
+            $settings->save();
+            ActivityLog::record((int) $agency->id, null, 'settings', 'Automatic setup for new clients was approved.', ['actor_user_id' => Auth::id(), 'trigger' => 'manual']);
+
+            return 'Clients you link from now on get this preset, within the limits you set.';
+        });
+    }
+
+    public function removePreset(Request $request, string $workspaceUid, Presets $presets): RedirectResponse
+    {
+        $agency = $this->authorizedAgency($workspaceUid);
+        $input = $request->validate(['client' => ['required', 'string', 'max:64']]);
+        $business = $this->business($agency, $input['client']);
+
+        return $this->attempt(function () use ($agency, $business, $presets) {
+            $presets->remove(Auth::user(), $agency, $business);
+
+            return 'The preset was removed and its spending stopped for '.$business->name.'.';
+        });
+    }
+
     public function settings(Request $request, string $workspaceUid): RedirectResponse
     {
         $agency = $this->authorizedAgency($workspaceUid);
@@ -146,7 +217,7 @@ class AgencySeoActionController extends Controller
         $agency = $this->authorizedAgency($workspaceUid);
         $business = $this->business($agency, $businessUid);
         $input = $request->validate(['policies' => ['array'], 'policies.*' => ['nullable', 'in:automatic,approve,disabled'],
-            'monthly_cap' => ['nullable', 'numeric', 'min:0', 'max:100000']]);
+            'monthly_cap' => ['nullable', 'numeric', 'min:0', 'max:100000'], 'rank_cadence_days' => ['nullable', 'integer', 'in:1,7,14,30']]);
         $client = $this->context->clientSettings((int) $agency->id, (int) $business->id);
         if ($request->has('pause')) {
             $client->paused_at = $request->boolean('pause') ? now() : null;
@@ -162,6 +233,11 @@ class AgencySeoActionController extends Controller
             $client->policies = $policies ?: null;
             if ($this->context->maySpend(Auth::user(), $agency)) {
                 $client->monthly_cap_micros = ($input['monthly_cap'] ?? null) === null ? null : (int) round($input['monthly_cap'] * 1_000_000);
+                if (($days = $input['rank_cadence_days'] ?? null) !== null) {
+                    $client->rank_cadence_days = (int) $days;
+                    // The owner's new frequency replaces the one approved on this client's tracked searches.
+                    AgencyRankApproval::recadence($agency, $business, (int) $days);
+                }
             }
         }
         $client->save();

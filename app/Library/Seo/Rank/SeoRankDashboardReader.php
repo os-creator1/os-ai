@@ -93,7 +93,7 @@ final class SeoRankDashboardReader
 
         // What we can match our own listing against. Only needed when something is tracked.
         $identity = $targets->isEmpty() ? null : SeoRankIdentity::forBusiness($business);
-        $staleAfterDays = $this->config->rankStaleAfterDays();
+        $staleAfterDays = app(SeoRankEntitlement::class)->staleAfterDays($business);
 
         foreach ($keywords as $keyword) {
             $keywordTargets = $byKeyword->get($keyword->id, collect());

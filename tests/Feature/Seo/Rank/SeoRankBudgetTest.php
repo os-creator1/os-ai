@@ -29,15 +29,15 @@ use Tests\TestCase;
 /**
  * Every spend limit of the rank-tracking budget authority, exercised through
  * SeoRankCheckPlanner / SeoRankTrackingBudget against real database rows.
- * One scheduled planning pass reserves an organic check (100 results = 6000
- * micro-USD) and a local check (10 results = 600): 6600 per pass.
+ * One scheduled planning pass reserves an organic check (100 results = 6600
+ * micro-USD) and a local check (10 results = 600): 7200 per pass.
  */
 class SeoRankBudgetTest extends TestCase
 {
     use RefreshDatabase;
     use CreatesRankFixtures;
 
-    private const PASS = 6600;
+    private const PASS = 7200;
 
     private CarbonImmutable $now;
 
@@ -172,7 +172,7 @@ class SeoRankBudgetTest extends TestCase
     // Business monthly cap
     // ---------------------------------------------------------------
 
-    public function test_a_scheduled_pass_reserves_organic_6000_and_local_600_in_the_ledger(): void
+    public function test_a_scheduled_pass_reserves_organic_6600_and_local_600_in_the_ledger(): void
     {
         [, , , $target] = $this->trackedTarget();
 
@@ -180,7 +180,7 @@ class SeoRankBudgetTest extends TestCase
 
         $this->assertSame(['allowed', 'allowed'], $this->reasons($decisions));
         $this->assertSame(self::PASS, (int) SeoRankProviderLedger::query()->sum('reserved_micros'));
-        $this->assertSame([6000, 600], SeoRankProviderLedger::query()->orderBy('id')->pluck('reserved_micros')->map(fn ($v) => (int) $v)->all());
+        $this->assertSame([6600, 600], SeoRankProviderLedger::query()->orderBy('id')->pluck('reserved_micros')->map(fn ($v) => (int) $v)->all());
         $this->assertSame(0, FakeSeoRankProvider::$submitCalls, 'Planning never calls the provider.');
     }
 
@@ -230,7 +230,7 @@ class SeoRankBudgetTest extends TestCase
     {
         [, , , $target] = $this->trackedTarget(WorkspacePlanTier::Growth);
 
-        // Room for the 6000 organic reservation but one micro short of also fitting the 600 local one.
+        // Room for the 6600 organic reservation but one micro short of also fitting the 600 local one.
         $this->spend($target, 4_500_000 - self::PASS + 1);
 
         $decisions = $this->plan($target);
@@ -242,16 +242,16 @@ class SeoRankBudgetTest extends TestCase
 
     public function test_reservations_accumulate_across_days_until_the_next_check_would_exceed_the_cap(): void
     {
-        config(['seo.rank_tracking.tiers.core.monthly_cap_micros' => 20_000]);
+        config(['seo.rank_tracking.tiers.core.monthly_cap_micros' => 22_000]);
         [, , , $target] = $this->trackedTarget(WorkspacePlanTier::Core);
 
-        // 3 passes = 19_800 fit under 20_000; the 4th would reach 26_400.
+        // 3 passes = 21_600 fit under 22_000; the 4th would reach 28_800.
         foreach ([0, 1, 2] as $offset) {
             $this->assertSame(['allowed', 'allowed'], $this->reasons($this->plan($target, $this->now->addDays($offset))), "day {$offset}");
             $this->closeRuns();
         }
 
-        $this->assertSame(19_800, (int) SeoRankProviderLedger::query()->sum('reserved_micros'));
+        $this->assertSame(21_600, (int) SeoRankProviderLedger::query()->sum('reserved_micros'));
 
         $fourth = $this->plan($target, $this->now->addDays(3));
 
@@ -567,6 +567,34 @@ class SeoRankBudgetTest extends TestCase
         $plan = app(SeoRankEntitlement::class)->planFor($clientTarget->business()->first(), $this->now);
 
         $this->assertSame((int) $clientWorkspace->id, $plan->budgetWorkspaceId);
+    }
+
+    public function test_a_later_zero_cost_report_does_not_erase_the_charge_already_recorded(): void
+    {
+        [, , , $target] = $this->trackedTarget();
+        $this->plan($target);
+        $run = SeoRankCheckRun::query()->orderBy('id')->firstOrFail();
+        $budget = app(\App\Library\Seo\Rank\SeoRankTrackingBudget::class);
+
+        $budget->commit($run, 6_600);
+        $budget->commit($run, 0);
+
+        $this->assertSame(6_600, (int) SeoRankProviderLedger::query()->where('seo_rank_check_run_id', $run->id)->value('actual_micros'));
+    }
+
+    public function test_an_agency_managed_client_is_checked_weekly_unless_the_agency_chose_otherwise(): void
+    {
+        [, $business, $workspace] = $this->rankTenant(WorkspacePlanTier::Growth);
+        $this->assertSame(1, app(SeoRankEntitlement::class)->planFor($business, $this->now)->cadenceDays, 'An independent customer keeps the plan cadence.');
+
+        [$agencyOwner, , $agency] = $this->rankTenant(WorkspacePlanTier::Agency, 'weekly-agency.com');
+        DB::table('agency_client_workspace_relationships')->insert([
+            'uid' => (string) Str::uuid(), 'agency_workspace_id' => $agency->id, 'client_workspace_id' => $workspace->id, 'status' => 'active',
+            'established_by_user_id' => $agencyOwner->user_id, 'established_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
+        $this->assertSame(7, app(SeoRankEntitlement::class)->planFor($business->fresh(), $this->now)->cadenceDays);
+
+        \App\Models\AgencySeoClientSetting::query()->create(['agency_workspace_id' => $agency->id, 'business_id' => $business->id, 'rank_cadence_days' => 30]);
+        $this->assertSame(30, app(SeoRankEntitlement::class)->planFor($business->fresh(), $this->now)->cadenceDays);
     }
 
     public function test_the_agency_tier_uses_growth_limits(): void

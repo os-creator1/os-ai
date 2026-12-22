@@ -52,7 +52,12 @@ final class DataForSeoGeoProvider implements GeoRankProvider
         $items = [];
         foreach ((array) ($task['result'][0]['items'] ?? []) as $item) {
             if (($item['type'] ?? '') === 'maps_search') {
-                $items[] = ['name' => (string) ($item['title'] ?? ''), 'domain' => $item['domain'] ?? null, 'position' => (int) ($item['rank_group'] ?? 0)];
+                $rating = $item['rating'] ?? null;
+                $items[] = ['name' => (string) ($item['title'] ?? ''), 'domain' => $item['domain'] ?? null, 'position' => (int) ($item['rank_group'] ?? 0),
+                    'category' => isset($item['category']) ? mb_substr((string) $item['category'], 0, 80) : null,
+                    'additional' => array_slice(array_values(array_filter((array) ($item['additional_categories'] ?? []), 'is_string')), 0, 9),
+                    'rating' => isset($rating['value']) && ($rating['rating_type'] ?? 'Max5') === 'Max5' ? (float) $rating['value'] : null,
+                    'reviews' => isset($rating['votes_count']) ? (int) $rating['votes_count'] : null];
             }
         }
 

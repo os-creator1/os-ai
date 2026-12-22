@@ -21,8 +21,7 @@
     function apply() {
         // An unset/light preference leaves the server-rendered shell untouched.
         if (pref === 'light' && !explicit) { return; }
-        var dark = pref === 'dark' || pref === 'mocha' || (pref === 'system' && !!query && query.matches);
-        root.setAttribute('data-mg', pref === 'system' ? (dark ? 'dark' : 'light') : pref);
+        var dark = pref === 'dark' || (pref === 'system' && !!query && query.matches);
         root.classList.toggle('dark-layout', dark);
         if (dark) { root.setAttribute('data-layout', 'dark-layout'); } else { root.removeAttribute('data-layout'); }
         root.style.colorScheme = dark ? 'dark' : 'light';
@@ -34,7 +33,7 @@
         preference: function () { return pref; },
         isDark: function () { return root.classList.contains('dark-layout'); },
         set: function (value) {
-            if (value !== 'light' && value !== 'dark' && value !== 'mocha' && value !== 'system') { return; }
+            if (value !== 'light' && value !== 'dark' && value !== 'system') { return; }
             pref = value; explicit = true; apply();
         }
     };

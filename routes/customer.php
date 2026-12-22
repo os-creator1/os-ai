@@ -1056,7 +1056,7 @@
         // Google drafts. Same Agency authority as Clients (404 otherwise).
         Route::get('{workspaceUid}/agency/seo', 'Agency\AgencySeoController@overview')->name('agency.seo.index');
         // Agency SEO automation (docs/seo/AGENCY-SEO-IMPLEMENTATION.md): screens, then the actions on them.
-        foreach (['approvals', 'clients', 'rankings', 'keywords', 'content', 'reviews', 'reports', 'activity', 'automation'] as $screen) {
+        foreach (['approvals', 'clients', 'rankings', 'keywords', 'content', 'reviews', 'reports', 'activity', 'automation', 'presets'] as $screen) {
             Route::get('{workspaceUid}/agency/seo/'.$screen, 'Agency\AgencySeoController@'.$screen)->name('agency.seo.'.$screen);
         }
         Route::get('{workspaceUid}/agency/seo/client/{businessUid}', 'Agency\AgencySeoController@client')->name('agency.seo.client');
@@ -1078,6 +1078,9 @@
             Route::post('{workspaceUid}/agency/seo/tasks/{taskUid}/{action}', 'Agency\AgencySeoActionController@task')
                 ->whereIn('action', ['approve', 'reject', 'snooze', 'edit', 'done', 'retry', 'rollback'])->name('agency.seo.tasks.act');
             Route::post('{workspaceUid}/agency/seo/pause', 'Agency\AgencySeoActionController@pause')->name('agency.seo.pause');
+            Route::post('{workspaceUid}/agency/seo/presets/activate', 'Agency\AgencySeoActionController@activatePreset')->name('agency.seo.presets.activate');
+            Route::post('{workspaceUid}/agency/seo/presets/policy', 'Agency\AgencySeoActionController@presetPolicy')->name('agency.seo.presets.policy');
+            Route::post('{workspaceUid}/agency/seo/presets/remove', 'Agency\AgencySeoActionController@removePreset')->name('agency.seo.presets.remove');
             Route::post('{workspaceUid}/agency/seo/settings', 'Agency\AgencySeoActionController@settings')->name('agency.seo.settings');
             Route::post('{workspaceUid}/agency/seo/audit', 'Agency\AgencySeoActionController@audit')->name('agency.seo.audit');
             Route::post('{workspaceUid}/agency/seo/client/{businessUid}/settings', 'Agency\AgencySeoActionController@clientSettings')->name('agency.seo.client.settings');

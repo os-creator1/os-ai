@@ -2,6 +2,7 @@
 
 namespace App\Library\AgencySeo;
 
+use App\Library\Seo\Rank\PlatformDataSpend;
 use App\Models\AgencySeoAuthorization;
 use App\Models\Business;
 use App\Models\User;
@@ -91,6 +92,12 @@ final class SpendGate
         // A client authorization limits that client; an agency-wide one limits the agency's total for this kind.
         if (self::spentThisMonth($agencyId, $kind, $auth->business_id === null ? null : (int) $business->id) + $estimateMicros > $auth->max_monthly_micros) {
             return 'The monthly maximum you authorized would be exceeded.';
+        }
+
+        // Provider data also counts against the platform owner's ceilings.
+        if (($kind === self::GEO_SCHEDULE || $kind === self::KEYWORD_RESEARCH)
+            && ($platform = PlatformDataSpend::refusal($agencyId, $estimateMicros)) !== null) {
+            return $platform;
         }
 
         return AgencyBudget::refusal($agencyId, (int) $business->id, $estimateMicros);

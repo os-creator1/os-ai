@@ -25,7 +25,7 @@ final class RankPackage
     /** Cost of one check of one search (both check types), from the configured provider price facts. */
     public function costPerCheck(): int
     {
-        return array_sum(array_map(fn ($type) => $this->budget->estimateMicros($this->budget->depthFor($type)), SeoRankCheckType::cases()));
+        return array_sum(array_map(fn (SeoRankCheckType $type) => $this->budget->estimateMicros($type), SeoRankCheckType::cases()));
     }
 
     public function monthlyCost(int $searches, int $cadenceDays): int
@@ -34,11 +34,11 @@ final class RankPackage
     }
 
     /** @return array<string, mixed>|null null when there is nothing to add */
-    public function build(AgencyClientWorkspaceRelationship $link, Business $business, array $facts): ?array
+    public function build(AgencyClientWorkspaceRelationship $link, Business $business, array $facts, ?int $max = null): ?array
     {
         $plan = $this->entitlement->planFor($business);
         $tracked = SeoRankTarget::query()->where('business_id', $business->id)->where('tracking_state', 'tracking')->count();
-        $room = KeywordResearch::MAX - $tracked;
+        $room = min(KeywordResearch::MAX, $max ?? KeywordResearch::MAX) - $tracked;
         if ($plan !== null) {
             $room = min($room, $plan->trackedTargets - $tracked);
         }

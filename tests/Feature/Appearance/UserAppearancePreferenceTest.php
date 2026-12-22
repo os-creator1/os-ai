@@ -229,7 +229,7 @@ class UserAppearancePreferenceTest extends TestCase
         $this->assertSame(1, substr_count($html, 'data-role="settings-appearance"'));
         $this->assertSame(1, substr_count($html, 'data-role="settings-account-link"'));
         $this->assertSame(1, substr_count($html, 'Your account</h2>'));
-        $this->assertSame(4, substr_count($html, 'name="appearance"'));
+        $this->assertSame(3, substr_count($html, 'name="appearance"'));
         $this->assertSame(10, substr_count($html, 'data-role="settings-module"'));
         $this->assertStringContainsString('data-role="settings-profile-language"', $html);
         $this->assertStringContainsString('role="radiogroup"', $html);

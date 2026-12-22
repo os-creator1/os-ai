@@ -146,9 +146,18 @@ final class SeoConfig
         return $v === true || $v === 1 || $v === '1' || (is_string($v) && strtolower($v) === 'true');
     }
 
-    public function rankCostPerPageMicros(): int
+    /**
+     * Provider list prices in micro-USD. A configured value can only raise a price (never under-reserve).
+     *
+     * @return array{organic_first_page: int, organic_next_page: int, local_page: int}
+     */
+    public function rankPrices(): array
     {
-        return $this->bounded('seo.rank_tracking.cost_per_page_micros', 600, 100, 5000);
+        return [
+            'organic_first_page' => $this->atLeast('seo.rank_tracking.prices.organic_first_page_micros', 1_200, 20_000),
+            'organic_next_page' => $this->atLeast('seo.rank_tracking.prices.organic_next_page_micros', 600, 20_000),
+            'local_page' => $this->atLeast('seo.rank_tracking.prices.local_page_micros', 600, 20_000),
+        ];
     }
 
     public function rankOrganicDepth(): int
@@ -188,17 +197,17 @@ final class SeoConfig
 
     public function rankWorkspaceMonthlyCapMicros(): int
     {
-        return $this->lowerOnly('seo.rank_tracking.workspace_monthly_cap_micros', 25_000_000, 1);
+        return $this->approvedCap('workspace_monthly', 25_000_000, 2_000_000_000);
     }
 
     public function rankGlobalDailyCapMicros(): int
     {
-        return $this->lowerOnly('seo.rank_tracking.global_daily_cap_micros', 10_000_000, 1);
+        return $this->approvedCap('global_daily', 10_000_000, 1_000_000_000);
     }
 
     public function rankGlobalMonthlyCapMicros(): int
     {
-        return $this->lowerOnly('seo.rank_tracking.global_monthly_cap_micros', 150_000_000, 1);
+        return $this->approvedCap('global_monthly', 150_000_000, 10_000_000_000);
     }
 
     public function rankRetentionMonths(): int
@@ -224,6 +233,17 @@ final class SeoConfig
     public function rankMaxPollHours(): int
     {
         return $this->lowerOnly('seo.rank_tracking.max_poll_hours', 24, 1);
+    }
+
+    /**
+     * The safe default, or the higher ceiling the platform owner explicitly approved (bounded by a hard limit). The
+     * ordinary key can still only lower it. A malformed approval is ignored, so nothing rises by accident.
+     */
+    private function approvedCap(string $name, int $default, int $hardLimit): int
+    {
+        $ceiling = $this->bounded("seo.rank_tracking.approved_{$name}_cap_micros", $default, $default, $hardLimit);
+
+        return $this->lowerOnly("seo.rank_tracking.{$name}_cap_micros", $ceiling, 1);
     }
 
     /** Valid range is [min, default]: the value can only be lowered. */

@@ -21,10 +21,6 @@ return [
         // DataForSEO Labs, Live: per request plus per returned item (difficulty, competitor domains).
         'labs_request' => (int) env('AGENCY_SEO_PRICE_LABS_REQUEST', 12_000),
         'labs_item' => (int) env('AGENCY_SEO_PRICE_LABS_ITEM', 120),
-        // SERP, Standard queue: organic first page, each further page, and one local finder page.
-        'organic_first_page' => 1_200,
-        'organic_next_page' => 600,
-        'local_page' => 600,
     ],
 
     // Paid keyword research stays off until this is on, DataForSEO is configured and the owner authorizes a monthly maximum.
@@ -45,4 +41,14 @@ return [
         'client_secret' => env('AGENCY_SEO_GOOGLE_CLIENT_SECRET', env('GOOGLE_BUSINESS_PROFILE_CLIENT_SECRET')),
         'redirect' => env('AGENCY_SEO_GOOGLE_REDIRECT'),
     ],
+
+    // Agency-wide automation presets. Rank checks are weekly; "grid_keywords" is the number of grids per period.
+    'presets' => [
+        'standard' => ['label' => 'Standard', 'keywords' => 5, 'grid_keywords' => 2, 'grid_size' => 5, 'grid_frequency' => 'monthly', 'competitors' => 10],
+        'growth' => ['label' => 'Growth', 'keywords' => 20, 'grid_keywords' => 3, 'grid_size' => 5, 'grid_frequency' => 'monthly', 'competitors' => 10],
+        'intensive' => ['label' => 'Intensive', 'keywords' => 20, 'grid_keywords' => 5, 'grid_size' => 7, 'grid_frequency' => 'weekly', 'competitors' => 25],
+    ],
+
+    // Monthly AI drafting maximum a preset authorizes per client, micro-USD (two articles and about sixteen short texts).
+    'preset_ai_monthly_micros' => 180_000,
 ];

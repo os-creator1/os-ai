@@ -3,6 +3,8 @@
 namespace App\Library\AgencySeo\Research;
 
 use App\Library\AgencySeo\ActivityLog;
+use App\Library\AgencySeo\AgencySeoContext;
+use App\Library\AgencySeo\Presets;
 use App\Library\AgencySeo\ClientFacts;
 use App\Library\AgencySeo\ExecutionRefused;
 use App\Library\AgencySeo\KeywordResearch;
@@ -29,6 +31,7 @@ final class KeywordResearchRunner
         private readonly KeywordDataProvider $provider,
         private readonly SpendGate $spend,
         private readonly ClientFacts $facts,
+        private readonly AgencySeoContext $context,
     ) {}
 
     public function available(): bool
@@ -37,12 +40,12 @@ final class KeywordResearchRunner
     }
 
     /** The list-price estimate for one client's monthly research, micro-USD. */
-    public static function estimate(int $phrases = self::MAX_PHRASES, bool $hasSite = true): int
+    public static function estimate(int $phrases = self::MAX_PHRASES, bool $hasSite = true, int $competitors = self::COMPETITORS): int
     {
         $p = (array) config('agency_seo.prices');
 
         return $p['search_volume_request'] + $p['labs_request'] + $p['labs_item'] * $phrases
-            + ($hasSite ? $p['labs_request'] + $p['labs_item'] * self::COMPETITORS : 0);
+            + ($hasSite ? $p['labs_request'] + $p['labs_item'] * $competitors : 0);
     }
 
     /** @return int searches updated; 0 when there is nothing to do or this month is already done */
@@ -62,13 +65,14 @@ final class KeywordResearchRunner
         }
         $host = parse_url(str_contains((string) $business->website_url, '://') ? (string) $business->website_url : 'https://'.$business->website_url, PHP_URL_HOST);
         $domain = $host ? preg_replace('/^www\./', '', strtolower($host)) : null;
-        $estimate = self::estimate(count($phrases), $domain !== null);
+        $limit = Presets::competitorLimit($this->context->clientSettings((int) $agency->id, (int) $business->id)->preset);
+        $estimate = self::estimate(count($phrases), $domain !== null, $limit);
 
         $result = $this->spend->run((int) $agency->id, $business, SpendGate::KEYWORD_RESEARCH, $estimate,
-            'research:'.$agency->id.':'.$business->id.':'.now()->format('Y-m'), function () use ($phrases, $country, $domain, $estimate) {
+            'research:'.$agency->id.':'.$business->id.':'.now()->format('Y-m'), function () use ($phrases, $country, $domain, $estimate, $limit) {
                 $volumes = $this->provider->volumes($phrases, $country);
                 $difficulty = $this->provider->difficulty($phrases, $country);
-                $competitors = $domain === null ? ['cost' => 0, 'items' => []] : $this->provider->competitorDomains($domain, $country, self::COMPETITORS);
+                $competitors = $domain === null ? ['cost' => 0, 'items' => []] : $this->provider->competitorDomains($domain, $country, $limit);
                 $costs = [$volumes['cost'], $difficulty['cost'], $competitors['cost']];
 
                 return [compact('volumes', 'difficulty', 'competitors'), in_array(null, $costs, true) ? $estimate : array_sum($costs)];
@@ -89,7 +93,7 @@ final class KeywordResearchRunner
             if (! $row->exists) {
                 $row->fill(['domain' => mb_substr($c['domain'], 0, 190), 'source' => 'organic', 'excluded' => false]);
             }
-            $row->metrics = ['shared' => $c['shared'], 'avg_position' => $c['avg_position'], 'seen' => now()->toDateString()];
+            $row->metrics = ['shared' => $c['shared'], 'avg_position' => $c['avg_position'], 'seen' => now()->toDateString()] + (array) $row->metrics;
             $row->save();
         }
         ActivityLog::record((int) $agency->id, (int) $business->id, 'researched', 'Researched '.count($phrases).' searches and '.count($result['competitors']['items']).' organic competitors for '.$business->name.'.');

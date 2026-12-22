@@ -77,6 +77,16 @@ final class AgencyRankApproval
         return $stopped;
     }
 
+    /** Record the owner's newly chosen check frequency on the searches they already approved for this client. */
+    public static function recadence(\App\Models\Workspace $agency, Business $business, int $days): void
+    {
+        foreach (SeoRankTarget::query()->where('business_id', $business->id)->whereNotNull('agency_approval')->get() as $target) {
+            if ((int) ($target->agency_approval['agency'] ?? 0) === (int) $agency->id) {
+                $target->forceFill(['agency_approval' => ['days' => $days] + $target->agency_approval])->save();
+            }
+        }
+    }
+
     /** May a paid check of this target still run under what the agency approved? Targets without terms are not ours. */
     public static function covers(SeoRankTarget $target, Business $business, SeoRankPlan $plan, SeoRankTrackingBudget $budget): bool
     {

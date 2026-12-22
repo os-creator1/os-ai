@@ -50,7 +50,7 @@ class SeoRankConfigTest extends TestCase
         $c = $this->config();
 
         $this->assertFalse($c->rankTrackingEnabled(), 'The master switch defaults OFF.');
-        $this->assertSame(600, $c->rankCostPerPageMicros());
+        $this->assertSame(['organic_first_page' => 1_200, 'organic_next_page' => 600, 'local_page' => 600], $c->rankPrices());
         $this->assertSame(100, $c->rankOrganicDepth());
         $this->assertSame(10, $c->rankLocalDepth());
         $this->assertSame(['tracked_targets' => 5, 'cadence_days' => 3, 'monthly_cap_micros' => 500_000], $c->rankTier('trial'));
@@ -268,16 +268,32 @@ class SeoRankConfigTest extends TestCase
     // cost per page
     // ---------------------------------------------------------------
 
-    public function test_the_cost_per_page_is_bounded_between_100_and_5000_micros(): void
+    public function test_a_price_can_be_raised_but_never_lowered_below_the_list_price(): void
     {
-        foreach ([100, 600, 1200, 5000, '800'] as $ok) {
-            config(['seo.rank_tracking.cost_per_page_micros' => $ok]);
-            $this->assertSame((int) $ok, $this->config()->rankCostPerPageMicros());
-        }
+        config(['seo.rank_tracking.prices.organic_first_page_micros' => '1500']);
+        $this->assertSame(1500, $this->config()->rankPrices()['organic_first_page']);
 
-        foreach ([99, 5001, 0, -1, 1_000_000, 'abc', '', null, 1.5, '6e2'] as $bad) {
-            config(['seo.rank_tracking.cost_per_page_micros' => $bad]);
-            $this->assertSame(600, $this->config()->rankCostPerPageMicros(), 'cost ' . var_export($bad, true));
+        foreach ([1199, 0, -1, 20_001, 'abc', null, 1.5] as $bad) {
+            config(['seo.rank_tracking.prices.organic_first_page_micros' => $bad]);
+            $this->assertSame(1_200, $this->config()->rankPrices()['organic_first_page'], 'price '.var_export($bad, true));
         }
+    }
+
+    public function test_a_ceiling_rises_only_by_an_explicit_valid_approval(): void
+    {
+        config(['seo.rank_tracking.workspace_monthly_cap_micros' => 400_000_000]);
+        $this->assertSame(25_000_000, $this->config()->rankWorkspaceMonthlyCapMicros(), 'The ordinary key never raises.');
+
+        config(['seo.rank_tracking.approved_workspace_monthly_cap_micros' => '400000000']);
+        $this->assertSame(400_000_000, $this->config()->rankWorkspaceMonthlyCapMicros());
+        config(['seo.rank_tracking.workspace_monthly_cap_micros' => 100_000_000]);
+        $this->assertSame(100_000_000, $this->config()->rankWorkspaceMonthlyCapMicros(), 'and can still lower it');
+
+        config(['seo.rank_tracking.workspace_monthly_cap_micros' => null]);
+        foreach (['lots', 3_000_000_000, 1, -5] as $bad) {
+            config(['seo.rank_tracking.approved_workspace_monthly_cap_micros' => $bad]);
+            $this->assertSame(25_000_000, $this->config()->rankWorkspaceMonthlyCapMicros(), var_export($bad, true));
+        }
+        $this->assertSame(150_000_000, $this->config()->rankGlobalMonthlyCapMicros());
     }
 }

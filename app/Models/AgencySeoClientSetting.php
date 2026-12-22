@@ -18,5 +18,12 @@ class AgencySeoClientSetting extends Model
         'last_audited_at' => 'datetime',
         'next_run_at' => 'datetime',
         'facts' => 'array',
+        'rank_cadence_days' => 'integer',
+        'preset_ai' => 'boolean',
+        'preset_email' => 'boolean',
+        'preset_opted_out' => 'boolean',
+        'preset_excluded' => 'array',
+        'preset_pending' => 'array',
+        'own_profile' => 'array',
     ];
 }

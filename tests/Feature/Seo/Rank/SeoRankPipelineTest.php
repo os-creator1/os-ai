@@ -215,7 +215,7 @@ class SeoRankPipelineTest extends TestCase
         $this->assertSame(SeoRankRunState::Held, $run->fresh()->state);
         $this->assertSame(1, FakeSeoRankProvider::$submitCalls, 'An ambiguous outcome is never resubmitted.');
         $this->assertSame('held', $this->ledgerStatus($run));
-        $this->assertSame(6000, (int) SeoRankProviderLedger::query()->where('seo_rank_check_run_id', $run->id)->value('reserved_micros'));
+        $this->assertSame(6600, (int) SeoRankProviderLedger::query()->where('seo_rank_check_run_id', $run->id)->value('reserved_micros'));
 
         // Reconciliation recovers the provider's task by our run-uid tag; still one submit.
         FakeSeoRankProvider::$submitFailure = null;

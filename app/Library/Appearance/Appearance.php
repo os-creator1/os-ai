@@ -17,7 +17,6 @@ final class Appearance
 {
     public const LIGHT = 'light';
     public const DARK = 'dark';
-    public const MOCHA = 'mocha';
     public const SYSTEM = 'system';
 
     public const DEFAULT = self::LIGHT;
@@ -25,7 +24,7 @@ final class Appearance
     /** @return array<int, string> */
     public static function values(): array
     {
-        return [self::LIGHT, self::DARK, self::MOCHA, self::SYSTEM];
+        return [self::LIGHT, self::DARK, self::SYSTEM];
     }
 
     public static function isValid(mixed $value): bool
@@ -58,18 +57,6 @@ final class Appearance
      */
     public static function htmlClass(?Authenticatable $user): string
     {
-        return in_array(self::forUser($user), [self::DARK, self::MOCHA], true) ? 'dark-layout' : '';
-    }
-
-    /**
-     * The token theme for <html data-mg="…">: light, dark or mocha. Mocha is a dark-family theme, so it also gets the
-     * `dark-layout` class; screens that define their own mocha tokens key off data-mg. "system" renders light here and
-     * is resolved before first paint by the boot script.
-     */
-    public static function themeAttribute(?Authenticatable $user): string
-    {
-        $value = self::forUser($user);
-
-        return $value === self::SYSTEM ? self::LIGHT : $value;
+        return self::forUser($user) === self::DARK ? 'dark-layout' : '';
     }
 }

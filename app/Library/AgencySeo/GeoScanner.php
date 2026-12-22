@@ -86,6 +86,9 @@ final class GeoScanner
             throw new ExecutionRefused('Map-grid scans are switched off. Nothing was bought.');
         }
         $p = $task->payload;
+        if (($over = \App\Library\Seo\Rank\PlatformDataSpend::refusal((int) $task->agency_workspace_id, (int) $task->cost_micros)) !== null) {
+            throw new ExecutionRefused($over);
+        }
         if ($this->cost((int) $p['size']) > $task->cost_micros) {
             throw new ExecutionRefused('The price rose since approval. Nothing was bought; request the scan again.');
         }
@@ -123,6 +126,7 @@ final class GeoScanner
         $host = self::host($business->website_url);
         $answered = 0;
         $seen = [];
+        $own = null;
 
         foreach (array_values($points) as $i => $point) {
             $items = $results[$i] ?? null;
@@ -130,15 +134,16 @@ final class GeoScanner
             foreach ((array) $items as $item) {
                 if (self::fold($item['name']) === $name || ($host !== null && self::host($item['domain']) === $host)) {
                     $position ??= $item['position'];
+                    $own ??= self::profile($item);
                 } elseif ($item['position'] <= 3) {
-                    $seen[$item['name']] = $item['domain'];
+                    $seen[$item['name']] ??= $item;
                 }
             }
             $answered += $items === null ? 0 : 1;
             $scan->points()->create([
                 'row' => $point['row'], 'col' => $point['col'], 'lat' => $point['lat'], 'lng' => $point['lng'],
                 'status' => $items === null ? 'unavailable' : ($position === null ? 'not_found' : 'found'), 'position' => $position,
-                'competitors' => $items === null ? null : array_slice($items, 0, 3),
+                'competitors' => $items === null ? null : array_map(fn ($i) => array_intersect_key($i, ['name' => 1, 'domain' => 1, 'position' => 1]), array_slice($items, 0, 3)),
             ]);
         }
 
@@ -146,12 +151,31 @@ final class GeoScanner
         $scan->update(['status' => $answered === 0 ? 'failed' : 'completed', 'actual_micros' => $cost, 'completed_at' => now(),
             'failure_reason' => $answered < count($points) ? (count($points) - $answered).' points could not be read.' : null]);
 
-        foreach (array_slice($seen, 0, 10, true) as $competitor => $domain) {
-            AgencySeoCompetitor::query()->firstOrCreate(
-                ['agency_workspace_id' => $agencyId, 'business_id' => $business->id, 'name' => mb_substr($competitor, 0, 160)],
-                ['domain' => $domain ? mb_substr($domain, 0, 190) : null, 'source' => 'scan', 'excluded' => false]);
+        if ($own !== null) {
+            $client = $this->context->clientSettings($agencyId, (int) $business->id);
+            $client->own_profile = $own + ['seen' => now()->toDateString()];
+            $client->save();
+        }
+        foreach (array_slice($seen, 0, 10, true) as $competitor => $item) {
+            $row = AgencySeoCompetitor::query()->firstOrNew(['agency_workspace_id' => $agencyId, 'business_id' => $business->id, 'name' => mb_substr((string) $competitor, 0, 160)]);
+            if (! $row->exists) {
+                $row->fill(['domain' => $item['domain'] ? mb_substr($item['domain'], 0, 190) : null, 'source' => 'scan', 'excluded' => false]);
+            }
+            if (($profile = self::profile($item)) !== null) {
+                $row->metrics = ['maps' => $profile + ['seen' => now()->toDateString()]] + (array) $row->metrics;
+            }
+            $row->save();
         }
         return [$answered, count($points), $cost];
+    }
+
+    /** What Maps showed about a listing: category and rating, or null when the provider gave neither. */
+    private static function profile(array $item): ?array
+    {
+        $profile = ['category' => $item['category'] ?? null, 'additional' => $item['additional'] ?? [],
+            'rating' => $item['rating'] ?? null, 'reviews' => $item['reviews'] ?? null];
+
+        return $profile['category'] === null && $profile['reviews'] === null && $profile['rating'] === null ? null : $profile;
     }
 
     /** @return list<array{row: int, col: int, lat: float, lng: float}> */

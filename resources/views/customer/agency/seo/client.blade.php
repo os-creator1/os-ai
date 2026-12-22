@@ -51,6 +51,10 @@
                     </select></td></tr>
                 @endforeach
             </tbody></table></div>
+            <label class="mgrow" style="margin-top:12px">Check tracked searches
+                <select class="in" name="rank_cadence_days" aria-label="Rank check frequency" @disabled(! $maySpend)>
+                    @foreach(\App\Library\Seo\Rank\AgencyRankCadence::CHOICES as $days => $label)<option value="{{ $days }}" @selected(($settings->rank_cadence_days ?? 7) === $days)>{{ $label }}</option>@endforeach
+                </select></label>
             <label class="mgrow" style="margin-top:12px">Monthly spending cap for this client (USD) <input class="in" type="number" step="0.01" min="0" name="monthly_cap" value="{{ $settings->monthly_cap_micros !== null ? $settings->monthly_cap_micros / 1000000 : '' }}" @disabled(! $maySpend)></label>
             <button class="btn p" style="margin-top:12px">Save</button>
         </form>
@@ -160,7 +164,7 @@
             @forelse($competitors as $c)
                 <form class="chk" method="POST" action="{{ route('customer.workspaces.agency.seo.client.competitor', [$agencyWorkspace->uid, $business->uid]) }}">@csrf
                     <input type="hidden" name="name" value="{{ $c->name }}"><input type="hidden" name="excluded" value="{{ $c->excluded ? 0 : 1 }}">
-                    <span class="sp">{{ $c->name }} <span class="mut sm">{{ $c->domain }} · {{ ['scan' => 'seen in map scans', 'organic' => 'ranks for the same searches'][$c->source] ?? 'added by you' }}@if($c->metrics) · {{ $c->metrics['shared'] }} shared searches, average position {{ $c->metrics['avg_position'] ?? '—' }}@endif</span></span>
+                    <span class="sp">{{ $c->name }} <span class="mut sm">{{ $c->domain }} · {{ ['scan' => 'seen in map scans', 'organic' => 'ranks for the same searches'][$c->source] ?? 'added by you' }}@if(isset($c->metrics['shared'])) · {{ $c->metrics['shared'] }} shared searches, average position {{ $c->metrics['avg_position'] ?? '—' }}@endif</span></span>
                     <button class="btn s">{{ $c->excluded ? 'Include again' : 'Not a competitor' }}</button></form>
             @empty
                 <div class="empty"><div class="mut">No competitor is recorded. They are discovered from map-grid scans, or add one below.</div></div>
@@ -168,6 +172,32 @@
         </div>
         <form class="pad mgrow" method="POST" action="{{ route('customer.workspaces.agency.seo.client.competitor', [$agencyWorkspace->uid, $business->uid]) }}">@csrf
             <input class="in" name="name" required maxlength="160" placeholder="Competitor name" aria-label="Competitor name"><input class="in" name="domain" maxlength="190" placeholder="Website (optional)" aria-label="Competitor website"><button class="btn p">Add</button></form>
+    </div>
+    @php
+        $own = $settings->own_profile;
+        $compared = $competitors->where('excluded', false)->filter(fn ($c) => isset($c->metrics['maps']))->sortByDesc(fn ($c) => $c->metrics['maps']['reviews'] ?? 0);
+        $ownCategories = array_map(mb_strtolower(...), array_filter(array_merge([$own['category'] ?? null], $own['additional'] ?? [])));
+        $theirs = $compared->flatMap(fn ($c) => array_filter(array_merge([$c->metrics['maps']['category'] ?? null], $c->metrics['maps']['additional'] ?? [])))
+            ->countBy()->sortDesc()->reject(fn ($n, $category) => in_array(mb_strtolower($category), $ownCategories, true))->take(8);
+    @endphp
+    <div class="card" data-comparison><div class="ch"><h2>Categories and reviews compared</h2></div>
+        @if($compared->isEmpty())
+            <div class="pad note">Categories and reviews appear after a map-grid scan: it reads what Google Maps shows for you and for the businesses ranking above you.</div>
+        @else
+            <div class="scroll"><table><thead><tr><th>Business</th><th>Primary category</th><th class="num">Rating</th><th class="num">Reviews</th><th class="num">Against you</th></tr></thead><tbody>
+                <tr><td><b>{{ $business->name }}</b></td><td>{{ $own['category'] ?? 'Not seen in a scan yet' }}</td><td class="num">{{ $own['rating'] ?? '—' }}</td><td class="num">{{ $own['reviews'] ?? '—' }}</td><td class="num">—</td></tr>
+                @foreach($compared as $c)
+                    @php $m = $c->metrics['maps']; $gap = isset($m['reviews'], $own['reviews']) ? $m['reviews'] - $own['reviews'] : null; @endphp
+                    <tr><td>{{ $c->name }}</td><td>{{ $m['category'] ?? '—' }}</td><td class="num">{{ $m['rating'] ?? '—' }}</td><td class="num">{{ $m['reviews'] ?? '—' }}</td>
+                        <td class="num">{{ $gap === null ? '—' : ($gap > 0 ? $gap.' more reviews' : ($gap < 0 ? abs($gap).' fewer' : 'the same')) }}</td></tr>
+                @endforeach
+            </tbody></table></div>
+            @if($theirs->isNotEmpty())
+                <div class="pad"><b>Categories competitors use that your listing was not seen with</b>
+                    <div class="mgrow" style="margin-top:8px">@foreach($theirs as $category => $n)<span class="pill">{{ $category }} · {{ $n }}</span>@endforeach</div>
+                    <p class="note">Add a category only when it describes what you really do.</p></div>
+            @endif
+        @endif
     </div>
     <div class="card"><div class="ch"><h2>Where competitors are ahead</h2></div><div class="pad">
         @php

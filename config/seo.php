@@ -111,10 +111,15 @@ return [
             'base_url' => env('DATAFORSEO_BASE_URL', 'https://api.dataforseo.com'),
         ],
 
-        // Provider cost FACTS (not business logic): micro-USD per 10-result
-        // SERP page on the Standard queue ($0.0006). Used only to ESTIMATE
-        // the reservation; the provider-reported cost reconciles it.
-        'cost_per_page_micros' => env('SEO_RANK_COST_PER_PAGE_MICROS'),
+        // DataForSEO list prices for the two Standard-queue endpoints used, micro-USD (read from the official
+        // pricing pages 2026-12-22). Organic: $0.0012 for the first 10 results plus $0.0006 per further 10.
+        // Local finder: $0.0006 per 10 results. Used to reserve; the provider-reported cost reconciles it.
+        // A price can only be raised here (a price rise), never lowered below the list price.
+        'prices' => [
+            'organic_first_page_micros' => env('SEO_RANK_PRICE_ORGANIC_FIRST_PAGE_MICROS'),
+            'organic_next_page_micros' => env('SEO_RANK_PRICE_ORGANIC_NEXT_PAGE_MICROS'),
+            'local_page_micros' => env('SEO_RANK_PRICE_LOCAL_PAGE_MICROS'),
+        ],
 
         // Result depths. Lower only.
         'organic_depth' => env('SEO_RANK_ORGANIC_DEPTH'),
@@ -144,7 +149,11 @@ return [
         // Hours a target must wait between paid MANUAL refreshes. Longer only.
         'manual_cooldown_hours' => env('SEO_RANK_MANUAL_COOLDOWN_HOURS'),
 
-        // Aggregate ceilings (micro-USD). Lower only.
+        // Aggregate ceilings (micro-USD). The three *_cap_micros keys can only LOWER a ceiling. To run at scale the
+        // platform owner raises a ceiling explicitly with the matching approved_* key; unset keeps the safe default.
+        'approved_workspace_monthly_cap_micros' => env('SEO_RANK_APPROVED_WORKSPACE_MONTHLY_CAP_MICROS'),
+        'approved_global_daily_cap_micros' => env('SEO_RANK_APPROVED_GLOBAL_DAILY_CAP_MICROS'),
+        'approved_global_monthly_cap_micros' => env('SEO_RANK_APPROVED_GLOBAL_MONTHLY_CAP_MICROS'),
         'workspace_monthly_cap_micros' => env('SEO_RANK_WORKSPACE_MONTHLY_CAP_MICROS'),
         'global_daily_cap_micros' => env('SEO_RANK_GLOBAL_DAILY_CAP_MICROS'),
         'global_monthly_cap_micros' => env('SEO_RANK_GLOBAL_MONTHLY_CAP_MICROS'),

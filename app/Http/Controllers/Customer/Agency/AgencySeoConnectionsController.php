@@ -142,6 +142,10 @@ class AgencySeoConnectionsController extends Controller
     {
         [$agency, $business] = $this->resolve($workspaceUid, $businessUid);
         $gate->revoke((int) $agency->id, (int) $business->id, $kind);
+        // Stopped by hand: a preset must not switch it back on.
+        $client = app(AgencySeoContext::class)->clientSettings((int) $agency->id, (int) $business->id);
+        $client->preset_excluded = array_values(array_unique(array_merge((array) $client->preset_excluded, [$kind])));
+        $client->save();
         ActivityLog::record((int) $agency->id, (int) $business->id, 'revoked', str_replace('_', ' ', $kind).' was stopped for '.$business->name.'.', ['actor_user_id' => Auth::id(), 'trigger' => 'manual']);
 
         return back()->with(['status' => 'success', 'message' => 'Stopped. Nothing further will be bought or sent.']);

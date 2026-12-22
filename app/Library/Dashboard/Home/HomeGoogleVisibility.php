@@ -47,7 +47,7 @@ final class HomeGoogleVisibility
                     + ['activation' => $mayManage && $rankEntitled ? ['available' => true] : null];
             }
 
-            $read = $this->history->thirtyDayChanges($targetIds, $now, $this->config->rankStaleAfterDays());
+            $read = $this->history->thirtyDayChanges($targetIds, $now, app(\App\Library\Seo\Rank\SeoRankEntitlement::class)->staleAfterDays($business));
         } catch (Throwable $e) {
             report($e);
 

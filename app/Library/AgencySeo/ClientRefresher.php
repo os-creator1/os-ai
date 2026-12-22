@@ -54,6 +54,14 @@ final class ClientRefresher
         $counts = $this->sync($link, $business, $this->drafts($link, $business, $facts));
         $health = HealthScore::compute($facts);
 
+        // Preset work: give a newly linked client the approved preset, then retry anything it could not set up before.
+        $presets = app(Presets::class);
+        $presets->assignNew($agency, $business, $link);
+        $client = $this->context->clientSettings($agencyId, (int) $business->id);
+        if ($client->preset !== null && $client->preset_pending !== null) {
+            $presets->apply($agency, $business);
+        }
+
         $client = $this->context->clientSettings($agencyId, (int) $business->id);
         $first = $client->onboarded_at === null;
         $client->fill([

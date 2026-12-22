@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers\Customer\Agency;
 
+use App\Models\AgencySeoClientSetting;
+use App\Library\Seo\SeoConfig;
+use App\Library\AgencySeo\Presets;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Customer\Agency\Concerns\AuthorizesAgencyWorkspace;
 use App\Library\AgencySeo\AgencyBudget;
@@ -272,6 +275,39 @@ class AgencySeoController extends Controller
             'tasks' => AgencySeoTask::query()->whereIn('id', $items->pluck('task_id')->filter()->all())->get()->keyBy('id')]);
     }
 
+    /** Presets: what each costs, which clients have one, and the estimated total before anything is switched on. */
+    public function presets(Request $request, string $workspaceUid): View
+    {
+        $agency = $this->authorizedAgency($workspaceUid);
+        $id = (int) $agency->id;
+        $presets = app(Presets::class);
+        $input = $request->validate(['preset' => ['nullable', 'in:'.implode(',', array_keys(Presets::all()))],
+            'clients' => ['array', 'max:300'], 'clients.*' => ['string', 'max:64'], 'ai' => ['nullable', 'boolean'], 'email' => ['nullable', 'boolean']]);
+        $clients = $this->view->clients($agency);
+        $preview = null;
+        if (! empty($input['preset']) && ! empty($input['clients'])) {
+            $chosen = $clients->filter(fn ($row) => in_array($row['business']->uid, $input['clients'], true));
+            $each = $presets->estimate($input['preset'], $request->boolean('ai'));
+            $others = $presets->committed($id, $chosen->map(fn ($row) => $row['business']->id)->values()->all());
+            $preview = ['preset' => $input['preset'], 'ai' => $request->boolean('ai'), 'email' => $request->boolean('email'),
+                'chosen' => $chosen, 'each' => $each, 'others' => $others, 'total' => $others + $each['total'] * $chosen->count(),
+                'cap' => $presets->clientCap($input['preset'], $request->boolean('ai'))];
+        }
+
+        return $this->page('presets', $agency, [
+            'definitions' => Presets::all(),
+            'estimates' => collect(Presets::all())->map(fn ($p, $key) => $presets->estimate($key, false))->all(),
+            'aiEstimate' => (int) config('agency_seo.preset_ai_monthly_micros'),
+            'clients' => $clients,
+            'assigned' => AgencySeoClientSetting::query()->where('agency_workspace_id', $id)->get()->keyBy('business_id'),
+            'committed' => $presets->committed($id), 'limit' => $presets->limit($id),
+            'platformLimit' => app(SeoConfig::class)->rankWorkspaceMonthlyCapMicros(),
+            'policy' => $this->context->settings($id)->preset_policy,
+            'preview' => $preview, 'selected' => $input['clients'] ?? [],
+            'isOwner' => $this->context->maySpend(Auth::user(), $agency),
+        ]);
+    }
+
     public function automation(string $workspaceUid): View
     {
         $agency = $this->authorizedAgency($workspaceUid);
@@ -282,6 +318,7 @@ class AgencySeoController extends Controller
             'geoCost' => app(GeoScanner::class)->cost(5), 'isOwner' => $this->context->maySpend(Auth::user(), $agency),
             'publishingEnabled' => GbpPublisher::enabled(), 'geoAvailable' => app(GeoScanner::class)->available(),
             'rankEnabled' => (bool) config('seo.rank_tracking.enabled'),
+            'googleConfigured' => app(GoogleSeoClient::class)->configured(), 'researchAvailable' => app(KeywordResearchRunner::class)->available(),
         ]);
     }
 
