@@ -84,4 +84,28 @@ class MochaThemeStylesTest extends TestCase
 
         return ($hi + 0.05) / ($lo + 0.05);
     }
+
+    public function test_customer_facing_output_never_loads_the_app_theme(): void
+    {
+        $root = dirname(__DIR__, 3);
+        $checked = 0;
+
+        foreach (['resources/views/public', 'resources/views/emails', 'resources/views/documents', 'app/Library/Newsletters', 'app/Library/Website', 'app/Library/Documents'] as $directory) {
+            $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root . '/' . $directory, \FilesystemIterator::SKIP_DOTS));
+
+            foreach ($files as $file) {
+                // Blade comments are prose (one of them names the dashboard layouts to say it never uses them).
+                $source = preg_replace('~\{\{--.*?--\}\}~s', '', file_get_contents($file->getPathname()));
+                $checked++;
+
+                $this->assertDoesNotMatchRegularExpression(
+                    '~panels[./](styles|appearance-boot)|layouts[./](content|full|detached)LayoutMaster|mocha-layout|mocha(-surfaces)?\.css|\\bAppearance::(forUser|htmlClass|themeAttribute)~',
+                    $source,
+                    $file->getPathname(),
+                );
+            }
+        }
+
+        $this->assertGreaterThan(30, $checked);
+    }
 }
