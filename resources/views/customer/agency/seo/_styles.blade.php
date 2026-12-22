@@ -79,6 +79,9 @@ html[data-mg=mocha] .mgseo{color-scheme:dark;--bg:#171312;--card:#211B19;--card2
 .mgseo .list>*{border-top:1px solid var(--line2)}
 .mgseo .list>*:first-child{border-top:0}
 .mgseo .chk{display:flex;align-items:center;gap:10px;padding:9px 18px;font-size:14px}
+.mgseo .chk[data-authorization],.mgseo .chk[data-connection]{flex-wrap:wrap}
+.mgseo .chk[data-authorization]>.sp,.mgseo .chk[data-connection]>.sp{flex:1 1 240px;min-width:0}
+.mgseo select[data-handling-filter]{width:auto;flex:0 1 auto;max-width:100%}
 .mgseo .chk .ok{width:20px;height:20px;border-radius:50%;background:var(--grnbg);color:var(--grn);display:flex;align-items:center;justify-content:center;flex:none}
 .mgseo .bar{height:8px;border-radius:4px;background:var(--gry);overflow:hidden}
 .mgseo .bar i{display:block;height:100%;border-radius:4px;background:var(--red)}

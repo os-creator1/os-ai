@@ -7,6 +7,15 @@ use App\Http\Controllers\Customer\Agency\Concerns\AuthorizesAgencyWorkspace;
 use App\Library\AgencySeo\AgencyBudget;
 use App\Library\AgencySeo\AgencySeoContext;
 use App\Library\AgencySeo\AgencyView;
+use App\Library\AgencySeo\Content\ContentTypes;
+use App\Library\AgencySeo\GeoTrends;
+use App\Library\AgencySeo\Google\GoogleSeoClient;
+use App\Library\AgencySeo\Google\GoogleSeoConnector;
+use App\Library\AgencySeo\Google\GoogleSeoError;
+use App\Library\AgencySeo\Google\GoogleSeoSync;
+use App\Library\AgencySeo\Research\KeywordResearchRunner;
+use App\Library\AgencySeo\SpendGate;
+use App\Models\AgencySeoContent;
 use App\Library\AgencySeo\GeoScanner;
 use App\Library\AgencySeo\KeywordResearch;
 use App\Library\AgencySeo\MonthlyReports;
@@ -100,7 +109,7 @@ class AgencySeoController extends Controller
         $agency = $this->authorizedAgency($workspaceUid);
         $business = $this->business($agency, $businessUid);
         $tabs = ['overview' => 'Overview', 'profile' => 'Google profile', 'rankings' => 'Rankings', 'website' => 'Website',
-            'reviews' => 'Reviews', 'competitors' => 'Competitors', 'content' => 'Content', 'activity' => 'Activity'];
+            'reviews' => 'Reviews', 'competitors' => 'Competitors', 'content' => 'Content', 'connections' => 'Connections & spending', 'activity' => 'Activity'];
         $tab = array_key_exists((string) $request->query('tab'), $tabs) ? $request->query('tab') : 'overview';
         $row = $this->view->clients($agency)->get($business->id);
         $tasks = $this->tasks($agency, [$business->id])->latest('id')->limit(100)->get();
@@ -111,7 +120,36 @@ class AgencySeoController extends Controller
         $previous = $scan ? $scans->first(fn ($s) => $s->id !== $scan->id && $s->keyword === $scan->keyword && $s->grid_size === $scan->grid_size && $s->completed_at < $scan->completed_at) : null;
         $geo = app(GeoScanner::class);
 
+        $connector = app(GoogleSeoConnector::class);
+        $google = [];
+        if ($tab === 'connections') {
+            foreach (GoogleSeoConnector::PRODUCTS as $product) {
+                $connection = $connector->connection($business, $product);
+                $properties = [];
+                $error = null;
+                if ($connection?->isActive()) {
+                    try {
+                        $properties = $connector->properties($business, $product);
+                    } catch (GoogleSeoError $e) {
+                        $error = $e->getMessage();
+                    }
+                }
+                $google[$product->value] = ['connected' => (bool) $connection?->isActive(), 'properties' => $properties, 'error' => $error,
+                    'selected' => DB::table('seo_google_properties')->where('business_id', $business->id)->where('product', $product->value)->first()];
+            }
+        }
+        $gate = app(SpendGate::class);
+
         return $this->page('client', $agency, [
+            'google' => $google, 'googleConfigured' => app(GoogleSeoClient::class)->configured(),
+            'authorizations' => collect(['keyword_research', 'geo_schedule', 'ai_content', 'report_email'])
+                ->mapWithKeys(fn ($k) => [$k => $gate->active((int) $agency->id, (int) $business->id, $k)])->all(),
+            'spent' => collect(['keyword_research', 'geo_schedule', 'ai_content'])->mapWithKeys(fn ($k) => [$k => SpendGate::spentThisMonth((int) $agency->id, $k, (int) $business->id)])->all(),
+            'research' => ['available' => app(KeywordResearchRunner::class)->available(), 'estimate' => KeywordResearchRunner::estimate()],
+            'metrics' => KeywordResearchRunner::metrics((int) $business->id),
+            'traffic' => GoogleSeoSync::summary((int) $business->id, now()->subDays(28), now()),
+            'trends' => GeoTrends::series((int) $business->id), 'geoCompetitors' => GeoTrends::competitors((int) $business->id),
+            'contents' => AgencySeoContent::query()->where('agency_workspace_id', $agency->id)->where('business_id', $business->id)->orderBy('scheduled_for')->limit(60)->get(),
             'business' => $business, 'tabs' => $tabs, 'tab' => $tab, 'row' => $row, 'facts' => $row['facts'] ?? null,
             'tasks' => $tasks, 'keywords' => $keywords,
             'suggestions' => isset($row['facts']) ? KeywordResearch::candidates($row['facts']) : [],
@@ -177,10 +215,15 @@ class AgencySeoController extends Controller
                 'date' => Carbon::parse($r->scheduled_at ?? $r->published_at ?? $r->created_at),
                 'status' => ['draft' => 'Draft', 'scheduled' => 'Scheduled', 'published' => 'Published'][$r->status] ?? ucfirst($r->status)]);
 
+        $drafts = AgencySeoContent::query()->where('agency_workspace_id', $agency->id)->whereIn('business_id', $ids)->whereNull('published_at')
+            ->where('scheduled_for', '>=', $start->copy()->startOfWeek()->toDateString())->orderBy('scheduled_for')->limit(500)->get()
+            ->map(fn (AgencySeoContent $c) => ['business_id' => $c->business_id, 'type' => $c->type === 'gbp_post' ? 'gbp' : 'art', 'label' => ContentTypes::label($c->type),
+                'title' => $c->title, 'date' => $c->scheduled_for, 'status' => 'Pending approval']);
+
         return $this->page('content', $agency, [
-            'items' => $gbp->concat($articles)->sortBy('date')->values(), 'clients' => $clients,
+            'items' => $gbp->concat($articles)->concat($drafts)->sortBy('date')->values(), 'clients' => $clients,
             'calendarStart' => $start->copy()->startOfWeek(), 'ideas' => $this->tasks($agency, $clients->keys()->all())
-                ->whereIn('rule_id', ['WEB-PAGE', 'CONT-ARTICLE'])->whereIn('status', [TaskStatus::AwaitingApproval->value, TaskStatus::Blocked->value])->limit(60)->get(),
+                ->where(fn ($q) => $q->where('rule_id', 'WEB-PAGE')->orWhere('rule_id', 'like', 'CONT-%'))->whereIn('status', [TaskStatus::AwaitingApproval->value, TaskStatus::Blocked->value])->limit(60)->get(),
             'listView' => $request->query('view') === 'list',
         ]);
     }
@@ -264,7 +307,7 @@ class AgencySeoController extends Controller
     {
         $report = $reports->byToken($token) ?? abort(404);
 
-        return view('customer.agency.seo-report', ['report' => $report->data, 'public' => true]);
+        return view('customer.agency.seo-report', ['report' => $report->data, 'public' => true, 'pdfUrl' => route('agency-seo.shared-report.pdf', [$token])]);
     }
 
     private function business(Workspace $agency, string $uid): Business

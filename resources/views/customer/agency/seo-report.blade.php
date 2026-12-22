@@ -47,10 +47,11 @@
             <input id="report-month" type="month" name="month" value="{{ $month }}" max="{{ now()->format('Y-m') }}">
             <button type="submit">Show</button>
         </form>
-        <button type="button" onclick="window.print()">Print or save as PDF</button>
+        <button type="button" onclick="window.print()">Print</button>
+        @isset($report['summary'])<a href="{{ route('customer.workspaces.agency.seo.client.pdf', [$agencyWorkspace->uid, $business->uid, 'month' => $month]) }}">Download PDF</a>@endisset
     </nav>
     @endunless
-    @if($public)<nav class="toolbar"><button type="button" onclick="window.print()">Print or save as PDF</button></nav>@endif
+    @if($public)<nav class="toolbar"><button type="button" onclick="window.print()">Print</button>@isset($pdfUrl)<a href="{{ $pdfUrl }}">Download PDF</a>@endisset</nav>@endif
 
     <main class="page" data-page="agency-seo-report">
         <header>
@@ -118,9 +119,22 @@
             @endif
         </section>
 
+        @if(($report['google']['clicks'] ?? null) !== null || ($report['google']['sessions'] ?? null) !== null)
+            <section aria-labelledby="google-heading">
+                <h2 id="google-heading">Google's own measurements</h2>
+                <table><thead><tr><th scope="col">Measure</th><th scope="col">This month</th><th scope="col">Month before</th></tr></thead><tbody>
+                    @foreach(['clicks' => 'Search clicks', 'impressions' => 'Search impressions', 'position' => 'Average search position', 'sessions' => 'Organic sessions (Analytics)', 'conversions' => 'Organic key events'] as $key => $label)
+                        <tr><td>{{ $label }}</td><td>{{ $report['google'][$key] ?? '—' }}</td><td>{{ $report['google_previous'][$key] ?? '—' }}</td></tr>
+                    @endforeach
+                </tbody></table>
+            </section>
+        @endif
+
         <section aria-labelledby="next-heading">
             <h2 id="next-heading">Next month</h2>
-            @if(count($report['next_actions']) === 0)
+            @if(! empty($report['strategy']))
+                <ol>@foreach($report['strategy'] as $line)<li>{{ $line }}</li>@endforeach</ol>
+            @elseif(count($report['next_actions']) === 0)
                 <p class="muted">Everything is on track. We keep posting, collecting reviews and adding your events.</p>
             @else
                 <ol>

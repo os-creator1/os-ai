@@ -619,6 +619,8 @@
     | Business\AdsConnectionController::callback().
     |
     */
+    Route::get('agency/seo/google/callback', 'Agency\AgencySeoConnectionsController@callback')
+        ->middleware('throttle:30,1')->name('agency.seo.google.callback');
     Route::get('ads/oauth/callback', 'Business\AdsConnectionController@callback')
         ->middleware('throttle:20,1')
         ->name('ads.oauth.callback');
@@ -1059,6 +1061,18 @@
         }
         Route::get('{workspaceUid}/agency/seo/client/{businessUid}', 'Agency\AgencySeoController@client')->name('agency.seo.client');
         Route::get('{workspaceUid}/agency/seo/client/{businessUid}/patch', 'Agency\AgencySeoController@patch')->name('agency.seo.patch');
+        Route::get('{workspaceUid}/agency/seo/client/{businessUid}/report.pdf', 'Agency\AgencySeoConnectionsController@pdf')->name('agency.seo.client.pdf');
+        Route::get('{workspaceUid}/agency/seo/tasks/{taskUid}/preview', 'Agency\AgencySeoConnectionsController@preview')->name('agency.seo.tasks.preview');
+        Route::middleware('throttle:60,1')->group(function () {
+            Route::get('{workspaceUid}/agency/seo/client/{businessUid}/google/{product}/connect', 'Agency\AgencySeoConnectionsController@connect')->name('agency.seo.client.google.connect');
+            Route::post('{workspaceUid}/agency/seo/client/{businessUid}/google/{product}/property', 'Agency\AgencySeoConnectionsController@property')->name('agency.seo.client.google.property');
+            Route::post('{workspaceUid}/agency/seo/client/{businessUid}/google/{product}/disconnect', 'Agency\AgencySeoConnectionsController@disconnect')->name('agency.seo.client.google.disconnect');
+            Route::post('{workspaceUid}/agency/seo/client/{businessUid}/authorize/{kind}', 'Agency\AgencySeoConnectionsController@authorizeKind')
+                ->whereIn('kind', ['keyword_research', 'geo_schedule', 'ai_content', 'report_email'])->name('agency.seo.client.authorize');
+            Route::post('{workspaceUid}/agency/seo/client/{businessUid}/revoke/{kind}', 'Agency\AgencySeoConnectionsController@revoke')
+                ->whereIn('kind', ['keyword_research', 'geo_schedule', 'ai_content', 'report_email'])->name('agency.seo.client.revoke');
+            Route::post('{workspaceUid}/agency/seo/client/{businessUid}/research', 'Agency\AgencySeoConnectionsController@research')->name('agency.seo.client.research');
+        });
         Route::middleware('throttle:120,1')->group(function () {
             Route::post('{workspaceUid}/agency/seo/tasks/bulk', 'Agency\AgencySeoActionController@bulk')->name('agency.seo.tasks.bulk');
             Route::post('{workspaceUid}/agency/seo/tasks/{taskUid}/{action}', 'Agency\AgencySeoActionController@task')

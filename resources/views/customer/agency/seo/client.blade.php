@@ -66,7 +66,7 @@
                 <div class="empty"><div class="mut">No current profile data. It is read once the profile is connected.</div></div>
             @endif
         </div>
-        <div class="pad note">MotionGrove can publish approved posts, photos and review replies through Google's API. Categories, services, hours and other profile fields are changed by you on Google, and are never marked done automatically.</div>
+        <div class="pad note">With your approval MotionGrove sends posts, photos, review replies, the description, website, phone, hours, services, an additional category and the booking link through Google's API, then reads them back. Primary category, business name, address, service areas, special hours and duplicate listings are changed by you on Google and are never marked done automatically.</div>
     </div>
     <div class="card"><div class="ch"><h2>Profile items</h2></div><div class="list">
         @forelse($by(['gbp']) as $t)<a class="chk" href="{{ $queueUrl }}#{{ $t->uid }}"><span class="sp">{{ $t->title }}</span>@include('customer.agency.seo._status', ['status' => $t->status])</a>@empty<div class="empty"><div class="mut">No profile items.</div></div>@endforelse
@@ -114,6 +114,19 @@
             <div class="banner b" style="margin-top:12px"><span>Map-grid scans need a paid map provider and are switched off on this server. Nothing has been bought.</span></div>
         @endif
     </div></div>
+    @if($trends !== [])
+        <div class="card"><div class="ch"><h2>Visibility over time</h2></div><div class="scroll"><table><thead><tr><th>Search</th><th>Scan date</th><th>Grid</th><th class="num">Average</th><th class="num">Top 3</th><th class="num">Visible</th></tr></thead><tbody>
+            @foreach($trends as $keyword => $series)@foreach($series as $point)<tr class="hov"><td>{{ $keyword }}</td><td>{{ \Illuminate\Support\Carbon::parse($point['date'])->format('M j, Y') }}</td><td>{{ $point['size'] }}×{{ $point['size'] }}</td><td class="num">{{ $point['summary']['average'] ?? '—' }}</td><td class="num">{{ $point['summary']['top3'] ?? '—' }}%</td><td class="num">{{ $point['summary']['found'] ?? '—' }}%</td></tr>@endforeach @endforeach
+        </tbody></table></div></div>
+    @endif
+    <div class="card"><div class="ch"><h2>Google Search Console and Analytics (28 days)</h2></div><div class="pad">
+        @if($traffic['clicks'] === null && $traffic['sessions'] === null)
+            <div class="mut">Not connected. Connect them under Connections &amp; spending.</div>
+        @else
+            <div class="mgrow sm"><span>Clicks <b>{{ $traffic['clicks'] ?? '—' }}</b></span><span>Impressions <b>{{ $traffic['impressions'] ?? '—' }}</b></span><span>Average position <b>{{ $traffic['position'] ?? '—' }}</b></span><span>Organic sessions <b>{{ $traffic['sessions'] ?? '—' }}</b></span><span>Key events <b>{{ $traffic['conversions'] ?? '—' }}</b></span></div>
+            @if($traffic['queries'] !== [])<div class="scroll"><table><thead><tr><th>Search</th><th class="num">Clicks</th><th class="num">Impressions</th><th class="num">Position</th></tr></thead><tbody>@foreach(array_slice($traffic['queries'], 0, 10) as $q)<tr class="hov"><td>{{ $q['item'] }}</td><td class="num">{{ $q['clicks'] }}</td><td class="num">{{ $q['impressions'] }}</td><td class="num">{{ $q['position'] ?? '—' }}</td></tr>@endforeach</tbody></table></div>@endif
+        @endif
+    </div></div>
 @elseif($tab === 'website')
     <div class="card"><div class="ch"><h2>Website</h2><span class="sp"></span><span class="pill">{{ ['static' => 'Hosted site', 'builder' => 'MotionGrove website', 'external' => 'External website', 'none' => 'No website'][$facts['website']['type']] }}</span></div>
         @php $pages = collect($facts['website']['pages'])->map(fn ($p) => ['/'.$p['slug'], $p['seo_title'], $p['meta_description']])
@@ -147,7 +160,7 @@
             @forelse($competitors as $c)
                 <form class="chk" method="POST" action="{{ route('customer.workspaces.agency.seo.client.competitor', [$agencyWorkspace->uid, $business->uid]) }}">@csrf
                     <input type="hidden" name="name" value="{{ $c->name }}"><input type="hidden" name="excluded" value="{{ $c->excluded ? 0 : 1 }}">
-                    <span class="sp">{{ $c->name }} <span class="mut sm">{{ $c->domain }} · {{ $c->source === 'scan' ? 'seen in map scans' : 'added by you' }}</span></span>
+                    <span class="sp">{{ $c->name }} <span class="mut sm">{{ $c->domain }} · {{ ['scan' => 'seen in map scans', 'organic' => 'ranks for the same searches'][$c->source] ?? 'added by you' }}@if($c->metrics) · {{ $c->metrics['shared'] }} shared searches, average position {{ $c->metrics['avg_position'] ?? '—' }}@endif</span></span>
                     <button class="btn s">{{ $c->excluded ? 'Include again' : 'Not a competitor' }}</button></form>
             @empty
                 <div class="empty"><div class="mut">No competitor is recorded. They are discovered from map-grid scans, or add one below.</div></div>
@@ -175,20 +188,32 @@
             <div class="mut">A comparison needs a map-grid scan. Categories, reviews and authority comparisons need a competitor data provider, which is not connected.</div>
         @endforelse
     </div></div>
+    @if($geoCompetitors !== [])
+        <div class="card"><div class="ch"><h2>Map top three across recent scans</h2></div><div class="pad">
+            @foreach($geoCompetitors as $g)<div class="mgrow"><span class="sp">{{ $g['name'] }}</span><span>in the top 3 at {{ $g['top3'] }} of {{ $g['points'] }} points</span></div>@endforeach
+        </div></div>
+    @endif
 @elseif($tab === 'content')
     <div class="card"><div class="ch"><h2>Search ideas</h2></div>
         @if($suggestions === [])
             <div class="empty"><div class="mut">Add services and a city to the business to get search ideas.</div></div>
         @else
-            <div class="scroll"><table><thead><tr><th>Search</th><th>Group</th><th>Page that covers it</th><th>Tracked</th></tr></thead><tbody>
-                @foreach($suggestions as $s)<tr class="hov"><td>{{ $s['phrase'] }}</td><td>{{ str_replace('_', ' ', $s['group']) }}</td><td>{{ $s['page'] ?? 'No page yet' }}</td><td>{{ $s['tracked'] ? 'Yes' : 'No' }}</td></tr>@endforeach
+            <div class="scroll"><table><thead><tr><th>Search</th><th>Group</th><th class="num">Searches / month</th><th class="num">Difficulty</th><th class="num">Ads competition</th><th>Page that covers it</th><th>Tracked</th></tr></thead><tbody>
+                @foreach($suggestions as $s)<tr class="hov"><td>{{ $s['phrase'] }}</td><td>{{ str_replace('_', ' ', $s['group']) }}</td>
+                    @php $m = $metrics[mb_strtolower($s['phrase'])] ?? []; @endphp<td class="num">{{ $m['volume'] ?? '—' }}</td><td class="num">{{ $m['difficulty'] ?? '—' }}</td><td class="num">{{ $m['competition'] ?? '—' }}</td><td>{{ $s['page'] ?? 'No page yet' }}</td><td>{{ $s['tracked'] ? 'Yes' : 'No' }}</td></tr>@endforeach
             </tbody></table></div>
-            <div class="pad note">Built from the business's own services and areas. Search volume is not available: no keyword data provider is connected.</div>
+            <div class="pad note">Built from the business's own services and areas. {{ $metrics === [] ? 'Search volume and difficulty appear after keyword research is authorized under Connections & spending.' : 'Volume and difficulty are DataForSEO estimates.' }}</div>
         @endif
     </div>
+    <div class="card"><div class="ch"><h2>30-day calendar</h2></div><div class="list">
+        @forelse($contents as $c)<div class="chk"><span class="mut" style="width:70px">{{ $c->scheduled_for->format('M j') }}</span><span class="sp">{{ \App\Library\AgencySeo\Content\ContentTypes::label($c->type) }}: {{ $c->title }}</span><span class="pill {{ $c->published_at ? 'g' : 'a' }}">{{ $c->published_at ? 'Published' : 'Draft' }}</span></div>
+        @empty<div class="empty"><div class="mut">Drafts are prepared at the next audit, once services and a city are recorded.</div></div>@endforelse
+    </div></div>
     <div class="card"><div class="ch"><h2>Content items</h2></div><div class="list">
         @forelse($by(['content'])->concat($open->whereIn('rule_id', ['WEB-PAGE']))->unique('id') as $t)<a class="chk" href="{{ $queueUrl }}#{{ $t->uid }}"><span class="sp">{{ $t->title }}</span>@include('customer.agency.seo._status', ['status' => $t->status])</a>@empty<div class="empty"><div class="mut">No content items.</div></div>@endforelse
     </div></div>
+@elseif($tab === 'connections')
+    @include('customer.agency.seo._connections')
 @else
     <div class="card">@include('customer.agency.seo._activity', ['items' => $activity])</div>
 @endif

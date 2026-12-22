@@ -64,7 +64,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     var queue = root.querySelector('.aq');
     if (!queue) return;
-    var items = all('[data-item]', queue), filter = 'all', clientSel = root.querySelector('[data-client-filter]'), search = root.querySelector('[data-queue-search]');
+    var items = all('[data-item]', queue), filter = 'all', clientSel = root.querySelector('[data-client-filter]'), handSel = root.querySelector('[data-handling-filter]'), search = root.querySelector('[data-queue-search]');
     var bulk = root.querySelector('.bulk');
     function visible() { return items.filter(function (i) { return !i.hidden; }); }
     function open(uid, mobile) {
@@ -76,6 +76,7 @@ document.addEventListener('DOMContentLoaded', function () {
         items.forEach(function (i) {
             var ok = filter === 'all' || (filter === 'high' ? ['high', 'critical'].indexOf(i.dataset.priority) > -1 : i.dataset.category === filter);
             if (clientSel && clientSel.value) ok = ok && i.dataset.client === clientSel.value;
+            if (handSel && handSel.value) ok = ok && i.dataset.handling === handSel.value;
             if (search && search.value) ok = ok && i.textContent.toLowerCase().indexOf(search.value.toLowerCase()) > -1;
             i.hidden = !ok;
             if (!ok) { var c = i.querySelector('input'); if (c) c.checked = false; }
@@ -101,6 +102,7 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     });
     if (clientSel) clientSel.addEventListener('change', apply);
+    if (handSel) handSel.addEventListener('change', apply);
     if (search) search.addEventListener('input', apply);
     items.forEach(function (i) {
         i.addEventListener('click', function (e) { if (e.target.tagName !== 'INPUT') open(i.getAttribute('data-item'), true); });

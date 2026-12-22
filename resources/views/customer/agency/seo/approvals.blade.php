@@ -21,6 +21,10 @@
             @endforeach
         </div>
         <span class="sp"></span>
+        <select class="in" aria-label="How it is handled" data-handling-filter>
+            <option value="">All kinds of handling</option>
+            @foreach(\App\Library\AgencySeo\Handling::LABELS as $key => $label)<option value="{{ $key }}">{{ $label }}</option>@endforeach
+        </select>
         <input class="in" type="search" placeholder="Search" aria-label="Search the queue" data-queue-search>
         <select class="in" aria-label="Client" data-client-filter>
             <option value="">All clients</option>
@@ -31,7 +35,7 @@
     <div class="card aq">
         <div class="aql" role="list">
             @foreach($tasks as $task)
-                <div class="ai" role="listitem" tabindex="0" data-item="{{ $task->uid }}" data-priority="{{ $task->priority }}" data-category="{{ $task->category }}" data-client="{{ $task->business->uid }}">
+                <div class="ai" role="listitem" tabindex="0" data-item="{{ $task->uid }}" data-priority="{{ $task->priority }}" data-category="{{ $task->category }}" data-client="{{ $task->business->uid }}" data-handling="{{ \App\Library\AgencySeo\Handling::of($task) }}">
                     @if($task->status->value === 'awaiting_approval')
                         <input type="checkbox" class="cb" form="bulk-form" name="items[]" value="{{ $task->uid }}|{{ $task->token() }}" data-cost="{{ $task->cost_micros }}" data-public="{{ $task->public_change ? 1 : 0 }}" aria-label="Select {{ $task->title }} for {{ $task->business->name }}">
                     @else

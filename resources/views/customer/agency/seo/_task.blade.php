@@ -7,7 +7,9 @@
     $proposed = $show($task->proposed_value['v'] ?? null);
     $act = fn (string $action) => route('customer.workspaces.agency.seo.tasks.act', [$agencyWorkspace->uid, $task->uid, $action]);
     $field = $task->payload['field'] ?? null;
-    $isSerp = in_array($task->action_type, ['website_meta', 'static_patch'], true);
+    $isSerp = in_array($task->action_type, ['website_meta', 'static_patch', 'site_meta'], true);
+    $handling = \App\Library\AgencySeo\Handling::of($task);
+    $previewable = $task->action_type === 'site_meta' || ($task->action_type === 'content' && ($task->payload['type'] ?? '') !== 'gbp_post');
     $manual = in_array($task->action_type, ['manual', 'manual_public'], true);
 @endphp
 <div class="mgrow">
@@ -15,6 +17,7 @@
     <div class="sp"><h2>{{ $task->title }}</h2><div class="mut sm">{{ $task->business->name }} · {{ ucfirst($task->priority) }} priority</div></div>
     @include('customer.agency.seo._status', ['status' => $task->status])
 </div>
+<div class="sm"><span class="pill {{ ['done' => 'g', 'approval' => 'b', 'credentials' => 'a', 'manual' => 'a', 'closed' => ''][$handling] }}" data-handling="{{ $handling }}">{{ \App\Library\AgencySeo\Handling::LABELS[$handling] }}</span></div>
 @if($task->failure_reason)
     <div class="banner {{ $task->status === TaskStatus::Failed ? 'r' : 'b' }}"><span>{{ $task->failure_reason }}</span></div>
 @endif
@@ -45,6 +48,9 @@
 </div>
 <div class="acts">
     <button type="button" class="btn q s backq">← Back to list</button>
+    @if($previewable && $task->status === TaskStatus::AwaitingApproval)
+        <a class="btn" href="{{ route('customer.workspaces.agency.seo.tasks.preview', [$agencyWorkspace->uid, $task->uid]) }}" target="_blank" rel="noopener">Preview on site</a>
+    @endif
     @if($task->status === TaskStatus::AwaitingApproval)
         <form method="POST" action="{{ $act('approve') }}">@csrf<input type="hidden" name="token" value="{{ $task->token() }}">
             <button class="btn p" data-key-a @disabled($task->cost_micros > 0 && ! ($maySpend ?? false))>Approve<span class="kbd">A</span></button></form>
@@ -76,7 +82,7 @@
     <details>
         <summary class="btn s">Edit the text</summary>
         <form method="POST" action="{{ $act('edit') }}">@csrf
-            <textarea class="in" name="value" rows="3" aria-label="Proposed text" data-key-e>{{ $proposed[0] ?? '' }}</textarea>
+            <textarea class="in" name="value" rows="{{ $task->action_type === 'content' ? 12 : 3 }}" aria-label="Proposed text" data-key-e>{{ $proposed[0] ?? '' }}</textarea>
             <button class="btn s" style="margin-top:8px">Save</button>
         </form>
     </details>
