@@ -171,6 +171,12 @@ final class GbpPublisher
 
     private function publishForBinding(BusinessGoogleLocation $binding, Carbon $now): int
     {
+        // The managing agency's emergency or client pause holds approved items in the queue.
+        $owner = Business::query()->find($binding->business_id);
+        if ($owner !== null && app(\App\Library\AgencySeo\AgencySeoContext::class)->businessPaused($owner)) {
+            return 0;
+        }
+
         [$connection, $location] = $this->writable($binding);
 
         if ($connection === null || $location === null || ! $this->eligibility->allows(Business::query()->find($binding->business_id))) {

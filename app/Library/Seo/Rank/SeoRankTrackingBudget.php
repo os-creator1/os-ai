@@ -169,6 +169,10 @@ class SeoRankTrackingBudget
             return SeoRankBudgetDecision::refused(SeoRankBudgetDecision::NOT_ENTITLED);
         }
 
+        if (! \App\Library\AgencySeo\AgencyRankApproval::covers($fresh, $business, $plan, $this)) {
+            return SeoRankBudgetDecision::refused(SeoRankBudgetDecision::TARGET_INACTIVE);
+        }
+
         if (! $this->withinSlotAllowance($business, $fresh, $plan)) {
             return SeoRankBudgetDecision::refused(SeoRankBudgetDecision::OVER_SLOT_LIMIT);
         }

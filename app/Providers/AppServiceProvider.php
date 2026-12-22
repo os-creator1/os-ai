@@ -136,6 +136,7 @@
             // the Search Console seam. Tests rebind SeoRankProvider to
             // FakeSeoRankProvider; nothing else depends on a vendor class.
             $this->app->singleton(\App\Library\Seo\Rank\Provider\SeoRankProvider::class, \App\Library\Seo\Rank\Provider\DataForSeoRankProvider::class);
+            $this->app->singleton(\App\Library\AgencySeo\Geo\GeoRankProvider::class, \App\Library\AgencySeo\Geo\DataForSeoGeoProvider::class);
             $this->app->singleton(\App\Library\Seo\Rank\SeoSearchConsoleReader::class, \App\Library\Seo\Rank\NullSeoSearchConsoleReader::class);
 
             // Customer Experience Slice 3 §4.13 step 4 — the default

@@ -308,6 +308,12 @@
             $schedule->job(new \App\Jobs\GbpPublishing\ProcessGbpPublishing())->everyTenMinutes()->withoutOverlapping();
             // Agency → Client SEO weekly alert: one in-app notification per Agency, only when a client needs it.
             $schedule->job(new \App\Jobs\LocalSeo\SendAgencySeoDigest())->weeklyOn(1, '7:40')->withoutOverlapping();
+            // Agency SEO automation (docs/seo/AGENCY-SEO-IMPLEMENTATION.md): each client is refreshed about daily, spread
+            // over the hours; approved work is retried and verified; reports are prepared monthly. Nothing is bought or
+            // published here without a stored approval.
+            $schedule->command('agency-seo:run plan')->hourlyAt(7)->withoutOverlapping();
+            $schedule->command('agency-seo:run sweep')->everyFiveMinutes()->withoutOverlapping();
+            $schedule->command('agency-seo:run reports')->monthlyOn(2, '05:10')->withoutOverlapping();
 
             // Platform Automations: state-based triggers every 15 minutes, and the
             // announcement lifecycle (publish due / expire lapsed) every minute.

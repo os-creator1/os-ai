@@ -105,7 +105,15 @@ class AutoReviewRequester
             ->limit(200)
             ->pluck('id');
 
+        $agencySeo = app(\App\Library\AgencySeo\AgencySeoContext::class);
+
         foreach ($due as $id) {
+            // Paused by the managing agency: the request stays scheduled and is sent after resume.
+            $owner = Business::query()->find(BusinessEventFollowUp::query()->whereKey($id)->value('business_id'));
+            if ($owner !== null && $agencySeo->businessPaused($owner)) {
+                continue;
+            }
+
             $claimed = BusinessEventFollowUp::query()
                 ->whereKey($id)
                 ->where('review_state', BusinessEventFollowUp::REVIEW_SCHEDULED)

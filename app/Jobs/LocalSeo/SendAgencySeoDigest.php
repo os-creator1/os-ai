@@ -18,7 +18,7 @@ use Throwable;
 
 /**
  * The weekly agency alert (docs/product/AGENCY-SEO-BOARD.md): once a week, each eligible Agency's owner gets ONE
- * in-app notification summing up what needs them across all clients — map drops, a wrong main Google category,
+ * in-app notification summing up what needs them across all clients — map drops, a Google category to check,
  * clients whose review requests stopped, directory listings with wrong details, and Google drafts waiting — or nothing
  * at all when every client is on track. The detail lives on Agency → Client SEO; the alert only says where to look.
  *
@@ -33,7 +33,7 @@ class SendAgencySeoDigest implements ShouldQueue
     /** Board action keys the alert counts, and how each is said. Order is the order of the sentence. */
     private const ALERTS = [
         'rank_drop' => ['map drop', 'map drops'],
-        'gbp_category' => ['wrong main Google category', 'wrong main Google categories'],
+        'gbp_category' => ['Google category to check', 'Google categories to check'],
         'no_reviews' => ['client with no review requests in 30 days', 'clients with no review requests in 30 days'],
         'fix_citations' => ['client with wrong directory details', 'clients with wrong directory details'],
         'approve_google' => ['client with Google drafts to approve', 'clients with Google drafts to approve'],
