@@ -131,22 +131,44 @@ final class SeoKeywordManager
         return DB::transaction(function () use ($actorUserId, $business, $typed, $normalized, $location) {
             $lockedBusiness = $this->lockAuthorizedBusiness($actorUserId, $business);
             $locationId = $this->authorizeLocation($actorUserId, $lockedBusiness, $location);
-            $this->assertUnderCeiling($lockedBusiness);
+            return $this->insertKeyword($actorUserId, $lockedBusiness, $typed, $normalized, $locationId);
+        });
+    }
 
-            $keyword = new SeoKeyword([
-                'business_location_id' => $locationId,
-                'phrase' => $typed,
-                'phrase_normalized' => $normalized,
-                'source' => 'manual',
-                'created_by_user_id' => $actorUserId,
-                'updated_by_user_id' => $actorUserId,
-            ]);
-            $keyword->forceFill(['business_id' => $lockedBusiness->id]);
-
-            $this->saveOrDuplicate($keyword);
+    /** Agency owner approval grants only this business-wide phrase, never location access. */
+    public function agencyKeyword(\App\Library\LocalSeo\AgencyRankApproval $approval): SeoKeyword
+    {
+        [$typed, $normalized] = $this->preparePhrase($approval->terms['phrase']);
+        if ($approval->terms['keyword'] !== null) {
+            $keyword = SeoKeyword::where('business_id', $approval->business->id)->whereNull('business_location_id')
+                ->whereKey($approval->terms['keyword'])->lockForUpdate()->first();
+            if (! $keyword?->isActive() || $keyword->phrase !== $typed) {
+                throw SeoKeywordException::accessDenied();
+            }
 
             return $keyword;
-        });
+        }
+
+        return $this->insertKeyword($approval->actor, $approval->business, $typed, $normalized, null);
+    }
+
+    private function insertKeyword(int $actorUserId, Business $lockedBusiness, string $typed, string $normalized, ?int $locationId): SeoKeyword
+    {
+        $this->assertUnderCeiling($lockedBusiness);
+
+        $keyword = new SeoKeyword([
+            'business_location_id' => $locationId,
+            'phrase' => $typed,
+            'phrase_normalized' => $normalized,
+            'source' => 'manual',
+            'created_by_user_id' => $actorUserId,
+            'updated_by_user_id' => $actorUserId,
+        ]);
+        $keyword->forceFill(['business_id' => $lockedBusiness->id]);
+
+        $this->saveOrDuplicate($keyword);
+
+        return $keyword;
     }
 
     /**

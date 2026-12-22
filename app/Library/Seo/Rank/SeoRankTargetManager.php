@@ -161,23 +161,45 @@ class SeoRankTargetManager
                 return $existing;
             }
 
-            $target = new SeoRankTarget();
-            $target->forceFill([
-                'business_id' => $locked->id,
-                'seo_keyword_id' => $freshKeyword->id,
-                'provider' => $this->budget->providerKey(),
-                'seo_rank_location_id' => $location->id,
-                'search_location_code' => $location->location_code,
-                'language_code' => SeoRankLocationCatalog::LANGUAGE,
-                'device' => 'mobile',
-                'tracking_state' => SeoRankTrackingState::Tracking->value,
-                'tracked_since' => $now,
-                'created_by_user_id' => $actorUserId,
-                'updated_by_user_id' => $actorUserId,
-            ])->save();
-
-            return $target;
+            return $this->insertTarget($actorUserId, $locked, $freshKeyword, $location, $now);
         });
+    }
+
+    public function startAgencyTracking(\App\Library\LocalSeo\AgencyRankApproval $approval, SeoKeyword $keyword): SeoRankTarget
+    {
+        $location = $this->locations->find($approval->terms['code']);
+        if (! $location || $location->location_name !== $approval->terms['area']
+            || (int) $keyword->business_id !== (int) $approval->business->id || ! $keyword->isActive()
+            || $keyword->business_location_id !== null || $keyword->phrase !== $approval->terms['phrase']) {
+            throw SeoRankException::accessDenied();
+        }
+        $this->assertSlotAvailable($approval->business);
+
+        return $this->insertTarget($approval->actor, $approval->business, $keyword, $location, CarbonImmutable::now('UTC'), $approval->terms);
+    }
+
+    private function insertTarget(int $actorUserId, Business $locked, SeoKeyword $freshKeyword, SeoRankLocation $location,
+        CarbonImmutable $now, ?array $terms = null): SeoRankTarget
+    {
+        $target = new SeoRankTarget();
+        if ($terms !== null) {
+            $target->agency_approval = $terms;
+        }
+        $target->forceFill([
+            'business_id' => $locked->id,
+            'seo_keyword_id' => $freshKeyword->id,
+            'provider' => $this->budget->providerKey(),
+            'seo_rank_location_id' => $location->id,
+            'search_location_code' => $location->location_code,
+            'language_code' => SeoRankLocationCatalog::LANGUAGE,
+            'device' => 'mobile',
+            'tracking_state' => SeoRankTrackingState::Tracking->value,
+            'tracked_since' => $now,
+            'created_by_user_id' => $actorUserId,
+            'updated_by_user_id' => $actorUserId,
+        ])->save();
+
+        return $target;
     }
 
     /**

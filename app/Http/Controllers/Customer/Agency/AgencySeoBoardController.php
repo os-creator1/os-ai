@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Controllers\Customer\Agency\Concerns\AuthorizesAgencyWorkspace;
 use App\Library\GbpPublishing\GbpPublisher;
 use App\Library\LocalSeo\AgencySeoBoard;
+use App\Library\LocalSeo\AgencyRankApproval;
 use App\Library\LocalSeo\AgencySeoReport;
 use App\Library\Workspace\AgencyClientRelationshipManager;
 use App\Models\GbpPublishItem;
@@ -51,6 +52,8 @@ class AgencySeoBoardController extends Controller
         return view('customer.agency.seo-board', [
             'agencyWorkspace' => $agency,
             'rows' => $rows,
+            'canSpend' => AgencyRankApproval::permitted($agency),
+            'plans' => collect($rows)->filter(fn ($row) => ! empty($row['routine']['proposal'])),
             'drafts' => $drafts,
             'businessNames' => collect($rows)->mapWithKeys(fn (array $row): array => [(int) $row['business']->id => (string) $row['business']->name])->all(),
             'publishingEnabled' => GbpPublisher::enabled(),
@@ -87,16 +90,33 @@ class AgencySeoBoardController extends Controller
         $agency = $this->authorizedAgency($workspaceUid);
 
         // The publishing kill switch also stops approvals: nothing is queued to go out while it is off.
-        if (! GbpPublisher::enabled()) {
+        if ($request->has('items') && ! GbpPublisher::enabled()) {
             return redirect()->route('customer.workspaces.agency.seo.index', [$agency->uid])
                 ->with(['status' => 'error', 'message' => 'Google publishing is switched off. Nothing was approved.']);
         }
 
-        $input = $request->validate(['items' => ['required', 'array', 'max:200'], 'items.*' => ['string', 'max:64']]);
+        $input = $request->validate([
+            'items' => ['required_without:plans', 'array', 'max:200'], 'items.*' => ['string', 'max:64'],
+            'plans' => ['required_without:items', 'array', 'max:50'],
+            'plans.*' => ['string', 'distinct', 'regex:/^[a-zA-Z0-9_-]{1,64}:[a-f0-9]{64}$/D'],
+        ]);
+        $started = 0;
+        $skipped = 0;
+        if (! empty($input['plans'])) {
+            abort_unless(AgencyRankApproval::permitted($agency), 403);
+            foreach ($input['plans'] as $token) {
+                [$uid, $hash] = explode(':', $token);
+                try {
+                    AgencyRankApproval::approve($agency, $uid, $hash) ? $started++ : $skipped++;
+                } catch (\App\Exceptions\Seo\SeoKeywordException|\App\Library\Seo\Rank\SeoRankException $e) {
+                    $skipped++;
+                }
+            }
+        }
 
         $approved = 0;
         $refused = 0;
-        $byBusiness = GbpPublishItem::query()->whereIn('uid', array_values($input['items']))
+        $byBusiness = GbpPublishItem::query()->whereIn('uid', array_values($input['items'] ?? []))
             ->where('status', GbpPublishItem::STATUS_DRAFT)->get(['uid', 'business_id'])->groupBy('business_id');
 
         foreach ($this->board->businesses($agency) as $business) {
@@ -112,11 +132,14 @@ class AgencySeoBoardController extends Controller
         }
 
         $message = $approved === 1 ? '1 item approved.' : $approved . ' items approved.';
+        if ($started + $skipped > 0) {
+            $message .= " Rank tracking started for $started. Skipped $skipped expired, changed or ineligible proposals.";
+        }
         if ($refused > 0) {
             $message .= ' ' . $refused . ' could not be approved: the text is empty or too long for Google.';
         }
 
         return redirect()->route('customer.workspaces.agency.seo.index', [$agency->uid])
-            ->with(['status' => $approved > 0 ? 'success' : 'error', 'message' => $message]);
+            ->with(['status' => $approved + $started > 0 ? 'success' : 'error', 'message' => $message]);
     }
 }

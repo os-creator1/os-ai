@@ -87,11 +87,16 @@ final class AgencySeoBoard
         $photoBooth = array_values(array_map(fn (Business $b): int => (int) $b->id, array_filter($businesses,
             fn (Business $b): bool => $b->industry === BusinessIndustry::PhotoBoothService)));
         $facts = $this->facts($ids, $photoBooth, $now);
+        $snapshots = \Illuminate\Support\Facades\Cache::many(array_map(
+            fn (Business $b) => AgencySeoRoutine::key($agency->id, $b), $businesses));
         $rows = [];
 
         foreach ($businesses as $business) {
             $f = $facts[(int) $business->id];
+            $snapshot = $snapshots[AgencySeoRoutine::key($agency->id, $business)] ?? null;
+            $f['built_site'] = ! empty($snapshot['sites']);
             $rows[] = [
+                'routine' => $snapshot,
                 'business' => $business,
                 'workspace_uid' => (string) ($workspaceUids[$business->workspace_id] ?? ''),
                 'facts' => $f,
@@ -126,7 +131,7 @@ final class AgencySeoBoard
         }
 
         if (($f['gbp_category'] ?? null) !== null) {
-            $add('gbp_category', 85, 'Their main Google category is "' . $f['gbp_category'] . '": change it to "Photo booth rental service" on Google');
+            $add('gbp_category', 85, 'Check whether "' . $f['gbp_category'] . '" describes their main business. Keep it if accurate. Use secondary categories only for real additional services.');
         }
 
         foreach ($f['rank_drops'] as $drop) {
@@ -134,7 +139,7 @@ final class AgencySeoBoard
         }
 
         foreach ($f['almost_top3'] ?? [] as $near) {
-            $add('almost_top3', 65, '"' . $near['phrase'] . '" is #' . $near['position'] . ' on the map: a post, photos and two reviews naming that city can lift it into the top 3');
+            $add('almost_top3', 65, '"' . $near['phrase'] . '" is #' . $near['position'] . ' on the map: check that a relevant service page covers this area with real local examples and internal links');
         }
 
         if ($f['gbp_drafts'] > 0) {
@@ -151,8 +156,8 @@ final class AgencySeoBoard
             $add('auto_reviews', 50, 'Turn on automatic review requests after every event');
         }
 
-        if (! $f['website_published']) {
-            $add('publish_website', 45, 'Publish their website');
+        if (! $f['website_published'] && empty($f['built_site'])) {
+            $add('publish_website', 45, 'Confirm their website address or publish a site');
         } elseif ($f['audit_critical'] > 0) {
             $add('fix_audit', 40, 'Fix ' . $f['audit_critical'] . ' critical website ' . ($f['audit_critical'] === 1 ? 'issue' : 'issues'));
         }
@@ -162,7 +167,7 @@ final class AgencySeoBoard
         }
 
         if ($f['tracked_keywords'] === 0) {
-            $add('track_keywords', 30, 'Start tracking "photo booth" keywords for their cities');
+            $add('track_keywords', 30, 'Review tracking for a real service in a city they serve');
         }
 
         if ($f['website_published'] && $f['reviews_30d'] === 0 && $f['review_link'] && $f['auto_reviews']) {
