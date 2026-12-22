@@ -21,6 +21,10 @@
                 @include('admin.platform-owner.partials.subscription')
                 @include('admin.platform-owner.partials.offers')
                 @include('admin.platform-owner.partials.agency')
+                @if ($workspace->is_active && ! ($support['agency']['relationship'] ?? null)
+                    && app(\App\Library\Workspace\AgencyClientRelationshipManager::class)->isPlatformRelationshipOperator((int) auth()->id()))
+                    <a class="btn btn-outline-primary mb-2" href="{{ route('admin.workspaces.agency.review', $workspace) }}">Assign agency</a>
+                @endif
             </div>
         </div>
     </section>

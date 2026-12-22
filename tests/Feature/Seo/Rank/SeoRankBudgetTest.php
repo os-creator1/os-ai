@@ -292,6 +292,8 @@ class SeoRankBudgetTest extends TestCase
 
     public function test_the_trial_cap_of_fifty_cents_is_enforced(): void
     {
+        // Keep the trial end and the ledger inside the same simulated 90-day window.
+        $this->travelTo($this->now);
         [, , $workspace, $target] = $this->trackedTarget(WorkspacePlanTier::Core);
         $this->makeTrial($workspace);
 

@@ -695,6 +695,12 @@
     */
     Route::middleware(EnsureUserIsAdministrator::class)->group(function () {
         Route::get('workspaces', 'WorkspaceController@index')->name('workspaces.index');
+        Route::get('workspaces/{workspace}/assign-agency', 'AgencyAssignmentController@review')
+            ->whereUuid('workspace')->name('workspaces.agency.review')
+            ->missing(fn ($request) => app(\App\Library\PlatformOwner\PlatformOwnerAuthority::class)->refuseMissingTarget($request));
+        Route::post('workspaces/{workspace}/assign-agency', 'AgencyAssignmentController@assign')
+            ->whereUuid('workspace')->name('workspaces.agency.assign')
+            ->missing(fn ($request) => app(\App\Library\PlatformOwner\PlatformOwnerAuthority::class)->refuseMissingTarget($request));
         Route::get('workspaces/{workspace}', 'WorkspaceController@show')
             ->whereUuid('workspace')
             ->name('workspaces.show')
