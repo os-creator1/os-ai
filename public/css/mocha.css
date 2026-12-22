@@ -169,3 +169,51 @@ html.dark-layout.mocha-layout .wf-status { color: var(--mg-ink2); background: va
 html.dark-layout.mocha-layout .wf-status[data-status='published'] { color: var(--mg-grn); background: var(--mg-grnbg); }
 html.dark-layout.mocha-layout .wf-status[data-status='paused'] { color: var(--mg-amb); background: var(--mg-ambbg); }
 html.dark-layout.mocha-layout .wf-status[data-status='archived'] { color: var(--mg-mute); background: var(--mg-gry); }
+
+/* Website studio: scoped to .wb with light literals and no dark rules, so Mocha supplies its own values. */
+html.dark-layout.mocha-layout .wb {
+    --wb-brand-ink: var(--mg-redd);
+    --wb-brand-soft: var(--mg-redbg);
+    --wb-text: var(--mg-ink);
+    --wb-text-2: var(--mg-ink2);
+    --wb-muted: var(--mg-mute);
+    --wb-faint: var(--mg-faint);
+    --wb-border: var(--mg-line);
+    --wb-border-strong: var(--mg-line);
+    --wb-hairline: var(--mg-line2);
+    --wb-surface: var(--mg-card);
+    --wb-surface-2: var(--mg-card2);
+    --wb-ok: var(--mg-grn);
+    --wb-ok-bg: var(--mg-grnbg);
+    --wb-ok-ink: var(--mg-grn);
+    --wb-warn: var(--mg-amb);
+    --wb-warn-bg: var(--mg-ambbg);
+    --wb-warn-bg-2: var(--mg-ambbg);
+    --wb-warn-border: var(--mg-ambbg);
+    --wb-warn-ink: var(--mg-amb);
+}
+html.dark-layout.mocha-layout .wb .btn-outline,
+html.dark-layout.mocha-layout .wb .btn-secondary,
+html.dark-layout.mocha-layout .wb .btn-outline-secondary { background: var(--mg-card2); border-color: var(--mg-line); color: var(--mg-ink); }
+html.dark-layout.mocha-layout .wb .website-actions-text b { color: var(--mg-ink); }
+html.dark-layout.mocha-layout .wb-status:not(.is-draft):not(.is-published),
+html.dark-layout.mocha-layout .wb .wb-template-tag { background: var(--mg-gry); }
+html.dark-layout.mocha-layout .wb .wb-health-bar,
+html.dark-layout.mocha-layout .wb .wb-progress-track { background: var(--mg-line); }
+html.dark-layout.mocha-layout .wb .website-look-label { color: var(--mg-ink); }
+html.dark-layout.mocha-layout .wb a.website-settings-row:hover,
+html.dark-layout.mocha-layout .wb a.website-settings-row:focus-visible,
+html.dark-layout.mocha-layout .wb .wb-option:has(input:checked) { background: var(--mg-redbg); }
+html.dark-layout.mocha-layout .wb .wb-option .rd { background: var(--mg-card2); border-color: var(--mg-line); }
+html.dark-layout.mocha-layout .wb .wb-option:has(input:checked) .rd { border-color: var(--wb-brand); }
+html.dark-layout.mocha-layout #rebuild-confirm .wb-modal-title { color: var(--mg-ink); }
+html.dark-layout.mocha-layout #rebuild-confirm .wb-modal-text,
+html.dark-layout.mocha-layout #rebuild-confirm .modal-footer .btn-outline-secondary { color: var(--mg-ink2); }
+html.dark-layout.mocha-layout #rebuild-confirm .wb-modal-points,
+html.dark-layout.mocha-layout #rebuild-confirm .modal-footer { background: var(--mg-card2); border-color: var(--mg-line); }
+
+/* Heading classes on non-heading elements (e.g. the Results figures) keep the compiled light ink in Dark. */
+html.dark-layout.mocha-layout :is(p, div, span):is(.h1, .h2, .h3, .h4, .h5, .h6) { color: var(--mg-ink); }
+
+/* Amber badges keep dark ink (the utility is !important, so this has to be too). */
+html.dark-layout.mocha-layout .badge.bg-warning.text-dark { color: #1F1A19 !important; }
