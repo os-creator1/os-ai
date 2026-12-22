@@ -76,8 +76,8 @@ class ExistingClientAssignmentTest extends TestCase
     public function test_session_permissions_alone_cannot_grant_access(): void
     {
         $this->actingAsPlatformOwner([...$this->ownerPermissions, AgencyClientRelationshipManager::PLATFORM_RELATIONSHIP_PERMISSION]);
-        $this->get(route('admin.workspaces.agency.review', $this->client))->assertForbidden();
-        $this->submit([])->assertForbidden();
+        $this->get(route('admin.workspaces.agency.review', $this->client))->assertNotFound();
+        $this->submit([])->assertNotFound();
         $this->assertDatabaseCount('agency_client_workspace_relationships', 0);
     }
 
