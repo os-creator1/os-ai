@@ -771,6 +771,32 @@ class ReviewFindingsTest extends TestCase
         $this->assertTrue(AgencySeoContent::query()->where('source', 'ai')->exists());
     }
 
+    public function test_a_post_without_a_photo_can_be_approved_again_once_there_is_one(): void
+    {
+        $this->googleProfile();
+        DB::table('website_assets')->update(['first_published_at' => null]);
+        $this->refresh();
+        $task = $this->publishContent($this->contentTask('gbp_post'));
+
+        $this->assertSame(TaskStatus::Blocked, $task->status);
+        $this->assertTrue($task->payload['retry']);
+        $this->assertStringContainsString('photo', $task->failure_reason);
+        $this->assertSame(0, GbpPublishItem::query()->count());
+    }
+
+    public function test_published_sections_keep_their_lists_and_headings(): void
+    {
+        $content = new AgencySeoContent(['type' => 'service_page', 'title' => 'Booths', 'body' => "Intro.\n\n## Details\nRight under the heading.\n\n- One\n- Two"]);
+
+        $data = \App\Library\AgencySeo\Content\ContentPublisher::sections($content)[0]['data'];
+
+        $this->assertSame(\App\Library\Website\Setup\PageContent::plain($data['blocks']), $data['body']);
+        $this->assertSame(['paragraph', 'heading', 'paragraph', 'list'], array_column($data['blocks'], 'type'));
+        $html = view('public.website.components.text', ['data' => $data, 'assetsByUid' => [], 'pageUrls' => []])->render();
+        $this->assertStringContainsString('<li>', $html);
+        $this->assertStringNotContainsString('- One', $html);
+    }
+
     private function googleBinding(): int
     {
         $this->googleProfile();

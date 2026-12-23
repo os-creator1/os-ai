@@ -122,9 +122,14 @@ final class ContentPublisher
         }
         $url = str_starts_with((string) $business->website_url, 'https://') ? (string) $business->website_url : null;
         $asset = ($content->meta['asset_id'] ?? null) ? WebsiteAsset::query()->whereHas('website', fn ($q) => $q->where('business_id', $business->id))->find($content->meta['asset_id']) : null;
+        // Google posts need a photo. One added after the draft was written counts; without any, it can be approved later.
+        $asset ??= WebsiteAsset::query()->whereHas('website', fn ($q) => $q->where('business_id', $business->id))->whereNotNull('first_published_at')->latest('id')->first();
+        if ($asset === null) {
+            return ['status' => TaskStatus::Blocked, 'retry' => true, 'message' => 'Approved, but a Google post needs a photo. Add one to the website in the builder, publish it, then approve again.'];
+        }
         $item = GbpPublishItem::create(['business_id' => $business->id, 'business_google_location_id' => $pair[1]->id, 'kind' => GbpPublishItem::KIND_POST,
             'status' => GbpPublishItem::STATUS_DRAFT, 'source' => 'manual', 'body' => $content->body, 'cta_type' => $url ? 'BOOK' : null, 'cta_url' => $url,
-            'website_asset_id' => $asset?->id]);
+            'website_asset_id' => $asset->id]);
         if ($this->google->approve($approver, $business, [$item->uid])['approved'] !== 1) {
             $item->delete();
             throw new ExecutionRefused('Google would not accept this text (empty or too long). Edit it and approve again.');
@@ -255,16 +260,22 @@ final class ContentPublisher
         }
         $blocks = [];
         foreach (preg_split('/\n{2,}/', trim($content->body)) as $chunk) {
-            if (preg_match('/^(#{2,4})\s+(.+)$/s', $chunk, $h)) {
+            // A heading is one line; text directly under it is its own block.
+            if (preg_match('/^(#{2,4})\s+([^\n]+)\n?(.*)$/s', $chunk, $h)) {
                 $blocks[] = ['type' => 'heading', 'level' => strlen($h[1]), 'text' => trim($h[2])];
-            } elseif (str_starts_with($chunk, '- ')) {
+                if (($chunk = trim($h[3])) === '') {
+                    continue;
+                }
+            }
+            if (str_starts_with($chunk, '- ')) {
                 $blocks[] = ['type' => 'list', 'items' => array_map(fn ($i) => ['text' => trim(ltrim($i, '- '))], explode("\n", $chunk))];
             } else {
                 $blocks[] = ['type' => 'paragraph', 'text' => trim($chunk)];
             }
         }
 
-        return [['type' => 'text', 'data' => ['heading' => Str::limit($content->title, 117, ''), 'body' => Str::limit(trim((string) preg_replace('/^#+\s*/m', '', $content->body)), 11900, ''), 'blocks' => $blocks]]];
+        // The body is derived from the blocks, so the public page shows the headings and lists rather than the plain text.
+        return [['type' => 'text', 'data' => ['heading' => Str::limit($content->title, 117, ''), 'body' => Str::limit(PageContent::plain($blocks), 11900, ''), 'blocks' => $blocks]]];
     }
 
     private function summary(string $markdown): string
