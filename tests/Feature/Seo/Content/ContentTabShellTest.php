@@ -135,7 +135,8 @@ class ContentTabShellTest extends TestCase
 
         $max = (int) config('seo.content_autopilot.max_new_articles_per_month', 4);
         $this->assertStringContainsString("Up to {$max} a month", $off, 'the monthly maximum is the configured one, not a literal');
-        $this->assertSame($max, substr_count($off, '<i class="'), 'one meter segment per allowed article');
+        // The shell's theme picker draws its thumbnails with <i> too; those are not meter segments.
+        $this->assertSame($max, substr_count($off, '<i class="') - substr_count($off, '<i class="mg-theme-mini'), 'one meter segment per allowed article');
 
         app(AutopilotSwitch::class)->enable($t[1], (int) $t[0]->user_id);
 

@@ -240,7 +240,7 @@ class SeoRankTargetsController extends CustomerBaseController
             // whether the last result is older than the freshness window.
             'organicBlocked' => ! $identity->canMatchOrganic(),
             'localBlocked' => ! $identity->canMatchLocal(),
-            'staleDays' => SeoRankDashboardReader::staleDays($target->last_checked_at, $this->config->rankStaleAfterDays()),
+            'staleDays' => SeoRankDashboardReader::staleDays($target->last_checked_at, $this->entitlement->staleAfterDays($business)),
             // Paid checks are never started on a client's behalf while viewing as them.
             'viewingAsClient' => $context instanceof CustomerContext && $context->isViewingAsClient(),
         ]);

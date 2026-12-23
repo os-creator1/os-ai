@@ -71,6 +71,10 @@ class EventServiceProvider extends ServiceProvider
      * @var array
      */
     protected $listen = [
+        // Unlinking a client stops agency SEO work for them at once (docs/seo/AGENCY-SEO-IMPLEMENTATION.md).
+        \App\Events\Workspace\AgencyClientRelationshipTerminated::class => [
+            \App\Listeners\AgencySeo\StopAgencySeoForUnlinkedClient::class,
+        ],
         Login::class => [
             StampSessionPasswordVersion::class,
         ],

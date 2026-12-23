@@ -586,9 +586,7 @@ final class CustomerMenuBuilder
         // (hasAgencyAuthority()); every write stays owner-only inside the managers.
         if ($agency->hasAgencyAuthority()) {
             // Client SEO: every managed client's local-SEO to-do list on one page.
-            $items[] = $this->item($user, 'agency-seo', 'Client SEO', 'trending-up', ['access_backend'], 'customer.workspaces.agency.seo.index', [$agency->uid], $current, [
-                'customer.workspaces.agency.seo.',
-            ]);
+            $items[] = $this->agencySeoItem($user, $agency->uid, $current);
             $items[] = $this->item($user, 'agency-saas-plans', 'SaaS Plans', 'list', ['access_backend'], 'customer.workspaces.agency.saas.plans', [$agency->uid], $current, [
                 'customer.workspaces.agency.saas.plans', 'customer.workspaces.agency.saas.plans.',
             ]);
@@ -1180,6 +1178,13 @@ final class CustomerMenuBuilder
         }
 
         return null;
+    }
+
+    /** One sidebar entry; its screens are switched inside the pages, so no extra group expands in the Agency sidebar. */
+    private function agencySeoItem(User $user, string $agencyUid, string $current): ?MenuItem
+    {
+        return $this->item($user, 'agency-seo', 'Client SEO', 'trending-up', ['access_backend'], 'customer.workspaces.agency.seo.index',
+            [$agencyUid], $current, ['customer.workspaces.agency.seo.']);
     }
 
     /**

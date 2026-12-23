@@ -86,6 +86,12 @@
     // authenticated User with a pending code, redirecting to verify.index
     // — the exact existing mechanism every other authenticated surface
     // already relies on, not new 2FA logic.
+    // Agency SEO: a monthly report opened with its private, expiring link (only the token's hash is stored).
+    Route::get('seo-report/{token}', [\App\Http\Controllers\Customer\Agency\AgencySeoController::class, 'shared'])
+        ->middleware('throttle:60,1')->where('token', '[A-Za-z0-9]{48}')->name('agency-seo.shared-report');
+    Route::get('seo-report/{token}/pdf', [\App\Http\Controllers\Customer\Agency\AgencySeoConnectionsController::class, 'sharedPdf'])
+        ->middleware('throttle:30,1')->where('token', '[A-Za-z0-9]{48}')->name('agency-seo.shared-report.pdf');
+
     Route::get('client-invitations/{uid}/{token}', [\App\Http\Controllers\ClientInvitationClaimController::class, 'show'])
         ->middleware('twofactor')->name('client-invitations.claim');
     Route::post('client-invitations/{uid}/{token}/accept', [\App\Http\Controllers\ClientInvitationClaimController::class, 'accept'])

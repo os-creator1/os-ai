@@ -3,7 +3,7 @@
     Agency. Standalone on purpose: no app chrome, so "Print → Save as PDF" gives a clean, agency-branded page to send to
     the client. Every value is escaped Blade output; the accent colour is a validated #rrggbb or nothing.
 --}}
-@php $accent = $report['brand']['accent'] ?? '#2563eb'; @endphp
+@php $public = $public ?? false; $accent = $report['brand']['accent'] ?? '#2563eb'; @endphp
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -39,6 +39,7 @@
     </style>
 </head>
 <body>
+    @unless($public)
     <nav class="toolbar" aria-label="Report">
         <a href="{{ route('customer.workspaces.agency.seo.index', [$agencyWorkspace->uid]) }}">Back to Client SEO</a>
         <form method="GET" action="{{ route('customer.workspaces.agency.seo.report', [$agencyWorkspace->uid, $business->uid]) }}">
@@ -46,8 +47,11 @@
             <input id="report-month" type="month" name="month" value="{{ $month }}" max="{{ now()->format('Y-m') }}">
             <button type="submit">Show</button>
         </form>
-        <button type="button" onclick="window.print()">Print or save as PDF</button>
+        <button type="button" onclick="window.print()">Print</button>
+        @isset($report['summary'])<a href="{{ route('customer.workspaces.agency.seo.client.pdf', [$agencyWorkspace->uid, $business->uid, 'month' => $month]) }}">Download PDF</a>@endisset
     </nav>
+    @endunless
+    @if($public)<nav class="toolbar"><button type="button" onclick="window.print()">Print</button>@isset($pdfUrl)<a href="{{ $pdfUrl }}">Download PDF</a>@endisset</nav>@endif
 
     <main class="page" data-page="agency-seo-report">
         <header>
@@ -55,6 +59,23 @@
             <h1>{{ $report['business_name'] }}</h1>
             <div class="muted">Local SEO report · {{ $report['month_label'] }}</div>
         </header>
+
+        @isset($report['summary'])
+            <section aria-labelledby="summary-heading">
+                <h2 id="summary-heading">Summary</h2>
+                <p>{{ $report['summary'] }}</p>
+                <div class="tiles">
+                    <div class="tile"><strong>{{ $report['traffic']['visits'] ?? '—' }}</strong> visits from search {{ $report['traffic']['visits'] === null ? '(not measured)' : '' }}</div>
+                    <div class="tile"><strong>{{ $report['traffic']['enquiries'] ?? '—' }}</strong> enquiries from search</div>
+                    <div class="tile"><strong>{{ $report['traffic']['bookings'] ?? '—' }}</strong> bookings from search</div>
+                    <div class="tile"><strong>{{ $report['health'] ?? '—' }}</strong> SEO health (checklist score)</div>
+                </div>
+                @if($report['completed_work'] !== [])
+                    <h2>Completed work</h2>
+                    <ul>@foreach($report['completed_work'] as $work)<li>{{ $work['title'] }}{{ $work['verified'] ? ' (verified)' : '' }}</li>@endforeach</ul>
+                @endif
+            </section>
+        @endisset
 
         <section aria-labelledby="done-heading">
             <h2 id="done-heading">What we did this month</h2>
@@ -98,9 +119,22 @@
             @endif
         </section>
 
+        @if(($report['google']['clicks'] ?? null) !== null || ($report['google']['sessions'] ?? null) !== null)
+            <section aria-labelledby="google-heading">
+                <h2 id="google-heading">Google's own measurements</h2>
+                <table><thead><tr><th scope="col">Measure</th><th scope="col">This month</th><th scope="col">Month before</th></tr></thead><tbody>
+                    @foreach(['clicks' => 'Search clicks', 'impressions' => 'Search impressions', 'position' => 'Average search position', 'sessions' => 'Organic sessions (Analytics)', 'conversions' => 'Organic key events'] as $key => $label)
+                        <tr><td>{{ $label }}</td><td>{{ $report['google'][$key] ?? '—' }}</td><td>{{ $report['google_previous'][$key] ?? '—' }}</td></tr>
+                    @endforeach
+                </tbody></table>
+            </section>
+        @endif
+
         <section aria-labelledby="next-heading">
             <h2 id="next-heading">Next month</h2>
-            @if(count($report['next_actions']) === 0)
+            @if(! empty($report['strategy']))
+                <ol>@foreach($report['strategy'] as $line)<li>{{ $line }}</li>@endforeach</ol>
+            @elseif(count($report['next_actions']) === 0)
                 <p class="muted">Everything is on track. We keep posting, collecting reviews and adding your events.</p>
             @else
                 <ol>

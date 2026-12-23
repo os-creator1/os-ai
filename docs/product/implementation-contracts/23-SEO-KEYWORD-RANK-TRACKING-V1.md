@@ -86,10 +86,13 @@ response — see §17 for the live acceptance gate.
 
 ## 4. Cost model and ceilings
 
-Provider cost **facts** are config, not business logic (`seo.rank_tracking.cost_per_page_micros`,
-default 600). One check = organic (depth 100 → 10 pages → 6 000 µUSD) + local (depth
-10 → 1 page → 600 µUSD) = **6 600 µUSD ($0.0066)**. The estimate is reserved; the
-provider-reported cost replaces it when known.
+Provider cost **facts** are config, not business logic (`seo.rank_tracking.prices`, the
+list price per endpoint: organic $0.0012 for the first 10 results + $0.0006 per further 10,
+local finder $0.0006 per 10). One check = organic (depth 100 → 6 600 µUSD) + local (depth
+10 → 600 µUSD) = **7 200 µUSD ($0.0072)**. The estimate is reserved; the
+provider-reported cost replaces it when known. The aggregate ceilings rise only through the
+`approved_*` settings (docs/seo/AGENCY-SEO-IMPLEMENTATION.md), and agency-managed clients
+default to weekly checks.
 
 Money everywhere is integer **micro-USD** (1 USD = 1 000 000).
 

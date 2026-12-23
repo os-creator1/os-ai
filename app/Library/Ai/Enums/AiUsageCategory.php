@@ -36,6 +36,9 @@ enum AiUsageCategory: string
      */
     case AskAssistant = 'ask_assistant';
 
+    /** Agency SEO content rewrites. Only called under the agency owner's authorization and monthly maximum (SpendGate). */
+    case SeoContent = 'seo_content';
+
     /**
      * Contract §19.3 rule 2 — new COO AI categories are hard-budgeted from
      * their very first production call, unconditionally, regardless of
@@ -45,7 +48,7 @@ enum AiUsageCategory: string
     public function isAlwaysHardEnforced(): bool
     {
         return match ($this) {
-            self::CooDiagnosis, self::CooInteractive, self::CooMoveExplanation, self::ConversationCompaction, self::ContentAutopilot, self::AskAssistant => true,
+            self::CooDiagnosis, self::CooInteractive, self::CooMoveExplanation, self::ConversationCompaction, self::ContentAutopilot, self::AskAssistant, self::SeoContent => true,
             self::WebsiteGeneration, self::CampaignMessageDraft, self::AgencyProspectReply => false,
         };
     }
@@ -61,7 +64,7 @@ enum AiUsageCategory: string
     {
         return match ($this) {
             self::CooDiagnosis, self::CooInteractive, self::CooMoveExplanation, self::ConversationCompaction, self::AskAssistant => true,
-            self::WebsiteGeneration, self::CampaignMessageDraft, self::AgencyProspectReply, self::ContentAutopilot => false,
+            self::WebsiteGeneration, self::CampaignMessageDraft, self::AgencyProspectReply, self::ContentAutopilot, self::SeoContent => false,
         };
     }
 
@@ -81,7 +84,7 @@ enum AiUsageCategory: string
     {
         return match ($this) {
             self::CooDiagnosis, self::CooMoveExplanation, self::ConversationCompaction => true,
-            self::CooInteractive, self::WebsiteGeneration, self::CampaignMessageDraft, self::AgencyProspectReply, self::ContentAutopilot, self::AskAssistant => false,
+            self::CooInteractive, self::WebsiteGeneration, self::CampaignMessageDraft, self::AgencyProspectReply, self::ContentAutopilot, self::AskAssistant, self::SeoContent => false,
         };
     }
 }

@@ -92,4 +92,7 @@ enum GoogleOperationType: string
     case GbpPhotoUploaded = 'gbp_photo_uploaded';
 
     case GbpReviewReplyPublished = 'gbp_review_reply_published';
+    /** Agency SEO: reading the whole profile for an audit, and sending one approved profile edit. */
+    case GbpProfileRead = 'gbp_profile_read';
+    case GbpProfileUpdated = 'gbp_profile_updated';
 }

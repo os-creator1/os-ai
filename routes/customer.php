@@ -619,6 +619,8 @@
     | Business\AdsConnectionController::callback().
     |
     */
+    Route::get('agency/seo/google/callback', 'Agency\AgencySeoConnectionsController@callback')
+        ->middleware('throttle:30,1')->name('agency.seo.google.callback');
     Route::get('ads/oauth/callback', 'Business\AdsConnectionController@callback')
         ->middleware('throttle:20,1')
         ->name('ads.oauth.callback');
@@ -1052,7 +1054,41 @@
             ->name('agency.white-label.analytics');
         // Client SEO (docs/product/AGENCY-SEO-BOARD.md): every managed client's SEO on one page, and bulk approval of their
         // Google drafts. Same Agency authority as Clients (404 otherwise).
-        Route::get('{workspaceUid}/agency/seo', 'Agency\AgencySeoBoardController@index')->name('agency.seo.index');
+        Route::get('{workspaceUid}/agency/seo', 'Agency\AgencySeoController@overview')->name('agency.seo.index');
+        // Agency SEO automation (docs/seo/AGENCY-SEO-IMPLEMENTATION.md): screens, then the actions on them.
+        foreach (['approvals', 'clients', 'rankings', 'keywords', 'content', 'reviews', 'reports', 'activity', 'automation', 'presets'] as $screen) {
+            Route::get('{workspaceUid}/agency/seo/'.$screen, 'Agency\AgencySeoController@'.$screen)->name('agency.seo.'.$screen);
+        }
+        Route::get('{workspaceUid}/agency/seo/client/{businessUid}', 'Agency\AgencySeoController@client')->name('agency.seo.client');
+        Route::get('{workspaceUid}/agency/seo/client/{businessUid}/patch', 'Agency\AgencySeoController@patch')->name('agency.seo.patch');
+        Route::get('{workspaceUid}/agency/seo/client/{businessUid}/report.pdf', 'Agency\AgencySeoConnectionsController@pdf')->name('agency.seo.client.pdf');
+        Route::get('{workspaceUid}/agency/seo/tasks/{taskUid}/preview', 'Agency\AgencySeoConnectionsController@preview')->name('agency.seo.tasks.preview');
+        Route::middleware('throttle:60,1')->group(function () {
+            Route::get('{workspaceUid}/agency/seo/client/{businessUid}/google/{product}/connect', 'Agency\AgencySeoConnectionsController@connect')->name('agency.seo.client.google.connect');
+            Route::post('{workspaceUid}/agency/seo/client/{businessUid}/google/{product}/property', 'Agency\AgencySeoConnectionsController@property')->name('agency.seo.client.google.property');
+            Route::post('{workspaceUid}/agency/seo/client/{businessUid}/google/{product}/disconnect', 'Agency\AgencySeoConnectionsController@disconnect')->name('agency.seo.client.google.disconnect');
+            Route::post('{workspaceUid}/agency/seo/client/{businessUid}/authorize/{kind}', 'Agency\AgencySeoConnectionsController@authorizeKind')
+                ->whereIn('kind', ['keyword_research', 'geo_schedule', 'ai_content', 'report_email'])->name('agency.seo.client.authorize');
+            Route::post('{workspaceUid}/agency/seo/client/{businessUid}/revoke/{kind}', 'Agency\AgencySeoConnectionsController@revoke')
+                ->whereIn('kind', ['keyword_research', 'geo_schedule', 'ai_content', 'report_email'])->name('agency.seo.client.revoke');
+            Route::post('{workspaceUid}/agency/seo/client/{businessUid}/research', 'Agency\AgencySeoConnectionsController@research')->name('agency.seo.client.research');
+        });
+        Route::middleware('throttle:120,1')->group(function () {
+            Route::post('{workspaceUid}/agency/seo/tasks/bulk', 'Agency\AgencySeoActionController@bulk')->name('agency.seo.tasks.bulk');
+            Route::post('{workspaceUid}/agency/seo/tasks/{taskUid}/{action}', 'Agency\AgencySeoActionController@task')
+                ->whereIn('action', ['approve', 'reject', 'snooze', 'edit', 'done', 'retry', 'rollback'])->name('agency.seo.tasks.act');
+            Route::post('{workspaceUid}/agency/seo/pause', 'Agency\AgencySeoActionController@pause')->name('agency.seo.pause');
+            Route::post('{workspaceUid}/agency/seo/presets/activate', 'Agency\AgencySeoActionController@activatePreset')->name('agency.seo.presets.activate');
+            Route::post('{workspaceUid}/agency/seo/presets/policy', 'Agency\AgencySeoActionController@presetPolicy')->name('agency.seo.presets.policy');
+            Route::post('{workspaceUid}/agency/seo/presets/remove', 'Agency\AgencySeoActionController@removePreset')->name('agency.seo.presets.remove');
+            Route::post('{workspaceUid}/agency/seo/settings', 'Agency\AgencySeoActionController@settings')->name('agency.seo.settings');
+            Route::post('{workspaceUid}/agency/seo/audit', 'Agency\AgencySeoActionController@audit')->name('agency.seo.audit');
+            Route::post('{workspaceUid}/agency/seo/client/{businessUid}/settings', 'Agency\AgencySeoActionController@clientSettings')->name('agency.seo.client.settings');
+            Route::post('{workspaceUid}/agency/seo/client/{businessUid}/scan', 'Agency\AgencySeoActionController@scan')->name('agency.seo.client.scan');
+            Route::post('{workspaceUid}/agency/seo/client/{businessUid}/competitor', 'Agency\AgencySeoActionController@competitor')->name('agency.seo.client.competitor');
+            Route::post('{workspaceUid}/agency/seo/client/{businessUid}/report', 'Agency\AgencySeoActionController@report')->name('agency.seo.client.report');
+            Route::post('{workspaceUid}/agency/seo/client/{businessUid}/share', 'Agency\AgencySeoActionController@share')->name('agency.seo.client.share');
+        });
         Route::get('{workspaceUid}/agency/seo/{businessUid}/report', 'Agency\AgencySeoBoardController@report')->name('agency.seo.report');
         Route::post('{workspaceUid}/agency/seo/approve', 'Agency\AgencySeoBoardController@approve')
             ->middleware('throttle:30,1')->name('agency.seo.approve');

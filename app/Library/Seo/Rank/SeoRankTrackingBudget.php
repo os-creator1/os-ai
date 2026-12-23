@@ -75,10 +75,18 @@ class SeoRankTrackingBudget
         return $this->providerState() === self::PROVIDER_ENABLED;
     }
 
-    /** Estimated cost of one run at a given depth, from provider cost FACTS in config. */
-    public function estimateMicros(int $depth): int
+    /**
+     * Estimated cost of one check, priced the way the provider bills that endpoint. The single source of truth for
+     * reservations, approval quotes and agency estimates.
+     */
+    public function estimateMicros(SeoRankCheckType $type, ?int $depth = null): int
     {
-        return (int) ceil($depth / 10) * $this->config->rankCostPerPageMicros();
+        $pages = max(1, (int) ceil(($depth ?? $this->depthFor($type)) / 10));
+        $price = $this->config->rankPrices();
+
+        return $type === SeoRankCheckType::Organic
+            ? $price['organic_first_page'] + ($pages - 1) * $price['organic_next_page']
+            : $pages * $price['local_page'];
     }
 
     public function depthFor(SeoRankCheckType $type): int
@@ -169,6 +177,10 @@ class SeoRankTrackingBudget
             return SeoRankBudgetDecision::refused(SeoRankBudgetDecision::NOT_ENTITLED);
         }
 
+        if (! \App\Library\AgencySeo\AgencyRankApproval::covers($fresh, $business, $plan, $this)) {
+            return SeoRankBudgetDecision::refused(SeoRankBudgetDecision::TARGET_INACTIVE);
+        }
+
         if (! $this->withinSlotAllowance($business, $fresh, $plan)) {
             return SeoRankBudgetDecision::refused(SeoRankBudgetDecision::OVER_SLOT_LIMIT);
         }
@@ -215,7 +227,7 @@ class SeoRankTrackingBudget
         }
 
         $depth = $this->depthFor($type);
-        $cost = $this->estimateMicros($depth);
+        $cost = $this->estimateMicros($type, $depth);
 
         $capRefusal = $this->capRefusal($business, $plan, $cost, $now);
 
@@ -271,20 +283,20 @@ class SeoRankTrackingBudget
                 ->where('workspace_id', $plan->budgetWorkspaceId)
                 ->where('usage_month', $now->format('Y-m')));
 
-            if ($workspaceSpent + $cost > $this->config->rankWorkspaceMonthlyCapMicros()) {
+            if ($workspaceSpent + PlatformDataSpend::beyondRankLedger($now, (int) $plan->budgetWorkspaceId) + $cost > $this->config->rankWorkspaceMonthlyCapMicros()) {
                 return SeoRankBudgetDecision::WORKSPACE_CAP;
             }
         }
 
         $dailySpent = $this->sum(SeoRankProviderLedger::query()->where('usage_day', $now->toDateString()));
 
-        if ($dailySpent + $cost > $this->config->rankGlobalDailyCapMicros()) {
+        if ($dailySpent + PlatformDataSpend::beyondRankLedger($now, null, true) + $cost > $this->config->rankGlobalDailyCapMicros()) {
             return SeoRankBudgetDecision::GLOBAL_DAILY_CAP;
         }
 
         $monthlySpent = $this->sum(SeoRankProviderLedger::query()->where('usage_month', $now->format('Y-m')));
 
-        if ($monthlySpent + $cost > $this->config->rankGlobalMonthlyCapMicros()) {
+        if ($monthlySpent + PlatformDataSpend::beyondRankLedger($now) + $cost > $this->config->rankGlobalMonthlyCapMicros()) {
             return SeoRankBudgetDecision::GLOBAL_MONTHLY_CAP;
         }
 
@@ -350,7 +362,7 @@ class SeoRankTrackingBudget
             return false;
         }
 
-        $cost = $this->estimateMicros($this->config->rankLocalDepth()) + $this->estimateMicros($this->config->rankOrganicDepth());
+        $cost = $this->estimateMicros(SeoRankCheckType::Local) + $this->estimateMicros(SeoRankCheckType::Organic);
 
         return $this->capRefusal($business, $plan, $cost, $now) !== null;
     }
@@ -367,6 +379,11 @@ class SeoRankTrackingBudget
     public function commit(SeoRankCheckRun $run, ?int $actualMicros = null): void
     {
         $update = ['status' => SeoRankProviderLedger::COMMITTED];
+
+        // The charge is reported when the task is posted; a later poll reports 0 for itself and must not erase it.
+        if ($actualMicros === 0 && SeoRankProviderLedger::query()->where('seo_rank_check_run_id', $run->id)->where('actual_micros', '>', 0)->exists()) {
+            $actualMicros = null;
+        }
 
         if ($actualMicros !== null) {
             $update['actual_micros'] = $actualMicros;

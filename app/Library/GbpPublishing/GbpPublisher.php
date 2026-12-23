@@ -171,6 +171,12 @@ final class GbpPublisher
 
     private function publishForBinding(BusinessGoogleLocation $binding, Carbon $now): int
     {
+        // The managing agency's emergency or client pause holds approved items in the queue.
+        $owner = Business::query()->find($binding->business_id);
+        if ($owner !== null && app(\App\Library\AgencySeo\AgencySeoContext::class)->businessPaused($owner)) {
+            return 0;
+        }
+
         [$connection, $location] = $this->writable($binding);
 
         if ($connection === null || $location === null || ! $this->eligibility->allows(Business::query()->find($binding->business_id))) {
@@ -181,8 +187,10 @@ final class GbpPublisher
         }
 
         $items = GbpPublishItem::query()->where('business_google_location_id', $binding->id)
-            ->where('status', GbpPublishItem::STATUS_APPROVED)->orderBy('approved_at')->orderBy('id')
-            ->limit($this->perRun())->get();
+            ->where('status', GbpPublishItem::STATUS_APPROVED)->orderBy('approved_at')->orderBy('id')->get()
+            // Held items are left out before the run's share is cut, so they cannot keep later ones waiting.
+            ->lazy()->filter(fn (GbpPublishItem $item): bool => $owner === null || app(\App\Library\AgencySeo\AgencySeoContext::class)->maySend($item, $owner))
+            ->take($this->perRun());
 
         $token = null;
         $published = 0;

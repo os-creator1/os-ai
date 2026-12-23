@@ -230,7 +230,8 @@ class SeoReviewsBoundaryTest extends TestCase
         $inner = substr($body, (int) strpos($body, 'data-role="reviews-note"'));
 
         $this->assertDoesNotMatchRegularExpression('/\bratings?\b|\bstars?\b|sentiment|leaderboard|incentiv|\bquota\b|\bgoal\b/i', strip_tags(substr($inner, 0, (int) strpos($inner, 'data-role="deep-link-automations"') + 200)));
-        $this->assertSame(0, substr_count($html, 'type="radio"'));
+        // Scripts are stripped: the shell's appearance script names radio inputs in a selector.
+        $this->assertSame(0, substr_count($body, 'type="radio"'));
     }
 
     // -----------------------------------------------------------------

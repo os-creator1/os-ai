@@ -631,7 +631,7 @@ final class PageContent
     /**
      * Escaped HTML for a line of owner text with `[label](address)` links and `*accent*` words. Everything else is escaped.
      */
-    public static function inline(string $text): string
+    public static function inline(string $text, array $pageUrls = []): string
     {
         $out = '';
         $offset = 0;
@@ -640,7 +640,10 @@ final class PageContent
             foreach ($matches as $m) {
                 $start = (int) $m[0][1];
                 $out .= e(substr($text, $offset, $start - $offset));
-                $url = self::safeUrl($m[2][0]);
+                // `/slug` is a page of the same website: linked only when that page is really there.
+                $url = str_starts_with($m[2][0], '/') && ! str_starts_with($m[2][0], '//')
+                    ? ($pageUrls[trim($m[2][0], '/')] ?? null)
+                    : self::safeUrl($m[2][0]);
                 $out .= $url === null ? e($m[1][0]) : '<a href="' . e($url) . '" rel="noopener noreferrer"' . (str_starts_with(strtolower($url), 'http') ? ' target="_blank"' : '') . '>' . e($m[1][0]) . '</a>';
                 $offset = $start + strlen($m[0][0]);
             }

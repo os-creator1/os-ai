@@ -98,12 +98,25 @@ class AutoReviewRequester
         $now ??= now();
         $sent = 0;
 
+        $agencySeo = app(\App\Library\AgencySeo\AgencySeoContext::class);
+        $held = [];
+        $isHeld = function (int $businessId) use ($agencySeo, &$held): bool {
+            return $held[$businessId] ??= ($owner = Business::query()->find($businessId)) !== null
+                && ($agencySeo->businessPaused($owner) || $agencySeo->reviewRequestsHeld($owner));
+        };
+
+        // Paused or switched off by the managing agency: those stay scheduled, and are left out before the batch is cut
+        // so they cannot keep other businesses' turns.
         $due = BusinessEventFollowUp::query()
             ->where('review_state', BusinessEventFollowUp::REVIEW_SCHEDULED)
             ->where('review_send_at', '<=', $now)
             ->orderBy('review_send_at')
-            ->limit(200)
-            ->pluck('id');
+            ->get(['id', 'business_id'])
+            ->lazy()
+            ->reject(fn (BusinessEventFollowUp $f): bool => $isHeld((int) $f->business_id))
+            ->take(200)
+            ->pluck('id')
+            ->collect();
 
         foreach ($due as $id) {
             $claimed = BusinessEventFollowUp::query()

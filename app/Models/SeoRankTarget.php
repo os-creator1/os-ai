@@ -35,6 +35,7 @@ class SeoRankTarget extends Model
     protected $guarded = ['*'];
 
     protected $casts = [
+        'agency_approval' => 'array',
         'tracking_state' => SeoRankTrackingState::class,
         'tracked_since' => 'datetime',
         'stopped_at' => 'datetime',

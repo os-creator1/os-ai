@@ -68,7 +68,7 @@ final class GbpPublishDrafter
                     'kind' => GbpPublishItem::KIND_REVIEW_REPLY,
                     'status' => GbpPublishItem::STATUS_DRAFT,
                     'source' => GbpPublishItem::SOURCE_REVIEW,
-                    'body' => self::replyText($business, $review->rating),
+                    'body' => self::replyText($business, $review->rating, self::mentioned($business, $review->comment)),
                     'review_resource_name' => $review->resourceName,
                     'review_rating' => $review->rating,
                     'review_excerpt' => $review->comment === '' ? null : mb_substr($review->comment, 0, 280),
@@ -87,15 +87,32 @@ final class GbpPublishDrafter
      * A starting point the owner edits before approving. Warm, specific to the rating, no incentive, no request for
      * anything; a low rating gets an apology and an invitation to talk, never an argument.
      */
-    public static function replyText(Business $business, int $rating): string
+    public static function replyText(Business $business, int $rating, ?string $service = null): string
     {
         $name = trim((string) $business->name) ?: 'our team';
+
+        // Personalised only with what the reviewer themselves wrote about and the business really offers.
+        if ($service !== null && $rating >= 4) {
+            return 'Thank you so much for the kind review! We are glad you enjoyed the '.mb_strtolower($service).', and it was a pleasure being part of your event. — '.$name;
+        }
 
         return match (true) {
             $rating >= 4 => 'Thank you so much for the kind review! It was a pleasure being part of your event, and we hope to see you again. — ' . $name,
             $rating === 3 => 'Thank you for the feedback. We are glad you booked with us and we would love to hear what would have made it a five-star experience. — ' . $name,
             default => 'Thank you for telling us, and we are sorry your experience fell short. We would like to make this right; please contact us directly so we can talk it through. — ' . $name,
         };
+    }
+
+    /** A recorded service the review text names, if any. */
+    public static function mentioned(Business $business, string $comment): ?string
+    {
+        foreach ($business->services()->pluck('name') as $service) {
+            if (mb_strlen((string) $service) > 3 && $comment !== '' && mb_stripos($comment, (string) $service) !== false) {
+                return (string) $service;
+            }
+        }
+
+        return null;
     }
 
     /**

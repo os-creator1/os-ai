@@ -328,6 +328,7 @@ return [
         // explicitly (WebsiteAiGenerationClient::complete(route: ...)).
         'content_autopilot' => 'routine',
         'ask_assistant' => 'assistant',
+        'seo_content' => 'routine',
     ],
 
     /*

@@ -1056,6 +1056,7 @@
             'Product updates'         => 'Product updates',
             'Team'                    => 'Team',
             'Sign out'                => 'Sign out',
+            'Client SEO'              => 'Client SEO',
             'Platform Settings'       => 'Platform Settings',
             'Theme Presets'           => 'Theme Presets',
             'Usage Billing'           => 'Usage Billing',

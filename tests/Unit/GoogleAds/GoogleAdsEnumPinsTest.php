@@ -28,12 +28,13 @@ class GoogleAdsEnumPinsTest extends TestCase
     public function test_connection_product_gains_google_ads_without_disturbing_the_others(): void
     {
         $this->assertSame(
-            ['business_profile', 'search_console', 'google_ads'],
+            ['business_profile', 'search_console', 'google_ads', 'analytics'],
             array_map(static fn (GoogleConnectionProduct $p): string => $p->value, GoogleConnectionProduct::cases()),
         );
         $this->assertSame('https://www.googleapis.com/auth/adwords', GoogleConnectionProduct::GoogleAds->scope());
         $this->assertSame('https://www.googleapis.com/auth/business.manage', GoogleConnectionProduct::BusinessProfile->scope());
         $this->assertSame('https://www.googleapis.com/auth/webmasters.readonly', GoogleConnectionProduct::SearchConsole->scope());
+        $this->assertSame('https://www.googleapis.com/auth/analytics.readonly', GoogleConnectionProduct::Analytics->scope());
     }
 
     public function test_operation_types_are_extended_additively_and_fit_the_column(): void
@@ -64,7 +65,12 @@ class GoogleAdsEnumPinsTest extends TestCase
             $this->assertContains($type, $values);
         }
 
-        $this->assertCount(16 + 6 + 4, $values);
+        // Agency SEO profile audit and approved profile edits, extended additively on the same rules.
+        foreach (['gbp_profile_read', 'gbp_profile_updated'] as $type) {
+            $this->assertContains($type, $values);
+        }
+
+        $this->assertCount(16 + 6 + 4 + 2, $values);
         $this->assertSame(count($values), count(array_unique($values)));
 
         foreach ($values as $value) {

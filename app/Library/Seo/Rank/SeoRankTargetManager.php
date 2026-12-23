@@ -151,6 +151,7 @@ class SeoRankTargetManager
             $now = CarbonImmutable::now('UTC');
 
             if ($existing !== null) {
+                $this->releaseAgencyTerms($existing, $locked);
                 $existing->forceFill([
                     'tracking_state' => SeoRankTrackingState::Tracking->value,
                     'stopped_at' => null,
@@ -161,23 +162,60 @@ class SeoRankTargetManager
                 return $existing;
             }
 
-            $target = new SeoRankTarget();
-            $target->forceFill([
-                'business_id' => $locked->id,
-                'seo_keyword_id' => $freshKeyword->id,
-                'provider' => $this->budget->providerKey(),
-                'seo_rank_location_id' => $location->id,
-                'search_location_code' => $location->location_code,
-                'language_code' => SeoRankLocationCatalog::LANGUAGE,
-                'device' => 'mobile',
-                'tracking_state' => SeoRankTrackingState::Tracking->value,
-                'tracked_since' => $now,
-                'created_by_user_id' => $actorUserId,
-                'updated_by_user_id' => $actorUserId,
-            ])->save();
-
-            return $target;
+            return $this->insertTarget($actorUserId, $locked, $freshKeyword, $location, $now);
         });
+    }
+
+    /**
+     * A search an agency approved, restarted once that agency no longer pays for this Business, runs on the Business's
+     * own plan and limits; its history stays. While the agency still pays, its terms keep applying.
+     */
+    private function releaseAgencyTerms(SeoRankTarget $target, Business $business): void
+    {
+        if ($target->getRawOriginal('agency_approval') === null) {
+            return;
+        }
+        $plan = app(SeoRankEntitlement::class)->planFor($business, CarbonImmutable::now('UTC'));
+        if ($plan !== null && $plan->budgetWorkspaceId !== (int) ($target->agency_approval['agency'] ?? 0)) {
+            $target->forceFill(['agency_approval' => null]);
+        }
+    }
+
+    public function startAgencyTracking(\App\Library\AgencySeo\AgencyRankApproval $approval, SeoKeyword $keyword): SeoRankTarget
+    {
+        $location = $this->locations->find($approval->terms['code']);
+        if (! $location || $location->location_name !== $approval->terms['area']
+            || (int) $keyword->business_id !== (int) $approval->business->id || ! $keyword->isActive()
+            || $keyword->business_location_id !== null || $keyword->phrase !== $approval->terms['phrase']) {
+            throw SeoRankException::accessDenied();
+        }
+        $this->assertSlotAvailable($approval->business);
+
+        return $this->insertTarget($approval->actor, $approval->business, $keyword, $location, CarbonImmutable::now('UTC'), $approval->terms);
+    }
+
+    private function insertTarget(int $actorUserId, Business $locked, SeoKeyword $freshKeyword, SeoRankLocation $location,
+        CarbonImmutable $now, ?array $terms = null): SeoRankTarget
+    {
+        $target = new SeoRankTarget();
+        if ($terms !== null) {
+            $target->agency_approval = $terms;
+        }
+        $target->forceFill([
+            'business_id' => $locked->id,
+            'seo_keyword_id' => $freshKeyword->id,
+            'provider' => $this->budget->providerKey(),
+            'seo_rank_location_id' => $location->id,
+            'search_location_code' => $location->location_code,
+            'language_code' => SeoRankLocationCatalog::LANGUAGE,
+            'device' => 'mobile',
+            'tracking_state' => SeoRankTrackingState::Tracking->value,
+            'tracked_since' => $now,
+            'created_by_user_id' => $actorUserId,
+            'updated_by_user_id' => $actorUserId,
+        ])->save();
+
+        return $target;
     }
 
     /**
@@ -224,6 +262,7 @@ class SeoRankTargetManager
             }
 
             $this->assertSlotAvailable($locked);
+            $this->releaseAgencyTerms($target, $locked);
 
             $target->forceFill([
                 'tracking_state' => SeoRankTrackingState::Tracking->value,
