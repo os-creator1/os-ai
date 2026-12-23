@@ -74,6 +74,17 @@ that are set up automatically, and only while both maximums hold.
 Rank check frequency for one client (daily, weekly, two-weekly, monthly): client → Connections & spending. Weekly is the
 default for agency clients. Customers not managed by an agency keep their plan's cadence.
 
+## Behaviour to know
+
+- A change goes live automatically only when publishing it would publish nothing else. Otherwise it stays in the
+  builder draft; the task completes once you publish the website, or with **Mark as done**.
+- An approval covers exactly the text shown. If it changes, it has to be approved again.
+- A Google post needs a published gallery photo (JPEG or PNG). Without one it waits and can be approved again. A post
+  counts as published only once Google accepts it.
+- Articles have eight subjects per service. When all are written, no more are drafted (no repeats).
+- A purchase that fails part-way keeps what was, or may have been, charged, and is not bought again.
+- A Disabled automation, a pause or an unlink also holds or withdraws work already queued.
+
 ## Setup guide
 
 ### 1. Google Cloud APIs
