@@ -52,6 +52,12 @@ class StaticSiteAnalyzer
                 continue;
             }
             $x = new \DOMXPath($doc);
+            // Relative links start at the document's <base> when it has one, as a browser resolves them.
+            $from = $relative;
+            if (($base = (string) parse_url(trim($x->evaluate('string(//base/@href)')), PHP_URL_PATH)) !== '') {
+                $base = str_starts_with($base, '/') ? $base : '/'.ltrim($relative.'/'.$base, '/');
+                $from = trim(substr($base, 0, strrpos($base, '/') + 1), '/');
+            }
 
             $result['pages'][] = [
                 'slug' => $relative,
@@ -63,12 +69,12 @@ class StaticSiteAnalyzer
                 'images_missing_alt' => (int) $x->evaluate('count(//img[not(@alt)])'),
                 'local_schema' => str_contains($html, 'LocalBusiness') || str_contains($html, 'ProfessionalService'),
                 // Where this page links inside the site, as site-relative paths.
-                'links' => array_values(array_unique(array_filter(array_map(function (\DOMElement $a) use ($relative): ?string {
+                'links' => array_values(array_unique(array_filter(array_map(function (\DOMElement $a) use ($from): ?string {
                     $href = explode('#', explode('?', (string) $a->getAttribute('href'))[0])[0];
                     if ($href === '' || str_starts_with($href, '//') || preg_match('/^[a-z][a-z0-9+.-]*:/i', $href)) {
                         return null;
                     }
-                    $parts = str_starts_with($href, '/') || $relative === '' ? [] : explode('/', $relative);
+                    $parts = str_starts_with($href, '/') || $from === '' ? [] : explode('/', $from);
                     foreach (explode('/', trim($href, '/')) as $part) {
                         if ($part === '..') {
                             array_pop($parts);
@@ -90,7 +96,7 @@ class StaticSiteAnalyzer
                 if ($target === '') {
                     continue;
                 }
-                $base = str_starts_with($target, '/') ? $dir.$target : dirname($path).'/'.$target;
+                $base = str_starts_with($target, '/') ? $dir.$target : rtrim($dir.'/'.$from, '/').'/'.$target;
                 if (! is_file($base) && ! is_file(rtrim($base, '/').'/index.html') && ! isset($virtual[rtrim($base, '/').'/index.html'])) {
                     $result['broken_links'][] = '/'.$relative.' → '.$href;
                 }

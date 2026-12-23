@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Library\AgencySeo\Permissions;
 use App\Library\AgencySeo\AgencySeoContext;
 use App\Library\AgencySeo\GeoSchedule;
 use App\Library\AgencySeo\ReportDelivery;
@@ -54,6 +55,10 @@ class AgencySeoRun extends Command
                 continue;
             }
             foreach (app(AgencySeoBoard::class)->businesses($agency) as $business) {
+                if ($context->paused((int) $agency->id, (int) $business->id)
+                    || $context->decision((int) $agency->id, (int) $business->id, 'reports') === Permissions::DISABLED) {
+                    continue;
+                }
                 try {
                     app(MonthlyReports::class)->build($agency, $business, $month);
                     $built++;

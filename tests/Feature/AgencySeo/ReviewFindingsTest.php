@@ -862,6 +862,42 @@ class ReviewFindingsTest extends TestCase
         $this->assertSame(TaskStatus::Approved, $task->fresh()->status);
     }
 
+    public function test_scheduled_report_preparation_respects_the_setting_and_the_pause(): void
+    {
+        AgencySeoSetting::query()->create(['agency_workspace_id' => $this->agency()->id, 'policies' => ['reports' => 'disabled']]);
+        $this->artisan('agency-seo:run', ['step' => 'reports'])->assertSuccessful();
+        $this->assertSame(0, DB::table('agency_seo_reports')->count());
+
+        AgencySeoSetting::query()->update(['policies' => null]);
+        AgencySeoClientSetting::query()->updateOrCreate(['agency_workspace_id' => $this->agency()->id, 'business_id' => $this->business()->id], ['paused_at' => now()]);
+        $this->artisan('agency-seo:run', ['step' => 'reports'])->assertSuccessful();
+        $this->assertSame(0, DB::table('agency_seo_reports')->count());
+    }
+
+    public function test_links_on_a_page_with_a_base_address_are_resolved_from_it(): void
+    {
+        $root = sys_get_temp_dir().'/mg-base-'.bin2hex(random_bytes(4));
+        mkdir($root.'/site/blog/topic', 0777, true);
+        mkdir($root.'/site/contact', 0777, true);
+        file_put_contents($root.'/site/contact/index.html', '<html><head><title>Contact</title></head><body></body></html>');
+        file_put_contents($root.'/site/blog/topic/index.html', '<html><head><base href="/"><title>Topic</title></head><body><a href="contact/">Contact</a></body></html>');
+        $analyzer = new class($root) extends \App\Library\AgencySeo\StaticSiteAnalyzer
+        {
+            public function __construct(private string $dir) {}
+
+            public function root(string $site): string
+            {
+                return $this->dir;
+            }
+        };
+
+        $report = $analyzer->analyze('demo');
+        \Illuminate\Support\Facades\File::deleteDirectory($root);
+
+        $this->assertSame([], $report['broken_links']);
+        $this->assertSame(['/contact'], collect($report['pages'])->firstWhere('slug', 'blog/topic')['links']);
+    }
+
     private function googleBinding(): int
     {
         $this->googleProfile();
