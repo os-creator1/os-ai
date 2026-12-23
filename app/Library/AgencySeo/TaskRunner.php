@@ -116,7 +116,9 @@ final class TaskRunner
 
         $status = $result['status'];
         // Nothing was done for want of something that can be connected later: it may be approved again.
-        $payload = array_diff_key($task->payload, ['retry' => 1]) + (($result['retry'] ?? false) ? ['retry' => true] : []);
+        // `manual`: a person finishes it outside this screen, and may say so.
+        $payload = array_diff_key($task->payload, ['retry' => 1, 'manual' => 1])
+            + (($result['retry'] ?? false) ? ['retry' => true] : []) + (($result['manual'] ?? false) ? ['manual' => true] : []);
         $task->update(['payload' => $payload,
             'status' => $status, 'failure_reason' => $status === TaskStatus::Completed || $status === TaskStatus::Verified ? null : $result['message'],
             'rollback' => $result['rollback'] ?? null, 'executed_at' => now(), 'scheduled_for' => null,
@@ -187,12 +189,21 @@ final class TaskRunner
         // Least recently looked at first, so a long list of unresolved ones cannot keep others from their turn.
         $waiting = AgencySeoTask::query()->whereNotNull('executed_at')
             ->where(fn ($q) => $q->where(fn ($s) => $s->where('status', TaskStatus::Scheduled->value)->whereIn('action_type', ['gbp_item', 'gbp_profile', 'content', 'static_patch']))
-                ->orWhere(fn ($b) => $b->where('status', TaskStatus::Blocked->value)->whereIn('action_type', ['gbp_item', 'static_patch'])))
+                ->orWhere(fn ($b) => $b->where('status', TaskStatus::Blocked->value)->whereIn('action_type', ['gbp_item', 'static_patch']))
+                // Saved to a builder draft, or a title change waiting there: published by the owner, it is done.
+                ->orWhere(fn ($b) => $b->where('status', TaskStatus::Blocked->value)->where('action_type', 'website_meta'))
+                ->orWhere(fn ($b) => $b->where('status', TaskStatus::Blocked->value)->where('action_type', 'content')
+                    ->whereIn('payload->content', \App\Models\AgencySeoContent::query()->select('uid')->whereNull('published_at')->where('published_ref', 'like', 'draft:%'))))
             ->orderBy('updated_at')->orderBy('id')->limit(self::VERIFY_BATCH)->get();
         foreach ($waiting as $task) {
             $task->touch();
             if ($task->action_type === 'gbp_profile') {
                 $this->verifyProfile($task);
+
+                continue;
+            }
+            if ($task->status === TaskStatus::Blocked && in_array($task->action_type, ['content', 'website_meta'], true)) {
+                $this->verifyBuilderPublish($task);
 
                 continue;
             }
@@ -233,6 +244,35 @@ final class TaskRunner
         } catch (Throwable $e) {
             Log::warning('Agency SEO could not verify a profile change.', ['task' => $task->uid, 'exception' => $e::class]);
         }
+    }
+
+    private function verifyBuilderPublish(AgencySeoTask $task): void
+    {
+        $business = Business::query()->find($task->business_id);
+        if ($business === null) {
+            return;
+        }
+        try {
+            if ($task->action_type === 'content') {
+                $content = \App\Models\AgencySeoContent::query()->where('uid', $task->payload['content'])->first();
+                if ($content === null || ! app(Content\ContentPublisher::class)->inPublishedSite($content, $business)) {
+                    return;
+                }
+                $content->update(['published_at' => now()]);
+            } else {
+                $website = \App\Models\Website::query()->where('business_id', $business->id)->first();
+                $live = $website?->published_revision_id ? \App\Models\WebsiteRevision::query()->find($website->published_revision_id) : null;
+                $page = collect($live?->snapshot['pages'] ?? [])->firstWhere('uid', $task->payload['page'] ?? null);
+                $field = ($task->payload['field'] ?? '') === 'seo_title' ? 'seo_title' : 'meta_description';
+                if ($page === null || ($page['seo'][$field] ?? null) !== trim((string) ($task->proposed_value['v'] ?? ''))) {
+                    return;
+                }
+            }
+        } catch (ExecutionRefused) {
+            return;
+        }
+        $task->update(['status' => TaskStatus::Verified, 'verified_at' => now(), 'executed_at' => now(), 'failure_reason' => null]);
+        ActivityLog::task($task, 'verified', $task->title.' is published on the website.', ['verification' => 'Found in the published website.']);
     }
 
     private function verifyPost(AgencySeoTask $task): void

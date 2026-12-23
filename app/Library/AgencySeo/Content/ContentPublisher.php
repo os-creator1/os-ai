@@ -2,6 +2,7 @@
 
 namespace App\Library\AgencySeo\Content;
 
+use App\Enums\Website\WebsiteAssetPurpose;
 use App\Library\Website\Setup\PageContent;
 use App\Library\AgencySeo\SnapshotDiff;
 use App\Exceptions\Seo\ArticleException;
@@ -70,6 +71,9 @@ final class ContentPublisher
             $result = $content->type === 'gbp_post' ? $this->post($content, $business, $approver) : $this->website($content, $business, $approver);
             if (in_array($result['status'], [TaskStatus::Completed, TaskStatus::Verified, TaskStatus::Scheduled], true)) {
                 $content->update(['published_at' => now(), 'published_ref' => $result['ref'] ?? null]);
+            } elseif (str_starts_with((string) ($result['ref'] ?? ''), 'draft:')) {
+                // Not published yet: remembered so it can be recognised when the owner publishes the website.
+                $content->update(['published_ref' => $result['ref']]);
             }
             unset($result['ref']);
 
@@ -121,9 +125,12 @@ final class ContentPublisher
             return ['status' => TaskStatus::Blocked, 'retry' => true, 'message' => 'Approved. Connect and verify the Google Business Profile, then approve it again.'];
         }
         $url = str_starts_with((string) $business->website_url, 'https://') ? (string) $business->website_url : null;
-        $asset = ($content->meta['asset_id'] ?? null) ? WebsiteAsset::query()->whereHas('website', fn ($q) => $q->where('business_id', $business->id))->find($content->meta['asset_id']) : null;
-        // Google posts need a photo. One added after the draft was written counts; without any, it can be approved later.
-        $asset ??= WebsiteAsset::query()->whereHas('website', fn ($q) => $q->where('business_id', $business->id))->whereNotNull('first_published_at')->latest('id')->first();
+        // Only photos Google accepts: a gallery JPEG or PNG, as the publishing queue's own drafts use.
+        $photos = fn () => WebsiteAsset::query()->whereHas('website', fn ($q) => $q->where('business_id', $business->id))
+            ->where('purpose', WebsiteAssetPurpose::Gallery->value)->whereIn('mime_type', ['image/jpeg', 'image/png'])->whereNotNull('first_published_at');
+        $asset = ($content->meta['asset_id'] ?? null) ? $photos()->find($content->meta['asset_id']) : null;
+        // One added after the draft was written counts; without any, it can be approved later.
+        $asset ??= $photos()->latest('id')->first();
         if ($asset === null) {
             return ['status' => TaskStatus::Blocked, 'retry' => true, 'message' => 'Approved, but a Google post needs a photo. Add one to the website in the builder, publish it, then approve again.'];
         }
@@ -149,7 +156,7 @@ final class ContentPublisher
         }
         $website = Website::query()->where('business_id', $business->id)->first();
         if ($sites !== [] || $website === null) {
-            return ['status' => TaskStatus::Blocked, 'message' => $sites !== []
+            return ['status' => TaskStatus::Blocked, 'manual' => true, 'message' => $sites !== []
                 ? 'Approved. This site is not served by MotionGrove, so add the text to it by hand, or point its domain here.'
                 : 'Approved. This website is not one MotionGrove can edit; copy the text to it by hand.'];
         }
@@ -235,11 +242,30 @@ final class ContentPublisher
         }
 
         if (! $clean) {
-            return ['status' => TaskStatus::Blocked, 'message' => 'Saved to the draft. Publish the website from the builder'.($live === null ? '.' : ' after checking its other unpublished changes.')];
+            return ['status' => TaskStatus::Blocked, 'manual' => true, 'ref' => 'draft:'.$website->uid,
+                'message' => 'Saved to the draft. Publish the website from the builder'.($live === null ? '.' : ' after checking its other unpublished changes.')];
         }
         $revision = $this->websites->publish($website->refresh(), (int) $approver->id);
 
         return ['status' => TaskStatus::Completed, 'ref' => 'revision:'.$revision->uid, 'rollback' => ['revision' => $live->uid, 'published' => $revision->uid], 'message' => 'Published.'];
+    }
+
+    /** Has the text saved to the builder draft been published since? */
+    public function inPublishedSite(AgencySeoContent $content, Business $business): bool
+    {
+        $website = Website::query()->where('business_id', $business->id)->first();
+        $live = $website?->published_revision_id ? WebsiteRevision::query()->find($website->published_revision_id) : null;
+        if ($live === null) {
+            return false;
+        }
+        $isPage = in_array($content->type, ['service_page', 'location_page'], true);
+        $slug = trim((string) ($isPage ? $content->meta['slug'] : ($content->meta['target'] ?? '')), '/');
+        $page = collect($live->snapshot['pages'] ?? [])->first(fn (array $p): bool => $slug === '' ? (bool) $p['is_home'] : $p['slug'] === $slug);
+        $link = $content->type === 'internal_link' ? $this->linkTarget($content, $business) : null;
+        $words = fn (array $section): string => (string) preg_replace('/\s+/u', ' ', trim((string) ($section['data']['body'] ?? json_encode($section['data']['items'] ?? []))));
+
+        return $page !== null && collect(self::sections($content, $link))->every(fn (array $wanted): bool => collect($page['sections'])
+            ->contains(fn (array $s): bool => $s['type'] === $wanted['type'] && $words($s) === $words($wanted)));
     }
 
     /** @return list<array{type: string, data: array<string, mixed>}> */

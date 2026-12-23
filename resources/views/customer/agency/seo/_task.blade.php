@@ -59,7 +59,7 @@
         @if($task->manual_url)<a class="btn p" href="{{ $task->manual_url }}" @if(! str_starts_with($task->manual_url, url('/'))) target="_blank" rel="noopener noreferrer" @endif>Open where to do it</a>@endif
         @if($task->action_type === 'static_patch' && $task->executed_at)
             <a class="btn p" href="{{ route('customer.workspaces.agency.seo.patch', [$agencyWorkspace->uid, $task->business->uid]) }}">Download site patch</a>
-        @elseif($manual)
+        @elseif($manual || ($task->payload['manual'] ?? false))
             <form method="POST" action="{{ $act('done') }}">@csrf<button class="btn">Mark as done</button></form>
         @endif
     @endif

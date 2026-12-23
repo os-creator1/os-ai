@@ -124,6 +124,8 @@ final class ClientFacts
             'rank' => $rank,
             // Real photos from the business's own published website; descriptions are what a person wrote.
             'photos' => $website === null ? [] : DB::table('website_assets')->where('website_id', $website->id)->whereNotNull('first_published_at')
+                // Only what Google accepts as a photo: gallery JPEG or PNG, never a video or a logo.
+                ->where('purpose', \App\Enums\Website\WebsiteAssetPurpose::Gallery->value)->whereIn('mime_type', ['image/jpeg', 'image/png'])
                 ->orderByDesc('id')->limit(30)->get(['id', 'alt_text'])->map(fn ($a) => ['id' => (int) $a->id, 'alt' => trim((string) $a->alt_text)])->all(),
             'contents' => DB::table('agency_seo_contents')->where('business_id', $id)->whereNull('published_at')
                 ->where('scheduled_for', '>=', $now->copy()->subDays(60)->toDateString())->orderBy('scheduled_for')->orderBy('id')->limit(40)

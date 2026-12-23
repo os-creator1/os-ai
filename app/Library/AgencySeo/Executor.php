@@ -181,7 +181,7 @@ final class Executor
             $rollback = ['page' => $page->uid, 'field' => $field, 'old' => $old, 'previous_revision' => null, 'published_revision' => null];
 
             if (! $clean) {
-                return ['status' => TaskStatus::Blocked, 'rollback' => $rollback, 'message' => $live === null
+                return ['status' => TaskStatus::Blocked, 'manual' => true, 'rollback' => $rollback, 'message' => $live === null
                     ? 'Saved to the draft. The website has not been published yet, so publish it from the builder.'
                     : 'Saved to the draft. The draft has other unpublished changes, so publish it from the builder after checking them.'];
             }

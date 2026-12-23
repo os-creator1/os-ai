@@ -898,6 +898,37 @@ class ReviewFindingsTest extends TestCase
         $this->assertSame(['/contact'], collect($report['pages'])->firstWhere('slug', 'blog/topic')['links']);
     }
 
+    public function test_a_video_or_logo_is_never_used_as_a_post_photo(): void
+    {
+        $this->googleProfile();
+        DB::table('website_assets')->update(['mime_type' => 'video/mp4']);
+        $this->refresh();
+
+        $task = $this->publishContent($this->contentTask('gbp_post'));
+
+        $this->assertSame(TaskStatus::Blocked, $task->status);
+        $this->assertSame(0, GbpPublishItem::query()->count());
+    }
+
+    public function test_content_saved_to_a_draft_completes_once_the_owner_publishes_the_website(): void
+    {
+        $website = $this->builderSite();
+        $this->refresh();
+        $home = $website->pages()->where('is_home', true)->first();
+        $website->pages()->whereKey($home->id)->update(['title' => 'An unpublished edit']);
+
+        $task = $this->publishContent($this->contentTask('service_page'));
+        $this->assertSame(TaskStatus::Blocked, $task->status, (string) $task->failure_reason);
+        app(TaskRunner::class)->verify();
+        $this->assertSame(TaskStatus::Blocked, $task->fresh()->status, 'Not published yet.');
+
+        app(WebsitePublisher::class)->publish($website->fresh(), (int) $this->owner()->id);
+        app(TaskRunner::class)->verify();
+
+        $this->assertSame(TaskStatus::Verified, $task->fresh()->status);
+        $this->assertNotNull(AgencySeoContent::query()->where('uid', $task->payload['content'])->value('published_at'));
+    }
+
     private function googleBinding(): int
     {
         $this->googleProfile();
