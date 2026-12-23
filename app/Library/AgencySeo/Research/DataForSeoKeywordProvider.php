@@ -2,7 +2,7 @@
 
 namespace App\Library\AgencySeo\Research;
 
-use App\Library\AgencySeo\ExecutionRefused;
+use App\Library\AgencySeo\ProviderCallFailed;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 
@@ -72,11 +72,13 @@ final class DataForSeoKeywordProvider implements KeywordDataProvider
                 ->acceptJson()->timeout(60)->connectTimeout(5)
                 ->post(rtrim((string) config('seo.rank_tracking.dataforseo.base_url'), '/').$path, [$task]);
         } catch (ConnectionException) {
-            throw new ExecutionRefused('The keyword data provider could not be reached.');
+            throw new ProviderCallFailed('The keyword data provider could not be reached.');
         }
         $t = $response->json('tasks.0');
         if (! $response->successful() || (int) ($t['status_code'] ?? 0) !== 20000) {
-            throw new ExecutionRefused('The keyword data provider refused the request ('.(int) ($t['status_code'] ?? $response->status()).').');
+            // A refused task says what it charged (normally nothing); a broken response says nothing.
+            throw new ProviderCallFailed('The keyword data provider refused the request ('.(int) ($t['status_code'] ?? $response->status()).').',
+                is_array($t) ? (int) round((float) $response->json('cost') * 1_000_000) : null);
         }
         $cost = $response->json('cost');
 

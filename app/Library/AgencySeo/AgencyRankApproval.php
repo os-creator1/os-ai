@@ -112,6 +112,7 @@ final class AgencyRankApproval
         return $agency !== null && (int) $agency->owner_user_id === (int) $target->created_by_user_id
             && $context->eligible($agency)
             && ! $context->paused((int) $agency->id, (int) $business->id)
+            && $context->decision((int) $agency->id, (int) $business->id, 'rank_tracking') !== Permissions::DISABLED
             && AgencyBudget::allows((int) $agency->id, (int) $business->id, $perCheck);
     }
 }

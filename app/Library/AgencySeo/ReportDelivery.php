@@ -48,7 +48,8 @@ final class ReportDelivery
             $business = Business::query()->find($auth->business_id);
             if ($agency === null || $business === null || (int) $agency->owner_user_id !== (int) $auth->approved_by_user_id
                 || ! $this->context->eligible($agency) || $this->context->relationship((int) $agency->id, $business) === null
-                || $this->context->paused((int) $agency->id, (int) $business->id)) {
+                || $this->context->paused((int) $agency->id, (int) $business->id)
+                || $this->context->decision((int) $agency->id, (int) $business->id, 'reports') === Permissions::DISABLED) {
                 continue;
             }
             $report = AgencySeoReportRecord::query()->where('agency_workspace_id', $agency->id)->where('business_id', $business->id)->where('month', $month)->first();

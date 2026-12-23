@@ -105,7 +105,8 @@ final class Planner
             } else {
                 $add('GBP-POST', 'gbp_item', 'gbp_post', $item['kind'] === 'photo' ? 'Publish a website photo to Google' : 'Publish a Google post', [
                     'subject' => $item['uid'], 'public' => true, 'proposed' => $item['body'] ?? 'Photo from the published website',
-                    'payload' => ['item' => $item['uid'], 'kind' => $item['kind']],
+                    'payload' => ['item' => $item['uid'], 'kind' => $item['kind'],
+                        'fingerprint' => sha1(($item['website_asset_id'] ?? '').'|'.($item['cta_type'] ?? '').'|'.($item['cta_url'] ?? ''))],
                     'evidence' => ['Drafted from this business\'s own published website photos and service areas.'],
                 ]);
             }
@@ -194,7 +195,7 @@ final class Planner
 
         foreach ($f['article_drafts'] as $article) {
             $add('CONT-ARTICLE', 'article', 'article_publish', 'Publish article: '.$article['title'], ['subject' => $article['uid'], 'public' => true,
-                'proposed' => $article['title'], 'payload' => ['article' => $article['uid']], 'evidence' => ['Draft written by the Content Autopilot, not yet published.']]);
+                'proposed' => $article['title'], 'payload' => ['article' => $article['uid'], 'fingerprint' => $article['fingerprint']], 'evidence' => ['Draft written by the Content Autopilot, not yet published.']]);
         }
 
         // Calendar drafts.
@@ -203,7 +204,8 @@ final class Planner
             $on = substr((string) $c['scheduled_for'], 0, 10);
             $add($rule, 'content', $permission, $label.': '.$c['title'], [
                 'subject' => $c['uid'], 'public' => true, 'proposed' => $c['body'],
-                'payload' => ['content' => $c['uid'], 'type' => $c['type'], 'on' => $on, 'field' => $c['type'] === 'gbp_post' ? 'content_post' : 'content_page'],
+                'payload' => ['content' => $c['uid'], 'type' => $c['type'], 'on' => $on, 'field' => $c['type'] === 'gbp_post' ? 'content_post' : 'content_page',
+                    'fingerprint' => sha1($c['title'].'|'.($c['meta'] ?? ''))],
                 'evidence' => [$c['source'] === 'ai' ? 'Written by AI from recorded business facts, then checked for unsupported claims.' : 'Built from recorded business facts (no AI cost).',
                     'Calendar date: '.$on.'.'],
             ]);

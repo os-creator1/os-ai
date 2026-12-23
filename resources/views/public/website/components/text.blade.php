@@ -19,22 +19,22 @@
             @foreach ($blocks as $block)
                 @if (($block['type'] ?? '') === 'heading')
                     @php($level = max(2, min(4, (int) ($block['level'] ?? 3))))
-                    <h{{ $level }} class="website-richtext-heading">{!! \App\Library\Website\Setup\PageContent::inline((string) ($block['text'] ?? '')) !!}</h{{ $level }}>
+                    <h{{ $level }} class="website-richtext-heading">{!! \App\Library\Website\Setup\PageContent::inline((string) ($block['text'] ?? ''), $pageUrls ?? []) !!}</h{{ $level }}>
                 @elseif (($block['type'] ?? '') === 'list')
                     <ul class="website-richtext-list">
                         @foreach ((array) ($block['items'] ?? []) as $item)
                             <li>
                                 @if (! empty($item['name']))
                                     <span class="website-richtext-name">@if (! empty($item['url']))<a href="{{ $item['url'] }}" rel="noopener noreferrer" @if (str_starts_with(strtolower((string) $item['url']), 'http')) target="_blank" @endif>{{ $item['name'] }}</a>@else{{ $item['name'] }}@endif</span>
-                                    @if (! empty($item['description']))<p>{!! \App\Library\Website\Setup\PageContent::inline((string) $item['description']) !!}</p>@endif
+                                    @if (! empty($item['description']))<p>{!! \App\Library\Website\Setup\PageContent::inline((string) $item['description'], $pageUrls ?? []) !!}</p>@endif
                                 @else
-                                    {!! \App\Library\Website\Setup\PageContent::inline((string) ($item['text'] ?? '')) !!}
+                                    {!! \App\Library\Website\Setup\PageContent::inline((string) ($item['text'] ?? ''), $pageUrls ?? []) !!}
                                 @endif
                             </li>
                         @endforeach
                     </ul>
                 @elseif (trim((string) ($block['text'] ?? '')) !== '')
-                    <p>{!! \App\Library\Website\Setup\PageContent::inline((string) $block['text']) !!}</p>
+                    <p>{!! \App\Library\Website\Setup\PageContent::inline((string) $block['text'], $pageUrls ?? []) !!}</p>
                 @endif
             @endforeach
         @else

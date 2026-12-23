@@ -110,7 +110,7 @@ class AutoReviewRequester
         foreach ($due as $id) {
             // Paused by the managing agency: the request stays scheduled and is sent after resume.
             $owner = Business::query()->find(BusinessEventFollowUp::query()->whereKey($id)->value('business_id'));
-            if ($owner !== null && $agencySeo->businessPaused($owner)) {
+            if ($owner !== null && ($agencySeo->businessPaused($owner) || $agencySeo->reviewRequestsHeld($owner))) {
                 continue;
             }
 

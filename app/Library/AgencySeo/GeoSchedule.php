@@ -67,21 +67,20 @@ final class GeoSchedule
             foreach ($auth->terms['keywords'] as $keyword) {
                 $size = (int) $auth->terms['size'];
                 $cost = $this->scanner->cost($size);
-                $reason = $this->spend->refusal((int) $auth->agency_workspace_id, $business, SpendGate::GEO_SCHEDULE, $cost);
-                if ($reason !== null) {
-                    // Tried again tomorrow (a daily platform ceiling clears overnight); a scan already bought is never repeated.
-                    $auth->update(['last_error' => mb_substr($reason, 0, 250), 'next_run_at' => now()->addDay()->startOfDay()]);
-                    break;
-                }
                 $period = $weekly ? now()->format('o-W') : now()->format('Y-m');
                 try {
                     [$answered] = $this->scanner->buy((int) $auth->agency_workspace_id, $business, (int) $link->id,
                         ['keyword' => $keyword, 'size' => $size, 'radius' => (int) $auth->terms['radius'], 'lat' => (float) $location->latitude, 'lng' => (float) $location->longitude],
-                        $cost, 'sched:'.$auth->agency_workspace_id.':'.$business->id.':'.sha1($keyword).':'.$period);
+                        $cost, 'sched:'.$auth->agency_workspace_id.':'.$business->id.':'.sha1($keyword).':'.$period,
+                        fn (): ?string => $this->spend->refusal((int) $auth->agency_workspace_id, $business, SpendGate::GEO_SCHEDULE, $cost));
                     $bought++;
                     ActivityLog::record((int) $auth->agency_workspace_id, (int) $business->id, 'scanned', 'Scheduled map scan for "'.$keyword.'" read '.$answered.' points.');
                 } catch (UniqueConstraintViolationException) {
                     continue; // already bought this period
+                } catch (ExecutionRefused $e) {
+                    // Tried again tomorrow (a daily platform ceiling clears overnight); a scan already bought is never repeated.
+                    $auth->update(['last_error' => mb_substr($e->getMessage(), 0, 250), 'next_run_at' => now()->addDay()->startOfDay()]);
+                    break;
                 } catch (\Throwable $e) {
                     Log::warning('Scheduled map scan failed.', ['authorization' => $auth->id, 'exception' => $e::class]);
                     $auth->update(['last_error' => 'The last scan failed.']);

@@ -194,6 +194,10 @@ final class GbpPublisher
         $published = 0;
 
         foreach ($items as $item) {
+            if ($owner !== null && ! app(\App\Library\AgencySeo\AgencySeoContext::class)->maySend($item, $owner)) {
+                continue;
+            }
+
             // Claim: a concurrent run cannot send the same item.
             if (GbpPublishItem::query()->whereKey($item->id)->where('status', GbpPublishItem::STATUS_APPROVED)
                 ->update(['status' => GbpPublishItem::STATUS_SENDING, 'updated_at' => $now]) !== 1) {

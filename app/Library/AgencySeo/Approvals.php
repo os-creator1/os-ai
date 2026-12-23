@@ -150,7 +150,9 @@ final class Approvals
     public function retry(User $actor, Workspace $agency, string $uid): void
     {
         [$task] = $this->resolve($actor, $agency, $uid);
-        $this->assertStatus($task, [TaskStatus::Failed]);
+        if (! ($task->status === TaskStatus::Blocked && ($task->payload['retry'] ?? false))) {
+            $this->assertStatus($task, [TaskStatus::Failed]);
+        }
         // A failed item goes back to the queue for a fresh decision; nothing is replayed on an old approval.
         $task->update(['status' => TaskStatus::AwaitingApproval, 'failure_reason' => null, 'attempts' => 0, 'approved_at' => null, 'approved_by_user_id' => null]);
     }

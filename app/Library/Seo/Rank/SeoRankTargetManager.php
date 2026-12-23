@@ -151,6 +151,7 @@ class SeoRankTargetManager
             $now = CarbonImmutable::now('UTC');
 
             if ($existing !== null) {
+                $this->releaseAgencyTerms($existing, $locked);
                 $existing->forceFill([
                     'tracking_state' => SeoRankTrackingState::Tracking->value,
                     'stopped_at' => null,
@@ -163,6 +164,21 @@ class SeoRankTargetManager
 
             return $this->insertTarget($actorUserId, $locked, $freshKeyword, $location, $now);
         });
+    }
+
+    /**
+     * A search an agency approved, restarted once that agency no longer pays for this Business, runs on the Business's
+     * own plan and limits; its history stays. While the agency still pays, its terms keep applying.
+     */
+    private function releaseAgencyTerms(SeoRankTarget $target, Business $business): void
+    {
+        if ($target->getRawOriginal('agency_approval') === null) {
+            return;
+        }
+        $plan = app(SeoRankEntitlement::class)->planFor($business, CarbonImmutable::now('UTC'));
+        if ($plan !== null && $plan->budgetWorkspaceId !== (int) ($target->agency_approval['agency'] ?? 0)) {
+            $target->forceFill(['agency_approval' => null]);
+        }
     }
 
     public function startAgencyTracking(\App\Library\AgencySeo\AgencyRankApproval $approval, SeoKeyword $keyword): SeoRankTarget
@@ -246,6 +262,7 @@ class SeoRankTargetManager
             }
 
             $this->assertSlotAvailable($locked);
+            $this->releaseAgencyTerms($target, $locked);
 
             $target->forceFill([
                 'tracking_state' => SeoRankTrackingState::Tracking->value,

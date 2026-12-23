@@ -2,6 +2,10 @@
 
 namespace App\Library\AgencySeo;
 
+use App\Exceptions\Seo\ArticleException;
+use App\Models\WebsiteArticle;
+use App\Models\WebsiteForm;
+use Illuminate\Support\Facades\DB;
 use App\Library\AgencySeo\Content\ContentPublisher;
 use App\Library\AgencySeo\Gbp\ProfileWriter;
 use App\Library\AgencySeo\Sites\SitePublisher;
@@ -152,33 +156,40 @@ final class Executor
 
     /**
      * Change one SEO field of one page. It goes live only when doing so publishes nothing else: a draft with other
-     * unpublished edits is never published on the client's behalf.
+     * unpublished edits is never published on the client's behalf. The website, its pages and its forms stay locked
+     * from the comparison to the publish.
      */
     private function websiteMeta(AgencySeoTask $task, Business $business, User $approver): array
     {
-        $website = Website::query()->where('business_id', $business->id)->first();
-        $page = $website?->pages()->where('uid', $task->payload['page'])->first();
-        if ($page === null) {
-            throw new ExecutionRefused('The page no longer exists.');
-        }
-        $field = $task->payload['field'] === 'seo_title' ? 'seo_title' : 'meta_description';
-        $value = trim((string) ($task->proposed_value['v'] ?? ''));
-        $live = $website->published_revision_id ? WebsiteRevision::query()->find($website->published_revision_id) : null;
-        $clean = $live !== null && $this->sameContent($this->snapshots->build($website), $live->snapshot);
-        $old = $page->{$field};
+        return DB::transaction(function () use ($task, $business, $approver) {
+            $website = Website::query()->where('business_id', $business->id)->lockForUpdate()->first();
+            $website?->pages()->lockForUpdate()->get();
+            if ($website !== null) {
+                WebsiteForm::query()->where('website_id', $website->id)->lockForUpdate()->get();
+            }
+            $page = $website?->pages()->where('uid', $task->payload['page'])->first();
+            if ($page === null) {
+                throw new ExecutionRefused('The page no longer exists.');
+            }
+            $field = $task->payload['field'] === 'seo_title' ? 'seo_title' : 'meta_description';
+            $value = trim((string) ($task->proposed_value['v'] ?? ''));
+            $live = $website->published_revision_id ? WebsiteRevision::query()->find($website->published_revision_id) : null;
+            $clean = $live !== null && SnapshotDiff::same($this->snapshots->build($website), $live->snapshot);
+            $old = $page->{$field};
 
-        $this->write($website, $page, [$field => $value]);
-        $rollback = ['page' => $page->uid, 'field' => $field, 'old' => $old, 'previous_revision' => null, 'published_revision' => null];
+            $this->write($website, $page, [$field => $value]);
+            $rollback = ['page' => $page->uid, 'field' => $field, 'old' => $old, 'previous_revision' => null, 'published_revision' => null];
 
-        if (! $clean) {
-            return ['status' => TaskStatus::Blocked, 'rollback' => $rollback, 'message' => $live === null
-                ? 'Saved to the draft. The website has not been published yet, so publish it from the builder.'
-                : 'Saved to the draft. The draft has other unpublished changes, so publish it from the builder after checking them.'];
-        }
+            if (! $clean) {
+                return ['status' => TaskStatus::Blocked, 'rollback' => $rollback, 'message' => $live === null
+                    ? 'Saved to the draft. The website has not been published yet, so publish it from the builder.'
+                    : 'Saved to the draft. The draft has other unpublished changes, so publish it from the builder after checking them.'];
+            }
 
-        $revision = $this->websites->publish($website->refresh(), (int) $approver->id);
+            $revision = $this->websites->publish($website->refresh(), (int) $approver->id);
 
-        return ['status' => TaskStatus::Completed, 'message' => 'Published.', 'rollback' => ['previous_revision' => $live->uid, 'published_revision' => $revision->uid] + $rollback];
+            return ['status' => TaskStatus::Completed, 'message' => 'Published.', 'rollback' => ['previous_revision' => $live->uid, 'published_revision' => $revision->uid] + $rollback];
+        });
     }
 
     private function rollbackWebsite(AgencySeoTask $task, Business $business, User $actor, array $undo): string
@@ -207,23 +218,24 @@ final class Executor
         $this->pages->updatePage($website, $page, $change + $page->only(['title', 'slug', 'is_home', 'seo_title', 'meta_description', 'noindex', 'sections']));
     }
 
-    /** Would publishing this snapshot change any page or the theme compared with what is live? */
-    private function sameContent(array $draft, array $live): bool
-    {
-        $hashes = fn (array $s): array => collect($s['pages'] ?? [])->mapWithKeys(fn ($p) => [$p['uid'] => WebsitePageLastModified::contentHash($p)])->sortKeys()->all();
-        $theme = fn (array $s): string => TaskStore::hash(['current' => $s['website']['theme'] ?? [], 'proposed' => null, 'payload' => [], 'cost' => 0, 'blocked' => false]);
-
-        return $hashes($draft) === $hashes($live) && $theme($draft) === $theme($live);
-    }
-
+    /** Publishes exactly the text that was approved: the row is locked and compared before it goes live. */
     private function article(AgencySeoTask $task, Business $business, User $approver): array
     {
-        $article = $this->articles->find($business, $task->payload['article']);
-        if ($article === null) {
-            throw new ExecutionRefused('The article no longer exists.');
-        }
-        $this->articles->publish((int) $approver->id, $business, $article);
+        return DB::transaction(function () use ($task, $business, $approver) {
+            $article = WebsiteArticle::query()->where('business_id', $business->id)->where('uid', $task->payload['article'])->lockForUpdate()->first();
+            if ($article === null) {
+                throw new ExecutionRefused('The article no longer exists.');
+            }
+            if (ArticleFingerprint::of($article) !== ($task->payload['fingerprint'] ?? null)) {
+                throw new ExecutionRefused('The article changed after it was approved, so it was not published. Review it again.');
+            }
+            try {
+                $this->articles->publish((int) $approver->id, $business, $article);
+            } catch (ArticleException $e) {
+                throw new ExecutionRefused($e->customerMessage());
+            }
 
-        return ['status' => TaskStatus::Completed, 'message' => 'The article is published.', 'rollback' => ['article' => $article->uid]];
+            return ['status' => TaskStatus::Completed, 'message' => 'The article is published.', 'rollback' => ['article' => $article->uid]];
+        });
     }
 }

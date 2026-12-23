@@ -63,7 +63,7 @@
             <form method="POST" action="{{ $act('done') }}">@csrf<button class="btn">Mark as done</button></form>
         @endif
     @endif
-    @if($task->status === TaskStatus::Failed)
+    @if($task->status === TaskStatus::Failed || ($task->status === TaskStatus::Blocked && ($task->payload['retry'] ?? false)))
         <form method="POST" action="{{ $act('retry') }}">@csrf<button class="btn p">Review again</button></form>
     @endif
     @if(in_array($task->status, [TaskStatus::AwaitingApproval, TaskStatus::Blocked], true))

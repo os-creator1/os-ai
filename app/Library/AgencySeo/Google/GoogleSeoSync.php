@@ -26,8 +26,10 @@ final class GoogleSeoSync
             if ($connection === null || ! $connection->isActive()) {
                 continue;
             }
-            // Re-read the last week each time: Google revises recent days.
-            $from = $property->last_synced_at === null ? now()->subDays(self::DAYS)->toDateString() : now()->subDays(7)->toDateString();
+            // From a week before the last successful sync (Google revises recent days), so an outage leaves no gap.
+            $oldest = now()->subDays(self::DAYS);
+            $from = $property->last_synced_at === null ? $oldest->toDateString()
+                : \Illuminate\Support\Carbon::parse($property->last_synced_at)->subDays(7)->max($oldest)->toDateString();
             $to = now()->subDay()->toDateString();
             try {
                 $token = $this->connector->accessToken($connection);

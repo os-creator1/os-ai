@@ -26,7 +26,7 @@ final class ProfileWriter
     public function apply(AgencySeoTask $task, Business $business): array
     {
         if (! self::enabled()) {
-            return ['status' => TaskStatus::Blocked, 'message' => 'Approved. Google profile editing is switched off on this server (AGENCY_SEO_GBP_WRITES_ENABLED), so nothing was sent.'];
+            return ['status' => TaskStatus::Blocked, 'retry' => true, 'message' => 'Approved. Google profile editing is switched off on this server (AGENCY_SEO_GBP_WRITES_ENABLED), so nothing was sent.'];
         }
         return $this->within($task, $business, GoogleOperationType::GbpProfileUpdated, fn (string $token, string $location) => $this->send($task, $token, $location));
     }
@@ -92,7 +92,13 @@ final class ProfileWriter
             $before = $undo['before'] ?? null;
             [$key, $mask] = $this->shape($field);
             // An empty value clears the field: that is how the profile was before.
-            $this->client->patch($token, $location, $before === null ? [$key => new \stdClass] : [$key => $before], $mask);
+            $this->client->patch($token, $location, [$key => match (true) {
+                $field === 'gbp_description' => $before === null ? new \stdClass : ['description' => $before],
+                $before !== null => $before,
+                $field === 'services' => [],
+                $field === 'websiteUri' => '',
+                default => new \stdClass,
+            }], $mask);
         } catch (GbpProfileError $e) {
             throw new ExecutionRefused($e->getMessage());
         }

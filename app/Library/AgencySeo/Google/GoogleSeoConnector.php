@@ -94,7 +94,8 @@ final class GoogleSeoConnector
         $match = collect($this->properties($business, $product))->firstWhere('id', $propertyId)
             ?? throw new ExecutionRefused('That property is not available to the connected Google account.');
         $previous = DB::table('seo_google_properties')->where('business_id', $business->id)->where('product', $product->value)->value('property_id');
-        if ($previous !== null && $previous !== $propertyId) {
+        // Also after a disconnect, when nothing says which property the stored numbers came from.
+        if ($previous !== $propertyId) {
             DB::table('seo_google_metrics')->where('business_id', $business->id)->where('product', $product->value)->delete();
         }
         DB::table('seo_google_properties')->updateOrInsert(['business_id' => $business->id, 'product' => $product->value],

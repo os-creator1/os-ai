@@ -25,6 +25,9 @@ final class SpendGate
 
     public const REPORT_EMAIL = 'report_email'; // not a spend: consent to send
 
+    /** The automation setting that must not be Disabled for each kind of recurring purchase. */
+    private const PERMISSIONS = [self::KEYWORD_RESEARCH => 'keyword_research', self::GEO_SCHEDULE => 'geo_scan', self::AI_CONTENT => 'content_preparation'];
+
     public function __construct(private readonly AgencySeoContext $context) {}
 
     /** @param  array<string, mixed>  $terms */
@@ -38,6 +41,7 @@ final class SpendGate
         }
 
         return DB::transaction(function () use ($owner, $agency, $business, $kind, $terms, $maxMonthlyMicros) {
+            DB::table('workspaces')->where('id', $agency->id)->lockForUpdate()->first();
             $this->revoke((int) $agency->id, $business?->id, $kind);
 
             return AgencySeoAuthorization::query()->create(['agency_workspace_id' => $agency->id, 'business_id' => $business?->id, 'kind' => $kind,
@@ -89,6 +93,9 @@ final class SpendGate
         if ($this->context->paused($agencyId, (int) $business->id)) {
             return 'Automation is paused.';
         }
+        if (isset(self::PERMISSIONS[$kind]) && $this->context->decision($agencyId, (int) $business->id, self::PERMISSIONS[$kind]) === Permissions::DISABLED) {
+            return 'This is switched off in Automation settings.';
+        }
         // A client authorization limits that client; an agency-wide one limits the agency's total for this kind.
         if (self::spentThisMonth($agencyId, $kind, $auth->business_id === null ? null : (int) $business->id) + $estimateMicros > $auth->max_monthly_micros) {
             return 'The monthly maximum you authorized would be exceeded.';
@@ -106,11 +113,14 @@ final class SpendGate
     /**
      * Reserve, run, settle. Returns null when this key was already paid for.
      *
-     * @param  \Closure(): array{0: mixed, 1: int}  $operation  returns [result, actual micros]
+     * A failure keeps whatever was, or may have been, charged; only a run that certainly cost nothing is released
+     * and may be tried again.
+     *
+     * @param  \Closure(SpendMeter): array{0: mixed, 1: int}  $operation  returns [result, actual micros]
      */
     public function run(int $agencyId, Business $business, string $kind, int $estimateMicros, string $key, \Closure $operation): mixed
     {
-        $id = DB::transaction(function () use ($agencyId, $business, $kind, $estimateMicros, $key) {
+        $id = DataSpendLock::run(function () use ($agencyId, $business, $kind, $estimateMicros, $key) {
             // Locking the agency row makes two workers agree about the remaining budget.
             DB::table('workspaces')->where('id', $agencyId)->lockForUpdate()->first();
             if (($reason = $this->refusal($agencyId, $business, $kind, $estimateMicros)) !== null) {
@@ -128,10 +138,14 @@ final class SpendGate
             return null;
         }
 
+        $meter = new SpendMeter;
         try {
-            [$result, $actual] = $operation();
+            [$result, $actual] = $operation($meter);
         } catch (\Throwable $e) {
-            DB::table('agency_seo_spend')->where('id', $id)->update(['status' => 'released', 'updated_at' => now()]);
+            // With no per-request record, only an explicit refusal is known to have cost nothing.
+            $owed = $meter->used() ? $meter->owed() : ($e instanceof ExecutionRefused ? 0 : $estimateMicros);
+            DB::table('agency_seo_spend')->where('id', $id)->update(['updated_at' => now()] + ($owed === 0 ? ['status' => 'released']
+                : ['status' => $meter->used() && ! $meter->uncertain() ? 'spent' : 'reserved', 'micros' => $owed]));
             throw $e;
         }
         DB::table('agency_seo_spend')->where('id', $id)->update(['status' => 'spent', 'micros' => $actual, 'updated_at' => now()]);

@@ -8,7 +8,9 @@ use App\Library\AgencySeo\Presets;
 use App\Library\AgencySeo\ClientFacts;
 use App\Library\AgencySeo\ExecutionRefused;
 use App\Library\AgencySeo\KeywordResearch;
+use App\Library\AgencySeo\Permissions;
 use App\Library\AgencySeo\SpendGate;
+use App\Library\AgencySeo\SpendMeter;
 use App\Models\AgencySeoCompetitor;
 use App\Models\Business;
 use App\Models\Workspace;
@@ -65,17 +67,21 @@ final class KeywordResearchRunner
         }
         $host = parse_url(str_contains((string) $business->website_url, '://') ? (string) $business->website_url : 'https://'.$business->website_url, PHP_URL_HOST);
         $domain = $host ? preg_replace('/^www\./', '', strtolower($host)) : null;
+        if ($this->context->decision((int) $agency->id, (int) $business->id, 'competitor_monitoring') === Permissions::DISABLED) {
+            $domain = null;
+        }
         $limit = Presets::competitorLimit($this->context->clientSettings((int) $agency->id, (int) $business->id)->preset);
         $estimate = self::estimate(count($phrases), $domain !== null, $limit);
 
         $result = $this->spend->run((int) $agency->id, $business, SpendGate::KEYWORD_RESEARCH, $estimate,
-            'research:'.$agency->id.':'.$business->id.':'.now()->format('Y-m'), function () use ($phrases, $country, $domain, $estimate, $limit) {
-                $volumes = $this->provider->volumes($phrases, $country);
-                $difficulty = $this->provider->difficulty($phrases, $country);
-                $competitors = $domain === null ? ['cost' => 0, 'items' => []] : $this->provider->competitorDomains($domain, $country, $limit);
-                $costs = [$volumes['cost'], $difficulty['cost'], $competitors['cost']];
+            'research:'.$agency->id.':'.$business->id.':'.now()->format('Y-m'), function (SpendMeter $meter) use ($phrases, $country, $domain, $limit) {
+                $p = (array) config('agency_seo.prices');
+                $volumes = $meter->call($p['search_volume_request'], fn () => $this->provider->volumes($phrases, $country));
+                $difficulty = $meter->call($p['labs_request'] + $p['labs_item'] * count($phrases), fn () => $this->provider->difficulty($phrases, $country));
+                $competitors = $domain === null ? ['cost' => 0, 'items' => []]
+                    : $meter->call($p['labs_request'] + $p['labs_item'] * $limit, fn () => $this->provider->competitorDomains($domain, $country, $limit));
 
-                return [compact('volumes', 'difficulty', 'competitors'), in_array(null, $costs, true) ? $estimate : array_sum($costs)];
+                return [compact('volumes', 'difficulty', 'competitors'), $meter->owed()];
             });
         if ($result === null) {
             return 0;

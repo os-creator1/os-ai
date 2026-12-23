@@ -9,6 +9,7 @@ use App\Library\Ai\Enums\AiModelRoute;
 use App\Library\Ai\Enums\AiUsageCategory;
 use App\Library\AgencySeo\ExecutionRefused;
 use App\Library\AgencySeo\SpendGate;
+use App\Library\AgencySeo\SpendMeter;
 use App\Library\Seo\Content\ArticleClaimGuard;
 use App\Models\AgencySeoContent;
 use App\Models\Business;
@@ -51,10 +52,13 @@ final class AiWriter
         ];
 
         try {
-            $text = $this->spend->run((int) $agency->id, $business, SpendGate::AI_CONTENT, $estimate, 'ai:'.$content->uid, function () use ($business, $route, $messages, $article, $content) {
+            $text = $this->spend->run((int) $agency->id, $business, SpendGate::AI_CONTENT, $estimate, 'ai:'.$content->uid, function (SpendMeter $meter) use ($business, $route, $messages, $article, $content) {
                 $result = $this->gateway->complete(AiRequest::forWorkspace($business->workspace, $business, AiUsageCategory::SeoContent, AiLane::Product, $route,
                     $messages, $article ? 3000 : 600, 'agency-seo:'.$content->uid, null));
                 if (! $result->ok) {
+                    if (($charged = (int) ($result->ledgerEntry?->actual_cost_microusd ?? 0)) > 0) {
+                        $meter->charge($charged);
+                    }
                     throw new ExecutionRefused('The AI writer was not available.');
                 }
 

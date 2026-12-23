@@ -2,6 +2,7 @@
 
 namespace App\Listeners\AgencySeo;
 
+use App\Models\AgencySeoContent;
 use App\Events\Workspace\AgencyClientRelationshipTerminated;
 use App\Library\AgencySeo\ActivityLog;
 use App\Library\AgencySeo\AgencyRankApproval;
@@ -36,17 +37,23 @@ final class StopAgencySeoForUnlinkedClient
             ->update(['preset' => null, 'preset_ai' => false, 'preset_email' => false, 'preset_approved_by_user_id' => null,
                 'preset_opted_out' => false, 'preset_excluded' => null, 'preset_pending' => null]);
 
+        // Calendar posts already waiting in the publishing queue are taken back.
+        $queued = AgencySeoContent::query()->where('agency_workspace_id', $link->agency_workspace_id)->whereIn('business_id', $clients)
+            ->where('published_ref', 'like', 'gbp:%')->pluck('published_ref')->map(fn (string $ref) => substr($ref, 4));
+        GbpPublishItem::query()->whereIn('business_id', $clients)->whereIn('uid', $queued)->where('status', GbpPublishItem::STATUS_APPROVED)
+            ->update(['status' => GbpPublishItem::STATUS_DRAFT, 'approved_at' => null, 'approved_by_user_id' => null]);
+
         foreach (Business::query()->where('workspace_id', $link->client_workspace_id)->get() as $business) {
             $tasks = AgencySeoTask::query()->where('agency_workspace_id', $link->agency_workspace_id)->where('business_id', $business->id)->get();
 
             foreach ($tasks as $task) {
                 // Approved but not yet sent to Google: take the approval back.
-                if ($task->action_type === 'gbp_item' && $task->status === TaskStatus::Scheduled) {
+                if ($task->action_type === 'gbp_item' && $task->approved_by_user_id !== null) {
                     GbpPublishItem::query()->where('business_id', $business->id)->where('uid', $task->payload['item'])
-                        ->where('status', GbpPublishItem::STATUS_APPROVED)
+                        ->where('status', GbpPublishItem::STATUS_APPROVED)->where('approved_by_user_id', $task->approved_by_user_id)
                         ->update(['status' => GbpPublishItem::STATUS_DRAFT, 'approved_at' => null, 'approved_by_user_id' => null]);
                 }
-                if ($task->action_type === 'review_policy' && $task->status === TaskStatus::Completed) {
+                if ($task->action_type === 'review_policy' && in_array($task->status, [TaskStatus::Completed, TaskStatus::Verified], true)) {
                     BusinessLocalSeoSetting::query()->where('business_id', $business->id)->update(['auto_review_requests' => false]);
                 }
                 if (! in_array($task->status, [TaskStatus::Completed, TaskStatus::Verified, TaskStatus::Rejected, TaskStatus::RolledBack], true)) {

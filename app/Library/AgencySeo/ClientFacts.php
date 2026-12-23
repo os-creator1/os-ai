@@ -127,13 +127,13 @@ final class ClientFacts
                 ->orderByDesc('id')->limit(30)->get(['id', 'alt_text'])->map(fn ($a) => ['id' => (int) $a->id, 'alt' => trim((string) $a->alt_text)])->all(),
             'contents' => DB::table('agency_seo_contents')->where('business_id', $id)->whereNull('published_at')
                 ->where('scheduled_for', '>=', $now->copy()->subDays(60)->toDateString())->orderBy('scheduled_for')->orderBy('id')->limit(40)
-                ->get(['uid', 'agency_workspace_id', 'type', 'title', 'body', 'scheduled_for', 'source'])->map(fn ($r) => (array) $r)->all(),
+                ->get(['uid', 'agency_workspace_id', 'type', 'title', 'body', 'meta', 'scheduled_for', 'source'])->map(fn ($r) => (array) $r)->all(),
             'geo_weak' => \App\Library\AgencySeo\GeoTrends::weakAreas($id),
             'citations_wrong' => DB::table('seo_citations')->where('business_id', $id)->where('status', 'needs_correction')->count(),
             'gbp_drafts' => DB::table('gbp_publish_items')->where('business_id', $id)->where('status', 'draft')
-                ->orderBy('id')->limit(20)->get(['uid', 'kind', 'body', 'review_rating', 'review_excerpt', 'website_asset_id'])->map(fn ($r) => (array) $r)->all(),
-            'article_drafts' => DB::table('website_articles')->where('business_id', $id)->where('status', 'draft')->where('source', 'ai_draft')
-                ->orderBy('id')->limit(5)->get(['uid', 'title', 'slug'])->map(fn ($r) => (array) $r)->all(),
+                ->orderBy('id')->limit(20)->get(['uid', 'kind', 'body', 'review_rating', 'review_excerpt', 'website_asset_id', 'cta_type', 'cta_url'])->map(fn ($r) => (array) $r)->all(),
+            'article_drafts' => \App\Models\WebsiteArticle::query()->where('business_id', $id)->where('status', 'draft')->where('source', 'ai_draft')
+                ->orderBy('id')->limit(5)->get()->map(fn ($a) => ['uid' => $a->uid, 'title' => $a->title, 'slug' => $a->slug, 'fingerprint' => ArticleFingerprint::of($a)])->all(),
         ];
     }
 

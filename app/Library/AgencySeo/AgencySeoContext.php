@@ -2,6 +2,7 @@
 
 namespace App\Library\AgencySeo;
 
+use Illuminate\Support\Facades\DB;
 use App\Enums\Business\BusinessStatus;
 use App\Enums\Workspace\AgencyClientRelationshipStatus;
 use App\Library\ViewAs\ViewAsManager;
@@ -92,6 +93,48 @@ final class AgencySeoContext
         $agency = $this->agencyFor($business);
 
         return $agency !== null && $this->paused((int) $agency->id, (int) $business->id);
+    }
+
+    /**
+     * May an approved queue item still be sent? Items an agency put there are withdrawn once it no longer manages the
+     * client, and held while that kind of publishing is Disabled. The client's own items are not judged here.
+     */
+    public function maySend(\App\Models\GbpPublishItem $item, Business $business): bool
+    {
+        $post = DB::table('agency_seo_contents')->where('business_id', $business->id)->where('published_ref', 'gbp:'.$item->uid)->value('agency_workspace_id');
+        $task = $post !== null ? null : \App\Models\AgencySeoTask::query()->where('business_id', $business->id)->where('action_type', 'gbp_item')
+            ->where('subject', $item->uid)->where('approved_by_user_id', $item->approved_by_user_id)->latest('id')->first();
+        $agencyId = $post ?? $task?->agency_workspace_id;
+        if ($agencyId === null) {
+            return true;
+        }
+        if ($this->relationship((int) $agencyId, $business) === null) {
+            \App\Models\GbpPublishItem::query()->whereKey($item->id)->where('status', \App\Models\GbpPublishItem::STATUS_APPROVED)
+                ->update(['status' => \App\Models\GbpPublishItem::STATUS_DRAFT, 'approved_at' => null, 'approved_by_user_id' => null]);
+
+            return false;
+        }
+
+        return $this->decision((int) $agencyId, (int) $business->id, $post !== null ? 'gbp_post' : (string) ($task->payload['permission'] ?? 'gbp_post')) !== Permissions::DISABLED;
+    }
+
+    /**
+     * Review requests an agency switched on stop going out while it has that automation Disabled. Requests the
+     * business switched on itself are its own.
+     */
+    public function reviewRequestsHeld(Business $business): bool
+    {
+        $agencyIds = DB::table('agency_seo_tasks')->where('business_id', $business->id)->where('action_type', 'review_policy')
+            ->whereIn('status', [TaskStatus::Completed->value, TaskStatus::Verified->value])->pluck('agency_workspace_id');
+
+        foreach ($agencyIds as $agencyId) {
+            if ($this->relationship((int) $agencyId, $business) !== null
+                && $this->decision((int) $agencyId, (int) $business->id, 'customer_messaging') === Permissions::DISABLED) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public function decision(int $agencyWorkspaceId, int $businessId, string $key): string

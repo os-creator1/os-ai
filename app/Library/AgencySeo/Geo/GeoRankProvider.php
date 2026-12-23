@@ -11,7 +11,7 @@ interface GeoRankProvider
 
     /**
      * @param  list<array{lat: float, lng: float}>  $points
-     * @return list<?list<array{name: string, domain: ?string, position: int}>> one entry per point, in order; null = that point failed
+     * @return list<false|null|list<array{name: string, domain: ?string, position: int}>> one entry per point, in order; null = the provider refused that point and charged nothing; false = unknown outcome, counted as charged
      */
     public function search(string $keyword, array $points): array;
 }

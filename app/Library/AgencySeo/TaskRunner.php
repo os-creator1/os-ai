@@ -107,7 +107,9 @@ final class TaskRunner
         }
 
         $status = $result['status'];
-        $task->update([
+        // Nothing was done for want of something that can be connected later: it may be approved again.
+        $payload = array_diff_key($task->payload, ['retry' => 1]) + (($result['retry'] ?? false) ? ['retry' => true] : []);
+        $task->update(['payload' => $payload,
             'status' => $status, 'failure_reason' => $status === TaskStatus::Completed || $status === TaskStatus::Verified ? null : $result['message'],
             'rollback' => $result['rollback'] ?? null, 'executed_at' => now(), 'scheduled_for' => null,
             'verified_at' => $status === TaskStatus::Verified ? now() : null,
@@ -146,6 +148,10 @@ final class TaskRunner
             ->where('updated_at', '<', now()->subMinutes(self::STALE_MINUTES))->limit(100)->get() as $task) {
             $this->finish($task, TaskStatus::Failed, 'The run was interrupted and its outcome is unknown. Check the client before approving again.');
         }
+
+        // A scan whose worker died: what was charged is unknown, so its reservation stays counted.
+        \App\Models\AgencySeoGeoScan::query()->where('status', 'running')->where('updated_at', '<', now()->subMinutes(self::STALE_MINUTES))
+            ->update(['status' => 'failed', 'failure_reason' => 'The scan was interrupted.', 'completed_at' => now()]);
 
         $due = AgencySeoTask::query()->where('status', TaskStatus::Approved->value)
             ->where(fn ($q) => $q->whereNull('scheduled_for')->orWhere('scheduled_for', '<=', now()))

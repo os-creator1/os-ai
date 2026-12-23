@@ -2,6 +2,12 @@
 
 namespace App\Library\AgencySeo\Content;
 
+use App\Library\Website\Setup\PageContent;
+use App\Library\AgencySeo\SnapshotDiff;
+use App\Exceptions\Seo\ArticleException;
+use App\Models\WebsiteForm;
+use Illuminate\Validation\ValidationException;
+use Illuminate\Support\Facades\DB;
 use App\Library\AgencySeo\ExecutionRefused;
 use App\Library\AgencySeo\Gbp\ProfileAudit;
 use App\Library\AgencySeo\KeywordResearch;
@@ -43,23 +49,39 @@ final class ContentPublisher
         private readonly WebsiteSnapshotBuilder $snapshots,
     ) {}
 
-    /** @return array{status: TaskStatus, message: string, rollback?: array<string, mixed>} */
+    /**
+     * Publishing and recording it happen in one transaction: an interrupted or refused run leaves nothing half done,
+     * so approving again can never publish the same draft twice. The live page is read only after that commits.
+     *
+     * @return array{status: TaskStatus, message: string, rollback?: array<string, mixed>, retry?: bool}
+     */
     public function run(AgencySeoTask $task, Business $business, User $approver): array
     {
-        $content = AgencySeoContent::query()->where('agency_workspace_id', $task->agency_workspace_id)->where('business_id', $business->id)
-            ->where('uid', $task->payload['content'])->first() ?? throw new ExecutionRefused('The draft no longer exists.');
-        if ($content->published_at !== null) {
-            return ['status' => TaskStatus::Completed, 'message' => 'Already published.'];
-        }
-        if ($task->edited) {
-            $content->update(['body' => (string) $task->proposed_value['v'], 'source' => 'person']);
-        }
+        $result = DB::transaction(function () use ($task, $business, $approver) {
+            $content = AgencySeoContent::query()->where('agency_workspace_id', $task->agency_workspace_id)->where('business_id', $business->id)
+                ->where('uid', $task->payload['content'])->lockForUpdate()->first() ?? throw new ExecutionRefused('The draft no longer exists.');
+            if ($content->published_at !== null) {
+                return ['status' => TaskStatus::Completed, 'message' => 'Already published.'];
+            }
+            if ($task->edited) {
+                $content->update(['body' => (string) $task->proposed_value['v'], 'source' => 'person']);
+            }
 
-        $result = $content->type === 'gbp_post' ? $this->post($content, $business, $approver) : $this->website($content, $business, $approver);
-        if (in_array($result['status'], [TaskStatus::Completed, TaskStatus::Verified, TaskStatus::Scheduled], true)) {
-            $content->update(['published_at' => now(), 'published_ref' => $result['ref'] ?? null]);
+            $result = $content->type === 'gbp_post' ? $this->post($content, $business, $approver) : $this->website($content, $business, $approver);
+            if (in_array($result['status'], [TaskStatus::Completed, TaskStatus::Verified, TaskStatus::Scheduled], true)) {
+                $content->update(['published_at' => now(), 'published_ref' => $result['ref'] ?? null]);
+            }
+            unset($result['ref']);
+
+            return $result;
+        });
+
+        if (($change = $result['change'] ?? null) !== null) {
+            unset($result['change']);
+            if ($this->sites->verify($change)) {
+                $result = ['status' => TaskStatus::Verified, 'message' => 'Published and confirmed on the live page.'] + $result;
+            }
         }
-        unset($result['ref']);
 
         return $result;
     }
@@ -96,7 +118,7 @@ final class ContentPublisher
     {
         $pair = $this->profile->writable($business);
         if ($pair === null) {
-            return ['status' => TaskStatus::Blocked, 'message' => 'Approved. Connect and verify the Google Business Profile, then approve it again.'];
+            return ['status' => TaskStatus::Blocked, 'retry' => true, 'message' => 'Approved. Connect and verify the Google Business Profile, then approve it again.'];
         }
         $url = str_starts_with((string) $business->website_url, 'https://') ? (string) $business->website_url : null;
         $asset = ($content->meta['asset_id'] ?? null) ? WebsiteAsset::query()->whereHas('website', fn ($q) => $q->where('business_id', $business->id))->find($content->meta['asset_id']) : null;
@@ -133,10 +155,9 @@ final class ContentPublisher
     private function overlay(AgencySeoContent $content, Business $business, string $site, User $approver): array
     {
         [$path, $kind, $value] = $this->destination($content, $business);
-        $change = $this->sites->publish($business, $site, $path, $kind, $value, (int) $approver->id);         $verified = $this->sites->verify($change);
-
-        return ['status' => $verified ? TaskStatus::Verified : TaskStatus::Completed, 'ref' => 'site:'.$change->uid, 'rollback' => ['change' => $change->uid],
-            'message' => $verified ? 'Published and confirmed on the live page.' : 'Published. The live page has not been confirmed yet; it is re-checked automatically.'];
+        $change = $this->sites->publish($business, $site, $path, $kind, $value, (int) $approver->id);
+         return ['status' => TaskStatus::Completed, 'ref' => 'site:'.$change->uid, 'rollback' => ['change' => $change->uid], 'change' => $change,
+            'message' => 'Published. The live page has not been confirmed yet; it is re-checked automatically.'];
     }
 
     /**
@@ -166,30 +187,46 @@ final class ContentPublisher
 
     private function article(AgencySeoContent $content, Business $business, User $approver): array
     {
-        $article = $this->articles->create((int) $approver->id, $business, ['title' => Str::limit($content->title, 150, ''), 'body' => $content->body,
-            'meta_description' => $this->summary($content->body), 'excerpt' => $this->summary($content->body)]);
-        $this->articles->publish((int) $approver->id, $business, $article);
+        try {
+            $article = $this->articles->create((int) $approver->id, $business, ['title' => Str::limit($content->title, 150, ''), 'body' => $content->body,
+                'meta_description' => $this->summary($content->body), 'excerpt' => $this->summary($content->body)]);
+            $this->articles->publish((int) $approver->id, $business, $article);
+        } catch (ArticleException $e) {
+            // Thrown inside run()'s transaction, so the draft article is rolled back with it.
+            throw new ExecutionRefused($e->customerMessage());
+        }
 
         return ['status' => TaskStatus::Completed, 'ref' => 'article:'.$article->uid, 'rollback' => ['article' => $article->uid], 'message' => 'The article is published.'];
     }
 
     private function builder(AgencySeoContent $content, Website $website, User $approver): array
     {
+        $website = Website::query()->whereKey($website->id)->lockForUpdate()->firstOrFail();
+        $website->pages()->lockForUpdate()->get();
+        WebsiteForm::query()->where('website_id', $website->id)->lockForUpdate()->get();
         $live = $website->published_revision_id ? WebsiteRevision::query()->find($website->published_revision_id) : null;
-        $clean = $live !== null && $this->unchanged($website, $live);
-        $sections = self::sections($content);
+        $clean = $live !== null && SnapshotDiff::same($this->snapshots->build($website), $live->snapshot);
+        $link = $content->type === 'internal_link' ? $this->linkTarget($content, $website->business) : null;
+        $sections = self::sections($content, $link);
 
         if (in_array($content->type, ['service_page', 'location_page'], true)) {
-            $this->pages->createPage($website, ['title' => Str::limit($content->title, 147, ''), 'slug' => (string) $content->meta['slug'], 'is_home' => false,
-                'seo_title' => Str::limit($content->title, 67, ''), 'meta_description' => $this->summary($content->body), 'noindex' => false, 'sections' => $sections]);
+            try {
+                $this->pages->createPage($website, ['title' => Str::limit($content->title, 147, ''), 'slug' => (string) $content->meta['slug'], 'is_home' => false,
+                    'seo_title' => Str::limit($content->title, 67, ''), 'meta_description' => $this->summary($content->body), 'noindex' => false, 'sections' => $sections]);
+            } catch (ValidationException $e) {
+                throw new ExecutionRefused(collect($e->errors())->flatten()->first() ?? 'The page could not be added.');
+            }
         } else {
             $target = trim((string) ($content->meta['target'] ?? '/'), '/');
             $page = $target === '' ? $website->pages()->where('is_home', true)->first() : $website->pages()->where('slug', $target)->first();
             if ($page === null) {
                 throw new ExecutionRefused('The target page no longer exists.');
             }
-            $this->pages->updatePage($website, $page, ['sections' => array_merge((array) $page->sections, $sections)]
-                + $page->only(['title', 'slug', 'is_home', 'seo_title', 'meta_description', 'noindex']));
+            // A section already in the draft (saved earlier, not yet published) is not added a second time.
+            if (! str_contains(json_encode((array) $page->sections), trim(json_encode($sections), '[]'))) {
+                $this->pages->updatePage($website, $page, ['sections' => array_merge((array) $page->sections, $sections)]
+                    + $page->only(['title', 'slug', 'is_home', 'seo_title', 'meta_description', 'noindex']));
+            }
         }
 
         if (! $clean) {
@@ -201,8 +238,14 @@ final class ContentPublisher
     }
 
     /** @return list<array{type: string, data: array<string, mixed>}> */
-    public static function sections(AgencySeoContent $content): array
+    public static function sections(AgencySeoContent $content, ?string $linkPath = null): array
     {
+        if ($content->type === 'internal_link') {
+            // A real link: the public page resolves this same-site path to the page's address.
+            $blocks = [['type' => 'paragraph', 'text' => '['.str_replace(['[', ']'], '', trim($content->body)).']('.$linkPath.')']];
+
+            return [['type' => 'text', 'data' => ['body' => PageContent::plain($blocks), 'blocks' => $blocks]]];
+        }
         if ($content->type === 'faq') {
             preg_match_all('/^###\s+(.+?)\s*\n+(.+?)(?=\n###|\z)/ms', $content->body, $m, PREG_SET_ORDER);
             if ($m !== []) {
@@ -229,12 +272,5 @@ final class ContentPublisher
         $text = trim((string) preg_replace('/\s+/', ' ', preg_replace(['/^#.*$/m', '/^-\s*/m'], '', $markdown)));
 
         return mb_strlen($text) <= 155 ? $text : rtrim(mb_substr($text, 0, 152)).'…';
-    }
-
-    private function unchanged(Website $website, WebsiteRevision $live): bool
-    {
-        $hashes = fn (array $s): array => collect($s['pages'] ?? [])->mapWithKeys(fn ($p) => [$p['uid'] => WebsitePageLastModified::contentHash($p)])->sortKeys()->all();
-
-        return $hashes($this->snapshots->build($website)) === $hashes($live->snapshot);
     }
 }

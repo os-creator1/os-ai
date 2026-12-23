@@ -61,6 +61,8 @@ final class Presets
         return $lines + ['total' => array_sum($lines)];
     }
 
+    private const OVER_AUTOMATIC_MAXIMUM = 'Adding this client would pass the monthly total you approved for automatic setup.';
+
     /** The client cap a preset sets: its estimate plus a quarter of headroom, rounded up to 10 cents. */
     public function clientCap(string $preset, bool $ai): int
     {
@@ -100,7 +102,7 @@ final class Presets
      * @param  list<Business>  $businesses
      * @return int clients set up
      */
-    public function assign(User $owner, Workspace $agency, array $businesses, string $preset, bool $ai, bool $email): int
+    public function assign(User $owner, Workspace $agency, array $businesses, string $preset, bool $ai, bool $email, ?int $automaticMaxMicros = null): int
     {
         if (! $this->context->maySpend($owner, $agency)) {
             throw new ExecutionRefused('Only the agency owner can activate a preset.');
@@ -111,8 +113,19 @@ final class Presets
             throw new ExecutionRefused('Choose at least one client.');
         }
 
-        DB::transaction(function () use ($owner, $agency, $businesses, $preset, $ai, $email, $each) {
+        $assigned = DB::transaction(function () use ($owner, $agency, $businesses, $preset, $ai, $email, $each, $automaticMaxMicros) {
             DB::table('workspaces')->where('id', $agency->id)->lockForUpdate()->first();
+            if ($automaticMaxMicros !== null) {
+                // Automatic setup never overrides a choice made meanwhile, and re-checks its own maximum here.
+                $businesses = array_values(array_filter($businesses, function (Business $b) use ($agency) {
+                    $c = $this->context->clientSettings((int) $agency->id, (int) $b->id);
+
+                    return $c->preset === null && ! $c->preset_opted_out;
+                }));
+                if ($businesses !== [] && $this->committed((int) $agency->id, array_map(fn ($b) => $b->id, $businesses)) + $each * count($businesses) > $automaticMaxMicros) {
+                    throw new ExecutionRefused(self::OVER_AUTOMATIC_MAXIMUM);
+                }
+            }
             $total = $this->committed((int) $agency->id, array_map(fn ($b) => $b->id, $businesses)) + $each * count($businesses);
             if ($total > $this->limit((int) $agency->id)) {
                 throw new ExecutionRefused('That would be an estimated '.AgencyBudget::money($total).' a month, above your limit of '
@@ -126,7 +139,10 @@ final class Presets
                 ActivityLog::record((int) $agency->id, (int) $business->id, 'settings', 'The '.self::all()[$preset]['label'].' preset was activated.',
                     ['actor_user_id' => $owner->id, 'trigger' => 'manual']);
             }
+
+            return $businesses;
         });
+        $businesses = $assigned;
         foreach ($businesses as $business) {
             // The chosen preset replaces whatever was authorized before, then tracked searches above its number stop.
             foreach ([SpendGate::KEYWORD_RESEARCH, SpendGate::GEO_SCHEDULE, SpendGate::AI_CONTENT, SpendGate::REPORT_EMAIL] as $kind) {
@@ -273,7 +289,7 @@ final class Presets
         $each = $this->estimate($policy['preset'], (bool) $policy['ai'])['total'];
         $reason = match (true) {
             $each > (int) $policy['max_client_micros'] => 'The preset costs more than the per-client maximum you approved.',
-            $this->committed((int) $agency->id, [$business->id]) + $each > min((int) $policy['max_agency_micros'], $this->limit((int) $agency->id)) => 'Adding this client would pass the monthly total you approved for automatic setup.',
+            $this->committed((int) $agency->id, [$business->id]) + $each > min((int) $policy['max_agency_micros'], $this->limit((int) $agency->id)) => self::OVER_AUTOMATIC_MAXIMUM,
             default => null,
         };
         if ($reason !== null) {
@@ -286,7 +302,7 @@ final class Presets
             return;
         }
         try {
-            $this->assign($owner, $agency, [$business], $policy['preset'], (bool) $policy['ai'], (bool) $policy['email']);
+            $this->assign($owner, $agency, [$business], $policy['preset'], (bool) $policy['ai'], (bool) $policy['email'], (int) $policy['max_agency_micros']);
         } catch (ExecutionRefused $e) {
             $client->preset_pending = ['Automatic setup' => $e->getMessage()];
             $client->save();

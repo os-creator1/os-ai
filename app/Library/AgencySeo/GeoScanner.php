@@ -3,12 +3,14 @@
 namespace App\Library\AgencySeo;
 
 use App\Library\AgencySeo\Geo\GeoRankProvider;
+use App\Library\Seo\Rank\PlatformDataSpend;
 use App\Models\AgencySeoCompetitor;
 use App\Models\AgencySeoGeoScan;
 use App\Models\AgencySeoTask;
 use App\Models\Business;
 use App\Models\User;
 use App\Models\Workspace;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Real map-grid scans: Google Maps as seen from each point of an N×N grid. Always priced first, approved by the agency
@@ -86,9 +88,6 @@ final class GeoScanner
             throw new ExecutionRefused('Map-grid scans are switched off. Nothing was bought.');
         }
         $p = $task->payload;
-        if (($over = \App\Library\Seo\Rank\PlatformDataSpend::refusal((int) $task->agency_workspace_id, (int) $task->cost_micros)) !== null) {
-            throw new ExecutionRefused($over);
-        }
         if ($this->cost((int) $p['size']) > $task->cost_micros) {
             throw new ExecutionRefused('The price rose since approval. Nothing was bought; request the scan again.');
         }
@@ -97,9 +96,17 @@ final class GeoScanner
         if (AgencySeoGeoScan::query()->where('idempotency_key', $key)->exists()) {
             throw new ExecutionRefused('This scan was already bought. Its results are on the client\'s Rankings tab.');
         }
-        [$answered, $total, $cost] = $this->buy((int) $task->agency_workspace_id, $business, (int) $task->relationship_id, $p, (int) $task->cost_micros, $key);
+        $agencyId = (int) $task->agency_workspace_id;
+        $price = (int) $task->cost_micros;
+        // Checked again in the same locked step that reserves the money.
+        $guard = fn (): ?string => match (true) {
+            $this->context->decision($agencyId, (int) $business->id, 'geo_scan') === Permissions::DISABLED => 'Map scans are switched off in Automation settings.',
+            $this->context->paused($agencyId, (int) $business->id) => 'Automation is paused.',
+            default => PlatformDataSpend::refusal($agencyId, $price) ?? AgencyBudget::refusal($agencyId, (int) $business->id, $price),
+        };
+        [$answered, $total, $cost] = $this->buy($agencyId, $business, (int) $task->relationship_id, $p, $price, $key, $guard);
         if ($answered === 0) {
-            throw new ExecutionRefused('The provider returned no results. Nothing was charged here; request the scan again.');
+            throw new ExecutionRefused('The provider returned no results'.($cost > 0 ? '; the amount it may have charged stays counted' : ' and nothing was charged').'. Request the scan again.');
         }
 
         return ['status' => TaskStatus::Completed, 'message' => 'Scanned '.$answered.' of '.$total.' points.', 'cost' => $cost];
@@ -112,27 +119,45 @@ final class GeoScanner
      * @param  array{keyword: string, size: int, radius: int|float, lat: float, lng: float}  $p
      * @return array{0: int, 1: int, 2: int} points answered, points asked, cost in micro-USD
      */
-    public function buy(int $agencyId, Business $business, int $relationshipId, array $p, int $reserved, string $key): array
+    public function buy(int $agencyId, Business $business, int $relationshipId, array $p, int $reserved, string $key, ?\Closure $guard = null): array
     {
-        $scan = AgencySeoGeoScan::query()->create([
-            'agency_workspace_id' => $agencyId, 'business_id' => $business->id, 'relationship_id' => $relationshipId, 'keyword' => $p['keyword'],
-            'grid_size' => $p['size'], 'radius_km' => $p['radius'], 'center_lat' => $p['lat'], 'center_lng' => $p['lng'],
-            'status' => 'running', 'reserved_micros' => $reserved, 'provider' => $this->provider->key(), 'idempotency_key' => $key,
-        ]);
+        $scan = DataSpendLock::run(function () use ($agencyId, $business, $relationshipId, $p, $reserved, $key, $guard) {
+            if ($guard !== null && ($reason = $guard()) !== null) {
+                throw new ExecutionRefused($reason);
+            }
+
+            return AgencySeoGeoScan::query()->create([
+                'agency_workspace_id' => $agencyId, 'business_id' => $business->id, 'relationship_id' => $relationshipId, 'keyword' => $p['keyword'],
+                'grid_size' => $p['size'], 'radius_km' => $p['radius'], 'center_lat' => $p['lat'], 'center_lng' => $p['lng'],
+                'status' => 'running', 'reserved_micros' => $reserved, 'provider' => $this->provider->key(), 'idempotency_key' => $key,
+            ]);
+        });
 
         $points = self::points((float) $p['lat'], (float) $p['lng'], (int) $p['size'], (float) $p['radius']);
-        $results = $this->provider->search($p['keyword'], array_values($points));
+        try {
+            $results = $this->provider->search($p['keyword'], array_values($points));
+        } catch (\Throwable $e) {
+            // The charge is unknown: the reservation stays (actual_micros empty) and this scan is never bought again.
+            $scan->update(['status' => 'failed', 'failure_reason' => 'The provider call failed.', 'completed_at' => now()]);
+            Log::warning('Agency SEO map scan call failed.', ['scan' => $scan->id, 'exception' => $e::class]);
+            throw new ExecutionRefused('The provider call failed, so what it charged is unknown. The reserved amount stays counted and it is not bought again.');
+        }
         $name = self::fold($business->name);
         $host = self::host($business->website_url);
         $answered = 0;
+        $unknown = 0;
         $seen = [];
         $own = null;
 
         foreach (array_values($points) as $i => $point) {
             $items = $results[$i] ?? null;
+            if ($items === false) {
+                $unknown++;
+                $items = null;
+            }
             $position = null;
             foreach ((array) $items as $item) {
-                if (self::fold($item['name']) === $name || ($host !== null && self::host($item['domain']) === $host)) {
+                if (($name !== '' && self::fold($item['name']) === $name) || ($host !== null && self::host($item['domain']) === $host)) {
                     $position ??= $item['position'];
                     $own ??= self::profile($item);
                 } elseif ($item['position'] <= 3) {
@@ -147,7 +172,7 @@ final class GeoScanner
             ]);
         }
 
-        $cost = (int) round($reserved * $answered / max(1, count($points)));
+        $cost = (int) round($reserved * ($answered + $unknown) / max(1, count($points)));
         $scan->update(['status' => $answered === 0 ? 'failed' : 'completed', 'actual_micros' => $cost, 'completed_at' => now(),
             'failure_reason' => $answered < count($points) ? (count($points) - $answered).' points could not be read.' : null]);
 
@@ -215,7 +240,7 @@ final class GeoScanner
 
     private static function fold(?string $name): string
     {
-        return preg_replace('/[^a-z0-9]+/', '', mb_strtolower((string) $name)) ?? '';
+        return preg_replace('/[^\p{L}\p{M}\p{N}]+/u', '', mb_strtolower((string) $name)) ?? '';
     }
 
     private static function host(?string $url): ?string

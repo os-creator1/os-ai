@@ -30,12 +30,19 @@ final class ContentCalendar
             if (AgencySeoContent::query()->where('agency_workspace_id', $agency->id)->where('business_id', $business->id)->where('slot_key', $spec['key'])->exists()) {
                 continue;
             }
-            $text = ContentTemplates::write($f, $spec);
+            if ($spec['type'] === 'article') {
+                [$spec, $text] = self::article($f, $spec, AgencySeoContent::query()->where('business_id', $business->id)->pluck('title')->all());
+                if ($text === null) {
+                    continue; // every subject has been written; repeating one would be duplicate content
+                }
+            } else {
+                $text = ContentTemplates::write($f, $spec);
+            }
             try {
                 $content = AgencySeoContent::query()->create(['agency_workspace_id' => $agency->id, 'business_id' => $business->id, 'relationship_id' => $relationshipId,
                     'type' => $spec['type'], 'slot_key' => $spec['key'], 'title' => mb_substr($text['title'], 0, 190), 'body' => $text['body'],
                     'meta' => ['service' => $spec['service'], 'city' => $spec['city'], 'asset_id' => $spec['photo']['id'] ?? null,
-                        'slug' => \Illuminate\Support\Str::slug($spec['type'] === 'location_page' ? $spec['service'].' '.$spec['city'] : ($spec['type'] === 'article' ? $text['title'] : $spec['service'])),
+                        'slug' => self::key($spec['type'] === 'location_page' ? $spec['service'].' '.$spec['city'] : ($spec['type'] === 'article' ? $text['title'] : $spec['service'])),
                         'target' => $spec['target'] ?? null],
                     'scheduled_for' => $spec['date'], 'source' => 'template']);
                 $created++;
@@ -46,6 +53,36 @@ final class ContentCalendar
         }
 
         return $created;
+    }
+
+    /**
+     * The first subject (rotating by month and service) that has not been written for this business yet.
+     *
+     * @param  list<string>  $written  titles
+     * @return array{0: array<string, mixed>, 1: ?array{title: string, body: string}}
+     */
+    private static function article(array $f, array $spec, array $written): array
+    {
+        $services = array_values($f['services']);
+        $date = Carbon::parse($spec['date']);
+        $month = $date->year * 12 + $date->month;
+        $angles = ContentTemplates::ANGLES;
+        for ($k = 0, $all = count($angles) * count($services); $k < $all; $k++) {
+            $spec['angle'] = $angles[($month * 2 + (int) substr($spec['key'], -1) + $k) % count($angles)];
+            $spec['service'] = $services[($month + (int) substr($spec['key'], -1) + intdiv($k, count($angles))) % count($services)];
+            $text = ContentTemplates::write($f, $spec);
+            if (! in_array(mb_substr($text['title'], 0, 190), $written, true)) {
+                return [$spec, $text];
+            }
+        }
+
+        return [$spec, null];
+    }
+
+    /** A URL-safe identity; names in other alphabets have no ASCII form, so they are fingerprinted instead. */
+    private static function key(string $name): string
+    {
+        return \Illuminate\Support\Str::slug($name) ?: substr(sha1(mb_strtolower($name)), 0, 12);
     }
 
     private static function homeLinksTo(array $f, string $path): bool
@@ -68,7 +105,7 @@ final class ContentCalendar
             $pages = array_merge($pages, $site['pages']);
         }
         foreach ($pages as $p) {
-            if (stripos($p['slug'], \Illuminate\Support\Str::slug($town)) !== false) {
+            if (stripos($p['slug'], self::key($town)) !== false) {
                 return true;
             }
         }
@@ -104,12 +141,12 @@ final class ContentCalendar
             $day->addWeek();
         }
 
-        // Two articles a month, alternating topic and service.
+        // Two articles a month. The slot is the calendar month, so each month gets its own pair and a re-run adds nothing;
+        // which subject fills it is chosen when it is drafted (article()).
         if (($f['website']['type'] ?? 'none') !== 'none') {
-            $month = (int) $today->month;
-            foreach ([['how', 8], ['cost', 22]] as $i => [$angle, $offset]) {
-                $service = $services[($month + $i) % count($services)];
-                $add('article', $angle.':'.\Illuminate\Support\Str::slug($service), $service, $today->copy()->addDays($offset), ['angle' => $angle]);
+            foreach ([8, 22] as $i => $offset) {
+                $date = $today->copy()->addDays($offset);
+                $add('article', $date->format('Y-m').':'.$i, $services[0], $date, ['angle' => $i]);
             }
         }
 
@@ -121,7 +158,7 @@ final class ContentCalendar
         $n = 0;
         foreach (array_slice($services, 0, 6) as $service) {
             $page = KeywordResearch::pageFor($f, $service);
-            $key = \Illuminate\Support\Str::slug($service);
+            $key = self::key($service);
             if ($page === null) {
                 $add('service_page', $key, $service, $today->copy()->addDays(3 + 4 * $n++));
             } elseif ($n < 6) {
@@ -143,7 +180,7 @@ final class ContentCalendar
             }
             $evidence = array_values(array_filter($f['photos'] ?? [], fn ($p) => preg_match('/\b'.preg_quote($town, '/').'\b/i', $p['alt']) === 1));
             if (count($evidence) >= 2 && ! self::hasTownPage($f, $town)) {
-                $add('location_page', \Illuminate\Support\Str::slug($town), $services[0], $today->copy()->addDays(15 + 7 * $locationPages++), ['city' => $town, 'evidence' => array_slice($evidence, 0, 4)]);
+                $add('location_page', self::key($town), $services[0], $today->copy()->addDays(15 + 7 * $locationPages++), ['city' => $town, 'evidence' => array_slice($evidence, 0, 4)]);
             }
         }
 

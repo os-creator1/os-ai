@@ -36,18 +36,21 @@ final class DataForSeoGeoProvider implements GeoRankProvider
                     'location_coordinate' => sprintf('%.6f,%.6f,14z', $p['lat'], $p['lng']),
                 ]]), $chunk));
             foreach ($responses as $response) {
-                $out[] = $response instanceof Response ? $this->parse($response) : null;
+                $out[] = $response instanceof Response ? $this->parse($response) : false;
             }
         }
 
         return $out;
     }
 
-    private function parse(Response $response): ?array
+    private function parse(Response $response): array|false|null
     {
-        $task = $response->successful() ? $response->json('tasks.0') : null;
-        if (! is_array($task) || (int) ($task['status_code'] ?? 0) !== 20000) {
-            return null;
+        $task = $response->json('tasks.0');
+        if (! is_array($task)) {
+            return false;
+        }
+        if (! $response->successful() || (int) ($task['status_code'] ?? 0) !== 20000) {
+            return (float) $response->json('cost') > 0 ? false : null;
         }
         $items = [];
         foreach ((array) ($task['result'][0]['items'] ?? []) as $item) {
