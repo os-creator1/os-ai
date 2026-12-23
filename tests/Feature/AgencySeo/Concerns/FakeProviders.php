@@ -9,6 +9,9 @@ use App\Library\AgencySeo\Research\KeywordDataProvider;
 
 final class FakeGoogleSeoClient implements GoogleSeoClient
 {
+    /** Runs while Google is "answering", once. */
+    public ?\Closure $whileAnswering = null;
+
     public function configured(): bool
     {
         return true;
@@ -37,6 +40,11 @@ final class FakeGoogleSeoClient implements GoogleSeoClient
 
     public function searchAnalytics(string $accessToken, string $site, string $dimension, string $from, string $to): array
     {
+        if ($this->whileAnswering !== null) {
+            [$during, $this->whileAnswering] = [$this->whileAnswering, null];
+            $during();
+        }
+
         return [['date' => now()->subDays(3)->toDateString(), 'item' => $dimension === 'total' ? '' : ($dimension === 'query' ? 'photo booth rental toronto' : 'https://snapbooth.test/'),
             'clicks' => 7, 'impressions' => 90, 'position' => 6.4]];
     }

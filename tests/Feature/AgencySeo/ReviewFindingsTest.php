@@ -836,6 +836,32 @@ class ReviewFindingsTest extends TestCase
         $this->assertSame(0, $read);
     }
 
+    public function test_figures_for_a_property_replaced_during_the_sync_are_thrown_away(): void
+    {
+        $client = new FakeGoogleSeoClient;
+        $this->app->instance(GoogleSeoClient::class, $client);
+        BusinessGoogleConnection::create(['business_id' => $this->business()->id, 'state' => \App\Enums\GoogleBusinessProfile\GoogleConnectionState::Active,
+            'product' => 'search_console', 'refresh_token_encrypted' => 'token', 'granted_scopes' => 'x', 'connected_at' => now()]);
+        app(GoogleSeoConnector::class)->select($this->business(), \App\Enums\GoogleBusinessProfile\GoogleConnectionProduct::SearchConsole, 'sc-domain:snapbooth.test', (int) $this->owner()->id);
+        $client->whileAnswering = fn () => DB::table('seo_google_properties')->update(['property_id' => 'sc-domain:other.test']);
+
+        $this->assertSame(0, app(GoogleSeoSync::class)->sync($this->business()));
+        $this->assertSame(0, DB::table('seo_google_metrics')->count());
+        $this->assertNull(DB::table('seo_google_properties')->value('last_synced_at'));
+    }
+
+    public function test_paused_clients_do_not_take_places_in_the_due_batch(): void
+    {
+        $this->refresh();
+        $task = $this->contentTask('gbp_post');
+        $task = $this->approve($task);
+        AgencySeoClientSetting::query()->updateOrCreate(['agency_workspace_id' => $this->agency()->id, 'business_id' => $this->business()->id], ['paused_at' => now()]);
+        $this->travelTo($task->scheduled_for->copy()->addMinute());
+
+        $this->assertSame(0, app(TaskRunner::class)->sweep(), 'Held work takes no place in the batch.');
+        $this->assertSame(TaskStatus::Approved, $task->fresh()->status);
+    }
+
     private function googleBinding(): int
     {
         $this->googleProfile();

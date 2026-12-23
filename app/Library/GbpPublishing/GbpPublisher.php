@@ -187,17 +187,15 @@ final class GbpPublisher
         }
 
         $items = GbpPublishItem::query()->where('business_google_location_id', $binding->id)
-            ->where('status', GbpPublishItem::STATUS_APPROVED)->orderBy('approved_at')->orderBy('id')
-            ->limit($this->perRun())->get();
+            ->where('status', GbpPublishItem::STATUS_APPROVED)->orderBy('approved_at')->orderBy('id')->get()
+            // Held items are left out before the run's share is cut, so they cannot keep later ones waiting.
+            ->lazy()->filter(fn (GbpPublishItem $item): bool => $owner === null || app(\App\Library\AgencySeo\AgencySeoContext::class)->maySend($item, $owner))
+            ->take($this->perRun());
 
         $token = null;
         $published = 0;
 
         foreach ($items as $item) {
-            if ($owner !== null && ! app(\App\Library\AgencySeo\AgencySeoContext::class)->maySend($item, $owner)) {
-                continue;
-            }
-
             // Claim: a concurrent run cannot send the same item.
             if (GbpPublishItem::query()->whereKey($item->id)->where('status', GbpPublishItem::STATUS_APPROVED)
                 ->update(['status' => GbpPublishItem::STATUS_SENDING, 'updated_at' => $now]) !== 1) {

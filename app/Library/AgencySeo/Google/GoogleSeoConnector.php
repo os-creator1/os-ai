@@ -93,14 +93,17 @@ final class GoogleSeoConnector
     {
         $match = collect($this->properties($business, $product))->firstWhere('id', $propertyId)
             ?? throw new ExecutionRefused('That property is not available to the connected Google account.');
-        $previous = DB::table('seo_google_properties')->where('business_id', $business->id)->where('product', $product->value)->value('property_id');
-        // Also after a disconnect, when nothing says which property the stored numbers came from.
-        if ($previous !== $propertyId) {
-            DB::table('seo_google_metrics')->where('business_id', $business->id)->where('product', $product->value)->delete();
-        }
-        DB::table('seo_google_properties')->updateOrInsert(['business_id' => $business->id, 'product' => $product->value],
-            ['property_id' => $propertyId, 'label' => mb_substr($match['label'], 0, 255), 'selected_by_user_id' => $actorUserId,
-                'last_synced_at' => null, 'last_error' => null, 'updated_at' => now(), 'created_at' => now()]);
+        // One step with respect to a running sync, which locks the same row before it stores anything.
+        DB::transaction(function () use ($business, $product, $propertyId, $actorUserId, $match): void {
+            $previous = DB::table('seo_google_properties')->where('business_id', $business->id)->where('product', $product->value)->lockForUpdate()->value('property_id');
+            // Also after a disconnect, when nothing says which property the stored numbers came from.
+            if ($previous !== $propertyId) {
+                DB::table('seo_google_metrics')->where('business_id', $business->id)->where('product', $product->value)->delete();
+            }
+            DB::table('seo_google_properties')->updateOrInsert(['business_id' => $business->id, 'product' => $product->value],
+                ['property_id' => $propertyId, 'label' => mb_substr($match['label'], 0, 255), 'selected_by_user_id' => $actorUserId,
+                    'last_synced_at' => null, 'last_error' => null, 'updated_at' => now(), 'created_at' => now()]);
+        });
     }
 
     public function disconnect(Business $business, GoogleConnectionProduct $product): void

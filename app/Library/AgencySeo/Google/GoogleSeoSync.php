@@ -33,16 +33,28 @@ final class GoogleSeoSync
             $to = now()->subDay()->toDateString();
             try {
                 $token = $this->connector->accessToken($connection);
+                $fetched = [];
                 if ($product === GoogleConnectionProduct::SearchConsole) {
                     foreach (['total', 'query', 'page'] as $dimension) {
-                        $rows = $this->client->searchAnalytics($token, $property->property_id, $dimension, $from, $to);
-                        $stored += $this->store($business->id, $product, $dimension, $rows);
+                        $fetched[$dimension] = $this->client->searchAnalytics($token, $property->property_id, $dimension, $from, $to);
                     }
                 } else {
-                    $rows = array_map(fn ($r) => $r + ['item' => ''], $this->client->organicSessions($token, $property->property_id, $from, $to));
-                    $stored += $this->store($business->id, $product, 'total', $rows);
+                    $fetched['total'] = array_map(fn ($r) => $r + ['item' => ''], $this->client->organicSessions($token, $property->property_id, $from, $to));
                 }
-                DB::table('seo_google_properties')->where('id', $property->id)->update(['last_synced_at' => now(), 'last_error' => null]);
+                $stored += DB::transaction(function () use ($business, $product, $property, $fetched): int {
+                    // Another property may have been chosen while Google was answering; these figures are then nobody's.
+                    $current = DB::table('seo_google_properties')->where('id', $property->id)->lockForUpdate()->first();
+                    if ($current === null || $current->property_id !== $property->property_id || $current->last_synced_at !== $property->last_synced_at) {
+                        return 0;
+                    }
+                    $count = 0;
+                    foreach ($fetched as $dimension => $rows) {
+                        $count += $this->store($business->id, $product, $dimension, $rows);
+                    }
+                    DB::table('seo_google_properties')->where('id', $property->id)->update(['last_synced_at' => now(), 'last_error' => null]);
+
+                    return $count;
+                });
             } catch (GoogleSeoError $e) {
                 DB::table('seo_google_properties')->where('id', $property->id)->update(['last_error' => mb_substr($e->getMessage(), 0, 250)]);
             }

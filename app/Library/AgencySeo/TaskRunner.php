@@ -163,7 +163,10 @@ final class TaskRunner
 
         $due = AgencySeoTask::query()->where('status', TaskStatus::Approved->value)
             ->where(fn ($q) => $q->whereNull('scheduled_for')->orWhere('scheduled_for', '<=', now()))
-            ->orderBy('approved_at')->limit(50)->pluck('id');
+            ->orderBy('approved_at')->get(['id', 'agency_workspace_id', 'business_id'])
+            // Held work is left out before the batch is cut, so it cannot keep other clients' turns.
+            ->lazy()->reject(fn (AgencySeoTask $t): bool => $this->context->paused((int) $t->agency_workspace_id, (int) $t->business_id))
+            ->take(50)->pluck('id')->collect();
         foreach ($due as $id) {
             try {
                 $this->run((int) $id);
