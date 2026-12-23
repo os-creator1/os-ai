@@ -69,10 +69,10 @@ final class ContentPublisher
             }
 
             $result = $content->type === 'gbp_post' ? $this->post($content, $business, $approver) : $this->website($content, $business, $approver);
-            if (in_array($result['status'], [TaskStatus::Completed, TaskStatus::Verified, TaskStatus::Scheduled], true)) {
-                $content->update(['published_at' => now(), 'published_ref' => $result['ref'] ?? null]);
-            } elseif (str_starts_with((string) ($result['ref'] ?? ''), 'draft:')) {
-                // Not published yet: remembered so it can be recognised when the owner publishes the website.
+            if (in_array($result['status'], [TaskStatus::Completed, TaskStatus::Verified], true)) {
+                $content->update(['published_at' => now(), 'published_ref' => $result['ref'] ?? $content->published_ref]);
+            } elseif (isset($result['ref'])) {
+                // Queued for Google, or saved to a builder draft: not published until that is confirmed.
                 $content->update(['published_ref' => $result['ref']]);
             }
             unset($result['ref']);
@@ -120,6 +120,21 @@ final class ContentPublisher
 
     private function post(AgencySeoContent $content, Business $business, User $approver): array
     {
+        // One post per draft: whatever was queued before is looked at first.
+        $queued = str_starts_with((string) $content->published_ref, 'gbp:')
+            ? GbpPublishItem::query()->where('business_id', $business->id)->where('uid', substr((string) $content->published_ref, 4))->lockForUpdate()->first() : null;
+        if ($queued?->status === GbpPublishItem::STATUS_PUBLISHED) {
+            return ['status' => TaskStatus::Verified, 'message' => 'Already published on Google.'];
+        }
+        if (in_array($queued?->status, [GbpPublishItem::STATUS_APPROVED, GbpPublishItem::STATUS_SENDING], true)) {
+            return ['status' => TaskStatus::Scheduled, 'message' => 'Already queued for Google.'];
+        }
+        if ($queued?->failure_reason === 'outcome_unknown') {
+            throw new ExecutionRefused('Google may already have this post. Check the profile before posting it again.');
+        }
+        if ($queued?->status === GbpPublishItem::STATUS_DRAFT) {
+            $queued->delete();
+        }
         $pair = $this->profile->writable($business);
         if ($pair === null) {
             return ['status' => TaskStatus::Blocked, 'retry' => true, 'message' => 'Approved. Connect and verify the Google Business Profile, then approve it again.'];

@@ -291,6 +291,7 @@ final class TaskRunner
         }
         $item = GbpPublishItem::query()->where('business_id', $task->business_id)->where('uid', substr($ref, 4))->first();
         if ($item?->status === GbpPublishItem::STATUS_PUBLISHED) {
+            \Illuminate\Support\Facades\DB::table('agency_seo_contents')->where('uid', $task->payload['content'])->update(['published_at' => now(), 'updated_at' => now()]);
             $task->update(['status' => TaskStatus::Verified, 'verified_at' => now(), 'failure_reason' => null]);
             ActivityLog::task($task, 'verified', $task->title.' is published on Google.', ['verification' => 'Google accepted the post.']);
         } elseif ($item === null || $item->status === GbpPublishItem::STATUS_FAILED) {

@@ -774,7 +774,6 @@ class ReviewFindingsTest extends TestCase
     public function test_a_post_without_a_photo_can_be_approved_again_once_there_is_one(): void
     {
         $this->googleProfile();
-        DB::table('website_assets')->update(['first_published_at' => null]);
         $this->refresh();
         $task = $this->publishContent($this->contentTask('gbp_post'));
 
@@ -901,7 +900,7 @@ class ReviewFindingsTest extends TestCase
     public function test_a_video_or_logo_is_never_used_as_a_post_photo(): void
     {
         $this->googleProfile();
-        DB::table('website_assets')->update(['mime_type' => 'video/mp4']);
+        $this->galleryAsset('video/mp4');
         $this->refresh();
 
         $task = $this->publishContent($this->contentTask('gbp_post'));
@@ -941,6 +940,33 @@ class ReviewFindingsTest extends TestCase
         $this->refresh();
 
         $this->assertSame(TaskStatus::Verified, $task->fresh()->status);
+    }
+
+    public function test_a_post_google_rejects_can_be_corrected_and_sent_again(): void
+    {
+        $this->galleryAsset('image/jpeg');
+        $this->googleProfile();
+        $this->refresh();
+        $task = $this->publishContent($this->contentTask('gbp_post'));
+        $this->assertSame(TaskStatus::Scheduled, $task->status, (string) $task->failure_reason);
+        $content = AgencySeoContent::query()->where('uid', $task->payload['content'])->firstOrFail();
+        $this->assertNull($content->published_at, 'Queued is not published.');
+        GbpPublishItem::query()->update(['status' => GbpPublishItem::STATUS_FAILED, 'failure_reason' => 'invalid']);
+        app(TaskRunner::class)->verify();
+        $this->assertSame(TaskStatus::Failed, $task->fresh()->status);
+
+        app(Approvals::class)->retry($this->owner(), $this->agency(), $task->uid);
+        $task = $this->publishContent($task->fresh());
+
+        $this->assertSame(TaskStatus::Scheduled, $task->status, (string) $task->failure_reason);
+        $this->assertSame(1, GbpPublishItem::query()->where('status', GbpPublishItem::STATUS_APPROVED)->count());
+    }
+
+    private function galleryAsset(string $mime): void
+    {
+        $website = Website::query()->where('business_id', $this->business()->id)->first() ?? $this->builderSite();
+        DB::table('website_assets')->insert(['uid' => (string) \Illuminate\Support\Str::uuid(), 'website_id' => $website->id, 'disk' => 'public', 'path' => 'a.jpg',
+            'mime_type' => $mime, 'size' => 10, 'purpose' => \App\Enums\Website\WebsiteAssetPurpose::Gallery->value, 'first_published_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
     }
 
     private function googleBinding(): int
