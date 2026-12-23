@@ -202,8 +202,8 @@ final class TaskRunner
 
                 continue;
             }
-            if ($task->status === TaskStatus::Blocked && in_array($task->action_type, ['content', 'website_meta'], true)) {
-                $this->verifyBuilderPublish($task);
+            if ($task->status === TaskStatus::Blocked && $task->action_type !== 'gbp_item') {
+                $this->confirmPublished($task);
 
                 continue;
             }
@@ -220,9 +220,8 @@ final class TaskRunner
                 } elseif ($item === null || $item->status === GbpPublishItem::STATUS_FAILED) {
                     $this->finish($task, TaskStatus::Failed, 'Google did not accept it ('.($item?->failure_reason ?: 'item removed').').');
                 }
-            } elseif (app(StaticSeoPatch::class)->live($task)) {
-                $task->update(['status' => TaskStatus::Verified, 'verified_at' => now(), 'failure_reason' => null]);
-                ActivityLog::task($task, 'verified', $task->title.' is live on the built page.', ['verification' => 'Read from the built page.']);
+            } elseif ($task->action_type === 'static_patch') {
+                $this->confirmPublished($task);
             }
         }
         $this->verifySites();
@@ -246,8 +245,17 @@ final class TaskRunner
         }
     }
 
-    private function verifyBuilderPublish(AgencySeoTask $task): void
+    /** A change left for a person to publish or deploy: done once it is found on the site. */
+    public function confirmPublished(AgencySeoTask $task): void
     {
+        if ($task->action_type === 'static_patch') {
+            if (app(StaticSeoPatch::class)->live($task)) {
+                $task->update(['status' => TaskStatus::Verified, 'verified_at' => now(), 'failure_reason' => null]);
+                ActivityLog::task($task, 'verified', $task->title.' is live on the built page.', ['verification' => 'Read from the built page.']);
+            }
+
+            return;
+        }
         $business = Business::query()->find($task->business_id);
         if ($business === null) {
             return;

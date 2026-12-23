@@ -45,6 +45,13 @@ final class TaskStore
         $agencyId = (int) $link->agency_workspace_id;
         $counts = ['created' => 0, 'updated' => 0, 'closed' => 0];
 
+        // Once the change is live the planner stops asking for it. Record it as done before that silence closes the task.
+        $waiting = AgencySeoTask::query()->where('agency_workspace_id', $agencyId)->where('business_id', $business->id)
+            ->where('status', TaskStatus::Blocked->value)->whereNotNull('executed_at')->whereIn('action_type', ['website_meta', 'content', 'static_patch'])->get();
+        foreach ($waiting as $task) {
+            app(TaskRunner::class)->confirmPublished($task);
+        }
+
         DB::transaction(function () use ($link, $agencyId, $business, $drafts, &$counts) {
             $existing = AgencySeoTask::query()->where('agency_workspace_id', $agencyId)->where('business_id', $business->id)
                 ->lockForUpdate()->get()->keyBy(fn (AgencySeoTask $t) => $t->rule_id.'|'.$t->subject);

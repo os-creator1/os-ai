@@ -929,6 +929,20 @@ class ReviewFindingsTest extends TestCase
         $this->assertNotNull(AgencySeoContent::query()->where('uid', $task->payload['content'])->value('published_at'));
     }
 
+    public function test_a_refresh_after_the_owner_publishes_completes_the_change_instead_of_dropping_it(): void
+    {
+        $website = $this->builderSite();
+        $this->refresh();
+        $website->pages()->where('is_home', true)->update(['title' => 'An unpublished edit']);
+        $task = $this->approve($this->task('WEB-META'));
+        $this->assertSame(TaskStatus::Blocked, $task->status, (string) $task->failure_reason);
+        app(WebsitePublisher::class)->publish($website->fresh(), (int) $this->owner()->id);
+
+        $this->refresh();
+
+        $this->assertSame(TaskStatus::Verified, $task->fresh()->status);
+    }
+
     private function googleBinding(): int
     {
         $this->googleProfile();
