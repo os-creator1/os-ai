@@ -5,6 +5,7 @@ namespace App\Library\AgencySeo;
 use App\Library\AgencySeo\Content\AiWriter;
 use App\Library\AgencySeo\Research\KeywordResearchRunner;
 use App\Library\Seo\Rank\AgencyRankCadence;
+use App\Enums\Workspace\AgencyClientRelationshipStatus;
 use App\Library\Seo\SeoConfig;
 use App\Models\AgencyClientWorkspaceRelationship;
 use App\Models\AgencySeoClientSetting;
@@ -47,11 +48,11 @@ final class Presets
     }
 
     /** @return array{rank: int, grids: int, research: int, ai: int, total: int} micro-USD per client per month, upper bound */
-    public function estimate(string $preset, bool $ai): array
+    public function estimate(string $preset, bool $ai, int $cadenceDays = AgencyRankCadence::DEFAULT_DAYS): array
     {
         $p = self::all()[$preset] ?? throw new ExecutionRefused('Choose a preset.');
         $lines = [
-            'rank' => $this->packages->monthlyCost($p['keywords'], AgencyRankCadence::DEFAULT_DAYS),
+            'rank' => $this->packages->monthlyCost($p['keywords'], $cadenceDays),
             'grids' => $this->grids->monthlyCost($p['grid_keywords'], $p['grid_size'], $p['grid_frequency']),
             'research' => KeywordResearchRunner::estimate(KeywordResearchRunner::MAX_PHRASES, true, $p['competitors']),
             'ai' => $ai ? (int) config('agency_seo.preset_ai_monthly_micros') : 0,
@@ -66,18 +67,30 @@ final class Presets
         return (int) ceil($this->estimate($preset, $ai)['total'] * 1.25 / 100_000) * 100_000;
     }
 
-    /** Monthly estimate already committed to preset clients of this agency, leaving out the ones being changed. */
+    /** Monthly estimate already committed to linked preset clients, at their check frequency, leaving out the ones being changed. */
     public function committed(int $agencyId, array $exceptBusinessIds = []): int
     {
+        $linked = Business::query()->whereIn('workspace_id', AgencyClientWorkspaceRelationship::query()->where('agency_workspace_id', $agencyId)
+            ->where('status', AgencyClientRelationshipStatus::Active->value)->select('client_workspace_id'))->select('id');
+
         return AgencySeoClientSetting::query()->where('agency_workspace_id', $agencyId)->whereNotNull('preset')
-            ->whereNotIn('business_id', $exceptBusinessIds)->get()
-            ->sum(fn (AgencySeoClientSetting $c) => isset(self::all()[$c->preset]) ? $this->estimate($c->preset, $c->preset_ai)['total'] : 0);
+            ->whereIn('business_id', $linked)->whereNotIn('business_id', $exceptBusinessIds)->get()
+            ->sum(fn (AgencySeoClientSetting $c) => isset(self::all()[$c->preset])
+                ? $this->estimate($c->preset, $c->preset_ai, $c->rank_cadence_days ?? AgencyRankCadence::DEFAULT_DAYS)['total'] : 0);
+    }
+
+    /** The most the platform lets one agency spend a month: its per-agency ceiling, within the platform-wide one. */
+    public static function platformLimit(): int
+    {
+        $config = app(SeoConfig::class);
+
+        return min($config->rankWorkspaceMonthlyCapMicros(), $config->rankGlobalMonthlyCapMicros());
     }
 
     /** The most this agency may spend a month: its own cap, never above the platform ceiling. */
     public function limit(int $agencyId): int
     {
-        $platform = app(SeoConfig::class)->rankWorkspaceMonthlyCapMicros();
+        $platform = self::platformLimit();
         $own = $this->context->settings($agencyId)->monthly_cap_micros;
 
         return $own === null ? $platform : min($platform, (int) $own);

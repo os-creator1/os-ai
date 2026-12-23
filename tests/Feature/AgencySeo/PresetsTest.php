@@ -227,4 +227,34 @@ class PresetsTest extends TestCase
         $this->assertStringContainsString('platform monthly data limit', $this->auth(SpendGate::GEO_SCHEDULE)->last_error);
         $this->assertTrue($this->auth(SpendGate::GEO_SCHEDULE)->next_run_at->lte(now()->addDay()), 'A refused scan is retried soon, not next month.');
     }
+
+    public function test_unlinking_revokes_the_approvals_and_leaves_the_committed_total(): void
+    {
+        app(Presets::class)->assign($this->owner(), $this->agency(), [$this->business()], 'standard', false, false);
+        $this->assertGreaterThan(0, app(Presets::class)->committed((int) $this->agency()->id));
+
+        app(\App\Library\Workspace\AgencyClientRelationshipManager::class)
+            ->terminate((int) $this->owner()->id, $this->ctx['relationship'], 'Ended');
+
+        $this->assertSame(0, AgencySeoAuthorization::query()->whereNull('revoked_at')->count());
+        $this->assertNull(AgencySeoClientSetting::query()->where('business_id', $this->business()->id)->value('preset'));
+        $this->assertSame(0, app(Presets::class)->committed((int) $this->agency()->id));
+    }
+
+    public function test_the_committed_total_follows_the_check_frequency_and_the_platform_wide_ceiling(): void
+    {
+        $presets = app(Presets::class);
+        $presets->assign($this->owner(), $this->agency(), [$this->business()], 'standard', false, false);
+        $weekly = $presets->committed((int) $this->agency()->id);
+
+        $this->authenticateAs($this->ctx['agencyOwner']);
+        $cap = AgencySeoClientSetting::query()->where('business_id', $this->business()->id)->value('monthly_cap_micros');
+        $this->post(route('customer.workspaces.agency.seo.client.settings', [$this->agency()->uid, $this->business()->uid]),
+            ['rank_cadence_days' => 1, 'monthly_cap' => $cap / 1_000_000])->assertSessionHas('message', fn ($m) => str_contains($m, 'above its cap'));
+        // Daily is 30 checks a month instead of 5: 25 more of 5 searches at 7,200.
+        $this->assertSame($weekly + 25 * 5 * 7_200, $presets->committed((int) $this->agency()->id));
+
+        config(['seo.rank_tracking.global_monthly_cap_micros' => 1_000_000]);
+        $this->assertSame(1_000_000, $presets->limit((int) $this->agency()->id));
+    }
 }

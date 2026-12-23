@@ -87,6 +87,7 @@ html.mocha-layout .mgseo{color-scheme:dark;--bg:#171312;--card:#211B19;--card2:#
 .mgseo .bar i{display:block;height:100%;border-radius:4px;background:var(--red)}
 .mgseo .hb{display:grid;grid-template-columns:120px minmax(0,1fr) 34px;gap:10px;align-items:center;font-size:13.5px}
 .mgseo table.est{width:100%}.mgseo table.est td{white-space:normal}.mgseo table.est td.num{white-space:nowrap}
+.mgseo circle.chdot{fill:var(--red);stroke:var(--card)}.mgseo circle.gdot{stroke:var(--card)}
 .mgseo .note{font-size:12.5px;color:var(--faint)}
 .mgseo .empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:48px 20px;text-align:center}
 .mgseo .empty .e{width:56px;height:56px;border-radius:50%;background:var(--grnbg);color:var(--grn);display:flex;align-items:center;justify-content:center}

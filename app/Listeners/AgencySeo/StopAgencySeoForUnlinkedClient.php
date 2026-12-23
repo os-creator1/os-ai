@@ -7,6 +7,8 @@ use App\Library\AgencySeo\ActivityLog;
 use App\Library\AgencySeo\AgencyRankApproval;
 use App\Library\AgencySeo\TaskStatus;
 use App\Models\AgencyClientWorkspaceRelationship;
+use App\Models\AgencySeoAuthorization;
+use App\Models\AgencySeoClientSetting;
 use App\Models\AgencySeoTask;
 use App\Models\Business;
 use App\Models\BusinessLocalSeoSetting;
@@ -14,6 +16,7 @@ use App\Models\GbpPublishItem;
 
 /**
  * Unlinking a client stops the agency's SEO work at once: pending items are closed, agency-funded tracking stops, and
+ * spending approvals are revoked and
  * automations the agency switched on are switched off. The client's data and history stay with the client.
  */
 final class StopAgencySeoForUnlinkedClient
@@ -25,6 +28,13 @@ final class StopAgencySeoForUnlinkedClient
             return;
         }
         AgencyRankApproval::stop((int) $link->id);
+        $clients = Business::query()->where('workspace_id', $link->client_workspace_id)->pluck('id');
+        // Spending approvals end with the relationship: linking the client again needs a new approval.
+        AgencySeoAuthorization::query()->where('agency_workspace_id', $link->agency_workspace_id)->whereIn('business_id', $clients)
+            ->whereNull('revoked_at')->update(['revoked_at' => now()]);
+        AgencySeoClientSetting::query()->where('agency_workspace_id', $link->agency_workspace_id)->whereIn('business_id', $clients)
+            ->update(['preset' => null, 'preset_ai' => false, 'preset_email' => false, 'preset_approved_by_user_id' => null,
+                'preset_opted_out' => false, 'preset_excluded' => null, 'preset_pending' => null]);
 
         foreach (Business::query()->where('workspace_id', $link->client_workspace_id)->get() as $business) {
             $tasks = AgencySeoTask::query()->where('agency_workspace_id', $link->agency_workspace_id)->where('business_id', $business->id)->get();

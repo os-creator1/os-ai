@@ -13,7 +13,7 @@
         @foreach($scan->points as $p)
             @php $label = $p->status === 'unavailable' ? '–' : ($p->status !== 'found' ? '20+' : $p->position); @endphp
             <g class="gp">
-                <circle cx="{{ $p->col * $cell + $cell / 2 }}" cy="{{ $p->row * $cell + $cell / 2 }}" r="20" fill="{{ $colour($p) }}" style="stroke:var(--card)" stroke-width="2"/>
+                <circle cx="{{ $p->col * $cell + $cell / 2 }}" cy="{{ $p->row * $cell + $cell / 2 }}" r="20" fill="{{ $colour($p) }}" class="gdot" stroke-width="2"/>
                 <text x="{{ $p->col * $cell + $cell / 2 }}" y="{{ $p->row * $cell + $cell / 2 + 5 }}" text-anchor="middle" font-size="13" font-weight="800" fill="{{ $colour($p) === '#E0B020' ? '#1F1A19' : '#FFFFFF' }}">{{ $label }}</text>
                 <title>{{ $p->lat }}, {{ $p->lng }}: {{ $p->status === 'unavailable' ? 'not read' : ($p->status !== 'found' ? 'not in the top 20' : 'position '.$p->position) }}@foreach(json_decode((string) $p->getRawOriginal('competitors'), true) ?: [] as $c){{ is_string($c) ? '' : ' · #'.($c['position'] ?? '').' '.($c['name'] ?? '') }}@endforeach</title>
             </g>

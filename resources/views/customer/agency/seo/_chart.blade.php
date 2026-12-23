@@ -17,7 +17,7 @@
         @endforeach
         <polygon points="{{ $pad }},{{ $h - $pad }} {{ $points }} {{ $w - $pad }},{{ $h - $pad }}" style="fill:var(--red);opacity:.08"/>
         <polyline points="{{ $points }}" fill="none" stroke-width="2.5" style="stroke:var(--red)"/>
-        @foreach($series as $i => $p)<circle cx="{{ $x($i) }}" cy="{{ $y($p['value']) }}" r="3.5" style="fill:var(--red);stroke:var(--card)"><title>{{ $p['date'] }}: {{ $p['value'] }}</title></circle>@endforeach
+        @foreach($series as $i => $p)<circle cx="{{ $x($i) }}" cy="{{ $y($p['value']) }}" r="3.5" class="chdot"><title>{{ $p['date'] }}: {{ $p['value'] }}</title></circle>@endforeach
         <text x="{{ $pad }}" y="{{ $h - 8 }}" font-size="11" style="fill:var(--faint)">{{ $series[0]['date'] }}</text>
         <text x="{{ $w - $pad }}" y="{{ $h - 8 }}" text-anchor="end" font-size="11" style="fill:var(--faint)">{{ end($series)['date'] }}</text>
     </svg>

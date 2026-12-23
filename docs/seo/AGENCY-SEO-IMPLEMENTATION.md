@@ -20,7 +20,7 @@ against the real service**, so the first real connection of each one is still to
 |---|---|---|---|
 | 1 | One approval queue runs the agency | Built, Verified | Each item says whether it runs on approval, is blocked by a connection or switch, or is manual. |
 | 2 | Versioned SEO rules engine and rulebook | Built, Verified | Expert-research rules are marked apart from Google requirements. |
-| 3 | Design, Light/Dark/Mocha, mobile | Built, Verified | 1440px and 390px. The global Mocha theme itself comes from PR 885; these screens key off its `mocha-layout` class, so merge 885 for Mocha to be selectable. |
+| 3 | Design, Light/Dark/Mocha, mobile | Built, Verified | 1440px and 390px. Mocha is the global theme (PR 885, on `main`); these screens key off its `mocha-layout` class. |
 | 4 | Automatic onboarding and checklist | Built, Verified | Picked up by the hourly planner. |
 | 5 | Agency overview and client table | Built, Verified | Missing data shows as not measured. |
 | 6 | Automation lifecycle, pause, isolation | Built, Verified | |
@@ -68,7 +68,7 @@ above your agency cap or the platform maximum. A preset only creates the same au
 
 Each client gets a monthly cap of its estimate plus a quarter. Anything that cannot start (no map position, a server
 switch off, no search area) is listed beside the client and retried by the daily audit. A service you stop by hand is
-not switched back on. **New clients:** save a preset with a per-client and a total maximum; only clients linked after
+not switched back on. Unlinking a client revokes every spending approval for it. **New clients:** save a preset with a per-client and a total maximum; only clients linked after
 that are set up automatically, and only while both maximums hold.
 
 Rank check frequency for one client (daily, weekly, two-weekly, monthly): client → Connections & spending. Weekly is the

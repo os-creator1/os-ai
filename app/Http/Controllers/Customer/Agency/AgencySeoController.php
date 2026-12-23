@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Customer\Agency;
 
 use App\Models\AgencySeoClientSetting;
-use App\Library\Seo\SeoConfig;
 use App\Library\AgencySeo\Presets;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Customer\Agency\Concerns\AuthorizesAgencyWorkspace;
@@ -301,7 +300,7 @@ class AgencySeoController extends Controller
             'clients' => $clients,
             'assigned' => AgencySeoClientSetting::query()->where('agency_workspace_id', $id)->get()->keyBy('business_id'),
             'committed' => $presets->committed($id), 'limit' => $presets->limit($id),
-            'platformLimit' => app(SeoConfig::class)->rankWorkspaceMonthlyCapMicros(),
+            'platformLimit' => Presets::platformLimit(),
             'policy' => $this->context->settings($id)->preset_policy,
             'preview' => $preview, 'selected' => $input['clients'] ?? [],
             'isOwner' => $this->context->maySpend(Auth::user(), $agency),

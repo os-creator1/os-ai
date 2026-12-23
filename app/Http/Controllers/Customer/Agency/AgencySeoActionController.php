@@ -242,7 +242,17 @@ class AgencySeoActionController extends Controller
         }
         $client->save();
 
-        return back()->with(['status' => 'success', 'message' => 'Saved.']);
+        $message = 'Saved.';
+        // A new frequency changes the cost; the client's cap is never raised for them, so say where it stands.
+        if (! $request->has('pause') && $client->preset !== null && isset(Presets::all()[$client->preset])) {
+            $estimate = app(Presets::class)->estimate($client->preset, (bool) $client->preset_ai, $client->rank_cadence_days ?? 7)['total'];
+            if ($client->monthly_cap_micros !== null && $estimate > $client->monthly_cap_micros) {
+                $message = 'Saved. This client is now estimated at '.AgencyBudget::money($estimate).' a month, above its cap of '
+                    .AgencyBudget::money((int) $client->monthly_cap_micros).': paid work stops at the cap unless you raise it.';
+            }
+        }
+
+        return back()->with(['status' => 'success', 'message' => $message]);
     }
 
     /** Queue a fresh audit for the chosen clients (or all). Free: it reads MotionGrove's own records and sites. */
