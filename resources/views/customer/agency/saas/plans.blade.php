@@ -30,7 +30,8 @@
             @if ($plans->isEmpty())
                 <p data-role="agency-saas-empty">{{ __('No plans yet.') }}</p>
             @else
-                <table data-role="agency-saas-plan-table">
+                <div class="table-responsive">
+                <table class="table align-middle mb-0" data-role="agency-saas-plan-table">
                     <thead>
                         <tr>
                             <th>{{ __('Plan') }}</th>
@@ -63,22 +64,22 @@
                                     @if ($isOwner)
                                         @if (blank($plan->provider_price_id))
                                             <form method="POST" action="{{ route('customer.workspaces.agency.saas.plans.price', [$agencyWorkspace->uid, $plan->uid]) }}"
-                                                  data-role="agency-saas-bind-price">
+                                                  class="d-flex flex-wrap gap-50" data-role="agency-saas-bind-price">
                                                 @csrf
-                                                <input type="text" name="provider_price_id" placeholder="{{ __('Existing Stripe price id (optional)') }}">
-                                                <button type="submit">{{ __('Create or connect price') }}</button>
+                                                <input type="text" class="form-control form-control-sm w-auto" name="provider_price_id" aria-label="{{ __('Existing Stripe price id (optional)') }}" placeholder="{{ __('Existing Stripe price id (optional)') }}">
+                                                <button type="submit" class="btn btn-sm btn-outline-primary">{{ __('Create or connect price') }}</button>
                                             </form>
                                         @elseif (! $plan->is_published)
                                             <form method="POST" action="{{ route('customer.workspaces.agency.saas.plans.publish', [$agencyWorkspace->uid, $plan->uid]) }}"
                                                   data-role="agency-saas-publish">
                                                 @csrf
-                                                <button type="submit">{{ __('Publish') }}</button>
+                                                <button type="submit" class="btn btn-sm btn-primary">{{ __('Publish') }}</button>
                                             </form>
                                         @else
                                             <form method="POST" action="{{ route('customer.workspaces.agency.saas.plans.unpublish', [$agencyWorkspace->uid, $plan->uid]) }}"
                                                   data-role="agency-saas-unpublish">
                                                 @csrf
-                                                <button type="submit">{{ __('Unpublish') }}</button>
+                                                <button type="submit" class="btn btn-sm btn-outline-secondary">{{ __('Unpublish') }}</button>
                                             </form>
                                         @endif
                                     @endif
@@ -87,50 +88,69 @@
                         @endforeach
                     </tbody>
                 </table>
+                </div>
             @endif
         </x-card>
 
         @if ($isOwner)
             <x-card title="Create a plan">
                 <form method="POST" action="{{ route('customer.workspaces.agency.saas.plans.store', [$agencyWorkspace->uid]) }}"
-                      data-role="agency-saas-create-plan">
+                      class="row g-1" data-role="agency-saas-create-plan">
                     @csrf
-                    <label>{{ __('Name your clients will see') }}
-                        <input type="text" name="name" maxlength="191" required>
+                    <div class="col-md-6">
+                        <label class="form-label d-block mb-0">{{ __('Name your clients will see') }}
+                        <input type="text" class="form-control mt-50" name="name" maxlength="191" required>
                     </label>
-                    <label>{{ __('Description') }}
-                        <textarea name="description" maxlength="2000"></textarea>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label d-block mb-0">{{ __('Description') }}
+                        <textarea class="form-control mt-50" rows="3" name="description" maxlength="2000"></textarea>
                     </label>
-                    <label>{{ __('Includes') }}
-                        <select name="tier" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label d-block mb-0">{{ __('Includes') }}
+                        <select class="form-select mt-50" name="tier" required>
                             @foreach ($resellableTiers as $tier)
                                 <option value="{{ $tier->value }}">{{ ucfirst($tier->value) }}</option>
                             @endforeach
                         </select>
                     </label>
-                    <label>{{ __('Price') }}
-                        <input type="text" name="price" inputmode="decimal" required>
+                    </div>
+                    <div class="col-sm-4">
+                        <label class="form-label d-block mb-0">{{ __('Price') }}
+                        <input type="text" class="form-control mt-50" name="price" inputmode="decimal" required>
                     </label>
-                    <label>{{ __('Currency') }}
-                        <select name="currency_id" required>
+                    </div>
+                    <div class="col-sm-4">
+                        <label class="form-label d-block mb-0">{{ __('Currency') }}
+                        <select class="form-select mt-50" name="currency_id" required>
                             @foreach ($currencies as $currency)
                                 <option value="{{ $currency->id }}">{{ $currency->code }}</option>
                             @endforeach
                         </select>
                     </label>
-                    <label>{{ __('Billing cycle') }}
-                        <select name="billing_cycle" required>
+                    </div>
+                    <div class="col-sm-4">
+                        <label class="form-label d-block mb-0">{{ __('Billing cycle') }}
+                        <select class="form-select mt-50" name="billing_cycle" required>
                             <option value="monthly">{{ __('Monthly') }}</option>
                             <option value="yearly">{{ __('Yearly') }}</option>
                         </select>
                     </label>
-                    <label>
-                        <input type="checkbox" name="trial_enabled" value="1"> {{ __('Offer a free trial') }}
+                    </div>
+                    <div class="col-sm-4 d-flex align-items-end">
+                        <label class="form-check mb-50">
+                            <input type="checkbox" class="form-check-input" name="trial_enabled" value="1"> <span class="form-check-label">{{ __('Offer a free trial') }}</span>
+                        </label>
+                    </div>
+                    <div class="col-sm-4">
+                        <label class="form-label d-block mb-0">{{ __('Trial days') }}
+                        <input type="number" class="form-control mt-50" name="trial_days" min="1" max="730">
                     </label>
-                    <label>{{ __('Trial days') }}
-                        <input type="number" name="trial_days" min="1" max="730">
-                    </label>
-                    <button type="submit">{{ __('Create plan') }}</button>
+                    </div>
+                    <div class="col-12">
+                        <button type="submit" class="btn btn-primary">{{ __('Create plan') }}</button>
+                    </div>
                 </form>
             </x-card>
         @endif

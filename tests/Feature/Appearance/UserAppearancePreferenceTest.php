@@ -11,8 +11,8 @@ use Tests\Feature\Workspace\Concerns\CreatesCustomerContextFixtures;
 use Tests\TestCase;
 
 /**
- * Each person's own Light / Dark / System preference: stored on the user (never
- * on a Business or Agency workspace), validated to the three supported values,
+ * Each person's own Light / Dark / Mocha / System preference: stored on the user (never
+ * on a Business or Agency workspace), validated to the four supported values,
  * rendered into the shell for that user only, and untouched by workspace
  * switching.
  */
@@ -50,7 +50,7 @@ class UserAppearancePreferenceTest extends TestCase
         $tenant = $this->tenant(WorkspacePlanTier::Growth);
         $this->authenticateAs($tenant[0]);
 
-        foreach (['dark', 'system', 'light'] as $value) {
+        foreach (['dark', 'mocha', 'system', 'light'] as $value) {
             $this->save($value)->assertOk()->assertJson(['status' => 'success', 'appearance' => $value]);
 
             $this->assertSame($value, $tenant[0]->user->fresh()->appearance);
@@ -190,6 +190,49 @@ class UserAppearancePreferenceTest extends TestCase
         $this->assertMatchesRegularExpression('/<input type="radio" name="appearance" value="dark"\s+checked>/', $html);
     }
 
+    public function test_mocha_is_rendered_on_the_server_and_loads_after_the_dark_styles(): void
+    {
+        $tenant = $this->tenant(WorkspacePlanTier::Growth);
+        $this->authenticateAs($tenant[0]);
+        $this->save('mocha')->assertOk();
+
+        $html = $this->hubHtml($tenant);
+
+        $this->assertStringContainsString('dark-layout mocha-layout', $this->htmlTag($html));
+        $this->assertStringContainsString('data-mg="mocha"', $this->htmlTag($html));
+        $this->assertStringContainsString('data-layout="dark-layout"', $this->htmlTag($html));
+        $this->assertStringContainsString('var pref = "mocha";', $html);
+        $this->assertMatchesRegularExpression('/<input type="radio" name="appearance" value="mocha"\s+checked>/', $html);
+        $this->assertLessThan(strpos($html, 'css/mocha-surfaces.css'), strpos($html, 'css/dark-surfaces.css'));
+        $this->assertLessThan(strpos($html, 'css/mocha.css?'), strpos($html, 'css/mocha-surfaces.css'));
+    }
+
+    public function test_light_and_dark_users_do_not_download_the_mocha_stylesheets(): void
+    {
+        $tenant = $this->tenant(WorkspacePlanTier::Growth);
+        $this->authenticateAs($tenant[0]);
+
+        foreach (['light', 'dark', 'system'] as $value) {
+            $this->save($value)->assertOk();
+            $html = $this->hubHtml($tenant);
+
+            $this->assertDoesNotMatchRegularExpression('/<link[^>]+mocha[^>]*>/', $html, $value);
+            $this->assertStringContainsString('name="mg-mocha-styles"', $html, $value);
+        }
+    }
+
+    public function test_every_page_offers_the_theme_picker_in_the_top_bar(): void
+    {
+        $tenant = $this->tenant(WorkspacePlanTier::Growth);
+        $this->authenticateAs($tenant[0]);
+        $html = $this->hubHtml($tenant);
+
+        $this->assertSame(1, substr_count($html, 'data-role="topbar-appearance"'));
+        foreach (['light', 'dark', 'mocha', 'system'] as $value) {
+            $this->assertStringContainsString('data-mg-value="'.$value.'"', $html);
+        }
+    }
+
     public function test_system_is_resolved_in_the_browser_before_first_paint_and_follows_the_os(): void
     {
         $tenant = $this->tenant(WorkspacePlanTier::Growth);
@@ -229,7 +272,7 @@ class UserAppearancePreferenceTest extends TestCase
         $this->assertSame(1, substr_count($html, 'data-role="settings-appearance"'));
         $this->assertSame(1, substr_count($html, 'data-role="settings-account-link"'));
         $this->assertSame(1, substr_count($html, 'Your account</h2>'));
-        $this->assertSame(3, substr_count($html, 'name="appearance"'));
+        $this->assertSame(4, substr_count($html, 'name="appearance"'));
         $this->assertSame(10, substr_count($html, 'data-role="settings-module"'));
         $this->assertStringContainsString('data-role="settings-profile-language"', $html);
         $this->assertStringContainsString('role="radiogroup"', $html);

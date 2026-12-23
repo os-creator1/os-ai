@@ -1,0 +1,219 @@
+/*
+ * MotionGrove "Mocha": the warm espresso theme. Palette from the Client SEO prototype
+ * (motiongrove-themes.css / motiongrove-themes-handoff.md).
+ *
+ * <html> carries `dark-layout mocha-layout`, so everything Dark does applies first and this file re-points the
+ * shared design tokens (resources/scss/base/tokens) at the Mocha palette. Brand tokens (--color-primary*,
+ * --color-button-*, chat bubble out) are deliberately NOT set: the platform preset and an Agency's white-label
+ * colours keep working, and the soft tints below are mixed from whichever brand colour is active.
+ */
+html.dark-layout.mocha-layout {
+    color-scheme: dark;
+
+    /* Palette */
+    --mg-bg: #171312;
+    --mg-card: #211B19;
+    --mg-card2: #1C1715;
+    --mg-line: #3A302D;
+    --mg-line2: #2E2624;
+    --mg-ink: #F3EEEA;
+    --mg-ink2: #CFC6C0;
+    --mg-mute: #A39A94;
+    --mg-faint: #7E7570;
+    --mg-redd: #E59A93;
+    --mg-redbg: #3A2421;
+    --mg-redln: #5A3330;
+    --mg-grn: #7FD1AE;
+    --mg-grnbg: #1D3328;
+    --mg-amb: #F2C46D;
+    --mg-ambbg: #3A2D16;
+    --mg-blu: #9CC4E8;
+    --mg-blubg: #1C2A36;
+    --mg-gry: #2C2523;
+    --mg-danger: #F09085;
+
+    /* Application, navigation and surfaces */
+    --color-canvas: var(--mg-bg);
+    --color-sidebar: var(--mg-card2);
+    --color-sidebar-bg: var(--mg-card2);
+    --color-header: var(--mg-card2);
+    --color-surface: var(--mg-card);
+    --color-surface-primary: var(--mg-card);
+    --color-surface-secondary: var(--mg-card2);
+    --color-surface-muted: var(--mg-gry);
+    --color-dropdown: var(--mg-card);
+    --color-modal-surface: var(--mg-card);
+    --color-popover-surface: var(--mg-card);
+    --color-input-bg: var(--mg-card);
+    --color-table-header: var(--mg-card2);
+    --color-table-row: var(--mg-card);
+    --color-row-hover: var(--mg-card2);
+    --color-overlay: rgba(10, 6, 5, .55);
+    --color-tooltip-surface: #4A3E3A;
+    --color-tooltip-text: var(--mg-ink);
+    --cx-surface: var(--mg-card);
+
+    /* Messages */
+    --color-chat-canvas: var(--mg-bg);
+    --color-chat-bubble-in: var(--mg-gry);
+    --color-chat-composer: var(--mg-card);
+
+    /* Text and icons (placeholders use muted: the prototype's faint is below 4.5:1 on cards) */
+    --color-text-primary: var(--mg-ink);
+    --color-text-secondary: var(--mg-ink2);
+    --color-text-muted: var(--mg-mute);
+    --color-text-disabled: var(--mg-faint);
+    --color-icon-default: var(--mg-ink);
+    --color-icon-muted: var(--mg-mute);
+
+    /* Borders and depth */
+    --color-border: var(--mg-line);
+    --color-border-neutral: var(--mg-line);
+    --color-border-subtle: var(--mg-line2);
+    --color-border-strong: #5A4A45;
+    --color-input-border: var(--mg-line);
+    --color-shadow-tint: rgba(10, 6, 5, .35);
+    --color-elevated-shadow-tint: rgba(10, 6, 5, .55);
+
+    /* Brand tints, selection, links */
+    --color-primary-soft-bg: color-mix(in srgb, var(--color-primary) 17%, var(--mg-card));
+    --color-primary-border: color-mix(in srgb, var(--color-primary) 42%, var(--mg-card));
+    --color-primary-soft-border: var(--color-primary-border);
+    --color-accent-subtle: var(--color-primary-soft-bg);
+    --color-selection: color-mix(in srgb, var(--color-primary) 40%, var(--mg-card));
+    --color-nav-hover: var(--mg-gry);
+    --color-link: var(--mg-redd);
+    --color-link-hover: #F0B3AD;
+
+    /* Status */
+    --color-status-success-text: var(--mg-grn);
+    --color-status-success-soft-bg: var(--mg-grnbg);
+    --color-status-success-border: #2F5A45;
+    --color-status-warning-text: var(--mg-amb);
+    --color-status-warning-soft-bg: var(--mg-ambbg);
+    --color-status-warning-border: #66511F;
+    --color-status-danger-text: var(--mg-redd);
+    --color-status-danger-soft-bg: var(--mg-redbg);
+    --color-status-danger-border: var(--mg-redln);
+    --color-status-info-text: var(--mg-blu);
+    --color-status-info-soft-bg: var(--mg-blubg);
+    --color-status-info-border: #2F4A62;
+    --color-status-pending-text: var(--mg-amb);
+    --color-status-pending-soft-bg: var(--mg-ambbg);
+    --color-status-pending-border: #66511F;
+    --color-success: var(--mg-grn);
+    --color-warning: var(--mg-amb);
+    --color-danger: var(--mg-danger);
+    --color-success-soft-bg: var(--mg-grnbg);
+    --color-warning-soft-bg: var(--mg-ambbg);
+    --color-warning-border: #66511F;
+
+    /* Charts */
+    --color-chart-grid: var(--mg-line2);
+    --color-chart-axis: var(--mg-mute);
+    --color-chart-neutral: var(--mg-faint);
+    --color-chart-tooltip-bg: #4A3E3A;
+    --color-chart-tooltip-text: var(--mg-ink);
+    --color-chart-positive: var(--mg-grn);
+    --color-chart-negative: var(--mg-danger);
+
+    /* Bootstrap variables */
+    --bs-body-color: var(--mg-ink2);
+    --bs-body-bg: var(--mg-bg);
+    --bs-secondary-color: var(--mg-mute);
+    --bs-heading-color: var(--mg-ink);
+    --bs-border-color: var(--mg-line);
+    --bs-card-bg: var(--mg-card);
+
+    scrollbar-color: #4A3E3A var(--mg-bg);
+}
+
+html.dark-layout.mocha-layout .table {
+    --bs-table-striped-bg: var(--mg-card2);
+    --bs-table-hover-bg: var(--mg-card2);
+    --bs-table-active-bg: var(--mg-redbg);
+}
+
+html.dark-layout.mocha-layout ::placeholder { color: var(--mg-mute); }
+html.dark-layout.mocha-layout ::-webkit-scrollbar-thumb { background-color: #4A3E3A; }
+
+/* The brand top bar (handoff section 3): the brand colour, so an Agency's colour applies here too. */
+html.dark-layout.mocha-layout body .header-navbar {
+    background-color: var(--color-primary) !important;
+}
+html.dark-layout.mocha-layout body .header-navbar.floating-nav,
+html.dark-layout.mocha-layout body .header-navbar.navbar-shadow { box-shadow: 0 4px 18px rgba(10, 6, 5, .45); }
+html.dark-layout.mocha-layout body .header-navbar .mg-topbar {
+    --mg-topbar-fg: var(--color-button-text);
+    --mg-topbar-btn-bg: color-mix(in srgb, var(--color-button-text) 16%, transparent);
+    --mg-topbar-btn-bg-hover: color-mix(in srgb, var(--color-button-text) 26%, transparent);
+    --mg-topbar-focus: var(--color-button-text);
+    --mg-topbar-avatar-bg: var(--color-button-text);
+    --mg-topbar-avatar-fg: var(--color-primary);
+    --mg-topbar-dot: var(--color-button-text);
+}
+html.dark-layout.mocha-layout body .header-navbar .bookmark-wrapper .nav-link { color: var(--color-button-text); }
+/* The search field on the brand bar stays light, with dark ink (handoff section 3). */
+html.dark-layout.mocha-layout body .header-navbar [data-role='search-field'] input {
+    background-color: #FFFFFF;
+    border-color: #FFFFFF;
+    color: #1F1A19;
+}
+html.dark-layout.mocha-layout body .header-navbar [data-role='search-field'] input::placeholder,
+html.dark-layout.mocha-layout body .header-navbar [data-role='search-field'] svg { color: #6B625E; }
+/* Its menus are ordinary Mocha surfaces again. */
+html.dark-layout.mocha-layout body .header-navbar .dropdown-menu { background-color: var(--mg-card); border: 1px solid var(--mg-line); }
+
+/* Workflow builder status pill: compiled with light literals and no dark rule. */
+html.dark-layout.mocha-layout .wf-status { color: var(--mg-ink2); background: var(--mg-gry); }
+html.dark-layout.mocha-layout .wf-status[data-status='published'] { color: var(--mg-grn); background: var(--mg-grnbg); }
+html.dark-layout.mocha-layout .wf-status[data-status='paused'] { color: var(--mg-amb); background: var(--mg-ambbg); }
+html.dark-layout.mocha-layout .wf-status[data-status='archived'] { color: var(--mg-mute); background: var(--mg-gry); }
+
+/* Website studio: scoped to .wb with light literals and no dark rules, so Mocha supplies its own values. */
+html.dark-layout.mocha-layout .wb {
+    --wb-brand-ink: var(--mg-redd);
+    --wb-brand-soft: var(--mg-redbg);
+    --wb-text: var(--mg-ink);
+    --wb-text-2: var(--mg-ink2);
+    --wb-muted: var(--mg-mute);
+    --wb-faint: var(--mg-faint);
+    --wb-border: var(--mg-line);
+    --wb-border-strong: var(--mg-line);
+    --wb-hairline: var(--mg-line2);
+    --wb-surface: var(--mg-card);
+    --wb-surface-2: var(--mg-card2);
+    --wb-ok: var(--mg-grn);
+    --wb-ok-bg: var(--mg-grnbg);
+    --wb-ok-ink: var(--mg-grn);
+    --wb-warn: var(--mg-amb);
+    --wb-warn-bg: var(--mg-ambbg);
+    --wb-warn-bg-2: var(--mg-ambbg);
+    --wb-warn-border: var(--mg-ambbg);
+    --wb-warn-ink: var(--mg-amb);
+}
+html.dark-layout.mocha-layout .wb .btn-outline,
+html.dark-layout.mocha-layout .wb .btn-secondary,
+html.dark-layout.mocha-layout .wb .btn-outline-secondary { background: var(--mg-card2); border-color: var(--mg-line); color: var(--mg-ink); }
+html.dark-layout.mocha-layout .wb .website-actions-text b { color: var(--mg-ink); }
+html.dark-layout.mocha-layout .wb-status:not(.is-draft):not(.is-published),
+html.dark-layout.mocha-layout .wb .wb-template-tag { background: var(--mg-gry); }
+html.dark-layout.mocha-layout .wb .wb-health-bar,
+html.dark-layout.mocha-layout .wb .wb-progress-track { background: var(--mg-line); }
+html.dark-layout.mocha-layout .wb .website-look-label { color: var(--mg-ink); }
+html.dark-layout.mocha-layout .wb a.website-settings-row:hover,
+html.dark-layout.mocha-layout .wb a.website-settings-row:focus-visible,
+html.dark-layout.mocha-layout .wb .wb-option:has(input:checked) { background: var(--mg-redbg); }
+html.dark-layout.mocha-layout .wb .wb-option .rd { background: var(--mg-card2); border-color: var(--mg-line); }
+html.dark-layout.mocha-layout .wb .wb-option:has(input:checked) .rd { border-color: var(--wb-brand); }
+html.dark-layout.mocha-layout #rebuild-confirm .wb-modal-title { color: var(--mg-ink); }
+html.dark-layout.mocha-layout #rebuild-confirm .wb-modal-text,
+html.dark-layout.mocha-layout #rebuild-confirm .modal-footer .btn-outline-secondary { color: var(--mg-ink2); }
+html.dark-layout.mocha-layout #rebuild-confirm .wb-modal-points,
+html.dark-layout.mocha-layout #rebuild-confirm .modal-footer { background: var(--mg-card2); border-color: var(--mg-line); }
+
+/* Heading classes on non-heading elements (e.g. the Results figures) keep the compiled light ink in Dark. */
+html.dark-layout.mocha-layout :is(p, div, span):is(.h1, .h2, .h3, .h4, .h5, .h6) { color: var(--mg-ink); }
+
+/* Amber badges keep dark ink (the utility is !important, so this has to be too). */
+html.dark-layout.mocha-layout .badge.bg-warning.text-dark { color: #1F1A19 !important; }

@@ -159,6 +159,19 @@
                             </script>
                         @endif
 
+                        {{-- Appearance: the signed-in person's own theme (components/appearance-picker). --}}
+                        <li class="nav-item dropdown mg-topbar-item mg-theme-item" data-role="topbar-appearance">
+                            <button type="button" class="mg-topbar-btn" data-bs-toggle="dropdown" data-bs-auto-close="outside"
+                                    aria-haspopup="true" aria-expanded="false" aria-label="Appearance" title="Appearance">
+                                <x-ds-icon name="palette" size="18" aria-hidden="true" />
+                            </button>
+                            <div class="dropdown-menu dropdown-menu-end mg-theme-popover">
+                                <h6 id="mg-theme-popover-title">Appearance</h6>
+                                <x-appearance-picker labelledby="mg-theme-popover-title" />
+                                <p class="mg-theme-status" role="status" aria-live="polite" data-role="appearance-status"></p>
+                            </div>
+                        </li>
+
                         {{-- Notifications (components/topbar-notifications): the bell, its
                              unread indicator and the existing notification list. --}}
                         <x-topbar-notifications />

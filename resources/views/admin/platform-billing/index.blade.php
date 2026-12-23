@@ -107,60 +107,78 @@
                         </ul>
                     @endif
 
-                    <form method="POST" action="{{ route('admin.platform-billing.update', [$plan['tier_value']]) }}">
+                    <form method="POST" action="{{ route('admin.platform-billing.update', [$plan['tier_value']]) }}" class="row g-1">
                         @csrf
 
-                        <label for="price_{{ $plan['tier_value'] }}">Price</label>
-                        <input id="price_{{ $plan['tier_value'] }}" name="price" type="text"
-                               value="{{ old('price', $plan['price']) }}" required>
+                        <div class="col-md-4">
+                            <label class="form-label" for="price_{{ $plan['tier_value'] }}">Price</label>
+                            <input id="price_{{ $plan['tier_value'] }}" name="price" type="text" class="form-control" class="form-control"
+                                   value="{{ old('price', $plan['price']) }}" required>
+                        </div>
 
-                        <label for="currency_{{ $plan['tier_value'] }}">Currency</label>
-                        <select id="currency_{{ $plan['tier_value'] }}" name="currency_id" required>
-                            @foreach ($currencies as $currency)
-                                <option value="{{ $currency->id }}" @selected((int) $plan['currency_id'] === (int) $currency->id)>
-                                    {{ $currency->code }}
-                                </option>
-                            @endforeach
-                        </select>
+                        <div class="col-md-4">
+                            <label class="form-label" for="currency_{{ $plan['tier_value'] }}">Currency</label>
+                            <select class="form-select" id="currency_{{ $plan['tier_value'] }}" name="currency_id" required>
+                                @foreach ($currencies as $currency)
+                                    <option value="{{ $currency->id }}" @selected((int) $plan['currency_id'] === (int) $currency->id)>
+                                        {{ $currency->code }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
 
-                        <label for="cycle_{{ $plan['tier_value'] }}">Billing cycle</label>
-                        <select id="cycle_{{ $plan['tier_value'] }}" name="billing_cycle" required>
-                            @foreach (array_unique([...\App\Library\PlatformBilling\BillingCycle::configurable(), $plan['billing_cycle']]) as $cycle)
-                                <option value="{{ $cycle }}" @selected($plan['billing_cycle'] === $cycle)>{{ \App\Library\PlatformBilling\BillingCycle::label($cycle) }}</option>
-                            @endforeach
-                        </select>
+                        <div class="col-md-4">
+                            <label class="form-label" for="cycle_{{ $plan['tier_value'] }}">Billing cycle</label>
+                            <select class="form-select" id="cycle_{{ $plan['tier_value'] }}" name="billing_cycle" required>
+                                @foreach (array_unique([...\App\Library\PlatformBilling\BillingCycle::configurable(), $plan['billing_cycle']]) as $cycle)
+                                    <option value="{{ $cycle }}" @selected($plan['billing_cycle'] === $cycle)>{{ \App\Library\PlatformBilling\BillingCycle::label($cycle) }}</option>
+                                @endforeach
+                            </select>
+                        </div>
 
-                        <label>
-                            <input type="checkbox" name="trial_enabled" value="1" @checked($plan['trial_enabled'])>
-                            Offer a free trial
-                        </label>
+                        <div class="col-md-4 d-flex align-items-end">
+                            <label class="form-check mb-50">
+                                <input type="checkbox" class="form-check-input" name="trial_enabled" value="1" @checked($plan['trial_enabled'])>
+                                <span class="form-check-label">Offer a free trial</span>
+                            </label>
+                        </div>
 
-                        <label for="trial_days_{{ $plan['tier_value'] }}">Trial length (days)</label>
-                        <input id="trial_days_{{ $plan['tier_value'] }}" name="trial_days" type="number" min="1" max="730"
-                               value="{{ old('trial_days', $plan['trial_days']) }}">
+                        <div class="col-md-4">
+                            <label class="form-label" for="trial_days_{{ $plan['tier_value'] }}">Trial length (days)</label>
+                            <input id="trial_days_{{ $plan['tier_value'] }}" name="trial_days" type="number" class="form-control" min="1" max="730"
+                                   value="{{ old('trial_days', $plan['trial_days']) }}">
+                        </div>
 
-                        <label>
-                            <input type="checkbox" name="available_for_signup" value="1" @checked($plan['available_for_signup'])>
-                            Available to new signups
-                        </label>
+                        <div class="col-md-4 d-flex align-items-end">
+                            <label class="form-check mb-50">
+                                <input type="checkbox" class="form-check-input" name="available_for_signup" value="1" @checked($plan['available_for_signup'])>
+                                <span class="form-check-label">Available to new signups</span>
+                            </label>
+                        </div>
 
-                        <label for="price_id_{{ $plan['tier_value'] }}">Stripe Price ID</label>
-                        <input id="price_id_{{ $plan['tier_value'] }}" name="provider_price_id" type="text"
-                               value="{{ old('provider_price_id', $plan['provider_price_id']) }}"
-                               placeholder="price_...">
-                        <small>
-                            Create a recurring Price on <strong>this platform's own Stripe account</strong> for this
-                            amount and interval, then paste its id. A Stripe Price is immutable, so changing the
-                            amount means creating a NEW Price and entering the new id here. Existing subscribers keep
-                            the price they were sold on — repricing never moves them.
-                            Never paste a Price from a connected account (a Business's or an Agency's): that is a
-                            different money lane.
-                        </small>
+                        <div class="col-12">
+                            <label class="form-label" for="price_id_{{ $plan['tier_value'] }}">Stripe Price ID</label>
+                            <input id="price_id_{{ $plan['tier_value'] }}" name="provider_price_id" type="text" class="form-control" class="form-control"
+                                   value="{{ old('provider_price_id', $plan['provider_price_id']) }}"
+                                   placeholder="price_...">
+                            <small class="form-text d-block">
+                                Create a recurring Price on <strong>this platform's own Stripe account</strong> for this
+                                amount and interval, then paste its id. A Stripe Price is immutable, so changing the
+                                amount means creating a NEW Price and entering the new id here. Existing subscribers keep
+                                the price they were sold on — repricing never moves them.
+                                Never paste a Price from a connected account (a Business's or an Agency's): that is a
+                                different money lane.
+                            </small>
+                        </div>
 
-                        <label for="reason_{{ $plan['tier_value'] }}">Reason for this change</label>
-                        <input id="reason_{{ $plan['tier_value'] }}" name="reason" type="text" required>
+                        <div class="col-12">
+                            <label class="form-label" for="reason_{{ $plan['tier_value'] }}">Reason for this change</label>
+                            <input id="reason_{{ $plan['tier_value'] }}" name="reason" type="text" class="form-control" required>
+                        </div>
 
-                        <button type="submit">Save {{ $plan['display_name'] }}</button>
+                        <div class="col-12">
+                            <button type="submit" class="btn btn-primary">Save {{ $plan['display_name'] }}</button>
+                        </div>
                     </form>
 
                     @if ($plan['price'] !== null && $plan['provider_price_id'] === null)
@@ -173,9 +191,9 @@
                                 <strong>{{ $plan['billing_cycle_label'] }}</strong> Stripe Price for you. It is verified
                                 against Stripe before it is attached to the plan.
                             </p>
-                            <label for="provision_reason_{{ $plan['tier_value'] }}">Reason</label>
-                            <input id="provision_reason_{{ $plan['tier_value'] }}" name="reason" type="text" required value="Create standard Stripe Price">
-                            <button type="submit">Create {{ $plan['billing_cycle_label'] }} Stripe Price</button>
+                            <label class="form-label" for="provision_reason_{{ $plan['tier_value'] }}">Reason</label>
+                            <input id="provision_reason_{{ $plan['tier_value'] }}" name="reason" type="text" class="form-control mb-1" required value="Create standard Stripe Price">
+                            <button type="submit" class="btn btn-outline-primary">Create {{ $plan['billing_cycle_label'] }} Stripe Price</button>
                         </form>
                     @endif
                 </div>
@@ -207,7 +225,8 @@
                 @if (count($attention) === 0)
                     <p class="mb-0" data-role="attention-empty">No failed payments.</p>
                 @else
-                    <table data-role="attention">
+                    <div class="table-responsive">
+                <table class="table mb-0" data-role="attention">
                         <thead><tr><th>Account</th><th>State</th><th>Amount</th><th>Grace started</th><th>Locked</th></tr></thead>
                         <tbody>
                         @foreach ($attention as $row)
@@ -221,6 +240,7 @@
                         @endforeach
                         </tbody>
                     </table>
+                    </div>
                 @endif
             </div>
         </div>
@@ -228,7 +248,8 @@
         <div class="card mb-2">
             <div class="card-header"><h4 class="card-title">Subscriptions</h4></div>
             <div class="card-body">
-                <table data-role="subscriptions">
+                <div class="table-responsive">
+                <table class="table mb-0" data-role="subscriptions">
                     <thead>
                     <tr><th>Account</th><th>Tier</th><th>State</th><th>Price</th><th>Trial ends</th><th>Period ends</th><th>Cancelling</th></tr>
                     </thead>
@@ -246,6 +267,7 @@
                     @endforeach
                     </tbody>
                 </table>
+                </div>
             </div>
         </div>
 
