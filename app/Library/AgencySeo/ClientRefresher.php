@@ -114,15 +114,10 @@ final class ClientRefresher
     private function snapshot(int $agencyId, Business $business, array $facts, array $health): void
     {
         $since = now()->subDays(30);
-        $events = DB::table('website_analytics_events')->where('occurred_at', '>=', $since)->whereIn('property_id',
-            DB::table('website_analytics_properties')->where('business_id', $business->id)->select('id'));
-        $organic = (clone $events)->where(function ($q) {
-            foreach (OrganicTraffic::HOSTS as $host) {
-                $q->orWhere('referrer_host', 'like', $host);
-            }
-        });
+        $properties = DB::table('website_analytics_properties')->where('business_id', $business->id)->pluck('id')->all();
         // No website tracking at all is "unavailable", not zero.
-        $tracked = $events->exists();
+        $tracked = DB::table('website_analytics_events')->whereIn('property_id', $properties)->where('occurred_at', '>=', $since)->exists();
+        $organic = $tracked ? OrganicTraffic::counts($properties, $since) : null;
 
         AgencySeoSnapshot::query()->updateOrCreate(
             ['agency_workspace_id' => $agencyId, 'business_id' => $business->id, 'captured_on' => now('UTC')->toDateString()],
@@ -130,8 +125,8 @@ final class ClientRefresher
                 'health_score' => $health['score'], 'health_breakdown' => $health['areas'],
                 'avg_map_position' => $facts['rank']['avg'], 'top3_keywords' => $facts['rank']['top3'], 'tracked_keywords' => $facts['rank']['tracked'],
                 'review_requests_30d' => $facts['reviews']['requests_30d'],
-                'organic_visits_30d' => $tracked ? (clone $organic)->where('kind', 'pageview')->distinct()->count('session_id') : null,
-                'organic_enquiries_30d' => $tracked ? (clone $organic)->where('kind', 'form_inquiry')->count() : null,
+                'organic_visits_30d' => $organic['visits'] ?? null,
+                'organic_enquiries_30d' => $organic['enquiries'] ?? null,
             ],
         );
     }

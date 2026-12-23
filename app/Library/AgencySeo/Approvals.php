@@ -2,6 +2,8 @@
 
 namespace App\Library\AgencySeo;
 
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Cache;
 use App\Jobs\AgencySeo\RunAgencySeoTask;
 use App\Library\GbpPublishing\GbpPublisher;
 use App\Models\AgencyClientWorkspaceRelationship;
@@ -31,7 +33,14 @@ final class Approvals
     /** @throws ExecutionRefused */
     public function approve(User $actor, Workspace $agency, string $uid, string $token): AgencySeoTask
     {
-        [$task, $link, $business] = $this->resolve($actor, $agency, $uid);
+        $task = $this->locked($actor, $agency, $uid, fn (AgencySeoTask $task, Business $business) => $this->claim($actor, $agency, $task, $business, $token));
+        RunAgencySeoTask::dispatch((int) $task->id);
+
+        return $task->refresh();
+    }
+
+    private function claim(User $actor, Workspace $agency, AgencySeoTask $task, Business $business, string $token): AgencySeoTask
+    {
         $this->assertStatus($task, [TaskStatus::AwaitingApproval]);
         if (! hash_equals($task->token(), $token)) {
             throw new ExecutionRefused('This item changed after you opened it. Review it again before approving.');
@@ -58,15 +67,16 @@ final class Approvals
             ->where('input_hash', $task->input_hash)->update([
                 'status' => TaskStatus::Approved->value, 'approved_by_user_id' => $actor->id, 'approved_at' => now(),
                 'attempts' => 0, 'failure_reason' => null, 'scheduled_for' => $this->calendarDate($task),
+                // Exactly what was approved; the runner refuses anything else.
+                'payload' => json_encode(['approved_token' => $task->token()] + $task->payload),
             ]);
         if ($claimed !== 1) {
             throw new ExecutionRefused('This item was already handled.');
         }
         $task->refresh();
         ActivityLog::task($task, 'approved', 'Approved "'.$task->title.'" for '.$business->name.'.', ['actor_user_id' => $actor->id]);
-        RunAgencySeoTask::dispatch((int) $task->id);
 
-        return $task->refresh();
+        return $task;
     }
 
     /** Posts and articles wait for their calendar date; everything else runs as soon as it is approved. */
@@ -102,72 +112,85 @@ final class Approvals
 
     public function reject(User $actor, Workspace $agency, string $uid, ?string $reason = null): void
     {
-        [$task, , $business] = $this->resolve($actor, $agency, $uid);
-        $this->assertStatus($task, [TaskStatus::AwaitingApproval, TaskStatus::Snoozed, TaskStatus::Blocked]);
-        if ($task->action_type === 'gbp_item') {
-            $this->publisher->reject($business, [$task->payload['item']]);
-        }
-        $task->update(['status' => TaskStatus::Rejected, 'rejection_reason' => mb_substr((string) $reason, 0, 250) ?: null, 'snoozed_until' => null]);
-        ActivityLog::task($task, 'rejected', 'Rejected "'.$task->title.'" for '.$business->name.'.', ['actor_user_id' => $actor->id]);
+        $this->locked($actor, $agency, $uid, function (AgencySeoTask $task, Business $business) use ($actor, $reason) {
+            $this->assertStatus($task, [TaskStatus::AwaitingApproval, TaskStatus::Snoozed, TaskStatus::Blocked]);
+            if ($task->action_type === 'gbp_item') {
+                $this->publisher->reject($business, [$task->payload['item']]);
+            }
+            $task->update(['status' => TaskStatus::Rejected, 'rejection_reason' => mb_substr((string) $reason, 0, 250) ?: null, 'snoozed_until' => null]);
+            ActivityLog::task($task, 'rejected', 'Rejected "'.$task->title.'" for '.$business->name.'.', ['actor_user_id' => $actor->id]);
+        });
     }
 
     public function snooze(User $actor, Workspace $agency, string $uid, int $days): void
     {
-        [$task, , $business] = $this->resolve($actor, $agency, $uid);
-        $this->assertStatus($task, [TaskStatus::AwaitingApproval, TaskStatus::Blocked, TaskStatus::Snoozed]);
-        $until = Carbon::now()->addDays(max(1, min(90, $days)));
-        $task->update(['status' => TaskStatus::Snoozed, 'snoozed_until' => $until]);
-        ActivityLog::task($task, 'snoozed', 'Snoozed "'.$task->title.'" for '.$business->name.' until '.$until->format('M j').'.', ['actor_user_id' => $actor->id]);
+        $this->locked($actor, $agency, $uid, function (AgencySeoTask $task, Business $business) use ($actor, $days) {
+            $this->assertStatus($task, [TaskStatus::AwaitingApproval, TaskStatus::Blocked, TaskStatus::Snoozed]);
+            $until = Carbon::now()->addDays(max(1, min(90, $days)));
+            $task->update(['status' => TaskStatus::Snoozed, 'snoozed_until' => $until]);
+            ActivityLog::task($task, 'snoozed', 'Snoozed "'.$task->title.'" for '.$business->name.' until '.$until->format('M j').'.', ['actor_user_id' => $actor->id]);
+        });
     }
 
     public function edit(User $actor, Workspace $agency, string $uid, string $value): AgencySeoTask
     {
-        [$task, , $business] = $this->resolve($actor, $agency, $uid);
-        $this->assertStatus($task, [TaskStatus::AwaitingApproval]);
-        if (! $task->editable()) {
-            throw new ExecutionRefused('This item has no text to edit.');
-        }
-        $value = trim($value);
-        $max = self::LIMITS[$task->payload['field'] ?? ''] ?? (($task->payload['kind'] ?? '') === 'review_reply' ? 4000 : GbpPublishItem::POST_MAX_CHARS);
-        if ($value === '' || mb_strlen($value) > $max) {
-            throw ValidationException::withMessages(['value' => 'Enter between 1 and '.$max.' characters.']);
-        }
-        $task->update(['proposed_value' => ['v' => $value], 'edited' => true]);
-        ActivityLog::task($task, 'edited', 'Edited "'.$task->title.'" for '.$business->name.'.', ['actor_user_id' => $actor->id]);
+        return $this->locked($actor, $agency, $uid, function (AgencySeoTask $task, Business $business) use ($actor, $value) {
+            $this->assertStatus($task, [TaskStatus::AwaitingApproval]);
+            if (! $task->editable()) {
+                throw new ExecutionRefused('This item has no text to edit.');
+            }
+            $value = trim($value);
+            $max = self::LIMITS[$task->payload['field'] ?? ''] ?? (($task->payload['kind'] ?? '') === 'review_reply' ? 4000 : GbpPublishItem::POST_MAX_CHARS);
+            if ($value === '' || mb_strlen($value) > $max) {
+                throw ValidationException::withMessages(['value' => 'Enter between 1 and '.$max.' characters.']);
+            }
+            $task->update(['proposed_value' => ['v' => $value], 'edited' => true]);
+            ActivityLog::task($task, 'edited', 'Edited "'.$task->title.'" for '.$business->name.'.', ['actor_user_id' => $actor->id]);
 
-        return $task;
+            return $task;
+        });
     }
 
     /** The person says a manual step is done. It stays "completed, not verified" until the data shows it. */
     public function markDone(User $actor, Workspace $agency, string $uid): void
     {
-        [$task, , $business] = $this->resolve($actor, $agency, $uid);
-        $this->assertStatus($task, [TaskStatus::Blocked]);
-        $task->update(['status' => TaskStatus::Completed, 'executed_at' => now(), 'approved_by_user_id' => $task->approved_by_user_id ?? $actor->id]);
-        ActivityLog::task($task, 'marked_done', 'Marked "'.$task->title.'" as done for '.$business->name.'. Not yet verified.', ['actor_user_id' => $actor->id]);
+        $this->locked($actor, $agency, $uid, function (AgencySeoTask $task, Business $business) use ($actor) {
+            $this->assertStatus($task, [TaskStatus::Blocked]);
+            $task->update(['status' => TaskStatus::Completed, 'executed_at' => now(), 'approved_by_user_id' => $task->approved_by_user_id ?? $actor->id]);
+            ActivityLog::task($task, 'marked_done', 'Marked "'.$task->title.'" as done for '.$business->name.'. Not yet verified.', ['actor_user_id' => $actor->id]);
+        });
     }
 
     public function retry(User $actor, Workspace $agency, string $uid): void
     {
-        [$task] = $this->resolve($actor, $agency, $uid);
-        if (! ($task->status === TaskStatus::Blocked && ($task->payload['retry'] ?? false))) {
-            $this->assertStatus($task, [TaskStatus::Failed]);
-        }
-        // A failed item goes back to the queue for a fresh decision; nothing is replayed on an old approval.
-        $task->update(['status' => TaskStatus::AwaitingApproval, 'failure_reason' => null, 'attempts' => 0, 'approved_at' => null, 'approved_by_user_id' => null]);
+        $this->locked($actor, $agency, $uid, function (AgencySeoTask $task) {
+            if (! ($task->status === TaskStatus::Blocked && ($task->payload['retry'] ?? false))) {
+                $this->assertStatus($task, [TaskStatus::Failed]);
+            }
+            // A failed item goes back to the queue for a fresh decision; nothing is replayed on an old approval.
+            $task->update(['status' => TaskStatus::AwaitingApproval, 'failure_reason' => null, 'attempts' => 0, 'approved_at' => null, 'approved_by_user_id' => null]);
+        });
     }
 
     public function rollback(User $actor, Workspace $agency, string $uid): string
     {
-        [$task, $link, $business] = $this->resolve($actor, $agency, $uid);
-        if ($task->rollback === null || ! in_array($task->status, [TaskStatus::Completed, TaskStatus::Verified, TaskStatus::Blocked], true)) {
-            throw new ExecutionRefused('There is nothing to undo for this item.');
+        $lock = Cache::lock('agency-seo:rollback:'.$uid, 120);
+        if (! $lock->get()) {
+            throw new ExecutionRefused('This is already being undone.');
         }
-        $message = $this->executor->rollback($task, $link, $business, $actor);
-        $task->update(['status' => TaskStatus::RolledBack, 'rollback' => null]);
-        ActivityLog::task($task, 'rolled_back', 'Rolled back "'.$task->title.'" for '.$business->name.'. '.$message, ['actor_user_id' => $actor->id]);
+        try {
+            [$task, $link, $business] = $this->resolve($actor, $agency, $uid);
+            if ($task->rollback === null || ! in_array($task->status, [TaskStatus::Completed, TaskStatus::Verified, TaskStatus::Blocked], true)) {
+                throw new ExecutionRefused('There is nothing to undo for this item.');
+            }
+            $message = $this->executor->rollback($task, $link, $business, $actor);
+            $task->update(['status' => TaskStatus::RolledBack, 'rollback' => null]);
+            ActivityLog::task($task, 'rolled_back', 'Rolled back "'.$task->title.'" for '.$business->name.'. '.$message, ['actor_user_id' => $actor->id]);
 
-        return $message;
+            return $message;
+        } finally {
+            $lock->release();
+        }
     }
 
     /**
@@ -175,9 +198,9 @@ final class Approvals
      *
      * @throws ExecutionRefused
      */
-    public function resolve(User $actor, Workspace $agency, string $uid): array
+    public function resolve(User $actor, Workspace $agency, string $uid, bool $lock = false): array
     {
-        $task = AgencySeoTask::query()->where('agency_workspace_id', $agency->id)->where('uid', $uid)->first();
+        $task = AgencySeoTask::query()->where('agency_workspace_id', $agency->id)->where('uid', $uid)->when($lock, fn ($q) => $q->lockForUpdate())->first();
         $business = $task === null ? null : Business::query()->find($task->business_id);
         $link = $business === null ? null : $this->context->relationship((int) $agency->id, $business);
         if (! $this->context->hasAuthority((int) $actor->id, $agency) || $link === null) {
@@ -185,6 +208,19 @@ final class Approvals
         }
 
         return [$task, $link, $business];
+    }
+
+    /**
+     * Runs one decision on the task while its row is locked, so an edit, an approval and a refresh that overlap take
+     * effect one after another, each seeing what the previous one left.
+     */
+    private function locked(User $actor, Workspace $agency, string $uid, \Closure $decision): mixed
+    {
+        return DB::transaction(function () use ($actor, $agency, $uid, $decision) {
+            [$task, , $business] = $this->resolve($actor, $agency, $uid, true);
+
+            return $decision($task, $business);
+        });
     }
 
     /** @param  list<TaskStatus>  $allowed */

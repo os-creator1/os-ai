@@ -77,6 +77,12 @@ final class TaskRunner
 
             return;
         }
+        if (($task->payload['approved_token'] ?? null) !== $task->token()) {
+            $task->update(['status' => TaskStatus::AwaitingApproval, 'approved_at' => null, 'approved_by_user_id' => null, 'scheduled_for' => null]);
+            ActivityLog::task($task, 'stale', '"'.$task->title.'" for '.$business->name.' is not what was approved, so it was not run.');
+
+            return;
+        }
         if ($task->action_type !== 'geo_scan' && ! $this->unchanged($task, $link, $business)) {
             return; // TaskStore::sync has already moved it back to the queue (or closed it)
         }

@@ -88,23 +88,14 @@ final class MonthlyReports
     /** @return array{visits: ?int, enquiries: ?int, bookings: ?int} null = website tracking did not exist that month */
     private function traffic(Business $business, Carbon $start): array
     {
-        $events = DB::table('website_analytics_events')->whereIn('property_id', DB::table('website_analytics_properties')
-            ->where('business_id', $business->id)->where('collection_started_at', '<', $start->copy()->addMonth())->select('id'));
-        $events->where('occurred_at', '>=', $start)->where('occurred_at', '<', $start->copy()->addMonth());
-        if (! (clone $events)->exists()) {
+        $properties = DB::table('website_analytics_properties')->where('business_id', $business->id)
+            ->where('collection_started_at', '<', $start->copy()->addMonth())->pluck('id')->all();
+        $end = $start->copy()->addMonth();
+        if (! DB::table('website_analytics_events')->whereIn('property_id', $properties)->where('occurred_at', '>=', $start)->where('occurred_at', '<', $end)->exists()) {
             return ['visits' => null, 'enquiries' => null, 'bookings' => null];
         }
-        $events->where(function ($q) {
-            foreach (OrganicTraffic::HOSTS as $host) {
-                $q->orWhere('referrer_host', 'like', $host);
-            }
-        });
 
-        return [
-            'visits' => (clone $events)->where('kind', 'pageview')->distinct()->count('session_id'),
-            'enquiries' => (clone $events)->where('kind', 'form_inquiry')->count(),
-            'bookings' => (clone $events)->where('kind', 'booking_confirmed')->count(),
-        ];
+        return OrganicTraffic::counts($properties, $start, $end);
     }
 
     /** Plain sentences from the figures above; nothing is inferred about causes. */

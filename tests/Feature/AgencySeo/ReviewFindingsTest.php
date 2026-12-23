@@ -650,7 +650,7 @@ class ReviewFindingsTest extends TestCase
 
         $this->assertSame([[], null, false], app(\App\Library\AgencySeo\Geo\DataForSeoGeoProvider::class)->search('booth', $points));
 
-        $this->maps([])->search('x', []);
+        $this->maps([]);
         app(GeoScanner::class)->buy((int) $this->agency()->id, $this->business(), (int) $this->ctx['relationship']->id,
             ['keyword' => 'x', 'size' => 3, 'radius' => 5, 'lat' => 1.0, 'lng' => 1.0], 18_000, 'answered');
         $this->app->instance(GeoRankProvider::class, new class implements GeoRankProvider
@@ -675,6 +675,50 @@ class ReviewFindingsTest extends TestCase
             ['keyword' => 'x', 'size' => 3, 'radius' => 5, 'lat' => 1.0, 'lng' => 1.0], 18_000, 'mixed');
 
         $this->assertSame(12_000, $cost, '3 answered and 3 unknown are billed; 3 refused are not.');
+    }
+
+    public function test_text_changed_after_approval_is_never_published(): void
+    {
+        $this->refresh();
+        $task = $this->contentTask('gbp_post');
+        $task = $this->approve($task);
+        // An edit that slipped in beside the approval.
+        $task->update(['proposed_value' => ['v' => 'Text nobody approved.'], 'edited' => true]);
+        $this->travelTo($task->scheduled_for->copy()->addMinute());
+
+        app(TaskRunner::class)->sweep();
+
+        $this->assertSame(TaskStatus::AwaitingApproval, $task->fresh()->status);
+        $this->assertNull($task->fresh()->approved_by_user_id);
+    }
+
+    public function test_approving_and_editing_lock_the_task_before_reading_it(): void
+    {
+        $this->refresh();
+        $task = $this->contentTask('gbp_post');
+        $locks = 0;
+        DB::listen(function ($query) use (&$locks) {
+            $locks += (int) (str_contains($query->sql, 'from `agency_seo_tasks`') && str_contains($query->sql, '`uid` = ?') && str_ends_with($query->sql, 'for update'));
+        });
+
+        $task = app(Approvals::class)->edit($this->owner(), $this->agency(), $task->uid, 'Edited text.');
+        $this->approve($task);
+
+        $this->assertSame(2, $locks);
+    }
+
+    public function test_a_booking_from_a_search_visit_is_counted_although_it_carries_no_referrer(): void
+    {
+        $property = DB::table('website_analytics_properties')->insertGetId(['public_key' => 'k', 'owner_type' => 'website', 'workspace_id' => $this->business()->workspace_id,
+            'business_id' => $this->business()->id, 'collection_started_at' => now()->subYear(), 'created_at' => now(), 'updated_at' => now()]);
+        foreach ([['pageview', 'www.google.com', 'search'], ['booking_confirmed', null, 'search'], ['pageview', null, 'direct'], ['booking_confirmed', null, 'direct']] as [$kind, $referrer, $session]) {
+            DB::table('website_analytics_events')->insert(['property_id' => $property, 'dedupe_key' => $kind.$session, 'kind' => $kind,
+                'referrer_host' => $referrer, 'session_id' => $session, 'occurred_at' => now()->subDay(), 'path' => '/']);
+        }
+
+        $counts = \App\Library\AgencySeo\OrganicTraffic::counts([$property], now()->subDays(30));
+
+        $this->assertSame(['visits' => 1, 'enquiries' => 0, 'bookings' => 1], $counts);
     }
 
     private function googleBinding(): int
