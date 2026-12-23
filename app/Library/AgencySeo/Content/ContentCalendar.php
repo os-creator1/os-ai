@@ -26,7 +26,12 @@ final class ContentCalendar
     {
         $f = $this->facts->gather($business);
         $created = 0;
+        $posts = app(\App\Library\AgencySeo\AgencySeoContext::class)->decision((int) $agency->id, (int) $business->id, 'post_preparation')
+            !== \App\Library\AgencySeo\Permissions::DISABLED;
         foreach (self::slots($f) as $spec) {
+            if ($spec['type'] === 'gbp_post' && ! $posts) {
+                continue;
+            }
             if (AgencySeoContent::query()->where('agency_workspace_id', $agency->id)->where('business_id', $business->id)->where('slot_key', $spec['key'])->exists()) {
                 continue;
             }

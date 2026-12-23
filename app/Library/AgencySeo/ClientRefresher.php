@@ -28,6 +28,9 @@ final class ClientRefresher
         $facts ??= $this->facts->gather($business);
         // Drafts belong to the agency that made them.
         $facts['contents'] = array_values(array_filter($facts['contents'] ?? [], fn ($c) => (int) $c['agency_workspace_id'] === (int) $link->agency_workspace_id));
+        if ($this->context->decision((int) $link->agency_workspace_id, (int) $business->id, 'reply_preparation') === Permissions::DISABLED) {
+            $facts['gbp_drafts'] = array_values(array_filter($facts['gbp_drafts'] ?? [], fn ($d) => $d['kind'] !== 'review_reply'));
+        }
         $package = $this->context->decision((int) $link->agency_workspace_id, (int) $business->id, 'rank_tracking') === Permissions::DISABLED
             ? null : $this->packages->build($link, $business, $facts);
 

@@ -19,6 +19,8 @@ final class TaskRunner
 {
     public const MAX_ATTEMPTS = 3;
 
+    public const VERIFY_BATCH = 300;
+
     public const STALE_MINUTES = 15;
 
     public function __construct(
@@ -178,9 +180,14 @@ final class TaskRunner
     /** Read back what was sent or patched. Nothing is called verified without seeing it. */
     public function verify(): void
     {
-        $waiting = AgencySeoTask::query()->whereIn('status', [TaskStatus::Scheduled->value, TaskStatus::Blocked->value])
-            ->whereIn('action_type', ['gbp_item', 'static_patch', 'gbp_profile', 'content'])->whereNotNull('executed_at')->limit(300)->get();
+        // Only what can be checked: a Blocked task waits for a person, except a patch someone may have deployed.
+        // Least recently looked at first, so a long list of unresolved ones cannot keep others from their turn.
+        $waiting = AgencySeoTask::query()->whereNotNull('executed_at')
+            ->where(fn ($q) => $q->where(fn ($s) => $s->where('status', TaskStatus::Scheduled->value)->whereIn('action_type', ['gbp_item', 'gbp_profile', 'content', 'static_patch']))
+                ->orWhere(fn ($b) => $b->where('status', TaskStatus::Blocked->value)->whereIn('action_type', ['gbp_item', 'static_patch'])))
+            ->orderBy('updated_at')->orderBy('id')->limit(self::VERIFY_BATCH)->get();
         foreach ($waiting as $task) {
+            $task->touch();
             if ($task->action_type === 'gbp_profile') {
                 $this->verifyProfile($task);
 
@@ -244,7 +251,8 @@ final class TaskRunner
     private function verifySites(): void
     {
         $sites = app(Sites\SitePublisher::class);
-        foreach (\App\Models\AgencySeoSiteChange::query()->where('status', 'published')->whereNull('verified_at')->orderBy('id')->limit(20)->get() as $change) {
+        foreach (\App\Models\AgencySeoSiteChange::query()->where('status', 'published')->whereNull('verified_at')->orderBy('updated_at')->orderBy('id')->limit(20)->get() as $change) {
+            $change->touch();
             if (! $sites->verify($change)) {
                 continue;
             }

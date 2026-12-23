@@ -47,7 +47,7 @@ final class MonthlyReports
         // Google's own measurements, when connected; kept apart from MotionGrove's website analytics.
         $data['google'] = GoogleSeoSync::summary((int) $business->id, $start->copy(), $start->copy()->endOfMonth());
         $data['google_previous'] = GoogleSeoSync::summary((int) $business->id, $start->copy()->subMonthNoOverflow(), $start->copy()->subMonthNoOverflow()->endOfMonth());
-        $data['geo'] = array_map(fn (array $series): array => end($series), GeoTrends::series((int) $business->id));
+        $data['geo'] = array_map(fn (array $series): array => end($series), GeoTrends::series((int) $business->id, 12, $start->copy()->addMonth()));
         // Next month's plan: the calendar drafts for that month, then the most important open items.
         $next = $start->copy()->addMonth();
         $data['strategy'] = array_merge(

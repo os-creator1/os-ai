@@ -8,9 +8,9 @@ use App\Models\AgencySeoGeoScan;
 final class GeoTrends
 {
     /** @return array<string, list<array{date: string, summary: array<string, mixed>, size: int, radius: float}>> oldest first */
-    public static function series(int $businessId, int $limit = 12): array
+    public static function series(int $businessId, int $limit = 12, ?\DateTimeInterface $until = null): array
     {
-        return self::scans($businessId, 365)->groupBy('keyword')->map(fn ($scans) => $scans->take($limit)->reverse()->values()->map(fn ($s) => [
+        return self::scans($businessId, 365, $until)->groupBy('keyword')->map(fn ($scans) => $scans->take($limit)->reverse()->values()->map(fn ($s) => [
             'date' => $s->completed_at->toDateString(), 'summary' => GeoScanner::summary($s->points), 'size' => (int) $s->grid_size, 'radius' => (float) $s->radius_km,
         ])->all())->all();
     }
@@ -57,9 +57,11 @@ final class GeoTrends
         return array_slice($weak, 0, 2);
     }
 
-    private static function scans(int $businessId, int $days): \Illuminate\Support\Collection
+    /** @param  \DateTimeInterface|null  $until  only scans completed before this, looking back $days from it */
+    private static function scans(int $businessId, int $days, ?\DateTimeInterface $until = null): \Illuminate\Support\Collection
     {
         return AgencySeoGeoScan::query()->with('points')->where('business_id', $businessId)->where('status', 'completed')
-            ->where('completed_at', '>=', now()->subDays($days))->orderByDesc('completed_at')->orderByDesc('id')->limit(100)->get();
+            ->where('completed_at', '>=', \Illuminate\Support\Carbon::instance($until ?? now())->subDays($days))
+            ->when($until !== null, fn ($q) => $q->where('completed_at', '<', $until))->orderByDesc('completed_at')->orderByDesc('id')->limit(100)->get();
     }
 }

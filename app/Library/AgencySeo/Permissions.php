@@ -25,7 +25,6 @@ final class Permissions
         'post_preparation' => ['Google post preparation', 'internal'],
         'reply_preparation' => ['Review reply preparation', 'internal'],
         'reports' => ['Monthly report generation', 'internal'],
-        'notifications' => ['Internal notifications', 'internal'],
         'website_publish' => ['Publish website changes', 'public'],
         'gbp_update' => ['Update Google profile information', 'public'],
         'gbp_post' => ['Publish Google posts and photos', 'public'],

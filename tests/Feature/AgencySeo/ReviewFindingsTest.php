@@ -797,6 +797,45 @@ class ReviewFindingsTest extends TestCase
         $this->assertStringNotContainsString('- One', $html);
     }
 
+    public function test_a_report_only_shows_map_scans_from_its_own_period(): void
+    {
+        $this->maps([]);
+        app(GeoScanner::class)->buy((int) $this->agency()->id, $this->business(), (int) $this->ctx['relationship']->id,
+            ['keyword' => 'booth', 'size' => 3, 'radius' => 5, 'lat' => 1.0, 'lng' => 1.0], 18_000, 'now');
+
+        $this->assertArrayHasKey('booth', \App\Library\AgencySeo\GeoTrends::series((int) $this->business()->id));
+        $this->assertSame([], \App\Library\AgencySeo\GeoTrends::series((int) $this->business()->id, 12, now()->startOfMonth()->subMonth()));
+    }
+
+    public function test_disabled_post_and_reply_preparation_prepare_nothing_of_that_kind(): void
+    {
+        AgencySeoSetting::query()->create(['agency_workspace_id' => $this->agency()->id, 'policies' => ['post_preparation' => 'disabled', 'reply_preparation' => 'disabled']]);
+        GbpPublishItem::create(['business_id' => $this->business()->id, 'kind' => GbpPublishItem::KIND_REVIEW_REPLY, 'status' => GbpPublishItem::STATUS_DRAFT,
+            'source' => 'manual', 'body' => 'Thank you.', 'review_resource_name' => 'r/1', 'review_rating' => 5, 'business_google_location_id' => $this->googleBinding()]);
+
+        $this->refresh();
+
+        $this->assertSame(0, AgencySeoContent::query()->where('type', 'gbp_post')->count());
+        $this->assertTrue(AgencySeoContent::query()->exists(), 'Other content continues.');
+        $this->assertSame(0, AgencySeoTask::query()->where('rule_id', 'REV-REPLY')->count());
+    }
+
+    public function test_tasks_waiting_for_a_person_do_not_take_places_in_the_verification_batch(): void
+    {
+        $this->refresh();
+        $task = $this->contentTask('gbp_post');
+        $task->update(['status' => TaskStatus::Blocked, 'executed_at' => now()]);
+        $this->travel(1)->hours();
+        $read = 0;
+        DB::listen(function ($query) use (&$read) {
+            $read += (int) str_contains($query->sql, 'update `agency_seo_tasks`');
+        });
+
+        app(TaskRunner::class)->verify();
+
+        $this->assertSame(0, $read);
+    }
+
     private function googleBinding(): int
     {
         $this->googleProfile();

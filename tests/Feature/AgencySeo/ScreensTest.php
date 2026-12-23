@@ -98,7 +98,7 @@ class ScreensTest extends TestCase
 
         auth()->logout();
         $this->get($url)->assertOk()->assertSee('Snap Booth Co')->assertSee('not measured');
-        $this->get(substr($url, 0, -1).'0')->assertNotFound();
+        $this->get(substr($url, 0, -1).(str_ends_with($url, '0') ? '1' : '0'))->assertNotFound();
 
         app(\App\Library\Workspace\AgencyClientRelationshipManager::class)->terminate((int) $this->ctx['agencyOwner']->user_id, $this->ctx['relationship'], 'Ended');
         $this->get($url)->assertNotFound();
