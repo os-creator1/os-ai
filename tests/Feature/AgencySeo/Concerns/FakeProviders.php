@@ -83,8 +83,15 @@ final class FakeGbpProfile implements GbpProfileClient
 
     public array $writes = [];
 
+    /** 'read' = reads fail once something was written; 'patch' = one write is applied but its answer is lost. */
+    public ?string $failure = null;
+
     public function profile(string $accessToken, string $location): array
     {
+        if ($this->failure === 'read' && $this->writes !== []) {
+            throw new \RuntimeException('rate limited');
+        }
+
         return $this->profile;
     }
 
@@ -99,6 +106,10 @@ final class FakeGbpProfile implements GbpProfileClient
                 $fields['categories']['additionalCategories'][$i]['displayName'] = 'Photo booth rental service';
             }
             $this->profile = array_merge($this->profile, $fields);
+        }
+        if ($this->failure === 'patch') {
+            $this->failure = null;
+            throw new \RuntimeException('timed out');
         }
 
         return $this->profile;

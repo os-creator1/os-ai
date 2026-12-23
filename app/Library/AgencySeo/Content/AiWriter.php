@@ -17,8 +17,8 @@ use App\Models\Workspace;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Optional paid rewrite of a template draft through the existing AI gateway (workspace budget, per-request cap) and the
- * agency's own authorization and monthly maximum. The model is given only recorded facts; a result that states
+ * Optional paid rewrite of a template draft through the existing AI gateway (the agency's budget, attributed to the
+ * client; per-request cap) and the agency's own authorization and monthly maximum. The model is given only recorded facts; a result that states
  * something MotionGrove cannot back (ArticleClaimGuard) or adds a link is thrown away and the template kept.
  */
 final class AiWriter
@@ -52,8 +52,8 @@ final class AiWriter
         ];
 
         try {
-            $text = $this->spend->run((int) $agency->id, $business, SpendGate::AI_CONTENT, $estimate, 'ai:'.$content->uid, function (SpendMeter $meter) use ($business, $route, $messages, $article, $content) {
-                $result = $this->gateway->complete(AiRequest::forWorkspace($business->workspace, $business, AiUsageCategory::SeoContent, AiLane::Product, $route,
+            $text = $this->spend->run((int) $agency->id, $business, SpendGate::AI_CONTENT, $estimate, 'ai:'.$content->uid, function (SpendMeter $meter) use ($agency, $business, $route, $messages, $article, $content) {
+                $result = $this->gateway->complete(AiRequest::forWorkspace($agency, $business, AiUsageCategory::SeoContent, AiLane::Product, $route,
                     $messages, $article ? 3000 : 600, 'agency-seo:'.$content->uid, null));
                 if (! $result->ok) {
                     if (($charged = (int) ($result->ledgerEntry?->actual_cost_microusd ?? 0)) > 0) {

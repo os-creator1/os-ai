@@ -721,6 +721,56 @@ class ReviewFindingsTest extends TestCase
         $this->assertSame(['visits' => 1, 'enquiries' => 0, 'bookings' => 1], $counts);
     }
 
+    public function test_an_accepted_google_change_is_recorded_even_when_the_read_back_fails(): void
+    {
+        $fake = $this->googleProfile();
+        config(['agency_seo.gbp_writes.enabled' => true]);
+        $fake->profile['profile'] = ['description' => 'Booths.'];
+        $this->refresh();
+        $fake->failure = 'read';
+
+        $task = $this->approve($this->task('GBP-DESCRIPTION'));
+
+        $this->assertSame(TaskStatus::Scheduled, $task->status, (string) $task->failure_reason);
+        $this->assertSame(['before' => 'Booths.'], $task->rollback);
+        $fake->failure = null;
+        app(TaskRunner::class)->verify();
+        $this->assertSame(TaskStatus::Verified, $task->fresh()->status);
+    }
+
+    public function test_a_google_change_whose_answer_was_lost_is_not_reported_as_failed(): void
+    {
+        $fake = $this->googleProfile();
+        config(['agency_seo.gbp_writes.enabled' => true]);
+        $fake->profile['profile'] = ['description' => 'Booths.'];
+        $this->refresh();
+        $fake->failure = 'patch';
+        $task = $this->approve($this->task('GBP-DESCRIPTION'));
+        $this->travel(10)->minutes();
+
+        app(TaskRunner::class)->sweep();
+
+        $this->assertSame(TaskStatus::Verified, $task->fresh()->status, (string) $task->fresh()->failure_reason);
+        $this->assertSame(['before' => 'Booths.'], $task->fresh()->rollback);
+        $this->assertCount(1, $fake->writes, 'Sent once.');
+    }
+
+    public function test_agency_authorized_drafting_uses_the_agencys_ai_budget_for_a_client_without_a_plan(): void
+    {
+        $fake = new \App\Library\Ai\Providers\FakeAiCompletionClient;
+        $this->app->instance(\App\Library\Ai\Contracts\AiCompletionClient::class, $fake);
+        config(['services.openai.active' => true, 'agency_seo.ai_content.enabled' => true]);
+        $fake->setDefaultResult(\App\Library\Ai\AiCompletionResult::success(content: 'Photo booth hire for your next event. Ask us about dates.', providerModel: 'fake', inputTokens: 100, outputTokens: 20));
+        app(SpendGate::class)->authorize($this->owner(), $this->agency(), $this->ctx['clientBusiness'], SpendGate::AI_CONTENT, [], 2_000_000);
+
+        $this->refresh();
+
+        $entry = DB::table('ai_usage_ledger')->first();
+        $this->assertNotNull($entry, 'The client has no plan of its own.');
+        $this->assertSame([(int) $this->agency()->id, (int) $this->business()->id], [(int) $entry->workspace_id, (int) $entry->business_id]);
+        $this->assertTrue(AgencySeoContent::query()->where('source', 'ai')->exists());
+    }
+
     private function googleBinding(): int
     {
         $this->googleProfile();

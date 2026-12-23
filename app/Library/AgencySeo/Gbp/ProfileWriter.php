@@ -7,6 +7,7 @@ use App\Library\AgencySeo\ExecutionRefused;
 use App\Library\AgencySeo\TaskStatus;
 use App\Models\AgencySeoTask;
 use App\Models\Business;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Sends ONE approved profile change to Google, then reads it back. Nothing is sent when the field no longer holds what
@@ -38,9 +39,15 @@ final class ProfileWriter
 
         try {
             if ($field === 'appointment') {
-                if (array_filter($this->client->actionLinks($token, $location), fn ($l) => ($l['placeActionType'] ?? '') === 'APPOINTMENT')) {
+                $existing = array_values(array_filter($this->client->actionLinks($token, $location), fn ($l) => ($l['placeActionType'] ?? '') === 'APPOINTMENT'));
+                if ($existing) {
+                    // An earlier attempt of this task sent it and lost the answer.
+                    if (($task->rollback['sending'] ?? false) && ($existing[0]['uri'] ?? null) === $value) {
+                        return $this->result($task, $token, $location, $value, ['link' => $existing[0]['name'] ?? null]);
+                    }
                     throw new ExecutionRefused('The profile already has a booking link now. Nothing was changed.');
                 }
+                $task->update(['rollback' => ['sending' => true]]);
                 $link = $this->client->createActionLink($token, $location, (string) $value);
 
                 return $this->result($task, $token, $location, $value, ['link' => $link['name'] ?? null]);
@@ -48,10 +55,17 @@ final class ProfileWriter
 
             $profile = $this->client->profile($token, $location);
             $before = $this->read($profile, $field);
+            $sent = $task->rollback ?? [];
+            if (array_key_exists('before', $sent) && $this->matches($token, $location, $field, $value)) {
+                // An earlier attempt of this task changed it and lost the answer.
+                return ['status' => TaskStatus::Verified, 'message' => 'Updated on Google and confirmed by reading it back.', 'rollback' => ['before' => $sent['before']]];
+            }
             if (ProfilePlanner::fingerprint($before) !== $task->payload['expected']) {
                 throw new ExecutionRefused('This was changed on Google after you approved it, so it was not overwritten. It will be re-checked.');
             }
             [$fields, $mask] = $this->write($token, $profile, $field, $value);
+            // Recorded before sending: whatever happens to the answer, the previous value is known.
+            $task->update(['rollback' => ['before' => $before]]);
             $this->client->patch($token, $location, $fields, $mask);
 
             return $this->result($task, $token, $location, $value, ['before' => $before]);
@@ -119,7 +133,15 @@ final class ProfileWriter
 
     private function result(AgencySeoTask $task, string $token, string $location, mixed $value, array $rollback): array
     {
-        return $this->matches($token, $location, $task->payload['field'], $value)
+        // Google has accepted the write by now. A read-back that fails must not lose it: it is checked again later.
+        try {
+            $visible = $this->matches($token, $location, $task->payload['field'], $value);
+        } catch (\Throwable $e) {
+            Log::warning('Agency SEO could not read a profile change back yet.', ['task' => $task->uid, 'exception' => $e::class]);
+            $visible = false;
+        }
+
+        return $visible
             ? ['status' => TaskStatus::Verified, 'message' => 'Updated on Google and confirmed by reading it back.', 'rollback' => $rollback]
             : ['status' => TaskStatus::Scheduled, 'message' => 'Sent to Google. Google has not shown the new value yet (it may be under review); it is re-checked automatically.', 'rollback' => $rollback];
     }
