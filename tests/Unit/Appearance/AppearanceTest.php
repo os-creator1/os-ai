@@ -7,14 +7,14 @@ use PHPUnit\Framework\TestCase;
 
 class AppearanceTest extends TestCase
 {
-    public function test_only_light_dark_and_system_are_supported(): void
+    public function test_only_light_dark_mocha_and_system_are_supported(): void
     {
-        $this->assertSame(['light', 'dark', 'system'], Appearance::values());
+        $this->assertSame(['light', 'dark', 'mocha', 'system'], Appearance::values());
     }
 
     public function test_supported_values_are_kept_and_everything_else_is_the_light_default(): void
     {
-        foreach (['light', 'dark', 'system'] as $value) {
+        foreach (['light', 'dark', 'mocha', 'system'] as $value) {
             $this->assertTrue(Appearance::isValid($value));
             $this->assertSame($value, Appearance::normalize($value));
         }
@@ -29,5 +29,15 @@ class AppearanceTest extends TestCase
     {
         $this->assertSame('light', Appearance::forUser(null));
         $this->assertSame('', Appearance::htmlClass(null));
+    }
+
+    public function test_mocha_is_the_dark_layout_plus_its_own_class(): void
+    {
+        $user = new \Illuminate\Foundation\Auth\User();
+        foreach (['light' => ['', 'light'], 'dark' => ['dark-layout', 'dark'], 'mocha' => ['dark-layout mocha-layout', 'mocha'], 'system' => ['', 'light']] as $value => [$class, $theme]) {
+            $user->appearance = $value;
+            $this->assertSame($class, Appearance::htmlClass($user), $value);
+            $this->assertSame($theme, Appearance::themeAttribute($user), $value);
+        }
     }
 }

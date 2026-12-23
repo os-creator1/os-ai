@@ -51,6 +51,23 @@
      styles so the tokens it re-derives win, and before the runtime theme blocks below. --}}
 <link rel="stylesheet" href="{{ asset('css/dark-surfaces.css') }}?v={{ @filemtime(public_path('css/dark-surfaces.css')) }}"/>
 
+{{-- Mocha: the warm espresso theme. It is Dark plus `mocha-layout`, so these two files only re-colour:
+     mocha-surfaces.css is generated from every dark rule (scripts/generate-mocha-theme.mjs) and mocha.css
+     holds the design tokens. Only a Mocha user downloads them with the page; anyone else gets them when the
+     appearance picker is touched (panels/appearance-boot), inserted before this <meta> so the order holds. --}}
+@php
+    $mochaSheets = array_map(
+        fn (string $sheet): string => asset($sheet).'?v='.@filemtime(public_path($sheet)),
+        ['css/mocha-surfaces.css', 'css/mocha.css'],
+    );
+@endphp
+@if (\App\Library\Appearance\Appearance::forUser(Auth::user()) === \App\Library\Appearance\Appearance::MOCHA)
+    @foreach ($mochaSheets as $mochaSheet)
+        <link rel="stylesheet" href="{{ $mochaSheet }}" data-mg-mocha/>
+    @endforeach
+@endif
+<meta name="mg-mocha-styles" content="{{ json_encode($mochaSheets) }}">
+
 {{-- Design System M2 §6.3: runtime platform theme override, applied
      before visible rendering. Fails safe to the compiled defaults above
      whenever no active preset exists or its token data is unusable. --}}
