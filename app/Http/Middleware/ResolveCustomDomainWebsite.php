@@ -16,7 +16,11 @@ use App\Models\Website;
 use App\Models\WebsiteDomain;
 use App\Models\WebsiteRevision;
 use Closure;
+use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pipeline\Pipeline;
+use Illuminate\Session\Middleware\StartSession;
+use Illuminate\View\Middleware\ShareErrorsFromSession;
 use Illuminate\Support\Facades\Cache;
 use Symfony\Component\HttpFoundation\Exception\SuspiciousOperationException;
 use Symfony\Component\HttpFoundation\Response;
@@ -108,6 +112,8 @@ class ResolveCustomDomainWebsite
         }
 
         if ($request->isMethod('POST') && $this->isWebsiteFormSubmission($request)) {
+            $this->useHostOnlySessionCookie();
+
             return $next($request);
         }
 
@@ -229,7 +235,35 @@ class ResolveCustomDomainWebsite
             return $this->notFound($domain->domain, $snapshot['website']['name'] ?? null);
         }
 
-        return $this->renderPage($domain, $website, $snapshot, $page);
+        // A page with the Website's own quote form needs a session: its CSRF token, and the "thanks" or validation
+        // messages after a submit. This middleware answers before the `web` group runs, so without it the token is
+        // empty and every real submission is refused (419). Pages without a form stay cookie-free.
+        $hasForm = collect($page['sections'] ?? [])->contains(fn ($section) => ($section['type'] ?? null) === 'form');
+
+        return $hasForm
+            ? $this->withSession($request, fn () => $this->renderPage($domain, $website, $snapshot, $page))
+            : $this->renderPage($domain, $website, $snapshot, $page);
+    }
+
+    private function withSession(Request $request, Closure $render): Response
+    {
+        $this->useHostOnlySessionCookie();
+
+        return app(Pipeline::class)
+            ->send($request)
+            ->through([
+                EncryptCookies::class,
+                AddQueuedCookiesToResponse::class,
+                StartSession::class,
+                ShareErrorsFromSession::class,
+            ])
+            ->then(fn () => $render());
+    }
+
+    /** A SESSION_DOMAIN naming the platform would make the browser reject the cookie on a customer's own domain. */
+    private function useHostOnlySessionCookie(): void
+    {
+        config(['session.domain' => null]);
     }
 
     private function renderPage(WebsiteDomain $domain, Website $website, array $snapshot, array $page): Response

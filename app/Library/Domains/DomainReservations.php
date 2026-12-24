@@ -57,19 +57,32 @@ final class DomainReservations
     {
         $row = DB::table('domain_reservations')->where('domain', $domain)->first();
 
-        if ($row === null) {
-            return;
+        if ($row !== null && ! $this->ownerExists($row)) {
+            DB::table('domain_reservations')->where('id', $row->id)->delete();
         }
+    }
 
-        $alive = match ($row->owner_type) {
+    private function ownerExists(object $row): bool
+    {
+        $domain = (string) $row->domain;
+
+        return match ($row->owner_type) {
             self::WEBSITE => DB::table('website_domains')->where('id', $row->owner_id)->where('domain', $domain)->exists(),
             self::WEBSITE_WWW => DB::table('website_domains')->where('id', $row->owner_id)->where('domain', preg_replace('/^www\./', '', $domain))->exists(),
             default => DB::table('agency_white_label_settings')->where('id', $row->owner_id)->where('app_domain', $domain)->exists(),
         };
+    }
 
-        if (! $alive) {
-            DB::table('domain_reservations')->where('id', $row->id)->delete();
-        }
+    /**
+     * Who currently holds this hostname, ignoring a stale row whose owner is gone (claim() purges those). Read only.
+     *
+     * @return ?array{owner_type: string, owner_id: int}
+     */
+    public function holder(string $domain): ?array
+    {
+        $row = DB::table('domain_reservations')->where('domain', strtolower(trim($domain)))->first();
+
+        return $row !== null && $this->ownerExists($row) ? ['owner_type' => (string) $row->owner_type, 'owner_id' => (int) $row->owner_id] : null;
     }
 
     public function isReserved(string $domain): bool
