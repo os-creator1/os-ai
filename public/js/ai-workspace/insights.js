@@ -109,3 +109,23 @@
         });
     });
 })();
+
+/* Agency AI Home: the question buttons narrow the client table that is already on the page. No request is made. */
+(function () {
+    'use strict';
+
+    var root = document.querySelector('[data-role="ai-agency-home"]');
+    if (!root) { return; }
+    root.addEventListener('click', function (e) {
+        var chip = e.target.closest ? e.target.closest('[data-client-filter]') : null;
+        if (!chip) { return; }
+        var key = chip.getAttribute('data-client-filter');
+        var shown = 0;
+        root.querySelectorAll('[data-client-filter]').forEach(function (b) { b.setAttribute('aria-pressed', b === chip ? 'true' : 'false'); });
+        root.querySelectorAll('[data-role="ai-agency-clients"] tbody tr').forEach(function (row) {
+            row.hidden = key !== 'all' && row.getAttribute('data-' + key) !== '1';
+            if (!row.hidden) { shown++; }
+        });
+        root.querySelector('[data-role="ai-agency-none"]').hidden = shown > 0;
+    });
+})();

@@ -4,6 +4,7 @@
 
     use App\Http\Controllers\Controller;
     use App\Library\Dashboard\AccountHomePresenter;
+    use App\Library\AiWorkspace\AgencyHomePresenter;
     use App\Library\AiWorkspace\AiHomePresenter;
     use App\Library\AiWorkspace\WorkspaceMode;
     use App\Library\Dashboard\BusinessHomePresenter;
@@ -61,6 +62,12 @@
                         'dashboard' => $dashboard,
                         'pageConfigs' => ['pageHeader' => false],
                     ]);
+                }
+
+                $agency = app(AgencyHomePresenter::class)->present($dashboard, $context, $user);
+
+                if ($agency !== null) {
+                    return view('customer.ai-workspace.agency', ['ai' => $agency, 'pageConfigs' => ['pageHeader' => false]]);
                 }
             }
 

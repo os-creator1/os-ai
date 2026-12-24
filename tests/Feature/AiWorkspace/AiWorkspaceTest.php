@@ -176,6 +176,25 @@ class AiWorkspaceTest extends TestCase
         $this->assertSame(0, $this->aiCalls());
     }
 
+    public function test_agency_ai_home_shows_only_this_agencys_clients(): void
+    {
+        ['agencyOwner' => $agency, 'agencyWorkspace' => $agencyWorkspace, 'clientBusiness' => $clientBusiness] = $this->createAgencyManagedClient(null, 'Managed Bakery', 'Managed Account');
+        [, $stranger] = $this->tenant(WorkspacePlanTier::Growth, 'Unrelated Florist', 'Unrelated Account');
+        $agency->user->forceFill(['workspace_mode' => WorkspaceMode::AI])->save();
+        $this->authenticateAs($agency);
+        $this->post(route('customer.context.account.switch'), ['workspace' => $agencyWorkspace->uid]);
+
+        $html = $this->get(route('user.home'))->assertOk()->getContent();
+        $this->assertStringContainsString('data-role="ai-agency-home"', $html);
+        $this->assertStringContainsString($clientBusiness->name, $html);
+        $this->assertStringNotContainsString('Unrelated Florist', $html);
+
+        $response = $this->commands()->assertOk();
+        $this->assertContains('client:' . $clientBusiness->uid, array_column($response->json('commands'), 'id'));
+        $this->assertStringNotContainsString($stranger->uid, $response->getContent());
+        $this->assertSame(0, $this->aiCalls());
+    }
+
     public function test_an_onboarding_panel_provider_replaces_the_built_in_checklist(): void
     {
         [$customer] = $this->bareTenant(WorkspacePlanTier::Growth, 'New Venue', 'New Account');

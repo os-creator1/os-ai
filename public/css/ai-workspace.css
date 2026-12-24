@@ -161,4 +161,6 @@
 }
 .aiw-insight[data-severity="critical"] { border-left: 3px solid var(--color-primary); padding-left: .65rem; }
 .aiw-snooze { width: auto; }
+.aiw-chip[aria-pressed="true"] { background: var(--color-primary-soft-bg); border-color: var(--color-primary); }
+.aiw-table form { margin: 0; }
 .aiw-insight details summary { cursor: pointer; }

@@ -2,6 +2,7 @@
 
 namespace App\Library\AiWorkspace;
 
+use App\Library\Dashboard\AgencyClientPortfolio;
 use App\Library\Dashboard\DashboardLinkGate;
 use App\Library\Dashboard\Home\HomeBookingReader;
 use App\Library\Navigation\ContextSwitcherPresenter;
@@ -10,8 +11,10 @@ use App\Library\Navigation\CustomerMenuBuilder;
 use App\Library\Navigation\CustomerShellComposer;
 use App\Library\Navigation\MenuEntitlements;
 use App\Library\Navigation\MenuItem;
+use App\Library\Workspace\AgencyClientRelationshipManager;
 use App\Models\Business;
 use App\Models\User;
+use App\Models\Workspace;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Throwable;
@@ -56,6 +59,7 @@ final class CommandRegistry
             $this->create($context, $user, $entitlements),
             $this->settings($context, $user, $entitlements),
             $this->switching($context),
+            $this->clients($context, $user),
         );
 
         $business = $context->isBusinessFrame() && $context->selectedWorkspace !== null
@@ -185,6 +189,32 @@ final class CommandRegistry
                 }
 
                 $out[] = $this->command('switch:' . $kind . ':' . ($option->businessUid ?? $option->workspaceUid), 'Switch', 'Switch to ' . $option->name, null, ['url' => $option->switchUrl, 'fields' => $fields], (string) $option->subtitle);
+            }
+        }
+
+        return $out;
+    }
+
+    /** An Agency's own clients: opening one is Agency "view as", which re-authorizes the request itself. */
+    private function clients(CustomerContext $context, User $user): array
+    {
+        $frame = $context->frameWorkspace();
+
+        if ($frame === null || $context->isViewingAsClient() || ! $context->hasAgencyShell() || ! Route::has('customer.workspaces.clients.view-as')) {
+            return [];
+        }
+
+        $agency = Workspace::query()->find($frame->id);
+
+        if ($agency === null || ! app(AgencyClientRelationshipManager::class)->actorHasAgencyAuthority((int) $user->id, $agency)) {
+            return [];
+        }
+
+        $out = [];
+
+        foreach (app(AgencyClientPortfolio::class)->activeClientsFor((int) $agency->id) as $client) {
+            if ($client->isSelectable()) {
+                $out[] = $this->command('client:' . $client->uid, 'Clients', 'Open client ' . $client->name, null, ['url' => route('customer.workspaces.clients.view-as', [$agency->uid, $client->workspaceUid], false), 'fields' => []], $client->workspaceName);
             }
         }
 
