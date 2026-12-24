@@ -64,6 +64,7 @@ class GbpPublishingController extends CustomerBaseController
             'done' => $items->whereIn('status', [GbpPublishItem::STATUS_PUBLISHED, GbpPublishItem::STATUS_FAILED, GbpPublishItem::STATUS_REJECTED])->take(30)->values(),
             'autopilot' => GbpAutopilotAuthorization::query()->where('business_id', $business->id)->whereNull('revoked_at')->get(),
             'hasBinding' => BusinessGoogleLocation::query()->where('business_id', $business->id)->exists(),
+            'selfManaged' => app(\App\Library\GbpAutopilot\SelfManaged::class)->available($business),
         ]);
     }
 

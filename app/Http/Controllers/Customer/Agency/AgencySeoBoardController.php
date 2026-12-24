@@ -59,6 +59,7 @@ class AgencySeoBoardController extends Controller
             'business' => $business,
             'month' => $month->format('Y-m'),
             'report' => $this->report->build($agency, $business, $month, $row['actions'] ?? []),
+            'gbp' => app(\App\Library\GbpAutopilot\Performance::class)->section($agency, $business, $month),
         ]);
     }
 

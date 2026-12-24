@@ -5,6 +5,7 @@ namespace App\Library\AgencySeo;
 use Illuminate\Support\Facades\DB;
 use App\Enums\Business\BusinessStatus;
 use App\Enums\Workspace\AgencyClientRelationshipStatus;
+use App\Library\GbpAutopilot\SelfManaged;
 use App\Library\ViewAs\ViewAsManager;
 use App\Library\Workspace\AgencyClientRelationshipManager;
 use App\Models\AgencyClientWorkspaceRelationship;
@@ -29,6 +30,10 @@ final class AgencySeoContext
         if ($business->status === BusinessStatus::Inactive) {
             return null;
         }
+        // A business managing its own Google profile (never stored; see SelfManaged).
+        if ($agencyWorkspaceId === (int) $business->workspace_id) {
+            return app(SelfManaged::class)->link($business);
+        }
 
         return AgencyClientWorkspaceRelationship::query()
             ->where('agency_workspace_id', $agencyWorkspaceId)
@@ -46,14 +51,25 @@ final class AgencySeoContext
         return $link?->agencyWorkspace;
     }
 
+    /**
+     * The workspace accountable for this business's Google automation: its agency, else the business's own workspace
+     * when it manages itself, else none.
+     */
+    public function managerFor(Business $business): ?Workspace
+    {
+        return $this->agencyFor($business) ?? (app(SelfManaged::class)->link($business) === null ? null : $business->workspace);
+    }
+
     public function eligible(Workspace $agency): bool
     {
-        return $this->relationships->agencyWorkspaceHasManagementEligibility($agency);
+        return $this->relationships->agencyWorkspaceHasManagementEligibility($agency)
+            || app(SelfManaged::class)->businesses($agency)->isNotEmpty();
     }
 
     public function hasAuthority(int $userId, Workspace $agency): bool
     {
-        return $this->relationships->actorHasAgencyAuthority($userId, $agency) && $this->eligible($agency);
+        return ($this->relationships->actorHasAgencyAuthority($userId, $agency) && $this->relationships->agencyWorkspaceHasManagementEligibility($agency))
+            || app(SelfManaged::class)->hasAuthority($userId, $agency);
     }
 
     /** Spending is the agency owner's alone, never while viewing as someone else. */
@@ -90,7 +106,7 @@ final class AgencySeoContext
     /** For pipelines that know only the Business (publisher, review sender): is its managing agency holding it? */
     public function businessPaused(Business $business): bool
     {
-        $agency = $this->agencyFor($business);
+        $agency = $this->managerFor($business);
 
         return $agency !== null && $this->paused((int) $agency->id, (int) $business->id);
     }

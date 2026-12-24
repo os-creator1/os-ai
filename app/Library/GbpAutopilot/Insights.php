@@ -137,4 +137,30 @@ final class Insights
 
         return array_slice(array_filter($seen, fn ($n) => $n >= 2), 0, 3, true);
     }
+
+    /**
+     * What MotionGrove does not do through the API, with what Google and the records show, and where to do it.
+     *
+     * @return list<array{title: string, detail: string, url: string}>
+     */
+    public function guided(Business $business): array
+    {
+        $manage = 'https://business.google.com/locations';
+        $rules = 'https://support.google.com/business/answer/3038177';
+        $audit = ProfileAudit::latest((int) $business->id);
+        $profile = (array) ($audit['profile'] ?? []);
+        $steps = [];
+        $title = (string) ($profile['title'] ?? '');
+        $steps[] = ['title' => 'Business name', 'url' => $rules, 'detail' => $title === '' ? 'Use the real-world name only, with no added keywords.'
+            : 'Google shows "'.$title.'"; your records say "'.$business->name.'". Change it on Google only if the real-world name differs.'];
+        $address = implode(', ', array_filter(array_merge((array) ($profile['storefrontAddress']['addressLines'] ?? []), [$profile['storefrontAddress']['locality'] ?? null])));
+        $steps[] = ['title' => 'Address and map pin', 'url' => $manage, 'detail' => ($address === '' ? 'No street address is shown.' : 'Google shows '.$address.'.').' Changing it can require re-verification.'];
+        $similar = array_values(array_filter((array) ($audit['similar'] ?? []), fn ($g) => ($g['place_id'] ?? '') !== '' && ($g['place_id'] ?? '') !== ($profile['metadata']['placeId'] ?? '')));
+        $steps[] = ['title' => 'Duplicate listings', 'url' => 'https://support.google.com/business/', 'detail' => $similar === [] ? 'No look-alike listing was found at the last read. Google has no API to merge or report duplicates.'
+            : 'Similar listings: '.implode('; ', array_map(fn ($g) => trim($g['title'].' '.$g['address']), array_slice($similar, 0, 3))).'. Check whether they are yours and ask Google to merge or remove them.'];
+        $steps[] = ['title' => 'Open or closed status, owners and verification', 'url' => $manage, 'detail' => 'Temporarily or permanently closed, managers and verification are changed by the owner on Google.'];
+        $steps[] = ['title' => 'Attributes that are not yes/no, and suggested edits from Google', 'url' => (string) ($profile['metadata']['mapsUri'] ?? $manage), 'detail' => 'Review these on Google; accepting or rejecting a suggested edit is the owner\'s decision.'];
+
+        return $steps;
+    }
 }

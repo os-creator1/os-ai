@@ -64,7 +64,7 @@ final class GoogleBusinessProfilePerformanceSummary
     }
 
     /** @param array<int, string> $metrics */
-    private static function total(array $series, array $metrics, CarbonImmutable $start, CarbonImmutable $end): ?int
+    public static function total(array $series, array $metrics, CarbonImmutable $start, CarbonImmutable $end): ?int
     {
         $sum = 0;
 

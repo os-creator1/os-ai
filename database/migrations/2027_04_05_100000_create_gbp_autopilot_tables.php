@@ -17,6 +17,7 @@ return new class extends Migration
             $t->json('options')->nullable();
             $t->unsignedBigInteger('updated_by_user_id')->nullable();
             $t->timestamps();
+            $t->string('alerted_hash', 40)->nullable();
             $t->unique(['agency_workspace_id', 'business_id'], 'gbp_settings_client');
         });
 

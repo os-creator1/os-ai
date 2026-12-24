@@ -343,7 +343,8 @@ class AgencySeoController extends Controller
     {
         $report = $reports->byToken($token) ?? abort(404);
 
-        return view('customer.agency.seo-report', ['report' => $report->data, 'public' => true, 'pdfUrl' => route('agency-seo.shared-report.pdf', [$token])]);
+        return view('customer.agency.seo-report', ['report' => $report->data, 'public' => true,
+            'gbp' => \App\Library\GbpAutopilot\Performance::forReport($report), 'pdfUrl' => route('agency-seo.shared-report.pdf', [$token])]);
     }
 
     private function business(Workspace $agency, string $uid): Business

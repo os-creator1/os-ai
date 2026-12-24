@@ -35,7 +35,10 @@ final class ChangeRequests
 
     private const TITLES = ['hours' => 'Change the opening hours on Google', 'special_hours' => 'Set special hours on Google',
         'gbp_description' => 'Change the Google business description', 'websiteUri' => 'Change the website link on Google',
-        'phone' => 'Change the phone number on Google', 'service_descriptions' => 'Update service descriptions on Google'];
+        'phone' => 'Change the phone number on Google', 'service_descriptions' => 'Update service descriptions on Google',
+        'primary_category' => 'Change the primary category on Google', 'category' => 'Add a category on Google',
+        'attributes' => 'Update business attributes on Google', 'service_area' => 'Change the service area on Google',
+        'appointment' => 'Set the booking link on Google'];
 
     public function __construct(private readonly AgencySeoContext $context, private readonly ProfileAudit $audit) {}
 
@@ -68,14 +71,15 @@ final class ChangeRequests
         $profile = (array) $audit['profile'];
         [$value, $expected, $current, $proposed] = $restoreOf !== null
             ? $this->restored($field, $input, $profile)
-            : $this->prepared($business, $field, $input, $profile);
+            : $this->prepared($business, $field, $input, $profile, $audit);
+        $extra = $field === 'appointment' && $expected !== null ? ['expected_link' => $expected] : [];
         if ($field !== 'service_descriptions' && $proposed === $current) {
             throw new ExecutionRefused('The profile already shows that.');
         }
 
         $subject = ($restoreOf !== null ? 'restore:' : 'request:').$field;
         $draft = ['current' => $current, 'proposed' => $proposed, 'cost' => 0, 'blocked' => false,
-            'payload' => ['location_id' => $audit['location_id'], 'field' => $field, 'value' => $value, 'expected' => ProfilePlanner::fingerprint($expected)]];
+            'payload' => ['location_id' => $audit['location_id'], 'field' => $field, 'value' => $value, 'expected' => ProfilePlanner::fingerprint($expected)] + $extra];
         $rule = Rulebook::get(self::RULE);
         $values = [
             'relationship_id' => $link->id, 'category' => $rule['category'], 'action_type' => 'gbp_profile', 'priority' => $rule['priority'],
@@ -141,9 +145,84 @@ final class ChangeRequests
     }
 
     /** @return array{0: mixed, 1: mixed, 2: mixed, 3: mixed} value to send, Google field it replaces, shown current, shown proposed */
-    private function prepared(Business $business, string $field, mixed $input, array $profile): array
+    private function prepared(Business $business, string $field, mixed $input, array $profile, array $audit): array
     {
         switch ($field) {
+            case 'primary_category':
+            case 'category':
+                $value = trim((string) $input);
+                $primary = $profile['categories']['primaryCategory']['displayName'] ?? null;
+                $additional = array_values(array_column((array) ($profile['categories']['additionalCategories'] ?? []), 'displayName'));
+                if ($primary === null || $value === '' || mb_strlen($value) > 100) {
+                    throw new ExecutionRefused('Give the category exactly as Google names it. The profile needs a primary category first.');
+                }
+                if ($field === 'primary_category') {
+                    return [$value, $profile['categories'], $primary, $value];
+                }
+                if ($value === $primary || in_array($value, $additional, true)) {
+                    throw new ExecutionRefused('The profile already lists that category.');
+                }
+                if (count($additional) >= 9) {
+                    throw new ExecutionRefused('Google allows nine additional categories and this profile has them all.');
+                }
+
+                return [$value, $profile['categories'], implode(', ', $additional) ?: '(none)', implode(', ', [...$additional, $value])];
+
+            case 'attributes':
+                $labels = array_column((array) ($audit['attributes']['available'] ?? []), 'label', 'name');
+                $set = (array) ($audit['attributes']['values'] ?? []);
+                $value = [];
+                foreach ((array) $input as $name => $on) {
+                    if (! isset($labels[$name])) {
+                        throw new ExecutionRefused('Google does not offer that attribute for this business.');
+                    }
+                    if (! array_key_exists($name, $set) || (bool) $set[$name] !== (bool) $on) {
+                        $value[$name] = (bool) $on;
+                    }
+                }
+                if ($value === []) {
+                    throw new ExecutionRefused('The profile already shows that.');
+                }
+                $seen = array_intersect_key($set, $value);
+                ksort($seen);
+                $show = fn (array $v): string => $v === [] ? '(not set)' : implode('; ', array_map(fn ($n, $on) => $labels[$n].': '.($on ? 'yes' : 'no'), array_keys($v), $v));
+
+                return [$value, $seen, $show($seen), $show($value)];
+
+            case 'service_area':
+                if (empty($profile['serviceArea']['businessType'])) {
+                    throw new ExecutionRefused('This profile has no service area yet. Set one up on Google first, then it can be edited here.');
+                }
+                $value = [];
+                foreach (array_slice((array) $input, 0, 21) as $place) {
+                    $name = trim((string) ($place['name'] ?? ''));
+                    $id = trim((string) ($place['place_id'] ?? ''));
+                    if ($name === '' && $id === '') {
+                        continue;
+                    }
+                    if ($name === '' || preg_match('/^[A-Za-z0-9_\-]{10,200}$/', $id) !== 1) {
+                        throw new ExecutionRefused('Each area needs its name and its Google Place ID.');
+                    }
+                    $value[] = ['placeName' => mb_substr($name, 0, 120), 'placeId' => $id];
+                }
+                if ($value === [] || count($value) > 20) {
+                    throw new ExecutionRefused('Give between 1 and 20 areas.');
+                }
+                $current = (array) ($profile['serviceArea']['places']['placeInfos'] ?? []);
+                $names = fn (array $v): string => implode(', ', array_column($v, 'placeName')) ?: '(none)';
+
+                return [$value, $profile['serviceArea'], $names($current), $names($value)];
+
+            case 'appointment':
+                $value = trim((string) $input);
+                if (! str_starts_with($value, 'https://') || filter_var($value, FILTER_VALIDATE_URL) === false || strlen($value) > 2000) {
+                    throw new ExecutionRefused('Give the full https:// address of the booking page.');
+                }
+                $links = array_values(array_filter((array) ($audit['action_links'] ?? []), fn ($l) => ($l['placeActionType'] ?? '') === 'APPOINTMENT'));
+                $now = $links[0]['uri'] ?? null;
+
+                return [$value, $now, $now ?? '(none)', $value];
+
             case 'hours':
                 $current = (array) ($profile['regularHours']['periods'] ?? []);
                 $days = array_intersect_key((array) $input, array_flip(self::DAYS));

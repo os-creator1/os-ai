@@ -30,13 +30,25 @@ final class MediaRights
         return GbpMediaApproval::query()->where('business_id', $businessId)->where('decision', 'excluded')->pluck('website_asset_id')->map(fn ($v) => (int) $v)->all();
     }
 
-    /** The newest published photo recorded as approved for Google, preferring the one a draft chose. */
+    public const REUSE_AFTER_DAYS = 90;
+
+    /**
+     * The next approved photo for a post: the draft's own choice when it has not been used lately, else the approved
+     * photo used longest ago (never used first).
+     */
     public static function approvedPhoto(Business $business, ?int $preferred = null): ?WebsiteAsset
     {
         $approved = GbpMediaApproval::query()->where('business_id', $business->id)->where('decision', 'approved')->pluck('website_asset_id')->map(fn ($v) => (int) $v);
         $photos = self::photos($business)->filter(fn (WebsiteAsset $a): bool => $approved->contains((int) $a->id));
+        $used = GbpPublishItem::query()->where('business_id', $business->id)->where('kind', GbpPublishItem::KIND_POST)
+            ->where('status', '!=', GbpPublishItem::STATUS_REJECTED)->whereNotNull('website_asset_id')
+            ->groupBy('website_asset_id')->selectRaw('website_asset_id, max(created_at) as used_at')->pluck('used_at', 'website_asset_id');
+        $choice = $preferred === null ? null : $photos->firstWhere('id', $preferred);
+        if ($choice !== null && (! isset($used[$choice->id]) || \Illuminate\Support\Carbon::parse($used[$choice->id])->lt(now()->subDays(self::REUSE_AFTER_DAYS)))) {
+            return $choice;
+        }
 
-        return ($preferred === null ? null : $photos->firstWhere('id', $preferred)) ?? $photos->first();
+        return $photos->sortBy(fn (WebsiteAsset $a): string => (string) ($used[$a->id] ?? ''))->first();
     }
 
     /** The business's published gallery photos, newest first. */

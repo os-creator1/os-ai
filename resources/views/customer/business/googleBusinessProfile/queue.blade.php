@@ -35,6 +35,9 @@
             <h1 class="h3 mb-50">Google posts and replies</h1>
             <p class="text-muted mb-0">A fresh photo post every week, your website photos on your Google profile, and a reply to every review. We draft them; nothing goes to Google until you approve it.</p>
         </div>
+        @if($canManage && ($selfManaged ?? false))
+            <x-button :href="route('customer.workspaces.businesses.gbp-automation.show', [$workspaceUid, $businessUid])" variant="secondary" class="mt-1">Automation settings</x-button>
+        @endif
         @if($enabled && $canManage && $hasBinding)
             <form method="POST" action="{{ $route('draft') }}" class="mt-1">
                 @csrf

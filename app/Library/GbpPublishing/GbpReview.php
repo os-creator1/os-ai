@@ -15,6 +15,8 @@ final class GbpReview
         /** Google's moderation of our reply: PENDING, APPROVED, REJECTED, or null when not reported. */
         public readonly ?string $replyState = null,
         public readonly ?string $replyViolation = null,
+        /** When the review was written (ISO 8601), when Google says. */
+        public readonly ?string $createdAt = null,
     ) {
     }
 }

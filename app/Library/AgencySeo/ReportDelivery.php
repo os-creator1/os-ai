@@ -59,7 +59,7 @@ final class ReportDelivery
             }
             try {
                 $url = route('agency-seo.shared-report', [$this->reports->share($report)]);
-                Mail::to($auth->terms['recipients'])->send(new AgencySeoReportMail($report->data, $url, ReportPdf::render($report->data)));
+                Mail::to($auth->terms['recipients'])->send(new AgencySeoReportMail($report->data, $url, ReportPdf::render($report->data + ['gbp' => \App\Library\GbpAutopilot\Performance::forReport($report)])));
                 $sent++;
                 $auth->update(['last_run_at' => now(), 'last_error' => null]);
                 ActivityLog::record((int) $agency->id, (int) $business->id, 'report_sent', 'Emailed the '.$month.' report for '.$business->name.'.', ['actor_user_id' => $auth->approved_by_user_id]);

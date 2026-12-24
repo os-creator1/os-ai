@@ -53,12 +53,23 @@ final class ProfileWriter
         $value = $field === 'gbp_description' && $task->edited ? (string) $task->proposed_value['v'] : $task->payload['value'];
 
         try {
+            if ($field === 'attributes') {
+                return $this->sendAttributes($task, $token, $location, (array) $value);
+            }
             if ($field === 'appointment') {
                 $existing = array_values(array_filter($this->client->actionLinks($token, $location), fn ($l) => ($l['placeActionType'] ?? '') === 'APPOINTMENT'));
                 if ($existing) {
                     // An earlier attempt of this task sent it and lost the answer.
                     if (($task->rollback['sending'] ?? false) && ($existing[0]['uri'] ?? null) === $value) {
                         return $this->result($task, $token, $location, $value, ['link' => $existing[0]['name'] ?? null]);
+                    }
+                    // A requested replacement of the link the person saw.
+                    $expected = $task->payload['expected_link'] ?? null;
+                    if ($expected !== null && ($existing[0]['uri'] ?? null) === $expected && isset($existing[0]['name'])) {
+                        $task->update(['rollback' => ['link' => $existing[0]['name'], 'before' => $expected]]);
+                        $this->client->updateActionLink($token, $existing[0]['name'], (string) $value);
+
+                        return $this->result($task, $token, $location, $value, ['link' => $existing[0]['name'], 'before' => $expected]);
                     }
                     throw new ExecutionRefused('The profile already has a booking link now. Nothing was changed.');
                 }
@@ -116,6 +127,16 @@ final class ProfileWriter
         $undo = $task->rollback ?? [];
         $field = $task->payload['field'];
         try {
+            if ($field === 'attributes') {
+                $this->client->updateAttributes($token, $location, array_map('boolval', (array) ($undo['before'] ?? [])));
+
+                return 'The earlier attribute values were sent back to Google.';
+            }
+            if ($field === 'appointment' && isset($undo['before'])) {
+                $this->client->updateActionLink($token, (string) $undo['link'], (string) $undo['before']);
+
+                return 'The previous booking link was put back.';
+            }
             if ($field === 'appointment') {
                 $this->client->deleteActionLink($token, (string) ($undo['link'] ?? ''));
 
@@ -188,6 +209,11 @@ final class ProfileWriter
         if ($field === 'appointment') {
             return in_array($value, array_column($this->client->actionLinks($token, $location), 'uri'), true);
         }
+        if ($field === 'attributes') {
+            $now = $this->client->attributes($token, $location)['values'] ?? [];
+
+            return array_diff_assoc(array_map('intval', (array) $value), array_map('intval', $now)) === [];
+        }
         $profile = $this->client->profile($token, $location);
 
         return match ($field) {
@@ -196,6 +222,8 @@ final class ProfileWriter
             'phone' => preg_replace('/\D/', '', (string) ($profile['phoneNumbers']['primaryPhone'] ?? '')) === preg_replace('/\D/', '', (string) $value),
             'hours' => ProfilePlanner::fingerprint($profile['regularHours']['periods'] ?? []) === ProfilePlanner::fingerprint($value),
             'services' => array_diff($value, array_map(fn ($i) => $i['freeFormServiceItem']['label']['displayName'] ?? '', (array) ($profile['serviceItems'] ?? []))) === [],
+            'primary_category' => ($profile['categories']['primaryCategory']['displayName'] ?? null) === $value,
+            'service_area' => ProfilePlanner::fingerprint($profile['serviceArea']['places']['placeInfos'] ?? []) === ProfilePlanner::fingerprint($value),
             'category' => in_array($value, array_column((array) ($profile['categories']['additionalCategories'] ?? []), 'displayName'), true),
             'special_hours' => ProfilePlanner::fingerprint($profile['specialHours']['specialHourPeriods'] ?? []) === ProfilePlanner::fingerprint($value),
             'service_descriptions' => array_diff(
@@ -214,7 +242,8 @@ final class ProfileWriter
             'hours' => $profile['regularHours'] ?? null,
             'services', 'service_descriptions' => $profile['serviceItems'] ?? null,
             'special_hours' => $profile['specialHours'] ?? null,
-            'category' => $profile['categories'] ?? null,
+            'category', 'primary_category' => $profile['categories'] ?? null,
+            'service_area' => $profile['serviceArea'] ?? null,
             default => throw new ExecutionRefused('This profile field is not supported.'),
         };
     }
@@ -229,7 +258,8 @@ final class ProfileWriter
             'hours' => ['regularHours', 'regularHours'],
             'services', 'service_descriptions' => ['serviceItems', 'serviceItems'],
             'special_hours' => ['specialHours', 'specialHours'],
-            'category' => ['categories', 'categories'],
+            'category', 'primary_category' => ['categories', 'categories'],
+            'service_area' => ['serviceArea', 'serviceArea'],
             default => throw new ExecutionRefused('This profile field is not supported.'),
         };
     }
@@ -249,15 +279,47 @@ final class ProfileWriter
             ], $value)),
             'special_hours' => ['specialHourPeriods' => $value],
             'service_descriptions' => $this->described($profile, $value),
+            // Only the list of places changes; the business type and region stay as they are.
+            'service_area' => ['places' => ['placeInfos' => $value]] + (array) ($profile['serviceArea'] ?? []),
+            'primary_category' => [
+                'primaryCategory' => ['name' => $this->categoryName($token, $profile, (string) $value)],
+                'additionalCategories' => array_values(array_map(fn ($c) => ['name' => $c['name']], array_filter(
+                    (array) ($profile['categories']['additionalCategories'] ?? []), fn ($c) => ($c['displayName'] ?? null) !== $value))),
+            ],
             'category' => [
                 'primaryCategory' => ['name' => $profile['categories']['primaryCategory']['name']],
                 'additionalCategories' => array_merge(
                     array_map(fn ($c) => ['name' => $c['name']], (array) ($profile['categories']['additionalCategories'] ?? [])),
-                    [['name' => $this->client->category($token, (string) $value, (string) ($profile['storefrontAddress']['regionCode'] ?? 'US'))
-                        ?? throw new ExecutionRefused('Google does not offer that category in this country.')]]),
+                    [['name' => $this->categoryName($token, $profile, (string) $value)]]),
             ],
         };
 
         return [[$key => $body], $mask];
+    }
+
+    private function categoryName(string $token, array $profile, string $displayName): string
+    {
+        return $this->client->category($token, $displayName, (string) ($profile['storefrontAddress']['regionCode'] ?? $profile['serviceArea']['regionCode'] ?? 'US'))
+            ?? throw new ExecutionRefused('Google does not offer the category "'.$displayName.'" in this country.');
+    }
+
+    private function sendAttributes(AgencySeoTask $task, string $token, string $location, array $values): array
+    {
+        $wanted = array_map('boolval', $values);
+        $now = $this->client->attributes($token, $location)['values'] ?? [];
+        $sent = $task->rollback ?? [];
+        if (array_key_exists('before', $sent) && $this->matches($token, $location, 'attributes', $wanted)) {
+            return ['status' => TaskStatus::Verified, 'message' => 'Updated on Google and confirmed by reading it back.', 'rollback' => $sent];
+        }
+        $seen = array_intersect_key($now, $wanted);
+        ksort($seen);
+        if (ProfilePlanner::fingerprint($seen) !== $task->payload['expected']) {
+            throw new ExecutionRefused('These attributes were changed on Google after you approved, so nothing was overwritten.');
+        }
+        // Only attributes that had a value can be put back.
+        $task->update(['rollback' => ['before' => $seen]]);
+        $this->client->updateAttributes($token, $location, $wanted);
+
+        return $this->result($task, $token, $location, $wanted, ['before' => $seen]);
     }
 }

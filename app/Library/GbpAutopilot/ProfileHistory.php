@@ -31,7 +31,8 @@ final class ProfileHistory
 
     /** Which change field a profile write of ours touches. */
     private const WRITTEN = ['gbp_description' => ['description'], 'websiteUri' => ['website'], 'phone' => ['phone'], 'hours' => ['hours'],
-        'special_hours' => ['special_hours'], 'services' => ['services'], 'service_descriptions' => ['services'], 'category' => ['additional_categories']];
+        'special_hours' => ['special_hours'], 'services' => ['services'], 'service_descriptions' => ['services'], 'category' => ['additional_categories'],
+        'primary_category' => ['primary_category', 'additional_categories'], 'service_area' => ['service_area'], 'attributes' => [], 'appointment' => []];
 
     public static function days(): int
     {

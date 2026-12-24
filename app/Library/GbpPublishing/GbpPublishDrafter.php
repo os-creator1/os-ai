@@ -10,6 +10,7 @@ use App\Library\GbpAutopilot\MediaRights;
 use App\Library\GbpAutopilot\ReplyComposer;
 use App\Library\GbpAutopilot\ReviewTriage;
 use App\Library\Website\Setup\ServiceAreaList;
+use App\Models\AgencySeoContent;
 use App\Models\Business;
 use App\Models\BusinessGoogleLocation;
 use App\Models\GbpPublishItem;
@@ -17,6 +18,7 @@ use App\Models\Notifications;
 use App\Models\QuestionnaireResponse;
 use App\Models\Website;
 use App\Models\WebsiteAsset;
+use App\Models\Workspace;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 
@@ -61,9 +63,10 @@ final class GbpPublishDrafter
     {
         $now ??= now();
         $created = 0;
+        $urgent = 0;
 
         $this->syncReplies($business, $binding, $reviews, $now);
-        $agency = app(AgencySeoContext::class)->agencyFor($business);
+        $agency = app(AgencySeoContext::class)->managerFor($business);
         $options = $agency === null ? GbpSettings::DEFAULTS : GbpSettings::options((int) $agency->id, (int) $business->id);
 
         // The same words on two reviews is worth a person's look before anything is said back.
@@ -93,12 +96,27 @@ final class GbpPublishDrafter
                     'review_text_expires_at' => $now->copy()->addDays($this->reviewTextDays()),
                 ]);
                 $created++;
+                $urgent += (int) $escalated;
             } catch (UniqueConstraintViolationException) {
                 // Already in the queue (any status): one item per review, ever.
             }
         }
 
+        if ($urgent > 0) {
+            $this->escalate($business, $agency, $urgent);
+        }
+
         return $created;
+    }
+
+    /** A low, sensitive or duplicated review is never left to run by itself: tell whoever is accountable. */
+    private function escalate(Business $business, ?Workspace $manager, int $count): void
+    {
+        $message = mb_substr($count.($count === 1 ? ' review needs' : ' reviews need').' your attention for '.$business->name.'. Read it before replying.', 0, 250);
+        foreach (array_unique(array_filter([(int) $business->customer_id, (int) ($manager?->owner_user_id ?? 0)])) as $userId) {
+            Notifications::create(['user_id' => $userId, 'notification_for' => 'customer', 'notification_type' => 'google_business_profile',
+                'message' => $message, 'mark_read' => 0]);
+        }
     }
 
     /**
@@ -168,6 +186,12 @@ final class GbpPublishDrafter
             ->exists();
 
         if ($recent) {
+            return 0;
+        }
+
+        // A business on the post calendar already gets its posts there.
+        if (AgencySeoContent::query()->where('business_id', $business->id)->where('type', 'gbp_post')
+            ->whereBetween('scheduled_for', [$now->copy()->subDays(7)->toDateString(), $now->copy()->addDays(7)->toDateString()])->exists()) {
             return 0;
         }
 

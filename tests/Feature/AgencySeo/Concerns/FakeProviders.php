@@ -145,6 +145,18 @@ final class FakeGbpProfile implements GbpProfileClient
         return $this->attributes;
     }
 
+    public function updateAttributes(string $accessToken, string $location, array $values): void
+    {
+        $this->writes[] = 'attributes';
+        $this->attributes['values'] = array_merge($this->attributes['values'] ?? [], $values);
+    }
+
+    public function updateActionLink(string $accessToken, string $name, string $uri): void
+    {
+        $this->writes[] = 'action_link';
+        $this->links = array_map(fn ($l) => $l['name'] === $name ? ['uri' => $uri] + $l : $l, $this->links);
+    }
+
     public function media(string $accessToken, string $parent): array
     {
         return ['count' => 3, 'newest' => now()->subYear()->toIso8601String()];

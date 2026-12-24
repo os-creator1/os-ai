@@ -1372,6 +1372,24 @@
             Route::post('/{itemUid}/update', 'Business\GbpPublishingController@update')->middleware('throttle:60,1')->name('update');
         });
 
+        // A business managing its own Google profile automation (docs/seo/GBP-AUTOPILOT.md).
+        Route::prefix('{workspaceUid}/businesses/{businessUid}/google-automation')->name('businesses.gbp-automation.')->group(function () {
+            Route::get('/', 'Business\GbpAutomationController@show')->name('show');
+            Route::middleware('throttle:60,1')->group(function () {
+                Route::post('/settings', 'Business\GbpAutomationController@settings')->name('settings');
+                Route::post('/pause', 'Business\GbpAutomationController@pause')->name('pause');
+                Route::post('/authorize', 'Business\GbpAutomationController@authorizeOperation')->name('authorize');
+                Route::post('/revoke', 'Business\GbpAutomationController@revoke')->name('revoke');
+                Route::post('/change', 'Business\GbpAutomationController@change')->name('change');
+                Route::post('/changes/{changeUid}/restore', 'Business\GbpAutomationController@restore')->name('restore');
+                Route::post('/changes/{changeUid}/acknowledge', 'Business\GbpAutomationController@acknowledge')->name('acknowledge');
+                Route::post('/offer', 'Business\GbpAutomationController@offer')->name('offer');
+                Route::post('/media', 'Business\GbpAutomationController@media')->name('media');
+                Route::post('/tasks/{taskUid}/approve', 'Business\GbpAutomationController@approve')->name('approve');
+                Route::post('/tasks/{taskUid}/reject', 'Business\GbpAutomationController@reject')->name('reject');
+            });
+        });
+
         /*
         |----------------------------------------------------------------------
         | Business Email (Settings → Email) — the Business's own connected
