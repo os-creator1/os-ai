@@ -24,7 +24,7 @@ class PlatformAnnouncement extends Model
     public const STATUS_EXPIRED = 'expired';
     public const STATUS_CANCELLED = 'cancelled';
 
-    public const CHANNELS = ['banner', 'notification', 'email'];
+    public const CHANNELS = ['banner', 'notification', 'email', 'push'];
     public const SEVERITIES = ['info', 'success', 'warning', 'critical'];
 
     protected $table = 'platform_announcements';

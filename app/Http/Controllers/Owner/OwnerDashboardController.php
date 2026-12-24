@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Owner;
 use App\Http\Controllers\Controller;
 use App\Library\OwnerApp\Accounts\OwnerAccountDetail;
 use App\Library\OwnerApp\Accounts\OwnerAccountDirectory;
+use App\Library\OwnerApp\Billing\SubscriptionPreview;
 use App\Library\OwnerApp\Health\OwnerHealth;
+use App\Library\OwnerApp\Insights\OwnerBusinessInsights;
 use App\Library\OwnerApp\OwnerAppException;
 use App\Library\OwnerApp\Stats\OwnerMetrics;
 use App\Library\PlatformOwner\AccountDeletion\PermanentlyDeletedAccounts;
@@ -63,6 +65,20 @@ class OwnerDashboardController extends Controller
         $data = $request->validate(['q' => ['nullable', 'string', 'max:120'], 'page' => ['nullable', 'integer', 'min:1']]);
 
         return response()->json(['data' => $directory->users($data['q'] ?? null, (int) ($data['page'] ?? 1))]);
+    }
+
+    public function insights(Request $request, OwnerBusinessInsights $insights): JsonResponse
+    {
+        return response()->json(['data' => $insights->report((int) $request->user()->id)]);
+    }
+
+    public function planPreview(Request $request, string $uid, SubscriptionPreview $preview): JsonResponse
+    {
+        $data = $request->validate(['tier' => ['required', 'in:core,growth,agency']]);
+        $workspace = \App\Models\Workspace::query()->where('uid', $uid)->first()
+            ?? throw new OwnerAppException('not_found', 'That account does not exist.', 404);
+
+        return response()->json(['data' => $preview->show($workspace, \App\Enums\Entitlement\WorkspacePlanTier::from($data['tier']))]);
     }
 
     public function health(OwnerHealth $health): JsonResponse

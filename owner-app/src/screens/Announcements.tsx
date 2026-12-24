@@ -30,7 +30,7 @@ const KINDS = [
   { value: 'workspace_owners', label: 'Account owners' }, { value: 'business_owners', label: 'Business owners' },
   { value: 'businesses', label: 'Businesses' }, { value: 'users', label: 'People' },
 ];
-const CHANNELS = ['banner', 'notification', 'email'];
+const CHANNELS = ['banner', 'notification', 'email', 'push'];
 const PLANS = ['core', 'growth', 'agency'];
 
 type Ref = { uid: string; label: string };
@@ -124,10 +124,10 @@ export function AnnouncementEditScreen({ navigation, route }: any) {
       ) : null}
       {delivery.length > 0 ? (
         <Card title="Delivery">
-          {delivery.map((d, i) => <Row key={d.channel} label={words(d.channel)} value={`${d.delivered} delivered · ${d.acknowledged} dismissed`} last={i === delivery.length - 1} />)}
+          {delivery.map((d, i) => <Row key={d.channel} label={words(d.channel)} value={d.channel === 'push' ? `${d.delivered} of ${d.targeted} people reached` : `${d.delivered} of ${d.targeted} delivered · ${d.acknowledged} dismissed`} last={i === delivery.length - 1} />)}
         </Card>
       ) : null}
-      <T v="small">Push notifications are not supported by the platform’s announcements yet.</T>
+      <T v="small">Push reaches only people signed in to the MotionGrove phone app with notifications allowed. Save the draft, then use Review and send to test, send or schedule.</T>
     </Screen>
   );
 }

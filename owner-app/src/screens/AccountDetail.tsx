@@ -37,9 +37,19 @@ function Body({ a, navigation }: { a: any; navigation: any }) {
         <Row label="Grant or change trial" onPress={() => act('owner_set_trial')} />
         <Row label="Temporary plan access" sub="Extra features, billing untouched" onPress={() => act('owner_temporary_plan_access')} />
         <Row label="Complimentary access" onPress={() => act('owner_complimentary_access')} />
+        {a.subscription?.live ? <Row label="Preview a paid plan change" sub="Read-only: nothing is changed at Stripe" onPress={() => navigation.navigate('PlanPreview', { uid: a.uid, name: a.name })} /> : null}
         <Row label="Change plan" sub="Only when Stripe is not billing" onPress={() => act('owner_change_plan')} />
         <Row label="Suspend, restore or unlock" onPress={() => act('owner_account_status')} />
         <Row label="Agency assignment" sub={a.agency?.managed_by ? `Managed by ${a.agency.managed_by.name}` : a.agency?.managed_clients ? `${a.agency.managed_clients} client accounts` : 'Not managed by an agency'} onPress={() => act('owner_agency_link')} last />
+      </Card>
+
+      <Card title="Services">
+        {a.services.map((s: any, i: number) => (
+          <Row key={s.key} label={s.label} last={i === a.services.length - 1}
+            sub={`Default: on · Override: ${s.override ? `off${s.expires_at ? ` until ${when(s.expires_at)}` : ''}` : 'none'}${s.reason ? ` · ${s.reason}` : ''}`}
+            right={<Badge text={s.effective ? 'On' : 'Off'} tone={s.effective ? 'ok' : 'neutral'} />}
+            onPress={() => act('owner_set_service', { service: s.key }, `${s.label} · ${a.name}`)} />
+        ))}
       </Card>
 
       <Card title="Modules">

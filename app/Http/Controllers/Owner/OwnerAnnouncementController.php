@@ -36,8 +36,8 @@ class OwnerAnnouncementController extends Controller
     {
         $a = $this->find($uid);
         $delivery = PlatformAnnouncementReceipt::query()->where('announcement_id', $a->id)
-            ->selectRaw('channel, count(delivered_at) as delivered, count(dismissed_at) as dismissed')->groupBy('channel')->get()
-            ->map(fn ($r) => ['channel' => $r->channel, 'delivered' => (int) $r->delivered, 'acknowledged' => (int) $r->dismissed]);
+            ->selectRaw('channel, count(*) as targeted, count(delivered_at) as delivered, count(dismissed_at) as dismissed')->groupBy('channel')->get()
+            ->map(fn ($r) => ['channel' => $r->channel, 'targeted' => (int) $r->targeted, 'delivered' => (int) $r->delivered, 'acknowledged' => (int) $r->dismissed]);
 
         return response()->json(['data' => $this->present($a) + ['delivery' => $delivery]]);
     }

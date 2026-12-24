@@ -4,12 +4,16 @@ namespace App\Library\OwnerApp\Actions\Types;
 
 use App\Library\OwnerApp\Actions\ActionPlan;
 use App\Library\OwnerApp\Actions\OwnerAction;
+use App\Jobs\PlatformAutomation\SendAnnouncementTestPush;
+use App\Library\Mobile\MobileRecipients;
 use App\Library\OwnerApp\OwnerAppException;
 use App\Library\PlatformAutomation\Announcements\PlatformAnnouncementAudience;
 use App\Library\PlatformAutomation\Announcements\PlatformAnnouncementManager;
 use App\Models\PlatformAnnouncement;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * Publish, schedule or cancel an announcement through the one canonical announcement manager. The preview shows the
@@ -38,7 +42,8 @@ class AnnouncementAction implements OwnerAction
 
     public function rules(): array
     {
-        return ['announcement' => ['required', 'uuid'], 'op' => ['required', 'in:publish,schedule,cancel'], 'publish_at' => ['nullable', 'date', 'required_if:op,schedule']];
+        return ['announcement' => ['required', 'uuid'], 'op' => ['required', 'in:publish,schedule,cancel,test'], 'publish_at' => ['nullable', 'date', 'required_if:op,schedule'],
+            'test_email' => ['nullable', 'email', 'required_if:op,test']];
     }
 
     public function plan(User $owner, array $args): ActionPlan
@@ -47,6 +52,15 @@ class AnnouncementAction implements OwnerAction
             ?? throw new OwnerAppException('not_found', 'That announcement does not exist.', 404);
         $op = $args['op'];
         $status = $a->effectiveStatus()->value;
+        $push = in_array('push', (array) $a->channels, true);
+
+        if ($push && $op !== 'cancel' && ! config('mobile.push.enabled')) {
+            throw new OwnerAppException('refused', 'Phone notifications are turned off on the server (MOBILE_PUSH_ENABLED). Remove the push channel or turn them on.');
+        }
+
+        if ($op === 'test') {
+            return $this->testPlan($a, (string) $args['test_email']);
+        }
 
         if ($op !== 'cancel' && ! in_array($status, ['draft', 'scheduled'], true)) {
             throw new OwnerAppException('refused', 'Only a draft or scheduled announcement can be sent.');
@@ -81,6 +95,7 @@ class AnnouncementAction implements OwnerAction
                 ['label' => 'Message', 'value' => $a->body],
                 ['label' => 'Shown as', 'value' => implode(', ', (array) $a->channels) . ' · ' . $a->severity],
                 ['label' => $op === 'cancel' ? 'Audience' : 'Reaches now', 'value' => $recipients . ' people'],
+                $push && $op !== 'cancel' ? ['label' => 'With a phone that can be notified', 'value' => $this->reachableByPush((array) $a->audience) . ' of them'] : null,
                 $publishAt ? ['label' => 'Publishes', 'value' => $publishAt->utc()->format('M j, Y H:i') . ' UTC'] : null,
                 $a->expires_at ? ['label' => 'Expires', 'value' => $a->expires_at->format('M j, Y H:i') . ' UTC'] : null,
             ])),
@@ -112,5 +127,48 @@ class AnnouncementAction implements OwnerAction
                 return 'Announcement cancelled.';
             },
         );
+    }
+
+    /** One person, one push marked as a test. It does not publish the announcement or count as a delivery. */
+    private function testPlan(PlatformAnnouncement $a, string $email): ActionPlan
+    {
+        if (! in_array('push', (array) $a->channels, true)) {
+            throw new OwnerAppException('refused', 'A test sends a phone notification, and this announcement has no push channel.');
+        }
+
+        $user = User::query()->where('email', $email)->first()
+            ?? throw new OwnerAppException('refused', 'No user has that email address.');
+        $devices = app(MobileRecipients::class)->pushDevicesFor($user);
+
+        if ($devices->isEmpty()) {
+            throw new OwnerAppException('refused', 'That person has no phone signed in with notifications allowed.');
+        }
+
+        return new ActionPlan(
+            title: 'Send a test of "' . $a->title . '"',
+            lines: [
+                ['label' => 'To', 'value' => $user->email . ' (' . $devices->count() . ' phone(s))'],
+                ['label' => 'Notification title', 'value' => '[Test] ' . $a->title],
+                ['label' => 'Notification text', 'value' => mb_substr($a->body, 0, 240)],
+            ],
+            warnings: [],
+            state: ['updated' => $a->updated_at?->getTimestamp(), 'devices' => $devices->pluck('id')->all()],
+            before: [],
+            after: ['test_sent_to' => $user->uid],
+            subjectType: 'announcement',
+            subjectRef: $a->uid,
+            apply: function () use ($a, $user): string {
+                // Queued after commit: the provider is never called inside the confirming transaction.
+                SendAnnouncementTestPush::dispatch($a->id, (int) $user->id, (string) Str::uuid())->afterCommit();
+
+                return 'Test notification queued.';
+            },
+        );
+    }
+
+    private function reachableByPush(array $audience): int
+    {
+        return DB::table('mobile_devices')->whereNotNull('push_token')->where('push_token', '!=', '')
+            ->whereIn('user_id', PlatformAnnouncementAudience::query($audience))->distinct()->count('user_id');
     }
 }

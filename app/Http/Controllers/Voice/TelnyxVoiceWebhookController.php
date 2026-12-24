@@ -61,6 +61,11 @@ final class TelnyxVoiceWebhookController extends Controller
             return response()->json(['status' => 'rejected'], 400);
         }
 
+        // The carrier's cost for a leg changes no call state.
+        if ($type === 'call.cost') {
+            return response()->json(['status' => app(\App\Library\Voice\VoiceCallCostRecorder::class)->record($eventId, $payload, is_string($data['occurred_at'] ?? null) ? $data['occurred_at'] : null)], 200);
+        }
+
         // Browser (WebRTC) calls have two legs and need commands (dial contact, bridge): their rows are handled by the
         // orchestrator; every other event is untouched and goes to the ordinary recorder below.
         $occurredAt = is_string($data['occurred_at'] ?? null) ? $data['occurred_at'] : null;

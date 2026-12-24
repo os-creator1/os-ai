@@ -24,7 +24,8 @@ const LABELS: Record<string, string> = {
   trial_accounts: 'Trial accounts', expiring_trials: 'Trials expiring', new_registrations: 'New registrations', conversion_rate: 'Trial conversion',
   cancellations: 'Cancellations', failed_payments: 'Failed payments', churn_rate: 'Churn', active_businesses: 'Active businesses',
   active_users: 'Active users', agency_accounts: 'Agency accounts', ai_cost: 'AI cost', ai_requests: 'AI requests', sms_cost: 'SMS cost',
-  call_count: 'Calls', call_minutes: 'Call minutes', call_cost: 'Call cost', gross_margin: 'Gross margin (partial)',
+  call_count: 'Calls', call_minutes: 'Call minutes', call_cost: 'Voice cost', other_provider_cost: 'Other provider cost',
+  number_rental_monthly: 'Number rental (monthly)', gross_margin: 'Estimated gross contribution',
 };
 
 export function OverviewScreen({ navigation }: any) {
@@ -53,6 +54,9 @@ export function OverviewScreen({ navigation }: any) {
           <View style={{ flex: 1 }}><Field label="To (YYYY-MM-DD)" value={to} onChangeText={setTo} /></View>
         </View>
       ) : null}
+      <Card>
+        <Row label="Business insights" sub="Who needs attention, onboarding and adoption" onPress={() => navigation.navigate('Insights')} last />
+      </Card>
       {load.data ? <Body data={load.data} open={open} /> : null}
     </Screen>
   );
@@ -81,7 +85,7 @@ function Body({ data, open }: { data: any; open: (key: string, m: Metric, data: 
       <T v="small">ACCOUNTS</T>
       {tiles(data.accounts, ['trial_accounts', 'expiring_trials', 'new_registrations', 'conversion_rate', 'cancellations', 'failed_payments', 'churn_rate', 'active_businesses', 'active_users', 'agency_accounts'])}
       <T v="small">USAGE AND PROFITABILITY</T>
-      {tiles(data.usage, ['ai_cost', 'ai_requests', 'sms_cost', 'call_count', 'call_minutes', 'call_cost'])}
+      {tiles(data.usage, ['ai_cost', 'sms_cost', 'call_cost', 'other_provider_cost', 'number_rental_monthly', 'ai_requests', 'call_count', 'call_minutes'])}
       {tiles(data.profitability, ['gross_margin'])}
       <Card title="AI cost per day">
         <BarChart points={data.series.ai_cost_microusd} format={(v) => micro(v)} />

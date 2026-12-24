@@ -108,6 +108,7 @@ final class ProtectedAccountRecords
             'legal_acceptances' => ['Legal acceptance records', ['workspace_id' => 'workspaces']],
             'messaging_cost_reconciliations' => ['Messaging cost reconciliations', ['business_id' => 'businesses']],
             'owner_platform_payments' => ['Subscription payment records', ['workspace_id' => 'workspaces']],
+            'voice_call_costs' => ['Call cost records', ['business_id' => 'businesses']],
 
             // Agency SEO money. The PAYER is the Agency, so only the Agency's
             // account retains it: deleting a client never erases, or is blocked

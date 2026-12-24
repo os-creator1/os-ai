@@ -30,6 +30,8 @@ Route::middleware([OwnerAppGate::class, 'throttle:owner-api'])->group(function (
     Route::get('accounts', [OwnerDashboardController::class, 'accounts'])->name('accounts.index');
     Route::get('accounts/{uid}', [OwnerDashboardController::class, 'account'])->name('accounts.show');
     Route::get('users', [OwnerDashboardController::class, 'users'])->name('users.index');
+    Route::get('accounts/{uid}/plan-preview', [OwnerDashboardController::class, 'planPreview'])->name('plan-preview');
+    Route::get('insights', [OwnerDashboardController::class, 'insights'])->name('insights');
     Route::get('health', [OwnerDashboardController::class, 'health'])->name('health');
     Route::get('audit', [OwnerDashboardController::class, 'audit'])->name('audit');
 

@@ -7,6 +7,7 @@ use App\Enums\Entitlement\WorkspaceEntitlementOverrideState;
 use App\Library\Entitlement\EntitlementManager;
 use App\Library\Entitlement\PlatformFeatureRegistry;
 use App\Library\Entitlement\WorkspaceModuleCatalog;
+use App\Library\PlatformOwner\ServiceSwitches;
 use App\Library\PlatformOwner\WorkspaceSupportReader;
 use App\Models\BusinessUsageLedgerEntry;
 use App\Models\OwnerApp\OwnerTemporaryGrant;
@@ -90,6 +91,7 @@ class OwnerAccountDetail
             'can_restore_access' => $data['canRestoreAccess'],
             'modules' => $this->modules($workspace, $summary),
             'features' => $this->features($summary),
+            'services' => $this->services($workspace),
             'temporary_grants' => OwnerTemporaryGrant::query()->where('workspace_id', $workspace->id)->orderByDesc('id')->limit(10)->get()
                 ->map(fn ($g) => ['uid' => $g->uid, 'label' => $g->label, 'status' => $g->status, 'expires_at' => $g->expires_at->toIso8601String(), 'reason' => $g->reason])->all(),
             'activity' => $this->activity($data['recentActions'], array_merge([$workspace->uid], $businessUids, array_filter([$owner?->uid]))),
@@ -153,6 +155,22 @@ class OwnerAccountDetail
                 'can_enable' => WorkspaceModuleCatalog::canEnable($id),
             ];
         })->values()->all();
+    }
+
+    /** Calling, SMS, email and AI: on by default, unless this account's switch is off. */
+    private function services(Workspace $workspace): array
+    {
+        $blocks = ServiceSwitches::active($workspace->id);
+
+        return collect(ServiceSwitches::LABELS)->map(fn (string $label, string $key) => [
+            'key' => $key,
+            'label' => $label,
+            'inherited' => true,
+            'override' => isset($blocks[$key]) ? 'off' : null,
+            'effective' => ! isset($blocks[$key]) && (bool) $workspace->is_active,
+            'expires_at' => ($blocks[$key] ?? null)?->expires_at?->toIso8601String(),
+            'reason' => ($blocks[$key] ?? null)?->reason,
+        ])->values()->all();
     }
 
     /** Every platform feature key: what the plan gives, what is overridden, and the result. */

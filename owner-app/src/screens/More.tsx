@@ -15,6 +15,7 @@ export function MoreScreen({ navigation }: any) {
         <Chips<ThemeName> options={[{ value: 'mocha', label: 'Mocha' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }]} value={name} onChange={setTheme} />
       </Card>
       <Card title="Manage">
+        <Row label="Business insights" onPress={() => navigation.navigate('Insights')} />
         <Row label="Announcements" onPress={() => navigation.navigate('Announcements')} />
         <Row label="Audit history" onPress={() => navigation.navigate('Audit')} />
         <Row label="Registered devices" onPress={() => navigation.navigate('Devices')} last />

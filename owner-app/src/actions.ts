@@ -49,6 +49,15 @@ export const actionSpecs: Record<string, ActionSpec> = {
       REASON,
     ],
   },
+  owner_set_service: {
+    title: 'Service switch',
+    needsAccount: true,
+    fields: [
+      { name: 'state', label: 'Setting', type: 'choice', options: [{ value: 'off', label: 'Off' }, { value: 'on', label: 'On' }] },
+      { name: 'days', label: 'When turning off: days (empty means until changed)', type: 'number', optional: true },
+      REASON,
+    ],
+  },
   owner_change_plan: { title: 'Change plan', needsAccount: true, fields: [{ name: 'tier', label: 'New plan', type: 'choice', options: TIERS }, REASON] },
   owner_account_status: {
     title: 'Account status',
@@ -85,7 +94,8 @@ export const actionSpecs: Record<string, ActionSpec> = {
   owner_announcement: {
     title: 'Send announcement',
     fields: [
-      { name: 'op', label: 'When', type: 'choice', options: [{ value: 'publish', label: 'Send now' }, { value: 'schedule', label: 'Schedule' }, { value: 'cancel', label: 'Cancel it' }] },
+      { name: 'op', label: 'When', type: 'choice', options: [{ value: 'test', label: 'Test on one phone' }, { value: 'publish', label: 'Send now' }, { value: 'schedule', label: 'Schedule' }, { value: 'cancel', label: 'Cancel it' }] },
+      { name: 'test_email', label: 'For a test: the email of the person to notify', type: 'text', optional: true },
       { name: 'publish_at', label: 'Schedule time', type: 'when', optional: true },
     ],
   },

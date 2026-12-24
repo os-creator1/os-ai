@@ -259,7 +259,9 @@ class OwnerMetrics
             'sms_cost' => $this->metric($current['cost'], $sms($prevStart, $prevEnd)['cost'], 'microusd', $current['note'] ?? 'Provider cost of metered messages.'),
             'call_count' => $this->metric((clone $calls)->count()),
             'call_minutes' => $this->metric((int) ceil((int) (clone $calls)->sum('duration_seconds') / 60)),
-            'call_cost' => $this->metric(null, null, 'microusd', 'The platform does not record the provider cost of calls.'),
+            'call_cost' => $this->metric($this->voiceCost($start, $end), $this->voiceCost($prevStart, $prevEnd), 'microusd', $this->voiceCostNote($start, $end)),
+            'other_provider_cost' => $this->metric($this->seoCost($start, $end), $this->seoCost($prevStart, $prevEnd), 'microusd', 'SEO rank-check data.'),
+            'number_rental_monthly' => $this->metric($this->numberRental(), null, 'microusd', 'Current monthly carrier rental of active numbers, where recorded. Not part of the period margin.'),
         ];
     }
 
@@ -276,10 +278,48 @@ class OwnerMetrics
 
         $ai = (int) AiUsageLedgerEntry::query()->whereBetween('created_at', [$start, $end])->sum('actual_cost_microusd');
         $sms = (int) BusinessUsageLedgerEntry::query()->whereBetween('created_at', [$start, $end])
-            ->whereIn('entry_type', ['usage_charge', 'usage_overage_charge'])->sum('provider_cost_micro');
+            ->whereIn('entry_type', ['usage_charge', 'usage_overage_charge'])->where('meter_key', 'like', 'messaging_%')->sum('provider_cost_micro');
+        $voice = $this->voiceCost($start, $end);
+        $expenses = $ai + $sms + ($voice ?? 0) + (int) $this->seoCost($start, $end);
 
-        return ['gross_margin' => $this->metric(['USD' => $usd - (int) round(($ai + $sms) / 10000)], null, 'money',
-            'Partial: subscription revenue minus recorded AI and messaging provider cost. Excludes payment fees, calls, numbers, SEO data and hosting.')];
+        return ['gross_margin' => $this->metric(['USD' => $usd - (int) round($expenses / 10000)], null, 'money',
+            'Estimate: subscription revenue minus recorded AI, SMS, ' . ($voice === null ? '' : 'voice, ') . 'and SEO data cost. '
+            . ($voice === null ? 'Voice cost is not included (none recorded). ' : '')
+            . 'Excludes payment fees, number rental and hosting.')];
+    }
+
+    /** Platform-paid call cost in USD micros, or null when the carrier has reported none. An agency's own account is its own expense. */
+    private function voiceCost(CarbonImmutable $start, CarbonImmutable $end): ?int
+    {
+        $rows = DB::table('voice_call_costs')->where('payer', 'platform')->where('currency', 'USD')->whereBetween('occurred_at', [$start, $end]);
+
+        return (clone $rows)->exists() ? (int) $rows->sum('cost_micro') : null;
+    }
+
+    private function voiceCostNote(CarbonImmutable $start, CarbonImmutable $end): string
+    {
+        $calls = BusinessVoiceCall::query()->whereNull('agency_prospecting_channel_id')->whereNotNull('telnyx_call_control_id')->whereBetween('created_at', [$start, $end]);
+        $total = (clone $calls)->count();
+        $priced = (clone $calls)->whereIn('id', DB::table('voice_call_costs')->whereNotNull('business_voice_call_id')->select('business_voice_call_id'))->count();
+
+        if ($this->voiceCost($start, $end) === null) {
+            return 'No carrier cost recorded. Enable call cost webhooks on the Telnyx connection; earlier calls cannot be filled in.';
+        }
+
+        return 'Carrier-reported cost.' . ($priced < $total ? ' ' . ($total - $priced) . ' of ' . $total . ' calls have none recorded.' : '');
+    }
+
+    private function seoCost(CarbonImmutable $start, CarbonImmutable $end): int
+    {
+        return (int) DB::table('seo_rank_provider_ledger')->whereBetween('created_at', [$start, $end])->whereNotNull('actual_micros')->sum('actual_micros');
+    }
+
+    /** Null when no active number has a recorded rental. */
+    private function numberRental(): ?int
+    {
+        $rows = DB::table('business_messaging_numbers')->whereNull('released_at')->whereNotNull('monthly_cost_micro')->where('cost_currency', 'USD');
+
+        return (clone $rows)->exists() ? (int) $rows->sum('monthly_cost_micro') : null;
     }
 
     private function revenueSeries(CarbonImmutable $start, CarbonImmutable $end, string $tz): array

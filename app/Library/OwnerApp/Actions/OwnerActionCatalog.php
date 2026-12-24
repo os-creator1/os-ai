@@ -13,6 +13,7 @@ final class OwnerActionCatalog
         Types\ComplimentaryAction::class,
         Types\TemporaryPlanAccessAction::class,
         Types\EntitlementAction::class,
+        Types\ServiceSwitchAction::class,
         Types\PlanChangeAction::class,
         Types\AccountStatusAction::class,
         Types\BusinessStatusAction::class,
