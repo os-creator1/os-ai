@@ -2,9 +2,9 @@
 
 Shared contract for the MotionGrove AI operating layer (Session 1). Sessions 2–6 build against this file.
 
-**Status of this document:** contract first. Each section says whether it exists today (`EXISTS`, on `main`
-before this PR) or is delivered by this PR (`PR`). The capability report (`GROVE-AI-CAPABILITIES.md`) is the
-authority on which actions are actually implemented and tested.
+**Status of this document:** each section says whether it existed on `main` before this PR (`EXISTS`) or is
+delivered by it (`PR`). [`GROVE-AI-CAPABILITIES.md`](GROVE-AI-CAPABILITIES.md) is the authority on which actions
+are implemented, and holds the extension example.
 
 ## 1. Foundation: we extend Ask MotionGrove, we do not replace it
 
@@ -99,13 +99,13 @@ job `afterCommit()`, or use `handoff`.
 | `scope` | `business` (only value in V1) |
 | `outputs` | Names of the fields the result returns |
 | `reversible` | Whether an undo is offered |
-| `idempotency` | `proposal` (one confirmation, one effect) or `natural` (reads) |
 
-Input JSON schema is derived from `rules()`. Every write requires confirmation; every write is audited.
+Input JSON schema is derived from `rules()`. Every write requires confirmation; every write is audited; one
+proposal has at most one effect.
 
 ### 3.4 Undo
 
-An action that can be reversed implements `ReversibleAction::inverse(context, resolved, outcome): ?array`
+An action that can be reversed implements `ReversibleAction::inverse(context, resolved, details): ?array`
 returning `[toolKey, args]`. Undo is a **new proposal** with its own preview and confirmation.
 
 ## 4. Discovery — PR
@@ -113,8 +113,9 @@ returning `[toolKey, args]`. Undo is a **new proposal** with its own preview and
 `GET {base}/capabilities` returns only what **this actor** can use:
 
 ```json
-{"capabilities":[{"key":"create_contact","kind":"action","module":"contacts","title":"Add a contact",
- "description":"…","risk":"low","requires_confirmation":true,"mode":"execute","reversible":false,
+{"read_only":false,"capabilities":[{"id":"create_contact","type":"action","module":"contacts",
+ "title":"Add a contact","description":"…","risk":"low","permissions":["create_contact"],"features":[],
+ "outputs":["contact_uid"],"reversible":false,"scope":"business",
  "input_schema":{"type":"object","properties":{"phone":{"type":"string"}},"required":["phone"]}}]}
 ```
 
@@ -129,8 +130,9 @@ Business or Workspace is `404`. Disabled by `GROVE_API_ENABLED=false` (default) 
 | Method & path | Purpose |
 |---|---|
 | `GET /capabilities` | §4 |
+| `POST /reads/{tool}` | Run one read capability without AI: `{args}` |
 | `GET /conversations` `?after=` | History, keyset paged |
-| `GET /conversation` `?conversation=&before=&limit=` | Messages of one (default: latest) |
+| `GET /conversations/{uid}` `?before=` | Messages of one |
 | `POST /messages` | `{q, client_message_id (uuid), conversation?, new?}` |
 | `DELETE /conversations/{uid}` | Delete (409 while busy) |
 | `POST /actions` | **Prepare without AI**: `{tool, args, client_request_id}` → preview. For command bars, buttons and recommendations |
@@ -138,9 +140,9 @@ Business or Workspace is `404`. Disabled by `GROVE_API_ENABLED=false` (default) 
 | `POST /actions/{uid}/confirm` | `{confirmation_token}` |
 | `POST /actions/{uid}/cancel` | Cancel a pending or failed proposal |
 | `POST /actions/{uid}/undo` | Prepare the inverse action, if reversible |
-| `GET /plans/{uid}` · `POST /plans/{uid}/cancel` | Multi-step plan progress |
+| `GET /plans/{uid}` · `POST /plans/{uid}/resume` · `POST /plans/{uid}/cancel` | Multi-step plan progress |
 | `POST /files` | Upload CSV/XLSX for import (multipart `file`) |
-| `GET /memory` · `POST /memory` · `PUT /memory/{uid}` · `DELETE /memory/{uid}` | Business memory |
+| `GET /memory` · `POST /memory` · `PATCH /memory/{uid}` · `DELETE /memory/{uid}` | Business memory |
 | `GET /recommendations` | Recommended actions (§8) |
 | `GET /usage` | Allowance state (no costs or model names) |
 
@@ -168,16 +170,20 @@ Business or Workspace is `404`. Disabled by `GROVE_API_ENABLED=false` (default) 
 
 ### 5.3 Confirm
 
-Send back the `confirmation_token` you rendered. A mismatch is `409 {"state":"token_mismatch"}` and nothing
-runs — re-fetch and show the current preview. Success: `{"state":"completed","message":"…","url":"…","proposal":{…}}`.
-Repeating a confirm is safe (`state: "replayed"`).
+Send back the `confirmation_token` you rendered. A mismatch is `409 {"error":{"code":"token_mismatch",…}}` and
+nothing runs — re-fetch and show the current preview. Success:
+`{"state":"completed","message":"…","url":"…","action":{…preview object…}}`. Repeating a confirm is safe
+(`state: "replayed"`). `POST /actions` and undo answer `201 {"action":{…}}` (`200` for a repeated
+`client_request_id`).
 
 ### 5.4 Errors, retries, cancellation
 
 | Situation | Response |
 |---|---|
-| Validation | `422` (Laravel error bag) |
-| Not yours / disabled | `404` |
+| Request validation | `422` (Laravel error bag) |
+| Missing detail / refused by a rule | `422 {"error":{"code":"missing_information"\|"refused"\|…,"message","options","retryable"}}` |
+| Not yours, not available to you, or API disabled | `404` |
+| Writing while viewing as a client | `403` |
 | Turn or execution already running | `409`, `status`/`state: "busy"` — retry with the same ids |
 | Rate limit | `429` with `Retry-After` |
 | Allowance used up | `200`, assistant message `kind: "limit"`; direct actions and shortcuts still work |
@@ -195,10 +201,12 @@ runs, and poll `GET /plans/{uid}` for multi-step progress.
 
 ## 6. Files — PR
 
-`POST /files` accepts `.csv` / `.xlsx` (size and row limits in `config/grove.php`), stores it privately,
-scoped to user + Business, expiring. It returns `{uid, name, columns[], rows, suggested_mapping{}}`.
-Import is then the ordinary `import_contacts` action (`{file: uid, group, mapping?}`) with preview and
-confirmation. File contents are never sent to an AI provider and never treated as instructions.
+`POST /files` accepts CSV, TSV, TXT, XLSX and XLS (2 MB and 1,000 rows by default, `config/grove.php`),
+stores it privately, scoped to user + Business, for 24 hours. It returns
+`{uid, name, rows, headers[], expires_at}`. Import is then the ordinary `import_contacts` action
+(`{group, file?, mapping?, location?}`); its preview shows the column mapping and the new / already-contact /
+repeated / invalid counts. Only new numbers are added. Cell contents are never sent to an AI provider and never
+treated as instructions.
 
 ## 7. Context
 
@@ -212,13 +220,13 @@ confirmation. File contents are never sent to an AI provider and never treated a
 ```php
 interface InsightProvider
 {
-    /** @return list<Insight> facts/recommendations for this actor's Business, from stored data only */
-    public function insights(AssistantContext $context, int $limit): array;
+    /** @return list<Insight> recommendations for this actor's Business, from stored data only */
+    public function insights(AssistantContext $context): array;
 }
 // tag: 'assistant.insight_providers'
 ```
 
-`Insight {id, title, detail, severity(info|warning|critical), actionTool?, actionArgs?, url?}`. A
+`Insight {id, title, detail, severity(info|priority|…), actionTool?, actionArgs?, url?}`. A
 recommendation with `actionTool` is turned into a preview by `POST /actions` — recommending never executes.
 The default provider exposes existing Growth recommendations. Do not compute business intelligence inside the
 AI engine.
@@ -241,20 +249,25 @@ interface OwnerAction
     public function key(): string;                 // prefixed 'owner_'
     public function description(): string;
     public function rules(): array;
-    public function preview(User $owner, array $args): ActionPreview;
+    /** @return array{title, lines, effects, resolved} */
+    public function preview(User $owner, array $args): array;
     public function fingerprint(User $owner, array $resolved): string;
-    public function execute(User $owner, array $resolved): ActionOutcome;
+    /** @return array{message, details?} — database work only; dispatch external calls after commit */
+    public function execute(User $owner, array $resolved): array;
 }
 ```
 
 `OwnerActionService` provides `discover`, `prepare`, `confirm`, `cancel` with the same token, staleness,
-single-execution and audit rules. **Session 2 owns the HTTP routes** that call it. No owner action is shipped
+single-execution and audit rules, and `token($proposal)` for the confirmation. Register actions with
+`$this->app->tag([...], OwnerAction::TAG)`. **Session 2 owns the HTTP routes** that call it, and must apply
+`PlatformOwnerAuthority::allowsRequest()` there (it refuses a View-as frame). No owner action is shipped
 by this PR, and there is no AI interpretation of owner requests.
 
 ## 11. Feature flags and configuration — PR
 
 `config/grove.php`: `GROVE_API_ENABLED`, `GROVE_OWNER_ACTIONS_ENABLED`, `GROVE_MEMORY_ENABLED`,
-`GROVE_DISABLED_MODULES` (comma list), file limits, rate limits, `GROVE_BUSINESS_MONTHLY_CAP_MICROUSD`.
+`GROVE_DISABLED_MODULES` (comma list), `GROVE_FILE_MAX_BYTES`, `GROVE_FILE_MAX_ROWS`,
+`GROVE_BUSINESS_MONTHLY_CAP_MICROUSD` (0 = only the plan's AI budgets apply). Rate limits are on the routes.
 Model, price and budget settings stay in `config/ai.php`; this PR changes no model names (see PR #888).
 
 ## 12. Provider adapters — EXISTS
@@ -273,5 +286,6 @@ call a model.
 | 5 Intelligence | §8 |
 | 6 Workspace / command bar | §4, §5; owns all primary UI |
 
-Shared files this PR touches: `routes/customer.php`, `app/Providers/AppServiceProvider.php`,
+Shared files this PR touches: `routes/customer.php`, `app/Providers/AssistantServiceProvider.php`,
+`app/Http/Controllers/Customer/Business/AssistantController.php`,
 `app/Library/Assistant/*`. Merge this PR before sessions that depend on §3–§10.

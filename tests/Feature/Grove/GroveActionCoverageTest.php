@@ -1,0 +1,126 @@
+<?php
+
+namespace Tests\Feature\Grove;
+
+use App\Enums\Entitlement\WorkspacePlanTier;
+use App\Models\BusinessDocument;
+use App\Models\BusinessLocation;
+use App\Models\CatalogItem;
+use App\Models\Contacts;
+use App\Models\CrmOpportunity;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Tests\Feature\Assistant\Concerns\AssistantTestSupport;
+use Tests\TestCase;
+
+/** Every write action is driven through preview and confirmation against the real domain service. */
+class GroveActionCoverageTest extends TestCase
+{
+    use RefreshDatabase;
+    use AssistantTestSupport;
+
+    private $business;
+
+    private $workspace;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->bootAssistant();
+        config(['grove.api_enabled' => true]);
+        [$customer, $this->business, $this->workspace] = $this->tenant(WorkspacePlanTier::Growth, 'Coverage Venue', 'Coverage Account');
+        DB::table('businesses')->where('id', $this->business->id)->update(['currency_code' => 'USD']);
+        $this->business->refresh();
+        $this->authenticateAs($customer);
+    }
+
+    private function url(string $route, array $extra = []): string
+    {
+        return route('customer.workspaces.businesses.grove.' . $route, array_merge([$this->workspace->uid, $this->business->uid], $extra));
+    }
+
+    /** Prepare and confirm; the message carries the server's own words when something is refused. */
+    private function run_(string $tool, array $args): array
+    {
+        $prepared = $this->postJson($this->url('actions.prepare'), ['tool' => $tool, 'args' => $args, 'client_request_id' => (string) Str::uuid()]);
+        $this->assertSame(201, $prepared->status(), $tool . ' prepare: ' . $prepared->getContent());
+        $action = $prepared->json('action');
+        $done = $this->postJson($this->url('actions.confirm', [$action['uid']]), ['confirmation_token' => $action['confirmation_token']]);
+        $this->assertSame('completed', $done->json('state'), $tool . ' confirm: ' . $done->getContent());
+
+        return $done->json();
+    }
+
+    private function seedContact(string $phone = '3035550150', string $first = 'Mira'): void
+    {
+        $group = $this->contactGroup($this->business);
+        $this->run_('create_contact', ['phone' => $phone, 'first_name' => $first, 'group' => $group->name]);
+    }
+
+    public function test_contact_actions(): void
+    {
+        $this->seedContact();
+        $this->run_('add_contact_tag', ['contacts' => ['3035550150'], 'tag' => 'vip']);
+        $this->run_('remove_contact_tag', ['contacts' => ['3035550150'], 'tag' => 'vip']);
+        $this->run_('create_custom_field', ['label' => 'Wedding date', 'type' => 'date']);
+        $this->run_('set_contact_field', ['contact' => '3035550150', 'field' => 'Wedding date', 'value' => '2027-05-01']);
+        $this->run_('unsubscribe_contacts', ['contacts' => ['3035550150']]);
+
+        $this->assertSame('unsubscribe', Contacts::query()->where('business_id', $this->business->id)->value('status'));
+    }
+
+    public function test_opportunity_actions(): void
+    {
+        $this->seedContact();
+        $this->run_('create_pipeline', ['name' => 'Events']);
+        $this->run_('create_opportunity', ['contact' => '3035550150', 'title' => 'Barn wedding', 'value' => 2500, 'pipeline' => 'Events']);
+        $this->run_('move_opportunity', ['opportunity' => 'Barn wedding', 'stage' => 'Qualified']);
+        $this->run_('update_opportunity', ['opportunity' => 'Barn wedding', 'value' => 3000]);
+
+        $this->assertSame(300000, (int) CrmOpportunity::query()->where('business_id', $this->business->id)->value('value_minor'));
+    }
+
+    public function test_marketing_and_automation_drafts(): void
+    {
+        $this->seedContact();
+        $this->run_('draft_newsletter', ['name' => 'Spring', 'subject' => 'Spring offers', 'body' => 'Hello from the venue.']);
+        $this->run_('build_automation', ['name' => 'Welcome', 'trigger' => 'contact_created', 'steps' => [['type' => 'wait', 'days' => 1], ['type' => 'send_sms', 'message' => 'Welcome!']]]);
+
+        $this->assertSame(0, DB::table('automation_workflows')->where('business_id', $this->business->id)->where('status', 'active')->count(), 'Never published.');
+    }
+
+    public function test_business_money_and_website_actions(): void
+    {
+        $this->seedContact();
+        $this->run_('update_business_details', ['description' => 'A barn venue outside Denver.']);
+        $this->run_('update_opening_hours', ['days' => ['weekdays'], 'open' => '09:00', 'close' => '17:00']);
+        $this->run_('create_package', ['name' => 'Gold', 'price' => 1200]);
+        $this->run_('draft_document', ['kind' => 'invoice', 'contact' => '3035550150', 'title' => 'Deposit', 'items' => [['name' => 'Deposit', 'quantity' => 1, 'price' => 500]]]);
+
+        $this->assertSame(120000, (int) CatalogItem::query()->where('business_id', $this->business->id)->value('price_minor'));
+        $this->assertSame('draft', BusinessDocument::query()->where('business_id', $this->business->id)->firstOrFail()->status->value);
+        $this->assertNotEmpty(BusinessLocation::query()->where('business_id', $this->business->id)->firstOrFail()->hours['monday']);
+
+        $this->website($this->business, 'draft');
+        $this->run_('create_website_page', ['title' => 'Gallery']);
+        $this->run_('update_website_page', ['page' => 'Gallery', 'seo_title' => 'Gallery of our barn', 'meta_description' => 'Photos from real events.']);
+    }
+
+    public function test_calendar_actions(): void
+    {
+        $this->seedContact();
+        $this->run_('create_booking_type', ['name' => 'Tour', 'duration_minutes' => 30]);
+        // The fixture's staff member works Mondays on the Consultation service.
+        $this->run_('create_appointment', ['contact' => '3035550150', 'service' => 'Consultation', 'date' => '2026-09-14', 'time' => '11:00']);
+        $this->run_('reschedule_appointment', ['contact' => 'Mira', 'new_date' => '2026-09-21', 'new_time' => '14:00']);
+        $this->run_('cancel_appointment', ['contact' => 'Mira']);
+    }
+
+    public function test_remember(): void
+    {
+        $this->run_('remember', ['fact' => 'We close for two weeks in January.']);
+
+        $this->assertDatabaseHas('assistant_memories', ['business_id' => $this->business->id, 'content' => 'We close for two weeks in January.']);
+    }
+}
