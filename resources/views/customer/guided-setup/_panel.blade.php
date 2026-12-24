@@ -141,9 +141,9 @@
                     </form>
                     <form method="POST" action="{{ $action('files') }}" data-setup-form enctype="multipart/form-data">
                         @csrf
-                        <label class="form-label" for="gs-file">Price list, brochure, packages or CSV (txt, csv, docx, pdf)</label>
+                        <label class="form-label" for="gs-file">{{ $ocr ? 'Price list, brochure, menu, screenshot or photo' : 'Price list, brochure, packages or CSV (txt, csv, docx, pdf)' }}</label>
                         <div class="d-flex flex-wrap gap-50">
-                            <input class="form-control flex-grow-1 w-auto" type="file" id="gs-file" name="file" accept=".txt,.md,.csv,.docx,.pdf">
+                            <input class="form-control flex-grow-1 w-auto" type="file" id="gs-file" name="file" accept=".txt,.md,.csv,.docx,.pdf{{ $ocr ? ',.png,.jpg,.jpeg,.webp' : '' }}">
                             <select class="form-select w-auto" name="kind" aria-label="Kind of file">
                                 <option value="price_list">Price list / packages</option>
                                 <option value="document">Brochure or other</option>
@@ -153,6 +153,17 @@
                         <textarea class="form-control" id="gs-description" name="description" rows="2" maxlength="20000"></textarea>
                         <button class="btn btn-outline-primary btn-sm mt-50">Add</button>
                     </form>
+                    @if($ocr)<p class="small text-muted mb-0 mt-50">Photos and scans are read on our own server. Check every price it reads.</p>@endif
+                    @if($aiAllowance)
+                        <form method="POST" action="{{ $action('ai-reading') }}" class="border rounded p-1 mt-1" data-role="ai-reading">
+                            @csrf
+                            <label class="d-flex gap-50 mb-50"><input type="checkbox" class="form-check-input" name="allow" value="1" @checked($setup->ai_reading_opt_in) @disabled(! $aiAllowance->usable())>
+                                <span>Also use AI to read what I share</span></label>
+                            <span class="d-block small text-muted mb-50">Uses your plan's AI allowance, one small request for each thing you share. It can only quote what's written there.
+                                {{ $aiAllowance->usable() ? ($aiAllowance->status === 'nearing_limit' ? 'Your allowance is nearly used up.' : '') : 'You have no AI allowance left to use right now.' }}</span>
+                            <button class="btn btn-sm btn-outline-secondary">Save</button>
+                        </form>
+                    @endif
                     @if($business)
                         <div class="mt-1">
                             @if(($connections['google_profile']['status'] ?? '') === 'connected')

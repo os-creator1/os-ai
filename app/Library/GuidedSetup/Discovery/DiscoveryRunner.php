@@ -7,8 +7,10 @@ use App\Library\ExternalSite\ExternalSiteException;
 use App\Library\GuidedSetup\EventLog;
 use App\Library\GuidedSetup\SessionManager;
 use App\Library\GuidedSetup\SuggestionStore;
+use App\Models\GuidedSetupFile;
 use App\Models\GuidedSetupSession;
 use App\Models\GuidedSetupSource;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -23,13 +25,14 @@ final class DiscoveryRunner
         private readonly SuggestionStore $suggestions,
         private readonly SessionManager $sessions,
         private readonly EventLog $events,
+        private readonly OcrReader $ocr,
     ) {
     }
 
     /** @throws \InvalidArgumentException when the setup already holds as many sources as it may */
-    public function add(GuidedSetupSession $session, string $type, string $label, ?string $url = null, ?string $body = null): GuidedSetupSource
+    public function add(GuidedSetupSession $session, string $type, string $label, ?string $url = null, ?string $body = null, ?string $fingerprint = null): GuidedSetupSource
     {
-        $hash = hash('sha256', $type.'|'.($url ?? '').'|'.($body ?? ''));
+        $hash = hash('sha256', $type.'|'.($url ?? '').'|'.($body ?? $fingerprint ?? ''));
         $source = $session->sources()->where('content_hash', $hash)->first();
 
         if ($source === null) {
@@ -59,6 +62,26 @@ final class DiscoveryRunner
         return $source;
     }
 
+    /**
+     * A photo or scanned PDF: the bytes wait in the database for the worker, and are deleted as soon as they have
+     * been read (or cannot be).
+     */
+    public function addScan(GuidedSetupSession $session, string $type, string $label, string $bytes, string $mime): GuidedSetupSource
+    {
+        $content = hash('sha256', $bytes);
+
+        return DB::transaction(function () use ($session, $type, $label, $bytes, $mime, $content) {
+            $source = $this->add($session, $type, $label, fingerprint: 'scan:'.$content);
+
+            if ($source->status === 'pending' && ! $session->files()->where('source_id', $source->id)->exists()) {
+                GuidedSetupFile::create(['session_id' => $session->id, 'source_id' => $source->id, 'kind' => 'scan', 'mime' => $mime,
+                    'name' => mb_substr($label, 0, 190), 'bytes_base64' => base64_encode($bytes), 'content_hash' => $content]);
+            }
+
+            return $source;
+        });
+    }
+
     public function isStale(GuidedSetupSource $source): bool
     {
         return in_array($source->status, ['pending', 'working'], true)
@@ -74,7 +97,31 @@ final class DiscoveryRunner
             }
 
             try {
+                $scan = $session->files()->where('kind', 'scan')->where('source_id', $source->id)->first();
+
+                if ($scan !== null) {
+                    $text = $this->ocr->read($scan->bytes(), $scan->mime);
+                    $scan->delete();
+
+                    if ($text === null) {
+                        $this->fail($session, $source, 'no_text');
+
+                        continue;
+                    }
+
+                    $source->update(['body' => $text, 'meta' => ['ocr' => true]]);
+                    $source->refresh();
+                }
+
                 $result = $this->reader->read($session, $source);
+                $ocr = (bool) ($source->meta['ocr'] ?? false);
+
+                if ($ocr) {
+                    // Machine reading can misread a price: never confident enough to be accepted in bulk.
+                    $result['facts'] = array_map(fn (Fact $f) => new Fact($f->field, $f->item, $f->value, Fact::LOW, mb_substr('Read from a picture, check it: '.$f->evidence, 0, 300)), $result['facts']);
+                    $result['meta'] = ($result['meta'] ?? []) + ['ocr' => true];
+                }
+
                 $this->suggestions->merge($session, $source, $result['facts']);
                 $source->refresh()->update(['status' => 'ready', 'error_code' => null, 'body' => $result['body'], 'meta' => $result['meta'] ?: null]);
                 $this->events->record($session, 'source_read', ['type' => $source->type, 'facts' => count($result['facts'])]);

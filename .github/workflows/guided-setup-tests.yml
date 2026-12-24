@@ -16,6 +16,13 @@ on:
       - 'config/ai.php'
       - 'app/Library/PlatformOwner/AccountDeletion/**'
       - 'database/migrations/*guided_setup*'
+      - 'app/Models/BusinessPaymentPreference.php'
+      - 'app/Http/Middleware/GuidedSetupReturn.php'
+      - 'app/Http/Controllers/Customer/Agency/AgencySeoConnectionsController.php'
+      - 'app/Http/Controllers/Customer/BusinessOnboardingController.php'
+      - 'app/Library/Navigation/CustomerMenuBuilder.php'
+      - 'resources/views/customer/dashboard.blade.php'
+      - 'resources/views/customer/business/documents/show.blade.php'
       - 'resources/views/customer/guided-setup/**'
       - 'resources/views/customer/onboarding/**'
       - 'routes/guided_setup.php'
@@ -71,6 +78,8 @@ jobs:
           extensions: bcmath, curl, dom, exif, fileinfo, gd, intl, mbstring, pdo_mysql, zip
           coverage: none
           tools: composer:v2
+      - name: Install the local OCR programs the import tests run for real
+        run: sudo apt-get update -q && sudo apt-get install -y -q tesseract-ocr tesseract-ocr-eng poppler-utils
       - name: Install Composer dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
       # RefreshDatabase bootstraps TestDatabaseSafety before any migration writes.

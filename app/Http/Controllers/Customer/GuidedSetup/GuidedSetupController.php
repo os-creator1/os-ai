@@ -14,6 +14,7 @@ use App\Library\GuidedSetup\Conversation\QuestionPlanner;
 use App\Library\GuidedSetup\Discovery\DiscoveryRunner;
 use App\Library\GuidedSetup\Discovery\DocumentTextReader;
 use App\Library\GuidedSetup\Discovery\Fact;
+use App\Library\GuidedSetup\Discovery\OcrReader;
 use App\Library\GuidedSetup\EventLog;
 use App\Library\GuidedSetup\Playbooks\PlaybookRegistry;
 use App\Library\GuidedSetup\SessionManager;
@@ -172,7 +173,8 @@ class GuidedSetupController extends Controller
 
     public function files(Request $request, string $session, DocumentTextReader $reader)
     {
-        $extensions = (array) config('guided_setup.uploads.extensions');
+        $ocr = app(OcrReader::class);
+        $extensions = array_merge((array) config('guided_setup.uploads.extensions'), $ocr->available() ? OcrReader::IMAGE_EXTENSIONS : []);
         $request->validate([
             'kind' => ['required', 'in:document,price_list'],
             'file' => ['nullable', 'file', 'max:'.(int) config('guided_setup.uploads.max_kilobytes')],
@@ -180,7 +182,7 @@ class GuidedSetupController extends Controller
         ]);
         $setup = $this->find($session);
 
-        return $this->guarded($request, $setup, function () use ($request, $setup, $reader, $extensions) {
+        return $this->guarded($request, $setup, function () use ($request, $setup, $reader, $extensions, $ocr) {
             $file = $request->file('file');
 
             if ($file === null) {
@@ -195,15 +197,30 @@ class GuidedSetupController extends Controller
                 throw ValidationException::withMessages(['file' => 'Upload a '.implode(', ', $extensions).' file.']);
             }
 
-            $text = $reader->read($file->getRealPath(), $extension);
+            $label = mb_substr($file->getClientOriginalName(), 0, 190);
+            $type = $extension === 'csv' ? 'csv' : $request->input('kind');
+            $isImage = in_array($extension, OcrReader::IMAGE_EXTENSIONS, true);
+            $text = $isImage ? null : $reader->read($file->getRealPath(), $extension);
 
-            if ($text === null || trim($text) === '') {
-                throw ValidationException::withMessages(['file' => "I couldn't find any text in that file. A scanned picture can't be read."]);
+            // A picture, or a PDF that is only pictures of text: read it with OCR, in the background.
+            if ($isImage || ($extension === 'pdf' && ($text === null || trim($text) === '') && $ocr->readsPdf())) {
+                $bytes = (string) file_get_contents($file->getRealPath());
+
+                if ($isImage ? ! $ocr->acceptableImage($bytes) : ! str_starts_with($bytes, '%PDF')) {
+                    throw ValidationException::withMessages(['file' => 'That file is not a picture I can read (PNG, JPG or WebP, up to 8000 pixels).']);
+                }
+
+                $this->discovery->addScan($setup, $type, $label, $bytes, $isImage ? (string) getimagesizefromstring($bytes)['mime'] : 'application/pdf');
+
+                return;
             }
 
-            $type = $extension === 'csv' ? 'csv' : $request->input('kind');
+            if ($text === null || trim($text) === '') {
+                throw ValidationException::withMessages(['file' => "I couldn't find any text in that file. A scanned picture can't be read on this server."]);
+            }
+
             // Only the extracted text is kept; the file itself is not stored.
-            $this->discovery->add($setup, $type, mb_substr($file->getClientOriginalName(), 0, 190), null, mb_substr($text, 0, (int) config('guided_setup.uploads.max_text_chars')));
+            $this->discovery->add($setup, $type, $label, null, mb_substr($text, 0, (int) config('guided_setup.uploads.max_text_chars')));
         });
     }
 
@@ -373,6 +390,10 @@ class GuidedSetupController extends Controller
             'playbook' => app(PlaybookRegistry::class)->find($session->playbook_key),
             'locale' => ['countries' => $locale->countries(), 'timezones' => $locale->timezones(), 'currencies' => $locale->currencies()],
             'problem' => session('guided_setup_problem'),
+            'ocr' => app(OcrReader::class)->available(),
+            // The paid pass is offered only where the platform switched it on; a state, never a price or a guess.
+            'aiAllowance' => config('guided_setup.ai_extraction_enabled') && $session->business?->workspace !== null
+                ? app(\App\Library\Ai\AiAllowanceReader::class)->forWorkspace($session->business->workspace, $session->business) : null,
         ];
     }
 

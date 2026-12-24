@@ -18,6 +18,16 @@ return [
     // Industry playbooks: add a class implementing PlaybookProvider to extend.
     'playbook_providers' => [App\Library\GuidedSetup\Playbooks\PlaybookLibrary::class],
 
+    // Words from photos and scanned PDFs, read on this server with Tesseract (and pdftoppm for PDFs). Where the
+    // programs are not installed, those files are simply refused with an explanation.
+    'ocr' => [
+        'enabled' => (bool) env('GUIDED_SETUP_OCR_ENABLED', true),
+        'tesseract' => env('GUIDED_SETUP_TESSERACT_PATH'),
+        'pdftoppm' => env('GUIDED_SETUP_PDFTOPPM_PATH'),
+        'max_pages' => 5,
+        'timeout_seconds' => 45,
+    ],
+
     'queue' => env('GUIDED_SETUP_QUEUE', 'default'),
 
     'website' => [

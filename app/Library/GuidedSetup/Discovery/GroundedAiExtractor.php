@@ -31,7 +31,8 @@ final class GroundedAiExtractor
         $business = $session->business;
         $text = mb_substr(trim($text), 0, self::MAX_CHARS);
 
-        if (! config('guided_setup.ai_extraction_enabled') || $business === null || $business->workspace === null || $text === '') {
+        // Both the platform's switch and this owner's own tick: it spends their plan's AI allowance.
+        if (! config('guided_setup.ai_extraction_enabled') || ! $session->ai_reading_opt_in || $business === null || $business->workspace === null || $text === '') {
             return [];
         }
 
