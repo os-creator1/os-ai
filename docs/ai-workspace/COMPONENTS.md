@@ -21,7 +21,7 @@ repeated. `payload`: `title`, `facts[{label,value}]`, `limitations[]`, `links[{l
 preview{title, lines[{label,value}], effects[], recipients[], cost, confirmLabel}}`.
 A second confirmation dialog appears when `risk` is `high` or there is a cost or a recipient.
 
-## Blocks (`payload.blocks[]`, a proposed addition — no backend sends these yet)
+## Blocks (`payload.blocks[]`; Grove contract §5.6 is the source of truth, the legacy assistant sends none)
 
 | `type` | Fields |
 |---|---|

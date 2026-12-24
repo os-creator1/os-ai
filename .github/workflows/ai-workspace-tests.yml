@@ -10,6 +10,7 @@ on:
       - 'app/Library/ViewAs/ViewAsRouteClassification.php'
       - 'config/ai_workspace.php'
       - 'routes/auth.php'
+      - 'routes/customer.php'
       - 'resources/views/customer/ai-workspace/**'
       - 'resources/views/panels/navbar.blade.php'
       - 'resources/views/layouts/*LayoutMaster.blade.php'
