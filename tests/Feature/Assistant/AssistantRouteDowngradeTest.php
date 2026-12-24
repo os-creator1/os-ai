@@ -40,6 +40,11 @@ class AssistantRouteDowngradeTest extends TestCase
     private function bigRegistry(): void
     {
         $big = new class implements Tools\ReadTool {
+            public function definition(): \App\Library\Assistant\Capability\CapabilityDefinition
+            {
+                return new \App\Library\Assistant\Capability\CapabilityDefinition('Test', 'core', \App\Library\Assistant\Capability\Risk::Read);
+            }
+
             public function key(): string { return 'big_report'; }
             public function description(): string { return 'A very large report. No args.'; }
             public function rules(): array { return []; }

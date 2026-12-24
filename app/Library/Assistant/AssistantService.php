@@ -326,12 +326,53 @@ final class AssistantService
 
             $conversation->forceFill(['last_message_at' => now()])->save();
             $conversation->increment('message_count');
+            $this->advancePlan($context, $conversation, $proposal->fresh() ?? $proposal);
         } catch (QueryException $e) {
             // The conversation was deleted in the instant between finding it and writing: the outcome has nowhere to go.
             if (AssistantConversation::query()->whereKey($conversation->id)->exists()) {
                 throw $e;
             }
         }
+    }
+
+    /** An operator-set monthly ceiling per Business, on top of the plan's AI budgets. */
+    private function overBusinessCap(AssistantContext $context): bool
+    {
+        $cap = (int) config('grove.business_monthly_cap_microusd');
+
+        if ($cap <= 0) {
+            return false;
+        }
+
+        return (int) \App\Models\AiUsageLedgerEntry::query()
+            ->where('business_id', $context->business->id)
+            ->whereNull('refusal_reason')
+            ->where('created_at', '>=', now()->startOfMonth())
+            ->sum(\Illuminate\Support\Facades\DB::raw('COALESCE(actual_cost_microusd, estimated_cost_microusd)')) >= $cap;
+    }
+
+    /** When the finished action was a step of a plan, offer the next one. */
+    private function advancePlan(AssistantContext $context, AssistantConversation $conversation, \App\Models\AssistantActionProposal $proposal): void
+    {
+        $planner = app(Plans\ActionPlanner::class);
+        $plan = $planner->record($context, $proposal);
+
+        if ($plan === null || $plan->status !== \App\Models\AssistantActionPlan::ACTIVE || $plan->current_step === 0 || ! in_array($proposal->status, ['completed', 'handed_off'], true)) {
+            return;
+        }
+
+        $turn = $planner->prepareCurrent($context, $plan, $conversation, null);
+        $payload = $turn->payload + ($turn->proposal !== null ? ['proposal_uid' => $turn->proposal->uid] : []);
+        AssistantMessage::create([
+            'conversation_id' => $conversation->id,
+            'uid' => (string) Str::uuid(),
+            'role' => AssistantMessage::ROLE_ASSISTANT,
+            'kind' => $turn->kind,
+            'body' => $turn->body,
+            'payload' => $payload,
+            'created_at' => now(),
+        ]);
+        $conversation->increment('message_count');
     }
 
     /**
@@ -401,7 +442,7 @@ final class AssistantService
             if ($turn === null) {
                 $state = $this->allowance->forWorkspace($context->workspace, $context->business);
 
-                if (! $state->usable()) {
+                if (! $state->usable() || $this->overBusinessCap($context)) {
                     $turn = $this->interpreter->limit($context);
                 } else {
                     $this->compactor->maybeCompact($context, $conversation, $userMessage, $deadline);

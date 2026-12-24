@@ -2,6 +2,8 @@
 
 namespace App\Library\Assistant\Tools;
 
+use App\Library\Assistant\Capability\CapabilityDefinition;
+use App\Library\Assistant\Capability\Risk;
 use App\Library\Assistant\AssistantContext;
 use App\Library\Assistant\ToolResult;
 use App\Library\Dashboard\DashboardLinkGate;
@@ -32,6 +34,11 @@ final class SeoStatusTool implements ReadTool
     public function key(): string
     {
         return 'seo_status';
+    }
+
+    public function definition(): CapabilityDefinition
+    {
+        return new CapabilityDefinition('SEO status', 'analytics', Risk::Read, ['view_seo'], ['seo_basic_visibility']);
     }
 
     public function description(): string

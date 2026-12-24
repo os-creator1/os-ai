@@ -2,6 +2,8 @@
 
 namespace App\Library\Assistant\Tools;
 
+use App\Library\Assistant\Capability\CapabilityDefinition;
+use App\Library\Assistant\Capability\Risk;
 use App\Library\Assistant\AssistantContext;
 use App\Library\Assistant\ToolResult;
 use App\Library\Calendar\CalendarScheduleService;
@@ -20,6 +22,11 @@ final class ScheduleTool implements ReadTool
     public function key(): string
     {
         return 'schedule';
+    }
+
+    public function definition(): CapabilityDefinition
+    {
+        return new CapabilityDefinition('Upcoming appointments', 'calendar', Risk::Read, ['access_backend'], ['calendar']);
     }
 
     public function description(): string

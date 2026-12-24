@@ -16,13 +16,13 @@ final class AssistantToolRegistry
 {
     /** What the assistant honestly cannot do in V1 — told to the model so it says so instead of improvising. */
     public const UNSUPPORTED = [
-        'publishing or editing website pages from chat (website changes are made in the website editor)',
-        'sending a message directly from chat (a reply is prepared and sent by the customer in Follow-ups)',
-        'switching an automation on, or building its steps from chat',
-        'adding a contact from chat (contacts are added on the Add contact page)',
-        'payments, refunds, invoices, billing or plan changes',
-        'changing ads, budgets or campaigns',
-        'anything about another business or workspace',
+        'publishing the website or a Google Business Profile post from chat (drafts are prepared; publishing is done on their screens)',
+        'sending a text, email or campaign directly from chat (a draft or follow-up is prepared and the customer sends it)',
+        'switching an automation on (it is built as a draft for the customer to review and turn on)',
+        'taking payments, refunds, sending invoices, or changing billing or plans',
+        'changing ads, budgets or ad campaigns',
+        'connecting Google, Gmail or Stripe accounts (offer the connection page; never ask for a password)',
+        'anything about another business or workspace beyond the agency client list',
     ];
 
     /** @var array<string, ReadTool> */
@@ -34,15 +34,26 @@ final class AssistantToolRegistry
     /**
      * @param  iterable<ReadTool>  $reads
      * @param  iterable<ActionTool>  $actions
+     * @param  array<string, array<int, string>>  $moduleKeywords  module => words that make it relevant
      */
-    public function __construct(iterable $reads, iterable $actions)
+    public function __construct(iterable $reads, iterable $actions, private readonly array $moduleKeywords = [])
     {
         foreach ($reads as $tool) {
+            $this->assertNewKey($tool->key());
             $this->reads[$tool->key()] = $tool;
         }
 
         foreach ($actions as $tool) {
+            $this->assertNewKey($tool->key());
             $this->actions[$tool->key()] = $tool;
+        }
+    }
+
+    private function assertNewKey(string $key): void
+    {
+        // 48 is the width of the stored tool_key column.
+        if ($key === '' || strlen($key) > 48 || isset($this->reads[$key]) || isset($this->actions[$key])) {
+            throw new \LogicException('Invalid or duplicate assistant tool key: ' . $key);
         }
     }
 
@@ -73,22 +84,69 @@ final class AssistantToolRegistry
         return array_filter($this->actions, fn (ActionTool $t): bool => $t->available($context));
     }
 
-    /** The catalogue the model sees: authorised tools only, one line each. */
-    public function catalogue(AssistantContext $context): string
+    /**
+     * The catalogue the model sees: authorised tools only. Tools of the modules the message is about are described in
+     * full; the rest are only named, which keeps the request small. With no message every tool is described.
+     */
+    public function catalogue(AssistantContext $context, ?string $message = null): string
     {
-        $lines = ['READ tools (call to look things up):'];
+        $relevant = $message === null ? null : $this->relevantModules($message);
+        $others = [];
+        $sections = ['READ tools (call to look things up):' => $this->availableReads($context), 'ACTION tools (propose; the customer approves before anything happens):' => $this->availableActions($context)];
+        $lines = [];
 
-        foreach ($this->availableReads($context) as $tool) {
-            $lines[] = '- ' . $tool->key() . ': ' . $tool->description();
+        foreach ($sections as $heading => $tools) {
+            $lines[] = $heading;
+
+            foreach ($tools as $tool) {
+                $module = $tool->definition()->module;
+
+                if ($relevant === null || $module === 'core' || in_array($module, $relevant, true)) {
+                    $lines[] = '- ' . $tool->key() . ': ' . $tool->description();
+                } else {
+                    $others[] = $tool->key();
+                }
+            }
         }
 
-        $lines[] = 'ACTION tools (propose; the customer approves before anything happens):';
-
-        foreach ($this->availableActions($context) as $tool) {
-            $lines[] = '- ' . $tool->key() . ': ' . $tool->description();
+        if ($others !== []) {
+            $lines[] = 'Also available (same rules; if you use one, name it and give the obvious args): ' . implode(', ', $others);
         }
 
         return implode("\n", $lines);
+    }
+
+    /** @return array<int, string> */
+    public function relevantModules(string $message): array
+    {
+        $text = mb_strtolower($message);
+        $found = [];
+
+        foreach ($this->moduleKeywords as $module => $words) {
+            foreach ($words as $word) {
+                if (preg_match('/(?<![a-z])' . preg_quote($word, '/') . '/u', $text) === 1) {
+                    $found[] = $module;
+
+                    break;
+                }
+            }
+        }
+
+        return $found;
+    }
+
+    /** Every registered capability with its declared facts, for the capability API and report. */
+    public function describe(AssistantContext $context): array
+    {
+        $out = [];
+
+        foreach (['read' => $this->availableReads($context), 'action' => $this->availableActions($context)] as $type => $tools) {
+            foreach ($tools as $key => $tool) {
+                $out[] = ['id' => $key, 'type' => $type, 'description' => $tool->description(), 'input_schema' => Capability\InputSchema::fromRules($tool->rules())] + $tool->definition()->toArray();
+            }
+        }
+
+        return $out;
     }
 
     /**

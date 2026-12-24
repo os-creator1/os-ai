@@ -176,6 +176,9 @@ final class AssistantInterpreter
 
                 case 'propose':
                     return $this->propose($context, $conversation, $userMessage, $parsed);
+
+                case 'plan':
+                    return app(\App\Library\Assistant\Plans\ActionPlanner::class)->start($context, $conversation, $userMessage, is_array($parsed['steps'] ?? null) ? $parsed['steps'] : [], $this->clip((string) ($parsed['message'] ?? '')));
             }
         }
 
@@ -363,7 +366,7 @@ final class AssistantInterpreter
     {
         $data = json_decode(trim($content), true);
 
-        if (! is_array($data) || ! in_array($data['action'] ?? null, ['call_tools', 'answer', 'ask_user', 'propose', 'unsupported'], true)) {
+        if (! is_array($data) || ! in_array($data['action'] ?? null, ['call_tools', 'answer', 'ask_user', 'propose', 'plan', 'unsupported'], true)) {
             return null;
         }
 

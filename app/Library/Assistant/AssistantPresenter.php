@@ -123,6 +123,7 @@ final class AssistantPresenter
             'tool' => $p->tool_key,
             'status' => $status,
             'preview' => $p->preview,
+            'risk' => $p->preview['risk'] ?? null,
             'canConfirm' => $actionable,
             'retry' => $status === AssistantActionProposal::FAILED && $actionable,
             'expiresAt' => $p->expires_at->toIso8601String(),

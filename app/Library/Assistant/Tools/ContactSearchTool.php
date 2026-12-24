@@ -2,6 +2,8 @@
 
 namespace App\Library\Assistant\Tools;
 
+use App\Library\Assistant\Capability\CapabilityDefinition;
+use App\Library\Assistant\Capability\Risk;
 use App\Library\Assistant\AssistantContext;
 use App\Library\Assistant\AssistantHandles;
 use App\Library\Assistant\ToolResult;
@@ -18,6 +20,11 @@ final class ContactSearchTool implements ReadTool
     public function key(): string
     {
         return 'find_contact';
+    }
+
+    public function definition(): CapabilityDefinition
+    {
+        return new CapabilityDefinition('Find a contact', 'contacts', Risk::Read, ['view_contact'], []);
     }
 
     public function description(): string

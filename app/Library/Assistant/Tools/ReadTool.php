@@ -3,6 +3,7 @@
 namespace App\Library\Assistant\Tools;
 
 use App\Library\Assistant\AssistantContext;
+use App\Library\Assistant\Capability\CapabilityDefinition;
 use App\Library\Assistant\ToolResult;
 
 /**
@@ -13,6 +14,8 @@ use App\Library\Assistant\ToolResult;
 interface ReadTool
 {
     public function key(): string;
+
+    public function definition(): CapabilityDefinition;
 
     /** One line the model sees, in the tool catalogue. */
     public function description(): string;

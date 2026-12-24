@@ -2,6 +2,8 @@
 
 namespace App\Library\Assistant\Tools;
 
+use App\Library\Assistant\Capability\CapabilityDefinition;
+use App\Library\Assistant\Capability\Risk;
 use App\Library\Assistant\AssistantContext;
 use App\Library\Assistant\ToolResult;
 use App\Library\Dashboard\DashboardLinkGate;
@@ -21,6 +23,11 @@ final class WebsiteAndListingsTool implements ReadTool
     public function key(): string
     {
         return 'website_and_listings';
+    }
+
+    public function definition(): CapabilityDefinition
+    {
+        return new CapabilityDefinition('Website and listings status', 'website', Risk::Read, ['website'], ['website_generation']);
     }
 
     public function description(): string

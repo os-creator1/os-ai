@@ -2,6 +2,8 @@
 
 namespace App\Library\Assistant\Tools;
 
+use App\Library\Assistant\Capability\CapabilityDefinition;
+use App\Library\Assistant\Capability\Risk;
 use App\Library\Assistant\AssistantContext;
 use App\Library\Assistant\ToolResult;
 use App\Library\Dashboard\DashboardLinkGate;
@@ -32,6 +34,11 @@ final class OpenPageTool implements ReadTool
     public function key(): string
     {
         return 'open_page';
+    }
+
+    public function definition(): CapabilityDefinition
+    {
+        return new CapabilityDefinition('Open a page', 'core', Risk::Read, [], []);
     }
 
     public function description(): string

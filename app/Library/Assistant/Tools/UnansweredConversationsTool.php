@@ -2,6 +2,8 @@
 
 namespace App\Library\Assistant\Tools;
 
+use App\Library\Assistant\Capability\CapabilityDefinition;
+use App\Library\Assistant\Capability\Risk;
 use App\Library\Assistant\AssistantContext;
 use App\Library\Assistant\AssistantHandles;
 use App\Library\Assistant\ToolResult;
@@ -28,6 +30,11 @@ final class UnansweredConversationsTool implements ReadTool
     public function key(): string
     {
         return 'unanswered_conversations';
+    }
+
+    public function definition(): CapabilityDefinition
+    {
+        return new CapabilityDefinition('Unanswered customers', 'conversations', Risk::Read, ['chat_box'], ['conversations']);
     }
 
     public function description(): string

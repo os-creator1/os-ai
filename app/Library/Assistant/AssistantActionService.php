@@ -228,6 +228,10 @@ final class AssistantActionService
             return ['authorization_changed', "You no longer have access to do this, so nothing was changed."];
         }
 
+        if (! ConfirmationBinding::intact($proposal)) {
+            return ['binding_changed', 'This no longer matches what you were shown, so nothing was done. Ask me again.'];
+        }
+
         try {
             $current = $tool->fingerprint($context, $proposal->params);
         } catch (AssistantActionRefused $e) {
