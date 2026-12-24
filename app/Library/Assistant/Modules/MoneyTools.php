@@ -21,6 +21,7 @@ final class MoneyTools implements AssistantToolProvider
         return [
             \App\Library\Assistant\Tools\Money\CreatePackageTool::class,
             \App\Library\Assistant\Tools\Money\DraftDocumentTool::class,
+            \App\Library\Assistant\Tools\Money\SendDocumentTool::class,
         ];
     }
 

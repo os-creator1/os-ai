@@ -26,7 +26,7 @@ class GroveApiTest extends TestCase
     {
         parent::setUp();
         $this->bootAssistant();
-        config(['grove.api_enabled' => true]);
+        config(['grove.api_enabled' => true, 'grove.enabled_modules' => ['*']]);
         Storage::fake('local');
     }
 

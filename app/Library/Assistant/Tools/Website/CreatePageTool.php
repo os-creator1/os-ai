@@ -74,7 +74,7 @@ final class CreatePageTool extends BaseAction
     public function execute(AssistantContext $context, array $resolved): ActionOutcome
     {
         try {
-            $page = $this->pages->createPage($this->website($context), $resolved + ['is_home' => false, 'sections' => []]);
+            $page = $this->pages->createPage($this->website($context), $resolved + ['is_home' => ! $this->website($context)->pages()->where('is_home', true)->exists(), 'sections' => []]);
         } catch (\Illuminate\Validation\ValidationException $e) {
             throw new AssistantActionRefused('page_refused', (string) collect($e->errors())->flatten()->first());
         }

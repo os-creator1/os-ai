@@ -30,6 +30,7 @@ final class ContactsTools implements AssistantToolProvider
             \App\Library\Assistant\Tools\Contacts\CreateContactGroupTool::class,
             \App\Library\Assistant\Tools\Contacts\CreateCustomFieldTool::class,
             \App\Library\Assistant\Tools\Contacts\SetCustomFieldTool::class,
+            \App\Library\Assistant\Tools\Contacts\DeleteContactTool::class,
         ];
     }
 

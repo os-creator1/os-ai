@@ -22,11 +22,12 @@ final class WebsiteTools implements AssistantToolProvider
         return [
             \App\Library\Assistant\Tools\Website\UpdatePageTool::class,
             \App\Library\Assistant\Tools\Website\CreatePageTool::class,
+            \App\Library\Assistant\Tools\Website\PublishWebsiteTool::class,
         ];
     }
 
     public function keywords(): array
     {
-        return ['website', 'page', 'pages', 'seo', 'meta', 'site', 'listing', 'google'];
+        return ['website', 'page', 'pages', 'seo', 'meta', 'site', 'listing', 'publish', 'google'];
     }
 }

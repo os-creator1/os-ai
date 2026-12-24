@@ -28,7 +28,7 @@ class GroveActionCoverageTest extends TestCase
     {
         parent::setUp();
         $this->bootAssistant();
-        config(['grove.api_enabled' => true]);
+        config(['grove.api_enabled' => true, 'grove.enabled_modules' => ['*']]);
         [$customer, $this->business, $this->workspace] = $this->tenant(WorkspacePlanTier::Growth, 'Coverage Venue', 'Coverage Account');
         DB::table('businesses')->where('id', $this->business->id)->update(['currency_code' => 'USD']);
         $this->business->refresh();

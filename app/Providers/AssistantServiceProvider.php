@@ -37,6 +37,8 @@ class AssistantServiceProvider extends ServiceProvider
         $this->app->tag(self::MODULES, Modules\AssistantToolProvider::TAG);
         $this->app->tag([GrowthInsightProvider::class], InsightProvider::TAG);
 
+        $this->app->tag([\App\Library\Assistant\Owner\Actions\SetAiRollout::class], OwnerAction::TAG);
+
         // Platform-owner actions live apart from the customer registry; the owner app tags its own.
         $this->app->singleton(OwnerActionRegistry::class, fn ($app): OwnerActionRegistry => new OwnerActionRegistry($app->tagged(OwnerAction::TAG)));
 

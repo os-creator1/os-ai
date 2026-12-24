@@ -13,6 +13,13 @@ return [
     // Saved business memory (the "remember that…" action and its API).
     'memory_enabled' => (bool) env('GROVE_MEMORY_ENABLED', true),
 
+    // Everything added after the original Home assistant is off until switched on: with `php artisan grove:rollout`
+    // (per account or by percentage), by the platform owner, or here ("contacts,crm", or "*" for all).
+    'enabled_modules' => array_values(array_filter(array_map('trim', explode(',', (string) env('GROVE_ENABLED_MODULES', ''))))),
+
+    // Emergency stop: no assistant action runs while this is true (also `php artisan grove:rollout kill`).
+    'kill_switch' => (bool) env('GROVE_KILL_SWITCH', false),
+
     // Comma-separated module keys to switch off (contacts, conversations, crm, calendar, automations, marketing,
     // business, money, website, agency, analytics).
     'disabled_modules' => array_values(array_filter(array_map('trim', explode(',', (string) env('GROVE_DISABLED_MODULES', ''))))),

@@ -41,7 +41,7 @@ final class AssistantPromptBuilder
      */
     private function system(AssistantContext $context, string $relevance): string
     {
-        $unsupported = '- ' . implode("\n- ", AssistantToolRegistry::UNSUPPORTED);
+        $unsupported = '- ' . implode("\n- ", $this->tools->unsupported($context));
 
         return <<<TXT
 You are Ask MotionGrove, the assistant inside a small-business owner's MotionGrove dashboard.

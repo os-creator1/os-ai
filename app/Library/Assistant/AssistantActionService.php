@@ -224,7 +224,7 @@ final class AssistantActionService
             return ['view_as_client', "Ask MotionGrove can't make changes while you're viewing as a client, so nothing was done. Switch back to your own account and ask again."];
         }
 
-        if ($tool === null || ! $tool->available($context)) {
+        if ($tool === null || ! $this->tools->permits($context, $proposal->tool_key)) {
             return ['authorization_changed', "You no longer have access to do this, so nothing was changed."];
         }
 

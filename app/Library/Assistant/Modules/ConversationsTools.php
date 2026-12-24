@@ -24,11 +24,12 @@ final class ConversationsTools implements AssistantToolProvider
     {
         return [
             \App\Library\Assistant\Tools\DraftReplyTool::class,
+            \App\Library\Assistant\Tools\Conversations\SendReplyTool::class,
         ];
     }
 
     public function keywords(): array
     {
-        return ['message', 'messages', 'conversation', 'reply', 'replied', 'text', 'sms', 'follow up', 'follow-up', 'snippet', 'inbox', 'waiting', 'unanswered', 'summar'];
+        return ['message', 'messages', 'conversation', 'reply', 'replied', 'text', 'sms', 'follow up', 'follow-up', 'snippet', 'inbox', 'send', 'waiting', 'unanswered', 'summar'];
     }
 }

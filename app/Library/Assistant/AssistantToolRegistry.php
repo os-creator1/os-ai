@@ -14,12 +14,19 @@ use Illuminate\Support\Facades\Validator;
  */
 final class AssistantToolRegistry
 {
-    /** What the assistant honestly cannot do in V1 — told to the model so it says so instead of improvising. */
+    /** A limit that no longer applies once the named tool is offered to this actor. */
+    private const UNTIL_OFFERED = [
+        'publish_website' => 'publishing the website from chat (drafts are prepared; publishing is done on its screen)',
+        'send_reply' => 'sending a text, email or message directly from chat (a draft or follow-up is prepared and the customer sends it)',
+        'send_newsletter' => 'sending or scheduling an email campaign from chat (a draft is prepared and the customer sends it)',
+        'set_automation_state' => 'switching an automation on (it is built as a draft for the customer to review and turn on)',
+        'send_document' => 'sending an invoice, proposal or contract from chat',
+    ];
+
+    /** What the assistant honestly cannot do — told to the model so it says so instead of improvising. */
     public const UNSUPPORTED = [
-        'publishing the website or a Google Business Profile post from chat (drafts are prepared; publishing is done on their screens)',
-        'sending a text, email or campaign directly from chat (a draft or follow-up is prepared and the customer sends it)',
-        'switching an automation on (it is built as a draft for the customer to review and turn on)',
-        'taking payments, refunds, sending invoices, or changing billing or plans',
+        'publishing a Google Business Profile post from chat',
+        'taking payments, refunds, or changing billing or plans',
         'changing ads, budgets or ad campaigns',
         'connecting Google, Gmail or Stripe accounts (offer the connection page; never ask for a password)',
         'anything about another business or workspace beyond the agency client list',
@@ -70,7 +77,7 @@ final class AssistantToolRegistry
     /** @return array<string, ReadTool> only the readers this actor may use */
     public function availableReads(AssistantContext $context): array
     {
-        return array_filter($this->reads, fn (ReadTool $t): bool => $t->available($context));
+        return $this->rolledOut($context, array_filter($this->reads, fn (ReadTool $t): bool => $t->available($context)), false);
     }
 
     /** @return array<string, ActionTool> */
@@ -81,7 +88,31 @@ final class AssistantToolRegistry
             return [];
         }
 
-        return array_filter($this->actions, fn (ActionTool $t): bool => $t->available($context));
+        return $this->rolledOut($context, array_filter($this->actions, fn (ActionTool $t): bool => $t->available($context)), true);
+    }
+
+    /**
+     * @template T of ReadTool|ActionTool
+     *
+     * @param  array<string, T>  $tools
+     * @return array<string, T>
+     */
+    private function rolledOut(AssistantContext $context, array $tools, bool $writes): array
+    {
+        $workspaceId = (int) $context->workspace->id;
+        $rollout = app(Rollout\Rollout::class);
+        $rows = $rollout->rows($workspaceId);
+
+        return array_filter($tools, fn (ReadTool|ActionTool $t): bool => $rollout->allows($t->key(), $t->definition()->module, $writes, $workspaceId, $rows));
+    }
+
+    /** May this write run right now? Checked again at confirmation, so switching a module off stops pending previews. */
+    public function permits(AssistantContext $context, string $key): bool
+    {
+        $tool = $this->actions[$key] ?? null;
+
+        return $tool !== null && ! $context->viewingAsClient() && $tool->available($context)
+            && app(Rollout\Rollout::class)->allows($key, $tool->definition()->module, true, (int) $context->workspace->id);
     }
 
     /**
@@ -90,11 +121,24 @@ final class AssistantToolRegistry
      */
     public function offers(AssistantContext $context, string $key): bool
     {
-        if (isset($this->reads[$key])) {
-            return $this->reads[$key]->available($context);
+        $writes = isset($this->actions[$key]);
+        $tool = $this->reads[$key] ?? $this->actions[$key] ?? null;
+
+        if ($tool === null || ($writes && $context->viewingAsClient()) || ! $tool->available($context)) {
+            return false;
         }
 
-        return isset($this->actions[$key]) && ! $context->viewingAsClient() && $this->actions[$key]->available($context);
+        // The original tools cost no rollout query here; permits() still applies the emergency stop before anything runs.
+        return in_array($key, Rollout\Rollout::BASELINE, true)
+            || app(Rollout\Rollout::class)->allows($key, $tool->definition()->module, $writes, (int) $context->workspace->id);
+    }
+
+    /** @return list<string> */
+    public function unsupported(AssistantContext $context): array
+    {
+        $offered = $this->availableActions($context);
+
+        return array_values(array_merge(self::UNSUPPORTED, array_values(array_diff_key(self::UNTIL_OFFERED, $offered))));
     }
 
     /**

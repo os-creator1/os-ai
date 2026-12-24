@@ -20,11 +20,12 @@ final class MarketingTools implements AssistantToolProvider
     {
         return [
             \App\Library\Assistant\Tools\Marketing\DraftNewsletterTool::class,
+            \App\Library\Assistant\Tools\Marketing\SendNewsletterTool::class,
         ];
     }
 
     public function keywords(): array
     {
-        return ['newsletter', 'campaign', 'marketing', 'email', 'audience', 'subscribers'];
+        return ['newsletter', 'campaign', 'marketing', 'email', 'audience', 'subscribers', 'send', 'schedule'];
     }
 }

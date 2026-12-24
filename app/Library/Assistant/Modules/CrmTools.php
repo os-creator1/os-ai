@@ -23,6 +23,7 @@ final class CrmTools implements AssistantToolProvider
             \App\Library\Assistant\Tools\Crm\MoveOpportunityTool::class,
             \App\Library\Assistant\Tools\Crm\UpdateOpportunityTool::class,
             \App\Library\Assistant\Tools\Crm\CreatePipelineTool::class,
+            \App\Library\Assistant\Tools\Crm\SetOpportunityStatusTool::class,
         ];
     }
 

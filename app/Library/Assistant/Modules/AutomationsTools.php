@@ -22,11 +22,12 @@ final class AutomationsTools implements AssistantToolProvider
         return [
             \App\Library\Assistant\Tools\PrepareAutomationTool::class,
             \App\Library\Assistant\Tools\Automations\BuildAutomationTool::class,
+            \App\Library\Assistant\Tools\Automations\SetAutomationStateTool::class,
         ];
     }
 
     public function keywords(): array
     {
-        return ['automation', 'automations', 'workflow', 'trigger', 'automatically', 'whenever', 'drip', 'sequence'];
+        return ['automation', 'automations', 'workflow', 'trigger', 'automatically', 'whenever', 'drip', 'sequence', 'turn on', 'pause'];
     }
 }
