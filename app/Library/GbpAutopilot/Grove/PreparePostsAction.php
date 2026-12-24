@@ -17,7 +17,7 @@ use App\Models\Business;
 use App\Models\Workspace;
 use Illuminate\Support\Carbon;
 
-/** "Prepare a Google post for all eligible agency clients." and "Schedule posts for the next month." */
+/** "Prepare a Google post for Snap Booth this Friday." */
 class PreparePostsAction extends GbpQueueAction
 {
     protected const KEY = 'gbp_prepare_posts';
@@ -28,7 +28,7 @@ class PreparePostsAction extends GbpQueueAction
 
     public function description(): string
     {
-        return 'Write one Google post for a date, for one business or every eligible one, into the approval queue. args: client (business name; omit for all), date (YYYY-MM-DD, default tomorrow, within 30 days).';
+        return 'Write one Google post for a date for one business into the approval queue (every client at once is the agency assistant). args: client (business name, optional), date (YYYY-MM-DD, default tomorrow, within 30 days).';
     }
 
     public function rules(): array
@@ -43,13 +43,12 @@ class PreparePostsAction extends GbpQueueAction
         if ($date->lt(today()) || $date->gt(today()->addDays(30))) {
             throw new AssistantMissingInformation(['Which date? It must be between today and 30 days ahead.']);
         }
-        [$targets, $skipped] = $this->split($context, $manager, $args['client'] ?? null);
+        [$targets] = $this->split($context, $manager, $args['client'] ?? null);
 
         return new ActionPreview(
             'Prepare a Google post for '.$date->format('D j M'),
-            [$this->line('Businesses', $this->names($targets)), $this->line('Skipped', $skipped === [] ? 'None' : implode('; ', array_slice($skipped, 0, 10))),
-                $this->line('Date', $date->format('l j F Y'))],
-            ['Writes a draft for each business from its recorded facts.', 'Each draft waits for your approval; nothing is sent to Google by confirming this.'],
+            [$this->line('Business', $this->names($targets)), $this->line('Date', $date->format('l j F Y'))],
+            ['Writes a draft from the business\'s recorded facts.', 'The draft waits for your approval; nothing is sent to Google by confirming this.'],
             [], null,
             ['targets' => array_map(fn (Business $b) => $b->uid, $targets), 'date' => $date->toDateString()],
             'Prepare drafts',
@@ -77,46 +76,50 @@ class PreparePostsAction extends GbpQueueAction
     protected function state(AssistantContext $context, array $resolved): array
     {
         $manager = $this->manager($context);
-        [$targets] = $this->split($context, $manager, null);
-        $eligible = array_map(fn (Business $b) => $b->uid, $targets);
-        $gone = array_diff($resolved['targets'], $eligible);
-        if ($gone !== []) {
+        $eligible = [];
+        foreach ($this->scope->businesses($manager) as $business) {
+            if (in_array($business->uid, $resolved['targets'], true)) {
+                [$targets] = $this->split($context, $manager, (string) $business->name);
+                $eligible[] = $targets[0]->uid;
+            }
+        }
+        if (array_diff($resolved['targets'], $eligible) !== []) {
             throw new AssistantActionRefused('changed', 'One of these businesses can no longer receive a post. Ask again.');
         }
 
         return ['targets' => $resolved['targets']];
     }
 
-    /** @return array{0: list<Business>, 1: list<string>} */
+    /**
+     * One business, the named one. Every client at once is the agency assistant's job (its operations call the same
+     * catalogue), so this tool never fans out.
+     *
+     * @return array{0: list<Business>, 1: list<string>}
+     */
     protected function split(AssistantContext $context, Workspace $manager, ?string $name): array
     {
-        $all = $name === null || trim($name) === '' || in_array(mb_strtolower(trim($name)), ['all', 'all clients', 'every client'], true)
-            ? $this->scope->businesses($manager) : [$this->scope->one($context, $manager, $name)];
-        $seo = app(AgencySeoContext::class);
-        $targets = $skipped = [];
-        foreach ($all as $business) {
-            $link = $seo->relationship((int) $manager->id, $business);
-            $why = match (true) {
-                $link === null => 'not linked',
-                GbpSettings::mode((int) $manager->id, (int) $business->id) === GbpSettings::MANUAL => 'in Manual mode',
-                $seo->paused((int) $manager->id, (int) $business->id) => 'paused',
-                $seo->decision((int) $manager->id, (int) $business->id, 'gbp_post') === Permissions::DISABLED => 'Google posts are switched off',
-                default => null,
-            };
-            $why === null ? $targets[] = $business : $skipped[] = $business->name.' ('.$why.')';
+        if (in_array(mb_strtolower(trim((string) $name)), ['all', 'all clients', 'every client'], true)) {
+            throw new AssistantActionRefused('agency_wide', 'For every client at once, ask the agency assistant. Here I work on one business at a time.');
         }
-        if ($targets === []) {
-            throw new AssistantActionRefused('nothing_eligible', 'No business can receive a post right now: '.implode('; ', array_slice($skipped, 0, 5)).'.');
+        $business = $this->scope->one($context, $manager, $name);
+        $seo = app(AgencySeoContext::class);
+        $why = match (true) {
+            $seo->relationship((int) $manager->id, $business) === null => 'it is not linked',
+            GbpSettings::mode((int) $manager->id, (int) $business->id) === GbpSettings::MANUAL => 'it is in Manual mode',
+            $seo->paused((int) $manager->id, (int) $business->id) => 'it is paused',
+            $seo->decision((int) $manager->id, (int) $business->id, 'gbp_post') === Permissions::DISABLED => 'Google posts are switched off for it',
+            default => null,
+        };
+        if ($why !== null) {
+            throw new AssistantActionRefused('nothing_eligible', $business->name.' cannot receive a post right now: '.$why.'.');
         }
 
-        return [$targets, $skipped];
+        return [[$business], []];
     }
 
     /** @param list<Business> $businesses */
     protected function names(array $businesses): string
     {
-        $names = array_map(fn (Business $b) => (string) $b->name, $businesses);
-
-        return implode(', ', array_slice($names, 0, 10)).(count($names) > 10 ? ' and '.(count($names) - 10).' more' : '');
+        return implode(', ', array_map(fn (Business $b) => (string) $b->name, $businesses));
     }
 }

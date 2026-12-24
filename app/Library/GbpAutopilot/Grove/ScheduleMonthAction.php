@@ -19,7 +19,7 @@ final class ScheduleMonthAction extends PreparePostsAction
 
     public function description(): string
     {
-        return 'Fill the next 30 days of Google posts for one business or every eligible one, into the approval queue. args: client (business name; omit for all).';
+        return 'Fill the next 30 days of Google posts for one business, into the approval queue. args: client (business name, optional).';
     }
 
     public function rules(): array
@@ -30,12 +30,12 @@ final class ScheduleMonthAction extends PreparePostsAction
     public function prepare(AssistantContext $context, array $args): ActionPreview
     {
         $manager = $this->manager($context);
-        [$targets, $skipped] = $this->split($context, $manager, $args['client'] ?? null);
+        [$targets] = $this->split($context, $manager, $args['client'] ?? null);
 
         return new ActionPreview(
             'Schedule the next 30 days of Google posts',
-            [$this->line('Businesses', $this->names($targets)), $this->line('Skipped', $skipped === [] ? 'None' : implode('; ', array_slice($skipped, 0, 10)))],
-            ['Plans posts at each business\'s posting frequency without repeating recent wording.', 'Every post waits for approval (or an existing Autopilot authorization); confirming this sends nothing to Google.'],
+            [$this->line('Business', $this->names($targets))],
+            ['Plans posts at the business\'s posting frequency without repeating recent wording.', 'Every post waits for approval (or an existing Autopilot authorization); confirming this sends nothing to Google.'],
             [], null,
             ['targets' => array_map(fn (Business $b) => $b->uid, $targets)],
             'Schedule drafts',

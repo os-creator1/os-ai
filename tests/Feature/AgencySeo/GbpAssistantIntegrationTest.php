@@ -33,7 +33,8 @@ class GbpAssistantIntegrationTest extends TestCase
             $this->markTestSkipped('The shared assistant engine is not installed.');
         }
         $this->setUpGbp();
-        config(['grove.api_enabled' => true, 'gbp_autopilot.ai_actions.enabled' => true]);
+        // The engine rolls new modules out one at a time.
+        config(['grove.api_enabled' => true, 'gbp_autopilot.ai_actions.enabled' => true, 'grove.enabled_modules' => ['*']]);
         $this->agencyBusiness = $this->ctx['agencyBusiness'];
         $this->authenticateAs($this->ctx['agencyOwner']);
     }
@@ -74,10 +75,11 @@ class GbpAssistantIntegrationTest extends TestCase
         $this->read('gbp_competitor_gaps', ['client' => 'Snap Booth'])->assertOk();
     }
 
-    public function test_preparing_posts_for_every_client_only_queues_them(): void
+    public function test_preparing_a_post_only_queues_it_and_every_client_is_left_to_the_agency_assistant(): void
     {
         $this->refresh();
         $date = now()->addDays(3)->toDateString();
+        $this->prepare('gbp_prepare_posts', ['client' => 'all clients', 'date' => $date])->assertStatus(422);
         $action = $this->prepare('gbp_prepare_posts', ['date' => $date])->assertCreated()->json('proposal');
         $this->assertSame(0, AgencySeoContent::query()->whereDate('scheduled_for', $date)->count(), 'Previewing writes nothing.');
 
