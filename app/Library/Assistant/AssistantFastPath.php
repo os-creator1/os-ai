@@ -50,7 +50,7 @@ final class AssistantFastPath
         [$toolKey, $args] = $hit;
         $tool = $this->tools->read($toolKey);
 
-        if ($tool === null || ! $tool->available($context)) {
+        if ($tool === null || ! $this->tools->offers($context, $toolKey)) {
             return new AssistantTurn(AssistantTurn::UNSUPPORTED, "That isn't available to you (your plan or role does not include it).", ['links' => []]);
         }
 

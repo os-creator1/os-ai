@@ -59,6 +59,17 @@ class GroveRolloutTest extends TestCase
         $this->prepare('create_contact_group', ['name' => 'Nope'])->assertNotFound();
     }
 
+    public function test_a_switched_off_look_up_cannot_be_reached_directly_or_by_the_model(): void
+    {
+        $this->postJson($this->url('reads', ['contacts_overview']), ['args' => []])->assertNotFound();
+        $this->modelSays(['action' => 'read', 'tool' => 'contacts_overview', 'args' => []]);
+        $reply = $this->postJson($this->url('messages'), ['q' => 'How is my list looking overall?', 'client_message_id' => (string) Str::uuid()])->assertOk();
+        $this->assertStringNotContainsString('Subscribed to texts', $reply->getContent());
+
+        $this->rollout()->set('contacts', 0, true);
+        $this->postJson($this->url('reads', ['contacts_overview']), ['args' => []])->assertOk();
+    }
+
     public function test_one_account_can_be_switched_on_and_off_without_touching_others(): void
     {
         $this->rollout()->set('contacts', (int) $this->workspace->id, true);

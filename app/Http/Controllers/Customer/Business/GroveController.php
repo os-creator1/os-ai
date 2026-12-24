@@ -65,7 +65,7 @@ class GroveController extends Controller
     {
         $context = $this->context($workspaceUid, $businessUid);
         $reader = $this->tools->read($tool);
-        abort_if($reader === null || ! $reader->available($context), 404);
+        abort_if($reader === null || ! $this->tools->offers($context, $tool), 404);
         $args = $this->tools->validate($reader->rules(), $request->input('args', []));
 
         try {

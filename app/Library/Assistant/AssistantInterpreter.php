@@ -192,7 +192,7 @@ final class AssistantInterpreter
         $tool = $this->tools->read($key);
 
         // Unregistered, or registered but not this actor's: indistinguishable, and never run.
-        if ($tool === null || ! $tool->available($context)) {
+        if ($tool === null || ! $this->tools->offers($context, $key)) {
             return ToolResult::unavailable($key !== '' ? $key : 'unknown', 'That information is not available to you (your plan or role does not include it), so it cannot be used.');
         }
 
@@ -258,7 +258,7 @@ final class AssistantInterpreter
         $key = is_string($parsed['tool'] ?? null) ? $parsed['tool'] : '';
         $tool = $this->tools->action($key);
 
-        if (! $tool instanceof ActionTool || ! $tool->available($context)) {
+        if (! $tool instanceof ActionTool || ! $this->tools->offers($context, $key)) {
             return new AssistantTurn(
                 AssistantTurn::UNSUPPORTED,
                 "I can't do that for you from here right now. It may not be part of your plan or role, or something it needs — such as a location — isn't set up yet. Nothing was changed.",

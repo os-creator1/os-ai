@@ -289,6 +289,8 @@ class AssistantPromptSecurityTest extends TestCase
             }
         };
 
+        // The oversized tool exists only here, so it has to be switched on like any tool outside the original set.
+        config(['grove.enabled_modules' => ['*']]);
         $this->app->instance(AssistantToolRegistry::class, new AssistantToolRegistry(
             [$big, app(Tools\OpenPageTool::class), app(Tools\RecentWorkTool::class), app(Tools\WaitingMessageTool::class), app(Tools\UnansweredConversationsTool::class), app(Tools\ScheduleTool::class), app(Tools\BusinessSnapshotTool::class), app(Tools\SeoStatusTool::class)],
             [app(Tools\CreateBookingTypeTool::class), app(Tools\CreateAppointmentTool::class), app(Tools\DraftReplyTool::class), app(Tools\PrepareAutomationTool::class)],
