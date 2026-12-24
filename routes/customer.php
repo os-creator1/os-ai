@@ -1959,6 +1959,17 @@
             Route::get('/usage', 'Business\GroveController@usage')->middleware('throttle:60,1,grove-discovery')->name('usage');
         });
 
+        // Grove across an agency's clients (contract §7.1). Agency authority is checked in the controller.
+        Route::prefix('{workspaceUid}/agency/grove')->name('agency.grove.')->group(function () {
+            Route::get('/operations', 'Agency\AgencyGroveController@operations')->middleware('throttle:60,1,grove-agency-read')->name('operations');
+            Route::post('/reads/{operation}', 'Agency\AgencyGroveController@read')->middleware('throttle:30,1,grove-agency-read')->name('reads');
+            Route::post('/messages', 'Agency\AgencyGroveController@message')->middleware('throttle:20,1,grove-agency-messages')->name('messages');
+            Route::post('/actions', 'Agency\AgencyGroveController@prepare')->middleware('throttle:20,1,grove-agency-actions')->name('actions.prepare');
+            Route::get('/actions/{actionUid}', 'Agency\AgencyGroveController@show')->middleware('throttle:120,1,grove-agency-poll')->name('actions.show');
+            Route::post('/actions/{actionUid}/confirm', 'Agency\AgencyGroveController@confirm')->middleware('throttle:20,1,grove-agency-actions')->name('actions.confirm');
+            Route::post('/actions/{actionUid}/cancel', 'Agency\AgencyGroveController@cancel')->middleware('throttle:20,1,grove-agency-actions')->name('actions.cancel');
+        });
+
         Route::prefix('{workspaceUid}/businesses/{businessUid}/conversations')->name('businesses.conversations.')->group(function () {
             Route::get('/', 'ChatBoxController@index')->name('index');
             Route::get('/new', 'ChatBoxController@new')->name('new');

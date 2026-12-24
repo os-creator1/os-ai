@@ -39,6 +39,21 @@ class AssistantServiceProvider extends ServiceProvider
 
         $this->app->tag([\App\Library\Assistant\Owner\Actions\SetAiRollout::class], OwnerAction::TAG);
 
+        $this->app->tag([
+            \App\Library\Assistant\Agency\Operations\ClientOverview::class,
+            \App\Library\Assistant\Agency\Operations\WebsiteProblems::class,
+            \App\Library\Assistant\Agency\Operations\UnansweredReviews::class,
+            \App\Library\Assistant\Agency\Operations\PrepareContent::class,
+            \App\Library\Assistant\Agency\Operations\PrepareGooglePosts::class,
+        ], \App\Library\Assistant\Agency\AgencyOperation::TAG);
+
+        $this->app->bind(\App\Library\Assistant\Agency\AgencyAssistant::class, fn ($app) => new \App\Library\Assistant\Agency\AgencyAssistant(
+            $app->tagged(\App\Library\Assistant\Agency\AgencyOperation::TAG),
+            $app->make(\App\Library\AgencySeo\AgencySeoContext::class),
+            $app->make(\App\Library\LocalSeo\AgencySeoBoard::class),
+            $app->make(\App\Library\Assistant\Rollout\Rollout::class),
+        ));
+
         // Platform-owner actions live apart from the customer registry; the owner app tags its own.
         $this->app->singleton(OwnerActionRegistry::class, fn ($app): OwnerActionRegistry => new OwnerActionRegistry($app->tagged(OwnerAction::TAG)));
 

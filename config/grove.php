@@ -33,4 +33,7 @@ return [
     // A lower monthly model-spend ceiling per Business than the AI route budgets, in micro-USD. 0 = no extra cap.
     'business_monthly_cap_microusd' => (int) env('GROVE_BUSINESS_MONTHLY_CAP_MICROUSD', 0),
 
+
+    // The Google Business Profile project's action catalogue. Used only when the class exists and it is switched on.
+    'gbp_catalog' => env('GROVE_GBP_CATALOG', 'App\\Library\\GbpAutopilot\\Actions\\Catalog'),
 ];
