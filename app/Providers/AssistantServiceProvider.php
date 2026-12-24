@@ -45,6 +45,9 @@ class AssistantServiceProvider extends ServiceProvider
             \App\Library\Assistant\Agency\Operations\UnansweredReviews::class,
             \App\Library\Assistant\Agency\Operations\PrepareContent::class,
             \App\Library\Assistant\Agency\Operations\PrepareGooglePosts::class,
+            \App\Library\Assistant\Agency\Operations\GoogleOpeningHours::class,
+            \App\Library\Assistant\Agency\Operations\GoogleServiceDescriptions::class,
+            \App\Library\Assistant\Agency\Operations\CompetitorGaps::class,
         ], \App\Library\Assistant\Agency\AgencyOperation::TAG);
 
         $this->app->bind(\App\Library\Assistant\Agency\AgencyAssistant::class, fn ($app) => new \App\Library\Assistant\Agency\AgencyAssistant(

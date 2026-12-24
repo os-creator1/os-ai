@@ -175,4 +175,25 @@ class GroveAgencyTest extends TestCase
         $this->assertStringNotContainsString('Bloom', $sent);
         $this->assertStringNotContainsString('Snap Booth', $sent);
     }
+
+    public function test_single_client_google_changes_name_the_client_and_reach_the_catalogue_once(): void
+    {
+        $this->prepare('agency_change_google_hours', ['days' => ['saturday']])->assertStatus(422)->assertJsonPath('error.code', 'missing_information');
+
+        $this->modelSays(['action' => 'agency_change_google_hours', 'args' => ['days' => ['saturday'], 'open' => '10:00', 'close' => '14:00']]);
+        $p = $this->say('Open Snap Booth Co on Saturdays from 10 to 2 on Google')->assertOk()->assertJsonPath('kind', 'preview')->json('proposal');
+        $this->assertSame('Saturday: 10:00–14:00', $p['preview']['clients'][0]['line']);
+        $this->assertSame([], FakeGbpCatalog::$calls);
+
+        $this->confirm($p)->assertOk()->assertJsonPath('proposal.status', 'completed');
+        $this->assertSame([['gbp_change_hours', ['days' => ['saturday' => [['open' => '10:00', 'close' => '14:00']]], 'client' => $this->one['clientBusiness']->uid]]], FakeGbpCatalog::$calls);
+    }
+
+    public function test_without_the_google_catalogue_no_google_operation_exists(): void
+    {
+        FakeGbpCatalog::$enabled = false;
+        $keys = array_column($this->getJson($this->url('operations'))->assertOk()->json('operations'), 'key');
+
+        $this->assertSame(['agency_client_overview', 'agency_website_problems', 'agency_prepare_content'], $keys);
+    }
 }
