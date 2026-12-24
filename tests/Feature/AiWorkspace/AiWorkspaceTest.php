@@ -144,6 +144,38 @@ class AiWorkspaceTest extends TestCase
         $this->assertStringNotContainsString($otherBusiness->uid, $html);
     }
 
+    public function test_conversation_search_and_rename_reach_only_your_own_in_this_business(): void
+    {
+        [$customer, $business, $workspace] = $this->tenant(WorkspacePlanTier::Growth, 'Find Venue', 'Find Account');
+        [$other, $otherBusiness, $otherWorkspace] = $this->tenant(WorkspacePlanTier::Growth, 'Far Venue', 'Far Account');
+        $make = function ($w, $b, $c, string $title, string $body): AssistantConversation {
+            $conversation = AssistantConversation::query()->create([
+                'uid' => (string) Str::uuid(), 'workspace_id' => $w->id, 'business_id' => $b->id, 'user_id' => $c->user_id,
+                'title' => $title, 'last_message_at' => now(), 'message_count' => 1,
+            ]);
+            $conversation->messages()->create(['uid' => (string) Str::uuid(), 'role' => 'user', 'kind' => 'text', 'body' => $body]);
+
+            return $conversation;
+        };
+        $mine = $make($workspace, $business, $customer, 'Pricing', 'What about wedding packages?');
+        $make($workspace, $business, $customer, 'Hours', 'When are we open?');
+        $theirs = $make($otherWorkspace, $otherBusiness, $other, 'Wedding secrets', 'wedding budget');
+        $this->authenticateAs($customer);
+        $url = fn (string $name, array $extra = [], $w = null, $b = null): string => route('customer.workspaces.businesses.home.assistant.' . $name, array_merge([($w ?? $workspace)->uid, ($b ?? $business)->uid], $extra));
+
+        $found = $this->getJson($url('search') . '?q=wedding')->assertOk()->json('conversations');
+        $this->assertSame([$mine->uid], array_column($found, 'uid'), 'A match in the text, and never somebody else\'s.');
+        $this->assertSame([], $this->getJson($url('search') . '?q=%25%25')->assertOk()->json('conversations'), 'A wildcard is just a character.');
+        $this->getJson($url('search', [], $otherWorkspace, $otherBusiness) . '?q=wedding')->assertNotFound();
+
+        $this->postJson($url('rename', [$mine->uid]), ['title' => '  <b>Wedding</b> prices '])->assertOk()->assertJson(['title' => 'Wedding prices']);
+        $this->assertSame('Wedding prices', $mine->refresh()->title);
+        $this->postJson($url('rename', [$mine->uid]), ['title' => '<i></i>'])->assertStatus(422);
+        $this->postJson($url('rename', [$theirs->uid]), ['title' => 'Taken'])->assertNotFound();
+        $this->assertSame('Wedding secrets', $theirs->refresh()->title);
+        $this->assertSame(0, $this->aiCalls());
+    }
+
     public function test_an_onboarding_panel_provider_replaces_the_built_in_checklist(): void
     {
         [$customer] = $this->bareTenant(WorkspacePlanTier::Growth, 'New Venue', 'New Account');

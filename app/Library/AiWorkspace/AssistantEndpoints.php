@@ -34,6 +34,8 @@ final class AssistantEndpoints
             'approve' => $route('approve', ['__UID__']),
             'decline' => $route('decline', ['__UID__']),
             'delete' => $route('delete', ['__UID__']),
+            'search' => $route('search'),
+            'rename' => $route('rename', ['__UID__']),
             'grove' => $this->groveInstalled() && config('grove.api_enabled')
                 ? preg_replace('#/home/assistant$#', '/grove', $route('show'))
                 : null,

@@ -142,7 +142,8 @@
         if (editable) {
             box.appendChild(el('button', { type: 'button', class: 'btn btn-sm btn-primary', text: 'Update preview', onclick: function () {
                 var args = Object.assign({}, b.args || {});
-                Object.keys(inputs).forEach(function (k) { args[k] = inputs[k].value; });
+                // A text reply's draft shows as "body" but its action takes "message".
+                Object.keys(inputs).forEach(function (k) { args[k === 'body' && 'message' in args && !('body' in args) ? 'message' : k] = inputs[k].value; });
                 handlers.prepare(b.tool, args);
             } }));
         }
@@ -297,6 +298,7 @@
      */
     UI.proposal = function (p, actions) {
         var box = card('action', p.preview.title, []);
+        // (kept current so an edited draft can retire the preview it replaces)
         box.setAttribute('data-proposal', p.uid);
 
         function draw(current, note, isError) {
@@ -346,6 +348,8 @@
         }
 
         draw(p);
+        box.aiwProposal = p;
+        box.aiwDraw = function (current, note) { box.aiwProposal = current; draw(current, note); };
         return box;
     };
 

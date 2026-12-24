@@ -59,6 +59,8 @@
             cancel: function (p) {
                 return act(g ? g + '/actions/' + enc(p.uid) + '/cancel' : assistant.decline.replace('__UID__', enc(p.uid)));
             },
+            search: function (q) { return AIW.request(assistant.search + '?q=' + enc(q)); },
+            rename: function (uid, title) { return AIW.request(assistant.rename.replace('__UID__', enc(uid)), { method: 'POST', body: { title: title } }); },
             // The following exist only on the Grove API.
             undo: g ? function (p) { return act(g + '/actions/' + enc(p.uid) + '/undo'); } : null,
             prepare: g ? function (tool, args) { return AIW.request(g + '/actions', { method: 'POST', body: { tool: tool, args: args, client_request_id: AIW.uuid() } }); } : null,
@@ -93,7 +95,7 @@
         var chips = el('ul', { class: 'aiw-chips', 'aria-label': 'Suggested requests' });
         var input = el('textarea', { id: id, class: 'aiw-input', rows: variant === 'home' ? 2 : 1, maxlength: cfg.maxChars, placeholder: 'Ask Grove to do something, or ask about your business…' });
         var submit = el('button', { type: 'submit', class: 'btn btn-primary', text: 'Ask' });
-        var file = el('input', { type: 'file', accept: '.csv,.xlsx', class: 'visually-hidden', tabindex: '-1', 'aria-hidden': 'true' });
+        var file = el('input', { type: 'file', accept: '.csv,.tsv,.txt,.xlsx,.xls', multiple: true, class: 'visually-hidden', tabindex: '-1', 'aria-hidden': 'true' });
         var attach = el('button', { type: 'button', class: 'btn btn-outline-secondary', hidden: true, text: 'Attach file', onclick: function () { file.click(); } });
         var form = el('form', { class: 'aiw-composer' }, [el('label', { class: 'visually-hidden', for: id, text: 'Ask Grove' }), input, el('div', { class: 'aiw-composer__actions' }, [file, attach, submit])]);
         var historyList = el('div', { class: 'aiw-history', hidden: true });
@@ -124,11 +126,19 @@
 
         var handlers = {};
         if (api.prepare) {
-            handlers.prepare = function (tool, args) {
+            // An edited draft replaces the preview it came from: the old one is cancelled so it can never also run.
+            var retire = function (old) {
+                if (!old || !old.aiwProposal.canConfirm) { return; }
+                api.cancel(old.aiwProposal).then(function (outcome) {
+                    if (outcome.proposal) { old.aiwDraw(outcome.proposal, 'Replaced by the new preview below. This one will not run.'); return; }
+                    say('The earlier preview could not be cancelled. Cancel it before confirming the new one.');
+                });
+            };
+            handlers.prepare = function (tool, args, old) {
                 say('');
                 api.prepare(tool, args).then(function (res) {
                     var proposal = res.body && (res.body.proposal || (res.body.preview ? res.body : null));
-                    if (res.ok && proposal) { thread.appendChild(wrap('assistant', [UI.proposal(proposal, api)])); toEnd(); return; }
+                    if (res.ok && proposal) { retire(old); thread.appendChild(wrap('assistant', [UI.proposal(proposal, api)])); toEnd(); return; }
                     var errors = res.body && res.body.errors;
                     say(errors ? Object.keys(errors).map(function (k) { return errors[k][0]; }).join(' ') : (AIW.serverMessage(res) || 'That could not be prepared. Nothing was changed.'));
                 }, function () { say(UNREACHED); });
@@ -168,11 +178,14 @@
             if (p.limitations && p.limitations.length) {
                 parts.push(el('ul', { class: 'aiw-bullets aiw-muted', 'aria-label': 'Worth knowing' }, p.limitations.map(function (t) { return el('li', { text: t }); })));
             }
-            parts = parts.concat(UI.blocks(p.blocks, handlers));
+            var action = m.proposal ? UI.proposal(m.proposal, api) : null;
+            parts = parts.concat(UI.blocks(p.blocks, handlers.prepare ? {
+                prepare: function (tool, args) { handlers.prepare(tool, args, action); }
+            } : handlers));
             var links = UI.links(p.links);
             if (links) { parts.push(links); }
             if (p.plan) { parts.push(planCard(p.plan)); }
-            if (m.proposal) { parts.push(UI.proposal(m.proposal, api)); }
+            if (action) { parts.push(action); }
             var next = [].concat(p.options || [], p.suggestions || []);
             if (next.length) {
                 parts.push(el('ul', { class: 'aiw-chips' }, next.map(function (t) {
@@ -324,25 +337,77 @@
             var showing = historyList.hidden;
             historyList.hidden = !showing;
             historyBtn.setAttribute('aria-expanded', showing ? 'true' : 'false');
-            if (showing) { historyList.textContent = ''; loadHistory(null); }
+            if (showing) { openHistory(); }
+        }
+
+        var results = null;
+
+        function openHistory() {
+            historyList.textContent = '';
+            var search = el('input', { type: 'search', class: 'form-control form-control-sm', maxlength: '100', placeholder: 'Search conversations', 'aria-label': 'Search conversations' });
+            var found = el('div', { hidden: true });
+            var timer = null;
+            results = el('div');
+            search.addEventListener('input', function () {
+                var q = search.value.trim();
+                window.clearTimeout(timer);
+                found.hidden = q.length < 2;
+                results.hidden = q.length >= 2;
+                found.textContent = '';
+                if (q.length < 2) { return; }
+                timer = window.setTimeout(function () {
+                    api.search(q).then(function (res) {
+                        if (search.value.trim() !== q) { return; }
+                        found.textContent = '';
+                        if (!res.ok || !res.body) { found.appendChild(el('p', { class: 'aiw-error', text: 'Search is unavailable just now.' })); return; }
+                        if (!res.body.conversations.length) { found.appendChild(el('p', { class: 'aiw-muted', text: 'No conversations match.' })); return; }
+                        res.body.conversations.forEach(function (c) { found.appendChild(row(c)); });
+                    }, function () { found.textContent = ''; found.appendChild(el('p', { class: 'aiw-error', text: 'Search is unavailable just now.' })); });
+                }, 250);
+            });
+            [search, found, results].forEach(function (n) { historyList.appendChild(n); });
+            loadHistory(null);
+        }
+
+        function row(c) {
+            var title = el('span', { class: 'aiw-row__title', text: c.title });
+            var openButton = el('button', { type: 'button', class: 'aiw-row__button', onclick: function () { open(c.uid); } }, [title, el('span', { class: 'aiw-row__detail', text: c.preview })]);
+            var holder = el('div', { class: 'aiw-history__row' });
+            var rename = el('button', { type: 'button', class: 'btn btn-sm btn-link', text: 'Rename', 'aria-label': 'Rename ' + c.title, onclick: function () {
+                var field = el('input', { class: 'form-control form-control-sm', maxlength: '120', value: title.textContent, 'aria-label': 'New name' });
+                var form = el('form', { class: 'aiw-actions' }, [field, el('button', { type: 'submit', class: 'btn btn-sm btn-primary', text: 'Save' })]);
+                var done = function () { form.remove(); openButton.hidden = false; rename.hidden = false; rename.focus(); };
+                field.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(); } });
+                form.addEventListener('submit', function (e) {
+                    e.preventDefault();
+                    api.rename(c.uid, field.value.trim()).then(function (res) {
+                        if (res.ok && res.body) { title.textContent = res.body.title; done(); return; }
+                        say(AIW.serverMessage(res) || 'It could not be renamed.');
+                    }, function () { say(UNREACHED); });
+                });
+                openButton.hidden = true;
+                rename.hidden = true;
+                holder.appendChild(form);
+                field.focus();
+            } });
+            holder.appendChild(openButton);
+            holder.appendChild(rename);
+            return holder;
         }
 
         function loadHistory(after) {
+            var into = results;
             var status = el('p', { class: 'aiw-muted', role: 'status', text: 'Loading…' });
-            historyList.appendChild(status);
+            into.appendChild(status);
             api.history(after).then(function (res) {
                 status.remove();
-                if (!res.ok || !res.body) { historyList.appendChild(el('p', { class: 'aiw-error', text: "History couldn't be loaded." })); return; }
+                if (!res.ok || !res.body) { into.appendChild(el('p', { class: 'aiw-error', text: "History couldn't be loaded." })); return; }
                 var list = res.body.conversations || [];
-                if (!list.length && !after) { historyList.appendChild(el('p', { class: 'aiw-muted', text: 'No conversations yet.' })); return; }
-                list.forEach(function (c) {
-                    historyList.appendChild(el('button', { type: 'button', class: 'aiw-row__button', onclick: function () { open(c.uid); } }, [
-                        el('span', { class: 'aiw-row__title', text: c.title }), el('span', { class: 'aiw-row__detail', text: c.preview })
-                    ]));
-                });
+                if (!list.length && !after) { into.appendChild(el('p', { class: 'aiw-muted', text: 'No conversations yet.' })); return; }
+                list.forEach(function (c) { into.appendChild(row(c)); });
                 if (res.body.has_more) {
                     var more = el('button', { type: 'button', class: 'btn btn-sm btn-link', text: 'Older conversations', onclick: function () { more.remove(); loadHistory(res.body.next); } });
-                    historyList.appendChild(more);
+                    into.appendChild(more);
                 }
             }, function () { status.textContent = "History couldn't be loaded."; });
         }
@@ -367,19 +432,49 @@
         AIW.capabilities().then(function (list) {
             attach.hidden = !list.some(function (c) { return c.key === 'import_contacts'; });
         });
-        file.addEventListener('change', function () {
-            var f = file.files && file.files[0];
-            file.value = '';
-            if (!f) { return; }
-            var holder = wrap('user', [UI.blocks([{ type: 'attachment', name: f.name, detail: 'Uploading…' }])[0]]);
+        // One at a time, in order, so each file gets its own answer and one bad file never hides the others.
+        var uploads = Promise.resolve();
+        function upload(f) {
+            var holder = wrap('user', [UI.blocks([{ type: 'attachment', name: f.name, detail: 'Waiting to upload…' }])[0]]);
             thread.appendChild(holder);
             toEnd();
-            api.upload(f).then(function (res) {
-                holder.remove();
-                if (!res.ok || !res.body) { say(AIW.serverMessage(res) || 'That file could not be read. Use a .csv or .xlsx file.'); return; }
-                thread.appendChild(wrap('assistant', [UI.csvImport(res.body, handlers)]));
-                toEnd();
-            }, function () { holder.remove(); say(UNREACHED); });
+            uploads = uploads.then(function () {
+                holder.querySelector('.aiw-muted').textContent = ' · Uploading…';
+                var failed = function (why) {
+                    holder.remove();
+                    thread.appendChild(wrap('assistant', [UI.failure(f.name + " wasn't read", why, function () { upload(f); })]));
+                    toEnd();
+                };
+                return api.upload(f).then(function (res) {
+                    if (!res.ok || !res.body) {
+                        failed(res.status === 429 ? 'Too many uploads. Wait a minute, then try again.' : (AIW.serverMessage(res) || 'Use a .csv or .xlsx file.'));
+                        return;
+                    }
+                    holder.remove();
+                    thread.appendChild(wrap('assistant', [UI.csvImport(res.body, handlers)]));
+                    toEnd();
+                }, function () { failed(UNREACHED); });
+            });
+        }
+        file.addEventListener('change', function () {
+            var chosen = Array.prototype.slice.call(file.files || []);
+            file.value = '';
+            chosen.forEach(upload);
+        });
+
+        // Dropping files works only where attaching does.
+        function carriesFiles(e) { return !attach.hidden && e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types, 'Files') !== -1; }
+        root.addEventListener('dragover', function (e) {
+            if (!carriesFiles(e)) { return; }
+            e.preventDefault();
+            root.classList.add('aiw-chat--dropping');
+        });
+        root.addEventListener('dragleave', function (e) { if (!root.contains(e.relatedTarget)) { root.classList.remove('aiw-chat--dropping'); } });
+        root.addEventListener('drop', function (e) {
+            if (!carriesFiles(e)) { return; }
+            e.preventDefault();
+            root.classList.remove('aiw-chat--dropping');
+            Array.prototype.slice.call(e.dataTransfer.files).forEach(upload);
         });
 
         drawChips();

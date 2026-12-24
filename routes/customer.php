@@ -1924,6 +1924,9 @@
             Route::get('/assistant/conversations', 'Business\AssistantController@index')->middleware('throttle:60,1')->name('assistant.conversations');
             Route::post('/assistant/messages', 'Business\AssistantController@message')->middleware('throttle:20,1')->name('assistant.message');
             Route::post('/assistant/conversations/{conversationUid}/delete', 'Business\\AssistantController@destroy')->middleware('throttle:20,1')->name('assistant.delete');
+            // AI workspace: search and rename your own conversations (no model).
+            Route::get('/conversation-search', 'AiWorkspace\ConversationController@search')->middleware('throttle:30,1,aiw-search')->name('assistant.search');
+            Route::post('/assistant/conversations/{conversationUid}/rename', 'AiWorkspace\ConversationController@rename')->middleware('throttle:20,1,aiw-rename')->name('assistant.rename');
             Route::post('/assistant/proposals/{proposalUid}/approve', 'Business\AssistantController@approve')->middleware('throttle:20,1')->name('assistant.approve');
             // Inline "Complete your business description": an explicit AI improve (metered) and the trusted approve & save.
             Route::post('/description/improve', 'Business\HomeDescriptionController@improve')->middleware('throttle:10,1')->name('description.improve');

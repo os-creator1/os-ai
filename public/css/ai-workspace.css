@@ -148,3 +148,14 @@
     .aiw-drawer[open] { animation: aiw-slide .18s ease-out; }
     @keyframes aiw-slide { from { transform: translateX(1.5rem); opacity: 0; } to { transform: none; opacity: 1; } }
 }
+
+/* Conversation search, rename and file drop */
+.aiw-history__row { display: flex; align-items: center; gap: .25rem; }
+.aiw-history__row > .aiw-row__button { flex: 1; min-width: 0; }
+.aiw-history__row > form { flex: 1; margin: 0; }
+.aiw-chat--dropping { outline: 2px dashed var(--color-primary, #B5524C); outline-offset: 2px; }
+/* A 16px field stops mobile browsers zooming the page when the keyboard opens. */
+@media (max-width: 767.98px) {
+    .aiw-input, .aiw-palette__input, .aiw-chat .form-control, .aiw-chat .form-select { font-size: 16px; }
+    .aiw-drawer .aiw-chat { height: 100dvh; }
+}
