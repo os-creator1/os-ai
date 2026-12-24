@@ -59,6 +59,18 @@ class DnsVerifier
         return false;
     }
 
+    /** @return list<string> every IPv4 address published for $host */
+    public function ipv4Addresses(string $host): array
+    {
+        return array_values(array_filter(array_column(@dns_get_record($host, DNS_A) ?: [], 'ip')));
+    }
+
+    /** @return list<string> every IPv6 address published for $host */
+    public function ipv6Addresses(string $host): array
+    {
+        return array_values(array_filter(array_column(@dns_get_record($host, DNS_AAAA) ?: [], 'ipv6')));
+    }
+
     /** True only when $host has an A record equal to $ip. Routing readiness only; never ownership proof. */
     public function hasARecord(string $host, string $ip): bool
     {

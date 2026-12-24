@@ -537,7 +537,7 @@ final class WebsiteDomainService
         });
     }
 
-    private static function normalize(string $raw): string
+    public static function normalize(string $raw): string
     {
         $domain = trim($raw);
         $domain = preg_replace('#^https?://#i', '', $domain) ?? $domain;
@@ -552,7 +552,7 @@ final class WebsiteDomainService
     /**
      * @throws ValidationException
      */
-    private static function validateFormat(string $domain): void
+    public static function validateFormat(string $domain): void
     {
         if ($domain === '' || strlen($domain) > 255) {
             throw ValidationException::withMessages(['domain' => ['Enter a valid domain name.']]);

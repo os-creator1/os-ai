@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Enums\Website\WebsiteDomainStatus;
+use App\Library\GoogleAds\Attribution\AttributionParameters;
 use App\Library\Website\Seo\WebsiteAddressPrivacyGate;
 use App\Library\Website\Seo\WebsiteAssetUrls;
 use App\Library\Website\Seo\WebsiteBreadcrumbStructuredData;
@@ -16,7 +17,11 @@ use App\Models\Website;
 use App\Models\WebsiteDomain;
 use App\Models\WebsiteRevision;
 use Closure;
+use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pipeline\Pipeline;
+use Illuminate\Session\Middleware\StartSession;
+use Illuminate\View\Middleware\ShareErrorsFromSession;
 use Illuminate\Support\Facades\Cache;
 use Symfony\Component\HttpFoundation\Exception\SuspiciousOperationException;
 use Symfony\Component\HttpFoundation\Response;
@@ -108,6 +113,8 @@ class ResolveCustomDomainWebsite
         }
 
         if ($request->isMethod('POST') && $this->isWebsiteFormSubmission($request)) {
+            $this->useHostOnlySessionCookie();
+
             return $next($request);
         }
 
@@ -229,7 +236,37 @@ class ResolveCustomDomainWebsite
             return $this->notFound($domain->domain, $snapshot['website']['name'] ?? null);
         }
 
-        return $this->renderPage($domain, $website, $snapshot, $page);
+        // This middleware answers before the `web` group runs, so what a public page needs from it is applied here,
+        // and only when it is needed: every other page stays cookie-free.
+        //  - The Website's own quote form needs a session: its CSRF token, and the "thanks" or validation messages
+        //    after a submit. Without it the token is empty and every real submission is refused (419).
+        //  - An ad or campaign arrival (click id / UTM) is captured exactly as on the platform path, so the lead it
+        //    becomes keeps its attribution.
+        $hasForm = collect($page['sections'] ?? [])->contains(fn ($section) => ($section['type'] ?? null) === 'form');
+        $hasTouch = AttributionParameters::fromRequest($request)->hasTouch();
+
+        if (! $hasForm && ! $hasTouch) {
+            return $this->renderPage($domain, $website, $snapshot, $page);
+        }
+
+        if ($hasForm) {
+            $this->useHostOnlySessionCookie();
+        }
+
+        return app(Pipeline::class)
+            ->send($request)
+            ->through(array_merge(
+                [EncryptCookies::class],
+                $hasForm ? [AddQueuedCookiesToResponse::class, StartSession::class, ShareErrorsFromSession::class] : [],
+                $hasTouch ? [CaptureAttributionTouch::class] : [],
+            ))
+            ->then(fn () => $this->renderPage($domain, $website, $snapshot, $page));
+    }
+
+    /** A SESSION_DOMAIN naming the platform would make the browser reject the cookie on a customer's own domain. */
+    private function useHostOnlySessionCookie(): void
+    {
+        config(['session.domain' => null]);
     }
 
     private function renderPage(WebsiteDomain $domain, Website $website, array $snapshot, array $page): Response

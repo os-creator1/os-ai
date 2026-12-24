@@ -22,4 +22,21 @@ class HttpsProbe
             return false;
         }
     }
+
+    /**
+     * One GET with TLS verification ON and redirects NOT followed. Null when the request could not be completed (no
+     * trusted certificate for the host, nothing listening, timeout).
+     *
+     * @return ?array{status: int, location: string, body: string}
+     */
+    public function fetch(string $url): ?array
+    {
+        try {
+            $response = Http::timeout(15)->withoutRedirecting()->get($url);
+
+            return ['status' => $response->status(), 'location' => (string) $response->header('Location'), 'body' => $response->body()];
+        } catch (Throwable) {
+            return null;
+        }
+    }
 }
