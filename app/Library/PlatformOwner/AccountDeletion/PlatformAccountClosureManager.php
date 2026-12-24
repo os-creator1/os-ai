@@ -3,12 +3,15 @@
 namespace App\Library\PlatformOwner\AccountDeletion;
 
 use App\Enums\AgencyBilling\AgencyClientSubscriptionStatus;
+use App\Enums\GoogleBusinessProfile\GoogleConnectionProduct;
 use App\Enums\PlatformOwner\AccountClosureState;
 use App\Enums\Workspace\AgencyClientRelationshipStatus;
 use App\Exceptions\AgencyBilling\AgencyBillingException;
 use App\Exceptions\PlatformBilling\PlatformBillingException;
 use App\Library\AgencyBilling\AgencyClientSubscriptionFinalizer;
 use App\Library\AgencyBilling\AgencyStripeGateway;
+use App\Library\AgencySeo\Google\GoogleSeoConnector;
+use App\Library\GoogleAds\GoogleAdsConnectionManager;
 use App\Library\BusinessEmail\BusinessEmailAccountManager;
 use App\Library\Calendar\ExternalCalendar\ExternalCalendarConnectionManager;
 use App\Library\GoogleBusinessProfile\GoogleBusinessProfileConnectionManager;
@@ -21,6 +24,7 @@ use App\Library\Usage\UsageBillingCheckoutManager;
 use App\Models\AdditionalBusinessSlotAgreement;
 use App\Models\AgencyClientSubscription;
 use App\Models\AgencyClientWorkspaceRelationship;
+use App\Models\Business;
 use App\Models\BusinessEmailAccount;
 use App\Models\BusinessGoogleConnection;
 use App\Models\BusinessMetaConnection;
@@ -528,6 +532,14 @@ class PlatformAccountClosureManager
             DB::table('agency_prospect_campaigns')->whereIn('workspace_id', $workspaceIds)->where('status', 'active')->update(['status' => 'paused', 'updated_at' => now()]);
             DB::table('agency_prospects')->whereIn('workspace_id', $workspaceIds)->where('status', 'active')->update(['status' => 'stopped', 'updated_at' => now()]);
 
+            // Standing approvals to spend or send end now. Termination here goes
+            // through the repository, which fires no unlink event, so both the
+            // Agency's own approvals and approvals about these Businesses are
+            // revoked directly.
+            DB::table('agency_seo_authorizations')->whereNull('revoked_at')
+                ->where(fn ($q) => $q->whereIn('agency_workspace_id', $workspaceIds)->orWhereIn('business_id', $businessIds))
+                ->update(['revoked_at' => now()]);
+
             $this->terminateRelationships($workspaceIds, $actorId, $closure);
         });
 
@@ -747,7 +759,14 @@ class PlatformAccountClosureManager
             $this->heartbeat($closure);
 
             try {
-                app(GoogleBusinessProfileConnectionManager::class)->disconnect($connection, $actorId);
+                // One table holds several Google products, and each one's own
+                // manager is the only thing allowed to destroy its grant.
+                match ($connection->product) {
+                    GoogleConnectionProduct::BusinessProfile => app(GoogleBusinessProfileConnectionManager::class)->disconnect($connection, $actorId),
+                    GoogleConnectionProduct::GoogleAds => app(GoogleAdsConnectionManager::class)->disconnect($connection, $actorId),
+                    GoogleConnectionProduct::SearchConsole, GoogleConnectionProduct::Analytics => app(GoogleSeoConnector::class)
+                        ->disconnect(Business::query()->findOrFail($connection->business_id), $connection->product),
+                };
             } catch (Throwable $e) {
                 report($e);
                 $pending[] = 'A Google connection could not be disconnected yet; it will be retried.';
