@@ -2,6 +2,8 @@
 
 namespace App\Library\GbpAutopilot\Grove;
 
+use App\Library\AgencySeo\Gbp\ProfileAudit;
+use App\Library\Assistant\AssistantActionRefused;
 use App\Library\Assistant\AssistantContext;
 use App\Library\Assistant\AssistantMissingInformation;
 use App\Models\Business;
@@ -30,6 +32,10 @@ final class HolidayHoursAction extends ProfileChangeAction
 
     protected function input(AssistantContext $context, Business $business, array $args): array
     {
+        $audit = ProfileAudit::latest((int) $business->id);
+        if ($audit !== null && empty($audit['profile']['regularHours']['periods'])) {
+            throw new AssistantActionRefused('no_regular_hours', 'Google only accepts special hours once regular opening hours are set. Set those first.');
+        }
         $value = [];
         $shown = [];
         foreach ($args['dates'] ?? [] as $d) {
