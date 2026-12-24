@@ -18,7 +18,7 @@ final class BusinessBriefingTool extends BaseRead
 
     protected const TITLE = 'Daily business briefing';
 
-    protected const MODULE = 'insights';
+    protected const MODULE = 'business';
 
     protected const PERMISSIONS = ['business_advisor'];
 

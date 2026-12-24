@@ -11,7 +11,7 @@ final class InsightTools implements AssistantToolProvider
 {
     public function module(): string
     {
-        return 'insights';
+        return 'business';
     }
 
     public function reads(): array

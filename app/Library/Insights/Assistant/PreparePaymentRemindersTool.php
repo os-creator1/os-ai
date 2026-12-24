@@ -10,6 +10,7 @@ use App\Library\Assistant\AssistantActionRefused;
 use App\Library\Assistant\AssistantContext;
 use App\Library\Assistant\Capability\Risk;
 use App\Library\Assistant\Tools\Support\BaseAction;
+use App\Library\Assistant\Tools\Support\SelectsLocations;
 use App\Library\Growth\GrowthMoney;
 use Illuminate\Support\Facades\DB;
 
@@ -20,11 +21,13 @@ use Illuminate\Support\Facades\DB;
  */
 final class PreparePaymentRemindersTool extends BaseAction
 {
+    use SelectsLocations;
+
     protected const KEY = 'prepare_payment_reminders';
 
     protected const TITLE = 'Prepare payment reminders';
 
-    protected const MODULE = 'insights';
+    protected const MODULE = 'money';
 
     protected const RISK = Risk::Low;
 
@@ -102,7 +105,8 @@ final class PreparePaymentRemindersTool extends BaseAction
             ->join('business_document_payment_schedule_items as s', 's.business_document_version_id', '=', 'd.current_version_id')
             ->where('d.business_id', $context->business->id)
             ->whereIn('d.business_location_id', $locations)
-            ->whereNotIn('d.status', ['draft', 'void', 'paid', 'expired'])
+            // Owed only once signed, or sent where no signature is needed.
+            ->where(fn ($q) => $q->where('d.status', 'signed')->orWhere(fn ($s) => $s->where('d.status', 'sent')->where('d.requires_signature', false)))
             ->where('s.status', 'pending')
             ->where('s.due_at', '<', now())
             ->orderBy('s.due_at')
