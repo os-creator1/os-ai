@@ -30,6 +30,7 @@ const config: ExpoConfig = {
   },
   plugins: [
     'expo-font',
+    './plugins/withSecureScreen',
     'expo-secure-store',
     ['expo-local-authentication', { faceIDPermission: false }],
     ['expo-build-properties', { android: { usesCleartextTraffic: false } }],

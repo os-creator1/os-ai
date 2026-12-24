@@ -58,6 +58,31 @@ class OwnerAppAuthorizationTest extends TestCase
         $this->actingAs($admin)->getJson('/api/owner/v1/overview')->assertUnauthorized();
     }
 
+    /** Every registered owner route, so a route added later cannot be left unguarded. */
+    public function test_every_owner_route_but_enrollment_and_refresh_refuses_a_missing_or_mobile_token(): void
+    {
+        $mobile = $this->makeAdmin()->createToken('mobile', ['mobile', '*'])->plainTextToken;
+        $checked = 0;
+
+        foreach (\Illuminate\Support\Facades\Route::getRoutes() as $route) {
+            if (! str_starts_with($route->uri(), 'api/owner/v1/') || in_array($route->uri(), ['api/owner/v1/auth/enroll', 'api/owner/v1/auth/refresh'], true)) {
+                continue;
+            }
+
+            $uri = '/' . preg_replace('/\{[^}]+\}/', 'x', $route->uri());
+            $method = $route->methods()[0];
+
+            foreach ([[], ['Authorization' => 'Bearer ' . $mobile]] as $headers) {
+                $this->app['auth']->forgetGuards();
+                $this->json($method, $uri, [], $headers)->assertStatus(401);
+            }
+
+            $checked++;
+        }
+
+        $this->assertGreaterThanOrEqual(20, $checked);
+    }
+
     public function test_an_owner_token_is_useless_on_the_mobile_and_legacy_apis(): void
     {
         $this->signIn();

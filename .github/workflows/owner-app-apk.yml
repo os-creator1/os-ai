@@ -55,6 +55,8 @@ jobs:
           java-version: '17'
       - run: npm ci --no-audit --no-fund
       - run: npx expo prebuild --platform android --no-install
+      - name: Require screenshot and recent-apps protection
+        run: grep -rq "FLAG_SECURE" android/app/src/main/java/com/motiongrove/owner/ || { echo "::error::MainActivity is not marked FLAG_SECURE."; exit 1; }
       - name: Assemble the standalone APK (arm64)
         working-directory: owner-app/android
         run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a
