@@ -14,6 +14,10 @@ Route::prefix('{workspaceUid}/businesses/{businessUid}/insights')->name('busines
     Route::get('/feed', 'Business\InsightsController@feed')->name('feed');
     Route::get('/briefing', 'Business\InsightsController@briefing')->name('briefing');
     Route::get('/reports/{period}', 'Business\InsightsController@report')->middleware('throttle:30,1')->name('report');
+    Route::get('/revenue', 'Business\InsightsController@revenue')->middleware('throttle:30,1')->name('revenue');
+    Route::get('/events', 'Business\InsightsController@events')->middleware('throttle:30,1')->name('events');
+    Route::get('/coverage', 'Business\InsightsController@coverage')->middleware('throttle:30,1')->name('coverage');
+    Route::get('/range', 'Business\InsightsController@range')->middleware('throttle:20,1')->name('range');
     Route::post('/preferences', 'Business\InsightsController@preferences')->middleware('throttle:30,1')->name('preferences');
     Route::get('/items/{insightUid}', 'Business\InsightsController@show')->name('show');
     Route::post('/items/{insightUid}/dismiss', 'Business\InsightsController@dismiss')->middleware('throttle:30,1')->name('dismiss');

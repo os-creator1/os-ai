@@ -15,7 +15,7 @@ use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 
-/** Builds one Business's missing daily / weekly / monthly aggregates. Idempotent; sends nothing. */
+/** Builds one Business's missing aggregates and recomputes recent ones. Idempotent; sends nothing. */
 class GenerateInsightReports implements ShouldQueue, ShouldBeUnique
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
@@ -48,5 +48,8 @@ class GenerateInsightReports implements ShouldQueue, ShouldBeUnique
         foreach (InsightReportService::PERIODS as $period) {
             $reports->ensure($business, $period);
         }
+
+        // Late data (backdated payments, corrected outcomes) reaches recently stored reports.
+        $reports->refreshRecent($business);
     }
 }

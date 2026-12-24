@@ -73,6 +73,8 @@ class GrowthFactSnapshotBuilder
                 Signals\LeadSignalReader::class, Signals\ResponseSignalReader::class, Signals\ScheduleSignalReader::class,
                 Signals\DeadlineSignalReader::class, Signals\TrafficSignalReader::class, Signals\IntegrationSignalReader::class,
                 Signals\WorkflowSignalReader::class, Signals\ProfileSignalReader::class,
+                Signals\FeedbackSignalReader::class, Signals\MarketSignalReader::class,
+                Signals\OutreachSignalReader::class, Signals\AdSpendSignalReader::class, Signals\EventSignalReader::class,
             ] as $signalReader) {
                 $readers[] = app($signalReader);
             }

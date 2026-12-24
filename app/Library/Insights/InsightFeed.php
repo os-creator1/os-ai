@@ -33,6 +33,7 @@ class InsightFeed
         private readonly GrowthOpportunityReader $reader,
         private readonly GrowthOpportunityPresenter $presenter,
         private readonly GrowthAffectedRecords $affected,
+        private readonly InsightActions $actions,
     ) {
     }
 
@@ -68,7 +69,8 @@ class InsightFeed
         return [
             'total' => $groups->count(),
             'insights' => $groups->take(max(1, min(50, $limit)))
-                ->map(fn (array $g) => $this->insight($g['row'], $names, $workspaceUid, $business->uid) + ['more_locations' => $g['also'], 'rank' => $g['rank']])
+                ->map(fn (array $g) => $this->withProposal($this->insight($g['row'], $names, $workspaceUid, $business->uid), $g['row'], $business, $viewer)
+                    + ['more_locations' => $g['also'], 'rank' => $g['rank']])
                 ->all(),
         ];
     }
@@ -82,11 +84,20 @@ class InsightFeed
             return null;
         }
 
-        $insight = $this->insight($row, GrowthOpportunityPresenter::locationNames($business->id), $workspaceUid, $business->uid);
+        $insight = $this->withProposal($this->insight($row, GrowthOpportunityPresenter::locationNames($business->id), $workspaceUid, $business->uid), $row, $business, $viewer);
         $domain = GrowthRuleRegistry::find($row->type)?->definition()->domain ?? '';
         $uids = $row->evidence[0]['observed_value']['uids'] ?? [];
 
         $insight['affected_records'] = $this->affected->resolve($domain, is_array($uids) ? $uids : [], (int) $business->id, $viewer, $workspaceUid, $business->uid);
+
+        return $insight;
+    }
+
+    /** A structured action the AI engine can prepare for this finding, or null. */
+    private function withProposal(array $insight, Opportunity $o, Business $business, GrowthViewer $viewer): array
+    {
+        $evidence = $o->evidence[0]['observed_value'] ?? [];
+        $insight['action']['proposal'] = $this->actions->for($business, $viewer->userId, $o->type, is_array($evidence) ? $evidence : []);
 
         return $insight;
     }

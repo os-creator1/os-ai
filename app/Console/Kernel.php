@@ -212,6 +212,8 @@
             // Business Intelligence aggregation. Hourly so each Business is built
             // on its own local morning; the command owns the disabled no-op.
             $schedule->command('insights:generate')->hourlyAt(20)->withoutOverlapping();
+            // Self-gated: does nothing unless the uptime check is switched on.
+            $schedule->command('insights:probe-websites')->everyFifteenMinutes()->withoutOverlapping();
 
             // Implementation Contract 17 §12.F — the three document sweeps.
             // Registered unconditionally for exactly the reason the snooze

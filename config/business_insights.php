@@ -34,6 +34,20 @@ return [
         'min_response_sample' => 8,
         'min_traffic_sample' => 100,        // previous-period pageviews
         'min_demand_history' => 30,         // past bookings before a "busy weekday" is claimed
+        'quote_follow_up_days' => 3,        // sent quote with no message since
+        'stuck_deal_days' => 30,            // open deal unmoved this long
+        'stopped_replying_days' => 5,
+        'recurring_date_horizon_days' => 60, // how far ahead a past event's anniversary is raised
+        'repeat_after_days' => 180,         // two-time customer with nothing this long
+        'min_event_bookings' => 5,          // won deals with an event date before event figures appear
+        'min_page_sample' => 30,            // previous views before one page is judged
+        'conversion_drop_percent' => 25,    // relative fall in the won share
+        'min_scan_points' => 20,            // map points in each window before competitors are compared
+        'competitor_rise_points' => 15,     // rise in a competitor's top-three share
+        'email_failure_percent' => 10,
+        'min_ad_conversions' => 10,         // per 14-day window
+        'min_ad_clicks' => 50,
+        'ad_cost_rise_percent' => 30,
     ],
 
     'reports' => [
@@ -43,7 +57,26 @@ return [
         'sweep_limit' => 500,
     ],
 
-    'agency' => [
-        'client_cap' => 100,
+    // Outbound checks of customers' own website addresses. Off by default.
+    'uptime' => [
+        'enabled' => env('BUSINESS_INSIGHTS_UPTIME_ENABLED', false),
+        'batch' => 200,
     ],
+
+    // Photo booth and event businesses. Shown only once event dates are recorded.
+    'events' => [
+        'enabled' => true,
+        'weekdays' => [6],          // days that count as "open dates" (0 = Sunday)
+        'daily_capacity' => 1,      // events one day can take
+        'type_field_keys' => ['event_type', 'type_of_event'],
+        'venue_field_keys' => ['venue', 'venue_name', 'event_venue'],
+        // The recorded field is matched against these first; else the deal title and package.
+        'type_keywords' => [
+            'wedding' => ['wedding', 'bride', 'reception'],
+            'corporate' => ['corporate', 'company', 'conference', 'brand activation', 'holiday party', 'office'],
+            'birthday' => ['birthday', 'sweet 16', 'quince'],
+            'school' => ['prom', 'school', 'graduation', 'homecoming'],
+        ],
+    ],
+
 ];

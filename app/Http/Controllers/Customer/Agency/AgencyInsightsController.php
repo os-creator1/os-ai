@@ -10,6 +10,7 @@ use App\Models\Workspace;
 use App\Repositories\Contracts\WorkspaceRepository;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 
 /** Which linked clients need attention. Same Agency authority and eligibility gate as Agency Clients. */
 class AgencyInsightsController extends CustomerBaseController
@@ -26,11 +27,18 @@ class AgencyInsightsController extends CustomerBaseController
         abort_unless((bool) config('business_insights.enabled', false), 404);
 
         $agency = $this->authorizedAgency($workspaceUid);
-        $data = $this->overview->forAgency((int) $agency->id);
+        $filters = $request->validate([
+            'concern' => ['nullable', Rule::in(array_keys(AgencyOverview::CONCERNS))],
+            'q' => ['nullable', 'string', 'max:80'],
+            'page' => ['nullable', 'integer', 'min:1'],
+        ]);
+        $concern = $filters['concern'] ?? null;
+        $search = trim((string) ($filters['q'] ?? ''));
+        $data = $this->overview->forAgency((int) $agency->id, $concern, $search, (int) ($filters['page'] ?? 1));
 
         return $request->expectsJson()
             ? response()->json($data)
-            : view('customer.business.insights.agency', $data + ['workspaceUid' => $agency->uid]);
+            : view('customer.business.insights.agency', $data + ['workspaceUid' => $agency->uid, 'concern' => $concern, 'search' => $search]);
     }
 
     private function authorizedAgency(string $workspaceUid): Workspace

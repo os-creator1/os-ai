@@ -8,6 +8,10 @@ use App\Http\Controllers\Customer\Business\Concerns\ResolvesBusinessTenancy;
 use App\Http\Controllers\Customer\CustomerBaseController;
 use App\Library\Growth\GrowthViewer;
 use App\Library\Insights\DailyBriefing;
+use App\Library\Insights\Events\EventIntelligence;
+use App\Library\Insights\InsightBlocks;
+use App\Library\Insights\InsightCoverage;
+use App\Library\Insights\Revenue\RevenueOpportunities;
 use App\Library\Insights\InsightFeed;
 use App\Library\Insights\InsightReportService;
 use App\Library\Insights\ReportPresenter;
@@ -26,7 +30,9 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Business Intelligence surface and its JSON contract. Same gate chain as the
@@ -49,6 +55,9 @@ class InsightsController extends CustomerBaseController
         private readonly OpportunityManager $manager,
         private readonly GrowthOpportunityReader $reader,
         private readonly LocationAccessGuard $locationGuard,
+        private readonly RevenueOpportunities $revenue,
+        private readonly EventIntelligence $events,
+        private readonly InsightCoverage $coverage,
     ) {
     }
 
@@ -58,6 +67,9 @@ class InsightsController extends CustomerBaseController
 
         $period = in_array($request->query('period'), InsightReportService::PERIODS, true) ? $request->query('period') : InsightReportService::WEEKLY;
         [$muted, $first] = $this->feed->preferences($business, $viewer->userId);
+        // Business-wide figures: never for someone limited to some Locations.
+        $sections = $viewer->fullAccess ? $this->sections->allowed($business, Auth::user()) : [];
+        $groveRoute = 'customer.workspaces.businesses.grove.actions.prepare';
 
         return view('customer.business.insights.index', [
             'workspaceUid' => $workspace->uid,
@@ -69,6 +81,11 @@ class InsightsController extends CustomerBaseController
             'categories' => GrowthCategory::cases(),
             'muted' => $muted,
             'prioritised' => $first,
+            'revenue' => $sections === [] ? null : $this->revenue->analyse($business, $sections, null, 5),
+            'events' => $sections === [] ? null : $this->events->analyse($business, $sections),
+            'coverage' => $sections === [] ? [] : $this->coverage->for($business, $sections, $workspace->uid),
+            // Present only once the AI engine is installed and switched on; it owns preview and confirmation.
+            'actionsUrl' => Route::has($groveRoute) && config('grove.api_enabled') ? route($groveRoute, [$workspace->uid, $business->uid], false) : null,
         ]);
     }
 
@@ -103,6 +120,57 @@ class InsightsController extends CustomerBaseController
         abort_unless($viewer->fullAccess && in_array($period, InsightReportService::PERIODS, true), 404);
 
         return response()->json($this->presentReport($business, $period));
+    }
+
+    /** Revenue that needs attention, with a table and a bar chart in the AI workspace's block shape. */
+    public function revenue(string $workspaceUid, string $businessUid): JsonResponse
+    {
+        [, $business, $viewer] = $this->context($workspaceUid, $businessUid);
+        abort_unless($viewer->fullAccess, 404);
+
+        $data = $this->revenue->analyse($business, $this->sections->allowed($business, Auth::user()));
+
+        return response()->json($data + ['blocks' => InsightBlocks::revenue($data)]);
+    }
+
+    public function events(string $workspaceUid, string $businessUid): JsonResponse
+    {
+        [, $business, $viewer] = $this->context($workspaceUid, $businessUid);
+        abort_unless($viewer->fullAccess, 404);
+
+        $data = $this->events->analyse($business, $this->sections->allowed($business, Auth::user()));
+
+        return response()->json($data === null ? ['applies' => false, 'blocks' => []] : $data + ['blocks' => InsightBlocks::events($data)]);
+    }
+
+    public function coverage(string $workspaceUid, string $businessUid): JsonResponse
+    {
+        [$workspace, $business, $viewer] = $this->context($workspaceUid, $businessUid);
+        abort_unless($viewer->fullAccess, 404);
+
+        return response()->json(['areas' => $this->coverage->for($business, $this->sections->allowed($business, Auth::user()), $workspace->uid)]);
+    }
+
+    /** Any range up to a year, computed on request. */
+    public function range(Request $request, string $workspaceUid, string $businessUid): JsonResponse
+    {
+        [, $business, $viewer] = $this->context($workspaceUid, $businessUid);
+        abort_unless($viewer->fullAccess, 404);
+
+        $dates = $request->validate([
+            'from' => ['required', 'date_format:Y-m-d'],
+            'to' => ['required', 'date_format:Y-m-d', 'after_or_equal:from', 'before_or_equal:today'],
+        ]);
+        [$from, $to] = [CarbonImmutable::parse($dates['from']), CarbonImmutable::parse($dates['to'])];
+
+        if ($from->diffInDays($to) >= InsightReportService::MAX_RANGE_DAYS) {
+            throw ValidationException::withMessages(['to' => 'Choose a range of one year or less.']);
+        }
+
+        return response()->json($this->presenter->presentRange(
+            $this->reports->range($business, $from, $to),
+            $this->sections->allowed($business, Auth::user()),
+        ));
     }
 
     public function dismiss(Request $request, string $workspaceUid, string $businessUid, string $insightUid)

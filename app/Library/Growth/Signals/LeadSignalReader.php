@@ -93,6 +93,39 @@ final class LeadSignalReader extends SignalReader
         }
 
         $facts->population('duplicate_contacts', $emails()->count());
+        $this->conversionDecline($business, $now, $facts);
+    }
+
+    /** Won share of deals decided in the last 90 days against the 90 before; both periods need a real sample. */
+    private function conversionDecline(Business $business, CarbonImmutable $now, SignalFacts $facts): void
+    {
+        $decided = function (CarbonImmutable $from, CarbonImmutable $to) use ($business): array {
+            $count = fn (string $status, string $column) => DB::table('crm_opportunities')
+                ->where('business_id', $business->id)->where('status', $status)
+                ->where($column, '>=', $from)->where($column, '<', $to)->count();
+            $won = $count('won', 'won_at');
+
+            return [$won, $won + $count('lost', 'lost_at')];
+        };
+
+        [$won, $total] = $decided($now->subDays(90), $now);
+        [$previousWon, $previousTotal] = $decided($now->subDays(180), $now->subDays(90));
+        $facts->population('conversion_decline', min($total, $previousTotal));
+        $min = $this->limits->get('min_rate_sample');
+
+        if ($total < $min || $previousTotal < $min || $previousWon === 0) {
+            return;
+        }
+
+        $rate = $won / $total;
+        $previousRate = $previousWon / $previousTotal;
+
+        if ($rate <= $previousRate * (1 - $this->limits->get('conversion_drop_percent') / 100)) {
+            $facts->put('conversion_decline', 0, [
+                'count' => $total, 'current_percent' => (int) round($rate * 100), 'previous_percent' => (int) round($previousRate * 100),
+                'previous_count' => $previousTotal, 'window_days' => 90, 'uids' => [],
+            ]);
+        }
     }
 
     private function money(object $deal): ?int

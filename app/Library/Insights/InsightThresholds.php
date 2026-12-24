@@ -28,6 +28,20 @@ final class InsightThresholds
         'min_response_sample' => [8, 5, 1000],
         'min_traffic_sample' => [100, 30, 1000000],
         'min_demand_history' => [30, 20, 10000],
+        'quote_follow_up_days' => [3, 1, 60],
+        'stuck_deal_days' => [30, 7, 365],
+        'stopped_replying_days' => [5, 2, 90],
+        'recurring_date_horizon_days' => [60, 14, 180],
+        'repeat_after_days' => [180, 30, 1095],
+        'min_event_bookings' => [5, 3, 100],
+        'min_page_sample' => [30, 10, 100000],
+        'conversion_drop_percent' => [25, 5, 95],
+        'min_scan_points' => [20, 10, 10000],
+        'competitor_rise_points' => [15, 5, 100],
+        'email_failure_percent' => [10, 1, 100],
+        'min_ad_conversions' => [10, 5, 100000],
+        'min_ad_clicks' => [50, 20, 1000000],
+        'ad_cost_rise_percent' => [30, 5, 500],
     ];
 
     public function get(string $key): int

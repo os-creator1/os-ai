@@ -12,5 +12,7 @@ class BusinessInsightReport extends Model
 
     protected $fillable = ['business_id', 'period', 'period_start', 'period_end', 'timezone', 'payload', 'generated_at'];
 
-    protected $casts = ['payload' => 'array', 'generated_at' => 'datetime'];
+    protected $casts = ['payload' => 'array',
+        'revisions' => 'array',
+        'checked_at' => 'datetime', 'generated_at' => 'datetime'];
 }

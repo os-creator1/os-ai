@@ -162,6 +162,99 @@ final class SignalRules
                 'Profiles without voice of merchant or flagged as duplicate.', 'Review profile', [4, 4, 2, 1.0],
                 'A profile in this state may not show your changes to searchers.', 'Fixing verification or the duplicate restores control.',
                 fn (array $e) => $p($e, 'Google profile needs', 'Google profiles need') . ' attention in Google Business Profile.', 1, null, OpportunityWorkerKey::Seo),
+            // Reviews, competitors and search
+            self::rule('reviews.awaiting_reply', 'feedback', 'unanswered_reviews', GrowthCategory::Reviews, 'reviews', 'gbp',
+                'Google reviews are waiting for a reply', 'These reviews have no public reply yet.',
+                'Reviews with a reply draft that has not been approved.', 'Prepare replies', [4, 4, 1, 1.0],
+                'People read the replies as well as the reviews.', 'Approving a reply answers the reviewer publicly.',
+                fn (array $e) => $p($e, 'Google review is', 'Google reviews are') . ' waiting for a reply'
+                    . ($n($e, 'low_rated') > 0 ? ' (' . $n($e, 'low_rated') . ' rated three stars or lower).' : '.'), 1, null, OpportunityWorkerKey::Reputation),
+            self::rule('competitors.advancing', 'market', 'competitor_advance', GrowthCategory::Seo, 'seo', 'seo.keywords',
+                'A competitor is showing up more often', 'A nearby business appears in the top three map results more than before.',
+                'Top-three share in stored map scans, last 30 days against the 60 before.', 'Review rankings', [3, 2, 3, 0.6],
+                'Where they rise, fewer searchers see you first.', 'Seeing where they gained shows what to work on; no ranking is guaranteed.',
+                fn (array $e) => (string) ($e['competitors'][0]['name'] ?? 'A competitor') . ' rose from ' . (int) ($e['competitors'][0]['previous_percent'] ?? 0)
+                    . '% to ' . (int) ($e['competitors'][0]['current_percent'] ?? 0) . '% of top-three map places.', 20, null, OpportunityWorkerKey::Seo),
+
+            // Calendar
+            self::rule('schedule.confirmation_not_sent', 'schedule', 'unconfirmed', GrowthCategory::Bookings, 'calendar', 'calendar',
+                'Upcoming appointments were never confirmed to the customer', 'The confirmation message was tried and did not go out.',
+                'Appointments in the next 14 days whose confirmation failed or was skipped.', 'Open calendar', [4, 5, 1, 1.0],
+                'A customer with no confirmation is more likely not to show.', 'Confirming directly removes the doubt.',
+                fn (array $e) => $p($e, 'upcoming appointment has', 'upcoming appointments have') . ' no delivered confirmation.', 1),
+            self::rule('schedule.availability_gaps', 'schedule', 'availability_gaps', GrowthCategory::Bookings, 'calendar', 'calendar',
+                'You have open working days', 'At least half of the working days in the next two weeks have nothing booked.',
+                'Days with staff availability and no appointment, next 14 days.', 'See calendar', [3, 2, 3, 0.8],
+                'An empty day cannot be sold once it has passed.', 'Offering these days may fill some of them; nothing is guaranteed.',
+                fn (array $e) => $n($e) . ' of your next ' . $n($e, 'working_days') . ' working days have nothing booked.', 5),
+
+            // Sales
+            self::rule('sales.conversion_decline', 'leads', 'conversion_decline', GrowthCategory::SalesPipeline, 'crm', 'crm.board',
+                'Fewer deals are being won', 'The share of decided deals you won fell.',
+                'Won divided by won plus lost, last 90 days against the 90 before.', 'Review lost deals', [4, 2, 3, 0.8],
+                'The same number of inquiries is turning into less work.', 'Lost reasons and reply times usually show where.',
+                fn (array $e) => 'Your win rate fell from ' . $n($e, 'previous_percent') . '% to ' . $n($e, 'current_percent') . '% (' . $n($e) . ' deals decided in 90 days).', 20),
+
+            // Website
+            self::rule('website.page_decline', 'traffic', 'page_decline', GrowthCategory::Website, 'website', 'website',
+                'Individual pages are losing visitors', 'Some pages had far fewer views than in the previous four weeks.',
+                'Views per page, last 28 days against the 28 before.', 'Open website', [2, 2, 3, 0.8],
+                'A falling page often points to one lost source or a broken link.', 'Checking the page and where its visitors came from can recover them.',
+                fn (array $e) => $p($e, 'page lost', 'pages lost') . ' visitors, led by ' . (string) ($e['pages'][0]['path'] ?? '') . ' (' . (int) ($e['pages'][0]['previous'] ?? 0)
+                    . ' to ' . (int) ($e['pages'][0]['current'] ?? 0) . ' views).', 1, null, OpportunityWorkerKey::Website),
+            self::rule('website.form_failures', 'traffic', 'form_failures', GrowthCategory::Website, 'website', 'website',
+                'Form inquiries are not becoming leads', 'The form saved the inquiry but no lead was created in your pipeline.',
+                'Website inquiries in 30 days with a contact and no lead.', 'Investigate', [5, 5, 1, 1.0],
+                'These people asked to hear from you and are not on your board.', 'Fixing the form\'s pipeline gets new ones onto the board.',
+                fn (array $e) => $p($e, 'website inquiry did', 'website inquiries did') . ' not become a lead in the last 30 days.', 1, null, OpportunityWorkerKey::Website),
+            self::rule('website.downtime', 'traffic', 'downtime', GrowthCategory::Website, 'website', 'website',
+                'Your website is not responding', 'Repeated checks of your website address failed.',
+                'Addresses that failed at least two checks in a row in the last 6 hours.', 'Investigate', [5, 5, 1, 1.0],
+                'While it is down, nobody can find or contact you through it.', 'Restoring the site brings it back to visitors.',
+                fn (array $e) => $p($e, 'website address is', 'website addresses are') . ' not responding.', 1, null, OpportunityWorkerKey::Website),
+
+            // Marketing
+            self::rule('marketing.email_delivery_problems', 'outreach', 'email_problems', GrowthCategory::LeadGeneration, 'contacts', 'people',
+                'Many newsletter emails are not being accepted', 'An unusual share of newsletter emails failed or had invalid addresses.',
+                'Newsletter recipients failed or invalid, last 30 days.', 'Clean your list', [3, 2, 2, 1.0],
+                'Bad addresses waste sends and can harm your sender reputation.', 'Removing them improves delivery of the rest.',
+                fn (array $e) => $n($e) . ' of ' . $n($e, 'sent') . ' newsletter emails (' . $n($e, 'percent') . '%) failed or had invalid addresses.', 20),
+            self::rule('marketing.campaign_failed', 'outreach', 'campaign_failed', GrowthCategory::LeadGeneration, 'conversations', 'conversations',
+                'A text campaign failed', 'A campaign ended in a failed state and did not finish sending.',
+                'Campaigns of the last 30 days in a failed or error state.', 'Review campaign', [3, 3, 2, 1.0],
+                'The people on the list did not get the message.', 'Fixing the cause lets you send it again deliberately.',
+                fn (array $e) => $p($e, 'campaign', 'campaigns') . ' failed to send in the last 30 days.', 1),
+
+            // Advertising
+            self::rule('ads.cost_rise', 'adspend', 'cost_rise', GrowthCategory::Ads, 'ads', 'ads',
+                'Advertising results are getting more expensive', 'The cost of each result rose against the previous two weeks.',
+                'Cost per result, last 14 days against the 14 before.', 'Review ads', [4, 3, 3, 0.6],
+                'The same budget is buying less.', 'Reviewing the campaigns that rose can bring the cost down.',
+                fn (array $e) => (string) ($e['changes'][0]['source'] ?? 'Ads') . ' cost per ' . (string) ($e['changes'][0]['unit'] ?? 'result')
+                    . ' rose ' . (int) ($e['changes'][0]['percent'] ?? 0) . '% in the last 14 days.', 1, null, OpportunityWorkerKey::Ads),
+
+            // External calendars
+            self::rule('integrations.calendar_sync', 'integrations', 'calendar_sync', GrowthCategory::Connections, 'calendar', 'calendar',
+                'An external calendar is no longer syncing', 'A team member\'s connected calendar was revoked or keeps failing.',
+                'Calendar connections revoked or with three or more sync failures.', 'Reconnect calendar', [5, 5, 1, 1.0],
+                'Busy times may be missing, so you can be double booked.', 'Reconnecting restores busy times.',
+                fn (array $e) => $p($e, 'external calendar is', 'external calendars are') . ' not syncing.', 1),
+            // Events
+            self::rule('events.missing_venue', 'events', 'missing_venue', GrowthCategory::Bookings, 'crm', 'crm.board',
+                'Upcoming events have no venue recorded', 'These booked events in the next 30 days have no venue or address on file.',
+                'Won deals with an event date in 30 days and no venue field or appointment address.', 'Add venue details', [4, 4, 2, 0.8],
+                'Without a venue you cannot plan access, power or travel.', 'Collecting it now avoids a scramble on the day.',
+                fn (array $e) => $p($e, 'booked event has', 'booked events have') . ' no venue recorded.', 1),
+            self::rule('events.without_payment', 'events', 'without_payment', GrowthCategory::Payments, 'documents', 'documents',
+                'Upcoming events have taken no payment', 'No successful payment is recorded for these booked events.',
+                'Won deals with an event date in 30 days and no successful payment.', 'Review payments', [5, 5, 1, 0.8],
+                'An unpaid date is one the customer can walk away from.', 'Requesting the deposit secures the booking.',
+                fn (array $e) => $p($e, 'booked event has', 'booked events have') . ' no deposit or payment recorded.', 1),
+            self::rule('events.unsigned_contract', 'events', 'unsigned_contract', GrowthCategory::ProposalsSales, 'documents', 'documents',
+                'Upcoming events have unsigned contracts', 'A contract or proposal for these booked events is still unsigned.',
+                'Won deals with an event date in 30 days and a sent, unsigned document.', 'Chase signatures', [4, 5, 1, 1.0],
+                'Terms that are not signed are hard to enforce on the day.', 'A reminder usually gets the signature.',
+                fn (array $e) => $p($e, 'booked event has', 'booked events have') . ' an unsigned contract.', 1),
         ];
     }
 
@@ -195,7 +288,7 @@ final class SignalRules
                 sourceModule: $module,
                 domain: $domain,
                 // Findings are per Location where the record has one, otherwise Business-wide.
-                scope: in_array($domain, ['leads', 'schedule', 'deadlines', 'profile'], true) ? 'location' : 'business',
+                scope: in_array($domain, ['leads', 'schedule', 'deadlines', 'profile', 'events'], true) ? 'location' : 'business',
                 title: $title,
                 summary: $summary,
                 factKey: $slug,

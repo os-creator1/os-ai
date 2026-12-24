@@ -19,6 +19,11 @@ return new class extends Migration
             $table->string('timezone', 64);
             $table->json('payload');
             $table->timestamp('generated_at');
+            // Late-arriving data: the stored figures are recomputed, and a change bumps the version.
+            $table->unsignedSmallInteger('version')->default(1);
+            $table->char('data_hash', 64);
+            $table->timestamp('checked_at')->nullable();
+            $table->json('revisions')->nullable(); // [{version, replaced_at, changed: [metric paths]}], newest last
             $table->timestamps();
             $table->unique(['business_id', 'period', 'period_start'], 'bir_business_period_unique');
             $table->index('period_start', 'bir_period_start_index');
@@ -30,8 +35,22 @@ return new class extends Migration
             $table->foreignId('user_id')->constrained('users')->cascadeOnDelete();
             $table->json('muted_categories');
             $table->json('priority_categories');
+            // What the last briefing showed this person, to report changes and stop repeating minor items.
+            $table->json('briefing_memory')->nullable();
             $table->timestamps();
             $table->unique(['business_id', 'user_id'], 'bip_business_user_unique');
+        });
+
+        // Latest uptime result per address (written only when the probe is switched on).
+        Schema::create('business_website_checks', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('business_id')->constrained('businesses')->cascadeOnDelete();
+            $table->string('domain', 191)->unique();
+            $table->unsignedSmallInteger('status_code')->nullable();
+            $table->unsignedSmallInteger('consecutive_failures')->default(0);
+            $table->timestamp('checked_at');
+            $table->timestamps();
+            $table->index(['business_id', 'checked_at'], 'bwc_business_checked_index');
         });
 
         // Range reads used by the period aggregates and lead signals.
@@ -43,6 +62,7 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('crm_opportunities', fn (Blueprint $table) => $table->dropIndex('crm_opp_business_created_index'));
+        Schema::dropIfExists('business_website_checks');
         Schema::dropIfExists('business_insight_preferences');
         Schema::dropIfExists('business_insight_reports');
     }

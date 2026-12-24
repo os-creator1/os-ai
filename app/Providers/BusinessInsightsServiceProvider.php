@@ -15,8 +15,16 @@ class BusinessInsightsServiceProvider extends ServiceProvider
 {
     private const DEFAULT_PROVIDER = 'App\\Library\\Assistant\\Insights\\GrowthInsightProvider';
 
+    private const TOOL_PROVIDERS = 'App\\Library\\Assistant\\Modules\\AssistantToolProvider';
+
     public function register(): void
     {
+        // Our own capabilities, through the engine's extension tag, only while the flag is on.
+        if (interface_exists(self::TOOL_PROVIDERS)) {
+            // Each capability answers "not available" while the insights flag is off.
+            $this->app->tag([\App\Library\Insights\Assistant\InsightTools::class], self::TOOL_PROVIDERS::TAG);
+        }
+
         if (! class_exists(self::DEFAULT_PROVIDER)) {
             return;
         }

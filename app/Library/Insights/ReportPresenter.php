@@ -20,6 +20,7 @@ class ReportPresenter
     public const METRICS = [
         'crm' => [
             'new_leads' => ['New leads', 'count'],
+            'new_lead_contacts' => ['People behind those leads', 'count'],
             'won' => ['Deals won', 'count'],
             'lost' => ['Deals lost', 'count'],
             'win_rate_percent' => ['Win rate', 'percent'],
@@ -42,7 +43,8 @@ class ReportPresenter
             'median_reply_minutes' => ['Median reply time (minutes)', 'count'],
         ],
         'documents' => [
-            'collected' => ['Payments collected', 'money'],
+            'collected' => ['Payments collected, after refunds', 'money'],
+            'refunded' => ['Refunded', 'money'],
         ],
         'website' => [
             'pageviews' => ['Page views', 'count'],
@@ -95,6 +97,46 @@ class ReportPresenter
             'date_range' => ['from' => (string) $report->period_start, 'to' => (string) $report->period_end, 'timezone' => $report->timezone],
             'baseline' => 'The ' . ['daily' => 'day', 'weekly' => 'week', 'monthly' => 'month'][$report->period] . ' before',
             'generated_at' => $report->generated_at->toIso8601String(),
+            'version' => (int) $report->version,
+            'revised' => (int) $report->version > 1 ? array_slice((array) $report->revisions, -1)[0] ?? null : null,
+            'sections' => $out,
+        ];
+    }
+
+    /**
+     * A custom range: same metric rules, with the previous period and, when
+     * available, the same dates a year earlier.
+     *
+     * @param  array<string, mixed>  $range  from InsightReportService::range()
+     * @param  array<int, string>  $sections
+     */
+    public function presentRange(array $range, array $sections): array
+    {
+        $payload = $range['payload'];
+        $out = [];
+
+        foreach (self::METRICS as $section => $metrics) {
+            if (! in_array($section, $sections, true)) {
+                continue;
+            }
+
+            foreach ($metrics as $key => [$label, $kind]) {
+                $value = $payload['current'][$section][$key] ?? null;
+                $row = $this->metric($key, $label, $kind, $value, $payload['previous'][$section][$key] ?? null);
+
+                if (isset($payload['year_ago'])) {
+                    $row['year_ago'] = $this->metric($key, $label, $kind, $value, $payload['year_ago'][$section][$key] ?? null);
+                }
+
+                $out[$section]['metrics'][] = $row;
+            }
+        }
+
+        return [
+            'period' => 'custom',
+            'date_range' => ['from' => $range['from'], 'to' => $range['to'], 'timezone' => $range['timezone']],
+            'baseline' => 'The ' . $range['days'] . ' days before' . (isset($payload['year_ago']) ? ', and the same dates a year earlier' : ''),
+            'year_over_year' => isset($payload['year_ago']),
             'sections' => $out,
         ];
     }

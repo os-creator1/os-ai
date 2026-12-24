@@ -60,6 +60,91 @@ final class ScheduleSignalReader extends SignalReader
         $this->outcomeMissing($business, $now, $facts);
         $this->outstandingBeforeBooking($business, $now, $facts, $upcoming);
         $this->openHighDemandDays($business, $now, $facts);
+        $this->confirmationsNotSent($business, $now, $facts, $upcoming);
+        $this->availabilityGaps($business, $now, $facts);
+    }
+
+    /**
+     * MotionGrove records no customer "confirmed" state, so "unconfirmed" means
+     * only this: an upcoming appointment whose confirmation message was tried
+     * and did not go out.
+     */
+    private function confirmationsNotSent(Business $business, CarbonImmutable $now, SignalFacts $facts, $upcoming): void
+    {
+        $soon = $upcoming->filter(fn ($a) => $a->start_at >= $now->format('Y-m-d H:i:s')
+            && $a->start_at < $now->addDays(14)->format('Y-m-d H:i:s'));
+
+        if ($soon->isEmpty()) {
+            return;
+        }
+
+        $rows = DB::table('appointment_notifications as n')
+            ->join('appointments as a', 'a.id', '=', 'n.appointment_id')
+            ->where('n.business_id', $business->id)
+            ->where('n.kind', 'confirmation')
+            ->whereIn('a.uid', $soon->pluck('uid')->all())
+            ->get(['a.uid', 'n.status'])
+            ->groupBy('uid');
+
+        $facts->population('unconfirmed', $rows->count());
+
+        foreach ($soon as $a) {
+            $statuses = ($rows[$a->uid] ?? collect())->pluck('status');
+
+            if ($statuses->isNotEmpty() && ! $statuses->contains('sent') && $statuses->intersect(['failed', 'skipped'])->isNotEmpty()) {
+                $facts->hit('unconfirmed', $a->business_location_id, $a->uid);
+            }
+        }
+    }
+
+    /** Days in the next two weeks when staff are set to work and nothing at all is booked. */
+    private function availabilityGaps(Business $business, CarbonImmutable $now, SignalFacts $facts): void
+    {
+        $working = DB::table('staff_availability_rules as r')
+            ->join('business_locations as l', 'l.id', '=', 'r.business_location_id')
+            ->where('l.business_id', $business->id)
+            ->distinct()
+            ->pluck('r.day_of_week')
+            ->map(fn ($d) => (int) $d % 7)
+            ->flip();
+
+        if ($working->isEmpty()) {
+            return;
+        }
+
+        $zone = $business->timezone ?: config('app.timezone');
+        $today = $now->setTimezone($zone)->startOfDay();
+
+        $booked = $this->appointments($business)
+            ->whereIn('a.status', ['scheduled', 'completed'])
+            ->where('a.start_at', '>=', $now)
+            ->where('a.start_at', '<', $now->addDays(16))
+            ->limit(self::ROW_CAP)
+            ->pluck('a.start_at')
+            ->map(fn ($s) => CarbonImmutable::parse($s, config('app.timezone'))->setTimezone($zone)->toDateString())
+            ->flip();
+
+        $open = [];
+        $days = 0;
+
+        for ($day = $today->addDay(); $day->lte($today->addDays(14)); $day = $day->addDay()) {
+            if (! $working->has($day->dayOfWeek)) {
+                continue;
+            }
+
+            $days++;
+
+            if (! $booked->has($day->toDateString())) {
+                $open[] = $day->toDateString();
+            }
+        }
+
+        $facts->population('availability_gaps', $days);
+
+        // A calendar that is never booked through MotionGrove is not "full of gaps".
+        if ($days > 0 && count($open) * 2 >= $days && $booked->isNotEmpty()) {
+            $facts->put('availability_gaps', 0, ['count' => count($open), 'working_days' => $days, 'dates' => $open, 'window_days' => 14, 'uids' => []]);
+        }
     }
 
     private function outcomeMissing(Business $business, CarbonImmutable $now, SignalFacts $facts): void

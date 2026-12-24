@@ -133,8 +133,12 @@ final class PeriodMetrics
             ->map(fn ($v) => (int) $v)
             ->all();
 
+        // The same person entered twice in a period is one lead contact.
+        $people = $this->between($deals(), 'o.created_at', $from, $to)->distinct()->count('o.contact_id');
+
         return [
             'new_leads' => $created,
+            'new_lead_contacts' => $people,
             'won' => $won->count(),
             'lost' => $lost->count(),
             'win_rate_percent' => $enough ? (int) round($won->count() * 100 / $closed) : null,
@@ -216,7 +220,7 @@ final class PeriodMetrics
             $net[$currency] = (int) ($paid[$currency] ?? 0) - (int) ($refunds[$currency] ?? 0);
         }
 
-        return ['collected' => $this->byCurrency($net)];
+        return ['collected' => $this->byCurrency($net), 'refunded' => $this->byCurrency(array_map('intval', $refunds))];
     }
 
     private function website(Business $business, CarbonImmutable $from, CarbonImmutable $to): array

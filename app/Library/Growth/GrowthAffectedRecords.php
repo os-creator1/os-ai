@@ -34,6 +34,7 @@ final class GrowthAffectedRecords
         }
 
         return match ($domain) {
+            'events' => $this->deals($uids, $businessId, $viewer, $workspaceUid, $businessUid),
             'leads' => $this->deals($uids, $businessId, $viewer, $workspaceUid, $businessUid),
             'schedule' => $this->appointments($uids, $businessId, $viewer, $workspaceUid, $businessUid),
             'deadlines' => $this->documents($uids, $businessId, $viewer, $workspaceUid, $businessUid),
