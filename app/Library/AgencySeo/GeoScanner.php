@@ -143,7 +143,7 @@ final class GeoScanner
             throw new ExecutionRefused('The provider call failed, so what it charged is unknown. The reserved amount stays counted and it is not bought again.');
         }
         $name = self::fold($business->name);
-        $host = self::host($business->website_url);
+        $host = self::host(ClientFacts::siteUrl($business));
         $answered = 0;
         $unknown = 0;
         $seen = [];

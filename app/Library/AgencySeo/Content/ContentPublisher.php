@@ -139,7 +139,8 @@ final class ContentPublisher
         if ($pair === null) {
             return ['status' => TaskStatus::Blocked, 'retry' => true, 'message' => 'Approved. Connect and verify the Google Business Profile, then approve it again.'];
         }
-        $url = str_starts_with((string) $business->website_url, 'https://') ? (string) $business->website_url : null;
+        $site = (string) \App\Library\AgencySeo\ClientFacts::siteUrl($business);
+        $url = str_starts_with($site, 'https://') ? $site : null;
         // Only photos Google accepts: a gallery JPEG or PNG, as the publishing queue's own drafts use.
         $photos = fn () => WebsiteAsset::query()->whereHas('website', fn ($q) => $q->where('business_id', $business->id))
             ->where('purpose', WebsiteAssetPurpose::Gallery->value)->whereIn('mime_type', ['image/jpeg', 'image/png'])->whereNotNull('first_published_at');
