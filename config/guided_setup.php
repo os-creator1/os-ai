@@ -7,6 +7,10 @@
 return [
     'enabled' => (bool) env('GUIDED_SETUP_ENABLED', false),
 
+    // Send brand-new signups to guided setup first (they can always choose the classic steps). Existing customers are
+    // never redirected.
+    'auto_for_new' => (bool) env('GUIDED_SETUP_AUTO_FOR_NEW', false),
+
     // Optional AI pass over fetched text. Every value it returns must quote the source verbatim or it is dropped.
     // Costs money per use and needs OpenAI to be active; deterministic extraction always runs.
     'ai_extraction_enabled' => (bool) env('GUIDED_SETUP_AI_EXTRACTION_ENABLED', false),

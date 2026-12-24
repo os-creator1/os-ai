@@ -34,6 +34,22 @@
                         </form>
                     @endforelse
 
+                    @if($missing)
+                        <div class="border-top mt-1 pt-1" data-role="setup-missing">
+                            <h5>Still missing from your account</h5>
+                            <ul class="mb-0">@foreach($missing as $item)<li>{{ $item }}</li>@endforeach</ul>
+                            <p class="small text-muted mt-50 mb-0">Setup only fills gaps. Anything you already have stays as it is.</p>
+                        </div>
+                    @endif
+
+                    <p class="mt-1 mb-0">
+                        @if($classic)
+                            <a href="{{ route('customer.onboarding.show', ['classic' => 1]) }}">Use classic setup instead</a>
+                        @else
+                            <a href="{{ route('user.home') }}">Skip for now</a>
+                        @endif
+                    </p>
+
                     @include('customer.guided-setup._agency-links')
                 </div>
             </div>

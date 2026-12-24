@@ -17,6 +17,7 @@ use App\Library\GuidedSetup\Discovery\Fact;
 use App\Library\GuidedSetup\EventLog;
 use App\Library\GuidedSetup\Playbooks\PlaybookRegistry;
 use App\Library\GuidedSetup\SessionManager;
+use App\Library\GuidedSetup\SetupStatus;
 use App\Library\GuidedSetup\SuggestionStore;
 use App\Models\Business;
 use App\Models\GuidedSetupSession;
@@ -44,11 +45,17 @@ class GuidedSetupController extends Controller
     ) {
     }
 
-    public function index(AgencyOnboarding $agency)
+    public function index(Request $request, AgencyOnboarding $agency, SetupStatus $status)
     {
         $user = $this->user();
         $businesses = $this->sessions->businessesFor($user);
         $waiting = $agency->waitingFor($user);
+
+        // Settings and Home link here for one business.
+        if (($uid = (string) $request->query('business')) !== '') {
+            $businesses = $businesses->where('uid', $uid)->values();
+            abort_if($businesses->isEmpty(), 404);
+        }
 
         // One obvious place to go: go there. Starting is still a button, so nothing is created by a page view.
         if ($businesses->count() <= 1 && $waiting->isEmpty()) {
@@ -59,7 +66,11 @@ class GuidedSetupController extends Controller
             }
         }
 
-        return view('customer.guided-setup.index', compact('businesses', 'waiting'));
+        $missing = $businesses->count() === 1 ? $status->missing($businesses->first()) : [];
+        // Only somebody still in the classic wizard has a classic setup to go back to.
+        $classic = config('business.onboarding.enabled') && $businesses->every(fn (Business $b) => $b->status->value === 'draft');
+
+        return view('customer.guided-setup.index', compact('businesses', 'waiting', 'missing', 'classic'));
     }
 
     public function start(Request $request): RedirectResponse
@@ -358,6 +369,7 @@ class GuidedSetupController extends Controller
             'paymentTerms' => $session->business === null ? null : app(\App\Library\GuidedSetup\Finance\PaymentPreferences::class)->for($session->business),
             'checklist' => $session->configured_at !== null ? app(ActivationChecklist::class)->build($user, $session) : null,
             'percent' => $progress->percent($session),
+            'missing' => $session->business === null || $session->configured_at !== null ? [] : app(SetupStatus::class)->missing($session->business),
             'playbook' => app(PlaybookRegistry::class)->find($session->playbook_key),
             'locale' => ['countries' => $locale->countries(), 'timezones' => $locale->timezones(), 'currencies' => $locale->currencies()],
             'problem' => session('guided_setup_problem'),

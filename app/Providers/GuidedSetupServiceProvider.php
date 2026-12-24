@@ -36,5 +36,10 @@ class GuidedSetupServiceProvider extends ServiceProvider
                 \App\Library\Assistant\Insights\InsightProvider::TAG,
             );
         }
+
+        // AI Home (PR #891): our panel takes the place of the plain setup checklist while a setup is unfinished.
+        if (config('guided_setup.enabled') && interface_exists(\App\Library\AiWorkspace\OnboardingPanelProvider::class)) {
+            $this->app->tag([\App\Library\GuidedSetup\Integration\AiHomeSetupPanel::class], \App\Library\AiWorkspace\OnboardingPanelProvider::TAG);
+        }
     }
 }

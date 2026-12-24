@@ -17,8 +17,14 @@
         <div class="row">
             <div class="col-12">
                 @if (config('guided_setup.enabled') && \Illuminate\Support\Facades\Route::has('customer.guided-setup.index'))
-                    <div class="alert alert-primary p-1" data-role="guided-setup-offer">
-                        Prefer not to fill in forms? <a class="alert-link" href="{{ route('customer.guided-setup.index') }}">Set up from your website instead</a>.
+                    <div class="card border-primary" data-role="guided-setup-offer">
+                        <div class="card-body d-flex flex-wrap align-items-center justify-content-between gap-1">
+                            <div class="flex-grow-1" style="min-width: 14rem">
+                                <h4 class="card-title mb-50">Let us set it up from your website</h4>
+                                <p class="mb-0 text-muted">We read what you already have, ask only what's missing and prepare your account. Or carry on with the steps below.</p>
+                            </div>
+                            <a class="btn btn-primary" href="{{ route('customer.guided-setup.index') }}">Start guided setup</a>
+                        </div>
                     </div>
                 @endif
 

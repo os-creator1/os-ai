@@ -15,7 +15,12 @@
             <div class="progress-bar" style="width: {{ $percent }}%"></div>
         </div>
         <small class="text-muted">{{ $percent }}%</small>
+        <a class="small text-nowrap" href="{{ route('user.home') }}">Finish later</a>
     </div>
+
+    @if($missing)
+        <div class="alert alert-secondary p-1" data-role="setup-missing"><strong>Still missing:</strong> {{ implode(' · ', $missing) }}</div>
+    @endif
 
     <div class="row">
         <div class="col-lg-5 order-lg-1">
