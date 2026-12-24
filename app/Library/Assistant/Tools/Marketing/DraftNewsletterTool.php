@@ -2,6 +2,8 @@
 
 namespace App\Library\Assistant\Tools\Marketing;
 
+use App\Library\Assistant\Blocks\Blocks;
+use App\Library\Assistant\Blocks\DraftsContent;
 use App\Library\Assistant\ActionOutcome;
 use App\Library\Assistant\ActionPreview;
 use App\Library\Assistant\AssistantContext;
@@ -14,7 +16,7 @@ use App\Models\Newsletter;
  * A DRAFT newsletter. Choosing the audience, scheduling and sending stay on the newsletter page, which shows the
  * recipient count and checks the sender before anything leaves.
  */
-final class DraftNewsletterTool extends BaseAction
+final class DraftNewsletterTool extends BaseAction implements DraftsContent
 {
     protected const KEY = 'draft_newsletter';
 
@@ -38,6 +40,11 @@ final class DraftNewsletterTool extends BaseAction
     public function rules(): array
     {
         return ['name' => ['required', 'string', 'min:2', 'max:160'], 'subject' => ['required', 'string', 'min:2', 'max:180'], 'body' => ['required', 'string', 'min:2', 'max:4000']];
+    }
+
+    public function blocks(array $args): array
+    {
+        return [Blocks::draft('email_draft', (string) $args['body'], (string) $args['subject'], $this->key(), $args)];
     }
 
     public function prepare(AssistantContext $context, array $args): ActionPreview

@@ -200,6 +200,36 @@ bounded by the turn budget.
 **Not supported.** `AiCompletionClient` is request/response. Show a pending state while `POST /messages`
 runs, and poll `GET /plans/{uid}` for multi-step progress.
 
+### 5.6 Result cards (`blocks`)
+
+`POST /messages` (in `message.payload.blocks`) and `POST /reads/{tool}` (top-level `blocks`) may carry structured
+cards. They are built by the server from records the actor may see (`App\Library\Assistant\Blocks\Blocks::SCHEMA` is
+the source of truth), never from model text, are never sent to a model, and are capped at 25 rows. Every field other
+than the ones marked required is optional; a screen skips a type it does not know.
+
+| `type` | Required | Item / optional fields | Produced by |
+|---|---|---|---|
+| `contacts` | `items` | `name, phone, email, detail, url, status_label` | contact search, waiting conversations |
+| `opportunities` | `items` | `title, stage, value, detail, url` | reserved |
+| `appointments` | `items` | `with, when, type, location` | schedule |
+| `financials` | `totals[{label,value}]` | `items[{name, amount, due}]` | overdue payments |
+| `table` | `columns, rows` | `title, note` | pipeline, contact groups, availability, clients |
+| `chart` | `points[{label,value}]` | `display`, `title` | pipeline |
+| `workflow` | `steps[{kind,label}]` | `title, url` | explain automation, automation draft |
+| `website_preview` | `sections[{heading,text}]` | `title, url` | website pages |
+| `email_draft` | `body` | `subject, status, tool, args` | newsletter draft |
+| `sms_draft` | `body` | `status, tool, args` | text reply |
+
+A draft carries `tool` and `args`: to edit it, call `POST /actions` with the changed `args`, which makes a new preview.
+The other types in the AI workspace's component list (`progress`, `profile_compare`, `auth`, `oauth`, `attachment`,
+`csv_preview`) have no producer here; `csv_preview` is the `POST /files` response itself.
+
+### 5.7 Rate limits
+
+Per user and per minute, each group with its own counter: messages 20, previews/confirm/cancel/undo 30, action polling
+120, reads 60, history 60, discovery/usage/recommendations 30–60, plans 20–60, memory 20–60, file uploads 10. A `429`
+carries `Retry-After`.
+
 ## 6. Files — PR
 
 `POST /files` accepts CSV, TSV, TXT, XLSX and XLS (2 MB and 1,000 rows by default, `config/grove.php`),
@@ -223,13 +253,19 @@ treated as instructions.
 ```php
 interface InsightProvider
 {
+    public const TAG = 'assistant.insight_providers';
+
     /** @return list<Insight> recommendations for this actor's Business, from stored data only */
     public function insights(AssistantContext $context): array;
 }
 // tag: 'assistant.insight_providers'
 ```
 
-`Insight {id, title, detail, severity(info|priority|…), actionTool?, actionArgs?, url?}`. A
+This is the canonical signature: `App\Library\Assistant\Insights\InsightProvider` is the source of truth. There is no
+`$limit` argument (an implementation may add an optional one for its own callers); a provider returns its most
+important few, and `GET /recommendations` caps the combined list at 20 in provider registration order.
+
+`Insight {id, title, detail, severity(info|warning|priority|…), actionTool?, actionArgs?, url?}`. A
 recommendation with `actionTool` is turned into a preview by `POST /actions` — recommending never executes.
 The default provider exposes existing Growth recommendations. Do not compute business intelligence inside the
 AI engine.

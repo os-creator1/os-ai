@@ -315,8 +315,13 @@ final class AssistantInterpreter
         $facts = [];
         $links = [];
         $limits = [];
+        $blocks = [];
 
         foreach ($results as $r) {
+            foreach ($r->blocks as $b) {
+                $blocks[hash('sha256', (string) json_encode($b))] = $b;
+            }
+
             foreach ($r->facts as $f) {
                 $facts[$f['label']] = $f;
             }
@@ -334,6 +339,7 @@ final class AssistantInterpreter
             'facts' => array_slice(array_values($facts), 0, 8),
             'links' => array_slice(array_values($links), 0, 5),
             'limitations' => array_slice(array_values($limits), 0, 4),
+            'blocks' => array_slice(array_values($blocks), 0, 4),
         ];
     }
 

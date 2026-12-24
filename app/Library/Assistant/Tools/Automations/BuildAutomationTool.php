@@ -2,6 +2,8 @@
 
 namespace App\Library\Assistant\Tools\Automations;
 
+use App\Library\Assistant\Blocks\Blocks;
+use App\Library\Assistant\Blocks\DraftsContent;
 use App\Enums\Automation\Workflow\WorkflowTriggerType;
 use App\Library\Assistant\ActionOutcome;
 use App\Library\Assistant\ActionPreview;
@@ -20,7 +22,7 @@ use Illuminate\Support\Str;
  * Turns a plain description of steps into a DRAFT the customer opens in the existing builder. It is never published:
  * nothing runs until the customer reviews it there and switches it on.
  */
-final class BuildAutomationTool extends BaseAction
+final class BuildAutomationTool extends BaseAction implements DraftsContent
 {
     protected const KEY = 'build_automation';
 
@@ -54,6 +56,14 @@ final class BuildAutomationTool extends BaseAction
             'trigger' => ['required', 'string', 'in:' . implode(',', array_map(fn (WorkflowTriggerType $t): string => $t->value, self::triggers()))],
             'steps' => ['required', 'array', 'min:1', 'max:' . self::MAX_STEPS],
         ];
+    }
+
+    public function blocks(array $args): array
+    {
+        return [Blocks::workflow(array_map(fn ($step): array => [
+            'kind' => ucfirst(str_replace('_', ' ', (string) ($step['type'] ?? 'step'))),
+            'label' => (string) ($step['message'] ?? $step['subject'] ?? (isset($step['days']) ? $step['days'] . ' day(s)' : (isset($step['hours']) ? $step['hours'] . ' hour(s)' : ''))),
+        ], array_values(array_filter((array) $args['steps'], 'is_array'))), (string) $args['name'])];
     }
 
     public function prepare(AssistantContext $context, array $args): ActionPreview

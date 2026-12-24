@@ -2,6 +2,7 @@
 
 namespace App\Library\Assistant\Tools\Calendar;
 
+use App\Library\Assistant\Blocks\Blocks;
 use App\Library\Assistant\AssistantContext;
 use App\Library\Assistant\ToolResult;
 use App\Library\Assistant\Tools\Support\BaseRead;
@@ -71,6 +72,7 @@ final class AvailabilityTool extends BaseRead
             $facts,
             $url === null ? [] : [['label' => 'Open calendar', 'url' => $url]],
             $out === [] ? ['There is no active booking type to check availability for.'] : [],
+            blocks: Blocks::list(Blocks::table(['Service', 'Location', 'Free times'], array_map(fn (array $o): array => [$o['service'], $o['location'], $o['free_times'] === [] ? 'None' : implode(', ', $o['free_times'])], $out), (string) $args['date'])),
         );
     }
 }

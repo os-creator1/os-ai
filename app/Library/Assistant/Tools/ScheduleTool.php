@@ -96,6 +96,7 @@ final class ScheduleTool implements ReadTool
             $facts[] = ['label' => $d['when'], 'value' => $d['type'] . ' · ' . $d['with']];
         }
 
-        return new ToolResult($this->key(), $data, array_slice($facts, 0, 8), array_slice($links, 0, 4), $summary['locations']->isEmpty() ? ['No Location is available to you for scheduling.'] : [], true, $display);
+        return new ToolResult($this->key(), $data, array_slice($facts, 0, 8), array_slice($links, 0, 4), $summary['locations']->isEmpty() ? ['No Location is available to you for scheduling.'] : [], true, $display,
+            \App\Library\Assistant\Blocks\Blocks::list(\App\Library\Assistant\Blocks\Blocks::appointments($display, 'Next 14 days')));
     }
 }

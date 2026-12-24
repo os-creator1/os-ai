@@ -2,6 +2,7 @@
 
 namespace App\Library\Assistant\Tools\Website;
 
+use App\Library\Assistant\Blocks\Blocks;
 use App\Library\Assistant\AssistantContext;
 use App\Library\Assistant\ToolResult;
 use App\Library\Assistant\Tools\Support\BaseRead;
@@ -49,6 +50,11 @@ final class WebsitePagesTool extends BaseRead
             [['label' => 'Pages', 'value' => (string) $pages->count()], ['label' => 'Missing descriptions', 'value' => (string) $missing]],
             $links,
             ['This is the draft. Publishing happens on the Website screen.'],
+            blocks: $data === [] ? [] : [Blocks::websitePreview(
+                array_map(fn (array $p): array => ['heading' => $p['title'], 'text' => $p['meta_description'] !== '' ? $p['meta_description'] : 'No description yet.'], $data),
+                'Website draft',
+                $links[0]['url'] ?? null,
+            )],
         );
     }
 }

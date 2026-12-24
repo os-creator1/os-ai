@@ -77,7 +77,7 @@ final class AssistantProposals
         return new AssistantTurn(
             AssistantTurn::PROPOSAL,
             $intro !== '' ? $intro : 'Here is what I would do. Nothing happens until you confirm.',
-            ['mode' => $tool->mode()],
+            ['mode' => $tool->mode()] + ($tool instanceof Blocks\DraftsContent ? ['blocks' => $tool->blocks($args)] : []),
             $proposal,
         );
     }

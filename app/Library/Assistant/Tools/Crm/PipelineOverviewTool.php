@@ -2,6 +2,7 @@
 
 namespace App\Library\Assistant\Tools\Crm;
 
+use App\Library\Assistant\Blocks\Blocks;
 use App\Library\Assistant\AssistantContext;
 use App\Library\Assistant\ToolResult;
 use App\Library\Assistant\Tools\Support\BaseRead;
@@ -73,6 +74,10 @@ final class PipelineOverviewTool extends BaseRead
                 ['label' => 'Stalled ' . $days . '+ days', 'value' => (string) $stalledCount],
             ],
             $links,
+            blocks: Blocks::list(
+                Blocks::table(['Pipeline', 'Stage', 'Open', 'Value'], array_map(fn (array $s): array => [$s['pipeline'], $s['stage'], $s['open'], $s['value']], $data), 'Open pipeline'),
+                Blocks::chart(array_map(fn (array $s): array => ['label' => $s['stage'], 'value' => $s['open']], $data), 'Open opportunities by stage'),
+            ),
         );
     }
 }

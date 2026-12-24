@@ -2,6 +2,7 @@
 
 namespace App\Library\Assistant\Tools\Money;
 
+use App\Library\Assistant\Blocks\Blocks;
 use App\Library\Assistant\AssistantContext;
 use App\Library\Assistant\ToolResult;
 use App\Library\Assistant\Tools\Support\BaseRead;
@@ -62,6 +63,11 @@ final class OverduePaymentsTool extends BaseRead
             ['overdue_count' => $count, 'overdue_total' => $owed === '' ? '0' : $owed, 'items' => $items],
             [['label' => 'Overdue payments', 'value' => (string) $count], ['label' => 'Amount overdue', 'value' => $owed === '' ? '0' : $owed]],
             $links,
+            blocks: $count === 0 ? [] : [Blocks::financials(
+                [['label' => 'Amount overdue', 'value' => $owed]],
+                array_map(fn (array $i): array => ['name' => $i['document'], 'amount' => $i['amount'], 'due' => $i['days_overdue'] . ' days overdue'], $items),
+                'Overdue payments',
+            )],
         );
     }
 }

@@ -67,7 +67,7 @@ final class AssistantFastPath
 
     private function render(string $toolKey, ToolResult $r): AssistantTurn
     {
-        $payload = ['facts' => $r->facts, 'links' => $r->links, 'limitations' => $r->limitations, 'suggestions' => [], 'deterministic' => true];
+        $payload = ['facts' => $r->facts, 'links' => $r->links, 'limitations' => $r->limitations, 'suggestions' => [], 'deterministic' => true, 'blocks' => $r->blocks];
 
         if (! $r->available) {
             return new AssistantTurn(AssistantTurn::UNSUPPORTED, (string) ($r->limitations[0] ?? 'That is not available.'), ['links' => []]);

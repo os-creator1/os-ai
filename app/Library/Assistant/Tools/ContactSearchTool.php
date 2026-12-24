@@ -65,6 +65,7 @@ final class ContactSearchTool implements ReadTool
             $found === [] ? ['No contact matched that search among the contacts you can see.'] : [],
             true,
             $display,
+            \App\Library\Assistant\Blocks\Blocks::list(\App\Library\Assistant\Blocks\Blocks::contacts(array_map(fn (array $c): array => ['name' => $c['name'] ?: $c['phone'], 'phone' => $c['phone'], 'url' => route('customer.workspaces.businesses.people.show', [$workspaceUid, $businessUid, $c['uid']])], $found))),
         );
     }
 }

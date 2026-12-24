@@ -2,6 +2,7 @@
 
 namespace App\Library\Assistant\Tools\Automations;
 
+use App\Library\Assistant\Blocks\Blocks;
 use App\Library\Assistant\AssistantContext;
 use App\Library\Assistant\Redactor;
 use App\Library\Assistant\ToolResult;
@@ -70,6 +71,7 @@ final class ExplainAutomationTool extends BaseRead
             ['name' => (string) $workflow->name, 'trigger' => $root['config']['trigger_type'] ?? null, 'status' => $workflow->status instanceof \BackedEnum ? $workflow->status->value : (string) $workflow->status, 'steps' => array_slice($steps, 0, 25), 'problems' => array_slice(array_values(array_unique($problems)), 0, 8)],
             [['label' => 'Steps', 'value' => (string) count($steps)], ['label' => 'Problems found', 'value' => (string) count(array_unique($problems))]],
             $url === null ? [] : [['label' => 'Open in builder', 'url' => $url]],
+            blocks: [Blocks::workflow(array_map(fn (string $s): array => ['kind' => 'Step', 'label' => $s], $steps), (string) $workflow->name, $url)],
         );
     }
 

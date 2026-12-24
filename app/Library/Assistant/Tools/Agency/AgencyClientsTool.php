@@ -2,6 +2,7 @@
 
 namespace App\Library\Assistant\Tools\Agency;
 
+use App\Library\Assistant\Blocks\Blocks;
 use App\Library\Assistant\AssistantContext;
 use App\Library\Assistant\ToolResult;
 use App\Library\Assistant\Tools\Support\BaseRead;
@@ -62,6 +63,7 @@ final class AgencyClientsTool extends BaseRead
             [['label' => 'Client accounts', 'value' => (string) $page->total()]],
             \Illuminate\Support\Facades\Route::has('customer.workspaces.clients.index') ? [['label' => 'Open clients', 'url' => route('customer.workspaces.clients.index', [$agency->uid])]] : [],
             ['Changing something inside a client account is not available from here.'],
+            blocks: Blocks::list(Blocks::table(['Client', 'Business', 'Plan', 'Account'], array_map(fn (array $c): array => [$c['name'], $c['business'], $c['plan'], $c['account']], $clients), 'Clients')),
         );
     }
 

@@ -76,7 +76,7 @@ class GroveController extends Controller
             return response()->json(['error' => ['code' => 'missing_information', 'message' => implode(' ', $e->questions), 'options' => $e->options, 'retryable' => true]], 422);
         }
 
-        return response()->json(['tool' => $tool, 'available' => $result->available, 'data' => $result->data, 'facts' => $result->facts, 'links' => $result->links, 'limitations' => $result->limitations]);
+        return response()->json(['tool' => $tool, 'available' => $result->available, 'data' => $result->data, 'facts' => $result->facts, 'links' => $result->links, 'limitations' => $result->limitations, 'blocks' => $result->blocks]);
     }
 
     public function conversations(Request $request, string $workspaceUid, string $businessUid): JsonResponse

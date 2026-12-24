@@ -2,6 +2,8 @@
 
 namespace App\Library\Assistant\Tools\Conversations;
 
+use App\Library\Assistant\Blocks\Blocks;
+use App\Library\Assistant\Blocks\DraftsContent;
 use App\Library\Assistant\ActionOutcome;
 use App\Library\Assistant\ActionPreview;
 use App\Library\Assistant\AssistantActionRefused;
@@ -21,7 +23,7 @@ use Illuminate\Support\Str;
  * wallet, readiness and managed delivery). The send happens AFTER the approval is recorded, so a crash in between can
  * only lose the text, never send it twice.
  */
-final class SendReplyTool extends BaseAction
+final class SendReplyTool extends BaseAction implements DraftsContent
 {
     use RefusesInDemo;
 
@@ -49,6 +51,11 @@ final class SendReplyTool extends BaseAction
     public function rules(): array
     {
         return ['contact' => ['required', 'string', 'max:120'], 'message' => ['required', 'string', 'min:1', 'max:1200']];
+    }
+
+    public function blocks(array $args): array
+    {
+        return [Blocks::draft('sms_draft', trim((string) $args['message']), null, $this->key(), $args)];
     }
 
     public function prepare(AssistantContext $context, array $args): ActionPreview

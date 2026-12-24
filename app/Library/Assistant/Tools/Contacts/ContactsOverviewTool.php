@@ -2,6 +2,7 @@
 
 namespace App\Library\Assistant\Tools\Contacts;
 
+use App\Library\Assistant\Blocks\Blocks;
 use App\Library\Assistant\AssistantContext;
 use App\Library\Assistant\ToolResult;
 use App\Library\Assistant\Tools\Support\BaseRead;
@@ -55,6 +56,7 @@ final class ContactsOverviewTool extends BaseRead
                 ['label' => 'Subscribed to texts', 'value' => (string) $subscribed],
             ],
             array_values(array_filter([($u = $this->url($context, 'customer.workspaces.businesses.people.index')) ? ['label' => 'Open contacts', 'url' => $u] : null])),
+            blocks: Blocks::list(Blocks::table(['Group', 'Contacts'], array_map(fn (array $g): array => [$g['name'], $g['contacts']], $groups), 'Contact groups')),
         );
     }
 }

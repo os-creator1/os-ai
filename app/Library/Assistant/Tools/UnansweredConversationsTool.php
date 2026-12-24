@@ -62,11 +62,13 @@ final class UnansweredConversationsTool implements ReadTool
         $model = [];
         $display = [];
         $links = [];
+        $cards = [];
 
         foreach ($rows as $r) {
             $name = (string) ($names[$r['id']] ?? $r['to']);
             $model[] = ['handle' => AssistantHandles::for($context, 'conversation', (string) $r['uid']), 'waiting_for' => CarbonImmutable::parse($r['at'])->diffForHumans(null, true)];
             $display[] = ['name' => $name, 'last_message' => Str::limit(trim((string) $r['body']), 160), 'at' => (string) $r['at']];
+            $cards[] = ['name' => $name, 'phone' => (string) $r['to'], 'detail' => Str::limit(trim((string) $r['body']), 160), 'url' => route('customer.workspaces.businesses.conversations.index', [$workspaceUid, $businessUid]) . '?conversation=' . $r['uid'], 'status_label' => 'Waiting'];
             $links[] = ['label' => 'Open ' . $name, 'url' => route('customer.workspaces.businesses.conversations.index', [$workspaceUid, $businessUid]) . '?conversation=' . $r['uid']];
         }
 
@@ -80,6 +82,7 @@ final class UnansweredConversationsTool implements ReadTool
             $limitations,
             true,
             $display,
+            \App\Library\Assistant\Blocks\Blocks::list(\App\Library\Assistant\Blocks\Blocks::contacts($cards, 'Waiting for a reply')),
         );
     }
 }
