@@ -90,7 +90,7 @@ default for agency clients. Customers not managed by an agency keep their plan's
 ### 1. Google Cloud APIs
 
 Use the Cloud project already approved for Business Profile. Enable: My Business Account Management, My Business
-Business Information, My Business Place Actions, Business Profile Performance, Google My Business API (posts, photos,
+Business Information, My Business Place Actions, My Business Verifications, Business Profile Performance, Google My Business API (posts, photos,
 reviews; needs Google's Business Profile access approval), Google Search Console, Google Analytics Data and Google
 Analytics Admin.
 
