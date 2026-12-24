@@ -94,6 +94,13 @@ final class OwnerActionService
                 throw new AssistantActionRefused('token_mismatch', 'The confirmation does not match what was shown.');
             }
 
+            $gated = $this->registry->get($p->action_key);
+
+            if ($p->status === 'pending' && $gated instanceof RequiresStepUp && $gated->requiresStepUp($p->params)
+                && ! (app()->bound(OwnerStepUp::class) && app(OwnerStepUp::class)->verified($actor, $p->action_key))) {
+                throw new AssistantActionRefused('step_up_required', 'Confirm it is you in the owner app first. Nothing was done.');
+            }
+
             // A repeated confirm returns the recorded result; nothing runs twice.
             if ($p->status !== 'pending') {
                 return $p;

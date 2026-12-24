@@ -12,10 +12,16 @@ use App\Models\Workspace;
  * The reference owner action, and the owner's control of the AI rollout: switch a module of assistant tools on or off
  * for one account or a share of accounts, or stop every assistant action at once.
  */
-final class SetAiRollout implements OwnerAction
+final class SetAiRollout implements OwnerAction, \App\Library\Assistant\Owner\RequiresStepUp
 {
     public function __construct(private readonly Rollout $rollout)
     {
+    }
+
+    /** Stopping is always quick; widening what the AI may do needs a fresh proof of who is asking. */
+    public function requiresStepUp(array $params): bool
+    {
+        return (bool) ($params['enabled'] ?? false);
     }
 
     public function key(): string
