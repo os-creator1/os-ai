@@ -52,6 +52,8 @@ class GbpAutomationController extends CustomerBaseController
         if ($enrolled) {
             $data += $this->profileData($workspace, $business) + [
                 'tasks' => AgencySeoTask::query()->where('agency_workspace_id', $workspace->id)->where('business_id', $business->id)
+                    // Only what MotionGrove carries out; the things done on Google are listed separately.
+                    ->whereIn('action_type', ['gbp_item', 'gbp_profile', 'content'])
                     ->where('status', TaskStatus::AwaitingApproval->value)->orderBy('scheduled_for')->orderBy('id')->limit(40)->get(),
                 'report' => $request->boolean('report')
                     ? app(Performance::class)->section($workspace, $business, now()->subMonthNoOverflow()->startOfMonth()) : null,

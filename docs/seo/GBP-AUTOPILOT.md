@@ -36,19 +36,22 @@ clients, stating fees, and releasing a profile within 7 business days when asked
 | Operation | API | Status |
 |---|---|---|
 | Read profile, hours, special hours, services, categories, address, service area | Business Information v1 `locations.get` | Built |
-| Edit description, website, phone, regular hours, special hours, services and their descriptions, additional category | `locations.patch` | Built; sent only after approval, read back |
-| Booking link | Place Actions v1 | Built (existing) |
-| Attributes (read, to suggest) | `attributes.list`, `locations.getAttributes` | Read only |
-| Duplicate search | `googleLocations.search` | Built (existing), report-only |
+| Edit description, website, phone, regular hours, special hours, services and their descriptions | `locations.patch` | Built; sent only after approval, read back |
+| Add a category, change the primary category | `locations.patch`, category found with `categories.list` | Built. Primary category also needs a separate confirmation; never automatic |
+| Replace the service area places (up to 20) on a profile that already has a service area | `locations.patch` `serviceArea` | Built. Each place needs its Google Place ID; business type and region are not changed |
+| Yes/no attributes | `locations.updateAttributes` | Built. Other attribute types are guided |
+| Booking link: create, or replace the link shown when it was requested | Place Actions v1 | Built |
+| Duplicate search | `googleLocations.search` | Report-only |
 | Posts: standard, offer, event | v4.9 `localPosts.create` | Built. Scheduled by MotionGrove (not Google's `scheduledTime`) so pause works |
 | Photo upload, media list | v4.9 `media.startUpload` / `media.create` / `media.list` | Built |
-| Reviews: read, reply, reply moderation state | v4.9 `reviews.list`, `updateReply` (`reviewReplyState`, `policyViolation`) | Built |
+| Reviews: read, rating and count, reply, moderation state | v4.9 `reviews.list`, `updateReply` | Built |
+| Performance figures | Performance API `fetchMultiDailyMetricsTimeSeries` | Read when a report is opened; never stored |
 
 **Not supported, and not simulated:** Questions and answers (API discontinued 3 November 2025); product posts and
-ALERT posts; merging or deleting duplicate listings; changing ownership or managers; writing service areas (needs
-Google place IDs MotionGrove does not hold) or attributes; business name, address and primary category edits
-(deliberately manual because they can trigger re-verification or suspension); competitor review recency (the data
-provider does not report it); post or photo view statistics.
+ALERT posts; merging or reporting duplicate listings (no API); changing ownership or managers; business name and
+address edits (deliberately manual: re-verification and suspension risk); open or closed status; accepting Google's
+suggested edits; competitor review recency; post or photo view statistics. The business screen lists these under
+"Done on Google, not by MotionGrove" with what was last read and a link.
 
 API access itself must be granted by Google to the Cloud project, and each profile must be verified ("voice of
 merchant"). Neither can be checked from this code base without the real project.
@@ -72,9 +75,9 @@ category suggestion when two or more nearby competitors list a category. Each is
 
 ## 5. Operations that stay manual
 
-Creating, claiming or verifying a profile; owners and managers; business name, address, primary category; marking
-open or closed; service areas; attributes; duplicates; Q&A; disputing reviews; accepting or rejecting Google's
-suggested edits.
+Creating, claiming or verifying a profile; owners and managers; business name and address; marking open or closed;
+creating a service area where none exists; non yes/no attributes; duplicates; Q&A; disputing reviews; accepting or
+rejecting Google's suggested edits.
 
 ---
 
@@ -88,6 +91,13 @@ suggested edits.
 
 The agency default can be Manual or Assisted, so new clients are enrolled automatically; **Autopilot is never a
 default** and is authorized client by client (or for an explicitly ticked list) by the agency owner.
+
+### Businesses without an agency
+
+The same engine serves an independent business (**Automation settings** on its Google publishing queue). The
+managing workspace is its own, it is opt-in, and it needs the Google Business Profile module on its plan and
+`manage_google_business_profile`. Only the account owner can authorize Autopilot. No paid research, AI spend or
+website change is run for it. It stops as soon as an agency takes the business on.
 
 Autopilot is the existing approval queue approving eligible items on the recorded authorization:
 
@@ -114,27 +124,48 @@ the granting person losing access pulls back anything not yet sent. `GBP_AUTOPIL
   same picture is never uploaded twice.
 * **Profile:** completeness checklist, competitor comparison from stored map scans, change history (before and
   after, 30 days) and restore of description, website, phone, hours and special hours through approval.
+* **Photo rotation:** the approved photo used longest ago is chosen; a photo is not reused within 90 days while
+  another is available.
+* **When automation cannot run:** the business screen says why and what to do (switches, plan, connection,
+  authorization, photo rights, missing facts, failed or stuck items). The managing owner is notified once when
+  something new starts blocking Autopilot, and when a low or sensitive review needs a person.
 
-## 8. AI actions (integration with Grove AI, Session 1)
+## Monthly report
 
-`App\Library\GbpAutopilot\Actions\Catalog` exposes `gbp_prepare_posts`, `gbp_change_hours`,
-`gbp_unanswered_reviews`, `gbp_competitor_gaps`, `gbp_draft_service_descriptions`. They only read or add to the
-approval queue. **Off (`GBP_AI_ACTIONS_ENABLED=false`) and not connected to any assistant.**
+The agency report (screen, shared link, PDF and email) and the business screen show a Google Business Profile
+section: views, website clicks, calls, direction requests, new reviews for the month and the month before, the
+rating and count today, reviews waiting for a reply, competitors from the last stored scan and recommendations.
+Work completed and ranking movement are the report's existing sections.
 
-Session 1's engine (PR #890, `docs/ai/GROVE-AI-CONTRACT.md`) was open and unmerged when this was written, so no
-second registry was built. After it merges, a `GbpToolProvider` tagged `assistant.tool_providers` should wrap these:
+Google figures are read when the report is opened, cached encrypted for one hour and **never written into the
+report record**. A month total is shown only when Google reported every day; otherwise "Not available". Google's
+policy limits manipulating or aggregating its content: the totals here are sums of its daily values, shown to the
+business they belong to. Confirm this reading with Google if in doubt. A PDF already downloaded or emailed leaves
+MotionGrove's control.
 
-| Here | Grove contract |
-|---|---|
-| `name` / `description` | `key` / `description` |
-| `parameters()` | `rules()` |
-| `prepares() = false` | `ReadTool` |
-| `prepares() = true` | `ActionTool`, `risk: high`; `execute()` calls the same service and only queues |
-| `client` argument | the Business from `AssistantContext` |
+## 8. Assistant tools (PR #890)
 
-That contract is Business-scoped and offers no cross-client bulk writes, so "every client" forms stay agency-screen
-only until Session 1 adds an agency scope. Independent (non-agency) businesses have the existing manual-approval
-queue only; they have no mode screen yet.
+`App\Library\GbpAutopilot\Grove\GbpToolProvider` (module `gbp`) is tagged `assistant.tool_providers` by
+`GbpAssistantServiceProvider` **only when that interface exists**, so this branch works without #890.
+
+| Tool | Kind | Example |
+|---|---|---|
+| `gbp_unanswered_reviews` | read, counts only | "Show me which clients have unanswered reviews." |
+| `gbp_needs_attention` | read | "Which clients need SEO attention this week?" |
+| `gbp_competitor_gaps` | read, stored scans | "What are competitors doing better?" |
+| `gbp_prepare_posts` | action, queues drafts | "Prepare a Google post for all eligible agency clients." |
+| `gbp_schedule_month` | action, queues drafts | "Schedule posts for the next month." |
+| `gbp_holiday_hours`, `gbp_change_hours` | action, approval task | "Prepare holiday opening hours." |
+| `gbp_improve_description`, `gbp_draft_service_descriptions` | action, approval task | "Improve this business's Google description." |
+
+No tool writes to Google: confirming in chat adds to the approval queue, and the exact content is approved there.
+Risk is `medium`. A client is named, never given by id, and matched only against the businesses the actor manages;
+missing details are asked for. `GBP_AI_ACTIONS_ENABLED` switches them on; the engine's own `GROVE_API_ENABLED` and
+`grove.disabled_modules` also apply. "All clients" forms work for an agency because these tools resolve agency
+scope themselves; broader agency orchestration belongs to the engine.
+
+`tests/Feature/AgencySeo/GbpAssistantIntegrationTest.php` skips without the engine. It was run in a temporary merge
+of this branch with #890 at `5f60d48cd`; re-run it after #890 changes.
 
 ## 9. Configuration, deployment, cost
 
@@ -143,7 +174,7 @@ queue only; they have no mode screen yet.
 | `GBP_PUBLISHING_ENABLED` | false | existing: posts, photos, replies may be sent |
 | `AGENCY_SEO_GBP_WRITES_ENABLED` | false | existing: profile edits may be sent |
 | `GBP_AUTOPILOT_ENABLED` | false | standing authorizations take effect |
-| `GBP_AI_ACTIONS_ENABLED` | false | the AI action catalog answers |
+| `GBP_AI_ACTIONS_ENABLED` | false | the assistant tools and action catalog answer |
 | `GBP_HISTORY_DAYS` | 30 | Google content retention, capped at 30 |
 
 The existing `GOOGLE_BUSINESS_PROFILE_*` OAuth settings are required for any real use.
@@ -159,7 +190,8 @@ and map scans are the existing paid, separately authorized features with their o
 
 1. PR #888 (live domains, AI model parameters): touches `ContentPublisher`, `AgencySeoController`, the Agency SEO
    implementation document. Merge first and resolve here.
-2. PR #890 (Grove AI): shares `routes/customer.php` only. The adapter in section 8 follows it.
+2. PR #890 (Grove AI): shares `routes/customer.php` and `config/app.php`; merged cleanly in the test worktree. The tools
+   in section 8 register themselves once it is present; either order is safe.
 3. This work.
 
 Shared files edited here: `routes/customer.php`, `app/Console/Kernel.php`, the Agency SEO layout, planner, task

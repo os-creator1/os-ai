@@ -99,6 +99,9 @@ final class Performance
                 return null;
             }
             $dates = array_filter(array_map(fn ($r) => $r->createdAt === null ? null : CarbonImmutable::parse($r->createdAt), $recent));
+            if ($recent !== [] && $dates === []) {
+                return null;
+            }
             $n = count(array_filter($dates, fn (CarbonImmutable $d): bool => $d >= $from && $d < $from->addMonthNoOverflow()));
             // Only the newest 50 are read; when they do not reach back far enough the count is a floor.
             $truncated = count($recent) >= 50 && $dates !== [] && min($dates) >= $from;

@@ -10,6 +10,7 @@
 
 @section('content')
 @include('customer.agency.seo._styles')
+<style>.mgseo select.in,.mgseo input.in{max-width:100%}.mgseo form label{max-width:100%;min-width:0}</style>
 <section class="mgseo" data-page="gbp-automation">
     <div class="ph">
         <div><h1>Google automation</h1><div class="mut">Posts, replies and profile upkeep for {{ $business->name }}.</div></div>
