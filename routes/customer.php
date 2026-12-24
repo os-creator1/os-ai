@@ -1935,6 +1935,7 @@
         Route::prefix('{workspaceUid}/businesses/{businessUid}/grove')->name('businesses.grove.')->group(function () {
             Route::get('/capabilities', 'Business\GroveController@capabilities')->middleware('throttle:60,1')->name('capabilities');
             Route::post('/reads/{tool}', 'Business\GroveController@read')->middleware('throttle:60,1')->name('reads');
+            Route::get('/conversation', 'Business\GroveController@current')->middleware('throttle:60,1')->name('conversation');
             Route::get('/conversations', 'Business\GroveController@conversations')->middleware('throttle:60,1')->name('conversations.index');
             Route::get('/conversations/{conversationUid}', 'Business\GroveController@conversation')->middleware('throttle:60,1')->name('conversations.show');
             Route::delete('/conversations/{conversationUid}', 'Business\GroveController@deleteConversation')->middleware('throttle:20,1')->name('conversations.destroy');

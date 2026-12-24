@@ -103,12 +103,12 @@ Where it says "no", the capability is registered and listed by discovery but tha
 POST /{workspaceUid}/businesses/{businessUid}/grove/actions
 {"tool":"create_contact_group","args":{"name":"Spring brides"},"client_request_id":"<uuid>"}
 
-→ 201 {"action":{"uid":"…","status":"pending","risk":"low","preview":{…},"confirmation_token":"…"}}
+→ 201 {"proposal":{"uid":"…","status":"pending","risk":"low","preview":{…},"confirmation_token":"…"}}
 
 POST …/grove/actions/{uid}/confirm
 {"confirmation_token":"…"}
 
-→ 200 {"state":"completed","message":"…","url":"…","action":{…}}
+→ 200 {"state":"completed","message":"…","url":"…","proposal":{…}}
 ```
 
 ## Extension example

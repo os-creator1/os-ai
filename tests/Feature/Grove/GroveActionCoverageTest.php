@@ -45,7 +45,7 @@ class GroveActionCoverageTest extends TestCase
     {
         $prepared = $this->postJson($this->url('actions.prepare'), ['tool' => $tool, 'args' => $args, 'client_request_id' => (string) Str::uuid()]);
         $this->assertSame(201, $prepared->status(), $tool . ' prepare: ' . $prepared->getContent());
-        $action = $prepared->json('action');
+        $action = $prepared->json('proposal');
         $done = $this->postJson($this->url('actions.confirm', [$action['uid']]), ['confirmation_token' => $action['confirmation_token']]);
         $this->assertSame('completed', $done->json('state'), $tool . ' confirm: ' . $done->getContent());
 

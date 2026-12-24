@@ -48,7 +48,7 @@ final class ImportContactsTool extends BaseAction
 
     public function description(): string
     {
-        return 'Import the attached CSV/Excel file into a contact group. args: group (required), file (file id, optional: latest), mapping (object field=>column heading, only to correct the automatic guess; fields: phone, first_name, last_name, full_name, email), location.';
+        return 'Import the attached CSV/Excel file into a contact group. args: group (required), file (file id, optional: latest), mapping (object field=>column heading, only to correct the automatic guess; fields: phone, first_name, last_name, full_name, email, company), location.';
     }
 
     public function rules(): array
@@ -131,6 +131,11 @@ final class ImportContactsTool extends BaseAction
         $group = $this->group($context, (string) $resolved['group_uid']);
         $plan = $this->analyse($context, $file, $resolved['mapping'], (int) $location->id);
         $this->emails->ensureField($group);
+
+        if (isset($resolved['mapping']['company'])) {
+            $this->emails->ensureField($group, 'COMPANY');
+        }
+
         $group->refresh();
         $added = 0;
         $failed = 0;
@@ -139,7 +144,7 @@ final class ImportContactsTool extends BaseAction
             try {
                 [, $subscriber] = $this->contacts->createContactFromRequest(
                     $group,
-                    array_filter(['PHONE' => $row['phone'], 'FIRST_NAME' => $row['first_name'], 'LAST_NAME' => $row['last_name'], 'EMAIL' => $row['email']], fn ($v) => $v !== null),
+                    array_filter(['PHONE' => $row['phone'], 'FIRST_NAME' => $row['first_name'], 'LAST_NAME' => $row['last_name'], 'EMAIL' => $row['email'], 'COMPANY' => $row['company']], fn ($v) => $v !== null),
                     ContactCreationSource::Other,
                     (int) $location->id,
                 );
@@ -198,7 +203,7 @@ final class ImportContactsTool extends BaseAction
             }
 
             $email = $cell('email') !== '' && filter_var($cell('email'), FILTER_VALIDATE_EMAIL) ? BusinessEmailContactResolver::normalize($cell('email')) : null;
-            $candidates[$phone] = ['phone' => $phone, 'first_name' => mb_substr($first, 0, 120), 'last_name' => mb_substr($last, 0, 120), 'email' => $email];
+            $candidates[$phone] = ['phone' => $phone, 'first_name' => mb_substr($first, 0, 120), 'last_name' => mb_substr($last, 0, 120), 'email' => $email, 'company' => $cell('company') === '' ? null : mb_substr($cell('company'), 0, 191)];
         }
 
         $existing = Contacts::query()->where('business_id', $context->business->id)->where('location_id', $locationId)

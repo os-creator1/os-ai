@@ -18,6 +18,7 @@ use App\Library\Assistant\AssistantTurn;
 use App\Library\Assistant\Capability\ReversibleAction;
 use App\Library\Assistant\ConfirmationBinding;
 use App\Library\Assistant\Files\AssistantFileStore;
+use App\Library\Assistant\Files\ColumnMapper;
 use App\Library\Assistant\Insights\InsightProvider;
 use App\Library\Assistant\Memory\BusinessMemory;
 use App\Library\Assistant\Plans\ActionPlanner;
@@ -95,6 +96,28 @@ class GroveController extends Controller
         return response()->json($this->withTokens($context, $view));
     }
 
+    /** One conversation (`?conversation=`, default the latest), or an empty state with the AI-data notice. */
+    public function current(Request $request, string $workspaceUid, string $businessUid): JsonResponse
+    {
+        $request->validate(['conversation' => ['nullable', 'string', 'max:64'], 'before' => ['nullable', 'uuid']]);
+        $context = $this->context($workspaceUid, $businessUid);
+        $uid = (string) $request->query('conversation');
+        $conversation = $uid !== '' ? ($this->assistant->find($context, $uid) ?? abort(404)) : $this->assistant->latest($context);
+
+        if ($conversation === null) {
+            return response()->json([
+                'uid' => null,
+                'notice' => ['title' => __('ask_ai.data_notice.title'), 'body' => $this->assistant->noticeText()],
+                'messages' => [],
+                'allowance' => $this->presenter->allowanceView($context, $this->allowance->forWorkspace($context->workspace, $context->business)),
+            ]);
+        }
+
+        $view = $this->presenter->conversation($context, $conversation, (int) config('assistant.message_page_size'), $request->query('before'));
+
+        return response()->json($this->withTokens($context, $view));
+    }
+
     public function message(Request $request, string $workspaceUid, string $businessUid): JsonResponse
     {
         $data = $request->validate([
@@ -133,7 +156,7 @@ class GroveController extends Controller
     {
         $context = $this->context($workspaceUid, $businessUid);
 
-        return response()->json($this->action($context, $this->actions->find($context, $actionUid) ?? abort(404)));
+        return response()->json(['proposal' => $this->action($context, $this->actions->find($context, $actionUid) ?? abort(404))]);
     }
 
     public function confirm(Request $request, string $workspaceUid, string $businessUid, string $actionUid): JsonResponse
@@ -143,7 +166,7 @@ class GroveController extends Controller
         $proposal = $this->actions->find($context, $actionUid) ?? abort(404);
 
         if (! hash_equals(ConfirmationBinding::token($proposal), $data['confirmation_token'])) {
-            return response()->json(['error' => ['code' => 'token_mismatch', 'message' => 'The confirmation does not match what was shown. Reload the preview.', 'retryable' => false]], 409);
+            return response()->json(['state' => 'token_mismatch', 'error' => ['code' => 'token_mismatch', 'message' => 'The confirmation does not match what was shown. Reload the preview.', 'retryable' => false]], 409);
         }
 
         $result = $this->actions->approve($context, $actionUid);
@@ -164,7 +187,7 @@ class GroveController extends Controller
     /** Undo is a new action: previewed and confirmed like any other. */
     public function undo(Request $request, string $workspaceUid, string $businessUid, string $actionUid): JsonResponse
     {
-        $data = $request->validate(['client_request_id' => ['required', 'uuid']]);
+        $data = $request->validate(['client_request_id' => ['sometimes', 'uuid']]);
         $context = $this->writable($workspaceUid, $businessUid);
         $proposal = $this->actions->find($context, $actionUid) ?? abort(404);
         $tool = $this->tools->action($proposal->tool_key);
@@ -176,7 +199,8 @@ class GroveController extends Controller
             return response()->json(['error' => ['code' => 'not_reversible', 'message' => 'That action cannot be undone from here.', 'retryable' => false]], 422);
         }
 
-        return $this->prepareFor($context, $inverse[0], $inverse[1], $data['client_request_id']);
+        // Without a request id, one action has one undo proposal.
+        return $this->prepareFor($context, $inverse[0], $inverse[1], $data['client_request_id'] ?? 'undo:' . $proposal->uid);
     }
 
     public function plan(string $workspaceUid, string $businessUid, string $planUid): JsonResponse
@@ -194,7 +218,7 @@ class GroveController extends Controller
         $conversation = $plan->conversation_id === null ? null : \App\Models\AssistantConversation::query()->find($plan->conversation_id);
         $turn = $this->planner->prepareCurrent($context, $plan, $conversation, null);
 
-        return response()->json(['plan' => $this->planner->view($plan->refresh()), 'action' => $turn->proposal === null ? null : $this->action($context, $turn->proposal), 'message' => $turn->body]);
+        return response()->json(['plan' => $this->planner->view($plan->refresh()), 'proposal' => $turn->proposal === null ? null : $this->action($context, $turn->proposal), 'message' => $turn->body]);
     }
 
     public function cancelPlan(string $workspaceUid, string $businessUid, string $planUid): JsonResponse
@@ -224,7 +248,13 @@ class GroveController extends Controller
             return $this->refusal($e);
         }
 
-        return response()->json(['uid' => $file->uid, 'name' => $file->original_name, 'rows' => $file->row_count, 'headers' => $file->headers, 'expires_at' => $file->expires_at->toIso8601String()], 201);
+        $suggested = [];
+
+        foreach (ColumnMapper::map($file->headers) as $field => $column) {
+            $suggested[$file->headers[$column]] = $field;
+        }
+
+        return response()->json(['uid' => $file->uid, 'name' => $file->original_name, 'rows' => $file->row_count, 'columns' => $file->headers, 'suggested_mapping' => (object) $suggested, 'expires_at' => $file->expires_at->toIso8601String()], 201);
     }
 
     public function memories(string $workspaceUid, string $businessUid): JsonResponse
@@ -304,7 +334,7 @@ class GroveController extends Controller
         $existing = AssistantActionProposal::query()->where('idempotency_key', $idempotency)->first();
 
         if ($existing !== null) {
-            return response()->json(['action' => $this->action($context, $existing)]);
+            return response()->json(['proposal' => $this->action($context, $existing)]);
         }
 
         $turn = $this->proposals->prepare($context, null, null, $tool, $args, '', $idempotency);
@@ -320,7 +350,7 @@ class GroveController extends Controller
             ], 422);
         }
 
-        return response()->json(['action' => $this->action($context, $turn->proposal)], 201);
+        return response()->json(['proposal' => $this->action($context, $turn->proposal)], 201);
     }
 
     /** @return array<string, mixed> */
@@ -354,7 +384,7 @@ class GroveController extends Controller
     {
         return response()->json([
             'state' => $result['state'],
-            'action' => $this->action($context, $result['proposal']),
+            'proposal' => $this->action($context, $result['proposal']),
             'message' => $result['message'],
             'url' => $result['url'],
         ], $result['state'] === 'busy' ? 409 : 200);

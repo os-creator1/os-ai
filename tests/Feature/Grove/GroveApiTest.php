@@ -67,7 +67,7 @@ class GroveApiTest extends TestCase
         [, $business, $workspace] = $this->signIn();
 
         $list = collect($this->getJson($this->url($workspace, $business, 'capabilities'))->assertOk()->json('capabilities'));
-        $ids = $list->pluck('id');
+        $ids = $list->pluck('key');
 
         $this->assertContains('create_contact_group', $ids);
         $this->assertContains('pipeline_overview', $ids);
@@ -75,17 +75,17 @@ class GroveApiTest extends TestCase
         $this->assertSame([], $ids->filter(fn (string $id): bool => str_starts_with($id, 'owner_'))->values()->all());
 
         foreach ($list as $capability) {
-            $this->assertNotSame('', $capability['description'], $capability['id']);
-            $this->assertNotSame('', $capability['title'], $capability['id']);
-            $this->assertArrayHasKey('input_schema', $capability, $capability['id']);
-            $this->assertSame($capability['type'] === 'read', $capability['risk'] === 'read', $capability['id']);
+            $this->assertNotSame('', $capability['description'], $capability['key']);
+            $this->assertNotSame('', $capability['title'], $capability['key']);
+            $this->assertArrayHasKey('input_schema', $capability, $capability['key']);
+            $this->assertSame($capability['kind'] === 'read', $capability['risk'] === 'read', $capability['key']);
         }
     }
 
     public function test_every_offered_read_runs_without_a_model(): void
     {
         [, $business, $workspace] = $this->signIn();
-        $reads = collect($this->getJson($this->url($workspace, $business, 'capabilities'))->json('capabilities'))->where('type', 'read')->pluck('id');
+        $reads = collect($this->getJson($this->url($workspace, $business, 'capabilities'))->json('capabilities'))->where('kind', 'read')->pluck('key');
 
         foreach ($reads as $id) {
             $response = $this->postJson($this->url($workspace, $business, 'reads', [$id]), ['args' => []]);
@@ -101,13 +101,13 @@ class GroveApiTest extends TestCase
         [, $business, $workspace] = $this->signIn();
         $requestId = (string) Str::uuid();
 
-        $action = $this->prepare($workspace, $business, 'create_contact_group', ['name' => 'Spring brides'], $requestId)->assertCreated()->json('action');
-        $again = $this->prepare($workspace, $business, 'create_contact_group', ['name' => 'Spring brides'], $requestId)->assertOk()->json('action');
+        $action = $this->prepare($workspace, $business, 'create_contact_group', ['name' => 'Spring brides'], $requestId)->assertCreated()->json('proposal');
+        $again = $this->prepare($workspace, $business, 'create_contact_group', ['name' => 'Spring brides'], $requestId)->assertOk()->json('proposal');
 
         $this->assertSame($action['uid'], $again['uid'], 'The same request id prepares one proposal.');
         $this->assertSame(0, ContactGroups::query()->where('name', 'Spring brides')->count(), 'Preparing writes nothing.');
 
-        $this->confirm($workspace, $business, $action, str_repeat('0', 64))->assertStatus(409)->assertJsonPath('error.code', 'token_mismatch');
+        $this->confirm($workspace, $business, $action, str_repeat('0', 64))->assertStatus(409)->assertJsonPath('state', 'token_mismatch');
         $this->confirm($workspace, $business, $action)->assertOk()->assertJsonPath('state', 'completed');
         $this->confirm($workspace, $business, $action)->assertOk()->assertJsonPath('state', 'replayed');
 
@@ -117,7 +117,7 @@ class GroveApiTest extends TestCase
     public function test_stored_parameters_that_no_longer_match_the_preview_never_run(): void
     {
         [, $business, $workspace] = $this->signIn();
-        $action = $this->prepare($workspace, $business, 'create_contact_group', ['name' => 'Shown name'])->json('action');
+        $action = $this->prepare($workspace, $business, 'create_contact_group', ['name' => 'Shown name'])->json('proposal');
         $row = AssistantActionProposal::query()->where('uid', $action['uid'])->firstOrFail();
         DB::table('assistant_action_proposals')->where('id', $row->id)->update(['params' => json_encode(['name' => 'Another name'] + $row->params)]);
 
@@ -129,7 +129,7 @@ class GroveApiTest extends TestCase
     public function test_another_business_cannot_see_or_confirm_the_action(): void
     {
         [, $business, $workspace] = $this->signIn();
-        $action = $this->prepare($workspace, $business, 'create_contact_group', ['name' => 'Private'])->json('action');
+        $action = $this->prepare($workspace, $business, 'create_contact_group', ['name' => 'Private'])->json('proposal');
 
         [, $otherBusiness, $otherWorkspace] = $this->signIn('Other Venue');
 
@@ -149,7 +149,7 @@ class GroveApiTest extends TestCase
             ->assertCreated()->json();
         $this->assertSame(4, $file['rows']);
 
-        $action = $this->prepare($workspace, $business, 'import_contacts', ['group' => $group->name])->assertCreated()->json('action');
+        $action = $this->prepare($workspace, $business, 'import_contacts', ['group' => $group->name])->assertCreated()->json('proposal');
         $lines = collect($action['preview']['lines'])->pluck('value', 'label');
         $this->assertSame('2', $lines['New contacts']);
         $this->assertSame('1', $lines['Repeated in file (skipped)']);
@@ -162,6 +162,23 @@ class GroveApiTest extends TestCase
 
         $repeat = $this->prepare($workspace, $business, 'import_contacts', ['group' => $group->name]);
         $repeat->assertStatus(422)->assertJsonPath('error.code', 'refused');
+    }
+
+    public function test_the_shape_the_ai_workspace_client_sends_is_accepted(): void
+    {
+        [, $business, $workspace] = $this->signIn();
+        $group = $this->contactGroup($business);
+        $this->getJson($this->url($workspace, $business, 'conversation'))->assertOk()->assertJsonPath('uid', null)->assertJsonStructure(['notice', 'allowance']);
+        $file = $this->post($this->url($workspace, $business, 'files'), ['file' => UploadedFile::fake()->createWithContent('a.csv', "Who,Cell,Firm\nAda,3035550123,Engines Ltd\n")], ['Accept' => 'application/json'])->json();
+
+        // Column => field, as chosen on screen; the unchosen "Who" column is not imported.
+        $action = $this->prepare($workspace, $business, 'import_contacts', ['file' => $file['uid'], 'group' => $group->name, 'mapping' => ['Cell' => 'phone', 'Firm' => 'company']])->assertCreated()->json('proposal');
+        $done = $this->confirm($workspace, $business, $action)->assertJsonPath('state', 'completed')->json('proposal');
+
+        $this->assertSame('completed', $done['status']);
+        $contact = Contacts::query()->where('business_id', $business->id)->firstOrFail();
+        $this->assertSame('Engines Ltd', (string) $contact->getValueByTag('COMPANY'));
+        $this->assertSame('', (string) $contact->getValueByTag('FIRST_NAME'));
     }
 
     public function test_a_file_belongs_to_its_uploader_only(): void
@@ -211,7 +228,7 @@ class GroveApiTest extends TestCase
         $plan = $this->getJson($this->url($workspace, $business, 'plans.show', [$reply['payload']['plan']['uid']]))->json('plan');
         $this->assertSame(['done', 'proposed'], array_column($plan['steps'], 'status'));
 
-        $next = $this->postJson($this->url($workspace, $business, 'plans.resume', [$plan['uid']]))->assertOk()->json('action');
+        $next = $this->postJson($this->url($workspace, $business, 'plans.resume', [$plan['uid']]))->assertOk()->json('proposal');
         $this->confirm($workspace, $business, $next)->assertOk()->assertJsonPath('state', 'completed');
 
         $this->assertSame('completed', $this->getJson($this->url($workspace, $business, 'plans.show', [$plan['uid']]))->json('plan.status'));
@@ -229,14 +246,14 @@ class GroveApiTest extends TestCase
         $plan = $reply['payload']['plan']['uid'];
 
         // Resuming while the preview is open hands back the same one.
-        $this->assertSame($reply['proposal']['uid'], $this->postJson($this->url($workspace, $business, 'plans.resume', [$plan]))->json('action.uid'));
+        $this->assertSame($reply['proposal']['uid'], $this->postJson($this->url($workspace, $business, 'plans.resume', [$plan]))->json('proposal.uid'));
 
         // The conversation goes away, so nothing records the outcome when the step is confirmed.
         $this->deleteJson($this->url($workspace, $business, 'conversations.destroy', [\App\Models\AssistantConversation::query()->firstOrFail()->uid]))->assertOk();
         AssistantActionProposal::query()->where('uid', $reply['proposal']['uid'])->update(['status' => 'completed']);
 
         $next = $this->postJson($this->url($workspace, $business, 'plans.resume', [$plan]))->assertOk();
-        $this->assertStringContainsString('Second', json_encode($next->json('action.preview')));
+        $this->assertStringContainsString('Second', json_encode($next->json('proposal.preview')));
     }
 
     public function test_an_excel_file_is_read(): void
@@ -248,7 +265,7 @@ class GroveApiTest extends TestCase
         (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($sheet))->save($path);
 
         $this->post($this->url($workspace, $business, 'files'), ['file' => new UploadedFile($path, 'list.xlsx', null, null, true)], ['Accept' => 'application/json'])
-            ->assertCreated()->assertJsonPath('rows', 1)->assertJsonPath('headers', ['Name', 'Phone']);
+            ->assertCreated()->assertJsonPath('rows', 1)->assertJsonPath('columns', ['Name', 'Phone'])->assertJsonPath('suggested_mapping.Name', 'full_name');
     }
 
     public function test_a_plan_naming_an_unknown_tool_starts_nothing(): void
@@ -269,14 +286,14 @@ class GroveApiTest extends TestCase
     {
         [, $business, $workspace] = $this->signIn();
         $group = $this->contactGroup($business);
-        $create = $this->prepare($workspace, $business, 'create_contact', ['phone' => '3035550199', 'first_name' => 'Lin', 'group' => $group->name])->assertCreated()->json('action');
+        $create = $this->prepare($workspace, $business, 'create_contact', ['phone' => '3035550199', 'first_name' => 'Lin', 'group' => $group->name])->assertCreated()->json('proposal');
         $this->confirm($workspace, $business, $create)->assertJsonPath('state', 'completed');
 
-        $update = $this->prepare($workspace, $business, 'update_contact', ['contact' => '3035550199', 'first_name' => 'Linnea'])->assertCreated()->json('action');
-        $done = $this->confirm($workspace, $business, $update)->assertJsonPath('state', 'completed')->json('action');
+        $update = $this->prepare($workspace, $business, 'update_contact', ['contact' => '3035550199', 'first_name' => 'Linnea'])->assertCreated()->json('proposal');
+        $done = $this->confirm($workspace, $business, $update)->assertJsonPath('state', 'completed')->json('proposal');
         $this->assertTrue($done['canUndo']);
 
-        $undo = $this->postJson($this->url($workspace, $business, 'actions.undo', [$done['uid']]), ['client_request_id' => (string) Str::uuid()])->assertCreated()->json('action');
+        $undo = $this->postJson($this->url($workspace, $business, 'actions.undo', [$done['uid']]), [])->assertCreated()->json('proposal');
         $this->assertSame('pending', $undo['status']);
         $this->confirm($workspace, $business, $undo)->assertJsonPath('state', 'completed');
 

@@ -142,7 +142,14 @@ final class AssistantToolRegistry
 
         foreach (['read' => $this->availableReads($context), 'action' => $this->availableActions($context)] as $type => $tools) {
             foreach ($tools as $key => $tool) {
-                $out[] = ['id' => $key, 'type' => $type, 'description' => $tool->description(), 'input_schema' => Capability\InputSchema::fromRules($tool->rules())] + $tool->definition()->toArray();
+                $out[] = [
+                    'key' => $key,
+                    'kind' => $type,
+                    'description' => $tool->description(),
+                    'requires_confirmation' => $type === 'action',
+                    'mode' => $tool instanceof ActionTool ? $tool->mode() : null,
+                    'input_schema' => Capability\InputSchema::fromRules($tool->rules()),
+                ] + $tool->definition()->toArray();
             }
         }
 

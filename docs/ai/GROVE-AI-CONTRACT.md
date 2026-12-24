@@ -113,8 +113,8 @@ returning `[toolKey, args]`. Undo is a **new proposal** with its own preview and
 `GET {base}/capabilities` returns only what **this actor** can use:
 
 ```json
-{"read_only":false,"capabilities":[{"id":"create_contact","type":"action","module":"contacts",
- "title":"Add a contact","description":"…","risk":"low","permissions":["create_contact"],"features":[],
+{"read_only":false,"capabilities":[{"key":"create_contact","kind":"action","module":"contacts",
+ "title":"Add a contact","description":"…","requires_confirmation":true,"mode":"execute","risk":"low","permissions":["create_contact"],"features":[],
  "outputs":["contact_uid"],"reversible":false,"scope":"business",
  "input_schema":{"type":"object","properties":{"phone":{"type":"string"}},"required":["phone"]}}]}
 ```
@@ -132,6 +132,7 @@ Business or Workspace is `404`. Disabled by `GROVE_API_ENABLED=false` (default) 
 | `GET /capabilities` | §4 |
 | `POST /reads/{tool}` | Run one read capability without AI: `{args}` |
 | `GET /conversations` `?after=` | History, keyset paged |
+| `GET /conversation` `?conversation=&before=` | Messages of one (default: latest), or the empty state with `notice` |
 | `GET /conversations/{uid}` `?before=` | Messages of one |
 | `POST /messages` | `{q, client_message_id (uuid), conversation?, new?}` |
 | `DELETE /conversations/{uid}` | Delete (409 while busy) |
@@ -170,11 +171,11 @@ Business or Workspace is `404`. Disabled by `GROVE_API_ENABLED=false` (default) 
 
 ### 5.3 Confirm
 
-Send back the `confirmation_token` you rendered. A mismatch is `409 {"error":{"code":"token_mismatch",…}}` and
-nothing runs — re-fetch and show the current preview. Success:
-`{"state":"completed","message":"…","url":"…","action":{…preview object…}}`. Repeating a confirm is safe
-(`state: "replayed"`). `POST /actions` and undo answer `201 {"action":{…}}` (`200` for a repeated
-`client_request_id`).
+Send back the `confirmation_token` you rendered. A mismatch is
+`409 {"state":"token_mismatch","error":{…}}` and nothing runs — re-fetch and show the current preview. Success:
+`{"state":"completed","message":"…","url":"…","proposal":{…preview object…}}`. Repeating a confirm is safe
+(`state: "replayed"`). `GET /actions/{uid}` answers `{"proposal":{…}}`; `POST /actions` and undo answer
+`201 {"proposal":{…}}` (`200` for a repeated `client_request_id`; undo's id is optional).
 
 ### 5.4 Errors, retries, cancellation
 
@@ -203,8 +204,10 @@ runs, and poll `GET /plans/{uid}` for multi-step progress.
 
 `POST /files` accepts CSV, TSV, TXT, XLSX and XLS (2 MB and 1,000 rows by default, `config/grove.php`),
 stores it privately, scoped to user + Business, for 24 hours. It returns
-`{uid, name, rows, headers[], expires_at}`. Import is then the ordinary `import_contacts` action
-(`{group, file?, mapping?, location?}`); its preview shows the column mapping and the new / already-contact /
+`{uid, name, rows, columns[], suggested_mapping{column: field}, expires_at}`. Import is then the ordinary
+`import_contacts` action (`{group, file?, mapping?, location?}`; `mapping` is either `{column: field}`, taken as
+the whole choice, or `{field: column}` corrections). Fields: phone, first_name, last_name, full_name, email,
+company. its preview shows the column mapping and the new / already-contact /
 repeated / invalid counts. Only new numbers are added. Cell contents are never sent to an AI provider and never
 treated as instructions.
 
