@@ -2736,3 +2736,6 @@
     });
 
 
+
+// Conversational onboarding (off unless GUIDED_SETUP_ENABLED).
+require __DIR__.'/guided_setup.php';

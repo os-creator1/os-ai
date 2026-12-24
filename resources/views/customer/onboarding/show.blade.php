@@ -16,6 +16,12 @@
     <section id="business-onboarding">
         <div class="row">
             <div class="col-12">
+                @if (config('guided_setup.enabled') && \Illuminate\Support\Facades\Route::has('customer.guided-setup.index'))
+                    <div class="alert alert-primary p-1" data-role="guided-setup-offer">
+                        Prefer not to fill in forms? <a class="alert-link" href="{{ route('customer.guided-setup.index') }}">Set up from your website instead</a>.
+                    </div>
+                @endif
+
                 <x-card title="Business Setup">
                     @php
                         $stepNumber = (int) array_search($step, $steps, true) + 1;

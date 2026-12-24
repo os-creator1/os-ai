@@ -1,0 +1,100 @@
+@extends('layouts/contentLayoutMaster')
+
+@section('title', 'Client setup')
+
+@section('content')
+    @if(session('guided_setup_status'))<div class="alert alert-success p-1">{{ session('guided_setup_status') }}</div>@endif
+    @if($errors->any())<div class="alert alert-danger p-1">@foreach($errors->all() as $error)<div>{{ $error }}</div>@endforeach</div>@endif
+
+    <div class="row">
+        @foreach(['Drafts' => $summary['total'], 'Built' => $summary['built'], 'Activated' => $summary['activated'], 'Average progress' => $summary['average_percent'].'%'] as $label => $value)
+            <div class="col-6 col-md-3"><div class="card"><div class="card-body p-1"><div class="text-muted small">{{ $label }}</div><div class="h3 mb-0">{{ $value }}</div></div></div></div>
+        @endforeach
+    </div>
+    <p class="text-muted small">
+        @if($summary['median_minutes'] !== null) Typical time to build: {{ $summary['median_minutes'] }} min. @endif
+        @if($summary['first_action']) First lead or approval recorded for {{ $summary['first_action'] }}. @endif
+        @if($summary['drop_off']) Stopped for 3+ days after: @foreach($summary['drop_off'] as $step => $count) {{ $step }} ({{ $count }})@if(! $loop->last), @endif @endforeach. @endif
+        @if($summary['connections']) Connected: @foreach($summary['connections'] as $key => $count) {{ str_replace('_', ' ', $key) }} ({{ $count }})@if(! $loop->last), @endif @endforeach. @endif
+    </p>
+
+    <div class="row">
+        <div class="col-lg-4">
+            <div class="card"><div class="card-body">
+                <h4 class="card-title">New client draft</h4>
+                <form method="POST" action="{{ route('customer.guided-setup.agency.drafts.store', ['workspaceUid' => $workspace->uid]) }}">
+                    @csrf
+                    <label class="form-label" for="gs-name">Business name</label><input class="form-control mb-50" id="gs-name" name="name" required maxlength="120">
+                    <label class="form-label" for="gs-site">Website (optional)</label><input class="form-control mb-50" id="gs-site" name="website" placeholder="client.com">
+                    <label class="form-label" for="gs-email">Email (optional)</label><input class="form-control mb-50" id="gs-email" type="email" name="email">
+                    <label class="form-label" for="gs-c">City (optional)</label><input class="form-control mb-50" id="gs-c" name="city">
+                    <label class="form-label" for="gs-tpl">Template</label>
+                    <select class="form-select mb-1" id="gs-tpl" name="template"><option value="">None</option>@foreach($templates as $t)<option value="{{ $t->uid }}">{{ $t->name }}</option>@endforeach</select>
+                    <button class="btn btn-primary">Prepare draft</button>
+                </form>
+            </div></div>
+
+            <div class="card"><div class="card-body">
+                <h4 class="card-title">Import a client list</h4>
+                <p class="small text-muted">CSV with a <code>name</code> column; optional website, email, phone, city, region. One separate draft per client. No accounts, subscriptions or invitations are created.</p>
+                <form method="POST" enctype="multipart/form-data" action="{{ route('customer.guided-setup.agency.import', ['workspaceUid' => $workspace->uid]) }}">
+                    @csrf
+                    <input class="form-control mb-50" type="file" name="file" accept=".csv,.txt" required aria-label="Client list">
+                    <select class="form-select mb-1" name="template" aria-label="Template"><option value="">No template</option>@foreach($templates as $t)<option value="{{ $t->uid }}">{{ $t->name }}</option>@endforeach</select>
+                    <button class="btn btn-outline-primary">Import</button>
+                </form>
+            </div></div>
+
+            <div class="card"><div class="card-body">
+                <h4 class="card-title">Onboarding template</h4>
+                <form method="POST" action="{{ route('customer.guided-setup.agency.templates.store', ['workspaceUid' => $workspace->uid]) }}">
+                    @csrf
+                    <input class="form-control mb-50" name="name" placeholder="Template name" required maxlength="120" aria-label="Template name">
+                    <select class="form-select mb-50" name="playbook_key" aria-label="Industry"><option value="">Detect the industry</option>@foreach($playbooks as $p)<option value="{{ $p->key }}">{{ $p->label }}</option>@endforeach</select>
+                    <select class="form-select mb-50" name="country_code" aria-label="Country"><option value="">Country…</option>@foreach($locale['countries'] as $code => $label)<option value="{{ $code }}">{{ $label }}</option>@endforeach</select>
+                    <select class="form-select mb-50" name="timezone" aria-label="Timezone"><option value="">Timezone…</option>@foreach($locale['timezones'] as $code => $label)<option value="{{ $code }}">{{ $label }}</option>@endforeach</select>
+                    <select class="form-select mb-50" name="currency_code" aria-label="Currency"><option value="">Currency…</option>@foreach($locale['currencies'] as $code => $label)<option value="{{ $code }}">{{ $label }}</option>@endforeach</select>
+                    <input class="form-control mb-50" name="deposit" placeholder="Usual deposit terms (optional)" aria-label="Deposit terms">
+                    <textarea class="form-control mb-1" name="cancellation" rows="2" placeholder="Usual cancellation terms (optional)" aria-label="Cancellation terms"></textarea>
+                    <button class="btn btn-outline-primary">Save template</button>
+                </form>
+                @if($templates->isNotEmpty())<p class="small text-muted mt-1 mb-0">Saved: {{ $templates->pluck('name')->implode(', ') }}</p>@endif
+            </div></div>
+        </div>
+
+        <div class="col-lg-8">
+            <div class="card"><div class="card-body">
+                <h4 class="card-title">Client drafts</h4>
+                @forelse($drafts as $draft)
+                    <div class="border-top py-1 d-flex flex-wrap justify-content-between gap-1">
+                        <div>
+                            <strong>{{ $draft->label }}</strong> <span class="badge bg-light-secondary">{{ $percents[$draft->id] }}%</span>
+                            <div class="small text-muted">
+                                @if($draft->business) Taken over by the client{{ $draft->activated_at ? ' · finished' : ($draft->configured_at ? ' · account built' : '') }}
+                                @elseif($draft->shared_with_workspace_id) Waiting for the client
+                                @else Draft @endif
+                            </div>
+                        </div>
+                        @if(! $draft->business)
+                            <div class="d-flex flex-wrap gap-50 align-items-start">
+                                <a class="btn btn-sm btn-outline-primary" href="{{ route('customer.guided-setup.show', ['session' => $draft->uid]) }}">Open draft</a>
+                                @if($clients->isNotEmpty())
+                                    <form method="POST" class="d-flex gap-50" action="{{ route('customer.guided-setup.agency.drafts.share', ['workspaceUid' => $workspace->uid, 'session' => $draft->uid]) }}">
+                                        @csrf
+                                        <select class="form-select form-select-sm" name="client" required aria-label="Client account">
+                                            <option value="">Client account…</option>
+                                            @foreach($clients as $c)<option value="{{ $c->uid }}" @selected((int) $c->id === (int) $draft->shared_with_workspace_id)>{{ $c->name }}</option>@endforeach
+                                        </select>
+                                        <button class="btn btn-sm btn-primary">Hand over</button>
+                                    </form>
+                                @endif
+                            </div>
+                        @endif
+                    </div>
+                @empty
+                    <p class="text-muted mb-0">No drafts yet.</p>
+                @endforelse
+            </div></div>
+        </div>
+    </div>
+@endsection

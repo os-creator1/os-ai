@@ -1,0 +1,140 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+/*
+ * Conversational onboarding (guided setup). All tables are new and owned by this feature; no existing table
+ * is altered. Rows hold drafts and provenance only: everything that is actually set up lives in the ordinary
+ * MotionGrove tables, so it stays editable through the normal screens.
+ */
+return new class extends Migration {
+    public function up(): void
+    {
+        Schema::create('guided_setup_batches', function (Blueprint $table) {
+            $table->id();
+            $table->uuid('uid')->unique();
+            $table->foreignId('workspace_id')->constrained('workspaces')->cascadeOnDelete();
+            $table->foreignId('created_by_user_id')->constrained('users')->cascadeOnDelete();
+            $table->string('name', 120);
+            $table->timestamps();
+        });
+
+        Schema::create('guided_setup_agency_templates', function (Blueprint $table) {
+            $table->id();
+            $table->uuid('uid')->unique();
+            $table->foreignId('workspace_id')->constrained('workspaces')->cascadeOnDelete();
+            $table->foreignId('created_by_user_id')->constrained('users')->cascadeOnDelete();
+            $table->string('name', 120);
+            $table->string('playbook_key', 40)->nullable();
+            $table->json('defaults')->nullable();
+            $table->timestamps();
+            $table->unique(['workspace_id', 'name'], 'gs_templates_workspace_name_unique');
+        });
+
+        Schema::create('guided_setup_sessions', function (Blueprint $table) {
+            $table->id();
+            $table->uuid('uid')->unique();
+            $table->foreignId('user_id')->constrained('users')->cascadeOnDelete();
+            $table->foreignId('business_id')->nullable()->constrained('businesses')->cascadeOnDelete();
+            $table->foreignId('agency_workspace_id')->nullable()->constrained('workspaces')->cascadeOnDelete();
+            $table->foreignId('batch_id')->nullable()->constrained('guided_setup_batches')->cascadeOnDelete();
+            $table->foreignId('agency_template_id')->nullable()->constrained('guided_setup_agency_templates')->nullOnDelete();
+            // An agency draft handed to a client: only that linked client Workspace may claim it.
+            $table->foreignId('shared_with_workspace_id')->nullable()->constrained('workspaces')->nullOnDelete();
+            $table->string('label', 150)->nullable();
+            $table->string('status', 16)->default('open');
+            $table->string('step', 16)->default('discover');
+            $table->string('playbook_key', 40)->nullable();
+            $table->string('website_url', 2048)->nullable();
+            $table->json('answers')->nullable();
+            $table->json('skipped')->nullable();
+            $table->json('results')->nullable();
+            $table->unsignedInteger('version')->default(0);
+            $table->timestamp('started_at')->nullable();
+            $table->timestamp('configured_at')->nullable();
+            $table->timestamp('activated_at')->nullable();
+            $table->timestamp('first_action_at')->nullable();
+            $table->timestamp('last_activity_at')->nullable();
+            $table->timestamps();
+            $table->index(['user_id', 'status']);
+        });
+
+        Schema::create('guided_setup_sources', function (Blueprint $table) {
+            $table->id();
+            $table->uuid('uid')->unique();
+            $table->foreignId('session_id')->constrained('guided_setup_sessions')->cascadeOnDelete();
+            $table->string('type', 24);
+            $table->string('label', 190);
+            $table->string('url', 2048)->nullable();
+            $table->string('status', 16)->default('pending');
+            $table->string('error_code', 48)->nullable();
+            $table->char('content_hash', 64)->nullable();
+            $table->mediumText('body')->nullable();
+            $table->json('meta')->nullable();
+            $table->timestamps();
+            $table->index(['session_id', 'status']);
+        });
+
+        Schema::create('guided_setup_suggestions', function (Blueprint $table) {
+            $table->id();
+            $table->uuid('uid')->unique();
+            $table->foreignId('session_id')->constrained('guided_setup_sessions')->cascadeOnDelete();
+            $table->foreignId('source_id')->nullable()->constrained('guided_setup_sources')->nullOnDelete();
+            $table->string('field_key', 48);
+            $table->string('item_key', 96)->default('');
+            $table->json('value');
+            $table->string('confidence', 8);
+            $table->string('evidence', 500)->nullable();
+            $table->string('status', 12)->default('suggested');
+            $table->boolean('replace_existing')->default(false);
+            $table->timestamps();
+            $table->unique(['session_id', 'field_key', 'item_key'], 'gs_suggestions_identity_unique');
+        });
+
+        Schema::create('guided_setup_messages', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('session_id')->constrained('guided_setup_sessions')->cascadeOnDelete();
+            $table->string('role', 12);
+            $table->string('kind', 24)->default('text');
+            $table->text('body');
+            $table->json('payload')->nullable();
+            $table->uuid('client_message_id')->nullable();
+            $table->timestamps();
+            $table->unique(['session_id', 'client_message_id'], 'gs_messages_client_unique');
+        });
+
+        // The idempotency ledger: one row per thing this feature created for a Business. A repeated setup
+        // finds the row and leaves the record alone, whatever the owner has since done to it.
+        Schema::create('guided_setup_artifacts', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('business_id')->constrained('businesses')->cascadeOnDelete();
+            $table->foreignId('session_id')->nullable()->constrained('guided_setup_sessions')->nullOnDelete();
+            $table->string('artifact_type', 32);
+            $table->string('artifact_key', 96);
+            $table->unsignedBigInteger('record_id')->nullable();
+            $table->string('record_uid', 64)->nullable();
+            $table->timestamps();
+            $table->unique(['business_id', 'artifact_type', 'artifact_key'], 'gs_artifacts_identity_unique');
+        });
+
+        Schema::create('guided_setup_events', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('session_id')->constrained('guided_setup_sessions')->cascadeOnDelete();
+            $table->foreignId('user_id')->nullable()->constrained('users')->nullOnDelete();
+            $table->string('name', 48);
+            $table->json('meta')->nullable();
+            $table->timestamp('created_at')->nullable();
+            $table->index(['name', 'created_at']);
+            $table->index(['session_id', 'name']);
+        });
+    }
+
+    public function down(): void
+    {
+        foreach (['events', 'artifacts', 'messages', 'suggestions', 'sources', 'sessions', 'agency_templates', 'batches'] as $name) {
+            Schema::dropIfExists('guided_setup_'.$name);
+        }
+    }
+};
