@@ -294,6 +294,10 @@ final class ServerDomainAdoption
                 return $summary;
             }
 
+            // Noted before anything is restored: a primary chosen since the adoption outranks the saved flags.
+            $keeper = WebsiteDomain::where('website_id', $row->website_id)->where('id', '!=', $row->id)
+                ->where('is_primary', true)->where('status', WebsiteDomainStatus::Active->value)->value('id');
+
             if ($payload['created']) {
                 $row->delete();
             } else {
@@ -309,7 +313,7 @@ final class ServerDomainAdoption
                 WebsiteDomain::whereIn('id', $payload['demoted'])->where('website_id', $row->website_id)->update(['is_primary' => true]);
             }
 
-            $this->keepALivePrimary((int) $row->website_id);
+            $this->keepALivePrimary((int) $row->website_id, $keeper);
 
             $this->audit->record((int) $actor->id, self::ROLLED_BACK, self::SUBJECT, $row->uid, "Rolled back the adoption of {$domain}", $reason, ['domain' => $domain]);
 
@@ -324,16 +328,17 @@ final class ServerDomainAdoption
     }
 
     /**
-     * A domain that went live after the adoption only redirects while some live domain is primary; without one it would
-     * answer 404. Same rule as WebsiteDomainService::remove().
+     * Exactly one primary among the live domains: the one that already was, else a restored or the oldest one. A live
+     * alias only redirects while there is a live primary (without one it answers 404), and two would both serve pages.
+     * With no live domain the restored flags stand.
      */
-    private function keepALivePrimary(int $websiteId): void
+    private function keepALivePrimary(int $websiteId, ?int $keeper): void
     {
-        $live = WebsiteDomain::where('website_id', $websiteId)->where('status', WebsiteDomainStatus::Active->value);
-        $next = (clone $live)->where('is_primary', true)->exists() ? null : (clone $live)->orderBy('id')->first();
+        $next = WebsiteDomain::where('website_id', $websiteId)->where('status', WebsiteDomainStatus::Active->value)
+            ->orderByRaw('id = ? desc', [(int) $keeper])->orderByDesc('is_primary')->orderBy('id')->first();
 
         if ($next !== null) {
-            WebsiteDomain::where('website_id', $websiteId)->update(['is_primary' => false]);
+            WebsiteDomain::where('website_id', $websiteId)->where('id', '!=', $next->id)->update(['is_primary' => false]);
             $next->update(['is_primary' => true]);
         }
     }

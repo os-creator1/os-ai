@@ -279,6 +279,21 @@ class ServerDomainAdoptionTest extends TestCase
         $this->get('http://later.test/')->assertOk();
     }
 
+    public function test_rollback_never_leaves_two_primaries_after_the_owner_chose_another(): void
+    {
+        $this->platformOwner();
+        [$business, $website] = $this->published();
+        $first = $website->domains()->create(['domain' => 'first.test', 'is_primary' => true, 'status' => WebsiteDomainStatus::PendingVerification, 'verification_token' => 't']);
+        $this->adopt($business, $website, $this->apply());
+        $first->update(['status' => WebsiteDomainStatus::Active]);
+        $chosen = $website->domains()->create(['domain' => 'chosen.test', 'status' => WebsiteDomainStatus::Active, 'verification_token' => 'u']);
+        app(WebsiteDomainService::class)->makePrimary($website, $chosen);
+
+        $this->assertSame(0, $this->adopt($business, $website, ['--rollback' => true] + $this->apply()), Artisan::output());
+
+        $this->assertSame([$chosen->id], $website->domains()->where('is_primary', true)->pluck('id')->all());
+    }
+
     public function test_only_a_platform_owner_with_a_reason_and_confirmation_can_apply(): void
     {
         $this->platformOwner();
