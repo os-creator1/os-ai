@@ -209,6 +209,10 @@
                 '--page=' . (int) config('growth.evaluation.sweep_page', 100),
             ])->dailyAt('03:40')->withoutOverlapping();
 
+            // Business Intelligence aggregation. Hourly so each Business is built
+            // on its own local morning; the command owns the disabled no-op.
+            $schedule->command('insights:generate')->hourlyAt(20)->withoutOverlapping();
+
             // Implementation Contract 17 §12.F — the three document sweeps.
             // Registered unconditionally for exactly the reason the snooze
             // sweep above is: each command owns the documents.enabled no-op,

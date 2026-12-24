@@ -68,7 +68,7 @@ final class GrowthScoreCalculator
             $definition = $rule->definition();
             $scoreCategory = $definition->category->scoreCategory();
 
-            if ($scoreCategory === null) {
+            if ($scoreCategory === null || ! $definition->scored) {
                 continue;
             }
 

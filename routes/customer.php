@@ -1529,6 +1529,8 @@
             });
         });
 
+        require __DIR__ . '/customer_insights.php';
+
         /*
         |----------------------------------------------------------------------
         | Growth Center — the evidence-first "what is holding growth back" surface.

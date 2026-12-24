@@ -34,6 +34,10 @@ final class GrowthAffectedRecords
         }
 
         return match ($domain) {
+            'leads' => $this->deals($uids, $businessId, $viewer, $workspaceUid, $businessUid),
+            'schedule' => $this->appointments($uids, $businessId, $viewer, $workspaceUid, $businessUid),
+            'deadlines' => $this->documents($uids, $businessId, $viewer, $workspaceUid, $businessUid),
+            'workflows' => $this->workflows($uids, $businessId, $workspaceUid, $businessUid),
             'crm' => $this->deals($uids, $businessId, $viewer, $workspaceUid, $businessUid),
             'documents' => $this->documents($uids, $businessId, $viewer, $workspaceUid, $businessUid),
             'conversations' => $this->conversations($uids, $businessId, $viewer, $workspaceUid, $businessUid),
@@ -84,6 +88,33 @@ final class GrowthAffectedRecords
             'label' => (string) $r->title,
             'detail' => ucfirst((string) $r->status),
             'url' => route('customer.workspaces.businesses.documents.show', [$w, $b, $r->uid]),
+        ])->all();
+    }
+
+    private function appointments(array $uids, int $businessId, GrowthViewer $viewer, string $w, string $b): array
+    {
+        $query = DB::table('appointments as a')
+            ->join('business_locations as l', 'l.id', '=', 'a.business_location_id')
+            ->where('l.business_id', $businessId)
+            ->whereIn('a.uid', $uids);
+
+        if (! $viewer->fullAccess) {
+            $query->whereIn('a.business_location_id', $viewer->accessibleLocationIds === [] ? [0] : $viewer->accessibleLocationIds);
+        }
+
+        return $query->orderBy('a.start_at')->get(['a.title', 'a.start_at', 'l.name'])->map(fn ($r) => [
+            'label' => (string) ($r->title ?: 'Appointment'),
+            'detail' => \Carbon\CarbonImmutable::parse($r->start_at)->format('M j, Y') . ' · ' . $r->name,
+            'url' => route('customer.workspaces.businesses.calendar.index', [$w, $b]),
+        ])->all();
+    }
+
+    private function workflows(array $uids, int $businessId, string $w, string $b): array
+    {
+        return DB::table('automation_workflows')->where('business_id', $businessId)->whereIn('uid', $uids)->get(['uid', 'name'])->map(fn ($r) => [
+            'label' => (string) $r->name,
+            'detail' => null,
+            'url' => route('customer.workspaces.businesses.automations.workflows.index', [$w, $b]),
         ])->all();
     }
 

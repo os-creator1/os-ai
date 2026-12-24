@@ -1,0 +1,136 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Library\Insights;
+
+use App\Library\Growth\GrowthMoney;
+use App\Models\BusinessInsightReport;
+
+/**
+ * Turns a stored report into the sections one person may read, with honest
+ * comparisons: a percentage only appears when the earlier figure is big
+ * enough to make one meaningful, and no difference is called significant.
+ */
+class ReportPresenter
+{
+    private const MIN_PERCENT_BASE = 5;
+
+    /** section => metric key => [label, kind] */
+    public const METRICS = [
+        'crm' => [
+            'new_leads' => ['New leads', 'count'],
+            'won' => ['Deals won', 'count'],
+            'lost' => ['Deals lost', 'count'],
+            'win_rate_percent' => ['Win rate', 'percent'],
+            'won_value' => ['Value of deals won', 'money'],
+            'average_booking_value' => ['Average booking value', 'money'],
+            'median_sales_cycle_days' => ['Median sales cycle (days)', 'count'],
+        ],
+        'calendar' => [
+            'booked' => ['Appointments booked', 'count'],
+            'completed' => ['Appointments completed', 'count'],
+            'no_show' => ['No-shows', 'count'],
+            'cancelled' => ['Cancellations', 'count'],
+        ],
+        'conversations' => [
+            'new_conversations' => ['New conversations', 'count'],
+            'inbound' => ['Texts received', 'count'],
+            'delivered' => ['Texts delivered', 'count'],
+            'failed' => ['Texts failed', 'count'],
+            'missed_calls' => ['Missed calls', 'count'],
+            'median_reply_minutes' => ['Median reply time (minutes)', 'count'],
+        ],
+        'documents' => [
+            'collected' => ['Payments collected', 'money'],
+        ],
+        'website' => [
+            'pageviews' => ['Page views', 'count'],
+            'form_opens' => ['Form opens', 'count'],
+            'form_inquiries' => ['Form inquiries', 'count'],
+        ],
+        'ads' => [
+            'google_spend_micros' => ['Google Ads spend (account currency)', 'micros'],
+            'meta_spend_micros' => ['Meta Ads spend (account currency)', 'micros'],
+        ],
+    ];
+
+    /**
+     * @param  array<int, string>  $sections  what the reader may see
+     * @return array<string, mixed>
+     */
+    public function present(BusinessInsightReport $report, array $sections): array
+    {
+        $payload = $report->payload;
+        $out = [];
+
+        foreach (self::METRICS as $section => $metrics) {
+            if (! in_array($section, $sections, true)) {
+                continue;
+            }
+
+            $current = $payload['current'][$section] ?? [];
+            $previous = $payload['previous'][$section] ?? [];
+
+            foreach ($metrics as $key => [$label, $kind]) {
+                $out[$section]['metrics'][] = $this->metric($key, $label, $kind, $current[$key] ?? null, $previous[$key] ?? null);
+            }
+        }
+
+        // Breakdowns are lists, not comparisons.
+        foreach (['crm' => ['best_services', 'lost_reasons', 'lead_sources', 'stage_reach', 'closed_sample'], 'marketing' => ['email_recipients', 'sms_campaigns']] as $section => $keys) {
+            if (in_array($section, $sections, true)) {
+                foreach ($keys as $key) {
+                    $out[$section]['breakdowns'][$key] = $payload['current'][$section][$key] ?? [];
+                }
+            }
+        }
+
+        if (isset($payload['seasonal']) && in_array('crm', $sections, true)) {
+            $out['crm']['seasonal'] = $payload['seasonal'];
+        }
+
+        return [
+            'period' => $report->period,
+            'date_range' => ['from' => (string) $report->period_start, 'to' => (string) $report->period_end, 'timezone' => $report->timezone],
+            'baseline' => 'The ' . ['daily' => 'day', 'weekly' => 'week', 'monthly' => 'month'][$report->period] . ' before',
+            'generated_at' => $report->generated_at->toIso8601String(),
+            'sections' => $out,
+        ];
+    }
+
+    private function metric(string $key, string $label, string $kind, mixed $current, mixed $previous): array
+    {
+        $change = null;
+
+        if (is_int($current) && is_int($previous)) {
+            $delta = $current - $previous;
+            $percent = ($kind === 'count' && $previous >= self::MIN_PERCENT_BASE) ? (int) round($delta * 100 / $previous) : null;
+            $change = ['delta' => $delta, 'percent' => $percent];
+        }
+
+        return [
+            'key' => $key,
+            'label' => $label,
+            'value' => $current,
+            'previous' => $previous,
+            'display' => $this->display($kind, $current),
+            'previous_display' => $this->display($kind, $previous),
+            'change' => $change,
+        ];
+    }
+
+    private function display(string $kind, mixed $value): string
+    {
+        if ($value === null) {
+            return 'Not enough data';
+        }
+
+        return match ($kind) {
+            'money' => $value === [] ? '0' : implode(' + ', array_map(fn ($c, $v) => GrowthMoney::format((int) $v, (string) $c), array_keys($value), $value)),
+            'percent' => $value . '%',
+            'micros' => number_format($value / 1_000_000, 2),
+            default => number_format((int) $value),
+        };
+    }
+}
