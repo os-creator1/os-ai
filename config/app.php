@@ -549,6 +549,7 @@
             App\Providers\AuthServiceProvider::class,
             App\Providers\BroadcastServiceProvider::class,
             App\Providers\EventServiceProvider::class,
+            App\Providers\GbpAssistantServiceProvider::class,
             App\Providers\RouteServiceProvider::class,
             App\Providers\MenuServiceProvider::class,
             App\Providers\JobServiceProvider::class,
