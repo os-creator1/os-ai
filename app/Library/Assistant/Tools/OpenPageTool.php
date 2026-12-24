@@ -25,6 +25,10 @@ final class OpenPageTool implements ReadTool
         'automations' => ['customer.workspaces.businesses.automations.index', ['automations'], 'automations', 'Open automations'],
         'calendar' => ['customer.workspaces.businesses.calendar.index', ['access_backend'], 'calendar', 'Open calendar'],
         'ads' => ['customer.workspaces.businesses.ads.overview', ['view_google_ads', 'view_meta_ads'], 'ads_basic_visibility', 'Open ads'],
+        // Connections are made only on these screens (each runs its own secure sign-in); never in the conversation.
+        'connect_email' => ['customer.workspaces.businesses.email.show', ['manage_business_email'], null, 'Connect your email'],
+        'connect_google' => ['customer.workspaces.businesses.gbp.index', ['view_google_business_profile'], 'google_business_profile_module', 'Connect Google Business Profile'],
+        'connect_payments' => ['customer.workspaces.businesses.payments.connect.show', ['payments_contracts'], 'payments_contracts', 'Connect payments'],
     ];
 
     public function __construct(private readonly DashboardLinkGate $links)
@@ -43,7 +47,7 @@ final class OpenPageTool implements ReadTool
 
     public function description(): string
     {
-        return 'Give the customer a link to a part of MotionGrove. args: page = one of ' . implode(', ', array_keys(self::PAGES)) . '. Use for "take me to…", "add a contact" (contacts are added on that page), "edit my website" (website changes are made in the website editor).';
+        return 'Give the customer a link to a part of MotionGrove. args: page = one of ' . implode(', ', array_keys(self::PAGES)) . '. Use for "take me to…" and for connecting Gmail, Google or Stripe (connect_* pages; never ask for a password).';
     }
 
     public function rules(): array
