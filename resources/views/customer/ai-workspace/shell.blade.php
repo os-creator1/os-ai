@@ -20,7 +20,7 @@
         'page' => $aiwRecord,
         'maxChars' => (int) config('assistant.question_max_chars'),
     ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
-    @foreach(['core', 'components', 'chat', 'command-bar'] as $aiwScript)
+    @foreach(['core', 'components', 'chat', 'command-bar', 'insights'] as $aiwScript)
         <script src="{{ asset('js/ai-workspace/' . $aiwScript . '.js') }}?v={{ @filemtime(public_path('js/ai-workspace/' . $aiwScript . '.js')) }}" defer></script>
     @endforeach
 @endif

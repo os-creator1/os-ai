@@ -20,6 +20,7 @@
         <p class="aiw-hello__sub" data-role="ai-home-briefing">{{ $ai['briefing'] ?? "Today's summary for " . $ai['heading'] . " couldn't be loaded." }}</p>
         <p class="aiw-muted mb-0" data-role="ai-home-status">{{ $ai['status']['pill'] }}</p>
     </header>
+    <div data-role="ai-home-insight-briefing" hidden></div>
 
     <div data-role="grove-chat" data-variant="home" data-suggestions="{{ json_encode(array_values(array_map(fn (array $s): string => $s['prompt'], $ai['suggestions']))) }}">
         <noscript><p>Turn on JavaScript to talk to Grove. Everything below still works.</p></noscript>
@@ -50,7 +51,8 @@
     </section>
 
     <div class="aiw-columns">
-        <section class="aiw-section" aria-labelledby="aiw-recs-title" data-role="ai-home-recommendations">
+        <section class="aiw-section" aria-labelledby="aiw-recs-title" data-role="ai-home-recommendations"
+            @if($ai['insights'] !== null) data-insights-feed="{{ $ai['insights']['feed'] }}" data-insights-briefing="{{ $ai['insights']['briefing'] }}" data-insights-items="{{ $ai['insights']['items'] }}" @endif>
             <h2 class="aiw-h2" id="aiw-recs-title">What to do next</h2>
             @if($ai['recommendations'] === [])
                 <p class="aiw-empty">{{ $ai['recommendationsFailed'] ? "Recommendations couldn't be checked just now." : 'No recommendations right now.' }}</p>

@@ -159,3 +159,6 @@
     .aiw-input, .aiw-palette__input, .aiw-chat .form-control, .aiw-chat .form-select { font-size: 16px; }
     .aiw-drawer .aiw-chat { height: 100dvh; }
 }
+.aiw-insight[data-severity="critical"] { border-left: 3px solid var(--color-primary); padding-left: .65rem; }
+.aiw-snooze { width: auto; }
+.aiw-insight details summary { cursor: pointer; }

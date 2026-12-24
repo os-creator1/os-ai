@@ -15,6 +15,7 @@ use App\Models\Business;
 use App\Models\User;
 use App\Models\Workspace;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Route;
 use Throwable;
 
 /**
@@ -68,6 +69,7 @@ final class AiHomePresenter
             'metricsPeriod' => is_array($headlines) ? $headlines['currentLabel'] : null,
             'recommendations' => $this->recommendations($home),
             'recommendationsFailed' => $home['primaryFailed'],
+            'insights' => $this->insights($assistant),
             'appointments' => $this->appointments($assistant),
             'activity' => array_slice($home['activity'], 0, 6),
             'activityFailed' => $dashboard->failed(DashboardSnapshot::BAND_RECENT_WORK),
@@ -122,6 +124,29 @@ final class AiHomePresenter
         return array_slice(array_values(collect($out)->unique('title')->all()), 0, self::MAX_RECOMMENDATIONS);
     }
 
+    /**
+     * Business Intelligence's own JSON routes, when that module is installed and on. The browser asks them;
+     * they apply its plan, permission and Location rules, and Home's recommendations stay as the fallback.
+     *
+     * @return array{feed: string, briefing: string, items: string}|null
+     */
+    private function insights(AssistantContext $context): ?array
+    {
+        $prefix = 'customer.workspaces.businesses.insights.';
+
+        if (! config('business_insights.enabled') || ! Route::has($prefix . 'feed')) {
+            return null;
+        }
+
+        $feed = route($prefix . 'feed', $context->scoped, false);
+
+        return [
+            'feed' => $feed,
+            'briefing' => route($prefix . 'briefing', $context->scoped, false),
+            'items' => preg_replace('#/feed$#', '/items', $feed),
+        ];
+    }
+
     /** @return array{items: array<int, array<string, string>>, failed: bool}|null null = Calendar is not this actor's */
     private function appointments(AssistantContext $context): ?array
     {
@@ -164,7 +189,7 @@ final class AiHomePresenter
     /** @return array{view: string, data: array<string, mixed>}|null */
     private function onboarding(AssistantContext $context, array $home): ?array
     {
-        foreach (app()->tagged(OnboardingPanelProvider::TAG) as $provider) {
+        foreach ([...app()->tagged(OnboardingPanelProvider::TAG), app(GuidedSetupPanel::class)] as $provider) {
             $panel = $provider->panel($context);
 
             if ($panel !== null) {
