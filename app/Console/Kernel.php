@@ -92,6 +92,11 @@
             // Custom domains: DNS proof -> Forge domains + certificates -> live, with per-domain backoff.
             $schedule->command('website-domains:process')->everyMinute()->withoutOverlapping();
             $schedule->command('business-email:sync-inbound')->everyFiveMinutes()->withoutOverlapping();
+            // Owner app: end expired temporary access (and record the scheduler heartbeat), keep revenue figures
+            // current before webhook payload retention, and check customer certificates once a day.
+            $schedule->command('owner-app:sweep')->everyMinute()->withoutOverlapping();
+            $schedule->command('owner-app:ingest-revenue')->everyTenMinutes()->withoutOverlapping();
+            $schedule->command('owner-app:probe-certificates')->dailyAt('03:40')->withoutOverlapping();
             $schedule->command('campaign:recurring')->everyMinute();
             $schedule->command('campaign:scheduled')->everyMinute();
             $schedule->command('newsletters:dispatch-due')->everyMinute()->withoutOverlapping();

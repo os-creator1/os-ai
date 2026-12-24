@@ -104,6 +104,7 @@ final class ProtectedAccountRecords
             'platform_account_notes' => ['Platform Owner account notes', ['workspace_id' => 'workspaces', 'business_id' => 'businesses']],
             'legal_acceptances' => ['Legal acceptance records', ['workspace_id' => 'workspaces']],
             'messaging_cost_reconciliations' => ['Messaging cost reconciliations', ['business_id' => 'businesses']],
+            'owner_platform_payments' => ['Subscription payment records', ['workspace_id' => 'workspaces']],
         ];
     }
 
@@ -133,6 +134,7 @@ final class ProtectedAccountRecords
             'business_google_operations' => ['business_id' => 'businesses'],
             'business_meta_operations' => ['business_id' => 'businesses'],
             'seo_audit_runs' => ['business_id' => 'businesses'],
+            'owner_temporary_grants' => ['workspace_id' => 'workspaces'],
         ];
     }
 }

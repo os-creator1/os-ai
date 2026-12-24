@@ -1,0 +1,164 @@
+<?php
+
+namespace App\Library\OwnerApp\Grants;
+
+use App\Enums\Entitlement\PlatformFeature;
+use App\Enums\Entitlement\WorkspaceEntitlementOverrideState as State;
+use App\Library\Entitlement\EntitlementManager;
+use App\Library\PlatformOwner\PlatformAdminAuditLog;
+use App\Models\OwnerApp\OwnerTemporaryGrant;
+use App\Models\Workspace;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
+use Throwable;
+
+/**
+ * Temporary access with an automatic end. A grant is only a REMINDER TO UNDO: the access itself is an ordinary
+ * entitlement override or complimentary flag written through EntitlementManager, so the backend enforces it everywhere
+ * the plan is enforced. No Stripe object, price, subscription or billing row is read for writing or changed.
+ *
+ * Ending restores a value only if it is still what this grant set, so a later deliberate change is never overwritten.
+ */
+class TemporaryGrants
+{
+    public const OVERRIDES = 'overrides';
+
+    public const COMPLIMENTARY = 'complimentary';
+
+    public function __construct(
+        private readonly EntitlementManager $entitlements,
+        private readonly PlatformAdminAuditLog $audit,
+    ) {
+    }
+
+    /** @param array<string, mixed> $changes */
+    public function record(Workspace $workspace, string $kind, string $label, array $changes, \DateTimeInterface $expiresAt, string $reason, int $actorId): OwnerTemporaryGrant
+    {
+        return OwnerTemporaryGrant::query()->create([
+            'uid' => (string) Str::uuid(),
+            'workspace_id' => $workspace->id,
+            'kind' => $kind,
+            'label' => mb_substr($label, 0, 191),
+            'changes' => $changes,
+            'expires_at' => $expiresAt,
+            'reason' => $reason,
+            'actor_user_id' => $actorId,
+        ]);
+    }
+
+    /** Feature keys an active grant on this Workspace currently owns: a new grant must not stack on them. */
+    public function activeFeatureKeys(int $workspaceId): array
+    {
+        return OwnerTemporaryGrant::query()->where('workspace_id', $workspaceId)->where('status', OwnerTemporaryGrant::ACTIVE)
+            ->where('kind', self::OVERRIDES)->get()->flatMap(fn ($g) => array_keys($g->changes['features'] ?? []))->unique()->values()->all();
+    }
+
+    public function hasActiveComplimentary(int $workspaceId): bool
+    {
+        return OwnerTemporaryGrant::query()->where('workspace_id', $workspaceId)->where('status', OwnerTemporaryGrant::ACTIVE)
+            ->where('kind', self::COMPLIMENTARY)->exists();
+    }
+
+    /** Ends one active grant. Returns false if it was already ended. */
+    public function end(OwnerTemporaryGrant $grant, string $status, ?int $actorId = null): bool
+    {
+        return DB::transaction(function () use ($grant, $status, $actorId): bool {
+            $locked = OwnerTemporaryGrant::query()->whereKey($grant->id)->lockForUpdate()->first();
+
+            if ($locked === null || $locked->status !== OwnerTemporaryGrant::ACTIVE) {
+                return false;
+            }
+
+            $workspace = Workspace::query()->findOrFail($locked->workspace_id);
+            // The writes are attributed to the administrator who created the grant (or who ends it early).
+            $actor = $actorId ?? (int) $locked->actor_user_id;
+            $notes = $locked->kind === self::COMPLIMENTARY
+                ? $this->endComplimentary($workspace, $locked->changes, $actor)
+                : $this->endOverrides($workspace, $locked->changes, $actor);
+
+            $locked->forceFill(['status' => $status, 'ended_at' => now(), 'end_notes' => $notes])->save();
+            $this->audit->record($actor, 'owner_app.grant_' . $status, 'workspace', $workspace->uid,
+                'Temporary access ' . $status . ': ' . $locked->label, $locked->reason, ['grant' => $locked->uid, 'result' => $notes]);
+
+            return true;
+        });
+    }
+
+    /** The scheduler sweep. One failing grant is logged and does not stop the others. */
+    public function expireDue(): int
+    {
+        $ended = 0;
+
+        OwnerTemporaryGrant::query()->where('status', OwnerTemporaryGrant::ACTIVE)->where('expires_at', '<=', now())
+            ->orderBy('expires_at')->limit(200)->get()->each(function (OwnerTemporaryGrant $grant) use (&$ended): void {
+                try {
+                    $ended += $this->end($grant, OwnerTemporaryGrant::EXPIRED) ? 1 : 0;
+                } catch (Throwable $e) {
+                    Log::error('Owner temporary grant could not be ended', ['grant' => $grant->uid, 'exception' => $e::class]);
+                }
+            });
+
+        return $ended;
+    }
+
+    private function endOverrides(Workspace $workspace, array $changes, int $actor): array
+    {
+        $current = $this->entitlements->getWorkspaceEntitlementSummary($workspace)->overrides;
+        $notes = [];
+
+        foreach ($changes['features'] ?? [] as $key => $change) {
+            $feature = PlatformFeature::tryFrom((string) $key);
+            $now = ($current[$key] ?? null)?->value;
+
+            if ($feature === null || $now !== $change['applied']) {
+                $notes[$key] = 'left unchanged: changed since the grant';
+
+                continue;
+            }
+
+            if ($change['previous'] === null) {
+                $this->entitlements->revertOverride($workspace, $feature, $actor);
+            } else {
+                $this->entitlements->createOrChangeOverride($workspace, $feature, State::from($change['previous']), $actor, 'Temporary access ended.');
+            }
+
+            $notes[$key] = 'restored';
+        }
+
+        return $notes;
+    }
+
+    private function endComplimentary(Workspace $workspace, array $changes, int $actor): array
+    {
+        if (! $this->entitlements->getWorkspaceEntitlementSummary($workspace)->isComplimentary) {
+            return ['complimentary' => 'already removed'];
+        }
+
+        $reason = 'Temporary complimentary access ended.';
+        $this->entitlements->revokeComplimentaryStatus($workspace, $actor, $reason);
+        $notes = ['complimentary' => 'removed'];
+        $previous = $changes['previous'] ?? [];
+
+        // An account that subscribed meanwhile now has its own lifecycle; leave it alone.
+        $paying = \App\Models\PlatformSubscription::query()->where('workspace_id', $workspace->id)->get()
+            ->contains(fn ($s) => $s->status->grantsAccess());
+
+        if ($paying) {
+            return $notes + ['lifecycle' => 'left unchanged: the account now subscribes'];
+        }
+
+        // Put back what stood before, so ending a grant never leaves an account with more than it had.
+        $trialEnd = isset($previous['trial_ends_at']) ? \Carbon\CarbonImmutable::parse($previous['trial_ends_at']) : null;
+
+        if ($previous['locked'] ?? false) {
+            $this->entitlements->lockForNonPayment($workspace, $actor, $reason);
+        } elseif (($previous['grace'] ?? false) || ! ($previous['assigned'] ?? true) || ($trialEnd !== null && ! $trialEnd->isFuture())) {
+            $this->entitlements->enterGracePeriod($workspace, $actor, $reason);
+        } elseif ($trialEnd !== null) {
+            $this->entitlements->startProviderConfirmedTrial($workspace, $trialEnd, $actor, $reason);
+        }
+
+        return $notes + ['lifecycle' => 'restored'];
+    }
+}

@@ -1,0 +1,108 @@
+name: MotionGrove Owner APK
+
+# The private platform-owner Android app (owner-app/). Side-loaded only: no Play upload, no EAS build, no EAS credits.
+#   Manual run  -> signed with the owner's own key (repository secrets), connected to production: the APK to install.
+#   Pull request -> a debug-signed verification build that proves the app compiles. It never sees the signing secrets.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'owner-app/**'
+      - '.github/workflows/owner-app-apk.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: owner-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    name: APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      EXPO_PUBLIC_OWNER_API_URL: https://getmotiongrove.com
+      # Android only installs an update whose versionCode is higher; the run number always rises.
+      OWNER_APP_VERSION_CODE: ${{ github.run_number }}
+    defaults:
+      run:
+        working-directory: owner-app
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Require the signing secrets for an installable build
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          KEYSTORE: ${{ secrets.OWNER_APK_KEYSTORE_B64 }}
+          STORE_PASSWORD: ${{ secrets.OWNER_APK_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.OWNER_APK_KEY_ALIAS }}
+        run: |
+          if [ -z "$KEYSTORE" ] || [ -z "$STORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ]; then
+            echo "::error::Signing secrets are missing. One-time setup: docs/owner-app/README.md, section 'Signing'."
+            exit 1
+          fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: owner-app/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: npm ci --no-audit --no-fund
+      - run: npx expo prebuild --platform android --no-install
+      - name: Assemble the standalone APK (arm64)
+        working-directory: owner-app/android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a
+
+      - name: Sign with the owner key
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          KEYSTORE: ${{ secrets.OWNER_APK_KEYSTORE_B64 }}
+          STORE_PASSWORD: ${{ secrets.OWNER_APK_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.OWNER_APK_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.OWNER_APK_KEY_PASSWORD || secrets.OWNER_APK_KEYSTORE_PASSWORD }}
+        run: |
+          bt="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          ks="$RUNNER_TEMP/owner.keystore"
+          trap 'rm -f "$ks"' EXIT
+          printf '%s' "$KEYSTORE" | base64 -d > "$ks"
+          apk=android/app/build/outputs/apk/release/app-release.apk
+          "$bt/apksigner" sign --ks "$ks" --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD "$apk"
+
+      - name: Verify what was built
+        run: |
+          apk=android/app/build/outputs/apk/release/app-release.apk
+          bt="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          "$bt/apksigner" verify --print-certs "$apk" | tee /tmp/cert.txt
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && grep -q "CN=Android Debug" /tmp/cert.txt; then
+            echo "::error::The installable APK is still debug-signed."; exit 1
+          fi
+          "$bt/aapt2" dump badging "$apk" > /tmp/badging.txt
+          grep -E "^package: name='com.motiongrove.owner'" /tmp/badging.txt
+          unzip -p "$apk" assets/app.config | grep -qF "$EXPO_PUBLIC_OWNER_API_URL" || { echo "::error::The production address is not in the APK."; exit 1; }
+          for perm in RECORD_AUDIO CAMERA SYSTEM_ALERT_WINDOW READ_EXTERNAL_STORAGE; do
+            if grep -q "uses-permission: name='android.permission.$perm'" /tmp/badging.txt; then echo "::error::Unexpected permission $perm"; exit 1; fi
+          done
+
+      - name: Name and checksum
+        run: |
+          mkdir -p ../dist
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            name="motiongrove-owner-${OWNER_APP_VERSION_CODE}-${GITHUB_SHA::8}.apk"
+          else
+            name="UNSIGNED-TEST-motiongrove-owner-${GITHUB_SHA::8}.apk"
+          fi
+          cp android/app/build/outputs/apk/release/app-release.apk "../dist/$name"
+          (cd ../dist && sha256sum "$name" | tee SHA256SUMS.txt)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ github.event_name == 'workflow_dispatch' && 'motiongrove-owner-apk' || 'motiongrove-owner-test-apk' }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30
