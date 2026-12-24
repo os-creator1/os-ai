@@ -218,6 +218,39 @@ class GroveApiTest extends TestCase
         $this->assertSame(2, ContactGroups::query()->where('name', 'like', 'Fair%')->count());
     }
 
+    public function test_resuming_a_plan_never_prepares_a_finished_step_again(): void
+    {
+        [, $business, $workspace] = $this->signIn();
+        $this->modelSays(['action' => 'plan', 'steps' => [
+            ['tool' => 'create_contact_group', 'args' => ['name' => 'First']],
+            ['tool' => 'create_contact_group', 'args' => ['name' => 'Second']],
+        ], 'message' => 'x']);
+        $reply = $this->lastReply($this->postJson($this->url($workspace, $business, 'messages'), ['q' => 'two groups', 'client_message_id' => (string) Str::uuid()]));
+        $plan = $reply['payload']['plan']['uid'];
+
+        // Resuming while the preview is open hands back the same one.
+        $this->assertSame($reply['proposal']['uid'], $this->postJson($this->url($workspace, $business, 'plans.resume', [$plan]))->json('action.uid'));
+
+        // The conversation goes away, so nothing records the outcome when the step is confirmed.
+        $this->deleteJson($this->url($workspace, $business, 'conversations.destroy', [\App\Models\AssistantConversation::query()->firstOrFail()->uid]))->assertOk();
+        AssistantActionProposal::query()->where('uid', $reply['proposal']['uid'])->update(['status' => 'completed']);
+
+        $next = $this->postJson($this->url($workspace, $business, 'plans.resume', [$plan]))->assertOk();
+        $this->assertStringContainsString('Second', json_encode($next->json('action.preview')));
+    }
+
+    public function test_an_excel_file_is_read(): void
+    {
+        [, $business, $workspace] = $this->signIn();
+        $sheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+        $sheet->getActiveSheet()->fromArray([['Name', 'Phone'], ['Ada Byron', '3035550177']]);
+        $path = tempnam(sys_get_temp_dir(), 'grove') . '.xlsx';
+        (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($sheet))->save($path);
+
+        $this->post($this->url($workspace, $business, 'files'), ['file' => new UploadedFile($path, 'list.xlsx', null, null, true)], ['Accept' => 'application/json'])
+            ->assertCreated()->assertJsonPath('rows', 1)->assertJsonPath('headers', ['Name', 'Phone']);
+    }
+
     public function test_a_plan_naming_an_unknown_tool_starts_nothing(): void
     {
         [, $business, $workspace] = $this->signIn();

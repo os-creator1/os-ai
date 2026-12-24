@@ -32,7 +32,7 @@ Where it says "no", the capability is registered and listed by discovery but tha
 |---|---|---|---|
 | Contacts | Search (`find_contact`), overview, duplicates | Read-only | search (existing) |
 | Contacts | Add (`create_contact`), update (`update_contact`, undo) | Executable | yes |
-| Contacts | Import CSV/Excel (`import_contacts`) | Executable | CSV yes, Excel no |
+| Contacts | Import CSV/Excel (`import_contacts`) | Executable | yes (Excel: reading only) |
 | Contacts | Create group (`create_contact_group`) | Executable | yes |
 | Contacts | Add/remove tag, custom field create/set, unsubscribe | Executable | yes |
 | Contacts | Merge or delete contacts, resubscribe | Unsupported | |

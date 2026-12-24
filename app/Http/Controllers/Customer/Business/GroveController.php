@@ -9,6 +9,7 @@ use App\Library\Assistant\AssistantActionRefused;
 use App\Library\Assistant\AssistantActionService;
 use App\Library\Assistant\AssistantContext;
 use App\Library\Assistant\AssistantContextFactory;
+use App\Library\Assistant\AssistantMissingInformation;
 use App\Library\Assistant\AssistantPresenter;
 use App\Library\Assistant\AssistantProposals;
 use App\Library\Assistant\AssistantService;
@@ -70,6 +71,8 @@ class GroveController extends Controller
             $result = $reader->read($context, $args);
         } catch (AssistantActionRefused $e) {
             return $this->refusal($e);
+        } catch (AssistantMissingInformation $e) {
+            return response()->json(['error' => ['code' => 'missing_information', 'message' => implode(' ', $e->questions), 'options' => $e->options, 'retryable' => true]], 422);
         }
 
         return response()->json(['tool' => $tool, 'available' => $result->available, 'data' => $result->data, 'facts' => $result->facts, 'links' => $result->links, 'limitations' => $result->limitations]);
@@ -188,14 +191,6 @@ class GroveController extends Controller
     {
         $context = $this->writable($workspaceUid, $businessUid);
         $plan = $this->planner->find($context, $planUid) ?? abort(404);
-        $uid = $plan->steps[$plan->current_step]['proposal_uid'] ?? null;
-        $current = $uid === null ? null : $this->actions->find($context, $uid);
-
-        // A still-open preview is handed back as it is, so resuming twice never creates a second one.
-        if ($current !== null && $current->status === AssistantActionProposal::PENDING && $current->expires_at->isFuture()) {
-            return response()->json(['plan' => $this->planner->view($plan), 'action' => $this->action($context, $current)]);
-        }
-
         $conversation = $plan->conversation_id === null ? null : \App\Models\AssistantConversation::query()->find($plan->conversation_id);
         $turn = $this->planner->prepareCurrent($context, $plan, $conversation, null);
 

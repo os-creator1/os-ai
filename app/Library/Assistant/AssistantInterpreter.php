@@ -204,6 +204,10 @@ final class AssistantInterpreter
 
         try {
             return $tool->read($context, $args);
+        } catch (AssistantMissingInformation $e) {
+            return ToolResult::unavailable($key, implode(' ', $e->questions));
+        } catch (AssistantActionRefused $e) {
+            return ToolResult::unavailable($key, $e->getMessage());
         } catch (Throwable $e) {
             report($e);
 

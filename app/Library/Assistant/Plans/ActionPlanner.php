@@ -62,6 +62,30 @@ final class ActionPlanner
     /** Prepare the step the plan is on. Also how a plan is resumed after an interruption or an expired preview. */
     public function prepareCurrent(AssistantContext $context, AssistantActionPlan $plan, ?AssistantConversation $conversation, ?AssistantMessage $userMessage, string $intro = ''): AssistantTurn
     {
+        // Serialized per plan, so two resumes cannot each prepare their own copy of the same step.
+        return \Illuminate\Support\Facades\Cache::lock('grove:plan:' . $plan->id, 30)->block(5, fn (): AssistantTurn => $this->prepareLocked($context, $plan->refresh(), $conversation, $userMessage, $intro));
+    }
+
+    private function prepareLocked(AssistantContext $context, AssistantActionPlan $plan, ?AssistantConversation $conversation, ?AssistantMessage $userMessage, string $intro): AssistantTurn
+    {
+        $current = $this->currentProposal($context, $plan);
+
+        // A step that already ran (even if nobody recorded it, e.g. its conversation was deleted) is never prepared again.
+        if ($current !== null && in_array($current->status, [AssistantActionProposal::COMPLETED, AssistantActionProposal::HANDED_OFF], true)) {
+            $plan = $this->record($context, $current) ?? $plan;
+
+            if ($plan->status !== AssistantActionPlan::ACTIVE) {
+                return new AssistantTurn(AssistantTurn::ANSWER, 'All the steps are done.', ['links' => [], 'plan' => $this->view($plan)]);
+            }
+
+            $current = $this->currentProposal($context, $plan);
+        }
+
+        // A still-open preview is handed back as it is.
+        if ($current !== null && $current->status === AssistantActionProposal::PENDING && $current->expires_at->isFuture()) {
+            return new AssistantTurn(AssistantTurn::PROPOSAL, 'Here is the step waiting for your confirmation.', ['plan' => $this->view($plan)], $current);
+        }
+
         $steps = $plan->steps;
         $index = $plan->current_step;
         $step = $steps[$index] ?? null;
@@ -81,6 +105,18 @@ final class ActionPlanner
         }
 
         return new AssistantTurn($turn->kind, $turn->body, $turn->payload + ['plan' => $this->view($plan->refresh())], $turn->proposal);
+    }
+
+    public function currentProposal(AssistantContext $context, AssistantActionPlan $plan): ?AssistantActionProposal
+    {
+        $uid = $plan->steps[$plan->current_step]['proposal_uid'] ?? null;
+
+        return $uid === null ? null : AssistantActionProposal::query()
+            ->where('uid', $uid)
+            ->where('workspace_id', $context->workspace->id)
+            ->where('business_id', $context->business->id)
+            ->where('user_id', $context->user->id)
+            ->first();
     }
 
     /**
