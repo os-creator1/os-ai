@@ -2,6 +2,8 @@
 
 namespace App\Library\AgencySeo;
 
+use App\Library\GbpAutopilot\Authorizations;
+use App\Library\GbpAutopilot\GbpSettings;
 use App\Models\AgencySeoTask;
 use App\Models\Business;
 use App\Models\GbpPublishItem;
@@ -79,13 +81,24 @@ final class TaskRunner
 
             return;
         }
+        if (GbpSettings::mode((int) $agency->id, (int) $business->id) === GbpSettings::MANUAL && Approvals::writesToGoogle($task)) {
+            return; // held: the client is in Manual mode now
+        }
+        // Autopilot's approval lasts only as long as the authorization it rested on.
+        if (isset($task->payload['autopilot']) && ! app(Authorizations::class)->stands((int) $task->payload['autopilot'], $business)) {
+            $task->update(['status' => TaskStatus::AwaitingApproval, 'approved_at' => null, 'approved_by_user_id' => null, 'scheduled_for' => null,
+                'payload' => array_diff_key($task->payload, ['autopilot' => 1, 'approved_token' => 1])]);
+
+            return;
+        }
         if (($task->payload['approved_token'] ?? null) !== $task->token()) {
             $task->update(['status' => TaskStatus::AwaitingApproval, 'approved_at' => null, 'approved_by_user_id' => null, 'scheduled_for' => null]);
             ActivityLog::task($task, 'stale', '"'.$task->title.'" for '.$business->name.' is not what was approved, so it was not run.');
 
             return;
         }
-        if ($task->action_type !== 'geo_scan' && ! $this->unchanged($task, $link, $business)) {
+        // A requested change is not planned from facts; ProfileWriter refuses it if Google changed since it was prepared.
+        if ($task->action_type !== 'geo_scan' && $task->rule_id !== \App\Library\GbpAutopilot\ChangeRequests::RULE && ! $this->unchanged($task, $link, $business)) {
             return; // TaskStore::sync has already moved it back to the queue (or closed it)
         }
 

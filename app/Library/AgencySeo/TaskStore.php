@@ -121,7 +121,7 @@ final class TaskStore
                     continue;
                 }
                 // Map scans are requested by hand, not planned, so the planner's silence does not close them.
-                if ($task->action_type === 'geo_scan') {
+                if ($task->action_type === 'geo_scan' || $task->rule_id === \App\Library\GbpAutopilot\ChangeRequests::RULE) {
                     continue;
                 }
                 $task->update(['status' => TaskStatus::Superseded]);

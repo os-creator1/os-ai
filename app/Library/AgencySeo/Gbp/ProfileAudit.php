@@ -88,6 +88,7 @@ final class ProfileAudit
                 $city = (string) ($data['profile']['storefrontAddress']['locality'] ?? '');
                 foreach ([
                     'action_links' => fn () => $this->client->actionLinks($token, $location),
+                    'attributes' => fn () => $this->client->attributes($token, $location),
                     'media' => fn () => $parent === null ? null : $this->client->media($token, $parent),
                     'similar' => fn () => $title === '' ? [] : array_map(fn (array $g): array => [
                         'title' => (string) ($g['location']['title'] ?? ''), 'place_id' => (string) ($g['location']['metadata']['placeId'] ?? ''),
@@ -117,6 +118,7 @@ final class ProfileAudit
             $reviews = [];
             $data['reviews'] = null;
         }
+        app(\App\Library\GbpAutopilot\ProfileHistory::class)->record($business, $binding, (array) $data['profile']);
         DB::table('agency_seo_gbp_audits')->updateOrInsert(['business_id' => $business->id],
             ['business_google_location_id' => $binding->id, 'data' => json_encode($data), 'fetched_at' => now()]);
 

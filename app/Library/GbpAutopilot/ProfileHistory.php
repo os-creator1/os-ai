@@ -1,0 +1,147 @@
+<?php
+
+namespace App\Library\GbpAutopilot;
+
+use App\Models\AgencySeoTask;
+use App\Models\Business;
+use App\Models\BusinessGoogleLocation;
+use App\Models\GbpProfileChange;
+use App\Models\GbpProfileSnapshot;
+use App\Models\Notifications;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+/**
+ * What the Google profile held each time it was read, and what changed between reads. Google's content is kept
+ * encrypted and never longer than 30 days (Business Profile API policy); nothing is ever reverted automatically.
+ */
+final class ProfileHistory
+{
+    /** field => label. */
+    public const FIELDS = [
+        'title' => 'Business name', 'description' => 'Description', 'primary_category' => 'Primary category',
+        'additional_categories' => 'Additional categories', 'website' => 'Website', 'phone' => 'Phone', 'hours' => 'Opening hours',
+        'special_hours' => 'Holiday and special hours', 'services' => 'Services', 'address' => 'Address',
+        'service_area' => 'Service area', 'open_status' => 'Open or closed status',
+    ];
+
+    /** Fields an earlier value can be put back through the same approval queue. */
+    public const RESTORABLE = ['description' => 'gbp_description', 'website' => 'websiteUri', 'phone' => 'phone', 'hours' => 'hours', 'special_hours' => 'special_hours'];
+
+    /** Which change field a profile write of ours touches. */
+    private const WRITTEN = ['gbp_description' => ['description'], 'websiteUri' => ['website'], 'phone' => ['phone'], 'hours' => ['hours'],
+        'special_hours' => ['special_hours'], 'services' => ['services'], 'service_descriptions' => ['services'], 'category' => ['additional_categories']];
+
+    public static function days(): int
+    {
+        return max(1, min(30, (int) config('gbp_autopilot.history_days', 30)));
+    }
+
+    /** @return array<string, mixed> */
+    public static function fields(array $profile): array
+    {
+        return [
+            'title' => $profile['title'] ?? null,
+            'description' => $profile['profile']['description'] ?? null,
+            'primary_category' => $profile['categories']['primaryCategory']['displayName'] ?? null,
+            'additional_categories' => array_values(array_column((array) ($profile['categories']['additionalCategories'] ?? []), 'displayName')),
+            'website' => $profile['websiteUri'] ?? null,
+            'phone' => $profile['phoneNumbers']['primaryPhone'] ?? null,
+            'hours' => $profile['regularHours']['periods'] ?? [],
+            'special_hours' => $profile['specialHours']['specialHourPeriods'] ?? [],
+            'services' => array_values((array) ($profile['serviceItems'] ?? [])),
+            'address' => $profile['storefrontAddress'] ?? null,
+            'service_area' => $profile['serviceArea'] ?? null,
+            'open_status' => $profile['openInfo']['status'] ?? null,
+        ];
+    }
+
+    /** @return int changes noticed since the last read */
+    public function record(Business $business, BusinessGoogleLocation $binding, array $profile): int
+    {
+        $data = self::fields($profile);
+        $fingerprint = hash('sha256', \App\Library\AgencySeo\Gbp\ProfilePlanner::fingerprint($data));
+        $last = GbpProfileSnapshot::query()->where('business_id', $business->id)->where('business_google_location_id', $binding->id)
+            ->where('captured_at', '>=', now()->subDays(self::days()))->latest('captured_at')->latest('id')->first();
+
+        if ($last !== null && $last->fingerprint === $fingerprint) {
+            $last->update(['captured_at' => now()]); // read again just now, so it is current content
+
+            return 0;
+        }
+
+        GbpProfileSnapshot::query()->create(['business_id' => $business->id, 'business_google_location_id' => $binding->id,
+            'fingerprint' => $fingerprint, 'data' => $data, 'captured_at' => now()]);
+        if ($last === null) {
+            return 0;
+        }
+
+        $mine = AgencySeoTask::query()->where('business_id', $business->id)->where('action_type', 'gbp_profile')
+            ->where('executed_at', '>=', Carbon::parse($last->captured_at)->subDay())->get()
+            ->flatMap(fn (AgencySeoTask $t): array => self::WRITTEN[$t->payload['field'] ?? ''] ?? [])->unique()->all();
+        $count = 0;
+        $external = [];
+        foreach ($data as $field => $value) {
+            $before = $last->data[$field] ?? null;
+            if (\App\Library\AgencySeo\Gbp\ProfilePlanner::fingerprint($before) === \App\Library\AgencySeo\Gbp\ProfilePlanner::fingerprint($value)) {
+                continue;
+            }
+            $origin = in_array($field, $mine, true) ? 'motiongrove' : 'external';
+            GbpProfileChange::query()->create(['uid' => (string) Str::uuid(), 'business_id' => $business->id,
+                'business_google_location_id' => $binding->id, 'field' => $field, 'before' => ['v' => $before], 'after' => ['v' => $value],
+                'origin' => $origin, 'status' => 'open', 'detected_at' => now()]);
+            $count++;
+            if ($origin === 'external') {
+                $external[] = self::FIELDS[$field];
+            }
+        }
+
+        if ($external !== [] && $business->customer_id !== null) {
+            Notifications::create(['user_id' => $business->customer_id, 'notification_for' => 'customer', 'notification_type' => 'google_business_profile',
+                'message' => mb_substr('Changed on Google for '.$business->name.': '.implode(', ', $external).'. Check that it is right.', 0, 250), 'mark_read' => 0]);
+        }
+
+        return $count;
+    }
+
+    /** Readable form of a stored value. */
+    public static function readable(string $field, mixed $value): string
+    {
+        if ($value === null || $value === [] || $value === '') {
+            return '(empty)';
+        }
+        $time = fn (array $t): string => sprintf('%02d:%02d', $t['hours'] ?? 0, $t['minutes'] ?? 0);
+        $date = fn (array $d): string => sprintf('%04d-%02d-%02d', $d['year'] ?? 0, $d['month'] ?? 0, $d['day'] ?? 0);
+
+        return match ($field) {
+            'hours' => implode('; ', array_map(fn ($p) => ucfirst(strtolower((string) ($p['openDay'] ?? ''))).' '.$time((array) ($p['openTime'] ?? [])).'–'.$time((array) ($p['closeTime'] ?? [])), (array) $value)),
+            'special_hours' => implode('; ', array_map(fn ($p) => $date((array) ($p['startDate'] ?? [])).' '.(($p['closed'] ?? false) ? 'closed' : $time((array) ($p['openTime'] ?? [])).'–'.$time((array) ($p['closeTime'] ?? []))), (array) $value)),
+            'services' => implode(', ', array_map(fn ($i) => $i['freeFormServiceItem']['label']['displayName'] ?? str_replace(['job_type_id:', '_'], ['', ' '], (string) ($i['structuredServiceItem']['serviceTypeId'] ?? '')), (array) $value)),
+            'address' => implode(', ', array_filter(array_merge((array) ($value['addressLines'] ?? []), [$value['locality'] ?? null, $value['administrativeArea'] ?? null, $value['postalCode'] ?? null]))),
+            'service_area' => implode(', ', array_column((array) ($value['places']['placeInfos'] ?? []), 'placeName')) ?: '(area set)',
+            default => is_array($value) ? implode(', ', array_map('strval', $value)) : (string) $value,
+        };
+    }
+
+    /** Deletes Google content past its retention window. Safe to run any number of times. */
+    public function purge(?Carbon $now = null): int
+    {
+        $cutoff = ($now ?? now())->copy()->subDays(self::days());
+        $removed = GbpProfileSnapshot::query()->where('captured_at', '<', $cutoff)->delete()
+            + GbpProfileChange::query()->where('detected_at', '<', $cutoff)->delete()
+            + DB::table('agency_seo_gbp_audits')->where('fetched_at', '<', $cutoff)->delete();
+
+        // Profile tasks keep what Google held (to show and to undo); past the window that goes too.
+        $old = AgencySeoTask::query()->where('action_type', 'gbp_profile')->where('updated_at', '<', $cutoff)
+            ->where(fn ($q) => $q->whereNotNull('current_value')->orWhereNotNull('rollback'));
+        $removed += (clone $old)->update(['current_value' => null, 'rollback' => null]);
+
+        // A restore still waiting carries an old Google value: it expires with it.
+        AgencySeoTask::query()->where('rule_id', ChangeRequests::RULE)->where('subject', 'like', 'restore:%')->where('created_at', '<', $cutoff)
+            ->get()->each(fn (AgencySeoTask $t) => $t->update(['status' => $t->status->isOpen() ? \App\Library\AgencySeo\TaskStatus::Superseded : $t->status,
+                'payload' => array_diff_key($t->payload, ['value' => 1]) + ['value' => null], 'proposed_value' => null]));
+
+        return $removed;
+    }
+}

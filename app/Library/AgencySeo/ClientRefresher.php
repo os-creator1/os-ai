@@ -2,6 +2,8 @@
 
 namespace App\Library\AgencySeo;
 
+use App\Library\GbpAutopilot\AutopilotRunner;
+use App\Library\GbpAutopilot\GbpSettings;
 use App\Models\AgencyClientWorkspaceRelationship;
 use App\Models\AgencySeoSnapshot;
 use App\Models\Business;
@@ -34,7 +36,22 @@ final class ClientRefresher
         $package = $this->context->decision((int) $link->agency_workspace_id, (int) $business->id, 'rank_tracking') === Permissions::DISABLED
             ? null : $this->packages->build($link, $business, $facts);
 
-        return $this->planner->plan($business, $facts, $this->links($link, $business), $package);
+        $drafts = $this->planner->plan($business, $facts, $this->links($link, $business), $package);
+
+        return GbpSettings::mode((int) $link->agency_workspace_id, (int) $business->id) === GbpSettings::MANUAL ? self::recommendationsOnly($drafts) : $drafts;
+    }
+
+    /** Manual mode: the same findings, as things for a person to do on Google. Nothing is prepared for sending. */
+    private static function recommendationsOnly(array $drafts): array
+    {
+        foreach ($drafts as &$draft) {
+            if (in_array($draft['action'], ['gbp_item', 'gbp_profile'], true) || ($draft['action'] === 'content' && ($draft['payload']['type'] ?? null) === 'gbp_post')) {
+                $draft = ['action' => 'manual', 'blocked' => true, 'payload' => [],
+                    'evidence' => array_merge($draft['evidence'], ['Manual mode: MotionGrove recommends this but does not send it.'])] + $draft;
+            }
+        }
+
+        return $drafts;
     }
 
     public function sync(AgencyClientWorkspaceRelationship $link, Business $business, array $drafts): array
@@ -55,6 +72,7 @@ final class ClientRefresher
         $this->prepare($agency, $business, $link);
         $facts = $this->facts->gather($business);
         $counts = $this->sync($link, $business, $this->drafts($link, $business, $facts));
+        app(AutopilotRunner::class)->run($agency, $business);
         $health = HealthScore::compute($facts);
 
         // Preset work: give a newly linked client the approved preset, then retry anything it could not set up before.

@@ -115,7 +115,33 @@ final class AgencySeoContext
             return false;
         }
 
+        if (\App\Library\GbpAutopilot\GbpSettings::mode((int) $agencyId, (int) $business->id) === \App\Library\GbpAutopilot\GbpSettings::MANUAL) {
+            return false;
+        }
+        // An item Autopilot approved goes only while its authorization still stands.
+        $task ??= $this->contentTask($item, $business);
+        if (isset($task?->payload['autopilot']) && ! app(\App\Library\GbpAutopilot\Authorizations::class)->stands((int) $task->payload['autopilot'], $business)) {
+            return false;
+        }
+
         return $this->decision((int) $agencyId, (int) $business->id, $post !== null ? 'gbp_post' : (string) ($task->payload['permission'] ?? 'gbp_post')) !== Permissions::DISABLED;
+    }
+
+    /** Was this queue item approved by Autopilot rather than by a person? */
+    public function autopilotApproved(\App\Models\GbpPublishItem $item, Business $business): bool
+    {
+        $task = \App\Models\AgencySeoTask::query()->where('business_id', $business->id)->where('action_type', 'gbp_item')
+            ->where('subject', $item->uid)->latest('id')->first() ?? $this->contentTask($item, $business);
+
+        return isset($task?->payload['autopilot']);
+    }
+
+    private function contentTask(\App\Models\GbpPublishItem $item, Business $business): ?\App\Models\AgencySeoTask
+    {
+        $uid = DB::table('agency_seo_contents')->where('business_id', $business->id)->where('published_ref', 'gbp:'.$item->uid)->value('uid');
+
+        return $uid === null ? null : \App\Models\AgencySeoTask::query()->where('business_id', $business->id)
+            ->where('action_type', 'content')->where('subject', $uid)->latest('id')->first();
     }
 
     /**

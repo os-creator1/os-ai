@@ -55,7 +55,20 @@ final class HttpGbpProfileClient implements GbpProfileClient
         $dates = array_column($body['mediaItems'] ?? [], 'createTime');
         rsort($dates);
 
-        return ['count' => (int) ($body['totalMediaItemCount'] ?? count($body['mediaItems'] ?? [])), 'newest' => $dates[0] ?? null];
+        return ['count' => (int) ($body['totalMediaItemCount'] ?? count($body['mediaItems'] ?? [])), 'newest' => $dates[0] ?? null,
+            'categories' => array_values(array_unique(array_filter(array_map(fn ($m) => $m['locationAssociation']['category'] ?? null, $body['mediaItems'] ?? []))))];
+    }
+
+    public function attributes(string $accessToken, string $location): array
+    {
+        $available = $this->call(fn () => $this->http($accessToken)->get(self::INFO.'attributes', ['parent' => $this->location($location), 'pageSize' => 200]))['attributeMetadata'] ?? [];
+        $set = $this->call(fn () => $this->http($accessToken)->get(self::INFO.$this->location($location).'/attributes'))['attributes'] ?? [];
+
+        return [
+            'available' => array_values(array_map(fn ($a): array => ['name' => (string) ($a['parent'] ?? ''), 'label' => (string) ($a['displayName'] ?? '')],
+                array_filter($available, fn ($a) => ($a['valueType'] ?? '') === 'BOOL' && ! ($a['deprecated'] ?? false)))),
+            'set' => array_values(array_map(fn ($a): string => (string) ($a['name'] ?? ''), $set)),
+        ];
     }
 
     public function category(string $accessToken, string $displayName, string $regionCode): ?string

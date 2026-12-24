@@ -12,6 +12,9 @@ final class GbpReview
         public readonly int $rating,
         public readonly string $comment,
         public readonly bool $hasReply,
+        /** Google's moderation of our reply: PENDING, APPROVED, REJECTED, or null when not reported. */
+        public readonly ?string $replyState = null,
+        public readonly ?string $replyViolation = null,
     ) {
     }
 }

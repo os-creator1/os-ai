@@ -138,6 +138,13 @@ final class FakeGbpProfile implements GbpProfileClient
         $this->links = [];
     }
 
+    public array $attributes = ['available' => [], 'set' => []];
+
+    public function attributes(string $accessToken, string $location): array
+    {
+        return $this->attributes;
+    }
+
     public function media(string $accessToken, string $parent): array
     {
         return ['count' => 3, 'newest' => now()->subYear()->toIso8601String()];

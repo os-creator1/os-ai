@@ -5,6 +5,8 @@ namespace App\Library\GbpPublishing;
 use App\Enums\GoogleBusinessProfile\GoogleConnectionProduct;
 use App\Enums\GoogleBusinessProfile\GoogleOperationType;
 use App\Exceptions\GoogleBusinessProfile\GoogleBusinessProfileProviderException;
+use App\Library\GbpAutopilot\MediaRights;
+use App\Library\GbpAutopilot\ReviewTriage;
 use App\Library\GbpPublishing\Contracts\GbpPublishingClient;
 use App\Library\GoogleBusinessProfile\GoogleBusinessProfileCallBudget;
 use App\Library\GoogleBusinessProfile\GoogleBusinessProfileConnectionManager;
@@ -93,7 +95,7 @@ final class GbpPublisher
         $body = trim((string) $item->body);
 
         return match ($item->kind) {
-            GbpPublishItem::KIND_POST => $body !== '' && mb_strlen($body) <= GbpPublishItem::POST_MAX_CHARS && $item->website_asset_id !== null,
+            GbpPublishItem::KIND_POST => $body !== '' && mb_strlen($body) <= GbpPublishItem::POST_MAX_CHARS && ($item->website_asset_id !== null || $item->topic_type !== 'STANDARD'),
             GbpPublishItem::KIND_REVIEW_REPLY => $body !== '' && strlen($body) <= GbpPublishItem::REPLY_MAX_BYTES && $item->review_resource_name !== null,
             GbpPublishItem::KIND_PHOTO => $item->website_asset_id !== null,
             default => false,
@@ -194,8 +196,26 @@ final class GbpPublisher
 
         $token = null;
         $published = 0;
+        $reviews = null;
 
         foreach ($items as $item) {
+            // A reply replaces whatever is there, so a review someone has since answered on Google is left alone.
+            if ($item->kind === GbpPublishItem::KIND_REVIEW_REPLY) {
+                $reviews ??= collect($this->recentReviews($binding, 50))->keyBy('resourceName');
+                $current = $reviews->get((string) $item->review_resource_name);
+                if ($current?->hasReply) {
+                    GbpPublishItem::query()->whereKey($item->id)->where('status', GbpPublishItem::STATUS_APPROVED)
+                        ->update(['status' => GbpPublishItem::STATUS_REJECTED, 'failure_reason' => 'already_replied', 'updated_at' => $now]);
+
+                    continue;
+                }
+                // Nobody is watching an Autopilot reply go out, so it is only sent over a review we can see is unanswered.
+                if ($current === null && $owner !== null && app(\App\Library\AgencySeo\AgencySeoContext::class)->autopilotApproved($item, $owner)) {
+                    GbpPublishItem::query()->whereKey($item->id)->update(['failure_reason' => 'review_not_seen', 'updated_at' => $now]);
+
+                    continue;
+                }
+            }
             // Claim: a concurrent run cannot send the same item.
             if (GbpPublishItem::query()->whereKey($item->id)->where('status', GbpPublishItem::STATUS_APPROVED)
                 ->update(['status' => GbpPublishItem::STATUS_SENDING, 'updated_at' => $now]) !== 1) {
@@ -269,12 +289,25 @@ final class GbpPublisher
                 throw new GbpItemNotSendable('review_not_on_location');
             }
 
+            if ($item->review_excerpt !== null && ReviewTriage::leaks((string) $item->body, (string) $item->review_excerpt)) {
+                throw new GbpItemNotSendable('reveals_private_data');
+            }
+
             $this->client->replyToReview($token, (string) $item->review_resource_name, trim((string) $item->body));
 
             return '';
         }
 
         $asset = $item->asset;
+        $offer = $item->topic_type === 'STANDARD' ? null : ['topic' => $item->topic_type] + (array) $item->event;
+
+        if ($item->kind === GbpPublishItem::KIND_POST && $offer !== null && $item->website_asset_id === null) {
+            return $this->client->createPost($token, $location, trim((string) $item->body), $item->cta_type, $item->cta_url, null, $offer);
+        }
+
+        if ($asset !== null && in_array((int) $asset->id, MediaRights::excluded((int) $item->business_id), true)) {
+            throw new GbpItemNotSendable('photo_excluded');
+        }
 
         if ($asset === null || $asset->first_published_at === null || (int) $asset->website?->business_id !== (int) $item->business_id) {
             throw new GbpItemNotSendable('photo_unavailable');
@@ -287,7 +320,7 @@ final class GbpPublisher
                 throw new GbpItemNotSendable('photo_not_https');
             }
 
-            return $this->client->createPost($token, $location, trim((string) $item->body), $item->cta_type, $item->cta_url, $url);
+            return $this->client->createPost($token, $location, trim((string) $item->body), $item->cta_type, $item->cta_url, $url, $offer);
         }
 
         $bytes = Storage::disk($asset->disk ?: 'public')->get($asset->path);
@@ -296,7 +329,15 @@ final class GbpPublisher
             throw new GbpItemNotSendable('photo_unavailable');
         }
 
-        return $this->client->uploadPhoto($token, $location, $bytes, (string) $asset->mime_type);
+        // The same picture under another file name is still the same picture.
+        $hash = hash('sha256', $bytes);
+        if (GbpPublishItem::query()->where('business_google_location_id', $item->business_google_location_id)->where('kind', GbpPublishItem::KIND_PHOTO)
+            ->where('content_hash', $hash)->where('status', GbpPublishItem::STATUS_PUBLISHED)->whereKeyNot($item->id)->exists()) {
+            throw new GbpItemNotSendable('duplicate_photo');
+        }
+        GbpPublishItem::query()->whereKey($item->id)->update(['content_hash' => $hash]);
+
+        return $this->client->uploadPhoto($token, $location, $bytes, (string) $asset->mime_type, (string) ($item->media_category ?? 'ADDITIONAL'));
     }
 
     /**

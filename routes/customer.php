@@ -1059,6 +1059,21 @@
         foreach (['approvals', 'clients', 'rankings', 'keywords', 'content', 'reviews', 'reports', 'activity', 'automation', 'presets'] as $screen) {
             Route::get('{workspaceUid}/agency/seo/'.$screen, 'Agency\AgencySeoController@'.$screen)->name('agency.seo.'.$screen);
         }
+        // Google Business Profile Autopilot (docs/seo/GBP-AUTOPILOT.md).
+        Route::get('{workspaceUid}/agency/seo/gbp', 'Agency\AgencyGbpController@index')->name('agency.seo.gbp');
+        Route::get('{workspaceUid}/agency/seo/gbp/{businessUid}', 'Agency\AgencyGbpController@client')->name('agency.seo.gbp.client');
+        Route::middleware('throttle:60,1')->prefix('{workspaceUid}/agency/seo/gbp')->name('agency.seo.gbp.')->group(function () {
+            Route::post('bulk', 'Agency\AgencyGbpController@bulk')->name('bulk');
+            Route::post('defaults', 'Agency\AgencyGbpController@defaults')->name('defaults');
+            Route::post('{businessUid}/settings', 'Agency\AgencyGbpController@settings')->name('settings');
+            Route::post('{businessUid}/authorize', 'Agency\AgencyGbpController@authorizeOperation')->name('authorize');
+            Route::post('{businessUid}/revoke', 'Agency\AgencyGbpController@revoke')->name('revoke');
+            Route::post('{businessUid}/change', 'Agency\AgencyGbpController@change')->name('change');
+            Route::post('{businessUid}/changes/{changeUid}/restore', 'Agency\AgencyGbpController@restore')->name('restore');
+            Route::post('{businessUid}/changes/{changeUid}/acknowledge', 'Agency\AgencyGbpController@acknowledge')->name('acknowledge');
+            Route::post('{businessUid}/offer', 'Agency\AgencyGbpController@offer')->name('offer');
+            Route::post('{businessUid}/media', 'Agency\AgencyGbpController@media')->name('media');
+        });
         Route::get('{workspaceUid}/agency/seo/client/{businessUid}', 'Agency\AgencySeoController@client')->name('agency.seo.client');
         Route::get('{workspaceUid}/agency/seo/client/{businessUid}/patch', 'Agency\AgencySeoController@patch')->name('agency.seo.patch');
         Route::get('{workspaceUid}/agency/seo/client/{businessUid}/report.pdf', 'Agency\AgencySeoConnectionsController@pdf')->name('agency.seo.client.pdf');
@@ -1353,6 +1368,7 @@
             Route::post('/approve', 'Business\GbpPublishingController@approve')->middleware('throttle:30,1')->name('approve');
             Route::post('/reject', 'Business\GbpPublishingController@reject')->middleware('throttle:30,1')->name('reject');
             Route::post('/draft', 'Business\GbpPublishingController@draft')->middleware('throttle:6,1')->name('draft');
+            Route::post('/autopilot/stop', 'Business\GbpPublishingController@stopAutopilot')->middleware('throttle:12,1')->name('autopilot.stop');
             Route::post('/{itemUid}/update', 'Business\GbpPublishingController@update')->middleware('throttle:60,1')->name('update');
         });
 

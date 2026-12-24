@@ -21,16 +21,16 @@ final class FakeGbpPublishingClient implements GbpPublishingClient
 
     private int $sequence = 0;
 
-    public function createPost(string $accessToken, string $location, string $summary, ?string $ctaType, ?string $ctaUrl, ?string $photoUrl): string
+    public function createPost(string $accessToken, string $location, string $summary, ?string $ctaType, ?string $ctaUrl, ?string $photoUrl, ?array $offer = null): string
     {
-        $this->record('createPost', $location, compact('summary', 'ctaType', 'ctaUrl', 'photoUrl'));
+        $this->record('createPost', $location, compact('summary', 'ctaType', 'ctaUrl', 'photoUrl') + ($offer === null ? [] : compact('offer')));
 
         return $location . '/localPosts/' . (++$this->sequence);
     }
 
-    public function uploadPhoto(string $accessToken, string $location, string $bytes, string $mimeType): string
+    public function uploadPhoto(string $accessToken, string $location, string $bytes, string $mimeType, string $category = 'ADDITIONAL'): string
     {
-        $this->record('uploadPhoto', $location, ['bytes' => strlen($bytes), 'mimeType' => $mimeType]);
+        $this->record('uploadPhoto', $location, ['bytes' => strlen($bytes), 'mimeType' => $mimeType, 'category' => $category]);
 
         return $location . '/media/' . (++$this->sequence);
     }
@@ -56,7 +56,8 @@ final class FakeGbpPublishingClient implements GbpPublishingClient
     /** @param  array<string, mixed>  $payload */
     private function record(string $call, string $location, array $payload): void
     {
-        if ($this->failNext !== null) {
+        // failNext stands for a failed write; reads stay answerable so callers' pre-send checks can run.
+        if ($this->failNext !== null && $call !== 'recentReviews') {
             $exception = $this->failNext;
             $this->failNext = null;
 

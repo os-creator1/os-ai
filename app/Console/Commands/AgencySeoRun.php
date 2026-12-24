@@ -19,7 +19,7 @@ use Throwable;
 /** The Agency SEO scheduler entry points: `plan` (queue due clients), `sweep` (retries, verification), `reports`. */
 class AgencySeoRun extends Command
 {
-    protected $signature = 'agency-seo:run {step : plan, sweep, reports, scans or deliver}';
+    protected $signature = 'agency-seo:run {step : plan, sweep, reports, scans, deliver or purge}';
 
     protected $description = 'Agency SEO automation: queue due client refreshes, run due tasks, or prepare monthly reports';
 
@@ -31,6 +31,7 @@ class AgencySeoRun extends Command
             'reports' => $this->done($this->reports().' monthly reports prepared.'),
             'scans' => $this->done(app(GeoSchedule::class)->runDue().' scheduled map scans bought.'),
             'deliver' => $this->done(app(ReportDelivery::class)->deliver().' reports emailed.'),
+            'purge' => $this->done(app(\App\Library\GbpAutopilot\ProfileHistory::class)->purge().' expired Google records removed.'),
             default => self::INVALID,
         };
     }

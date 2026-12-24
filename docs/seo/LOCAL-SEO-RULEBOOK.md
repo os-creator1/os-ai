@@ -312,6 +312,17 @@ deliberately not quoted here.
 * Corrective action: Set or confirm special hours.
 * Source: https://support.google.com/business/answer/3038177
 
+### GBP-REQUEST
+
+* Category: gbp · Priority: normal · Risk: medium · Confidence: high
+* Authority: Google policy · Applies to: All local service businesses · Last reviewed: 2026-12-22
+* Reason: Someone with authority over this client asked for this profile change.
+* Evidence: Google requires the business's specific consent for changes to its profile.
+* Expected benefit: The profile says what the business asked it to say.
+* Required permission: Approval of the change
+* Corrective action: Check the before and after, then approve.
+* Source: https://developers.google.com/my-business/content/policies
+
 ### GBP-APPOINTMENT
 
 * Category: gbp · Priority: normal · Risk: low · Confidence: medium

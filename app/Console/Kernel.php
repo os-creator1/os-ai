@@ -317,6 +317,8 @@
             // Both do nothing without a server switch AND the agency owner's stored authorization.
             $schedule->command('agency-seo:run scans')->dailyAt('04:40')->withoutOverlapping();
             $schedule->command('agency-seo:run deliver')->dailyAt('09:15')->withoutOverlapping();
+            // Google Business Profile content is kept at most 30 days (docs/seo/GBP-AUTOPILOT.md).
+            $schedule->command('agency-seo:run purge')->dailyAt('02:50')->withoutOverlapping();
 
             // Platform Automations: state-based triggers every 15 minutes, and the
             // announcement lifecycle (publish due / expire lapsed) every minute.

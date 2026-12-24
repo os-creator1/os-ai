@@ -22,7 +22,15 @@ interface GbpProfileClient
 
     public function deleteActionLink(string $accessToken, string $name): void;
 
-    /** My Business v4 media.list: @return array{count: int, newest: ?string} */
+    /**
+     * Business Information v1 attributes.list and locations.getAttributes: the yes/no attributes this location may set
+     * and the names of those it has.
+     *
+     * @return array{available: list<array{name: string, label: string}>, set: list<string>}
+     */
+    public function attributes(string $accessToken, string $location): array;
+
+    /** My Business v4 media.list: @return array{count: int, newest: ?string, categories?: list<string>} */
     public function media(string $accessToken, string $parent): array;
 
     /** Business Information v1 categories.list: the resource name ("categories/gcid:…") for an exact display name. */
