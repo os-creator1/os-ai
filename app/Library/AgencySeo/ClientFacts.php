@@ -47,7 +47,7 @@ final class ClientFacts
         $published = $website && $website->status === WebsiteStatus::Published && $website->published_revision_id
             ? $this->content->forRevision((int) $website->id, (int) $website->published_revision_id) : null;
         $sites = $this->staticSites($business);
-        $external = trim((string) $business->website_url) !== '' ? trim((string) $business->website_url) : null;
+        $external = self::siteUrl($business, $sites);
         $type = $sites !== [] ? 'static' : ($published !== null ? 'builder' : ($external !== null ? 'external' : 'none'));
 
         $connection = DB::table('business_google_connections')->where('business_id', $id)
@@ -72,7 +72,7 @@ final class ClientFacts
                 'industry' => $business->industry?->value,
                 'description' => trim((string) $business->description) ?: null,
                 'phone' => trim((string) $business->phone) ?: null,
-                'website_url' => $external,
+                'website_url' => trim((string) $business->website_url) ?: null,
             ],
             'services' => $services,
             'locations' => $locations->map(fn ($l): array => [
@@ -137,6 +137,32 @@ final class ClientFacts
             'article_drafts' => \App\Models\WebsiteArticle::query()->where('business_id', $id)->where('status', 'draft')->where('source', 'ai_draft')
                 ->orderBy('id')->limit(5)->get()->map(fn ($a) => ['uid' => $a->uid, 'title' => $a->title, 'slug' => $a->slug, 'fingerprint' => ArticleFingerprint::of($a)])->all(),
         ];
+    }
+
+    /**
+     * The address of the client's site: the builder website's active primary domain (the address visitors actually see),
+     * else the recorded website, else the domain of the hosted static site that belongs to it. Null when none is live.
+     *
+     * @param  list<string>|null  $sites  static site keys, when already known
+     */
+    public static function siteUrl(Business $business, ?array $sites = null): ?string
+    {
+        $domain = Website::query()->where('business_id', $business->id)->orderByDesc('published_revision_id')->orderBy('id')->first()
+            ?->activePrimaryDomain()?->domain;
+        if (is_string($domain) && $domain !== '') {
+            return 'https://'.$domain;
+        }
+        if (trim((string) $business->website_url) !== '') {
+            return trim((string) $business->website_url);
+        }
+        foreach ($sites ?? app(self::class)->staticSites($business) as $key) {
+            $host = trim((string) (((array) config('site_leads.sites.'.$key.'.hosts'))[0] ?? ''));
+            if ($host !== '') {
+                return 'https://'.$host;
+            }
+        }
+
+        return null;
     }
 
     /** @return list<string> keys of the hosted static sites that resolve to exactly this Business */

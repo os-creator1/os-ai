@@ -65,7 +65,8 @@ final class KeywordResearchRunner
         if ($phrases === [] || $country === null) {
             throw new ExecutionRefused('Add services, a city and a supported country before researching keywords.');
         }
-        $host = parse_url(str_contains((string) $business->website_url, '://') ? (string) $business->website_url : 'https://'.$business->website_url, PHP_URL_HOST);
+        $url = (string) \App\Library\AgencySeo\ClientFacts::siteUrl($business);
+        $host = parse_url(str_contains($url, '://') ? $url : 'https://'.$url, PHP_URL_HOST);
         $domain = $host ? preg_replace('/^www\./', '', strtolower($host)) : null;
         if ($this->context->decision((int) $agency->id, (int) $business->id, 'competitor_monitoring') === Permissions::DISABLED) {
             $domain = null;

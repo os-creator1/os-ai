@@ -302,7 +302,8 @@ class AgencySeoController extends Controller
             'committed' => $presets->committed($id), 'limit' => $presets->limit($id),
             'platformLimit' => Presets::platformLimit(),
             'policy' => $this->context->settings($id)->preset_policy,
-            'preview' => $preview, 'selected' => $input['clients'] ?? [],
+            'preview' => $preview,
+            'selected' => $request->boolean('all') ? $clients->map(fn ($row) => $row['business']->uid)->values()->all() : ($input['clients'] ?? []),
             'isOwner' => $this->context->maySpend(Auth::user(), $agency),
         ]);
     }
