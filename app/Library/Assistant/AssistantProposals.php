@@ -26,6 +26,7 @@ final class AssistantProposals
         ActionTool $tool,
         mixed $rawArgs,
         string $intro,
+        ?string $idempotencyKey = null,
     ): AssistantTurn {
         $registry = app(AssistantToolRegistry::class);
 
@@ -62,7 +63,7 @@ final class AssistantProposals
             'state_fingerprint' => $fingerprint,
             'status' => AssistantActionProposal::PENDING,
             'expires_at' => CarbonImmutable::now()->addMinutes((int) config('assistant.proposal_ttl_minutes')),
-            'idempotency_key' => hash('sha256', 'assistant-proposal|' . Str::uuid()),
+            'idempotency_key' => $idempotencyKey ?? hash('sha256', 'assistant-proposal|' . Str::uuid()),
         ]);
 
         AssistantActionAudit::create([

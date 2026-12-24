@@ -3,7 +3,11 @@
 namespace App\Providers;
 
 use App\Library\Assistant\AssistantToolRegistry;
+use App\Library\Assistant\Insights\GrowthInsightProvider;
+use App\Library\Assistant\Insights\InsightProvider;
 use App\Library\Assistant\Modules;
+use App\Library\Assistant\Owner\OwnerAction;
+use App\Library\Assistant\Owner\OwnerActionRegistry;
 use Illuminate\Support\ServiceProvider;
 
 /**
@@ -31,6 +35,10 @@ class AssistantServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->tag(self::MODULES, Modules\AssistantToolProvider::TAG);
+        $this->app->tag([GrowthInsightProvider::class], InsightProvider::TAG);
+
+        // Platform-owner actions live apart from the customer registry; the owner app tags its own.
+        $this->app->singleton(OwnerActionRegistry::class, fn ($app): OwnerActionRegistry => new OwnerActionRegistry($app->tagged(OwnerAction::TAG)));
 
         $this->app->singleton(AssistantToolRegistry::class, function ($app): AssistantToolRegistry {
             $reads = [];

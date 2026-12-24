@@ -131,7 +131,7 @@ final class UpdateContactTool extends BaseAction implements ReversibleAction
         // A field that was empty before cannot be blanked by this tool, so it is left out of the undo.
         $previous = array_filter($details['previous'] ?? [], fn ($v) => $v !== '');
 
-        return $previous === [] ? null : [self::KEY, ['contact' => $this->contactOrRefuse($context, (string) $resolved['contact_uid'])->phone] + $previous];
+        return $previous === [] ? null : [self::KEY, ['contact' => (string) $this->contactOrRefuse($context, (string) $resolved['contact_uid'])->phone] + $previous];
     }
 
     private function current(Contacts $contact, string $field): string

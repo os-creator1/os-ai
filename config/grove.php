@@ -26,9 +26,4 @@ return [
     // A lower monthly model-spend ceiling per Business than the AI route budgets, in micro-USD. 0 = no extra cap.
     'business_monthly_cap_microusd' => (int) env('GROVE_BUSINESS_MONTHLY_CAP_MICROUSD', 0),
 
-    'rate_limits' => [
-        'messages_per_minute' => 20,
-        'actions_per_minute' => 30,
-        'files_per_minute' => 5,
-    ],
 ];

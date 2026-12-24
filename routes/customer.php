@@ -1931,6 +1931,31 @@
             Route::post('/assistant/proposals/{proposalUid}/decline', 'Business\AssistantController@decline')->middleware('throttle:20,1')->name('assistant.decline');
         });
 
+        // Grove AI API (docs/ai/GROVE-AI-CONTRACT.md). Off unless GROVE_API_ENABLED; BusinessScoped for view-as.
+        Route::prefix('{workspaceUid}/businesses/{businessUid}/grove')->name('businesses.grove.')->group(function () {
+            Route::get('/capabilities', 'Business\GroveController@capabilities')->middleware('throttle:60,1')->name('capabilities');
+            Route::post('/reads/{tool}', 'Business\GroveController@read')->middleware('throttle:60,1')->name('reads');
+            Route::get('/conversations', 'Business\GroveController@conversations')->middleware('throttle:60,1')->name('conversations.index');
+            Route::get('/conversations/{conversationUid}', 'Business\GroveController@conversation')->middleware('throttle:60,1')->name('conversations.show');
+            Route::delete('/conversations/{conversationUid}', 'Business\GroveController@deleteConversation')->middleware('throttle:20,1')->name('conversations.destroy');
+            Route::post('/messages', 'Business\GroveController@message')->middleware('throttle:20,1')->name('messages');
+            Route::post('/actions', 'Business\GroveController@prepare')->middleware('throttle:30,1')->name('actions.prepare');
+            Route::get('/actions/{actionUid}', 'Business\GroveController@show')->middleware('throttle:120,1')->name('actions.show');
+            Route::post('/actions/{actionUid}/confirm', 'Business\GroveController@confirm')->middleware('throttle:30,1')->name('actions.confirm');
+            Route::post('/actions/{actionUid}/cancel', 'Business\GroveController@cancel')->middleware('throttle:30,1')->name('actions.cancel');
+            Route::post('/actions/{actionUid}/undo', 'Business\GroveController@undo')->middleware('throttle:30,1')->name('actions.undo');
+            Route::get('/plans/{planUid}', 'Business\GroveController@plan')->middleware('throttle:60,1')->name('plans.show');
+            Route::post('/plans/{planUid}/resume', 'Business\GroveController@resumePlan')->middleware('throttle:20,1')->name('plans.resume');
+            Route::post('/plans/{planUid}/cancel', 'Business\GroveController@cancelPlan')->middleware('throttle:20,1')->name('plans.cancel');
+            Route::post('/files', 'Business\GroveController@upload')->middleware('throttle:5,1')->name('files');
+            Route::get('/memory', 'Business\GroveController@memories')->middleware('throttle:60,1')->name('memory.index');
+            Route::post('/memory', 'Business\GroveController@storeMemory')->middleware('throttle:20,1')->name('memory.store');
+            Route::patch('/memory/{memoryUid}', 'Business\GroveController@updateMemory')->middleware('throttle:20,1')->name('memory.update');
+            Route::delete('/memory/{memoryUid}', 'Business\GroveController@destroyMemory')->middleware('throttle:20,1')->name('memory.destroy');
+            Route::get('/recommendations', 'Business\GroveController@recommendations')->middleware('throttle:30,1')->name('recommendations');
+            Route::get('/usage', 'Business\GroveController@usage')->middleware('throttle:60,1')->name('usage');
+        });
+
         Route::prefix('{workspaceUid}/businesses/{businessUid}/conversations')->name('businesses.conversations.')->group(function () {
             Route::get('/', 'ChatBoxController@index')->name('index');
             Route::get('/new', 'ChatBoxController@new')->name('new');
