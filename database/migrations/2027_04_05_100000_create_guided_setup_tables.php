@@ -51,6 +51,15 @@ return new class extends Migration {
             $table->json('answers')->nullable();
             $table->json('skipped')->nullable();
             $table->json('results')->nullable();
+            // Per-connection state: attempts, last outcome, chosen to skip.
+            $table->json('connections')->nullable();
+            // Agency drafts: who the client is and what they do, as typed by the agency.
+            $table->string('client_email', 191)->nullable()->index();
+            $table->string('business_type', 40)->nullable();
+            // The owner's explicit opt-in to the paid AI pass for this setup.
+            $table->boolean('ai_reading_opt_in')->default(false);
+            // "Not now" on the Home reminder.
+            $table->timestamp('dismissed_at')->nullable();
             $table->unsignedInteger('version')->default(0);
             $table->timestamp('started_at')->nullable();
             $table->timestamp('configured_at')->nullable();
@@ -129,11 +138,51 @@ return new class extends Migration {
             $table->index(['name', 'created_at']);
             $table->index(['session_id', 'name']);
         });
+
+        // Bytes we hold only for this setup: a logo to preview, or an upload waiting to be read. Kept in the database
+        // so that deleting the setup (or the account) removes them with it.
+        Schema::create('guided_setup_files', function (Blueprint $table) {
+            $table->id();
+            $table->uuid('uid')->unique();
+            $table->foreignId('session_id')->constrained('guided_setup_sessions')->cascadeOnDelete();
+            $table->foreignId('source_id')->nullable()->constrained('guided_setup_sources')->cascadeOnDelete();
+            $table->string('kind', 16);
+            $table->string('mime', 60);
+            $table->string('name', 190)->nullable();
+            $table->mediumText('bytes_base64');
+            $table->unsignedInteger('width')->nullable();
+            $table->unsignedInteger('height')->nullable();
+            $table->string('source_url', 2048)->nullable();
+            $table->string('content_hash', 64);
+            $table->timestamps();
+            $table->index(['session_id', 'kind']);
+        });
+
+        // How this Business wants to be paid, only as its owner confirmed it.
+        Schema::create('business_payment_preferences', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('business_id')->unique()->constrained('businesses')->cascadeOnDelete();
+            $table->foreignId('confirmed_by_user_id')->nullable()->constrained('users')->nullOnDelete();
+            $table->string('deposit_type', 10);
+            $table->unsignedTinyInteger('deposit_percent')->nullable();
+            $table->unsignedBigInteger('deposit_amount_minor')->nullable();
+            $table->char('currency_code', 3);
+            $table->string('balance_due', 20)->nullable();
+            $table->unsignedSmallInteger('balance_days_before')->nullable();
+            $table->text('payment_terms')->nullable();
+            $table->text('invoice_notes')->nullable();
+            $table->text('cancellation_terms')->nullable();
+            $table->string('tax_note', 500)->nullable();
+            $table->timestamp('confirmed_at');
+            $table->timestamps();
+        });
     }
 
     public function down(): void
     {
-        foreach (['events', 'artifacts', 'messages', 'suggestions', 'sources', 'sessions', 'agency_templates', 'batches'] as $name) {
+        Schema::dropIfExists('business_payment_preferences');
+
+        foreach (['files', 'events', 'artifacts', 'messages', 'suggestions', 'sources', 'sessions', 'agency_templates', 'batches'] as $name) {
             Schema::dropIfExists('guided_setup_'.$name);
         }
     }

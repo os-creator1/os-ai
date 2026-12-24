@@ -7,8 +7,11 @@ use App\Enums\Automation\Workflow\WorkflowVersionState;
 use App\Enums\Documents\DocumentTemplateType;
 use App\Library\Automation\Workflow\WorkflowDraftService;
 use App\Library\Calendar\BookingTypeManager;
+use App\Library\CustomFields\CustomFieldDefinitionManager;
+use App\Library\CustomFields\FormFieldMapping;
 use App\Library\Documents\Templates\DocumentTemplateService;
 use App\Library\Forms\FormManager;
+use App\Library\GuidedSetup\Finance\PaymentPreferences;
 use App\Library\GuidedSetup\Playbooks\Playbook;
 use App\Library\GuidedSetup\SuggestionStore;
 use App\Library\Seo\SeoKeywordManager;
@@ -19,6 +22,7 @@ use App\Models\AutomationWorkflowVersion;
 use App\Models\BookingType;
 use App\Models\Business;
 use App\Models\CrmPipeline;
+use App\Models\CustomFieldDefinition;
 use App\Models\DocumentTemplate;
 use App\Models\Form;
 use App\Models\GuidedSetupSession;
@@ -44,6 +48,7 @@ final class SalesSetup
         private readonly DocumentTemplateService $documents,
         private readonly SeoKeywordManager $keywords,
         private readonly WebsiteStarterDraftService $websites,
+        private readonly CustomFieldDefinitionManager $customFields,
     ) {
     }
 
@@ -56,8 +61,7 @@ final class SalesSetup
                     ['key' => 'name', 'label' => 'Your name', 'type' => 'text', 'required' => true, 'contact_name' => true],
                     ['key' => 'email', 'label' => 'Email', 'type' => 'email', 'required' => true],
                     ['key' => 'phone', 'label' => 'Phone', 'type' => 'phone', 'required' => true],
-                    ['key' => 'event_date', 'label' => 'Preferred date', 'type' => 'date', 'required' => false],
-                    ...$playbook->inquiry,
+                    ...$this->connectedQuestions($business, $playbook),
                 ];
                 $pipeline = CrmPipeline::query()->forBusiness($business)->whereNull('archived_at')->orderBy('position')->first();
 
@@ -72,6 +76,43 @@ final class SalesSetup
             });
 
         return StepResult::counted((int) $created, (int) ! $created, 'quote form', 'No quote form.');
+    }
+
+    /**
+     * The industry's questions, each saving its answer to the matching contact field. A field the owner already
+     * defined differently (another type, other choices) is left alone and the question simply isn't connected.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function connectedQuestions(Business $business, Playbook $playbook): array
+    {
+        return array_map(function (array $question) use ($business): array {
+            $definition = $this->contactField($business, $question['maps_to'] ?? null);
+            unset($question['maps_to']);
+
+            if ($definition !== null && in_array($definition->type, FormFieldMapping::compatibleTypes($question['type']), true)) {
+                $choices = array_map(fn (array $o) => mb_strtolower($o['label']), $definition->optionList());
+                $missing = array_filter($question['options'] ?? [], fn (string $o) => ! in_array(mb_strtolower($o), $choices, true));
+
+                if (! $definition->fieldType()->hasOptions() || $missing === []) {
+                    $question['custom_field_uid'] = $definition->uid;
+                }
+            }
+
+            return $question;
+        }, $playbook->inquiry);
+    }
+
+    private function contactField(Business $business, ?string $label): ?CustomFieldDefinition
+    {
+        return $label === null ? null : $this->customFields->forBusiness($business)
+            ->first(fn (CustomFieldDefinition $d) => mb_strtolower($d->label) === mb_strtolower($label));
+    }
+
+    /** "[[Venue]]" -> that field's merge token, or a plain bracketed blank when the Business has no such field. */
+    private function merged(Business $business, string $text): string
+    {
+        return (string) preg_replace_callback('/\[\[([^\]]+)\]\]/', fn (array $m) => $this->contactField($business, $m[1])?->token() ?? '['.mb_strtolower($m[1]).']', $text);
     }
 
     public function appointmentTypes(User $actor, GuidedSetupSession $session, Business $business, Playbook $playbook): array
@@ -111,9 +152,9 @@ final class SalesSetup
                     'shortcut' => $message['shortcut'],
                     'sms_enabled' => true,
                     'email_enabled' => true,
-                    'sms_body' => $message['sms'],
+                    'sms_body' => $this->merged($business, $message['sms']),
                     'email_subject' => $message['subject'],
-                    'email_body' => $message['email'],
+                    'email_body' => $this->merged($business, $message['email']),
                 ], (int) $actor->id));
             $isNew ? $created++ : $kept++;
         }
@@ -158,7 +199,7 @@ final class SalesSetup
             'new_inquiry' => ['New inquiry follow-up', WorkflowTriggerType::FormSubmitted, $formId === null ? [] : ['form_id' => $formId], [
                 ['send_email', ['subject' => 'Thanks for contacting {{business.name}}', 'body' => "Hi {{contact.first_name}},\n\nThanks for reaching out. We have your request and will reply soon.\n\n{{business.name}}"]],
                 ['wait', ['mode' => 'duration', 'amount' => 48, 'unit' => 'hours']],
-                ['internal_notification', ['message' => 'Follow up with this inquiry if you have not heard back.']],
+                ['internal_notification', ['message' => $this->followUpReminder($business)]],
             ]],
             'won_thank_you' => ['Thank you after booking', WorkflowTriggerType::OpportunityWon, [], [
                 ['send_email', ['subject' => 'You are booked with {{business.name}}', 'body' => "Hi {{contact.first_name}},\n\nThank you for booking with us.\n\n{{business.name}}"]],
@@ -193,6 +234,15 @@ final class SalesSetup
         return StepResult::counted($created, $kept, 'follow-up workflow draft', 'Follow-ups need the quote form first.');
     }
 
+    private function followUpReminder(Business $business): string
+    {
+        $details = collect(['Event date', 'Wedding date', 'Preferred date', 'Venue'])
+            ->map(fn (string $label) => ($field = $this->contactField($business, $label)) === null ? null : $label.': '.$field->token())
+            ->filter()->implode(', ');
+
+        return 'Follow up with {{contact.first_name}} if you have not heard back.'.($details === '' ? '' : ' '.$details);
+    }
+
     /**
      * A service agreement template made only of the Business's own confirmed wording. Where the owner has not said,
      * the draft says so in brackets; no legal term is invented.
@@ -219,8 +269,13 @@ final class SalesSetup
 
         $deposit = $this->suggestions->accepted($session, 'policy.deposit')->first()?->value;
         $cancellation = $this->suggestions->accepted($session, 'policy.cancellation')->first()?->value['text'] ?? null;
+        // Terms the owner saved on the payment form win over anything read from a website.
+        $preferences = app(PaymentPreferences::class);
+        $saved = $preferences->for($business);
+        $cancellation = $saved?->cancellation_terms ?? $cancellation;
 
         $depositText = match (true) {
+            $saved !== null => trim(implode(' ', array_filter([$preferences->sentence($saved), $saved->payment_terms, $saved->tax_note]))),
             $deposit === null => '[Say whether a deposit is required, how much, and when it is due.]',
             ($deposit['required'] ?? true) === false => 'No deposit is required.',
             isset($deposit['percent']) => "A deposit of {$deposit['percent']}% is required to confirm the booking. [Add when the balance is due and whether the deposit can be refunded.]",

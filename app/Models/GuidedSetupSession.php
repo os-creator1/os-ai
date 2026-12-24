@@ -30,6 +30,9 @@ class GuidedSetupSession extends Model
         'answers' => 'array',
         'skipped' => 'array',
         'results' => 'array',
+        'connections' => 'array',
+        'ai_reading_opt_in' => 'boolean',
+        'dismissed_at' => 'datetime',
         'started_at' => 'datetime',
         'configured_at' => 'datetime',
         'activated_at' => 'datetime',
@@ -50,6 +53,11 @@ class GuidedSetupSession extends Model
     public function messages(): \Illuminate\Database\Eloquent\Relations\HasMany
     {
         return $this->hasMany(GuidedSetupMessage::class, 'session_id')->orderBy('id');
+    }
+
+    public function files(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(GuidedSetupFile::class, 'session_id')->orderBy('id');
     }
 
     public function business(): \Illuminate\Database\Eloquent\Relations\BelongsTo

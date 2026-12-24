@@ -173,6 +173,16 @@ class GuidedSetupFlowTest extends TestCase
         $this->assertSame(['Classic Package', 'Deluxe Package'], CatalogItem::query()->where('business_id', $business->id)->orderBy('name')->pluck('name')->all());
         $this->assertSame(1, CrmPipeline::query()->forBusiness($business)->count());
         $form = Form::query()->where('business_id', $business->id)->firstOrFail();
+
+        // Every industry question saves into its contact field, and the templates use the same fields.
+        $fields = CustomFieldDefinition::query()->where('business_id', $business->id)->get()->keyBy('label');
+        $mapped = collect($form->currentVersion()->fields)->pluck('custom_field_uid', 'label')->filter();
+        foreach (['Event date' => 'Event date', 'Start time' => 'Start time', 'How many hours?' => 'Duration (hours)', 'Venue' => 'Venue', 'How many guests?' => 'Guest count', 'Which booth are you interested in?' => 'Booth type', 'Backdrop preference' => 'Backdrop', 'Anything else you would like?' => 'Additional services'] as $question => $field) {
+            $this->assertSame($fields[$field]->uid, $mapped[$question] ?? null, $question);
+        }
+        $snippet = MessageSnippet::query()->where('business_id', $business->id)->where('shortcut', 'confirm')->firstOrFail();
+        $this->assertStringContainsString($fields['Event date']->token(), $snippet->sms_body);
+        $this->assertStringContainsString($fields['Venue']->token(), $snippet->sms_body);
         $this->assertNotSame('active', $form->lifecycle_state->value);
         $this->assertFalse((bool) BookingType::query()->whereIn('business_location_id', $business->locations()->pluck('id'))->firstOrFail()->is_active);
         $this->assertSame(0, AutomationWorkflow::query()->where('business_id', $business->id)->whereNotNull('published_version_id')->count());

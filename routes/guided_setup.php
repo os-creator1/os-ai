@@ -6,6 +6,8 @@
  */
 
 use App\Http\Controllers\Customer\GuidedSetup\AgencyGuidedSetupController as Agency;
+use App\Http\Controllers\Customer\GuidedSetup\DocumentTermsController;
+use App\Http\Controllers\Customer\GuidedSetup\SetupExtrasController as Extras;
 use App\Http\Controllers\Customer\GuidedSetup\GuidedSetupController as Setup;
 use App\Http\Middleware\EnsureGuidedSetupEnabled;
 use Illuminate\Support\Facades\Route;
@@ -19,6 +21,20 @@ Route::middleware(EnsureGuidedSetupEnabled::class)->group(function () {
             Route::get('/', [Setup::class, 'show'])->name('show');
             Route::get('/panel', [Setup::class, 'panel'])->name('panel');
             Route::post('/claim', [Setup::class, 'claim'])->name('claim');
+            Route::get('/connections/return', [Extras::class, 'connectionReturn'])->name('connections.return');
+            Route::get('/logo/{file}', [Extras::class, 'logoPreview'])->whereUuid('file')->name('logo.preview');
+
+            Route::middleware('throttle:30,1')->group(function () {
+                Route::post('/connections/{connection}', [Extras::class, 'connect'])->name('connections.start');
+                Route::post('/connections/{connection}/skip', [Extras::class, 'connectionSkip'])->name('connections.skip');
+                Route::post('/connections/{connection}/property', [Extras::class, 'connectionProperty'])->name('connections.property');
+                Route::post('/logo/fetch', [Extras::class, 'logoFetch'])->name('logo.fetch');
+                Route::post('/logo', [Extras::class, 'logoUpload'])->name('logo.upload');
+                Route::post('/branding', [Extras::class, 'branding'])->name('branding');
+                Route::post('/payment-terms', [Extras::class, 'paymentTerms'])->name('payment-terms');
+                Route::post('/ai-reading', [Extras::class, 'aiReading'])->name('ai-reading');
+                Route::post('/dismiss', [Extras::class, 'dismiss'])->name('dismiss');
+            });
 
             Route::middleware('throttle:60,1')->group(function () {
                 Route::post('/message', [Setup::class, 'message'])->name('message');
@@ -41,6 +57,9 @@ Route::middleware(EnsureGuidedSetupEnabled::class)->group(function () {
             });
         });
     });
+
+    Route::post('workspaces/{workspaceUid}/businesses/{businessUid}/documents/{documentUid}/saved-terms', [DocumentTermsController::class, 'apply'])
+        ->middleware('throttle:30,1')->name('guided-setup.documents.saved-terms');
 
     Route::prefix('workspaces/{workspaceUid}/agency/setup')->name('guided-setup.agency.')->group(function () {
         Route::get('/', [Agency::class, 'index'])->name('index');

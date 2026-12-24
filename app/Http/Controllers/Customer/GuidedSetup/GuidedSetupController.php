@@ -354,6 +354,8 @@ class GuidedSetupController extends Controller
             'staleSources' => $sources->filter(fn ($s) => $this->discovery->isStale($s))->pluck('id')->all(),
             'working' => $working,
             'connections' => collect($connections)->keyBy('key'),
+            'branding' => $session->business === null ? null : app(\App\Library\GuidedSetup\Branding\BrandingSetup::class)->options($session),
+            'paymentTerms' => $session->business === null ? null : app(\App\Library\GuidedSetup\Finance\PaymentPreferences::class)->for($session->business),
             'checklist' => $session->configured_at !== null ? app(ActivationChecklist::class)->build($user, $session) : null,
             'percent' => $progress->percent($session),
             'playbook' => app(PlaybookRegistry::class)->find($session->playbook_key),

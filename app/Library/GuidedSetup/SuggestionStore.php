@@ -89,9 +89,9 @@ final class SuggestionStore
     }
 
     /** @return Collection<int, GuidedSetupSuggestion> everything not rejected */
-    public function live(GuidedSetupSession $session): Collection
+    public function live(GuidedSetupSession $session, ?string $field = null): Collection
     {
-        return $session->suggestions()->where('status', '!=', self::REJECTED)->get();
+        return $session->suggestions()->where('status', '!=', self::REJECTED)->when($field !== null, fn ($q) => $q->where('field_key', $field))->get();
     }
 
     /** @return Collection<int, GuidedSetupSuggestion> what the owner has accepted: the only thing setup uses */

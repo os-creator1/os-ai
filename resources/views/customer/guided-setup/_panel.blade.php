@@ -27,7 +27,7 @@
                             <div class="d-flex mb-1 {{ $message->role === 'user' ? 'justify-content-end' : '' }}">
                                 <div class="gs-bubble rounded p-1 {{ $message->role === 'user' ? 'bg-primary text-white' : 'border' }}"><span class="gs-text">{{ $message->body }}</span>
                                     @if($message->kind === 'connection' && ($card = $connections->get($message->payload['connection'] ?? '')) && $card['url'] && $card['status'] !== 'connected')
-                                        <div class="mt-50"><a class="btn btn-sm btn-primary" href="{{ $card['url'] }}" target="_blank" rel="noopener">Open secure {{ $card['title'] }} screen</a></div>
+                                        <form class="mt-50" method="POST" action="{{ $action('connections.start', ['connection' => $card['key']]) }}">@csrf<button class="btn btn-sm btn-primary">Connect {{ $card['title'] }}</button></form>
                                     @endif
                                 </div>
                             </div>
@@ -125,7 +125,7 @@
             </div>
 
             {{-- What to read --}}
-            <div class="card">
+            <div class="card" id="gs-share">
                 <div class="card-body">
                     <h4 class="card-title">Share what you have</h4>
                     <form method="POST" action="{{ $action('website') }}" data-setup-form class="d-flex gap-50 mb-1">
@@ -153,7 +153,7 @@
                             @if(($connections['google_profile']['status'] ?? '') === 'connected')
                                 <form method="POST" action="{{ $action('google-profile') }}" data-setup-form>@csrf<button class="btn btn-outline-primary btn-sm">Read my Google Business Profile</button></form>
                             @elseif($connections['google_profile']['url'] ?? null)
-                                <a href="{{ $connections['google_profile']['url'] }}" target="_blank" rel="noopener">Connect Google Business Profile</a>
+                                <a href="#gs-connections">Connect Google Business Profile</a>
                             @endif
                         </div>
                     @endif
@@ -185,6 +185,12 @@
             @endif
 
             @include('customer.guided-setup._cards')
+
+            @if($business)
+                @include('customer.guided-setup._branding')
+                @include('customer.guided-setup._payments')
+                @include('customer.guided-setup._connections')
+            @endif
 
             <div class="card">
                 <div class="card-body">

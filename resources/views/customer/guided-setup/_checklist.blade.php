@@ -61,27 +61,7 @@
             </ul>
         @endif
 
-        <h5 class="mt-1">Connections — each needs your sign-in</h5>
-        <ul class="list-unstyled mb-1">
-            @foreach($checklist['connections'] as $item)
-                <li class="border-top py-50 d-flex flex-wrap justify-content-between gap-50">
-                    <span><strong>{{ $item['title'] }}</strong>
-                        @if($item['cost'])<span class="badge bg-light-warning">Costs money</span>@endif
-                        <span class="d-block small text-muted">{{ $item['about'] }} {{ $item['cost'] }}</span>
-                        @if(in_array($item['key'], ['analytics', 'search_console'], true))<span class="d-block small text-muted">{{ $item['message'] }}</span>@endif
-                    </span>
-                    <span>
-                        @if($item['status'] === 'connected')
-                            <span class="badge bg-light-success">Connected</span>
-                        @elseif($item['url'])
-                            <a class="btn btn-sm btn-outline-primary" href="{{ $item['url'] }}" target="_blank" rel="noopener">{{ in_array($item['key'], ['analytics', 'search_console'], true) ? 'Open tracking' : 'Connect' }}</a>
-                        @else
-                            <span class="badge bg-light-secondary">Not in your plan</span>
-                        @endif
-                    </span>
-                </li>
-            @endforeach
-        </ul>
+        <p class="small mb-1"><a href="#gs-connections">Connect your email, calendar, payments and more</a></p>
 
         @unless($setup->activated_at)
             <form method="POST" action="{{ $action('finish') }}" data-setup-form>@csrf<button class="btn btn-success">Finish setup</button></form>

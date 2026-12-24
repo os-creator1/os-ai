@@ -5,8 +5,11 @@ namespace App\Library\GuidedSetup\Connections;
 use App\Enums\Calendar\ExternalCalendarConnectionState;
 use App\Enums\Documents\StripeConnectionStatus;
 use App\Enums\Entitlement\PlatformFeature;
+use App\Enums\GoogleBusinessProfile\GoogleConnectionProduct;
 use App\Enums\GoogleBusinessProfile\GoogleConnectionState;
+use App\Library\AgencySeo\Google\GoogleSeoClient;
 use App\Library\Entitlement\EntitlementManager;
+use App\Models\Business;
 use App\Models\BusinessEmailAccount;
 use App\Models\BusinessGoogleConnection;
 use App\Models\BusinessMessagingNumber;
@@ -15,6 +18,7 @@ use App\Models\ExternalCalendarConnection;
 use App\Models\GuidedSetupSession;
 use App\Models\User;
 use App\Models\WebsiteDomain;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 
 /**
@@ -31,12 +35,29 @@ final class ConnectionGuide
         'analytics' => ['Google Analytics', 'See how many people visit your website.', '/\b(analytics|ga4)\b/i', null],
         'search_console' => ['Search Console', 'See the searches that bring people to your website.', '/\b(search console)\b/i', null],
         'payments' => ['Stripe payments', 'Take deposits and invoice payments online.', '/\b(stripe|payments?|take (card|money)|get paid)\b/i', 'Stripe charges a fee on each payment.'],
-        'phone' => ['Phone and texting', 'A business number for calls and text messages.', '/\b(phone|calls?|calling|text(ing)?|sms|messaging|number)\b/i', 'Numbers, calls and texts are paid from your plan and usage balance. Nothing is bought until you confirm it on that screen.'],
+        'phone' => ['Business phone and calling', 'A business number people can call, and calls from your contacts screen.', '/\b(phone|calls?|calling|number)\b/i', 'Numbers and calls are paid from your plan and usage balance. Nothing is bought until you confirm it on that screen.'],
+        'sms' => ['Text messaging', 'Send and receive texts from your business number.', '/\b(text(s|ing)?|sms|messaging)\b/i', 'Texts are paid from your plan and usage balance. Nothing is bought until you confirm it on that screen.'],
         'domain' => ['Your domain', 'Use your own web address for your website.', '/\b(domain|web address)\b/i', 'Domain names have a yearly price, shown before you buy.'],
     ];
 
-    public function __construct(private readonly EntitlementManager $entitlements)
+    public function __construct(private readonly EntitlementManager $entitlements, private readonly GoogleSeoClient $google)
     {
+    }
+
+    /**
+     * Search Console and Analytics use the same Google connector an agency uses. Connected means signed in and a
+     * property chosen; without the platform's Google client the old tracking screen is all there is.
+     *
+     * @return array{0: bool, 1: bool, 2: ?string}
+     */
+    private function googleData(Business $business, string $product, \Closure $to, array $params, bool &$selfServe): array
+    {
+        $signedIn = BusinessGoogleConnection::query()->where('business_id', $business->id)->where('product', $product)
+            ->where('state', GoogleConnectionState::Active->value)->exists();
+        $chosen = $signedIn && DB::table('seo_google_properties')->where('business_id', $business->id)->where('product', $product)->exists();
+        $selfServe = $this->google->configured();
+
+        return [$chosen, $signedIn && ! $chosen, $to('customer.workspaces.businesses.website.tracking.index', $params)];
     }
 
     /** @return list<string> the connections a message asks for, for example "Connect my email" */
@@ -73,7 +94,7 @@ final class ConnectionGuide
     public function card(User $actor, GuidedSetupSession $session, string $key): array
     {
         [$title, $about, , $cost] = self::CONNECTIONS[$key];
-        $card = ['key' => $key, 'title' => $title, 'about' => $about, 'cost' => $cost, 'status' => 'needs_business', 'url' => null,
+        $card = ['key' => $key, 'title' => $title, 'about' => $about, 'cost' => $cost, 'status' => 'needs_business', 'url' => null, 'self_serve' => false,
             'message' => "Let's build your account first, then you can connect {$title}."];
         $business = $session->business;
 
@@ -84,44 +105,50 @@ final class ConnectionGuide
         $params = ['workspaceUid' => $business->workspace->uid, 'businessUid' => $business->uid];
         $to = fn (string $route, array $p = []) => Route::has($route) ? route($route, $p) : null;
         $entitled = fn (string $feature) => $this->entitlements->decide($business->workspace, $business, $feature, (int) $actor->id)->allowed;
+        // [connected, started but not finished, where to do it]
+        $rows = fn (\Illuminate\Support\Collection $rows, \Closure $active) => [$rows->contains($active), $rows->isNotEmpty()];
+        $numbers = fn () => BusinessMessagingNumber::query()->whereHas('identity', fn ($q) => $q->where('business_id', $business->id))->get();
+        $note = null;
+        $selfServe = false;
 
-        [$connected, $url] = match ($key) {
-            'email' => [
-                BusinessEmailAccount::query()->where('business_id', $business->id)->get()->contains(fn ($a) => $a->state?->value === 'active'),
-                $to('customer.workspaces.businesses.email.show', $params),
-            ],
-            'calendar' => [
-                ExternalCalendarConnection::query()->where('user_id', $actor->id)->where('state', ExternalCalendarConnectionState::Active->value)->exists(),
-                $to('customer.calendar-connection.show'),
-            ],
-            'google_profile' => [
-                BusinessGoogleConnection::query()->where('business_id', $business->id)->where('state', GoogleConnectionState::Active->value)->exists(),
-                $entitled(PlatformFeature::GoogleBusinessProfileModule->value) ? $to('customer.workspaces.businesses.gbp.index', $params) : null,
-            ],
-            'payments' => [
-                BusinessStripeConnection::query()->where('business_id', $business->id)->where('status', StripeConnectionStatus::Active->value)->exists(),
-                $entitled(PlatformFeature::PaymentsContracts->value) ? $to('customer.workspaces.businesses.payments.connect.show', $params) : null,
-            ],
-            'phone' => [
-                BusinessMessagingNumber::query()->whereHas('identity', fn ($q) => $q->where('business_id', $business->id))->where('status', 'active')->exists(),
-                $to('customer.workspaces.businesses.text-messaging.show', $params),
-            ],
-            'domain' => [
-                WebsiteDomain::query()->whereHas('website', fn ($q) => $q->where('business_id', $business->id))->where('status', 'active')->exists(),
-                $to('customer.workspaces.businesses.website.domains.index', $params),
-            ],
-            // There is no owner-facing Google connection for these yet; the website's tracking screen is what exists.
-            'analytics', 'search_console' => [false, $to('customer.workspaces.businesses.website.tracking.index', $params)],
+        [$connected, $partial, $url] = match ($key) {
+            'email' => [...$rows(BusinessEmailAccount::query()->where('business_id', $business->id)->get(), fn ($a) => $a->state?->value === 'active'),
+                $to('customer.workspaces.businesses.email.show', $params)],
+            'calendar' => [...$rows(ExternalCalendarConnection::query()->where('user_id', $actor->id)->get(), fn ($c) => $c->state === ExternalCalendarConnectionState::Active),
+                $to('customer.calendar-connection.show')],
+            'google_profile' => [...$rows(BusinessGoogleConnection::query()->where('business_id', $business->id)->where('product', GoogleConnectionProduct::BusinessProfile->value)->get(), fn ($c) => $c->state === GoogleConnectionState::Active),
+                $entitled(PlatformFeature::GoogleBusinessProfileModule->value) ? $to('customer.workspaces.businesses.gbp.index', $params) : null],
+            'payments' => [...$rows(BusinessStripeConnection::query()->where('business_id', $business->id)->get(), fn ($c) => $c->status === StripeConnectionStatus::Active),
+                $entitled(PlatformFeature::PaymentsContracts->value) ? $to('customer.workspaces.businesses.payments.connect.show', $params) : null],
+            'phone', 'sms' => [...$rows($numbers(), fn ($n) => ($n->status->value ?? $n->status) === 'active'),
+                $to('customer.workspaces.businesses.text-messaging.show', $params)],
+            'domain' => [...$rows(WebsiteDomain::query()->whereHas('website', fn ($q) => $q->where('business_id', $business->id))->get(), fn ($d) => ($d->status->value ?? $d->status) === 'active'),
+                $to('customer.workspaces.businesses.website.domains.index', $params)],
+            'analytics', 'search_console' => $this->googleData($business, $key, $to, $params, $selfServe),
         };
 
+        if ($key === 'phone' && ! config('messaging.voice.customer_calls.enabled') && ! config('messaging.voice.inbound.enabled')) {
+            $note = 'Calling isn\'t switched on for this platform yet.';
+            $url = $connected ? $url : null;
+        }
+
         $card['url'] = $url;
-        $card['status'] = $connected ? 'connected' : ($url === null ? 'unavailable' : 'not_connected');
+        $card['self_serve'] = $selfServe;
+        $card['status'] = match (true) {
+            $connected => 'connected',
+            $url === null => 'unavailable',
+            $partial => 'partial',
+            default => 'not_connected',
+        };
         $card['message'] = match (true) {
+            $note !== null => $note,
             $connected => "{$title} is already connected.",
             $url === null => "{$title} isn't part of your current plan.",
-            $key === 'analytics' => 'You can add your Google Analytics ID on your website\'s tracking screen. A direct Google sign-in for Analytics is not available yet.',
-            $key === 'search_console' => 'Search Console can\'t be connected by your own sign-in yet. If an agency manages your SEO, they connect it for you.',
-            default => "Open the secure {$title} screen to connect. Come back here when you're done.",
+            $partial && $selfServe => 'Signed in. Choose which '.($key === 'analytics' ? 'property' : 'site').' to use.',
+            $partial => "{$title} was started but isn't finished.",
+            ! $selfServe && $key === 'analytics' => 'You can add your Google Analytics ID on your website\'s tracking screen. Google sign-in for Analytics isn\'t set up on this platform yet.',
+            ! $selfServe && $key === 'search_console' => 'Google sign-in for Search Console isn\'t set up on this platform yet.',
+            default => "Sign in on the secure {$title} screen. You'll be brought back here.",
         };
 
         return $card;
