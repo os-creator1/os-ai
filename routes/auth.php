@@ -174,8 +174,8 @@
             Route::patch('account/update', 'AccountController@update')->name('account.update');
             Route::post('account/appearance', 'AppearanceController@update')->middleware('throttle:60,1')->name('account.appearance');
             // AI workspace (config/ai_workspace.php): the person's Classic / AI choice and the command bar's list.
-            Route::post('account/workspace-mode', '\\App\\Http\\Controllers\\Customer\\AiWorkspace\\WorkspaceModeController@update')->middleware('throttle:30,1')->name('account.workspace-mode');
-            Route::get('workspace/commands', '\\App\\Http\\Controllers\\Customer\\AiWorkspace\\CommandController@index')->middleware('throttle:60,1')->name('workspace.commands');
+            Route::post('account/workspace-mode', '\\App\\Http\\Controllers\\Customer\\AiWorkspace\\WorkspaceModeController@update')->middleware('throttle:30,1,aiw-mode')->name('account.workspace-mode');
+            Route::get('workspace/commands', '\\App\\Http\\Controllers\\Customer\\AiWorkspace\\CommandController@index')->middleware('throttle:60,1,aiw-commands')->name('workspace.commands');
             Route::post('account/update-information', 'AccountController@updateInformation')->name('account.update_information');
 
             Route::post('account/change-password', 'AccountController@changePassword')->name('account.change.password');

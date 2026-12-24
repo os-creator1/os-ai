@@ -57,6 +57,12 @@
             });
     };
 
+    /** The server's own explanation, from either shape it uses: {error:{message}} or {message}. */
+    AIW.serverMessage = function (res) {
+        var b = (res && res.body) || {};
+        return (b.error && b.error.message) || b.message || null;
+    };
+
     AIW.uuid = function () {
         if (window.crypto && window.crypto.randomUUID) { return window.crypto.randomUUID(); }
         return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {

@@ -46,19 +46,26 @@ list is built from the context View-as has already narrowed.
 
 ### Session 1 — Grove AI (`docs/ai/GROVE-AI-CONTRACT.md`, PR #890)
 
-Only the contract document existed when this was built. The client follows it and is **not verified
-against running Grove code**. Until Grove is installed, the existing Ask MotionGrove routes are used.
+Checked once against Session 1's implementation at `5f60d48c` (merged with this branch in a scratch
+copy, not committed): AI Home picks up `/grove`, and capabilities, conversations, prepare, confirm,
+refusals, messages, file upload and recommendations answered in the shapes the client reads. Undo and
+plan progress were matched by reading the code, not exercised. The browser UI has not been run
+against a live Grove, and no real model was called. Until Grove is installed, the existing Ask
+MotionGrove routes are used.
 
 The client switches to `/grove` only when a route named `customer.workspaces.businesses.grove.*`
-exists **and** `config('grove.api_enabled')` is true (the key name is an assumption; confirm it).
+exists **and** `config('grove.api_enabled')` (`GROVE_API_ENABLED`) is true.
 
-To confirm with Session 1 before relying on it:
+Open with Session 1:
 
-1. `POST /messages` receives an additive `context: {type, uid}` from a record page. It is a hint;
-   Grove must authorize it, or ignore it. The contract does not list this field.
-2. `payload.blocks` (see [COMPONENTS.md](COMPONENTS.md)) has no producer yet. Proposals, facts,
-   links, plans and file upload use shapes that are in the contract.
-3. `GET /recommendations` has no defined response shape and is not called.
+1. `POST /messages` is sent an extra `context: {type, uid}` from a record page. Grove currently ignores
+   it. The question itself names the record.
+2. `payload.blocks` (see [COMPONENTS.md](COMPONENTS.md)) has no producer. Proposals, facts, links, plans
+   and file upload use Grove's real shapes.
+3. `GET /recommendations` is not called: AI Home shows Home's own list, which is what Grove's default
+   provider returns. Call it once another `InsightProvider` exists.
+4. Grove's `throttle:N,1` routes have no prefix, so they share one per-user counter: ordinary requests
+   can use up the 5-per-minute upload limit and return `429`.
 
 Grove-only features (undo, registered actions in the command bar, file import, plan progress,
 edited drafts) stay hidden on the current assistant.

@@ -6,14 +6,14 @@ set with `textContent`; links and buttons accept same-origin URLs only.
 ## Status words
 
 `suggested`, `drafted` (also `handed_off`), `pending`→Waiting for approval, `authorized`/`queued`,
-`executing`→Running, `completed`, `failed`, `stale`/`declined`/`expired`→Cancelled.
+`executing`→Running, plan steps `waiting`→Suggested, `proposed`→Waiting for approval, `done`→Completed, `completed`, `failed`, `stale`/`declined`/`expired`→Cancelled.
 
 ## Message
 
 `{uid, role, kind, body, payload, proposal}`. `kind`: `error` shows a failure card (retry when
 `payload.retryable`), `notice` is collapsed, `limit` may carry `payload.upgrade`, `outcome` is not
 repeated. `payload`: `title`, `facts[{label,value}]`, `limitations[]`, `links[{label,url}]`,
-`plan{uid,title,steps[{title,status}]}`, `suggestions[]`, `options[]`, `blocks[]`.
+`plan{uid,title?,status,steps[{title,status}]}`, `suggestions[]`, `options[]`, `blocks[]`.
 
 ## Proposal (approval)
 

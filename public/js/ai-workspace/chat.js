@@ -22,11 +22,12 @@
         var enc = encodeURIComponent;
 
         function outcome(res) {
-            if (res.body && res.body.proposal) { return { proposal: res.body.proposal }; }
+            // A preview that is still waiting after an answer needs that answer said, or nothing seems to happen.
+            if (res.body && res.body.proposal) { return { proposal: res.body.proposal, note: res.body.proposal.status === 'pending' ? res.body.message : null }; }
             if (res.status === 409) { return { error: res.body && res.body.state === 'token_mismatch' ? 'This preview changed. Reload the conversation to see the current one.' : 'This is already being handled — check again in a moment.' }; }
             if (res.status === 401 || res.status === 403 || res.status === 404) { return { error: LOST }; }
             if (res.status === 429) { return { error: 'Too many requests. Wait a moment and try again.' }; }
-            return { error: UNREACHED };
+            return { error: (res.status === 422 && AIW.serverMessage(res)) || UNREACHED };
         }
 
         function act(url, body) {
@@ -129,7 +130,7 @@
                     var proposal = res.body && (res.body.proposal || (res.body.preview ? res.body : null));
                     if (res.ok && proposal) { thread.appendChild(wrap('assistant', [UI.proposal(proposal, api)])); toEnd(); return; }
                     var errors = res.body && res.body.errors;
-                    say(errors ? Object.keys(errors).map(function (k) { return errors[k][0]; }).join(' ') : ((res.body && res.body.message) || 'That could not be prepared. Nothing was changed.'));
+                    say(errors ? Object.keys(errors).map(function (k) { return errors[k][0]; }).join(' ') : (AIW.serverMessage(res) || 'That could not be prepared. Nothing was changed.'));
                 }, function () { say(UNREACHED); });
             };
         }
@@ -352,7 +353,7 @@
             UI.confirmDialog({ title: 'Delete this conversation?', lines: [], recipients: [], cost: null, effects: ['Its messages are removed. Anything already done stays done.'], confirmLabel: 'Delete' }, function () {
                 api.remove(uid).then(function (res) {
                     if (res.ok) { fresh(); return; }
-                    say((res.body && res.body.message) || 'It could not be deleted. Nothing was removed.');
+                    say(AIW.serverMessage(res) || 'It could not be deleted. Nothing was removed.');
                 }, function () { say(UNREACHED); });
             });
         }
@@ -375,7 +376,7 @@
             toEnd();
             api.upload(f).then(function (res) {
                 holder.remove();
-                if (!res.ok || !res.body) { say((res.body && res.body.message) || 'That file could not be read. Use a .csv or .xlsx file.'); return; }
+                if (!res.ok || !res.body) { say(AIW.serverMessage(res) || 'That file could not be read. Use a .csv or .xlsx file.'); return; }
                 thread.appendChild(wrap('assistant', [UI.csvImport(res.body, handlers)]));
                 toEnd();
             }, function () { holder.remove(); say(UNREACHED); });

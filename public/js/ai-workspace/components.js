@@ -19,7 +19,7 @@
     };
     // The server's own proposal and step states, mapped onto the eight words the customer sees.
     var FROM_SERVER = {
-        suggested: 'suggested', drafted: 'drafted', handed_off: 'drafted', pending: 'approval', approval: 'approval',
+        suggested: 'suggested', waiting: 'suggested', proposed: 'approval', drafted: 'drafted', handed_off: 'drafted', pending: 'approval', approval: 'approval',
         waiting_approval: 'approval', authorized: 'authorized', queued: 'authorized', executing: 'running', running: 'running',
         completed: 'completed', done: 'completed', failed: 'failed', stale: 'cancelled', declined: 'cancelled',
         expired: 'cancelled', cancelled: 'cancelled'
@@ -106,7 +106,8 @@
         var box = card('plan', plan.title || 'Plan', [el('ol', { class: 'aiw-steps' }, steps.map(function (s) {
             return el('li', {}, [el('span', { text: s.title || s.label || s.tool }), UI.pill(s.status)]);
         }))]);
-        var open = steps.some(function (s) { return ['approval', 'authorized', 'running'].indexOf(UI.statusKey(s.status)) !== -1; });
+        var open = plan.status !== 'cancelled' && plan.status !== 'completed'
+            && steps.some(function (s) { return ['suggested', 'approval', 'authorized', 'running'].indexOf(UI.statusKey(s.status)) !== -1; });
         if (open && onCancel) {
             box.appendChild(el('button', { type: 'button', class: 'btn btn-sm btn-outline-secondary', text: 'Cancel remaining steps', onclick: onCancel }));
         }
@@ -204,7 +205,7 @@
 
     /** An uploaded CSV/XLSX (GROVE §6): what was found, how columns map, and a button that only asks for a preview. */
     UI.csvImport = function (file, handlers) {
-        var FIELDS = [['', 'Do not import'], ['phone', 'Phone'], ['first_name', 'First name'], ['last_name', 'Last name'], ['email', 'Email'], ['company', 'Company']];
+        var FIELDS = [['', 'Do not import'], ['phone', 'Phone'], ['first_name', 'First name'], ['last_name', 'Last name'], ['full_name', 'Full name'], ['email', 'Email'], ['company', 'Company']];
         var selects = {};
         var mapping = file.suggested_mapping || {};
         var box = card('csv-preview', file.name, [el('p', { class: 'aiw-muted', text: file.rows + ' rows found. Nothing has been imported.' })]);
@@ -318,7 +319,7 @@
                     result.textContent = verb === 'confirm' ? 'Sending your approval…' : 'Cancelling…';
                     if (!result.parentNode) { box.insertBefore(result, row); }
                     actions[verb](current).then(function (outcome) {
-                        draw(outcome.proposal || current, outcome.error, !!outcome.error);
+                        draw(outcome.proposal || current, outcome.error || outcome.note, !!outcome.error);
                     });
                 };
                 ok.addEventListener('click', function () {
@@ -331,9 +332,15 @@
             var view = link({ url: current.resultUrl, label: current.status === 'handed_off' ? 'Review it' : 'View it' }, 'btn btn-sm btn-outline-secondary');
             if (view && (current.status === 'completed' || current.status === 'handed_off')) { row.appendChild(view); }
             if (current.canUndo && actions.undo) {
-                row.appendChild(el('button', { type: 'button', class: 'btn btn-sm btn-outline-secondary', 'data-role': 'aiw-undo', text: 'Undo', onclick: function () {
-                    actions.undo(current).then(function (outcome) { if (outcome.error) { draw(current, outcome.error, true); } });
-                } }));
+                var undo = el('button', { type: 'button', class: 'btn btn-sm btn-outline-secondary', 'data-role': 'aiw-undo', text: 'Undo', onclick: function () {
+                    undo.disabled = true;
+                    actions.undo(current).then(function (outcome) {
+                        if (outcome.error) { draw(current, outcome.error, true); return; }
+                        // Undoing is a new action with its own preview and confirmation.
+                        box.parentNode.insertBefore(UI.proposal(outcome.proposal, actions), box.nextSibling);
+                    });
+                } });
+                row.appendChild(undo);
             }
             box.appendChild(row);
         }
