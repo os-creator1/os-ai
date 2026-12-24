@@ -280,7 +280,8 @@ final class SalesSetup
             ($deposit['required'] ?? true) === false => 'No deposit is required.',
             isset($deposit['percent']) => "A deposit of {$deposit['percent']}% is required to confirm the booking. [Add when the balance is due and whether the deposit can be refunded.]",
             isset($deposit['amount_minor']) => 'A deposit of '.number_format($deposit['amount_minor'] / 100, 2).' '.$business->currency_code.' is required to confirm the booking. [Add when the balance is due and whether the deposit can be refunded.]',
-            default => (string) ($deposit['text'] ?? '[Describe your deposit terms.]'),
+            mb_strlen(trim((string) ($deposit['text'] ?? ''))) >= 12 => (string) $deposit['text'],
+            default => 'A deposit is required to confirm the booking. [Say how much, when it is due and whether it can be refunded.]',
         };
 
         return [

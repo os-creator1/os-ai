@@ -102,7 +102,6 @@ final class DiscoveryRunner
 
                 if ($scan !== null) {
                     $text = $this->ocr->read($scan->bytes(), $scan->mime);
-                    $scan->delete();
 
                     if ($text === null) {
                         $this->fail($session, $source, 'no_text');
@@ -124,6 +123,7 @@ final class DiscoveryRunner
                 }
 
                 $this->suggestions->merge($session, $source, $result['facts']);
+                $session->files()->where('kind', 'scan')->where('source_id', $source->id)->delete();
                 $source->refresh()->update(['status' => 'ready', 'error_code' => null, 'body' => $result['body'], 'meta' => $result['meta'] ?: null]);
                 $this->events->record($session, 'source_read', ['type' => $source->type, 'facts' => count($result['facts'])]);
             } catch (ExternalSiteException $e) {

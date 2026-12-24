@@ -138,4 +138,24 @@ class GuidedSetupConnectionTest extends TestCase
         $this->get(route('customer.agency.seo.google.callback', ['state' => $query['state'], 'code' => 'abc']))->assertNotFound();
         $this->assertNotSame(GoogleConnectionState::Active, BusinessGoogleConnection::query()->where('business_id', $business->id)->where('product', 'search_console')->first()->state);
     }
+
+    public function test_a_linked_client_never_sees_or_uses_the_agencys_google_sign_in(): void
+    {
+        [, $business, $workspace] = $this->owner();
+        $session = $this->startSetup($business->uid);
+        [$agencyOwner, , $agency] = $this->owner(WorkspacePlanTier::Agency, 'Agency');
+        \App\Models\AgencyClientWorkspaceRelationship::query()->create([
+            'agency_workspace_id' => $agency->id, 'client_workspace_id' => $workspace->id, 'status' => 'active',
+            'created_by_user_id' => $agencyOwner->user_id, 'agency_access_enabled' => true, 'agency_billing_enabled' => false,
+        ]);
+        BusinessGoogleConnection::query()->create(['business_id' => $business->id, 'product' => GoogleConnectionProduct::SearchConsole,
+            'state' => GoogleConnectionState::Active, 'connected_by_user_id' => $agencyOwner->user_id]);
+        $this->actingAs($business->customer->user);
+
+        $this->get($this->url($session, 'show'))->assertOk()->assertSee('Your agency looks after Search Console for you.');
+        $this->post($this->url($session, 'connections.property', ['connection' => 'search_console']), [])->assertSessionHas('guided_setup_problem');
+        $this->post($this->url($session, 'connections.start', ['connection' => 'search_console']))->assertSessionHas('guided_setup_problem');
+        $this->assertSame(GoogleConnectionState::Active, BusinessGoogleConnection::query()->first()->state);
+        $this->assertEmpty($session->fresh()->connections['search_console']['properties'] ?? []);
+    }
 }

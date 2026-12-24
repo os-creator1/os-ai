@@ -30,6 +30,10 @@ class DocumentTermsController extends CustomerBaseController
         $input = $request->validate(['event_date' => ['nullable', 'date_format:Y-m-d'], 'expected_lock_version' => ['nullable', 'integer', 'min:1']]);
         $version = $document->versions()->where('state', 'draft')->first() ?? abort(404);
 
+        if (! empty($version->content['payment_plan']) && ! $request->boolean('replace')) {
+            return back()->with(['status' => 'error', 'message' => 'This draft already has a payment plan. Tick "Replace it" to use your saved terms instead.']);
+        }
+
         try {
             $preferences->applyToDocument($documents, $document, (int) $version->total_minor, $input['event_date'] ?? null, isset($input['expected_lock_version']) ? (int) $input['expected_lock_version'] : null);
         } catch (ValidationException $e) {
@@ -38,6 +42,11 @@ class DocumentTermsController extends CustomerBaseController
             return back()->with(['status' => 'error', 'message' => $e->getMessage()]);
         }
 
-        return back()->with(['status' => 'success', 'message' => 'Your saved payment terms were added to this draft.']);
+        $plan = $version->refresh()->content['payment_plan'] ?? [];
+        $note = isset($plan['deposit_minor'])
+            ? ' The deposit is '.number_format($plan['deposit_minor'] / 100, 2).' '.$document->currency_code.'. If you change the lines, apply your terms again.'
+            : '';
+
+        return back()->with(['status' => 'success', 'message' => 'Your saved payment terms were added to this draft.'.$note]);
     }
 }

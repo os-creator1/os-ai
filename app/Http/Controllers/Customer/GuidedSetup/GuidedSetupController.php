@@ -238,7 +238,8 @@ class GuidedSetupController extends Controller
         $row = $setup->sources()->where('uid', $source)->firstOrFail();
 
         if ($row->status === 'failed' || $this->discovery->isStale($row)) {
-            $row->update(['status' => 'pending', 'error_code' => null]);
+            // updated_at moves even when nothing else does, so the retry shows as running again.
+            $row->forceFill(['status' => 'pending', 'error_code' => null, 'updated_at' => now()])->save();
             \App\Jobs\GuidedSetup\ReadGuidedSetupSources::dispatch($setup->id)->onQueue((string) config('guided_setup.queue'))->afterCommit();
         }
 
@@ -407,7 +408,7 @@ class GuidedSetupController extends Controller
                 $input = $request->validate(['name' => ['required', 'string', 'max:100'], 'price' => ['nullable', 'numeric', 'min:0', 'max:9999999'], 'description' => ['nullable', 'string', 'max:1000']]);
 
                 return ['name' => $input['name'], 'price_minor' => isset($input['price']) ? (int) round($input['price'] * 100) : null,
-                    'symbol' => null, 'from' => (bool) ($value['from'] ?? false), 'description' => (string) ($input['description'] ?? '')];
+                    'symbol' => isset($input['price']) && (int) round($input['price'] * 100) !== ($value['price_minor'] ?? null) ? null : ($value['symbol'] ?? null), 'from' => (bool) ($value['from'] ?? false), 'description' => (string) ($input['description'] ?? '')];
             })(),
             'service' => ['name' => $request->validate(['name' => ['required', 'string', 'max:100']])['name']],
             'faq' => $request->validate(['question' => ['required', 'string', 'max:200'], 'answer' => ['required', 'string', 'max:900']]),

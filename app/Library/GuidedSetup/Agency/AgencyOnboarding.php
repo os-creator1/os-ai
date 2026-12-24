@@ -141,11 +141,11 @@ final class AgencyOnboarding
             }
 
             if (! empty($defaults['cancellation'])) {
-                $this->suggestions->state($session, 'policy.cancellation', '', ['text' => $defaults['cancellation']]);
+                $this->suggestions->propose($session, 'policy.cancellation', ['text' => $defaults['cancellation']], "Suggested by your agency. Check it's your policy.");
             }
 
             if (! empty($defaults['deposit'])) {
-                $this->suggestions->state($session, 'policy.deposit', '', ['required' => true, 'text' => $defaults['deposit']]);
+                $this->suggestions->propose($session, 'policy.deposit', ['required' => true, 'text' => $defaults['deposit']], "Suggested by your agency. Check it's your policy.");
             }
 
             $this->events->record($session, 'started', ['agency' => true], (int) $actor->id);

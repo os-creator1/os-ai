@@ -59,7 +59,7 @@ class SetupExtrasController extends Controller
         return $this->attempt($setup, 'gs-connections', function () use ($request, $setup, $connection, $flow, $sync) {
             $property = (string) $request->input('property');
             $property === ''
-                ? $flow->loadProperties($setup, $connection)
+                ? $flow->loadProperties(Auth::user(), $setup, $connection)
                 : $flow->chooseProperty($this->user(), $setup, $connection, mb_substr($property, 0, 255), $sync);
         });
     }

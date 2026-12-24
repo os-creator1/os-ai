@@ -104,6 +104,8 @@ class GuidedSetupOcrTest extends TestCase
         $this->post($url, ['kind' => 'document', 'file' => UploadedFile::fake()->createWithContent('blank.png', (string) ob_get_clean())])->assertRedirect();
 
         $this->assertSame('no_text', $session->sources()->firstOrFail()->error_code);
-        $this->assertSame(0, $session->files()->count());
+        // The picture is kept, so "Try again" reads it again rather than reading nothing and reporting success.
+        $this->post(route('customer.guided-setup.retry', ['session' => $session->uid, 'source' => $session->sources()->firstOrFail()->uid]));
+        $this->assertSame(['failed', 'no_text'], [$session->sources()->firstOrFail()->status, $session->sources()->firstOrFail()->error_code]);
     }
 }

@@ -96,7 +96,7 @@ final class ConnectionFlow
         $this->events->record($session, 'connection_'.$outcome, ['connection' => $key]);
 
         if ($outcome === 'partial' && $card['self_serve']) {
-            $this->loadProperties($session, $key);
+            $this->loadProperties($actor, $session, $key);
         }
 
         $message = match ($outcome) {
@@ -159,8 +159,14 @@ final class ConnectionFlow
         return redirect()->route('customer.guided-setup.connections.return', ['session' => $session->uid]);
     }
 
-    public function loadProperties(GuidedSetupSession $session, string $key): void
+    public function loadProperties(User $actor, GuidedSetupSession $session, string $key): void
     {
+        $card = $this->card($actor, $session, $key);
+
+        if (! $card['self_serve'] || $card['status'] !== 'partial') {
+            throw new InvalidArgumentException('There is nothing to choose for that connection.');
+        }
+
         try {
             $list = array_slice($this->google->properties($session->business, GoogleConnectionProduct::from($key)), 0, 50);
             $this->remember($session, $key, ['properties' => $list, 'error' => null]);

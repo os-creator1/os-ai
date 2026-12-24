@@ -40,7 +40,8 @@ final class ConnectionGuide
         'domain' => ['Your domain', 'Use your own web address for your website.', '/\b(domain|web address)\b/i', 'Domain names have a yearly price, shown before you buy.'],
     ];
 
-    public function __construct(private readonly EntitlementManager $entitlements, private readonly GoogleSeoClient $google)
+    public function __construct(private readonly EntitlementManager $entitlements, private readonly GoogleSeoClient $google,
+        private readonly \App\Library\AgencySeo\AgencySeoContext $agencies,)
     {
     }
 
@@ -50,11 +51,21 @@ final class ConnectionGuide
      *
      * @return array{0: bool, 1: bool, 2: ?string}
      */
-    private function googleData(Business $business, string $product, \Closure $to, array $params, bool &$selfServe): array
+    private function googleData(Business $business, string $product, int $actorId, \Closure $to, array $params, bool &$selfServe): array
     {
-        $signedIn = BusinessGoogleConnection::query()->where('business_id', $business->id)->where('product', $product)
-            ->where('state', GoogleConnectionState::Active->value)->exists();
-        $chosen = $signedIn && DB::table('seo_google_properties')->where('business_id', $business->id)->where('product', $product)->exists();
+        // An agency signs in with its own Google account for its clients. That account's property list is the
+        // agency's, so a linked client never sees or uses it here.
+        if ($this->agencies->agencyFor($business) !== null) {
+            $reading = DB::table('seo_google_properties')->where('business_id', $business->id)->where('product', $product)->exists();
+
+            return [$reading, false, null];
+        }
+
+        $connection = BusinessGoogleConnection::query()->where('business_id', $business->id)->where('product', $product)
+            ->where('state', GoogleConnectionState::Active->value)->first();
+        $chosen = $connection !== null && DB::table('seo_google_properties')->where('business_id', $business->id)->where('product', $product)->exists();
+        // Only the person who signed in may pick from what their account can see; anyone else signs in themselves.
+        $signedIn = $connection !== null && ($chosen || (int) $connection->connected_by_user_id === $actorId);
         $selfServe = $this->google->configured();
 
         return [$chosen, $signedIn && ! $chosen, $to('customer.workspaces.businesses.website.tracking.index', $params)];
@@ -124,7 +135,7 @@ final class ConnectionGuide
                 $to('customer.workspaces.businesses.text-messaging.show', $params)],
             'domain' => [...$rows(WebsiteDomain::query()->whereHas('website', fn ($q) => $q->where('business_id', $business->id))->get(), fn ($d) => ($d->status->value ?? $d->status) === 'active'),
                 $to('customer.workspaces.businesses.website.domains.index', $params)],
-            'analytics', 'search_console' => $this->googleData($business, $key, $to, $params, $selfServe),
+            'analytics', 'search_console' => $this->googleData($business, $key, (int) $actor->id, $to, $params, $selfServe),
         };
 
         if ($key === 'phone' && ! config('messaging.voice.customer_calls.enabled') && ! config('messaging.voice.inbound.enabled')) {
@@ -143,6 +154,7 @@ final class ConnectionGuide
         $card['message'] = match (true) {
             $note !== null => $note,
             $connected => "{$title} is already connected.",
+            $url === null && in_array($key, ['analytics', 'search_console'], true) && $this->agencies->agencyFor($business) !== null => "Your agency looks after {$title} for you.",
             $url === null => "{$title} isn't part of your current plan.",
             $partial && $selfServe => 'Signed in. Choose which '.($key === 'analytics' ? 'property' : 'site').' to use.',
             $partial => "{$title} was started but isn't finished.",

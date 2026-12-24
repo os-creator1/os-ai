@@ -17,7 +17,7 @@ final class ReadGuidedSetupSources implements ShouldQueue
 
     public int $tries = 1;
 
-    public int $timeout = 180;
+    public int $timeout = 300;
 
     public function __construct(public readonly int $sessionId)
     {

@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\Route;
 Route::middleware(EnsureGuidedSetupEnabled::class)->group(function () {
     Route::prefix('setup')->name('guided-setup.')->group(function () {
         Route::get('/', [Setup::class, 'index'])->name('index');
-        Route::post('/start', [Setup::class, 'start'])->middleware('throttle:20,1')->name('start');
+        Route::post('/start', [Setup::class, 'start'])->middleware('throttle:20,1,gs-start')->name('start');
 
         Route::prefix('{session}')->whereUuid('session')->group(function () {
             Route::get('/', [Setup::class, 'show'])->name('show');
@@ -24,7 +24,7 @@ Route::middleware(EnsureGuidedSetupEnabled::class)->group(function () {
             Route::get('/connections/return', [Extras::class, 'connectionReturn'])->name('connections.return');
             Route::get('/logo/{file}', [Extras::class, 'logoPreview'])->whereUuid('file')->name('logo.preview');
 
-            Route::middleware('throttle:30,1')->group(function () {
+            Route::middleware('throttle:30,1,gs-extras')->group(function () {
                 Route::post('/connections/{connection}', [Extras::class, 'connect'])->name('connections.start');
                 Route::post('/connections/{connection}/skip', [Extras::class, 'connectionSkip'])->name('connections.skip');
                 Route::post('/connections/{connection}/property', [Extras::class, 'connectionProperty'])->name('connections.property');
@@ -36,7 +36,7 @@ Route::middleware(EnsureGuidedSetupEnabled::class)->group(function () {
                 Route::post('/dismiss', [Extras::class, 'dismiss'])->name('dismiss');
             });
 
-            Route::middleware('throttle:60,1')->group(function () {
+            Route::middleware('throttle:60,1,gs-answers')->group(function () {
                 Route::post('/message', [Setup::class, 'message'])->name('message');
                 Route::post('/answer', [Setup::class, 'answer'])->name('answer');
                 Route::post('/skip', [Setup::class, 'skip'])->name('skip');
@@ -48,7 +48,7 @@ Route::middleware(EnsureGuidedSetupEnabled::class)->group(function () {
             });
 
             // Reading a website or a file is the expensive part.
-            Route::middleware('throttle:12,1')->group(function () {
+            Route::middleware('throttle:12,1,gs-reading')->group(function () {
                 Route::post('/website', [Setup::class, 'website'])->name('website');
                 Route::post('/files', [Setup::class, 'files'])->name('files');
                 Route::post('/google-profile', [Setup::class, 'googleProfile'])->name('google-profile');
@@ -59,12 +59,12 @@ Route::middleware(EnsureGuidedSetupEnabled::class)->group(function () {
     });
 
     Route::post('workspaces/{workspaceUid}/businesses/{businessUid}/documents/{documentUid}/saved-terms', [DocumentTermsController::class, 'apply'])
-        ->middleware('throttle:30,1')->name('guided-setup.documents.saved-terms');
+        ->middleware('throttle:30,1,gs-terms')->name('guided-setup.documents.saved-terms');
 
     Route::prefix('workspaces/{workspaceUid}/agency/setup')->name('guided-setup.agency.')->group(function () {
         Route::get('/', [Agency::class, 'index'])->name('index');
 
-        Route::middleware('throttle:20,1')->group(function () {
+        Route::middleware('throttle:20,1,gs-agency')->group(function () {
             Route::post('/templates', [Agency::class, 'template'])->name('templates.store');
             Route::post('/drafts', [Agency::class, 'draft'])->name('drafts.store');
             Route::post('/import', [Agency::class, 'import'])->name('import');

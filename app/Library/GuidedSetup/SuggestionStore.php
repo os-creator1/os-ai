@@ -35,6 +35,13 @@ final class SuggestionStore
     /** @param list<Fact> $facts */
     public function merge(GuidedSetupSession $session, GuidedSetupSource $source, array $facts): int
     {
+        return \Illuminate\Support\Facades\Cache::lock('guided-setup-merge:'.$session->id, 30)
+            ->block(10, fn () => $this->mergeLocked($session, $source, $facts));
+    }
+
+    /** @param list<Fact> $facts */
+    private function mergeLocked(GuidedSetupSession $session, GuidedSetupSource $source, array $facts): int
+    {
         $best = [];
 
         foreach ($facts as $fact) {
@@ -106,6 +113,15 @@ final class SuggestionStore
         return GuidedSetupSuggestion::updateOrCreate(
             ['session_id' => $session->id, 'field_key' => $field, 'item_key' => in_array($field, self::SINGLE, true) ? '' : $item],
             ['value' => $value, 'status' => self::EDITED, 'confidence' => Fact::HIGH, 'source_id' => null, 'evidence' => 'You told us'],
+        );
+    }
+
+    /** Something a third party proposed. LOW, so it is decided one by one and never accepted in bulk. */
+    public function propose(GuidedSetupSession $session, string $field, array $value, string $evidence): GuidedSetupSuggestion
+    {
+        return GuidedSetupSuggestion::updateOrCreate(
+            ['session_id' => $session->id, 'field_key' => $field, 'item_key' => ''],
+            ['value' => $value, 'status' => self::SUGGESTED, 'confidence' => Fact::LOW, 'source_id' => null, 'evidence' => mb_substr($evidence, 0, 500)],
         );
     }
 

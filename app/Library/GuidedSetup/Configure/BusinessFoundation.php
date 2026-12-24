@@ -122,7 +122,8 @@ final class BusinessFoundation
             $change[$column] = $value;
         }
 
-        if (blank($business->website_url) && $session->website_url !== null) {
+        if (blank($business->website_url) && $session->website_url !== null
+            && $session->sources()->where('type', 'website')->where('status', 'ready')->exists()) {
             $change['website_url'] = $session->website_url;
         }
 
