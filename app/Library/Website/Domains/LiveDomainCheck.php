@@ -2,6 +2,9 @@
 
 namespace App\Library\Website\Domains;
 
+use App\Library\Website\Blog\WebsiteBlogRenderer;
+use App\Library\Website\Blog\WebsiteBlogSurface;
+use App\Library\Website\Seo\WebsiteCrawlFiles;
 use App\Models\WebsiteDomain;
 use App\Models\WebsiteRevision;
 
@@ -12,7 +15,7 @@ use App\Models\WebsiteRevision;
  */
 final class LiveDomainCheck
 {
-    public function __construct(private readonly HttpsProbe $https) {}
+    public function __construct(private readonly HttpsProbe $https, private readonly WebsiteBlogRenderer $blog) {}
 
     /** @return array{pages: int, files: int, form_pages: int, failures: list<string>} */
     public function run(WebsiteDomain $domain): array
@@ -85,16 +88,29 @@ final class LiveDomainCheck
             }
         }
 
+        // The same list the site itself builds from: pages hidden from search are rightly absent, and with nothing
+        // indexable there is no sitemap and no Sitemap line at all.
+        $expected = WebsiteCrawlFiles::indexableUrls(
+            $domain->domain,
+            $snapshot,
+            $this->blog->sitemapUrls($domain->website, WebsiteBlogSurface::custom($domain->website, $domain->domain)),
+        );
         $robots = $this->https->fetch($origin.'/robots.txt');
+        $sitemapLine = 'Sitemap: '.$origin.'/sitemap.xml';
 
-        if ($robots === null || ! str_contains($robots['body'], 'Sitemap: '.$origin.'/sitemap.xml')) {
-            $failures[] = "{$origin}/robots.txt does not name the sitemap (check the nginx robots.txt rule for this domain)";
+        if ($robots === null || $robots['status'] !== 200 || str_contains($robots['body'], $sitemapLine) !== ($expected !== [])) {
+            $failures[] = "{$origin}/robots.txt is not the website's own (check the nginx robots.txt rule for this domain)";
         }
 
         $sitemap = $this->https->fetch($origin.'/sitemap.xml');
+        $listed = fn (string $url) => str_contains($sitemap['body'], '<loc>'.htmlspecialchars($url, ENT_XML1 | ENT_QUOTES, 'UTF-8').'</loc>');
 
-        if ($sitemap === null || $sitemap['status'] !== 200 || ! str_contains($sitemap['body'], '<loc>'.$origin.'/</loc>')) {
-            $failures[] = "{$origin}/sitemap.xml is missing or does not list the home page";
+        if ($expected === []) {
+            if ($sitemap === null || $sitemap['status'] !== 404) {
+                $failures[] = "{$origin}/sitemap.xml should not exist: no page is open to search engines";
+            }
+        } elseif ($sitemap === null || $sitemap['status'] !== 200 || ! collect($expected)->every($listed)) {
+            $failures[] = "{$origin}/sitemap.xml is missing or does not list every indexable page";
         }
 
         $www = $this->https->fetch('https://www.'.$domain->domain.'/');

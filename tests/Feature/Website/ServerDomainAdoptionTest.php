@@ -386,6 +386,24 @@ class ServerDomainAdoptionTest extends TestCase
         $this->assertSame(0, Artisan::call('website-domains:check-live', ['domain' => 'live.test']), Artisan::output());
     }
 
+    public function test_the_live_check_expects_no_sitemap_when_every_page_is_hidden_from_search(): void
+    {
+        [, $business] = $this->entitledTenant();
+        $website = $this->createWebsite($business);
+        $this->homePage($website, ['noindex' => true]);
+        app(WebsitePublisher::class)->publish($website, $this->platformAdminId());
+        $website->domains()->create(['domain' => 'hidden.test', 'is_primary' => true, 'status' => WebsiteDomainStatus::Active, 'verification_token' => 't']);
+        Http::swap(new \Illuminate\Http\Client\Factory);
+        Http::fake(fn (Request $request) => match (true) {
+            $request->url() === 'https://www.hidden.test/' => Http::response('', 301, ['Location' => 'https://hidden.test/']),
+            str_ends_with($request->url(), 'robots.txt') => Http::response("User-agent: *\nDisallow:\n"),
+            str_ends_with($request->url(), 'sitemap.xml') => Http::response('', 404),
+            default => Http::response('<link rel="canonical" href="https://hidden.test/"><script id="mg-analytics-config"></script>'),
+        });
+
+        $this->assertSame(0, Artisan::call('website-domains:check-live', ['domain' => 'hidden.test']), Artisan::output());
+    }
+
     /** CSRF is normally skipped under PHPUnit, which is how an empty token on custom domains went unnoticed. */
     public function test_the_quote_form_on_a_custom_domain_submits_with_csrf_enforced(): void
     {
