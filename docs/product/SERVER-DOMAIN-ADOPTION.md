@@ -51,6 +51,6 @@ php8.3 artisan website-domains:adopt example.com --actor=OWNER_EMAIL --rollback 
 
 - If `check-live` reports robots.txt, the nginx configuration for that domain serves robots itself. Apply the robots
   rule from `FORGE-STAGING.md` section 4 to the domain's nginx configuration.
-- An adopted domain is Active, which the background processor never changes. No Forge id is stored, so removing it in
+- An adopted domain is Active, which the background processor never changes. It holds no Forge id (any left by an earlier failed attempt are kept in the audit trail), so removing it in
   MotionGrove leaves the Forge domain and certificate in place.
 - Certificate renewal stays with Forge.

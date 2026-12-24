@@ -37,8 +37,8 @@ use RuntimeException;
  * application's own web root (a one-time random file). No verification result is invented: dns_cname_ok stays false
  * and verified_at stays null.
  *
- * Forge is never called. The domain and certificate already there are left alone, and no Forge id is stored, so
- * removing or rolling back the domain can never delete them. An adopted row is Active, a status the background
+ * Forge is never called. The domain and certificate already there are left alone, and an adopted row holds no Forge
+ * id, so removing or rolling back the domain can never delete them. An adopted row is Active, a status the background
  * processor never touches.
  */
 final class ServerDomainAdoption
@@ -55,6 +55,7 @@ final class ServerDomainAdoption
     private const RESTORABLE = [
         'status', 'is_primary', 'verified_at', 'activated_at', 'last_checked_at', 'failure_reason',
         'dns_a_ok', 'dns_cname_ok', 'attempts', 'next_attempt_at', 'processing_until',
+        'forge_domain_id', 'www_forge_domain_id', 'certificate_reference', 'www_certificate_reference',
     ];
 
     public function __construct(
@@ -225,6 +226,12 @@ final class ServerDomainAdoption
                 'attempts' => 0,
                 'next_attempt_at' => null,
                 'processing_until' => null,
+                // A record that failed partway can carry Forge ids, and removing a domain deletes whatever they name.
+                // Adopted server resources are never ours to delete; rollback puts the ids back from the audit trail.
+                'forge_domain_id' => null,
+                'www_forge_domain_id' => null,
+                'certificate_reference' => null,
+                'www_certificate_reference' => null,
             ])->save();
 
             $this->audit->record(

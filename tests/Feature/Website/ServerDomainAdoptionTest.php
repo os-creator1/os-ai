@@ -6,6 +6,7 @@ use App\Enums\Website\WebsiteDomainStatus;
 use App\Http\Middleware\VerifyCsrfToken;
 use App\Library\Domains\DomainReservations;
 use App\Library\Website\Domains\DnsVerifier;
+use App\Library\Website\Domains\WebsiteDomainService;
 use App\Library\Website\WebsiteFormPresets;
 use App\Library\Website\WebsitePublisher;
 use App\Models\PlatformAdminAction;
@@ -225,6 +226,25 @@ class ServerDomainAdoptionTest extends TestCase
 
         // Nothing left to undo.
         $this->assertSame(1, $this->adopt($business, $website, ['--rollback' => true] + $this->apply()));
+    }
+
+    public function test_removing_an_adopted_domain_never_deletes_forge_resources_left_by_a_failed_attempt(): void
+    {
+        $this->platformOwner();
+        [$business, $website] = $this->published();
+        $row = $this->stuckRow($website);
+        $ids = ['forge_domain_id' => 'fd-1', 'www_forge_domain_id' => 'fd-2', 'certificate_reference' => 'c-1', 'www_certificate_reference' => 'c-2'];
+        $row->forceFill(['status' => WebsiteDomainStatus::Failed] + $ids)->save();
+
+        $this->assertSame(0, $this->adopt($business, $website, $this->apply()), Artisan::output());
+        $this->assertSame(0, $this->adopt($business, $website, ['--rollback' => true] + $this->apply()), Artisan::output());
+        $this->assertSame($ids, $row->fresh()->only(array_keys($ids)));
+
+        $this->adopt($business, $website, $this->apply());
+        app(WebsiteDomainService::class)->remove($website, $row->fresh());
+
+        $this->assertSame(0, WebsiteDomain::count());
+        Http::assertNotSent(fn (Request $request) => str_contains($request->url(), 'forge.laravel.com'));
     }
 
     public function test_only_a_platform_owner_with_a_reason_and_confirmation_can_apply(): void
