@@ -174,7 +174,10 @@ final class ServerDomainAdoption
             Website::whereKey($website->id)->lockForUpdate()->first();
             $row = WebsiteDomain::where('domain', $domain)->lockForUpdate()->first();
 
-            if ($row?->id !== $plan['row']?->id || $row?->status !== $plan['row']?->status || $this->conflict($domain, $website, $row) !== null) {
+            // The lease is checked again here: a worker that claimed the row during the inspection still holds a copy of
+            // it, and would save its own result over the adoption.
+            if ($row?->id !== $plan['row']?->id || $row?->status !== $plan['row']?->status || $row?->processing_until?->isFuture()
+                || $this->conflict($domain, $website, $row) !== null) {
                 throw new RuntimeException('The domain changed while it was being inspected. Nothing was changed; run the command again.');
             }
 
@@ -306,6 +309,8 @@ final class ServerDomainAdoption
                 WebsiteDomain::whereIn('id', $payload['demoted'])->where('website_id', $row->website_id)->update(['is_primary' => true]);
             }
 
+            $this->keepALivePrimary((int) $row->website_id);
+
             $this->audit->record((int) $actor->id, self::ROLLED_BACK, self::SUBJECT, $row->uid, "Rolled back the adoption of {$domain}", $reason, ['domain' => $domain]);
 
             return $summary;
@@ -316,6 +321,21 @@ final class ServerDomainAdoption
         }
 
         return $done;
+    }
+
+    /**
+     * A domain that went live after the adoption only redirects while some live domain is primary; without one it would
+     * answer 404. Same rule as WebsiteDomainService::remove().
+     */
+    private function keepALivePrimary(int $websiteId): void
+    {
+        $live = WebsiteDomain::where('website_id', $websiteId)->where('status', WebsiteDomainStatus::Active->value);
+        $next = (clone $live)->where('is_primary', true)->exists() ? null : (clone $live)->orderBy('id')->first();
+
+        if ($next !== null) {
+            WebsiteDomain::where('website_id', $websiteId)->update(['is_primary' => false]);
+            $next->update(['is_primary' => true]);
+        }
     }
 
     /** Why the hostname belongs to the platform itself, or null. */

@@ -6,6 +6,7 @@ use App\Enums\Website\WebsiteDomainStatus;
 use App\Http\Middleware\VerifyCsrfToken;
 use App\Library\Domains\DomainReservations;
 use App\Library\Website\Domains\DnsVerifier;
+use App\Library\Website\Domains\ServerDomainAdoption;
 use App\Library\Website\Domains\WebsiteDomainService;
 use App\Library\Website\WebsiteFormPresets;
 use App\Library\Website\WebsitePublisher;
@@ -245,6 +246,37 @@ class ServerDomainAdoptionTest extends TestCase
 
         $this->assertSame(0, WebsiteDomain::count());
         Http::assertNotSent(fn (Request $request) => str_contains($request->url(), 'forge.laravel.com'));
+    }
+
+    public function test_a_worker_claiming_the_record_during_inspection_blocks_adoption(): void
+    {
+        $owner = $this->platformOwner();
+        [$business, $website] = $this->published();
+        $row = $this->stuckRow($website);
+        $adoption = app(ServerDomainAdoption::class);
+        $plan = $adoption->inspect(self::DOMAIN, $business->uid, $website->uid);
+        $this->assertTrue($plan['ok']);
+        $row->forceFill(['processing_until' => now()->addMinutes(5)])->save();
+
+        try {
+            $adoption->adopt($plan, $owner, 'reason');
+            $this->fail('Adopted a row a worker holds.');
+        } catch (\RuntimeException) {
+            $this->assertSame(WebsiteDomainStatus::PendingVerification, $row->fresh()->status);
+        }
+    }
+
+    public function test_rollback_keeps_a_primary_for_a_domain_that_went_live_afterwards(): void
+    {
+        $this->platformOwner();
+        [$business, $website] = $this->published();
+        $this->adopt($business, $website, $this->apply());
+        $later = $website->domains()->create(['domain' => 'later.test', 'is_primary' => false, 'status' => WebsiteDomainStatus::Active, 'verification_token' => 't']);
+
+        $this->assertSame(0, $this->adopt($business, $website, ['--rollback' => true] + $this->apply()), Artisan::output());
+
+        $this->assertTrue($later->fresh()->is_primary);
+        $this->get('http://later.test/')->assertOk();
     }
 
     public function test_only_a_platform_owner_with_a_reason_and_confirmation_can_apply(): void
