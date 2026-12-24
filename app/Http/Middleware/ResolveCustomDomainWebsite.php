@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Enums\Website\WebsiteDomainStatus;
+use App\Library\GoogleAds\Attribution\AttributionParameters;
 use App\Library\Website\Seo\WebsiteAddressPrivacyGate;
 use App\Library\Website\Seo\WebsiteAssetUrls;
 use App\Library\Website\Seo\WebsiteBreadcrumbStructuredData;
@@ -235,29 +236,31 @@ class ResolveCustomDomainWebsite
             return $this->notFound($domain->domain, $snapshot['website']['name'] ?? null);
         }
 
-        // A page with the Website's own quote form needs a session: its CSRF token, and the "thanks" or validation
-        // messages after a submit. This middleware answers before the `web` group runs, so without it the token is
-        // empty and every real submission is refused (419). Pages without a form stay cookie-free.
+        // This middleware answers before the `web` group runs, so what a public page needs from it is applied here,
+        // and only when it is needed: every other page stays cookie-free.
+        //  - The Website's own quote form needs a session: its CSRF token, and the "thanks" or validation messages
+        //    after a submit. Without it the token is empty and every real submission is refused (419).
+        //  - An ad or campaign arrival (click id / UTM) is captured exactly as on the platform path, so the lead it
+        //    becomes keeps its attribution.
         $hasForm = collect($page['sections'] ?? [])->contains(fn ($section) => ($section['type'] ?? null) === 'form');
+        $hasTouch = AttributionParameters::fromRequest($request)->hasTouch();
 
-        return $hasForm
-            ? $this->withSession($request, fn () => $this->renderPage($domain, $website, $snapshot, $page))
-            : $this->renderPage($domain, $website, $snapshot, $page);
-    }
+        if (! $hasForm && ! $hasTouch) {
+            return $this->renderPage($domain, $website, $snapshot, $page);
+        }
 
-    private function withSession(Request $request, Closure $render): Response
-    {
-        $this->useHostOnlySessionCookie();
+        if ($hasForm) {
+            $this->useHostOnlySessionCookie();
+        }
 
         return app(Pipeline::class)
             ->send($request)
-            ->through([
-                EncryptCookies::class,
-                AddQueuedCookiesToResponse::class,
-                StartSession::class,
-                ShareErrorsFromSession::class,
-            ])
-            ->then(fn () => $render());
+            ->through(array_merge(
+                [EncryptCookies::class],
+                $hasForm ? [AddQueuedCookiesToResponse::class, StartSession::class, ShareErrorsFromSession::class] : [],
+                $hasTouch ? [CaptureAttributionTouch::class] : [],
+            ))
+            ->then(fn () => $this->renderPage($domain, $website, $snapshot, $page));
     }
 
     /** A SESSION_DOMAIN naming the platform would make the browser reject the cookie on a customer's own domain. */

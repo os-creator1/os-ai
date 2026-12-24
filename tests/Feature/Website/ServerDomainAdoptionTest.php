@@ -346,6 +346,10 @@ class ServerDomainAdoptionTest extends TestCase
 
         $this->assertSame([], $this->get('http://forms.test/about')->assertOk()->headers->getCookies(), 'Pages without a form stay cookie-free.');
 
+        config(['google_ads.attribution.capture_enabled' => true]);
+        $tagged = $this->get('http://forms.test/about?gclid=abc123def456')->assertOk();
+        $this->assertNotNull(collect($tagged->headers->getCookies())->first(fn ($c) => $c->getName() === 'bos_at_first'), 'An ad arrival is captured.');
+
         $page = $this->get('http://forms.test/')->assertOk();
         preg_match('/name="_token" value="([^"]+)"/', $page->getContent(), $token);
         preg_match('/action="https?:\/\/forms\.test([^"]+)"/', $page->getContent(), $action);
