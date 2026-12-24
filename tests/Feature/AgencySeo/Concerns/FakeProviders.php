@@ -110,6 +110,9 @@ final class FakeGbpProfile implements GbpProfileClient
             $this->profile['profile'] = $fields['profile'] instanceof \stdClass ? [] : $fields['profile'];
         } else {
             // Google answers a category by its name with its display name.
+            if (isset($fields['categories']['primaryCategory']['name'])) {
+                $fields['categories']['primaryCategory']['displayName'] = $this->askedCategory;
+            }
             foreach ($fields['categories']['additionalCategories'] ?? [] as $i => $c) {
                 $fields['categories']['additionalCategories'][$i]['displayName'] = 'Photo booth rental service';
             }
@@ -162,8 +165,12 @@ final class FakeGbpProfile implements GbpProfileClient
         return ['count' => 3, 'newest' => now()->subYear()->toIso8601String()];
     }
 
+    public string $askedCategory = '';
+
     public function category(string $accessToken, string $displayName, string $regionCode): ?string
     {
+        $this->askedCategory = $displayName;
+
         return 'categories/gcid:photo_booth';
     }
 
