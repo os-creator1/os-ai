@@ -12,6 +12,7 @@ final class AnalyticsTools implements AssistantToolProvider
     public function reads(): array
     {
         return [
+            \App\Library\Assistant\Tools\Analytics\BusinessPerformanceTool::class,
             \App\Library\Assistant\Tools\GrowthRecommendationsTool::class,
             \App\Library\Assistant\Tools\SeoStatusTool::class,
             \App\Library\Assistant\Tools\AdsStatusTool::class,

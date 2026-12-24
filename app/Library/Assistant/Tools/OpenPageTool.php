@@ -69,6 +69,9 @@ final class OpenPageTool implements ReadTool
             return ToolResult::unavailable($this->key(), 'That page is not available to you (your plan, your role or this view does not include it).');
         }
 
-        return new ToolResult($this->key(), ['page' => $args['page'], 'link_ready' => true], [], [['label' => $label, 'url' => $url]]);
+        // A connection is always the app's own screen with the provider's sign-in; the card only links there.
+        $blocks = str_starts_with((string) $args['page'], 'connect_') ? [['type' => 'oauth', 'title' => $label, 'url' => $url, 'label' => 'Connect', 'body' => 'You sign in on the provider\'s own screen. Never type a password here.']] : [];
+
+        return new ToolResult($this->key(), ['page' => $args['page'], 'link_ready' => true], [], [['label' => $label, 'url' => $url]], [], true, [], $blocks);
     }
 }

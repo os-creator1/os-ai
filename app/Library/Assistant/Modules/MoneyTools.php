@@ -19,6 +19,7 @@ final class MoneyTools implements AssistantToolProvider
     public function actions(): array
     {
         return [
+            \App\Library\Assistant\Tools\Money\VoidDocumentTool::class,
             \App\Library\Assistant\Tools\Money\CreatePackageTool::class,
             \App\Library\Assistant\Tools\Money\DraftDocumentTool::class,
             \App\Library\Assistant\Tools\Money\SendDocumentTool::class,

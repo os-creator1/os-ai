@@ -175,5 +175,54 @@ class GroveExecutionTest extends TestCase
         $this->complete('send_document', ['document' => 'Deposit']);
 
         $this->assertSame('sent', BusinessDocument::query()->firstOrFail()->status->value);
+
+        $this->complete('void_document', ['document' => 'Deposit', 'reason' => 'Booked by phone instead']);
+        $this->assertSame('void', BusinessDocument::query()->firstOrFail()->status->value);
+    }
+
+    public function test_contacts_are_moved_and_deleted_in_bulk_from_exactly_the_previewed_set(): void
+    {
+        $this->contact('14155552671', 'Mira');
+        $this->complete('create_contact_group', ['name' => 'Archive']);
+        $from = DB::table('contact_groups')->where('id', Contacts::query()->value('group_id'))->value('name');
+
+        $this->complete('move_contacts', ['to' => 'Archive', 'group' => $from]);
+        $this->assertSame('Archive', DB::table('contact_groups')->where('id', Contacts::query()->value('group_id'))->value('name'));
+
+        $this->prepare('delete_contacts', ['everyone' => true])->assertStatus(422);
+        $old = $this->preview('delete_contacts', ['group' => 'Archive']);
+        $this->complete('create_contact', ['phone' => '14155552672', 'first_name' => 'Noor', 'group' => 'Archive']);
+        $this->confirm($old)->assertOk();
+        $this->assertSame(['14155552672'], Contacts::query()->where('business_id', $this->business->id)->pluck('phone')->map(fn ($p) => (string) $p)->all(), 'Only the previewed contact; the later one stays.');
+    }
+
+    public function test_a_conversation_is_closed_reopened_and_assigned(): void
+    {
+        $this->conversation();
+
+        $this->complete('set_conversation_state', ['contact' => 'Mira', 'state' => 'closed']);
+        $this->assertNotNull(DB::table('chat_boxes')->value('closed_at'));
+        $this->complete('set_conversation_state', ['contact' => 'Mira', 'state' => 'open']);
+        $this->assertNull(DB::table('chat_boxes')->value('closed_at'));
+        $this->complete('set_conversation_state', ['contact' => 'Mira', 'state' => 'assigned', 'assignee' => \App\Models\User::query()->find($this->business->customer_id)->first_name]);
+        $this->assertSame((int) $this->business->customer_id, (int) DB::table('chat_boxes')->value('assigned_user_id'));
+    }
+
+    public function test_a_stage_of_deals_moves_together_and_performance_is_counted(): void
+    {
+        $this->contact();
+        $this->complete('create_pipeline', ['name' => 'Events']);
+        $this->complete('create_opportunity', ['contact' => 'Mira', 'title' => 'Barn wedding', 'value' => 2500, 'pipeline' => 'Events']);
+        $first = DB::table('crm_pipeline_stages')->where('id', CrmOpportunity::query()->value('stage_id'))->value('name');
+
+        $this->complete('move_opportunities', ['from_stage' => $first, 'stage' => 'Qualified']);
+        $this->complete('set_opportunity_status', ['opportunities' => ['Barn wedding'], 'status' => 'won']);
+
+        $read = $this->postJson($this->url('reads', ['business_performance']), ['args' => ['days' => 30]])->assertOk();
+        $by = collect($read->json('data.measures'))->keyBy('measure');
+        $this->assertSame(1, $by['New contacts']['now']);
+        $this->assertSame(1, $by['Deals won']['now']);
+        $this->assertSame(0, $by['Deals won']['before']);
+        $this->assertSame('table', $read->json('blocks.0.type'));
     }
 }

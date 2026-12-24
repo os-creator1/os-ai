@@ -21,6 +21,8 @@ final class ContactsTools implements AssistantToolProvider
     public function actions(): array
     {
         return [
+            \App\Library\Assistant\Tools\Contacts\DeleteContactsTool::class,
+            \App\Library\Assistant\Tools\Contacts\MoveContactsTool::class,
             \App\Library\Assistant\Tools\Contacts\CreateContactTool::class,
             \App\Library\Assistant\Tools\Contacts\UpdateContactTool::class,
             \App\Library\Assistant\Tools\Contacts\ImportContactsTool::class,

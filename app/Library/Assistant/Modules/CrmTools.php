@@ -19,6 +19,7 @@ final class CrmTools implements AssistantToolProvider
     public function actions(): array
     {
         return [
+            \App\Library\Assistant\Tools\Crm\MoveOpportunitiesTool::class,
             \App\Library\Assistant\Tools\Crm\CreateOpportunityTool::class,
             \App\Library\Assistant\Tools\Crm\MoveOpportunityTool::class,
             \App\Library\Assistant\Tools\Crm\UpdateOpportunityTool::class,

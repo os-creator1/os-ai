@@ -23,6 +23,7 @@ final class ConversationsTools implements AssistantToolProvider
     public function actions(): array
     {
         return [
+            \App\Library\Assistant\Tools\Conversations\SetConversationStateTool::class,
             \App\Library\Assistant\Tools\DraftReplyTool::class,
             \App\Library\Assistant\Tools\Conversations\SendReplyTool::class,
         ];

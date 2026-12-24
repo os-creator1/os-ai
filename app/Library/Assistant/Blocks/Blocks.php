@@ -25,6 +25,7 @@ final class Blocks
         'website_preview' => ['sections'],
         'email_draft' => ['body'],
         'sms_draft' => ['body'],
+        'oauth' => ['url'],
     ];
 
     /** @param list<array{name: ?string, phone?: ?string, email?: ?string, detail?: ?string, url?: ?string, status_label?: ?string}> $items */

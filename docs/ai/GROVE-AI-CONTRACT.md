@@ -219,9 +219,10 @@ than the ones marked required is optional; a screen skips a type it does not kno
 | `website_preview` | `sections[{heading,text}]` | `title, url` | website pages |
 | `email_draft` | `body` | `subject, status, tool, args` | newsletter draft |
 | `sms_draft` | `body` | `status, tool, args` | text reply |
+| `oauth` | `url` | `title, body, label` | "connect my email / Google / payments" |
 
 A draft carries `tool` and `args`: to edit it, call `POST /actions` with the changed `args`, which makes a new preview.
-The other types in the AI workspace's component list (`progress`, `profile_compare`, `auth`, `oauth`, `attachment`,
+The other types in the AI workspace's component list (`progress`, `profile_compare`, `auth`, `attachment`,
 `csv_preview`) have no producer here; `csv_preview` is the `POST /files` response itself.
 
 ### 5.7 Rate limits
