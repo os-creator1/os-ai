@@ -85,6 +85,19 @@ final class AssistantToolRegistry
     }
 
     /**
+     * Whether this actor may use one tool. Only that tool's availability is evaluated: some cost a query, and a screen
+     * that asks about a few tools (Business Home) must not pay for the whole catalogue.
+     */
+    public function offers(AssistantContext $context, string $key): bool
+    {
+        if (isset($this->reads[$key])) {
+            return $this->reads[$key]->available($context);
+        }
+
+        return isset($this->actions[$key]) && ! $context->viewingAsClient() && $this->actions[$key]->available($context);
+    }
+
+    /**
      * The catalogue the model sees: authorised tools only. Tools of the modules the message is about are described in
      * full; the rest are only named, which keeps the request small. With no message every tool is described.
      */
