@@ -95,6 +95,8 @@
             </nav>
             <p class="bi-muted">{{ $report['date_range']['from'] }} to {{ $report['date_range']['to'] }}, compared with: {{ strtolower($report['baseline']) }}. Small numbers move a lot; a change is not necessarily a trend.</p>
             @forelse($report['sections'] as $key => $section)
+                @php($b = $section['breakdowns'] ?? [])
+                @continue(empty($section['metrics']) && empty(array_filter($b)))
                 <h3 class="bi-h">{{ $sectionLabels[$key] ?? ucfirst($key) }}</h3>
                 @if(! empty($section['metrics']))
                     <div class="bi-table-wrap">
@@ -106,18 +108,17 @@
                                         <td>{{ $m['label'] }}</td>
                                         <td>{{ $m['display'] }}</td>
                                         <td>{{ $m['previous_display'] }}</td>
-                                        <td>@if($m['change']){{ $m['change']['percent'] !== null ? sprintf('%+d%%', $m['change']['percent']) : ($m['key'] === 'collected' || str_ends_with($m['key'], 'micros') ? '' : sprintf('%+d', $m['change']['delta'])) }}@endif</td>
+                                        <td>@if($m['change']){{ $m['change']['percent'] !== null ? sprintf('%+d%%', $m['change']['percent']) : ($m['key'] === 'collected' || str_ends_with($m['key'], 'micros') ? '' : ($m['change']['delta'] === 0 ? 'No change' : sprintf('%+d', $m['change']['delta']))) }}@endif</td>
                                     </tr>
                                 @endforeach
                             </tbody>
                         </table>
                     </div>
                 @endif
-                @php($b = $section['breakdowns'] ?? [])
                 <div class="bi-grid bi-muted">
                     @if(! empty($b['best_services']))<div><strong>Best-selling services</strong>@foreach($b['best_services'] as $name => $n)<div>{{ $name }}: {{ $n }}</div>@endforeach</div>@endif
                     @if(! empty($b['lost_reasons']))<div><strong>Lost-deal reasons</strong>@foreach($b['lost_reasons'] as $name => $n)<div>{{ $name }}: {{ $n }}</div>@endforeach</div>@endif
-                    @if(! empty($b['lead_sources']))<div><strong>Closed deals by source</strong>@foreach($b['lead_sources'] as $name => $s)<div>{{ $name }}: {{ $s['won'] }} won, {{ $s['lost'] }} lost</div>@endforeach</div>@endif
+                    @if(! empty($b['lead_sources']))<div><strong>Closed deals by source</strong>@foreach($b['lead_sources'] as $name => $s)<div>{{ ucfirst((string) $name) }}: {{ $s['won'] }} won, {{ $s['lost'] }} lost</div>@endforeach</div>@endif
                     @if(! empty($b['stage_reach']))<div><strong>Stages reached by new deals</strong>@foreach($b['stage_reach'] as $name => $n)<div>{{ $name }}: {{ $n }}</div>@endforeach</div>@endif
                     @if(! empty($b['sms_campaigns']))<div><strong>Text campaigns</strong>@foreach($b['sms_campaigns'] as $c)<div>{{ $c['name'] }}: {{ $c['sent'] }} sent, {{ $c['failed'] }} failed</div>@endforeach</div>@endif
                     @if(! empty($b['email_recipients']))<div><strong>Email outcomes</strong>@foreach($b['email_recipients'] as $name => $n)<div>{{ ucfirst(str_replace('_', ' ', $name)) }}: {{ $n }}</div>@endforeach</div>@endif

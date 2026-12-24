@@ -13,7 +13,7 @@
     .bi-tags { display: flex; flex-wrap: wrap; gap: .35rem 1rem; margin: .35rem 0; }
     .bi-actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-top: .5rem; }
     .bi-actions form { display: inline-flex; gap: .35rem; margin: 0; }
-    .bi-actions select { width: auto; }
+    .bi-actions select { width: auto; padding-right: 2.25rem; }
     .bi-tabs { display: flex; flex-wrap: wrap; gap: 1rem; margin-bottom: .75rem; }
     .bi-tabs a { color: var(--color-text-muted, #6F6D67); border-bottom: 2px solid transparent; text-decoration: none; }
     .bi-tabs a.is-active { color: var(--color-primary, #B5524C); border-bottom-color: var(--color-primary, #B5524C); }

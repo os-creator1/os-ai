@@ -5,6 +5,9 @@ namespace Tests\Feature\Insights;
 use App\Enums\Entitlement\WorkspacePlanTier;
 use App\Jobs\Insights\GenerateInsightReports;
 use App\Library\Insights\InsightReportService;
+use App\Library\Insights\PlatformInsights;
+use App\Models\User;
+use Illuminate\Auth\Access\AuthorizationException;
 use App\Library\Insights\ReportPresenter;
 use App\Library\Workspace\AgencyClientRelationshipManager;
 use App\Models\BusinessInsightReport;
@@ -137,5 +140,25 @@ class InsightReportsTest extends TestCase
         [$other] = $this->crmTenant('Other Co', 'Other WS');
         $this->authenticateAs($other, ['business_advisor']);
         $this->get($url)->assertNotFound();
+    }
+
+    public function test_platform_insights_are_aggregate_counts_for_administrators_only(): void
+    {
+        $this->travelBack();
+        $this->unansweredDeal(48, 70000, 'PrivateContactName');
+        $this->evaluateGrowth();
+        $platform = app(PlatformInsights::class);
+
+        $admin = User::create([
+            'first_name' => 'Platform', 'last_name' => 'Admin', 'email' => 'platform-admin@example.test',
+            'status' => true, 'is_admin' => true, 'is_customer' => false, 'active_portal' => 'admin',
+        ]);
+        $summary = $platform->summary((int) $admin->id);
+
+        $this->assertSame(['type', 'title', 'businesses', 'findings'], array_keys($summary[0]));
+        $this->assertStringNotContainsString($this->business->name, json_encode($summary));
+
+        $this->expectException(AuthorizationException::class);
+        $platform->summary((int) $this->business->customer_id);
     }
 }

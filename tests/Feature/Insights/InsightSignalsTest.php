@@ -191,6 +191,25 @@ class InsightSignalsTest extends TestCase
         $this->assertNull($this->finding('responses.missed_calls'));
     }
 
+    public function test_switching_off_after_findings_exist_hides_them_and_keeps_evaluating(): void
+    {
+        $this->missedCall('+15550009999');
+        $this->unansweredDeal();
+        $this->evaluateGrowth();
+        $this->assertNotNull($this->finding('responses.missed_calls'));
+
+        config(['business_insights.enabled' => false]);
+        $this->travel(1)->hours();
+        $result = $this->evaluateGrowth();
+        $this->assertNotContains('failed', $result['workers']);
+
+        $viewer = \App\Library\Growth\GrowthViewer::resolve(app(\App\Library\Workspace\LocationAccessGuard::class), (int) $this->business->customer_id, $this->business);
+        $types = app(\App\Library\Growth\GrowthOpportunityReader::class)->base($this->business, $viewer)->pluck('type');
+
+        $this->assertContains('crm.unanswered_new_leads:v1', $types);
+        $this->assertNotContains('responses.missed_calls:v1', $types);
+    }
+
     public function test_new_rules_do_not_move_the_growth_score(): void
     {
         $this->unansweredDeal();

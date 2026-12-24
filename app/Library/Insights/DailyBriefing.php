@@ -96,7 +96,8 @@ class DailyBriefing
                 $add('You have ' . $money($now['documents']['overdue_deposits']) . ' in overdue deposits.', 'live', ['overdue_deposits' => $now['documents']['overdue_deposits']]);
             }
 
-            if ($now['documents']['overdue'] !== []) {
+            // Said only when it adds something to the deposit line.
+            if ($now['documents']['overdue'] !== [] && $now['documents']['overdue'] !== $now['documents']['overdue_deposits']) {
                 $add('Total overdue, including deposits: ' . $money($now['documents']['overdue']) . '.', 'live', ['overdue' => $now['documents']['overdue']]);
             }
         }
