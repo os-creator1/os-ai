@@ -69,7 +69,7 @@ final class AgencyOnboarding
         );
     }
 
-    /** @param array<string, mixed> $client name, website, email, phone, city, region */
+    /** @param array<string, mixed> $client name, website, email, type (kind of business), phone, city, region */
     public function draft(User $actor, Workspace $agency, array $client, ?GuidedSetupAgencyTemplate $template = null, ?GuidedSetupBatch $batch = null): GuidedSetupSession
     {
         $this->authorize($actor, $agency);
@@ -85,6 +85,14 @@ final class AgencyOnboarding
             throw new InvalidArgumentException('Each client needs a business name.');
         }
 
+        $type = trim((string) ($client['type'] ?? ''));
+        $playbook = $this->playbookFor($type) ?? $template?->playbook_key;
+        $email = trim((string) ($client['email'] ?? ''));
+
+        if ($email !== '' && ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            throw new InvalidArgumentException("\"{$email}\" is not an email address.");
+        }
+
         // One open draft per client name: importing the same list twice makes nothing new.
         $existing = GuidedSetupSession::query()->where('agency_workspace_id', $agency->id)->whereNull('business_id')
             ->where('status', '!=', GuidedSetupSession::ABANDONED)->where('label', $name)->first();
@@ -93,14 +101,16 @@ final class AgencyOnboarding
             return $existing;
         }
 
-        return DB::transaction(function () use ($actor, $agency, $client, $template, $batch, $name, $website) {
+        return DB::transaction(function () use ($actor, $agency, $client, $template, $batch, $name, $website, $type, $playbook, $email) {
             $session = GuidedSetupSession::create([
                 'user_id' => $actor->id,
                 'agency_workspace_id' => $agency->id,
                 'agency_template_id' => $template?->id,
                 'batch_id' => $batch?->id,
                 'label' => $name,
-                'playbook_key' => $template?->playbook_key,
+                'playbook_key' => $playbook,
+                'business_type' => $type === '' ? null : mb_substr($type, 0, 40),
+                'client_email' => $email === '' ? null : mb_strtolower(mb_substr($email, 0, 191)),
                 'status' => GuidedSetupSession::OPEN,
                 'step' => 'discover',
                 'started_at' => now(),
@@ -149,6 +159,65 @@ final class AgencyOnboarding
         });
     }
 
+    /** A playbook from what an agency typed: its key, its name, or words its businesses use. */
+    public function playbookFor(string $type): ?string
+    {
+        $type = mb_strtolower(trim($type));
+
+        if ($type === '') {
+            return null;
+        }
+
+        foreach ($this->playbooks->all() as $key => $playbook) {
+            if ($type === $key || $type === mb_strtolower($playbook->label)) {
+                return $key;
+            }
+        }
+
+        return $this->playbooks->detect(' '.$type.' ')?->key;
+    }
+
+    /**
+     * The first sheet of an .xlsx file as CSV text, so one reader handles both.
+     */
+    public function spreadsheetToCsv(string $path): string
+    {
+        $zip = new \ZipArchive();
+
+        if ($zip->open($path, \ZipArchive::RDONLY) !== true) {
+            throw new InvalidArgumentException('That spreadsheet could not be opened.');
+        }
+
+        $size = 0;
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $size += $zip->statIndex($i)['size'] ?? 0;
+        }
+        $zip->close();
+
+        // A small file must not unpack into an enormous one.
+        if ($size > 8_000_000) {
+            throw new InvalidArgumentException('That spreadsheet is too large. Keep it to the client list only.');
+        }
+
+        try {
+            $sheets = \Maatwebsite\Excel\Facades\Excel::toArray(new class {}, $path, null, \Maatwebsite\Excel\Excel::XLSX);
+        } catch (\Throwable) {
+            throw new InvalidArgumentException('That spreadsheet could not be read. Save it as CSV and try again.');
+        }
+
+        $handle = fopen('php://temp', 'r+');
+
+        foreach (array_slice($sheets[0] ?? [], 0, 1000) as $row) {
+            if (array_filter($row, fn ($v) => $v !== null && $v !== '') !== []) {
+                fputcsv($handle, array_map(fn ($v) => (string) $v, $row), ',', '"', '');
+            }
+        }
+
+        rewind($handle);
+
+        return (string) stream_get_contents($handle);
+    }
+
     /**
      * A CSV with a header row: name, website, email, phone, city, region.
      *
@@ -162,7 +231,7 @@ final class AgencyOnboarding
         fwrite($handle, preg_replace('/^\xEF\xBB\xBF/', '', $csv) ?? $csv);
         rewind($handle);
         $header = array_map(fn ($h) => mb_strtolower(trim((string) $h)), fgetcsv($handle, 8000, ',', '"', '') ?: []);
-        $alias = ['business name' => 'name', 'business' => 'name', 'url' => 'website', 'website url' => 'website'];
+        $alias = ['business name' => 'name', 'business' => 'name', 'url' => 'website', 'website url' => 'website', 'client email' => 'email', 'business type' => 'type', 'industry' => 'type'];
         $header = array_map(fn ($h) => $alias[$h] ?? $h, $header);
 
         if (! in_array('name', $header, true)) {

@@ -39,6 +39,10 @@ class AgencyGuidedSetupController extends Controller
             'playbooks' => $playbooks->all(),
             'summary' => $progress->summary($drafts),
             'percents' => $drafts->mapWithKeys(fn ($d) => [$d->id => $progress->percent($d)]),
+            'readiness' => $drafts->mapWithKeys(fn ($d) => [$d->id => app(\App\Library\GuidedSetup\Agency\AgencyReadiness::class)->for($d)]),
+            // A linked client account whose owner has the email the agency entered is offered first.
+            'suggestedClients' => \App\Models\User::query()->whereIn('email', $drafts->pluck('client_email')->filter()->unique())->pluck('id', 'email')
+                ->mapWithKeys(fn ($id, $email) => [mb_strtolower($email) => $id]),
             'locale' => ['countries' => $locale->countries(), 'timezones' => $locale->timezones(), 'currencies' => $locale->currencies()],
         ]);
     }
@@ -66,6 +70,7 @@ class AgencyGuidedSetupController extends Controller
             'name' => ['required', 'string', 'min:2', 'max:120'],
             'website' => ['nullable', 'string', 'max:2000'],
             'email' => ['nullable', 'email', 'max:190'],
+            'type' => ['nullable', 'string', 'max:40'],
             'city' => ['nullable', 'string', 'max:120'],
             'template' => ['nullable', 'uuid'],
         ]);
@@ -77,12 +82,16 @@ class AgencyGuidedSetupController extends Controller
     {
         $workspace = $this->workspace($workspaceUid);
         $input = $request->validate([
-            'file' => ['required', 'file', 'max:512', 'extensions:csv,txt'],
+            'file' => ['required', 'file', 'max:512', 'extensions:csv,txt,xlsx'],
             'template' => ['nullable', 'uuid'],
         ]);
 
         try {
-            $result = $this->agency->import(Auth::user(), $workspace, (string) file_get_contents($request->file('file')->getRealPath()), $this->templateFor($workspace, $input['template'] ?? null));
+            $file = $request->file('file');
+            $csv = strtolower($file->getClientOriginalExtension()) === 'xlsx'
+                ? $this->agency->spreadsheetToCsv($file->getRealPath())
+                : (string) file_get_contents($file->getRealPath());
+            $result = $this->agency->import(Auth::user(), $workspace, $csv, $this->templateFor($workspace, $input['template'] ?? null));
         } catch (InvalidArgumentException $e) {
             return $this->back($workspace)->withErrors(['file' => $e->getMessage()]);
         }

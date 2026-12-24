@@ -4,6 +4,7 @@ namespace App\Library\GuidedSetup\Discovery;
 
 use App\Jobs\GuidedSetup\ReadGuidedSetupSources;
 use App\Library\ExternalSite\ExternalSiteException;
+use App\Library\GuidedSetup\Branding\BrandingSetup;
 use App\Library\GuidedSetup\EventLog;
 use App\Library\GuidedSetup\SessionManager;
 use App\Library\GuidedSetup\SuggestionStore;
@@ -133,7 +134,25 @@ final class DiscoveryRunner
             }
         }
 
+        $this->holdLogo($session->refresh());
         $this->summarize($session->refresh());
+    }
+
+    /** Bring the first logo found over now, so it can be previewed without another click. */
+    private function holdLogo(GuidedSetupSession $session): void
+    {
+        $logo = $this->suggestions->live($session, 'brand.logo')->first();
+
+        if ($logo === null || $session->files()->where('kind', 'logo')->exists()) {
+            return;
+        }
+
+        try {
+            app(BrandingSetup::class)->fetchLogo($session, (string) $logo->value['text']);
+        } catch (Throwable $e) {
+            // The preview button remains; a logo that cannot be fetched is not a failed reading.
+            Log::info('Guided setup could not fetch a found logo.', ['session' => $session->id, 'exception' => $e::class]);
+        }
     }
 
     private function fail(GuidedSetupSession $session, GuidedSetupSource $source, string $code): void
