@@ -39,9 +39,6 @@ interface GbpPublishingClient
      */
     public function recentReviews(string $accessToken, string $location, int $pageSize): array;
 
-    /** The overall rating and review count from reviews.list. @return array{count: ?int, average: ?float} */
-    public function reviewSummary(string $accessToken, string $location): array;
-
     /** accounts.locations.reviews.updateReply. */
     public function replyToReview(string $accessToken, string $reviewResourceName, string $comment): void;
 }

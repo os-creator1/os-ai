@@ -46,6 +46,9 @@ interface GbpProfileClient
     /** Place Actions v1 patch of the link's address. */
     public function updateActionLink(string $accessToken, string $name, string $uri): void;
 
+    /** The overall rating and review count from v4 reviews.list. @return array{count: ?int, average: ?float} */
+    public function reviewSummary(string $accessToken, string $parent): array;
+
     /** Business Information v1 googleLocations.search: listings Google has that resemble this business. */
     public function similar(string $accessToken, string $query): array;
 }

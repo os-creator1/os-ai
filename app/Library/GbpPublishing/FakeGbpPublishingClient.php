@@ -42,15 +42,6 @@ final class FakeGbpPublishingClient implements GbpPublishingClient
         return array_slice($this->reviews[$location] ?? [], 0, $pageSize);
     }
 
-    public array $summaries = [];
-
-    public function reviewSummary(string $accessToken, string $location): array
-    {
-        $this->record('recentReviews', $location, ['summary' => true]);
-
-        return $this->summaries[$location] ?? ['count' => null, 'average' => null];
-    }
-
     public function replyToReview(string $accessToken, string $reviewResourceName, string $comment): void
     {
         $this->record('replyToReview', $reviewResourceName, ['comment' => $comment]);

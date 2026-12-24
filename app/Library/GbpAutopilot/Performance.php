@@ -40,6 +40,7 @@ final class Performance
         private readonly ProfileAudit $audit,
         private readonly Reader $reader,
         private readonly GbpPublishingClient $reviews,
+        private readonly \App\Library\AgencySeo\Gbp\GbpProfileClient $profiles,
         private readonly GoogleBusinessProfileConnectionManager $connections,
     ) {}
 
@@ -79,7 +80,7 @@ final class Performance
 
                     return [
                         $try(fn () => $this->reader->dailyMetrics($token, $location, $previous, $end)),
-                        $parent === null ? null : $try(fn () => $this->reviews->reviewSummary($token, $parent)),
+                        $parent === null ? null : $try(fn () => $this->profiles->reviewSummary($token, $parent)),
                         $parent === null ? null : $try(fn () => $this->reviews->recentReviews($token, $parent, 50)),
                     ];
                 });

@@ -22,16 +22,6 @@ final class HttpGbpPublishingClient implements GbpPublishingClient
 {
     private const BASE = 'https://mybusiness.googleapis.com/v4';
 
-    /** accounts.locations.reviews.list carries the profile's overall rating. @return array{count: ?int, average: ?float} */
-    public function reviewSummary(string $accessToken, string $location): array
-    {
-        $this->assertLocation($location);
-        $page = $this->json('get', self::BASE . '/' . $location . '/reviews', $accessToken, ['pageSize' => 1]);
-
-        return ['count' => is_numeric($page['totalReviewCount'] ?? null) ? (int) $page['totalReviewCount'] : null,
-            'average' => is_numeric($page['averageRating'] ?? null) ? round((float) $page['averageRating'], 2) : null];
-    }
-
     private const UPLOAD_BASE = 'https://mybusiness.googleapis.com/upload/v1/media';
 
     private const CTA_TYPES = ['BOOK', 'ORDER', 'SHOP', 'LEARN_MORE', 'SIGN_UP', 'CALL'];

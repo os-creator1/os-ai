@@ -160,6 +160,13 @@ final class FakeGbpProfile implements GbpProfileClient
         $this->links = array_map(fn ($l) => $l['name'] === $name ? ['uri' => $uri] + $l : $l, $this->links);
     }
 
+    public array $summary = ['count' => null, 'average' => null];
+
+    public function reviewSummary(string $accessToken, string $parent): array
+    {
+        return $this->summary;
+    }
+
     public function media(string $accessToken, string $parent): array
     {
         return ['count' => 3, 'newest' => now()->subYear()->toIso8601String()];

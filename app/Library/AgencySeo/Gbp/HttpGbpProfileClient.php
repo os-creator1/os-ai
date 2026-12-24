@@ -67,6 +67,17 @@ final class HttpGbpProfileClient implements GbpProfileClient
         $this->call(fn () => $this->http($accessToken)->patch(self::ACTIONS.$name.'?updateMask=uri', ['uri' => $uri]));
     }
 
+    public function reviewSummary(string $accessToken, string $parent): array
+    {
+        if (preg_match('#^accounts/[\w\-]+/locations/\d+$#D', $parent) !== 1) {
+            throw new GbpProfileError('That location is not valid.', true);
+        }
+        $page = $this->call(fn () => $this->http($accessToken)->get(self::V4.$parent.'/reviews', ['pageSize' => 1]));
+
+        return ['count' => is_numeric($page['totalReviewCount'] ?? null) ? (int) $page['totalReviewCount'] : null,
+            'average' => is_numeric($page['averageRating'] ?? null) ? round((float) $page['averageRating'], 2) : null];
+    }
+
     public function media(string $accessToken, string $parent): array
     {
         if (preg_match('#^accounts/\d+/locations/\d+$#D', $parent) !== 1) {

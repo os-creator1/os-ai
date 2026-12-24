@@ -138,7 +138,7 @@ class GbpSelfManagedTest extends TestCase
     public function test_report_figures_are_read_live_shown_in_browser_and_pdf_and_never_stored(): void
     {
         $this->enrol();
-        $this->publishing->summaries[self::LOCATION] = ['count' => 41, 'average' => 4.7];
+        $this->profile->summary = ['count' => 41, 'average' => 4.7];
         $before = DB::table('agency_seo_reports')->get()->toJson();
 
         $figures = app(Performance::class)->section($this->business()->workspace, $this->business(), now()->subMonthNoOverflow()->startOfMonth());
