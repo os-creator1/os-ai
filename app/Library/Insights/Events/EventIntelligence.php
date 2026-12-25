@@ -205,7 +205,8 @@ class EventIntelligence
 
             foreach ($keywords as $type => $words) {
                 foreach ((array) $words as $word) {
-                    if (str_contains($text, mb_strtolower((string) $word))) {
+                    // Whole words only: "prom" must not match "promo".
+                    if (preg_match('/\b' . preg_quote(mb_strtolower((string) $word), '/') . 's?\b/u', $text) === 1) {
                         $out[$deal->id] = (string) $type;
 
                         continue 3;
@@ -271,7 +272,21 @@ class EventIntelligence
             ->selectRaw('p.currency_code AS c, SUM(p.amount_minor) AS total, COUNT(DISTINCT o.id) AS events')
             ->get();
 
-        return $rows->mapWithKeys(fn ($r) => [$r->c => ['average_minor' => (int) round($r->total / $r->events), 'events' => (int) $r->events]])->all();
+        // The same payments, less whatever was handed back.
+        $refunded = DB::table('business_document_refunds as r')
+            ->join('business_document_payments as p', 'p.id', '=', 'r.business_document_payment_id')
+            ->join('business_documents as d', 'd.id', '=', 'p.business_document_id')
+            ->join('crm_opportunities as o', 'o.id', '=', 'd.crm_opportunity_id')
+            ->where('p.business_id', $business->id)->where('p.status', 'succeeded')->where('p.succeeded_at', '>=', $now->subYear())
+            ->where('r.status', 'succeeded')->whereNotNull('o.event_date')
+            ->groupBy('p.currency_code')
+            ->selectRaw('p.currency_code AS c, SUM(r.amount_minor) AS total')
+            ->pluck('total', 'c');
+
+        return $rows->mapWithKeys(fn ($r) => [$r->c => [
+            'average_minor' => (int) round(($r->total - ($refunded[$r->c] ?? 0)) / $r->events),
+            'events' => (int) $r->events,
+        ]])->all();
     }
 
     /** Corporate customers whose last event was 10 or more months ago, with nothing open or booked since. */

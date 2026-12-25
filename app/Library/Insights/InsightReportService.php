@@ -153,6 +153,8 @@ class InsightReportService
             ->where('business_id', $business->id)
             ->where('period_end', '>=', $now->subDays(self::RECALCULATE_DAYS)->toDateString())
             ->where(fn ($q) => $q->whereNull('checked_at')->orWhere('checked_at', '<', $now->subHours(20)))
+            // Least recently checked first, so every recent report is reached over successive days.
+            ->orderByRaw('checked_at IS NOT NULL, checked_at')
             ->orderByDesc('period_end')
             ->limit(20)
             ->get()

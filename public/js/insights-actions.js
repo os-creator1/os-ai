@@ -19,6 +19,9 @@
             return response.json().catch(function () { return {}; }).then(function (data) {
                 return { ok: response.ok, status: response.status, data: data };
             });
+        }, function () {
+            // No connection: resolve like any other failure so no button is left waiting.
+            return { ok: false, status: 0, data: { message: 'Could not reach the server. Check Payments, Messages or Marketing before trying again.' } };
         });
     }
 

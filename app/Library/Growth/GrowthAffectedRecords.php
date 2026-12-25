@@ -35,7 +35,11 @@ final class GrowthAffectedRecords
 
         return match ($domain) {
             'events' => $this->deals($uids, $businessId, $viewer, $workspaceUid, $businessUid),
-            'leads' => $this->deals($uids, $businessId, $viewer, $workspaceUid, $businessUid),
+            // Lead findings name deals, except the duplicate-contact one, which names contacts.
+            'leads' => array_merge(
+                $this->deals($uids, $businessId, $viewer, $workspaceUid, $businessUid),
+                $this->contacts($uids, $businessId, $viewer, $workspaceUid, $businessUid),
+            ),
             'schedule' => $this->appointments($uids, $businessId, $viewer, $workspaceUid, $businessUid),
             'deadlines' => $this->documents($uids, $businessId, $viewer, $workspaceUid, $businessUid),
             'workflows' => $this->workflows($uids, $businessId, $workspaceUid, $businessUid),
@@ -89,6 +93,20 @@ final class GrowthAffectedRecords
             'label' => (string) $r->title,
             'detail' => ucfirst((string) $r->status),
             'url' => route('customer.workspaces.businesses.documents.show', [$w, $b, $r->uid]),
+        ])->all();
+    }
+
+    /** Contacts are Business-wide, so only someone with every Location sees them; the number is not repeated here. */
+    private function contacts(array $uids, int $businessId, GrowthViewer $viewer, string $w, string $b): array
+    {
+        if (! $viewer->fullAccess) {
+            return [];
+        }
+
+        return DB::table('contacts')->where('business_id', $businessId)->whereIn('uid', $uids)->get(['uid', 'phone'])->map(fn ($r) => [
+            'label' => 'Contact ending ' . substr((string) $r->phone, -4),
+            'detail' => 'Shares an email address with another number',
+            'url' => route('customer.workspaces.businesses.people.show', [$w, $b, $r->uid]),
         ])->all();
     }
 

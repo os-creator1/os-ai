@@ -11,10 +11,12 @@ use App\Models\Business;
 use App\Models\BusinessInsightReport;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * Hourly: queue aggregation for each active Business whose local morning has
- * arrived and whose report for yesterday does not exist yet, and prune old rows.
+ * arrived and that the job has not handled today, and prune old rows. A stored
+ * report is not proof of that: a page visit can create one before the job runs.
  */
 class GenerateBusinessInsights extends Command
 {
@@ -37,24 +39,26 @@ class GenerateBusinessInsights extends Command
 
         Business::query()->where('status', BusinessStatus::Active->value)->select(['id', 'timezone'])
             ->chunkById(200, function ($businesses) use ($reports, $now, $fromHour, $limit, &$queued) {
-                // One existence query per chunk, not one per Business.
-                $have = BusinessInsightReport::query()
-                    ->whereIn('business_id', $businesses->pluck('id'))
-                    ->where('period', InsightReportService::DAILY)
-                    ->where('period_start', '>=', $now->subDays(3)->toDateString())
-                    ->get(['business_id', 'period_start'])
-                    ->map(fn ($r) => $r->business_id . '|' . substr((string) $r->period_start, 0, 10))
-                    ->flip();
+                $due = [];
 
                 foreach ($businesses as $business) {
                     $zone = InsightReportService::timezone($business);
                     [, $start] = $reports->window(InsightReportService::DAILY, $zone, $now);
 
-                    if ($now->setTimezone($zone)->hour < $fromHour || $have->has($business->id . '|' . $start->toDateString())) {
+                    if ($now->setTimezone($zone)->hour >= $fromHour) {
+                        $due[GenerateInsightReports::handledKey((int) $business->id, $start->toDateString())] = (int) $business->id;
+                    }
+                }
+
+                // One cache read per chunk, not one per Business.
+                $handled = $due === [] ? [] : Cache::many(array_keys($due));
+
+                foreach ($due as $key => $businessId) {
+                    if (($handled[$key] ?? null) !== null) {
                         continue;
                     }
 
-                    GenerateInsightReports::dispatch((int) $business->id);
+                    GenerateInsightReports::dispatch($businessId);
 
                     if (++$queued >= $limit) {
                         return false;

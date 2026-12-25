@@ -18,8 +18,9 @@ scheduled work.
 
 Findings are (re)computed by the existing `growth:evaluate` schedule. Reports
 are built by `insights:generate` (hourly at :20), which queues one job per
-Business once its local time passes 06:00. Both need the scheduler and a queue
-worker. Nothing is emailed, texted or pushed.
+Business once its local time passes 06:00 and marks it in the cache once
+handled (built, or skipped as not entitled). Both need the scheduler, a queue
+worker and a shared cache. Nothing is emailed, texted or pushed.
 
 ## Deploying
 
@@ -185,11 +186,11 @@ published website every 15 minutes (batch of 200).
 
 | Check | Key | Action |
 |---|---|---|
-| Signed work has an unpaid balance | `documents.signed_unpaid:v1` | Prepare reminders (preview, then opens Payments & Contracts) |
+| Signed work has an unpaid balance | `documents.signed_unpaid:v1` | Link: View documents |
 | A payment is past its due date | `payments.overdue_balance:v1` | Prepare reminders (preview, then opens Payments & Contracts) |
 | A customer payment did not go through | `payments.failed_payment:v1` | Link: View documents |
-| Payments are coming due | `payments.upcoming_due:v1` | Prepare reminders (preview, then opens Payments & Contracts) |
-| Upcoming events have taken no payment | `events.without_payment:v1` | Prepare reminders (preview, then opens Payments & Contracts) |
+| Payments are coming due | `payments.upcoming_due:v1` | Link: View payments |
+| Upcoming events have taken no payment | `events.without_payment:v1` | Link: Review payments |
 
 ### Calendar and events
 

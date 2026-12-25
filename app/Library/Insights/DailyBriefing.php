@@ -42,18 +42,16 @@ class DailyBriefing
         $now ??= CarbonImmutable::now();
         $lines = [];
         $date = null;
-        $sections = [];
+        $sections = $this->access->allowed($business, $user);
 
-        // Figures are Business-wide, so a Location-restricted person gets their actions only.
+        // Figures are Business-wide, so a Location-restricted person gets none of them.
         if ($viewer->fullAccess) {
-            $sections = $this->access->allowed($business, $user);
             $report = $this->reports->ensure($business, InsightReportService::DAILY, $now);
             $date = (string) $report->period_start;
             $lines = $this->lines($report->payload['current'], $this->metrics->current($business, $now), $sections);
         }
 
         $local = $now->setTimezone(InsightReportService::timezone($business));
-        $sections = $viewer->fullAccess ? ($sections ?? []) : [];
         $all = $this->feed->top($business, $viewer, $workspaceUid, 25)['insights'];
         [$changes, $seen] = $this->remember($business, $viewer->userId, $local->toDateString(), $all);
 
@@ -87,7 +85,7 @@ class DailyBriefing
         $app = (string) config('app.timezone');
         $out = ['date' => $start->toDateString(), 'appointments' => null, 'events' => null];
 
-        if (! $viewer->fullAccess || in_array('calendar', $sections, true)) {
+        if (in_array('calendar', $sections, true)) {
             $query = DB::table('appointments as a')->join('business_locations as l', 'l.id', '=', 'a.business_location_id')
                 ->leftJoin('booking_types as t', 't.id', '=', 'a.booking_type_id')
                 ->where('l.business_id', $business->id)->where('a.status', 'scheduled')

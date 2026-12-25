@@ -21,7 +21,8 @@ class InsightActions
 
     private const REPLY_TYPES = ['conversations.inbound_awaiting_reply:v1', 'responses.slow_first_response:v1', 'crm.unanswered_new_leads:v1'];
 
-    private const REMINDER_TYPES = ['payments.overdue_balance:v1', 'documents.signed_unpaid:v1', 'payments.upcoming_due:v1', 'events.without_payment:v1'];
+    // Only findings that mean something is already overdue: the reminder capability lists nothing else.
+    private const REMINDER_TYPES = ['payments.overdue_balance:v1'];
 
     private const PROMOTION_TYPES = ['schedule.availability_gaps:v1', 'schedule.open_high_demand_dates:v1'];
 

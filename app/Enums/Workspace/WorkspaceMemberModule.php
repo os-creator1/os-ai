@@ -130,9 +130,9 @@ enum WorkspaceMemberModule: string
     {
         return match ($this) {
             self::Crm => ['crm', 'leads', 'events'],
-            self::Conversations => ['conversations', 'responses'],
+            self::Conversations => ['conversations', 'responses', 'outreach'],
             self::Calendar => ['booking', 'schedule'],
-            self::Automations => ['automations', 'workflows'],
+            self::Automations => ['automations', 'workflows', 'outreach'],
             self::Website => ['website', 'traffic'],
             self::Seo => ['seo', 'citations', 'reviews', 'rank', 'profile', 'feedback', 'market'],
             self::Ads => ['ads', 'adspend'],

@@ -17,7 +17,8 @@ use Illuminate\Support\Facades\DB;
  *
  * NO DOUBLE COUNTING: each customer appears once, under the first category in
  * CATEGORIES that applies to them; the other reasons are listed on that entry
- * but add no money. This under-counts rather than over-counts.
+ * but add no money, except that separate overdue amounts (balance and deposit)
+ * are both owed and so both count. This under-counts rather than over-counts.
  *
  * THREE KINDS OF FIGURE, never added together and never across currencies:
  *   owed      agreed by the customer and overdue (invoices and deposits)
@@ -150,8 +151,16 @@ class RevenueOpportunities
                     $entries[$key]['value_minor'] = $item['value_minor'];
                     $entries[$key]['currency'] = $item['currency'];
                 }
-            } elseif (! in_array(self::CATEGORIES[$item['category']], $entries[$key]['also'], true)) {
-                $entries[$key]['also'][] = self::CATEGORIES[$item['category']];
+            } else {
+                // A balance and a deposit are separate amounts owed, so both count. Nothing else adds up across reasons.
+                if ($item['basis'] === 'owed' && $entries[$key]['basis'] === 'owed' && $item['value_minor'] !== null
+                    && $item['currency'] === $entries[$key]['currency']) {
+                    $entries[$key]['value_minor'] += $item['value_minor'];
+                }
+
+                if (! in_array(self::CATEGORIES[$item['category']], $entries[$key]['also'], true)) {
+                    $entries[$key]['also'][] = self::CATEGORIES[$item['category']];
+                }
             }
         }
 
