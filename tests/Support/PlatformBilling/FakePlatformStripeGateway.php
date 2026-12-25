@@ -500,6 +500,16 @@ class FakePlatformStripeGateway implements PlatformStripeGateway
         return $this->subscriptionSnapshot($providerSubscriptionId);
     }
 
+    /** @var array{currency: string, amount_due_minor: int, proration_minor: int}|null null makes the preview fail */
+    public ?array $preview = ['currency' => 'USD', 'amount_due_minor' => 2500, 'proration_minor' => 2500];
+
+    public function previewPriceChange(string $providerSubscriptionId, string $providerPriceId): array
+    {
+        $this->record('previewPriceChange', ['subscription' => $providerSubscriptionId, 'price' => $providerPriceId]);
+
+        return $this->preview ?? throw PlatformBillingException::because(PlatformBillingException::PROVIDER_FAILED);
+    }
+
     public function changeSubscriptionPrice(
         string $providerSubscriptionId,
         string $providerPriceId,

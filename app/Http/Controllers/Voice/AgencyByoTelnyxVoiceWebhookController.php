@@ -84,6 +84,11 @@ final class AgencyByoTelnyxVoiceWebhookController extends Controller
             $channel->forceFill(['voice_webhook_verified_at' => now()])->save();
         }
 
+        // The carrier's cost for a leg changes no call state.
+        if ($type === 'call.cost') {
+            return response()->json(['status' => app(\App\Library\Voice\VoiceCallCostRecorder::class)->record($eventId, $payload, is_string($data['occurred_at'] ?? null) ? $data['occurred_at'] : null, (int) $channel->id)], 200);
+        }
+
         $occurredAt = is_string($data['occurred_at'] ?? null) ? $data['occurred_at'] : null;
         $channelId = (int) $channel->id;
 

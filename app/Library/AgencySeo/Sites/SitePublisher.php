@@ -49,14 +49,19 @@ final class SitePublisher
             throw new ExecutionRefused('The page no longer exists on the site.');
         }
 
-        $change = DB::transaction(function () use ($business, $siteKey, $path, $kind, $value, $userId) {
+        $change = null;
+        // A task still running for an account being deleted must not leave a published change behind.
+        app(\App\Library\AgencySeo\AgencySeoContext::class)->whileServing((int) $business->id, null, function () use (&$change, $business, $siteKey, $path, $kind, $value, $userId): void {
             $same = AgencySeoSiteChange::query()->where('site_key', $siteKey)->where('path', $path)->where('kind', $kind)->lockForUpdate()->get()
                 ->filter(fn ($c) => ($c->value['slot'] ?? null) === ($value['slot'] ?? null));
             AgencySeoSiteChange::query()->whereKey($same->where('status', 'published')->pluck('id')->all())->update(['status' => 'superseded']);
 
-            return AgencySeoSiteChange::query()->create(['business_id' => $business->id, 'site_key' => $siteKey, 'path' => $path, 'kind' => $kind,
+            $change = AgencySeoSiteChange::query()->create(['business_id' => $business->id, 'site_key' => $siteKey, 'path' => $path, 'kind' => $kind,
                 'value' => $value, 'version' => (int) $same->max('version') + 1, 'status' => 'published', 'published_by_user_id' => $userId, 'published_at' => now()]);
         });
+        if ($change === null) {
+            throw new ExecutionRefused('This business is no longer active, so nothing was published.');
+        }
 
         // Never leave a change live that the safety check would drop.
         if ($kind !== 'page' && $file !== null && $this->rendered($siteKey, $path) === file_get_contents($file)) {

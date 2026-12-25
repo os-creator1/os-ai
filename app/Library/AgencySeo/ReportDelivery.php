@@ -49,6 +49,7 @@ final class ReportDelivery
             if ($agency === null || $business === null || (int) $agency->owner_user_id !== (int) $auth->approved_by_user_id
                 || ! $this->context->eligible($agency) || $this->context->relationship((int) $agency->id, $business) === null
                 || $this->context->paused((int) $agency->id, (int) $business->id)
+                || \App\Library\PlatformOwner\ServiceSwitches::blocked((int) $agency->id, \App\Library\PlatformOwner\ServiceSwitches::EMAIL)
                 || $this->context->decision((int) $agency->id, (int) $business->id, 'reports') === Permissions::DISABLED) {
                 continue;
             }

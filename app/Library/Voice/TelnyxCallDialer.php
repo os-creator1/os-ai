@@ -33,6 +33,13 @@ final class TelnyxCallDialer
         int $timeLimitSecs,
         string $idColumn = 'telnyx_call_control_id',
     ): BusinessVoiceCall {
+        // Every outbound call leaves through here (customer, browser, test and forwarding verification calls).
+        $workspaceId = \App\Models\Business::query()->whereKey($call->business_id)->value('workspace_id');
+
+        if (\App\Library\PlatformOwner\ServiceSwitches::blocked($workspaceId === null ? null : (int) $workspaceId, \App\Library\PlatformOwner\ServiceSwitches::CALLING)) {
+            return $this->fail($call, 'calling_switched_off');
+        }
+
         try {
             $response = Http::withToken($apiKey)->timeout(self::TIMEOUT_SECONDS)->acceptJson()->asJson()->post(self::API_BASE . '/calls', [
                 'connection_id' => $connectionId,

@@ -84,6 +84,10 @@ class ManagedMessageDispatcher
     ): OutboundMessageResult {
         \App\Library\NicheBlueprint\Safety\BlueprintSafetyGuard::check('sms_send');
 
+        if (\App\Library\PlatformOwner\ServiceSwitches::blocked((int) $business->workspace_id, \App\Library\PlatformOwner\ServiceSwitches::SMS)) {
+            throw new MessagingProviderNotConfiguredException('SMS is switched off for this account.');
+        }
+
         // §4.4 — the platform kill switch, enforced HERE and not only inside
         // TelnyxMessagingAdapter's constructor.
         //

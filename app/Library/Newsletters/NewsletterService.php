@@ -531,6 +531,11 @@ final class NewsletterService
             throw new InvalidArgumentException($tooLong);
         }
 
+        // The real send goes through BusinessEmailSender, which checks this; the test send does not go through it.
+        if (\App\Library\PlatformOwner\ServiceSwitches::blocked((int) $business->workspace_id, \App\Library\PlatformOwner\ServiceSwitches::EMAIL)) {
+            throw new InvalidArgumentException('Email sending is switched off for this account.');
+        }
+
         $account = $this->senders->defaultFor($business);
         $key = 'newsletter-test:' . $newsletter->id;
 

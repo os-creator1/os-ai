@@ -77,6 +77,7 @@ jobs:
             tests/Feature/PlatformOwner/PlatformAccountPermanentDeletionTest.php \
             tests/Feature/PlatformOwner/PlatformAccountDeletionTest.php \
             tests/Feature/PlatformOwner/PlatformAccountDeletionHttpTest.php \
+            tests/Feature/PlatformOwner/PlatformAccountSeoDeletionTest.php \
             tests/Feature/PlatformOwner/PlatformAccountClosureSafetyTest.php \
             tests/Feature/PlatformOwner/ClosedAccountReactivationGuardTest.php \
             --stop-on-failure 2>&1 | tee permanent-deletion-test-output.txt

@@ -2,6 +2,7 @@
 
     namespace App\Console\Commands;
 
+    use App\Library\PlatformOwner\PlatformSendPurpose;
     use App\Helpers\Helper;
     use App\Library\Tool;
     use App\Models\Campaigns;
@@ -100,6 +101,7 @@
                                     ];
 
                                     $campaign = new Campaigns();
+                                    $campaign->platformPurpose = PlatformSendPurpose::BillingNotice;
                                     $campaign->sendPlainSMS($input);
                                 }
 
@@ -126,6 +128,7 @@
                                         ];
 
                                         $campaign = new Campaigns();
+                                        $campaign->platformPurpose = PlatformSendPurpose::BillingNotice;
                                         $campaign->sendPlainSMS($input);
                                     }
 
@@ -176,6 +179,7 @@
                                     ];
 
                                     $campaign = new Campaigns();
+                                    $campaign->platformPurpose = PlatformSendPurpose::BillingNotice;
                                     $campaign->sendPlainSMS($input);
                                 }
 
@@ -202,6 +206,7 @@
                                         ];
 
                                         $campaign = new Campaigns();
+                                        $campaign->platformPurpose = PlatformSendPurpose::BillingNotice;
                                         $campaign->sendPlainSMS($input);
                                     }
                                 }

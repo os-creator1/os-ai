@@ -32,6 +32,8 @@ enum BusinessEmailFailureCategory: string
     case LocationRequired = 'location_required';
     /** The operation key was already used for a materially different request. */
     case IdempotencyConflict = 'idempotency_conflict';
+    /** The platform switched email sending off for this account. */
+    case SendingDisabled = 'sending_disabled';
 
     public function isRetryable(): bool
     {
@@ -54,6 +56,7 @@ enum BusinessEmailFailureCategory: string
             self::MessageInvalid => 'The email needs a subject and a message within the allowed length.',
             self::LocationRequired => 'Choose which location this email is sent from.',
             self::IdempotencyConflict => 'This email was already requested with different content.',
+            self::SendingDisabled => 'Email sending is switched off for this account. Contact support.',
         };
     }
 }

@@ -38,6 +38,10 @@ final class CustomerCallPlacer
     /** @return array{0: BusinessVoiceCall, 1: bool} the call, and whether it is a replay of an earlier identical request */
     public function place(Business $business, ?Contacts $contact, int $userId, string $idempotencyKey, string $channel = 'server', ?string $number = null, ?string $fromToken = null, ?string $client = null): array
     {
+        if (\App\Library\PlatformOwner\ServiceSwitches::blocked((int) $business->workspace_id, \App\Library\PlatformOwner\ServiceSwitches::CALLING)) {
+            throw new CustomerCallRefusedException('calling_disabled', 'Calling is switched off for this account.', 403);
+        }
+
         $cfg = (array) config('messaging.voice.customer_calls');
 
         // Two separate modes. A Business whose Agency selected its own Telnyx account for voice calls ONLY through it, and a

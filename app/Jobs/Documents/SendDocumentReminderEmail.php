@@ -9,6 +9,7 @@ use App\Models\BusinessDocument;
 use App\Models\BusinessDocumentPaymentScheduleItem;
 use App\Notifications\Documents\DocumentReminderNotification;
 use Illuminate\Contracts\Queue\ShouldQueueAfterCommit;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 
 /**
@@ -54,6 +55,12 @@ class SendDocumentReminderEmail extends Base implements ShouldQueueAfterCommit
 
         $business = Business::query()->find($document->business_id);
         $due = $item?->due_at ?? ($item === null ? $document->expires_at : null);
+
+        if (\App\Library\PlatformOwner\ServiceSwitches::blocked((int) $business?->workspace_id, \App\Library\PlatformOwner\ServiceSwitches::EMAIL)) {
+            Log::info('Document email skipped: email is switched off for this account.', ['document_id' => $this->documentId]);
+
+            return;
+        }
 
         Notification::route('mail', $document->recipient_email_snapshot)->notify(new DocumentReminderNotification(
             (string) ($business?->name ?? config('app.name')),

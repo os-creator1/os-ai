@@ -361,4 +361,19 @@ class DocumentLinkDeliveryJobTest extends TestCase
             }
         }
     }
+
+    public function test_no_document_email_leaves_an_account_whose_email_the_platform_switched_off(): void
+    {
+        $tenant = $this->sendableTenant();
+        $document = $this->draftDocument($tenant);
+        app(DocumentManager::class)->send($document);
+        $document->refresh();
+        \App\Library\PlatformOwner\ServiceSwitches::block(
+            (int) \App\Models\Business::query()->whereKey($document->business_id)->value('workspace_id'), 'email', null, 1, 'Abuse.');
+        Notification::fake();
+
+        (new \App\Jobs\Documents\SendDocumentReminderEmail($document->id))->handle();
+
+        Notification::assertNothingSent();
+    }
 }

@@ -65,6 +65,11 @@ final class BusinessEmailSender
             throw new BusinessEmailSendRefusedException(BusinessEmailFailureCategory::MessageInvalid);
         }
 
+        // First, so neither a new send nor a retry of a queued one gets through.
+        if (\App\Library\PlatformOwner\ServiceSwitches::blocked((int) $business->workspace_id, \App\Library\PlatformOwner\ServiceSwitches::EMAIL)) {
+            throw new BusinessEmailSendRefusedException(BusinessEmailFailureCategory::SendingDisabled);
+        }
+
         // The Contact is RE-DERIVED from persistence, scoped to this Business.
         // The caller's model is only a pointer (its id): its business_id,
         // location_id and any cached email are never trusted, so a forged or

@@ -69,6 +69,12 @@
         public function render($request, Throwable $exception)
         {
 
+            // Owner app refusals carry a stable code the phone acts on (step-up,
+            // stale preview), so they keep their own envelope and status.
+            if ($exception instanceof \App\Library\OwnerApp\OwnerAppException) {
+                return $exception->render();
+            }
+
             // The application's JSON error envelope is unchanged:
             // {"status": "error", "message": ...}. What changed is the HTTP
             // status it travels with. This used to be 200 for EVERY exception,
