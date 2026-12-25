@@ -140,15 +140,6 @@ final class ProtectedAccountRecords
             'business_voice_browser_credentials' => ['business_id' => 'businesses'],
             'chat_box_notes' => ['business_id' => 'businesses'],
             'free_tool_requests' => ['business_id' => 'businesses'],
-            'mobile_activity_reads' => ['business_id' => 'businesses'],
-            'mobile_notification_preferences' => ['business_id' => 'businesses'],
-            'outreach_send_slots' => ['business_id' => 'businesses'],
-            'site_lead_forms' => ['business_id' => 'businesses'],
-            'website_analytics_campaigns' => ['workspace_id' => 'workspaces'],
-            'business_google_operations' => ['business_id' => 'businesses'],
-            'business_meta_operations' => ['business_id' => 'businesses'],
-            'seo_audit_runs' => ['business_id' => 'businesses'],
-
             // Agency SEO. Either side of the relationship going away takes the
             // rows that describe it; see ownedPredicates() for what is kept.
             'agency_seo_authorizations' => ['agency_workspace_id' => 'workspaces', 'business_id' => 'businesses'],
@@ -161,6 +152,14 @@ final class ProtectedAccountRecords
             'agency_seo_site_changes' => ['business_id' => 'businesses'],
             'seo_google_metrics' => ['business_id' => 'businesses'],
             'seo_google_properties' => ['business_id' => 'businesses'],
+            'mobile_activity_reads' => ['business_id' => 'businesses'],
+            'mobile_notification_preferences' => ['business_id' => 'businesses'],
+            'outreach_send_slots' => ['business_id' => 'businesses'],
+            'site_lead_forms' => ['business_id' => 'businesses'],
+            'website_analytics_campaigns' => ['workspace_id' => 'workspaces'],
+            'business_google_operations' => ['business_id' => 'businesses'],
+            'business_meta_operations' => ['business_id' => 'businesses'],
+            'seo_audit_runs' => ['business_id' => 'businesses'],
         ];
     }
 
