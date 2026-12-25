@@ -133,6 +133,8 @@ final class ProtectedAccountRecords
             'business_google_operations' => ['business_id' => 'businesses'],
             'business_meta_operations' => ['business_id' => 'businesses'],
             'seo_audit_runs' => ['business_id' => 'businesses'],
+            // Per-account assistant rollout rows (workspace 0, "everyone", is never an owned Workspace).
+            'grove_rollouts' => ['workspace_id' => 'workspaces'],
         ];
     }
 }

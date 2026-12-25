@@ -123,6 +123,8 @@ final class AccountRecordGraph
         'website_assets' => ['disk', 'path'],
         'business_backdrop_images' => ['disk', 'path'],
         'catalog_item_images' => ['disk', 'path'],
+        // Uploads and contact exports: always on the private local disk.
+        'assistant_files' => [null, 'path'],
     ];
 
     /** @var array<int, array{child: string, columns: array<int, string>, parent: string, parent_columns: array<int, string>, rule: string}>|null */
@@ -526,9 +528,9 @@ final class AccountRecordGraph
 
         foreach (self::FILE_TABLES as $table => [$diskColumn, $pathColumn]) {
             foreach (array_chunk($selection->ids[$table] ?? [], self::CHUNK) as $chunk) {
-                foreach (DB::table($table)->whereIn('id', $chunk)->get([$diskColumn, $pathColumn]) as $row) {
+                foreach (DB::table($table)->whereIn('id', $chunk)->get(array_filter([$diskColumn, $pathColumn])) as $row) {
                     if ($row->{$pathColumn} !== null && $row->{$pathColumn} !== '') {
-                        $files[] = ['disk' => (string) ($row->{$diskColumn} ?: 'public'), 'path' => (string) $row->{$pathColumn}];
+                        $files[] = ['disk' => $diskColumn === null ? 'local' : (string) ($row->{$diskColumn} ?: 'public'), 'path' => (string) $row->{$pathColumn}];
                     }
                 }
             }

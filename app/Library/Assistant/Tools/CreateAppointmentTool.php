@@ -2,6 +2,8 @@
 
 namespace App\Library\Assistant\Tools;
 
+use App\Library\Assistant\Capability\CapabilityDefinition;
+use App\Library\Assistant\Capability\Risk;
 use App\Exceptions\Calendar\BookingRefusedException;
 use App\Library\Assistant\ActionOutcome;
 use App\Library\Assistant\ActionPreview;
@@ -35,6 +37,11 @@ final class CreateAppointmentTool implements ActionTool
     public function key(): string
     {
         return 'create_appointment';
+    }
+
+    public function definition(): CapabilityDefinition
+    {
+        return new CapabilityDefinition('Book an appointment', 'calendar', Risk::Medium, ['access_backend'], ['calendar']);
     }
 
     public function description(): string

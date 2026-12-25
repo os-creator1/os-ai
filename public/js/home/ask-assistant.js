@@ -265,6 +265,16 @@
         result.setAttribute('role', 'status');
         card.appendChild(result);
 
+        if (p.canConfirm && p.requires_password) {
+            var pass = el('input', 'form-control form-control-sm mb-50');
+            pass.type = 'password';
+            pass.autocomplete = 'current-password';
+            pass.placeholder = 'Your password';
+            pass.setAttribute('aria-label', 'Your password, to confirm');
+            pass.setAttribute('data-role', 'ask-password');
+            card.appendChild(pass);
+        }
+
         var actions = el('div', 'd-flex flex-wrap gap-50');
         if (p.canConfirm) {
             var ok = el('button', 'btn btn-primary btn-sm', p.retry ? 'Try again' : (p.preview.confirmLabel || 'Confirm'));
@@ -331,7 +341,17 @@
         box.textContent = verb === 'approve' ? 'Working on it…' : '';
         box.setAttribute('data-kind', 'muted');
 
-        request(url, { method: 'POST', body: {} }).then(function (res) {
+        var pass = card.querySelector('[data-role="ask-password"]');
+        var body = verb === 'approve' && pass ? { password: pass.value } : {};
+
+        request(url, { method: 'POST', body: body }).then(function (res) {
+            if (res.status === 403 && res.body && res.body.error && res.body.error.code === 'step_up_required') {
+                box.textContent = res.body.error.message;
+                box.setAttribute('data-kind', 'error');
+                if (pass) { pass.value = ''; }
+                ok.disabled = false; no.disabled = false;
+                return;
+            }
             if (res.status === 409) {
                 box.textContent = 'This is already being handled — check again in a moment.';
                 ok.disabled = false; no.disabled = false;

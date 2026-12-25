@@ -2,6 +2,8 @@
 
 namespace App\Library\Assistant\Tools;
 
+use App\Library\Assistant\Capability\CapabilityDefinition;
+use App\Library\Assistant\Capability\Risk;
 use App\Library\Assistant\AssistantContext;
 use App\Library\Assistant\AssistantHandles;
 use App\Library\Assistant\ToolResult;
@@ -30,6 +32,11 @@ final class UnansweredConversationsTool implements ReadTool
         return 'unanswered_conversations';
     }
 
+    public function definition(): CapabilityDefinition
+    {
+        return new CapabilityDefinition('Unanswered customers', 'conversations', Risk::Read, ['chat_box'], ['conversations']);
+    }
+
     public function description(): string
     {
         return 'How many customers/leads are waiting for a reply, and for each an opaque handle and how long it has waited (no names or message text; use waiting_message to read one when drafting a reply). No args.';
@@ -55,11 +62,13 @@ final class UnansweredConversationsTool implements ReadTool
         $model = [];
         $display = [];
         $links = [];
+        $cards = [];
 
         foreach ($rows as $r) {
             $name = (string) ($names[$r['id']] ?? $r['to']);
             $model[] = ['handle' => AssistantHandles::for($context, 'conversation', (string) $r['uid']), 'waiting_for' => CarbonImmutable::parse($r['at'])->diffForHumans(null, true)];
             $display[] = ['name' => $name, 'last_message' => Str::limit(trim((string) $r['body']), 160), 'at' => (string) $r['at']];
+            $cards[] = ['name' => $name, 'phone' => (string) $r['to'], 'detail' => Str::limit(trim((string) $r['body']), 160), 'url' => route('customer.workspaces.businesses.conversations.index', [$workspaceUid, $businessUid]) . '?conversation=' . $r['uid'], 'status_label' => 'Waiting'];
             $links[] = ['label' => 'Open ' . $name, 'url' => route('customer.workspaces.businesses.conversations.index', [$workspaceUid, $businessUid]) . '?conversation=' . $r['uid']];
         }
 
@@ -73,6 +82,7 @@ final class UnansweredConversationsTool implements ReadTool
             $limitations,
             true,
             $display,
+            \App\Library\Assistant\Blocks\Blocks::list(\App\Library\Assistant\Blocks\Blocks::contacts($cards, 'Waiting for a reply')),
         );
     }
 }

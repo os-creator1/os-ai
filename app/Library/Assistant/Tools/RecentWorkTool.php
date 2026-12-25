@@ -2,6 +2,8 @@
 
 namespace App\Library\Assistant\Tools;
 
+use App\Library\Assistant\Capability\CapabilityDefinition;
+use App\Library\Assistant\Capability\Risk;
 use App\Library\Assistant\AssistantContext;
 use App\Library\Assistant\ToolResult;
 use App\Library\Dashboard\RecentWorkReader;
@@ -17,6 +19,11 @@ final class RecentWorkTool implements ReadTool
     public function key(): string
     {
         return 'recent_work';
+    }
+
+    public function definition(): CapabilityDefinition
+    {
+        return new CapabilityDefinition('Recent work', 'core', Risk::Read, [], []);
     }
 
     public function description(): string

@@ -2,6 +2,8 @@
 
 namespace App\Library\Assistant\Tools;
 
+use App\Library\Assistant\Capability\CapabilityDefinition;
+use App\Library\Assistant\Capability\Risk;
 use App\Library\Analytics\AnalyticsDateRange;
 use App\Library\Analytics\BusinessAnalyticsQueries;
 use App\Library\Assistant\AssistantContext;
@@ -18,6 +20,11 @@ final class AutomationsStatusTool implements ReadTool
     public function key(): string
     {
         return 'automations_status';
+    }
+
+    public function definition(): CapabilityDefinition
+    {
+        return new CapabilityDefinition('Automations status', 'automations', Risk::Read, ['automations'], ['automations']);
     }
 
     public function description(): string

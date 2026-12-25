@@ -274,6 +274,11 @@ class AssistantPromptSecurityTest extends TestCase
     private function bigToolRegistry(): void
     {
         $big = new class implements Tools\ReadTool {
+            public function definition(): \App\Library\Assistant\Capability\CapabilityDefinition
+            {
+                return new \App\Library\Assistant\Capability\CapabilityDefinition('Test', 'core', \App\Library\Assistant\Capability\Risk::Read);
+            }
+
             public function key(): string { return 'big_report'; }
             public function description(): string { return 'A very large report. No args.'; }
             public function rules(): array { return []; }
@@ -284,6 +289,8 @@ class AssistantPromptSecurityTest extends TestCase
             }
         };
 
+        // The oversized tool exists only here, so it has to be switched on like any tool outside the original set.
+        config(['grove.enabled_modules' => ['*']]);
         $this->app->instance(AssistantToolRegistry::class, new AssistantToolRegistry(
             [$big, app(Tools\OpenPageTool::class), app(Tools\RecentWorkTool::class), app(Tools\WaitingMessageTool::class), app(Tools\UnansweredConversationsTool::class), app(Tools\ScheduleTool::class), app(Tools\BusinessSnapshotTool::class), app(Tools\SeoStatusTool::class)],
             [app(Tools\CreateBookingTypeTool::class), app(Tools\CreateAppointmentTool::class), app(Tools\DraftReplyTool::class), app(Tools\PrepareAutomationTool::class)],

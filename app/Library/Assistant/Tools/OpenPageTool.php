@@ -2,6 +2,8 @@
 
 namespace App\Library\Assistant\Tools;
 
+use App\Library\Assistant\Capability\CapabilityDefinition;
+use App\Library\Assistant\Capability\Risk;
 use App\Library\Assistant\AssistantContext;
 use App\Library\Assistant\ToolResult;
 use App\Library\Dashboard\DashboardLinkGate;
@@ -23,6 +25,10 @@ final class OpenPageTool implements ReadTool
         'automations' => ['customer.workspaces.businesses.automations.index', ['automations'], 'automations', 'Open automations'],
         'calendar' => ['customer.workspaces.businesses.calendar.index', ['access_backend'], 'calendar', 'Open calendar'],
         'ads' => ['customer.workspaces.businesses.ads.overview', ['view_google_ads', 'view_meta_ads'], 'ads_basic_visibility', 'Open ads'],
+        // Connections are made only on these screens (each runs its own secure sign-in); never in the conversation.
+        'connect_email' => ['customer.workspaces.businesses.email.show', ['manage_business_email'], null, 'Connect your email'],
+        'connect_google' => ['customer.workspaces.businesses.gbp.index', ['view_google_business_profile'], 'google_business_profile_module', 'Connect Google Business Profile'],
+        'connect_payments' => ['customer.workspaces.businesses.payments.connect.show', ['payments_contracts'], 'payments_contracts', 'Connect payments'],
     ];
 
     public function __construct(private readonly DashboardLinkGate $links)
@@ -34,9 +40,14 @@ final class OpenPageTool implements ReadTool
         return 'open_page';
     }
 
+    public function definition(): CapabilityDefinition
+    {
+        return new CapabilityDefinition('Open a page', 'core', Risk::Read, [], []);
+    }
+
     public function description(): string
     {
-        return 'Give the customer a link to a part of MotionGrove. args: page = one of ' . implode(', ', array_keys(self::PAGES)) . '. Use for "take me to…", "add a contact" (contacts are added on that page), "edit my website" (website changes are made in the website editor).';
+        return 'Give the customer a link to a part of MotionGrove. args: page = one of ' . implode(', ', array_keys(self::PAGES)) . '. Use for "take me to…" and for connecting Gmail, Google or Stripe (connect_* pages; never ask for a password).';
     }
 
     public function rules(): array
@@ -58,6 +69,9 @@ final class OpenPageTool implements ReadTool
             return ToolResult::unavailable($this->key(), 'That page is not available to you (your plan, your role or this view does not include it).');
         }
 
-        return new ToolResult($this->key(), ['page' => $args['page'], 'link_ready' => true], [], [['label' => $label, 'url' => $url]]);
+        // A connection is always the app's own screen with the provider's sign-in; the card only links there.
+        $blocks = str_starts_with((string) $args['page'], 'connect_') ? [['type' => 'oauth', 'title' => $label, 'url' => $url, 'label' => 'Connect', 'body' => 'You sign in on the provider\'s own screen. Never type a password here.']] : [];
+
+        return new ToolResult($this->key(), ['page' => $args['page'], 'link_ready' => true], [], [['label' => $label, 'url' => $url]], [], true, [], $blocks);
     }
 }

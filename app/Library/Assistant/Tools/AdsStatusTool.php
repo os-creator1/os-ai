@@ -2,6 +2,8 @@
 
 namespace App\Library\Assistant\Tools;
 
+use App\Library\Assistant\Capability\CapabilityDefinition;
+use App\Library\Assistant\Capability\Risk;
 use App\Library\Assistant\AssistantContext;
 use App\Library\Assistant\ToolResult;
 use App\Library\Growth\GrowthOpportunityPresenter;
@@ -23,6 +25,11 @@ final class AdsStatusTool implements ReadTool
     public function key(): string
     {
         return 'ads_status';
+    }
+
+    public function definition(): CapabilityDefinition
+    {
+        return new CapabilityDefinition('Ads status', 'analytics', Risk::Read, ['view_google_ads'], ['ads_basic_visibility']);
     }
 
     public function description(): string
