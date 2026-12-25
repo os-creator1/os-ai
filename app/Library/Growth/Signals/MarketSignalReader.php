@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Library\Growth\Signals;
 
 use App\Enums\Entitlement\PlatformFeature;
+use App\Library\AgencySeo\GeoScanner;
 use App\Models\Business;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -69,10 +70,16 @@ final class MarketSignalReader extends SignalReader
             ->pluck('p.competitors');
 
         $count = [];
+        // A scan stores the whole top three, so the Business's own listing is in it.
+        $own = GeoScanner::fold($business->name);
+        $host = GeoScanner::host($business->website_url);
 
         foreach ($rows as $json) {
             foreach ((array) json_decode((string) $json, true) as $item) {
-                if (($item['position'] ?? 9) <= 3 && ($item['name'] ?? '') !== '') {
+                $isOwn = ($own !== '' && GeoScanner::fold($item['name'] ?? '') === $own)
+                    || ($host !== null && GeoScanner::host($item['domain'] ?? null) === $host);
+
+                if (! $isOwn && ($item['position'] ?? 9) <= 3 && ($item['name'] ?? '') !== '') {
                     $count[$item['name']] = ($count[$item['name']] ?? 0) + 1;
                 }
             }

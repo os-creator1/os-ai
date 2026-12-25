@@ -9,6 +9,9 @@ use App\Jobs\Insights\GenerateInsightReports;
 use App\Library\Entitlement\EntitlementManager;
 use App\Library\Growth\GrowthOpportunityReader;
 use App\Library\Growth\GrowthViewer;
+use App\Library\Growth\Signals\MarketSignalReader;
+use App\Library\Growth\Signals\ScheduleSignalReader;
+use App\Library\Growth\Signals\SignalFacts;
 use App\Library\Insights\DailyBriefing;
 use App\Library\Insights\Events\EventIntelligence;
 use App\Library\Insights\Events\EventRecords;
@@ -101,6 +104,66 @@ class InsightReviewRegressionTest extends TestCase
 
         $this->assertSame(['google_spend_micros'], array_column($report['sections']['ads']['metrics'], 'key'));
         $this->assertSame(['sms_campaigns'], array_keys($report['sections']['marketing']['breakdowns']));
+    }
+
+    public function test_leave_and_closed_dates_are_not_offered_as_open_days(): void
+    {
+        $staff = (int) $this->business->customer_id;
+
+        foreach (range(0, 6) as $day) {
+            DB::table('staff_availability_rules')->insert([
+                'business_location_id' => $this->primaryLocation->id, 'staff_user_id' => $staff, 'day_of_week' => $day,
+                'start_time' => '09:00:00', 'end_time' => '17:00:00', 'created_at' => now(), 'updated_at' => now(),
+            ]);
+        }
+
+        $this->appointment(now()->addDay(), 60);
+        $zone = $this->business->timezone ?: config('app.timezone');
+        $date = fn (int $ahead) => CarbonImmutable::now($zone)->startOfDay()->addDays($ahead);
+        DB::table('staff_availability_day_overrides')->insert([
+            'business_location_id' => $this->primaryLocation->id, 'staff_user_id' => $staff,
+            'local_date' => $date(3)->toDateString(), 'windows' => '[]', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        DB::table('staff_time_off')->insert([
+            'staff_user_id' => $staff, 'start_at' => $date(5)->setTimezone(config('app.timezone')),
+            'end_at' => $date(7)->setTimezone(config('app.timezone')), 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $facts = new SignalFacts();
+        (new \ReflectionMethod(ScheduleSignalReader::class, 'availabilityGaps'))
+            ->invoke(app(ScheduleSignalReader::class), $this->business, CarbonImmutable::now(), $facts);
+        $dates = (new \ReflectionProperty(SignalFacts::class, 'signals'))->getValue($facts)['availability_gaps'][0]['dates'];
+
+        $this->assertContains($date(4)->toDateString(), $dates);
+
+        foreach ([3, 5, 6] as $closed) {
+            $this->assertNotContains($date($closed)->toDateString(), $dates);
+        }
+    }
+
+    public function test_the_business_is_not_counted_as_its_own_competitor(): void
+    {
+        $this->business->forceFill(['name' => 'Snap Booth Co.', 'website_url' => 'https://www.snapbooth.example'])->save();
+        $reader = app(MarketSignalReader::class);
+        $listings = json_encode([
+            ['name' => 'Snap Booth Co', 'domain' => null, 'position' => 1],
+            ['name' => 'Snap Booth (Downtown)', 'domain' => 'snapbooth.example', 'position' => 2],
+            ['name' => 'Rival Booths', 'domain' => 'rival.example', 'position' => 3],
+        ]);
+        $scan = DB::table('agency_seo_geo_scans')->insertGetId([
+            'agency_workspace_id' => $this->workspace->id, 'business_id' => $this->business->id, 'keyword' => 'photo booth',
+            'grid_size' => 3, 'radius_km' => 5, 'center_lat' => 1, 'center_lng' => 1, 'status' => 'completed',
+            'idempotency_key' => (string) Str::uuid(), 'provider' => 'fake', 'completed_at' => now()->subDay(),
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        DB::table('agency_seo_geo_points')->insert([
+            'scan_id' => $scan, 'row' => 0, 'col' => 0, 'lat' => 1, 'lng' => 1, 'status' => 'found', 'position' => 1, 'competitors' => $listings,
+        ]);
+
+        [$count] = (new \ReflectionMethod(MarketSignalReader::class, 'shares'))
+            ->invoke($reader, $this->business, CarbonImmutable::now()->subDays(30), CarbonImmutable::now());
+
+        $this->assertSame(['Rival Booths' => 1], $count);
     }
 
     public function test_every_recent_report_is_eventually_rechecked(): void
