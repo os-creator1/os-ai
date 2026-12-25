@@ -65,6 +65,11 @@ class AgencySeoConnectionsController extends Controller
         $product = $state ? GoogleConnectionProduct::tryFrom($state['p']) : null;
         abort_if($state === null || ! in_array($product, GoogleSeoConnector::PRODUCTS, true), 404);
         $business = Business::query()->find($state['b']) ?? abort(404);
+        // A business owner connecting from their own guided setup comes back to this same registered address.
+        $selfServe = app(\App\Library\GuidedSetup\Connections\ConnectionFlow::class);
+        if ($selfServe->ownsGoogleCallback($business, $product->value)) {
+            return $selfServe->completeGoogle($request, $business, $state);
+        }
         $agency = $this->context->agencyFor($business) ?? abort(404);
         abort_unless($this->context->hasAuthority((int) Auth::id(), $agency), 404);
         $back = redirect()->route('customer.workspaces.agency.seo.client', [$agency->uid, $business->uid, 'tab' => 'connections']);

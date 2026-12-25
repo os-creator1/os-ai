@@ -25,6 +25,10 @@
             </h1>
         </div>
 
+        @if($dashboard->kind === \App\Library\Dashboard\DashboardSnapshot::KIND_BUSINESS && config('guided_setup.enabled'))
+            @include('customer.guided-setup._home-resume')
+        @endif
+
         @switch($dashboard->kind)
             @case(\App\Library\Dashboard\DashboardSnapshot::KIND_BUSINESS)
                 @include('customer.dashboard.business-home', ['dashboard' => $dashboard])

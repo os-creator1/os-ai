@@ -791,7 +791,7 @@ class OnboardingManager
     }
 
     /** Whether the location has what its service mode needs for local SEO. */
-    private function locationIsComplete(BusinessLocation $location): bool
+    public function locationIsComplete(BusinessLocation $location): bool
     {
         if (! $location->isActive() || blank($location->country_code)) {
             return false;

@@ -121,6 +121,8 @@ final class ViewAsRouteClassification
 
     /** Route-name prefixes that are denied (404) while viewing. */
     public const DENIED_PREFIXES = [
+        // Guided setup acts as the signed-in person on their own account; never while viewing a client.
+        'customer.guided-setup.',
         'customer.contacts.',
         'customer.contact.',
         'customer.chatbox.',
