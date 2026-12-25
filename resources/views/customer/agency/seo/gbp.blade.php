@@ -47,8 +47,8 @@
             <div class="empty">{{ $rows->isEmpty() ? 'No client is linked to this agency yet.' : 'No client matches this filter.' }}</div>
         @else
             <div class="scroll"><table data-table="gbp">
-                <thead><tr><th><input type="checkbox" class="cb" data-check-all="gbp" aria-label="Select all shown clients"></th><th data-sort>Client</th><th data-sort>Mode</th>
-                    <th data-sort class="num">Profile complete</th><th data-sort class="num">To approve</th><th data-sort class="num">Reviews waiting</th><th data-sort class="num">Changed on Google</th><th data-sort class="num">Failed (30 days)</th><th>Next post</th><th>Needs attention</th></tr></thead>
+                <thead><tr><th><input type="checkbox" class="cb" data-check-all="gbp" aria-label="Select all shown clients"></th><th data-sort>Client</th><th data-sort>Mode</th><th>Needs attention</th>
+                    <th data-sort class="num">Profile complete</th><th data-sort class="num">To approve</th><th data-sort class="num">Reviews waiting</th><th data-sort class="num">Changed on Google</th><th data-sort class="num">Failed (30 days)</th><th>Next post</th></tr></thead>
                 <tbody>@foreach($shown as $row)
                     <tr class="hov">
                         <td><input type="checkbox" class="cb" name="clients[]" value="{{ $row['business']->uid }}" data-check="gbp" aria-label="Select {{ $row['business']->name }}"></td>
@@ -56,16 +56,16 @@
                         <td data-v="{{ $row['mode'] }}"><span class="pill {{ $row['mode'] === 'autopilot' ? 'g' : ($row['mode'] === 'manual' ? 'a' : 'b') }}">{{ ucfirst($row['mode']) }}</span>
                             @if($row['paused'])<span class="pill r">Paused</span>@endif
                             @if($row['mode'] === 'autopilot' && ! $row['autopilot'])<span class="pill a">Not authorized</span>@endif</td>
-                        <td class="num" data-v="{{ $row['of'] ? $row['done'] / $row['of'] : -1 }}">{{ $row['read'] ? $row['done'].' of '.$row['of'] : 'Not read yet' }}</td>
-                        <td class="num">{{ $row['pending'] }}</td><td class="num">{{ $row['unanswered'] }}</td><td class="num">{{ $row['changes'] }}</td><td class="num">{{ $row['failed'] }}</td>
-                        <td style="white-space:nowrap">{{ $row['next']?->format('D M j') ?? 'None' }}@if($row['declining']) <span class="pill r">Declining</span>@endif</td>
                         <td style="min-width:240px">
                             @if($row['issues'] === [])<span class="pill g">Nothing</span>@else
                                 <details><summary>{{ \Illuminate\Support\Str::limit($row['issues'][0]['text'], 70) }}@if(count($row['issues']) > 1) (+{{ count($row['issues']) - 1 }})@endif</summary>
                                     <ul class="sm">@foreach($row['issues'] as $issue)<li>{{ $issue['text'] }} <span class="mut">{{ $issue['fix'] }}</span></li>@endforeach</ul></details>
                             @endif
-                            @if($row['cannot_run'])<div class="mut sm">{{ $row['cannot_run'] }}</div>@endif
+                            @if($row['cannot_run'] && $row['cannot_run'] !== ($row['issues'][0]['text'] ?? null))<div class="mut sm">{{ $row['cannot_run'] }}</div>@endif
                         </td>
+                        <td class="num" data-v="{{ $row['of'] ? $row['done'] / $row['of'] : -1 }}">{{ $row['read'] ? $row['done'].' of '.$row['of'] : 'Not read yet' }}</td>
+                        <td class="num">{{ $row['pending'] }}</td><td class="num">{{ $row['unanswered'] }}</td><td class="num">{{ $row['changes'] }}</td><td class="num">{{ $row['failed'] }}</td>
+                        <td style="white-space:nowrap">{{ $row['next']?->format('D M j') ?? 'None' }}@if($row['declining']) <span class="pill r">Declining</span>@endif</td>
                     </tr>
                 @endforeach</tbody>
             </table></div>
