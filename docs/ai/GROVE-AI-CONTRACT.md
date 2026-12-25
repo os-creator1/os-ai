@@ -348,6 +348,8 @@ supplies only the registry, the proposal/confirmation service and the reference 
 `GROVE_BUSINESS_MONTHLY_CAP_MICROUSD` (0 = only the plan's AI budgets apply). Rate limits are on the routes.
 ### 11.1 Rollout
 
+The `memory` module also covers the memory endpoints: while it is off (or under the emergency stop) memories are neither saved, changed nor sent to the model. Listing and deleting them stay available.
+
 The Home assistant's original tools stay as they were. Every module added since is **off** until enabled, per
 account or by a stable percentage:
 

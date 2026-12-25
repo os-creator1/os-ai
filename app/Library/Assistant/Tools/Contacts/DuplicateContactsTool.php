@@ -30,17 +30,17 @@ final class DuplicateContactsTool extends BaseRead
 
     public function read(AssistantContext $context, array $args): ToolResult
     {
-        $rows = DB::table('contacts')
+        $duplicates = DB::table('contacts')
             ->whereIn('id', $this->directory->matchingContactIds($context->business, '', (int) $context->user->id))
             ->selectRaw('phone, count(*) as total')
             ->groupBy('phone')
-            ->havingRaw('count(*) > 1')
-            ->orderByDesc('total')
-            ->limit(20)
-            ->get();
+            ->havingRaw('count(*) > 1');
+        // Totals cover every duplicated number; only the example links are limited.
+        $totals = DB::query()->fromSub(clone $duplicates, 'd')->selectRaw('count(*) as numbers, coalesce(sum(total - 1), 0) as extra')->first();
+        $rows = $duplicates->orderByDesc('total')->limit(5)->get();
         $links = [];
 
-        foreach ($rows->take(5) as $row) {
+        foreach ($rows as $row) {
             foreach ($this->directory->search($context->business, (string) $row->phone, 2, (int) $context->user->id) as $contact) {
                 if ($url = $this->url($context, 'customer.workspaces.businesses.people.show', [$contact['uid']])) {
                     $links[] = ['label' => trim(($contact['name'] ?? '') . ' ' . $contact['phone']), 'url' => $url];
@@ -50,8 +50,8 @@ final class DuplicateContactsTool extends BaseRead
 
         return new ToolResult(
             $this->key(),
-            ['duplicate_numbers' => $rows->count(), 'extra_records' => (int) $rows->sum(fn ($r) => $r->total - 1)],
-            [['label' => 'Numbers on more than one contact', 'value' => (string) $rows->count()]],
+            ['duplicate_numbers' => (int) $totals->numbers, 'extra_records' => (int) $totals->extra],
+            [['label' => 'Numbers on more than one contact', 'value' => (string) (int) $totals->numbers]],
             array_slice($links, 0, 8),
             ['Contacts cannot be merged automatically; open them to decide which to keep.'],
         );

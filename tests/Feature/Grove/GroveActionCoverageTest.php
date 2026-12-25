@@ -95,6 +95,34 @@ class GroveActionCoverageTest extends TestCase
         $this->assertStringContainsString('Barn party', (string) json_encode($undo));
     }
 
+    public function test_steps_after_a_wait_are_explained_too(): void
+    {
+        $this->run_('build_automation', ['name' => 'Follow up', 'trigger' => 'contact_created', 'steps' => [['type' => 'wait', 'days' => 1], ['type' => 'send_sms', 'message' => 'Hello']]]);
+        $version = DB::table('automation_workflow_versions')->orderByDesc('id')->first();
+        $definition = json_decode($version->definition, true);
+
+        // The nested shape: each step hanging off the one before it.
+        [$wait, $send] = $definition['root']['next'];
+        $wait['next'] = [$send];
+        $definition['root']['next'] = [$wait];
+        DB::table('automation_workflow_versions')->where('id', $version->id)->update(['definition' => json_encode($definition)]);
+
+        $this->postJson($this->url('reads', ['explain_automation']), ['args' => ['name' => 'Follow up']])->assertOk()->assertJsonPath('facts.0.value', '2');
+    }
+
+    public function test_duplicate_totals_cover_every_number(): void
+    {
+        $group = $this->contactGroup($this->business);
+
+        foreach (range(1, 23) as $i) {
+            foreach ([1, 2] as $copy) {
+                Contacts::create(['customer_id' => $group->customer_id, 'business_id' => $this->business->id, 'group_id' => $group->id, 'phone' => (string) (13035550100 + $i), 'status' => 'subscribe']);
+            }
+        }
+
+        $this->postJson($this->url('reads', ['find_duplicate_contacts']))->assertOk()->assertJsonPath('data.duplicate_numbers', 23)->assertJsonPath('data.extra_records', 23);
+    }
+
     public function test_marketing_and_automation_drafts(): void
     {
         $this->seedContact();

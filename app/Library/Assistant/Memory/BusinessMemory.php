@@ -4,6 +4,7 @@ namespace App\Library\Assistant\Memory;
 
 use App\Library\Assistant\AssistantActionRefused;
 use App\Library\Assistant\AssistantContext;
+use App\Library\Assistant\Rollout\Rollout;
 use App\Library\Assistant\Redactor;
 use App\Models\AssistantMemory;
 use Illuminate\Support\Collection;
@@ -23,6 +24,12 @@ final class BusinessMemory
     public function enabled(): bool
     {
         return (bool) config('grove.memory_enabled');
+    }
+
+    /** Saving and using memories also follow the workspace's rollout and the emergency stop. */
+    public function active(AssistantContext $context): bool
+    {
+        return $this->enabled() && app(Rollout::class)->allows('remember', 'memory', true, (int) $context->workspace->id);
     }
 
     /** @return Collection<int, AssistantMemory> what this person may see */
@@ -73,7 +80,7 @@ final class BusinessMemory
     /** Lines for the model: quoted data, newest first, bounded. */
     public function forPrompt(AssistantContext $context): array
     {
-        if (! $this->enabled()) {
+        if (! $this->active($context)) {
             return [];
         }
 

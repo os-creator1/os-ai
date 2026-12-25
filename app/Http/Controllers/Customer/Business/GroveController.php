@@ -269,6 +269,7 @@ class GroveController extends Controller
     {
         $data = $request->validate(['content' => ['required', 'string', 'max:480'], 'personal' => ['sometimes', 'boolean']]);
         $context = $this->memoryContext($workspaceUid, $businessUid, true);
+        $this->requireActiveMemory($context);
 
         try {
             $memory = $this->memory->add($context, $data['content'], (bool) ($data['personal'] ?? false), 'manual');
@@ -283,6 +284,7 @@ class GroveController extends Controller
     {
         $data = $request->validate(['content' => ['required', 'string', 'max:480']]);
         $context = $this->memoryContext($workspaceUid, $businessUid, true);
+        $this->requireActiveMemory($context);
         $memory = $this->memory->find($context, $memoryUid) ?? abort(404);
 
         try {
@@ -415,6 +417,12 @@ class GroveController extends Controller
         abort_unless($this->memory->enabled(), 404);
 
         return $write ? $this->writable($workspaceUid, $businessUid) : $this->context($workspaceUid, $businessUid);
+    }
+
+    /** Listing and deleting stay available when memory is switched off; adding and changing do not. */
+    private function requireActiveMemory(AssistantContext $context): void
+    {
+        abort_unless($this->memory->active($context), 404);
     }
 
     /** Nothing is ever changed on a client's behalf while an agency is viewing as them. */

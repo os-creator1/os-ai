@@ -77,7 +77,7 @@ final class ExplainAutomationTool extends BaseRead
         );
     }
 
-    private function walk(array $nodes, string $prefix, array &$steps, array &$problems, bool $sentSinceWait): void
+    private function walk(array $nodes, string $prefix, array &$steps, array &$problems, bool $sentSinceWait): bool
     {
         foreach ($nodes as $node) {
             $type = (string) ($node['type'] ?? '');
@@ -97,11 +97,18 @@ final class ExplainAutomationTool extends BaseRead
 
             $sentSinceWait = $type === 'wait' ? false : ($sentSinceWait || $sends);
 
+            // Each branch starts from here; what follows a step continues its own line.
+            $afterLanes = $sentSinceWait;
+
             foreach (['yes', 'no'] as $lane) {
                 if (! empty($node[$lane])) {
-                    $this->walk($node[$lane], $prefix . $lane . ': ', $steps, $problems, $sentSinceWait);
+                    $afterLanes = $this->walk($node[$lane], $prefix . $lane . ': ', $steps, $problems, $sentSinceWait) || $afterLanes;
                 }
             }
+
+            $sentSinceWait = empty($node['next']) ? $afterLanes : $this->walk($node['next'], $prefix, $steps, $problems, $afterLanes);
         }
+
+        return $sentSinceWait;
     }
 }

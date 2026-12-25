@@ -52,6 +52,14 @@ class GroveRolloutTest extends TestCase
         return app(Rollout::class);
     }
 
+    public function test_memory_cannot_be_written_while_it_is_not_rolled_out(): void
+    {
+        $this->postJson($this->url('memory.store'), ['content' => 'We close on Mondays.'])->assertNotFound();
+
+        config(['grove.enabled_modules' => ['memory']]);
+        $this->postJson($this->url('memory.store'), ['content' => 'We close on Mondays.'])->assertCreated();
+    }
+
     public function test_by_default_only_the_original_assistant_tools_exist(): void
     {
         $this->assertSame([], array_values(array_diff($this->keys(), Rollout::BASELINE)));
