@@ -7,6 +7,7 @@ import React from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AccountDetailScreen } from './src/screens/AccountDetail';
+import { AlertsScreen, AlertSettingsScreen } from './src/screens/Alerts';
 import { AccountsScreen } from './src/screens/Accounts';
 import { ActionScreen } from './src/screens/ActionForm';
 import { ActionsScreen } from './src/screens/Actions';
@@ -69,6 +70,8 @@ function Root() {
             <Stack.Screen name="Announcements" component={AnnouncementsScreen} />
             <Stack.Screen name="AnnouncementEdit" component={AnnouncementEditScreen} options={{ title: 'Announcement' }} />
             <Stack.Screen name="Assistant" component={AssistantScreen} />
+            <Stack.Screen name="Alerts" component={AlertsScreen} />
+            <Stack.Screen name="AlertSettings" component={AlertSettingsScreen} options={{ title: 'Alert settings' }} />
             <Stack.Screen name="Audit" component={AuditScreen} options={{ title: 'Audit history' }} />
             <Stack.Screen name="Devices" component={DevicesScreen} options={{ title: 'Registered devices' }} />
           </Stack.Navigator>

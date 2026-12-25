@@ -2,6 +2,7 @@
 
 namespace App\Library\OwnerApp\Health;
 
+use App\Enums\GoogleBusinessProfile\GoogleConnectionProduct;
 use App\Enums\Website\WebsiteDomainStatus;
 use App\Library\PlatformOwner\PlatformProviderReadiness;
 use App\Models\AgencyClientSubscriptionEvent;
@@ -128,7 +129,8 @@ class OwnerHealth
 
     private function google(): array
     {
-        $broken = BusinessGoogleConnection::query()->whereNotNull('failure_classification');
+        $broken = BusinessGoogleConnection::query()->whereIn('product', array_column(GoogleConnectionProduct::cases(), 'value'))
+            ->whereNotNull('failure_classification');
 
         return $this->simple((clone $broken)->count(), (clone $broken)->with('business:id,name')->orderByDesc('updated_at')->limit(self::ITEMS)->get()
             ->map(fn ($c) => $this->item((string) ($c->business?->name ?? 'Business'), (string) ($c->failure_classification instanceof \BackedEnum ? $c->failure_classification->value : $c->failure_classification), $c->updated_at))->all());

@@ -54,6 +54,20 @@ jobs:
           distribution: temurin
           java-version: '17'
       - run: npm ci --no-audit --no-fund
+      # Optional: phone alerts. Without both values the app works, and alerts appear inside it only.
+      - name: Firebase client file for phone alerts
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GSJ_B64: ${{ secrets.OWNER_GOOGLE_SERVICES_JSON_B64 }}
+          PROJECT_ID: ${{ vars.OWNER_EXPO_PROJECT_ID }}
+        run: |
+          if [ -n "$GSJ_B64" ] && [ -n "$PROJECT_ID" ]; then
+            printf '%s' "$GSJ_B64" | tr -d ' \r\n' | base64 -d > "$RUNNER_TEMP/google-services.json"
+            echo "OWNER_GOOGLE_SERVICES_JSON=$RUNNER_TEMP/google-services.json" >> "$GITHUB_ENV"
+            echo "OWNER_EXPO_PROJECT_ID=$PROJECT_ID" >> "$GITHUB_ENV"
+          else
+            echo "::notice::Phone alerts are not configured for this build (optional)."
+          fi
       - run: npx expo prebuild --platform android --no-install
       - name: Require screenshot and recent-apps protection
         run: grep -rq "FLAG_SECURE" android/app/src/main/java/com/motiongrove/owner/ || { echo "::error::MainActivity is not marked FLAG_SECURE."; exit 1; }

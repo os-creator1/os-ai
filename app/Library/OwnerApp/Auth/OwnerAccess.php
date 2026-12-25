@@ -34,7 +34,7 @@ final class OwnerAccess
             DB::table('owner_app_grants')->where('user_id', $userId)->update(['revoked_at' => now()]);
             DB::table('owner_app_enrollments')->where('user_id', $userId)->delete();
             OwnerDevice::query()->where('user_id', $userId)->whereNull('revoked_at')
-                ->update(['revoked_at' => now(), 'revoked_reason' => 'access_revoked', 'access_hash' => null, 'refresh_hash' => null]);
+                ->update(['revoked_at' => now(), 'revoked_reason' => 'access_revoked', 'access_hash' => null, 'refresh_hash' => null, 'push_token' => null]);
         });
     }
 }

@@ -162,14 +162,14 @@ final class OwnerSessions
 
         $device->forceFill([
             'revoked_at' => now(), 'revoked_reason' => $reason,
-            'access_hash' => null, 'refresh_hash' => null, 'step_up_until' => null,
+            'access_hash' => null, 'refresh_hash' => null, 'step_up_until' => null, 'push_token' => null,
         ])->save();
 
         $this->audit->record($actorUserId, 'owner_app.device_revoked', 'owner_device', $device->uid,
             'Revoked Owner app device ' . ($device->name ?: $device->platform), $reason);
     }
 
-    private function usable(OwnerDevice $device): bool
+    public function usable(OwnerDevice $device): bool
     {
         if ($device->revoked_at !== null || $device->idle_expires_at->isPast() || $device->absolute_expires_at->isPast()) {
             return false;

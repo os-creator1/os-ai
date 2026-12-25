@@ -4,6 +4,7 @@ use App\Http\Controllers\Owner\OwnerActionController;
 use App\Http\Controllers\Owner\OwnerAnnouncementController;
 use App\Http\Controllers\Owner\OwnerAuthController;
 use App\Http\Controllers\Owner\OwnerDashboardController;
+use App\Http\Controllers\Owner\OwnerNotificationController;
 use App\Http\Middleware\OwnerAppGate;
 use Illuminate\Support\Facades\Route;
 
@@ -33,6 +34,11 @@ Route::middleware([OwnerAppGate::class, 'throttle:owner-api'])->group(function (
     Route::get('accounts/{uid}/plan-preview', [OwnerDashboardController::class, 'planPreview'])->name('plan-preview');
     Route::get('insights', [OwnerDashboardController::class, 'insights'])->name('insights');
     Route::get('health', [OwnerDashboardController::class, 'health'])->name('health');
+    Route::get('notifications', [OwnerNotificationController::class, 'index'])->name('notifications.index');
+    Route::post('notifications/read', [OwnerNotificationController::class, 'read'])->name('notifications.read');
+    Route::get('notification-settings', [OwnerNotificationController::class, 'settings'])->name('notification-settings.show');
+    Route::put('notification-settings', [OwnerNotificationController::class, 'update'])->name('notification-settings.update');
+    Route::put('push-token', [OwnerNotificationController::class, 'pushToken'])->name('push-token');
     Route::get('audit', [OwnerDashboardController::class, 'audit'])->name('audit');
 
     Route::get('actions', [OwnerActionController::class, 'index'])->name('actions.index');

@@ -31,6 +31,12 @@ return [
     // TLS certificate probe of active customer domains (an outbound connection to each domain). Off until enabled.
     'ssl_probe_enabled' => (bool) env('OWNER_APP_SSL_PROBE_ENABLED', false),
 
+    // Website downtime checks of active customer domains (an outbound request to each). Off until enabled.
+    'uptime_probe_enabled' => (bool) env('OWNER_APP_UPTIME_PROBE_ENABLED', false),
+
+    // Owner notifications to enrolled phones. They are always recorded in the app; pushes also need MOBILE_PUSH_ENABLED.
+    'push_enabled' => (bool) env('OWNER_APP_PUSH_ENABLED', false),
+
     // "Unexpected spending": last 24h of AI cost above this multiple of the 14-day daily average, and above the floor.
     'spend_spike_multiple' => 3.0,
     'spend_spike_floor_microusd' => 1_000_000,

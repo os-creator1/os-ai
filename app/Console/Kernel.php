@@ -97,6 +97,8 @@
             $schedule->command('owner-app:sweep')->everyMinute()->withoutOverlapping();
             $schedule->command('owner-app:ingest-revenue')->everyTenMinutes()->withoutOverlapping();
             $schedule->command('owner-app:probe-certificates')->dailyAt('03:40')->withoutOverlapping();
+            $schedule->command('owner-app:probe-uptime')->everyFiveMinutes()->withoutOverlapping();
+            $schedule->command('owner-app:notify')->everyFiveMinutes()->withoutOverlapping();
             $schedule->command('campaign:recurring')->everyMinute();
             $schedule->command('campaign:scheduled')->everyMinute();
             $schedule->command('newsletters:dispatch-due')->everyMinute()->withoutOverlapping();

@@ -201,3 +201,37 @@ php artisan test tests/Feature/OwnerApp          # disposable MySQL only
 cd owner-app && npm ci && npx tsc --noEmit && npx jest
 EXPO_PUBLIC_OWNER_API_URL=http://localhost:8000 npx expo start --web   # screen preview; nothing is stored on web
 ```
+
+## Access shortcuts
+
+On an account, **Quick actions** offers trial lengths (`OWNER_APP_TRIAL_PRESETS`, default `7,14,28,30`), trial extension,
+complimentary Growth or Agency, temporary SEO, enable all eligible modules and restore standard plan permissions. The
+others are listed in `config/owner.php` (`presets`). Each opens the ordinary preview and confirmation; Stripe is never
+written. "Restore standard plan permissions" removes every extra feature and block, including temporary access, and
+leaves the service switches (calling, texting, email, AI) as they are.
+
+## Owner notifications
+
+`owner-app:notify` (every five minutes) records new sign-ups, first payments, trials ending, cancellations, failed
+payments, critical platform checks, unusual AI spending, failed Google connections, website downtime and certificate
+expiry, from the platform's own records, once each. They are listed under **More → Alerts**, where each kind, quiet
+hours and limits are set. A stopped scheduler cannot report itself.
+
+Optional server settings, all off by default:
+
+| Setting | Effect |
+|---|---|
+| `OWNER_APP_UPTIME_PROBE_ENABLED=true` | Requests each active customer domain (public addresses only) to detect downtime |
+| `OWNER_APP_SSL_PROBE_ENABLED=true` | Reads each domain's certificate expiry daily |
+| `OWNER_APP_PUSH_ENABLED=true` and `MOBILE_PUSH_ENABLED=true` | Sends alerts to enrolled phones |
+
+Phone alerts also need a build with Firebase and an Expo project (both free; no EAS build or credits):
+
+1. In the Firebase console add an Android app `com.motiongrove.owner` and download `google-services.json`.
+2. Create an Expo project (expo.dev) and note its project id. Under its Android credentials, upload the Firebase
+   service account key for FCM V1.
+3. In GitHub add the secret `OWNER_GOOGLE_SERVICES_JSON_B64` (base64 of the file) and the variable
+   `OWNER_EXPO_PROJECT_ID`, then build the APK again.
+4. In the app: More → Alerts → Alert settings → Turn on phone alerts.
+
+A lock screen shows only a fixed phrase such as "A payment failed", never a name, amount or address.
