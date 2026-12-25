@@ -196,6 +196,7 @@ class PlatformAccountSeoDeletionTest extends TestCase
         $this->assertSame(700, \App\Library\AgencySeo\SpendGate::spentThisMonth($agencyId, 'geo_schedule'));
         $this->assertSame(1000, \App\Library\Seo\Rank\PlatformDataSpend::beyondRankLedger(\Carbon\CarbonImmutable::now('UTC'), $agencyId));
         $this->assertSame(1, $this->rows('agency_seo_authorizations', 'agency_workspace_id', $agencyId), 'the approval money was spent under');
+        $this->assertSame('{}', DB::table('agency_seo_authorizations')->where('agency_workspace_id', $agencyId)->value('terms'), 'no client details kept');
     }
 
     public function test_an_agency_whose_only_spend_is_map_scans_keeps_that_record(): void
