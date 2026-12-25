@@ -55,6 +55,36 @@ final class ScheduledPlanner
             }
         }
 
+        return $queued + $this->queueSelfManaged(self::PER_RUN - $queued, $queued);
+    }
+
+    /** Businesses that chose a mode for their own profile. */
+    private function queueSelfManaged(int $room, int $offset): int
+    {
+        $queued = 0;
+        $self = app(\App\Library\GbpAutopilot\SelfManaged::class);
+        $rows = \App\Models\GbpAutomationSetting::query()
+            ->join('businesses', fn ($j) => $j->on('businesses.id', '=', 'gbp_automation_settings.business_id')
+                ->on('businesses.workspace_id', '=', 'gbp_automation_settings.agency_workspace_id'))
+            ->orderBy('gbp_automation_settings.id')->get(['businesses.id as business_id', 'businesses.workspace_id as workspace_id']);
+        foreach ($rows as $row) {
+            if ($queued >= $room) {
+                break;
+            }
+            $business = \App\Models\Business::query()->find($row->business_id);
+            $settings = $this->context->settings((int) $row->workspace_id);
+            if ($business === null || $self->link($business) === null || $settings->paused_at !== null || ! $settings->automation_enabled) {
+                continue;
+            }
+            $client = AgencySeoClientSetting::query()->firstOrCreate(['agency_workspace_id' => $row->workspace_id, 'business_id' => $business->id]);
+            if ($client->paused_at !== null || $client->next_run_at?->isFuture()) {
+                continue;
+            }
+            $client->update(['next_run_at' => now()->addDay()->addMinutes($business->id % 120)]);
+            RefreshAgencySeoClient::dispatch((int) $row->workspace_id, (int) $business->id)->delay(now()->addSeconds(($offset + $queued) * 15));
+            $queued++;
+        }
+
         return $queued;
     }
 }

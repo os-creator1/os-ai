@@ -5,6 +5,7 @@ namespace App\Library\AgencySeo;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Cache;
 use App\Jobs\AgencySeo\RunAgencySeoTask;
+use App\Library\GbpAutopilot\GbpSettings;
 use App\Library\GbpPublishing\GbpPublisher;
 use App\Models\AgencyClientWorkspaceRelationship;
 use App\Models\AgencySeoTask;
@@ -31,15 +32,15 @@ final class Approvals
     ) {}
 
     /** @throws ExecutionRefused */
-    public function approve(User $actor, Workspace $agency, string $uid, string $token): AgencySeoTask
+    public function approve(User $actor, Workspace $agency, string $uid, string $token, ?int $autopilot = null): AgencySeoTask
     {
-        $task = $this->locked($actor, $agency, $uid, fn (AgencySeoTask $task, Business $business) => $this->claim($actor, $agency, $task, $business, $token));
+        $task = $this->locked($actor, $agency, $uid, fn (AgencySeoTask $task, Business $business) => $this->claim($actor, $agency, $task, $business, $token, $autopilot));
         RunAgencySeoTask::dispatch((int) $task->id);
 
         return $task->refresh();
     }
 
-    private function claim(User $actor, Workspace $agency, AgencySeoTask $task, Business $business, string $token): AgencySeoTask
+    private function claim(User $actor, Workspace $agency, AgencySeoTask $task, Business $business, string $token, ?int $autopilot): AgencySeoTask
     {
         $this->assertStatus($task, [TaskStatus::AwaitingApproval]);
         if (! hash_equals($task->token(), $token)) {
@@ -48,6 +49,9 @@ final class Approvals
         $permission = (string) ($task->payload['permission'] ?? '');
         if ($this->context->decision((int) $agency->id, (int) $business->id, $permission) === Permissions::DISABLED) {
             throw new ExecutionRefused('This kind of action is switched off in Automation settings.');
+        }
+        if (GbpSettings::mode((int) $agency->id, (int) $business->id) === GbpSettings::MANUAL && self::writesToGoogle($task)) {
+            throw new ExecutionRefused('This client is in Manual mode: MotionGrove does not change their Google profile.');
         }
         if ($this->context->paused((int) $agency->id, (int) $business->id)) {
             throw new ExecutionRefused('Automation is paused. Resume it before approving.');
@@ -68,15 +72,24 @@ final class Approvals
                 'status' => TaskStatus::Approved->value, 'approved_by_user_id' => $actor->id, 'approved_at' => now(),
                 'attempts' => 0, 'failure_reason' => null, 'scheduled_for' => $this->calendarDate($task),
                 // Exactly what was approved; the runner refuses anything else.
-                'payload' => json_encode(['approved_token' => $task->token()] + $task->payload),
+                'payload' => json_encode(['approved_token' => $task->token()] + ($autopilot === null ? [] : ['autopilot' => $autopilot])
+                    + array_diff_key($task->payload, ['autopilot' => 1])),
             ]);
         if ($claimed !== 1) {
             throw new ExecutionRefused('This item was already handled.');
         }
         $task->refresh();
-        ActivityLog::task($task, 'approved', 'Approved "'.$task->title.'" for '.$business->name.'.', ['actor_user_id' => $actor->id]);
+        ActivityLog::task($task, 'approved', ($autopilot === null ? 'Approved "' : 'Autopilot approved "').$task->title.'" for '.$business->name.'.',
+            ['actor_user_id' => $actor->id] + ($autopilot === null ? ['trigger' => 'approved'] : []));
 
         return $task;
+    }
+
+    /** Would approving this send something to Google? */
+    public static function writesToGoogle(AgencySeoTask $task): bool
+    {
+        return in_array($task->action_type, ['gbp_item', 'gbp_profile'], true)
+            || ($task->action_type === 'content' && ($task->payload['type'] ?? null) === 'gbp_post');
     }
 
     /** Posts and articles wait for their calendar date; everything else runs as soon as it is approved. */
@@ -98,7 +111,7 @@ final class Approvals
     {
         $approved = 0;
         $refused = [];
-        foreach (array_slice($items, 0, 100) as $item) {
+        foreach (array_slice($items, 0, 500) as $item) {
             try {
                 $this->approve($actor, $agency, (string) ($item['uid'] ?? ''), (string) ($item['token'] ?? ''));
                 $approved++;

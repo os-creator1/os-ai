@@ -120,7 +120,7 @@ class AgencySeoConnectionsController extends Controller
                     break;
                 case SpendGate::REPORT_EMAIL:
                     $input = $request->validate(['recipients' => ['required', 'string', 'max:600']]);
-                    $delivery->authorize($user, $agency, $business, preg_split('/[\s,;]+/', $input['recipients']));
+                    $delivery->authorize($user, $agency, $business, preg_split('/[\s,;]+/', $input['recipients']), $request->boolean('client_recipients'));
                     $message = 'Monthly reports will be emailed to those addresses.';
                     break;
                 case SpendGate::KEYWORD_RESEARCH:
@@ -185,7 +185,7 @@ class AgencySeoConnectionsController extends Controller
         abort_unless(preg_match('/^\d{4}-\d{2}$/', $month) === 1, 404);
         $report = AgencySeoReportRecord::query()->where('agency_workspace_id', $agency->id)->where('business_id', $business->id)->where('month', $month)->first() ?? abort(404);
 
-        return $this->download($report->data);
+        return $this->download($report);
     }
 
     /** Public: the PDF behind a report's private link. */
@@ -193,12 +193,14 @@ class AgencySeoConnectionsController extends Controller
     {
         $report = $reports->byToken($token) ?? abort(404);
 
-        return $this->download($report->data);
+        return $this->download($report, (bool) config('gbp_autopilot.report.shared_link'));
     }
 
-    private function download(array $data): Response
+    private function download(AgencySeoReportRecord $report, bool $google = true): Response
     {
-        return response(ReportPdf::render($data), 200, ['Content-Type' => 'application/pdf', 'X-Robots-Tag' => 'noindex',
+        $data = $report->data;
+
+        return response(ReportPdf::render($data + ['gbp' => $google ? \App\Library\GbpAutopilot\Performance::forReport($report) : null]), 200, ['Content-Type' => 'application/pdf', 'X-Robots-Tag' => 'noindex',
             'Content-Disposition' => 'attachment; filename="'.ReportPdf::filename($data).'"']);
     }
 

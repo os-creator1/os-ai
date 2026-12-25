@@ -70,7 +70,8 @@ final class TaskStore
                     'relationship_id' => $link->id, 'category' => self::category($draft, $rule), 'action_type' => $draft['action'],
                     'priority' => $draft['priority'] ?? $rule['priority'], 'title' => $draft['title'], 'reason' => $draft['reason'] ?? $rule['reason'],
                     'expected_benefit' => $rule['benefit'], 'risk' => $rule['risk'], 'evidence' => $draft['evidence'],
-                    'current_value' => $draft['current'] === null ? null : ['v' => $draft['current']],
+                    // `at`: when it was read, which is what the Google retention purge ages it by.
+                    'current_value' => $draft['current'] === null ? null : ['v' => $draft['current'], 'at' => now()->timestamp],
                     'proposed_value' => $draft['proposed'] === null ? null : ['v' => $draft['proposed']],
                     'payload' => $draft['payload'] + ['permission' => $draft['permission']],
                     'public_change' => $draft['public'], 'cost_micros' => $draft['cost'], 'recurring_cost' => $draft['recurring'],
@@ -96,6 +97,10 @@ final class TaskStore
                     continue;
                 }
                 if ($same) {
+                    // The retention purge blanked it; this read supplies it again. Review text stays gone.
+                    if ($task->current_value === null && $values['current_value'] !== null && $draft['rule'] !== 'REV-REPLY' && $status->isOpen()) {
+                        $task->update(['current_value' => $values['current_value']]);
+                    }
                     // The condition is back after being closed as no longer needed, or a snooze ran out.
                     if ($status === TaskStatus::Superseded
                         || ($status === TaskStatus::Snoozed && $task->snoozed_until?->isPast())) {
@@ -121,7 +126,7 @@ final class TaskStore
                     continue;
                 }
                 // Map scans are requested by hand, not planned, so the planner's silence does not close them.
-                if ($task->action_type === 'geo_scan') {
+                if ($task->action_type === 'geo_scan' || $task->rule_id === \App\Library\GbpAutopilot\ChangeRequests::RULE) {
                     continue;
                 }
                 $task->update(['status' => TaskStatus::Superseded]);

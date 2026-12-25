@@ -19,6 +19,9 @@ class RulebookTest extends TestCase
             }
             $this->assertContains($rule['priority'], ['critical', 'high', 'normal', 'low']);
             $this->assertContains($rule['authority'], ['google_policy', 'expert', 'experimental']);
+            $this->assertContains($rule['effect'], ['ranking', 'conversion', 'both', 'compliance', 'measurement']);
+            // The word appears only to say there is none.
+            $this->assertStringNotContainsStringIgnoringCase('guarantee', str_ireplace(['not a guaranteed', 'not guaranteed'], '', $rule['benefit'].' '.$rule['reason']), $id);
         }
     }
 

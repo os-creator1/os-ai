@@ -15,6 +15,10 @@ use App\Library\AgencySeo\KeywordResearch;
 use App\Library\AgencySeo\ClientFacts;
 use App\Library\AgencySeo\Sites\SitePublisher;
 use App\Library\AgencySeo\TaskStatus;
+use App\Library\GbpAutopilot\GbpSettings;
+use App\Library\GbpAutopilot\MediaRights;
+use App\Library\GbpAutopilot\PostGuard;
+use App\Library\GbpAutopilot\PostLink;
 use App\Library\GbpPublishing\GbpPublisher;
 use App\Library\Seo\Content\ArticleManager;
 use App\Library\Website\Seo\WebsitePageLastModified;
@@ -68,7 +72,7 @@ final class ContentPublisher
                 $content->update(['body' => (string) $task->proposed_value['v'], 'source' => 'person']);
             }
 
-            $result = $content->type === 'gbp_post' ? $this->post($content, $business, $approver) : $this->website($content, $business, $approver);
+            $result = $content->type === 'gbp_post' ? $this->post($content, $business, $approver, isset($task->payload['autopilot'])) : $this->website($content, $business, $approver);
             if (in_array($result['status'], [TaskStatus::Completed, TaskStatus::Verified], true)) {
                 $content->update(['published_at' => now(), 'published_ref' => $result['ref'] ?? $content->published_ref]);
             } elseif (isset($result['ref'])) {
@@ -118,7 +122,7 @@ final class ContentPublisher
         throw new ExecutionRefused('A published Google post cannot be removed from here; delete it on Google.');
     }
 
-    private function post(AgencySeoContent $content, Business $business, User $approver): array
+    private function post(AgencySeoContent $content, Business $business, User $approver, bool $autopilot = false): array
     {
         // One post per draft: whatever was queued before is looked at first.
         $queued = str_starts_with((string) $content->published_ref, 'gbp:')
@@ -135,6 +139,15 @@ final class ContentPublisher
         if ($queued?->status === GbpPublishItem::STATUS_DRAFT) {
             $queued->delete();
         }
+        if (($problems = PostGuard::problems((string) $content->body)) !== []) {
+            throw new ExecutionRefused(implode(' ', $problems));
+        }
+        // Never the same post twice: compare with what this profile actually received recently.
+        if (PostGuard::repeats((string) $content->body, GbpPublishItem::query()->where('business_id', $business->id)->where('kind', GbpPublishItem::KIND_POST)
+            ->whereIn('status', [GbpPublishItem::STATUS_APPROVED, GbpPublishItem::STATUS_SENDING, GbpPublishItem::STATUS_PUBLISHED])
+            ->where('created_at', '>=', now()->subDays(ContentCalendar::NO_REPEAT_DAYS))->pluck('body'))) {
+            throw new ExecutionRefused('This repeats a recent post. Change the text before approving it.');
+        }
         $pair = $this->profile->writable($business);
         if ($pair === null) {
             return ['status' => TaskStatus::Blocked, 'retry' => true, 'message' => 'Approved. Connect and verify the Google Business Profile, then approve it again.'];
@@ -143,14 +156,20 @@ final class ContentPublisher
         // Only photos Google accepts: a gallery JPEG or PNG, as the publishing queue's own drafts use.
         $photos = fn () => WebsiteAsset::query()->whereHas('website', fn ($q) => $q->where('business_id', $business->id))
             ->where('purpose', WebsiteAssetPurpose::Gallery->value)->whereIn('mime_type', ['image/jpeg', 'image/png'])->whereNotNull('first_published_at');
-        $asset = ($content->meta['asset_id'] ?? null) ? $photos()->find($content->meta['asset_id']) : null;
+        [$cta, $url] = PostLink::callToAction($url, $business->phone,
+            GbpSettings::options((int) $content->agency_workspace_id, (int) $business->id)['tracking']);
+        $asset = ($content->meta['asset_id'] ?? null) ? $photos()->whereNotIn('id', MediaRights::excluded((int) $business->id))->find($content->meta['asset_id']) : null;
         // One added after the draft was written counts; without any, it can be approved later.
-        $asset ??= $photos()->latest('id')->first();
+        $asset ??= $photos()->whereNotIn('id', MediaRights::excluded((int) $business->id))->latest('id')->first();
+        // Autopilot only ever uses a photo whose rights were recorded.
+        if ($autopilot) {
+            $asset = MediaRights::approvedPhoto($business, $asset?->id);
+        }
         if ($asset === null) {
             return ['status' => TaskStatus::Blocked, 'retry' => true, 'message' => 'Approved, but a Google post needs a photo. Add one to the website in the builder, publish it, then approve again.'];
         }
         $item = GbpPublishItem::create(['business_id' => $business->id, 'business_google_location_id' => $pair[1]->id, 'kind' => GbpPublishItem::KIND_POST,
-            'status' => GbpPublishItem::STATUS_DRAFT, 'source' => 'manual', 'body' => $content->body, 'cta_type' => $url ? 'BOOK' : null, 'cta_url' => $url,
+            'status' => GbpPublishItem::STATUS_DRAFT, 'source' => 'manual', 'body' => $content->body, 'cta_type' => $cta, 'cta_url' => $url,
             'website_asset_id' => $asset->id]);
         if ($this->google->approve($approver, $business, [$item->uid])['approved'] !== 1) {
             $item->delete();

@@ -72,6 +72,15 @@ final class ProfileAudit
         return $result;
     }
 
+    /** Whether MotionGrove has written to the profile since it was last read, so the stored copy is out of date. */
+    public static function outdated(int $businessId): bool
+    {
+        $read = DB::table('agency_seo_gbp_audits')->where('business_id', $businessId)->value('fetched_at');
+        $written = DB::table('gbp_change_notices')->where('business_id', $businessId)->where('ref', 'not like', 'item:%')->max('occurred_at');
+
+        return $read !== null && $written !== null && $written >= $read;
+    }
+
     /** @return bool whether an audit was stored */
     public function run(Business $business): bool
     {
@@ -88,6 +97,7 @@ final class ProfileAudit
                 $city = (string) ($data['profile']['storefrontAddress']['locality'] ?? '');
                 foreach ([
                     'action_links' => fn () => $this->client->actionLinks($token, $location),
+                    'attributes' => fn () => $this->client->attributes($token, $location),
                     'media' => fn () => $parent === null ? null : $this->client->media($token, $parent),
                     'similar' => fn () => $title === '' ? [] : array_map(fn (array $g): array => [
                         'title' => (string) ($g['location']['title'] ?? ''), 'place_id' => (string) ($g['location']['metadata']['placeId'] ?? ''),
@@ -117,6 +127,7 @@ final class ProfileAudit
             $reviews = [];
             $data['reviews'] = null;
         }
+        app(\App\Library\GbpAutopilot\ProfileHistory::class)->record($business, $binding, (array) $data['profile']);
         DB::table('agency_seo_gbp_audits')->updateOrInsert(['business_id' => $business->id],
             ['business_google_location_id' => $binding->id, 'data' => json_encode($data), 'fetched_at' => now()]);
 

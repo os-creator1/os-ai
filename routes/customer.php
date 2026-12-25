@@ -1059,6 +1059,26 @@
         foreach (['approvals', 'clients', 'rankings', 'keywords', 'content', 'reviews', 'reports', 'activity', 'automation', 'presets'] as $screen) {
             Route::get('{workspaceUid}/agency/seo/'.$screen, 'Agency\AgencySeoController@'.$screen)->name('agency.seo.'.$screen);
         }
+        // Google Business Profile Autopilot (docs/seo/GBP-AUTOPILOT.md).
+        Route::get('{workspaceUid}/agency/seo/gbp', 'Agency\AgencyGbpController@index')->name('agency.seo.gbp');
+        Route::get('{workspaceUid}/agency/seo/gbp-prepare', 'Agency\AgencyGbpController@prepareForm')->name('agency.seo.gbp.prepare-form');
+        Route::get('{workspaceUid}/agency/seo/gbp-prepare/{run}', 'Agency\AgencyGbpController@prepareResults')->whereUuid('run')->name('agency.seo.gbp.prepare-results');
+        Route::get('{workspaceUid}/agency/seo/gbp/prepare', 'Agency\AgencyGbpController@prepareBack');
+        Route::get('{workspaceUid}/agency/seo/gbp/{businessUid}', 'Agency\AgencyGbpController@client')->name('agency.seo.gbp.client');
+        Route::get('{workspaceUid}/agency/seo/gbp/{businessUid}/preview', 'Agency\AgencyGbpController@preview')->middleware('throttle:20,1')->name('agency.seo.gbp.preview');
+        Route::middleware('throttle:60,1')->prefix('{workspaceUid}/agency/seo/gbp')->name('agency.seo.gbp.')->group(function () {
+            Route::post('bulk', 'Agency\AgencyGbpController@bulk')->name('bulk');
+            Route::post('prepare', 'Agency\AgencyGbpController@prepare')->name('prepare');
+            Route::post('defaults', 'Agency\AgencyGbpController@defaults')->name('defaults');
+            Route::post('{businessUid}/settings', 'Agency\AgencyGbpController@settings')->name('settings');
+            Route::post('{businessUid}/authorize', 'Agency\AgencyGbpController@authorizeOperation')->name('authorize');
+            Route::post('{businessUid}/revoke', 'Agency\AgencyGbpController@revoke')->name('revoke');
+            Route::post('{businessUid}/change', 'Agency\AgencyGbpController@change')->name('change');
+            Route::post('{businessUid}/changes/{changeUid}/restore', 'Agency\AgencyGbpController@restore')->name('restore');
+            Route::post('{businessUid}/changes/{changeUid}/acknowledge', 'Agency\AgencyGbpController@acknowledge')->name('acknowledge');
+            Route::post('{businessUid}/offer', 'Agency\AgencyGbpController@offer')->name('offer');
+            Route::post('{businessUid}/media', 'Agency\AgencyGbpController@media')->name('media');
+        });
         Route::get('{workspaceUid}/agency/seo/client/{businessUid}', 'Agency\AgencySeoController@client')->name('agency.seo.client');
         Route::get('{workspaceUid}/agency/seo/client/{businessUid}/patch', 'Agency\AgencySeoController@patch')->name('agency.seo.patch');
         Route::get('{workspaceUid}/agency/seo/client/{businessUid}/report.pdf', 'Agency\AgencySeoConnectionsController@pdf')->name('agency.seo.client.pdf');
@@ -1353,7 +1373,27 @@
             Route::post('/approve', 'Business\GbpPublishingController@approve')->middleware('throttle:30,1')->name('approve');
             Route::post('/reject', 'Business\GbpPublishingController@reject')->middleware('throttle:30,1')->name('reject');
             Route::post('/draft', 'Business\GbpPublishingController@draft')->middleware('throttle:6,1')->name('draft');
+            Route::post('/autopilot/stop', 'Business\GbpPublishingController@stopAutopilot')->middleware('throttle:12,1')->name('autopilot.stop');
             Route::post('/{itemUid}/update', 'Business\GbpPublishingController@update')->middleware('throttle:60,1')->name('update');
+        });
+
+        // A business managing its own Google profile automation (docs/seo/GBP-AUTOPILOT.md).
+        Route::prefix('{workspaceUid}/businesses/{businessUid}/google-automation')->name('businesses.gbp-automation.')->group(function () {
+            Route::get('/', 'Business\GbpAutomationController@show')->name('show');
+            Route::get('/preview', 'Business\GbpAutomationController@preview')->middleware('throttle:20,1')->name('preview');
+            Route::middleware('throttle:60,1')->group(function () {
+                Route::post('/settings', 'Business\GbpAutomationController@settings')->name('settings');
+                Route::post('/pause', 'Business\GbpAutomationController@pause')->name('pause');
+                Route::post('/authorize', 'Business\GbpAutomationController@authorizeOperation')->name('authorize');
+                Route::post('/revoke', 'Business\GbpAutomationController@revoke')->name('revoke');
+                Route::post('/change', 'Business\GbpAutomationController@change')->name('change');
+                Route::post('/changes/{changeUid}/restore', 'Business\GbpAutomationController@restore')->name('restore');
+                Route::post('/changes/{changeUid}/acknowledge', 'Business\GbpAutomationController@acknowledge')->name('acknowledge');
+                Route::post('/offer', 'Business\GbpAutomationController@offer')->name('offer');
+                Route::post('/media', 'Business\GbpAutomationController@media')->name('media');
+                Route::post('/tasks/{taskUid}/approve', 'Business\GbpAutomationController@approve')->name('approve');
+                Route::post('/tasks/{taskUid}/reject', 'Business\GbpAutomationController@reject')->name('reject');
+            });
         });
 
         /*

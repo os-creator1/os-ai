@@ -32,7 +32,31 @@ final class ClientFacts
     ) {}
 
     /** @return array<string, mixed> */
+    /** @var array<int, array<string, mixed>>|null */
+    private static ?array $memo = null;
+
+    /** Within $work each business is gathered once: the profiles screen asks several times per client. */
+    public static function once(\Closure $work): mixed
+    {
+        $outer = self::$memo;
+        self::$memo ??= [];
+        try {
+            return $work();
+        } finally {
+            self::$memo = $outer;
+        }
+    }
+
     public function gather(Business $business, ?Carbon $now = null): array
+    {
+        if ($now !== null || self::$memo === null) {
+            return $this->collect($business, $now);
+        }
+
+        return self::$memo[(int) $business->id] ??= $this->collect($business, null);
+    }
+
+    private function collect(Business $business, ?Carbon $now): array
     {
         $now ??= now();
         $id = (int) $business->id;
@@ -133,7 +157,7 @@ final class ClientFacts
             'geo_weak' => \App\Library\AgencySeo\GeoTrends::weakAreas($id),
             'citations_wrong' => DB::table('seo_citations')->where('business_id', $id)->where('status', 'needs_correction')->count(),
             'gbp_drafts' => DB::table('gbp_publish_items')->where('business_id', $id)->where('status', 'draft')
-                ->orderBy('id')->limit(20)->get(['uid', 'kind', 'body', 'review_rating', 'review_excerpt', 'website_asset_id', 'cta_type', 'cta_url'])->map(fn ($r) => (array) $r)->all(),
+                ->orderBy('id')->limit(20)->get(['uid', 'kind', 'body', 'review_rating', 'review_excerpt', 'website_asset_id', 'cta_type', 'cta_url', 'topic_type', 'event', 'failure_reason'])->map(fn ($r) => (array) $r)->all(),
             'article_drafts' => \App\Models\WebsiteArticle::query()->where('business_id', $id)->where('status', 'draft')->where('source', 'ai_draft')
                 ->orderBy('id')->limit(5)->get()->map(fn ($a) => ['uid' => $a->uid, 'title' => $a->title, 'slug' => $a->slug, 'fingerprint' => ArticleFingerprint::of($a)])->all(),
         ];

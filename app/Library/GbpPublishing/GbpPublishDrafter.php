@@ -4,13 +4,21 @@ namespace App\Library\GbpPublishing;
 
 use App\Enums\Website\WebsiteAssetPurpose;
 use App\Enums\Website\WebsiteStatus;
+use App\Library\AgencySeo\AgencySeoContext;
+use App\Library\GbpAutopilot\GbpSettings;
+use App\Library\GbpAutopilot\MediaRights;
+use App\Library\GbpAutopilot\ReplyComposer;
+use App\Library\GbpAutopilot\ReviewTriage;
 use App\Library\Website\Setup\ServiceAreaList;
+use App\Models\AgencySeoContent;
 use App\Models\Business;
 use App\Models\BusinessGoogleLocation;
 use App\Models\GbpPublishItem;
+use App\Models\Notifications;
 use App\Models\QuestionnaireResponse;
 use App\Models\Website;
 use App\Models\WebsiteAsset;
+use App\Models\Workspace;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 
@@ -55,11 +63,22 @@ final class GbpPublishDrafter
     {
         $now ??= now();
         $created = 0;
+        $urgent = 0;
+
+        $this->syncReplies($business, $binding, $reviews, $now);
+        $agency = app(AgencySeoContext::class)->managerFor($business);
+        $options = $agency === null ? GbpSettings::DEFAULTS : GbpSettings::options((int) $agency->id, (int) $business->id);
+
+        // The same words on two reviews is worth a person's look before anything is said back.
+        $texts = array_count_values(array_filter(array_map(fn (GbpReview $r): string => mb_strtolower(trim((string) $r->comment)), $reviews),
+            fn (string $t): bool => mb_strlen($t) >= 20));
 
         foreach ($reviews as $review) {
             if ($review->hasReply || $review->rating < 1) {
                 continue;
             }
+            $duplicate = ($texts[mb_strtolower(trim((string) $review->comment))] ?? 0) > 1;
+            $escalated = $duplicate || ReviewTriage::reasons($review->rating, $review->comment) !== [];
 
             try {
                 GbpPublishItem::create([
@@ -68,39 +87,63 @@ final class GbpPublishDrafter
                     'kind' => GbpPublishItem::KIND_REVIEW_REPLY,
                     'status' => GbpPublishItem::STATUS_DRAFT,
                     'source' => GbpPublishItem::SOURCE_REVIEW,
-                    'body' => self::replyText($business, $review->rating, self::mentioned($business, $review->comment)),
+                    'failure_reason' => $duplicate ? 'possible_duplicate' : null,
+                    'body' => ReplyComposer::write((string) $business->name, $review->rating, self::mentioned($business, $review->comment),
+                        (string) $options['tone'], $options['signoff'], $escalated),
                     'review_resource_name' => $review->resourceName,
                     'review_rating' => $review->rating,
                     'review_excerpt' => $review->comment === '' ? null : mb_substr($review->comment, 0, 280),
                     'review_text_expires_at' => $now->copy()->addDays($this->reviewTextDays()),
                 ]);
                 $created++;
+                $urgent += (int) $escalated;
             } catch (UniqueConstraintViolationException) {
                 // Already in the queue (any status): one item per review, ever.
             }
         }
 
+        if ($urgent > 0) {
+            $this->escalate($business, $agency, $urgent);
+        }
+
         return $created;
     }
 
-    /**
-     * A starting point the owner edits before approving. Warm, specific to the rating, no incentive, no request for
-     * anything; a low rating gets an apology and an invitation to talk, never an argument.
-     */
-    public static function replyText(Business $business, int $rating, ?string $service = null): string
+    /** A low, sensitive or duplicated review is never left to run by itself: tell whoever is accountable. */
+    private function escalate(Business $business, ?Workspace $manager, int $count): void
     {
-        $name = trim((string) $business->name) ?: 'our team';
-
-        // Personalised only with what the reviewer themselves wrote about and the business really offers.
-        if ($service !== null && $rating >= 4) {
-            return 'Thank you so much for the kind review! We are glad you enjoyed the '.mb_strtolower($service).', and it was a pleasure being part of your event. — '.$name;
+        $message = mb_substr($count.($count === 1 ? ' review needs' : ' reviews need').' your attention for '.$business->name.'. Read it before replying.', 0, 250);
+        foreach (array_unique(array_filter([(int) $business->customer_id, (int) ($manager?->owner_user_id ?? 0)])) as $userId) {
+            Notifications::create(['user_id' => $userId, 'notification_for' => 'customer', 'notification_type' => 'google_business_profile',
+                'message' => $message, 'mark_read' => 0]);
         }
+    }
 
-        return match (true) {
-            $rating >= 4 => 'Thank you so much for the kind review! It was a pleasure being part of your event, and we hope to see you again. — ' . $name,
-            $rating === 3 => 'Thank you for the feedback. We are glad you booked with us and we would love to hear what would have made it a five-star experience. — ' . $name,
-            default => 'Thank you for telling us, and we are sorry your experience fell short. We would like to make this right; please contact us directly so we can talk it through. — ' . $name,
-        };
+    /**
+     * What Google says now: drafts for reviews answered elsewhere are withdrawn, and a reply Google rejected in
+     * moderation is recorded as not published.
+     *
+     * @param  list<GbpReview>  $reviews
+     */
+    private function syncReplies(Business $business, BusinessGoogleLocation $binding, array $reviews, Carbon $now): void
+    {
+        foreach ($reviews as $review) {
+            $item = GbpPublishItem::query()->where('business_google_location_id', $binding->id)->where('review_resource_name', $review->resourceName)->first();
+            if ($item === null) {
+                continue;
+            }
+            if ($item->status === GbpPublishItem::STATUS_DRAFT && $review->hasReply) {
+                $item->update(['status' => GbpPublishItem::STATUS_REJECTED, 'failure_reason' => 'already_replied', 'review_excerpt' => null]);
+            } elseif ($item->status === GbpPublishItem::STATUS_PUBLISHED && $review->replyState !== null && $review->replyState !== $item->reply_state) {
+                $rejected = $review->replyState === 'REJECTED';
+                $item->update(['reply_state' => $review->replyState, 'reply_violation' => $review->replyViolation]
+                    + ($rejected ? ['status' => GbpPublishItem::STATUS_FAILED, 'failure_reason' => 'reply_rejected'] : []));
+                if ($rejected && $business->customer_id !== null) {
+                    Notifications::create(['user_id' => $business->customer_id, 'notification_for' => 'customer', 'notification_type' => 'google_business_profile',
+                        'message' => 'Google did not show a review reply for '.mb_substr((string) $business->name, 0, 120).'. Check the reply on Google.', 'mark_read' => 0]);
+                }
+            }
+        }
     }
 
     /** A recorded service the review text names, if any. */
@@ -146,19 +189,26 @@ final class GbpPublishDrafter
             return 0;
         }
 
+        // A business on the post calendar already gets its posts there.
+        if (AgencySeoContent::query()->where('business_id', $business->id)->where('type', 'gbp_post')
+            ->whereBetween('scheduled_for', [$now->copy()->subDays(7)->toDateString(), $now->copy()->addDays(7)->toDateString()])->exists()) {
+            return 0;
+        }
+
+        $excluded = MediaRights::excluded((int) $business->id);
         $usedRecently = GbpPublishItem::query()
             ->where('business_google_location_id', $binding->id)
             ->where('kind', GbpPublishItem::KIND_POST)
             ->where('created_at', '>=', $now->copy()->subDays(self::POST_PHOTO_REUSE_DAYS))
             ->pluck('website_asset_id')->filter()->map(fn ($id): int => (int) $id)->all();
 
-        $photo = collect($photos)->first(fn (WebsiteAsset $asset): bool => ! in_array((int) $asset->id, $usedRecently, true));
+        $photo = collect($photos)->first(fn (WebsiteAsset $asset): bool => ! in_array((int) $asset->id, $usedRecently, true) && ! in_array((int) $asset->id, $excluded, true));
 
         if ($photo === null) {
             return 0;
         }
 
-        $site = $this->httpsUrl((string) $business->website_url);
+        $site = $this->httpsUrl((string) \App\Library\GbpAutopilot\PostLink::site($business));
 
         GbpPublishItem::create([
             'business_id' => $business->id,
@@ -184,6 +234,7 @@ final class GbpPublishDrafter
             ->pluck('website_asset_id')->filter()->map(fn ($id): int => (int) $id)->all();
 
         $created = 0;
+        $excluded = MediaRights::excluded((int) $business->id);
 
         foreach ($photos as $photo) {
             if ($created >= self::PHOTO_UPLOADS_PER_RUN) {
@@ -192,7 +243,7 @@ final class GbpPublishDrafter
 
             $size = (int) $photo->size;
 
-            if (in_array((int) $photo->id, $queued, true) || $size < self::PHOTO_MIN_BYTES || $size > self::PHOTO_MAX_BYTES
+            if (in_array((int) $photo->id, $queued, true) || in_array((int) $photo->id, $excluded, true) || $size < self::PHOTO_MIN_BYTES || $size > self::PHOTO_MAX_BYTES
                 || ! in_array($photo->mime_type, ['image/jpeg', 'image/png'], true)) {
                 continue;
             }
@@ -205,6 +256,7 @@ final class GbpPublishDrafter
                 'source' => GbpPublishItem::SOURCE_WEBSITE_PHOTO,
                 'body' => $photo->alt_text,
                 'website_asset_id' => $photo->id,
+                'media_category' => MediaRights::decision((int) $business->id, (int) $photo->id)?->category,
             ]);
             $created++;
         }

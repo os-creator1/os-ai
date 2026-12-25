@@ -36,7 +36,7 @@ final class SpendGate
         if (! $this->context->maySpend($owner, $agency)) {
             throw new ExecutionRefused('Only the agency owner can authorize this.');
         }
-        if ($business !== null && $this->context->relationship((int) $agency->id, $business) === null) {
+        if ($business !== null && (($link = $this->context->relationship((int) $agency->id, $business)) === null || \App\Library\GbpAutopilot\SelfManaged::is($link))) {
             throw new ExecutionRefused('That client is not available.');
         }
 

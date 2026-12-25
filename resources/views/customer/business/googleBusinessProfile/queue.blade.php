@@ -19,6 +19,12 @@
         'photo_unavailable' => 'the photo is no longer on your website',
         'review_not_on_location' => 'the review belongs to another location',
         'not_sendable' => 'the text is empty or too long',
+        'already_replied' => 'the review was already answered on Google',
+        'reply_rejected' => 'Google did not show the reply',
+        'reveals_private_data' => 'the reply repeats personal details from the review',
+        'review_not_seen' => 'the review could not be re-read',
+        'duplicate_photo' => 'the same picture is already on Google',
+        'photo_excluded' => 'this photo was marked not to be used',
     ];
 @endphp
 
@@ -29,6 +35,9 @@
             <h1 class="h3 mb-50">Google posts and replies</h1>
             <p class="text-muted mb-0">A fresh photo post every week, your website photos on your Google profile, and a reply to every review. We draft them; nothing goes to Google until you approve it.</p>
         </div>
+        @if($canManage && ($selfManaged ?? false))
+            <x-button :href="route('customer.workspaces.businesses.gbp-automation.show', [$workspaceUid, $businessUid])" variant="secondary" class="mt-1">Automation settings</x-button>
+        @endif
         @if($enabled && $canManage && $hasBinding)
             <form method="POST" action="{{ $route('draft') }}" class="mt-1">
                 @csrf
@@ -45,6 +54,21 @@
 
     @if($enabled && ! $hasBinding)
         <x-alert variant="warning" class="mb-2" title="Connect your Google Business Profile first">Choose your Google location on the Google Business Profile page; drafts start the next day.</x-alert>
+    @endif
+
+    @if($autopilot->isNotEmpty())
+        <div class="card mb-2" data-section="autopilot">
+            <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-1">
+                <p class="mb-0">Your agency publishes some routine items automatically:
+                    {{ $autopilot->map(fn ($a) => strtolower(\App\Library\GbpAutopilot\Authorizations::OPERATIONS[$a->operation][0] ?? $a->operation))->unique()->implode('; ') }}.</p>
+                @if($canManage)
+                    <form method="POST" action="{{ $route('autopilot.stop') }}">
+                        @csrf
+                        <x-button type="submit" variant="secondary">Stop automatic publishing</x-button>
+                    </form>
+                @endif
+            </div>
+        </div>
     @endif
 
     <div class="card mb-2" data-section="drafts">

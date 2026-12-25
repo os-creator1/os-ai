@@ -110,6 +110,9 @@ final class FakeGbpProfile implements GbpProfileClient
             $this->profile['profile'] = $fields['profile'] instanceof \stdClass ? [] : $fields['profile'];
         } else {
             // Google answers a category by its name with its display name.
+            if (isset($fields['categories']['primaryCategory']['name'])) {
+                $fields['categories']['primaryCategory']['displayName'] = $this->askedCategory;
+            }
             foreach ($fields['categories']['additionalCategories'] ?? [] as $i => $c) {
                 $fields['categories']['additionalCategories'][$i]['displayName'] = 'Photo booth rental service';
             }
@@ -138,13 +141,43 @@ final class FakeGbpProfile implements GbpProfileClient
         $this->links = [];
     }
 
+    public array $attributes = ['available' => [], 'set' => []];
+
+    public function attributes(string $accessToken, string $location): array
+    {
+        return $this->attributes;
+    }
+
+    public function updateAttributes(string $accessToken, string $location, array $values): void
+    {
+        $this->writes[] = 'attributes';
+        $this->attributes['values'] = array_merge($this->attributes['values'] ?? [], $values);
+    }
+
+    public function updateActionLink(string $accessToken, string $name, string $uri): void
+    {
+        $this->writes[] = 'action_link';
+        $this->links = array_map(fn ($l) => $l['name'] === $name ? ['uri' => $uri] + $l : $l, $this->links);
+    }
+
+    public array $summary = ['count' => null, 'average' => null];
+
+    public function reviewSummary(string $accessToken, string $parent): array
+    {
+        return $this->summary;
+    }
+
     public function media(string $accessToken, string $parent): array
     {
         return ['count' => 3, 'newest' => now()->subYear()->toIso8601String()];
     }
 
+    public string $askedCategory = '';
+
     public function category(string $accessToken, string $displayName, string $regionCode): ?string
     {
+        $this->askedCategory = $displayName;
+
         return 'categories/gcid:photo_booth';
     }
 

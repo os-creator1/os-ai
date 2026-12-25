@@ -46,6 +46,40 @@ final class ReportPdf
             $pdf->text('Map grid "'.$keyword.'" ('.$scan['date'].'): in the top 3 at '.$n($scan['summary']['top3']).'% of '.$scan['summary']['measured'].' points.');
         }
 
+        if (! empty($r['gbp'])) {
+            $gbp = $r['gbp'];
+            $pdf->heading('Google Business Profile');
+            if ($gbp['available']) {
+                if ($gbp['totals']) {
+                    $pdf->row(['Measure', 'This month', 'Month before'], $widths, true);
+                    foreach ($gbp['metrics'] as $m) {
+                        $pdf->row([$m['label'], $n($m['current']), $n($m['previous'])], $widths);
+                    }
+                    $pdf->row(['New reviews', $n($gbp['reviews_received']), $n($gbp['reviews_received_previous'])], $widths);
+                } elseif ($gbp['daily'] !== []) {
+                    $pdf->text('Daily figures as Google reports them.');
+                    $columns = [70, 60, 60, 60, 60, 60, 50, 60];
+                    $pdf->row(['Date', 'Search PC', 'Search mob', 'Maps PC', 'Maps mob', 'Website', 'Calls', 'Directions'], $columns, true);
+                    foreach ($gbp['daily'] as $day) {
+                        $pdf->row(array_merge([$day['date']], array_map(fn (string $k): string => (string) ($day['values'][$k] ?? '-'), array_keys($gbp['daily_labels']))), $columns);
+                    }
+                }
+                $pdf->text('Rating today: '.$n($gbp['rating']).' from '.$n($gbp['review_count']).' reviews. Reviews waiting for a reply: '.$gbp['unanswered'].'.');
+            } else {
+                $pdf->text('Google did not return figures for this profile just now.');
+            }
+            if ($gbp['competitors'] !== []) {
+                $pdf->row(['Nearby competitor', 'Rating', 'Reviews'], $widths, true);
+                foreach ($gbp['competitors'] as $c) {
+                    $pdf->row([$c['name'], $n($c['rating']), $n($c['reviews'])], $widths);
+                }
+            }
+            foreach ($gbp['recommendations'] as $line) {
+                $pdf->bullet($line);
+            }
+            $pdf->text('Source: Google Business Profile, read '.$gbp['read_at'].'.');
+        }
+
         $pdf->heading('Work completed this month');
         foreach ($r['completed_work'] ?? [] as $work) {
             $pdf->bullet($work['title'].($work['verified'] ? ' (verified)' : ''));

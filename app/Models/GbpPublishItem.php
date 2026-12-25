@@ -37,6 +37,8 @@ class GbpPublishItem extends Model
 
     public const SOURCE_REVIEW = 'review';
 
+    public const SOURCE_MANUAL = 'manual';
+
     /** Google's limits: a post summary is at most 1,500 characters; a reply at most 4,096 bytes. */
     public const POST_MAX_CHARS = 1500;
 
@@ -46,10 +48,12 @@ class GbpPublishItem extends Model
         'uid', 'business_id', 'business_google_location_id', 'kind', 'status', 'source', 'body', 'cta_type', 'cta_url',
         'website_asset_id', 'review_resource_name', 'review_rating', 'review_excerpt', 'review_text_expires_at',
         'google_resource_name', 'failure_reason', 'approved_by_user_id', 'approved_at', 'published_at', 'owner_notified_at',
+        'topic_type', 'event', 'media_category', 'content_hash', 'reply_state', 'reply_violation',
     ];
 
     protected $casts = [
         'review_rating' => 'integer',
+        'event' => 'array',
         'review_text_expires_at' => 'datetime',
         'approved_at' => 'datetime',
         'published_at' => 'datetime',

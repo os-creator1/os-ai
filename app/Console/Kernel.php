@@ -87,6 +87,9 @@
 
             }
 
+            // Lets `gbp:doctor` tell whether cron is really running the schedule.
+            $schedule->call(fn () => \Illuminate\Support\Facades\Cache::put(\App\Library\GbpAutopilot\Doctor::HEARTBEAT, now()->timestamp, now()->addDay()))->everyMinute();
+
             $schedule->command('queue:work --queue=automation,default,batch --timeout=120 --tries=1 --max-time=180 --stop-when-empty')->everyMinute();
 
             // Custom domains: DNS proof -> Forge domains + certificates -> live, with per-domain backoff.
@@ -317,6 +320,10 @@
             // Both do nothing without a server switch AND the agency owner's stored authorization.
             $schedule->command('agency-seo:run scans')->dailyAt('04:40')->withoutOverlapping();
             $schedule->command('agency-seo:run deliver')->dailyAt('09:15')->withoutOverlapping();
+            // Google Business Profile content is kept at most 30 days (docs/seo/GBP-AUTOPILOT.md).
+            $schedule->command('agency-seo:run purge')->dailyAt('02:50')->withoutOverlapping();
+            // Tell a business what was changed on its Google profile, well inside Google's 48 hour limit.
+            $schedule->command('agency-seo:run notices')->hourlyAt(41)->withoutOverlapping();
 
             // Platform Automations: state-based triggers every 15 minutes, and the
             // announcement lifecycle (publish due / expire lapsed) every minute.
