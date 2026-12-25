@@ -52,7 +52,7 @@ if it did not exist.
 | Module | Switch | What appears here |
 |---|---|---|
 | Grove AI (#890) | `GROVE_API_ENABLED`, then rollout (`GROVE_ENABLED_MODULES` or `php artisan grove:rollout`) | Registered actions, result cards, file import, undo, plans |
-| Business Intelligence (#893) | `BUSINESS_INSIGHTS_ENABLED` | Evidence-backed cards with Done, Dismiss and Snooze, and the daily lines; the agency table's lead trend |
+| Business Intelligence (#893) | `BUSINESS_INSIGHTS_ENABLED` | Evidence-backed cards with Done, Dismiss and Snooze, record-by-record preparation, and the daily lines; the agency table's lead trend |
 | Guided setup (#894) | `GUIDED_SETUP_ENABLED` | Setup progress, missing items and connection cards on AI Home |
 
 The browser asks the Business Intelligence routes itself, so their plan, permission and Location rules
@@ -78,20 +78,61 @@ selection makes one engine preview per client, each listed and confirmed togethe
 
 ## Integration status
 
-Run on 25 December 2026 against a local merge of #890 (`14844882f`), #892 (`65bac0fff`),
-#893 (`b48df15b2`), #894 (`049da0587`), #895 (`a0bf7c5a9`), #896 (`241ac60f2`) and main (`80365eb8b`,
-which already holds #888) with this branch: a real server, database and browser, a rule-based stand-in
-for the model and no outside network.
+Run on 25 December 2026 on a local merge of this branch (`072fa1fb9`) with main `80365eb8b` and:
 
-Exercised: AI Home; "Prepare a follow-up" from an insight card; a two-step plan (tag contacts, then a
-newsletter draft) with the next step appearing on confirmation; undo of the tagging; a workflow preview;
-command bar; reload recovery; Classic mode; Ask Grove on inbox, calendar, pipeline, contacts,
-automations and website; agency questions, a Google post preview, confirmation, per-client "not done"
-results with reasons; Light, Dark and Mocha at 390, 768, 1280 and 1920px.
+| PR | Branch | Head |
+|---|---|---|
+| #888 | agency-seo-activation-17981211321609 (already in main) | `9ab905691` |
+| #890 | bold-bell-xgglqi | `9411e6aac` |
+| #892 | confident-hawking-a2g5fk | `d09a8273a` |
+| #893 | business-intelligence-insights | `f594e79cc` |
+| #894 | conversational-onboarding | `5b6784a35` |
+| #895 | blissful-brown-h8x1vn | `f77633836` |
+| #896 | blissful-brown-h8x1vn-seo-account-deletion | `0a17fc5ce` |
 
-Not exercised: a real model or provider; a successful Google post (the seeded clients have no service
-and town, so both were honestly refused); guided setup's own screens in this run; spreadsheet import in
-this run (exercised on 24 December).
+A real Laravel server, MySQL database and browser with disposable data. The model was a rule-based
+stand-in and Google was the fake provider from the test suite. No live provider, message or spend.
+
+### Demonstrated
+
+- Spreadsheet import (10 rows): automatic column mapping, group, preview of 6 new, 1 already a contact,
+  1 repeated, 2 without a valid phone, then confirmation and 6 contacts imported.
+- Insight "Prepare a follow-up": 3 of 6 records can be prepared, 3 left out with the reason; bulk
+  preparation gives one preview per record, each naming its recipient.
+- One reply edited three times (one live confirmation each time); double click sends one confirmation;
+  replays answer "replayed"; no message sent.
+- Two-step plan with reload before and between steps, undo, and cancel.
+- Business switching with no data from the first business on the second.
+- Guided setup: resume from Home, answer a question, leave and return.
+- Agency: view as a client and return with nothing carried over; Google posts for 4 eligible clients
+  with a paused one left out; a mixed result (done, not done, failed); retry of only the two that did not
+  go through, with no duplicate posts. Posts stop in the approval queue.
+- Recipients changed after a preview (the previewed set is what runs), a second business confirming the
+  first one's preview (404), a client paused after the preview (skipped), the same confirmation sent
+  three times (one post each).
+- Light, Dark and Mocha; 390, 768, 1280 and 1920px on Home, insights, approval, import, command bar and
+  the agency console.
+
+### Tests
+
+- Grove, Assistant, AgencySeo, Insights, GuidedSetup, AiWorkspace and Security suites on the merge:
+  1,099 tests, 9,647 assertions, 3 skipped. Seven failures (`ChatBoxSecurityTest` six,
+  `CustomerContextSecurityTest` one) also occur on untouched main; one more is caused by the local
+  stand-in model file and is not part of any branch.
+- `tests/js/ai-workspace.spec.js`: 15 scenarios in real Chromium, run by the AI workspace CI workflow.
+  It covers the 12 review findings; each of the 12 fails against the scripts from before the fix.
+
+### Found in other modules
+
+1. #890 `import_contacts`: an existing contact with no Location is not recognised as a duplicate.
+2. #890/#892: the agency Google post preview marks a client eligible without checking for a recorded
+   service and town; it is then reported "Not done".
+3. #890: a plan step with nothing to change (the tag is already on everyone) never completes, so the
+   plan stays open.
+4. #890: asking the same thing twice makes two independent plans; each needs its own confirmation.
+5. Application-wide: account permissions are read at sign-in, so removing one does not affect a session
+   that is already open, including its pending previews. After signing in again the confirmation is
+   refused and nothing changes.
 
 ### Merge conflicts for whoever merges
 
@@ -99,25 +140,24 @@ this run (exercised on 24 December).
   `GuidedSetupServiceProvider`).
 - `app/Library/AgencySeo/Gbp/ProfileAudit.php` (#892 against #895): keep #895's `whileServing` guard and
   put #892's `ProfileHistory::record` call inside it, so nothing is written for a business no longer served.
-- `ContentPublisher.php` now merges cleanly: it keeps the live-domain lookup (`ClientFacts::siteUrl`).
 
 ## Still needed from other modules
 
-Grove (#890):
+None of these appeared in #890's latest head (its newest commits are documentation and account-deletion
+declarations). Each would belong to the Grove engine (Session 1):
 
-1. No conversation search or rename (provided here meanwhile).
-2. `POST /messages` has no record context, so a question from a record page carries the record's name
-   in its text.
-3. A proposal does not return its `tool` and `args`, so only previews this screen prepared itself (from
-   an insight) and draft blocks can be edited before approval.
-4. No producer for `opportunities`, `progress`, `profile_compare`, `auth` or `attachment` blocks, and no
-   customer summary, invoice, quote or package preview, campaign preview or recipient list blocks.
-5. No streaming.
-6. Agency API: no multi-client argument, no operation for incomplete onboarding (answered here from the
-   table), no retry of failed clients within a proposal, and the free router misses "need my attention"
-   (handled here by calling the same read).
+| Needed | Contract |
+|---|---|
+| Record context | `POST /messages` accepts `context: {type, id}`; the server authorizes it and builds the facts. |
+| Editable proposals | A proposal returns `tool`, `args` and which arguments may be edited. |
+| Selected clients | Agency `POST /actions` accepts `args.clients: [uid]` as one proposal over exactly that set. |
+| Per-client retry | `POST /actions/{uid}/retry` returns a preview for the failed and not-done clients. |
+| Agency onboarding | A read operation listing clients with incomplete setup. |
+| Cards | `opportunities`, `progress`, `profile_compare`, `auth`, `attachment`, customer summary, invoice and campaign previews. |
+| Streaming | Server-sent events on `POST /messages`. |
+| Conversations | Search and rename (provided here meanwhile). |
 
-Business Intelligence (#893): no proposal for Google review replies.
+Business Intelligence (Session 5, #893): no proposal for Google review replies.
 
 ## Shared files and merge order
 
