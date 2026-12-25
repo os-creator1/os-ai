@@ -16,6 +16,7 @@ use App\Library\GbpAutopilot\GbpSettings;
 use App\Library\GbpAutopilot\Insights;
 use App\Library\GbpAutopilot\MediaRights;
 use App\Library\GbpAutopilot\OfferPosts;
+use App\Library\GbpAutopilot\Readiness;
 use App\Library\GbpAutopilot\ProfileHistory;
 use App\Library\GbpPublishing\GbpPublisher;
 use App\Models\AgencySeoContent;
@@ -50,6 +51,8 @@ trait ManagesGbpProfile
             'grants' => collect(array_keys(Authorizations::OPERATIONS))->mapWithKeys(fn (string $op) => [$op => app(Authorizations::class)->active($agency, $business, $op)]),
             'paused' => app(AgencySeoContext::class)->paused((int) $agency->id, (int) $business->id),
             'isOwner' => app(AgencySeoContext::class)->maySpend(Auth::user(), $agency),
+            'autopilotAvailable' => Authorizations::availableFor($agency),
+            'readiness' => app(Readiness::class)->for($agency, $business),
             'audit' => $audit,
             'completeness' => $insights->completeness($business),
             'missingPhotos' => $insights->missingPhotoCategories($business),
@@ -72,6 +75,9 @@ trait ManagesGbpProfile
         $options = $this->options($request);
 
         return $this->attempt(function () use ($agency, $business, $mode, $options) {
+            if ($mode === GbpSettings::AUTOPILOT && ! Authorizations::availableFor($agency)) {
+                throw new ExecutionRefused(Authorizations::NOT_AVAILABLE);
+            }
             if ($mode === GbpSettings::AUTOPILOT && ! app(AgencySeoContext::class)->maySpend(Auth::user(), $agency)) {
                 throw new ExecutionRefused('Only the agency owner can turn Autopilot on.');
             }

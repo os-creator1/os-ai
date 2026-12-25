@@ -15,6 +15,7 @@ use App\Library\AgencySeo\TaskStatus;
 use App\Library\GbpAutopilot\Authorizations;
 use App\Library\GbpAutopilot\BulkPrepare;
 use App\Library\GbpAutopilot\BulkRuns;
+use App\Library\GbpAutopilot\CalendarPreview;
 use App\Library\GbpAutopilot\Declines;
 use App\Library\GbpAutopilot\GbpSettings;
 use App\Library\GbpAutopilot\Health;
@@ -139,6 +140,21 @@ class AgencyGbpController extends Controller
         ] + $this->profileData($agency, $business));
     }
 
+    /** The next 30 days as they would look. Read-only; `reviews=1` also reads current reviews to show reply wording. */
+    public function preview(Request $request, string $workspaceUid, string $businessUid): View
+    {
+        [$agency, $business] = $this->scope($workspaceUid, $businessUid);
+        $preview = app(CalendarPreview::class);
+        $data = $preview->build($agency, $business);
+        if ($request->boolean('reviews')) {
+            $data['replies'] = $preview->replyExamples($agency, $business);
+        }
+
+        return $this->page('gbp-preview', $agency, ['business' => $business, 'preview' => $data,
+            'back' => route('customer.workspaces.agency.seo.gbp.client', [$agency->uid, $business->uid]),
+            'self_url' => route('customer.workspaces.agency.seo.gbp.preview', [$agency->uid, $business->uid])]);
+    }
+
     /** Set the mode of, or authorize Autopilot for, the clients that were explicitly ticked. */
     public function bulk(Request $request, string $workspaceUid): RedirectResponse
     {
@@ -155,6 +171,9 @@ class AgencyGbpController extends Controller
 
         return $this->attempt(function () use ($request, $agency, $businesses, $operations, $input) {
             if ($input['mode'] === 'autopilot') {
+                if (! Authorizations::availableFor($agency)) {
+                    throw new ExecutionRefused(Authorizations::NOT_AVAILABLE);
+                }
                 if (! $this->context->maySpend(Auth::user(), $agency)) {
                     throw new ExecutionRefused('Only the agency owner can turn Autopilot on.');
                 }
@@ -336,6 +355,7 @@ class AgencyGbpController extends Controller
             'publishingEnabled' => GbpPublisher::enabled(),
             'writesEnabled' => ProfileWriter::enabled(),
             'autopilotEnabled' => Authorizations::enabled(),
+            'autopilotAvailable' => Authorizations::availableFor($agency),
         ]);
     }
 }

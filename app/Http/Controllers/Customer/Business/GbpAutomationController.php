@@ -12,6 +12,7 @@ use App\Library\AgencySeo\Approvals;
 use App\Library\AgencySeo\ExecutionRefused;
 use App\Library\AgencySeo\TaskStatus;
 use App\Library\GbpAutopilot\Authorizations;
+use App\Library\GbpAutopilot\CalendarPreview;
 use App\Library\GbpAutopilot\GbpSettings;
 use App\Library\GbpAutopilot\Performance;
 use App\Library\GbpAutopilot\SelfManaged;
@@ -61,6 +62,23 @@ class GbpAutomationController extends CustomerBaseController
         }
 
         return view('customer.gbp.automation', $data);
+    }
+
+    /** The next 30 days as they would look. Read-only; `reviews=1` also reads current reviews (for those who may manage). */
+    public function preview(Request $request, string $workspaceUid, string $businessUid): View
+    {
+        [$workspace, $business] = $request->boolean('reviews') ? $this->managed($workspaceUid, $businessUid) : $this->tenancy($workspaceUid, $businessUid);
+        $this->authorize('view_google_business_profile');
+        abort_unless($this->self->available($business) && $this->self->enrolled($business), 404);
+        $preview = app(CalendarPreview::class);
+        $data = $preview->build($workspace, $business);
+        if ($request->boolean('reviews')) {
+            $data['replies'] = $preview->replyExamples($workspace, $business);
+        }
+
+        return view('customer.gbp.preview', ['business' => $business, 'preview' => $data,
+            'back' => route('customer.workspaces.businesses.gbp-automation.show', [$workspace->uid, $business->uid]),
+            'self_url' => route('customer.workspaces.businesses.gbp-automation.preview', [$workspace->uid, $business->uid])]);
     }
 
     public function settings(Request $request, string $workspaceUid, string $businessUid): RedirectResponse

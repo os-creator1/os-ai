@@ -1065,6 +1065,7 @@
         Route::get('{workspaceUid}/agency/seo/gbp-prepare/{run}', 'Agency\AgencyGbpController@prepareResults')->whereUuid('run')->name('agency.seo.gbp.prepare-results');
         Route::get('{workspaceUid}/agency/seo/gbp/prepare', 'Agency\AgencyGbpController@prepareBack');
         Route::get('{workspaceUid}/agency/seo/gbp/{businessUid}', 'Agency\AgencyGbpController@client')->name('agency.seo.gbp.client');
+        Route::get('{workspaceUid}/agency/seo/gbp/{businessUid}/preview', 'Agency\AgencyGbpController@preview')->middleware('throttle:20,1')->name('agency.seo.gbp.preview');
         Route::middleware('throttle:60,1')->prefix('{workspaceUid}/agency/seo/gbp')->name('agency.seo.gbp.')->group(function () {
             Route::post('bulk', 'Agency\AgencyGbpController@bulk')->name('bulk');
             Route::post('prepare', 'Agency\AgencyGbpController@prepare')->name('prepare');
@@ -1379,6 +1380,7 @@
         // A business managing its own Google profile automation (docs/seo/GBP-AUTOPILOT.md).
         Route::prefix('{workspaceUid}/businesses/{businessUid}/google-automation')->name('businesses.gbp-automation.')->group(function () {
             Route::get('/', 'Business\GbpAutomationController@show')->name('show');
+            Route::get('/preview', 'Business\GbpAutomationController@preview')->middleware('throttle:20,1')->name('preview');
             Route::middleware('throttle:60,1')->group(function () {
                 Route::post('/settings', 'Business\GbpAutomationController@settings')->name('settings');
                 Route::post('/pause', 'Business\GbpAutomationController@pause')->name('pause');

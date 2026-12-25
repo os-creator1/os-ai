@@ -35,11 +35,19 @@ final class Authorizations
         return (bool) config('gbp_autopilot.autopilot.enabled');
     }
 
+    public const NOT_AVAILABLE = 'Autopilot is not available for this account: Google allows automatic use only by the owner of the Google project this service runs on. Use Assisted mode, where a person approves each item.';
+
+    /** Is this one of the project owner's own workspaces? See config gbp_autopilot.autopilot.workspaces. */
+    public static function availableFor(Workspace $manager): bool
+    {
+        return in_array((string) $manager->uid, (array) config('gbp_autopilot.autopilot.workspaces'), true);
+    }
+
     /** @return GbpAutopilotAuthorization|null the live grant for this operation, only while the link it was given under stands */
     public function active(Workspace $agency, Business $business, string $operation): ?GbpAutopilotAuthorization
     {
         $link = $this->context->relationship((int) $agency->id, $business);
-        if ($link === null) {
+        if ($link === null || ! self::availableFor($agency)) {
             return null;
         }
 
@@ -79,7 +87,7 @@ final class Authorizations
         }
         $agency = Workspace::query()->find($grant->agency_workspace_id);
 
-        return $agency !== null && (int) $this->context->relationship((int) $agency->id, $business)?->id === (int) $grant->relationship_id
+        return $agency !== null && self::availableFor($agency) && (int) $this->context->relationship((int) $agency->id, $business)?->id === (int) $grant->relationship_id
             && $this->context->hasAuthority((int) $grant->granted_by_user_id, $agency)
             && GbpSettings::mode((int) $agency->id, (int) $business->id) === GbpSettings::AUTOPILOT;
     }
@@ -91,6 +99,9 @@ final class Authorizations
         $link = $this->context->relationship((int) $agency->id, $business);
         if ($link === null || ! $this->context->maySpend($actor, $agency)) {
             throw new ExecutionRefused('Only the agency owner can authorize Autopilot for a linked client.');
+        }
+        if (! self::availableFor($agency)) {
+            throw new ExecutionRefused(self::NOT_AVAILABLE);
         }
         $consentNote = trim($consentNote);
         if (mb_strlen($consentNote) < 10) {

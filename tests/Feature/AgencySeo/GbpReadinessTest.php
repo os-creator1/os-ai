@@ -1,0 +1,103 @@
+<?php
+
+namespace Tests\Feature\AgencySeo;
+
+use App\Library\AgencySeo\ExecutionRefused;
+use App\Library\GbpAutopilot\Authorizations;
+use App\Library\GbpAutopilot\AutopilotRunner;
+use App\Library\GbpAutopilot\Blockers;
+use App\Library\GbpAutopilot\CalendarPreview;
+use App\Library\GbpAutopilot\GbpSettings;
+use App\Library\GbpAutopilot\Readiness;
+use App\Models\AgencySeoContent;
+use App\Models\AgencySeoTask;
+use App\Models\GbpPublishItem;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Feature\AgencySeo\Concerns\GbpScenario;
+use Tests\Feature\Workspace\Concerns\CreatesCustomerContextFixtures;
+use Tests\TestCase;
+
+class GbpReadinessTest extends TestCase
+{
+    use CreatesCustomerContextFixtures;
+    use GbpScenario;
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->setUpGbp();
+    }
+
+    protected function tearDown(): void
+    {
+        $this->tearDownGbp();
+        parent::tearDown();
+    }
+
+    private function agency(): \App\Models\Workspace
+    {
+        return $this->ctx['agencyWorkspace']->fresh();
+    }
+
+    private function client(): \App\Models\Business
+    {
+        return $this->ctx['clientBusiness']->fresh();
+    }
+
+    public function test_an_agency_that_does_not_own_the_google_project_gets_assisted_not_autopilot(): void
+    {
+        $this->photo();
+        $this->mode(GbpSettings::AUTOPILOT);
+        $this->authorizeAutopilot('post', 1);
+        config(['gbp_autopilot.autopilot.workspaces' => []]);
+
+        $this->assertNull(app(Authorizations::class)->active($this->agency(), $this->client(), 'post'));
+        $this->assertSame(0, app(AutopilotRunner::class)->run($this->agency(), $this->client()));
+        $this->assertContains('autopilot_unavailable', array_column(app(Blockers::class)->for($this->agency(), $this->client()), 'key'));
+        $this->expectException(ExecutionRefused::class);
+        $this->authorizeAutopilot('photo', 1);
+    }
+
+    public function test_the_checklist_says_what_is_missing_and_what_happens_next(): void
+    {
+        $list = app(Readiness::class)->for($this->agency(), $this->client());
+        $steps = array_column($list['steps'], 'ok', 'label');
+
+        $this->assertTrue($steps['Google account connected']);
+        $this->assertTrue($steps['Profile verified']);
+        $this->assertFalse($steps['Approved media']);
+        $this->assertFalse($list['automatic']);
+        $this->assertNotSame('', $list['next']);
+    }
+
+    public function test_the_preview_shows_thirty_days_and_saves_and_sends_nothing(): void
+    {
+        $this->client()->forceFill(['website_url' => 'https://booth.example'])->save();
+        $photo = $this->photo();
+        config(['google_business_profile.publishing.enabled' => false]);
+        $before = [AgencySeoContent::query()->count(), AgencySeoTask::query()->count(), GbpPublishItem::query()->count()];
+
+        $preview = app(CalendarPreview::class)->build($this->agency(), $this->client());
+
+        $this->assertGreaterThanOrEqual(4, count($preview['posts']));
+        $this->assertSame($photo->url(), $preview['posts'][0]['photo']);
+        $this->assertStringContainsString('utm_campaign=gbp_post', (string) $preview['posts'][0]['url']);
+        $this->assertNotEmpty($preview['costs']);
+        $this->assertSame($before, [AgencySeoContent::query()->count(), AgencySeoTask::query()->count(), GbpPublishItem::query()->count()]);
+        $this->assertSame([], $this->publishing->writes());
+        $this->assertSame([], $this->profile->writes);
+    }
+
+    public function test_the_preview_and_client_screens_render(): void
+    {
+        $this->refresh();
+        $this->authenticateAs($this->ctx['agencyOwner']);
+        $route = fn (string $name): string => route('customer.workspaces.agency.seo.gbp.'.$name, [$this->agency()->uid, $this->client()->uid]);
+
+        $this->get($route('client'))->assertOk()->assertSee('Setup and readiness')->assertSee('Preview the next 30 days');
+        $this->get($route('preview'))->assertOk()->assertSee('Nothing on this page is saved')->assertSee('Expected provider costs');
+        $this->get($route('preview').'?reviews=1')->assertOk();
+        $this->assertSame([], $this->publishing->writes());
+    }
+}

@@ -48,6 +48,7 @@ trait GbpScenario
             'gbp_autopilot.autopilot.enabled' => true, 'gbp_autopilot.notices.enabled' => true, 'gbp_autopilot.ai_actions.enabled' => false,
             'services.google_business_profile.client_id' => 'id', 'services.google_business_profile.client_secret' => 'secret',
         ]);
+        config(['gbp_autopilot.autopilot.workspaces' => [$this->ctx['agencyWorkspace']->uid, $this->ctx['clientWorkspace']->uid]]);
         $this->connectProfile();
         GbpSettings::save((int) $this->ctx['agencyWorkspace']->id, (int) $this->ctx['clientBusiness']->id, null, ['notice_email' => 'owner@client.test'], (int) $this->ctx['agencyOwner']->user_id);
     }

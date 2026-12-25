@@ -7,7 +7,13 @@
 return [
     // Lets a recorded, per-client authorization approve eligible routine items (template posts, rights-approved photos,
     // positive review replies). Off: every item waits for a person, whatever a client's mode says.
-    'autopilot' => ['enabled' => (bool) env('GBP_AUTOPILOT_ENABLED', false)],
+    // `workspaces`: uids of the workspaces run by whoever owns the Google Cloud project. Google allows automatic use of
+    // that project only for its owner; agencies and end-clients need their own (docs/seo/GBP-AUTOPILOT.md, 1b).
+    // Empty means nobody gets Autopilot; everyone keeps Assisted.
+    'autopilot' => [
+        'enabled' => (bool) env('GBP_AUTOPILOT_ENABLED', false),
+        'workspaces' => array_values(array_filter(array_map('trim', explode(',', (string) env('GBP_AUTOPILOT_WORKSPACES', ''))))),
+    ],
 
     // Google-derived history (snapshots, detected changes, audit copies, before-values). The Business Profile API policy
     // caps stored content at 30 days; a higher value here is ignored.

@@ -51,6 +51,18 @@ final class MediaRights
         return $photos->sortBy(fn (WebsiteAsset $a): string => (string) ($used[$a->id] ?? ''))->first();
     }
 
+    /**
+     * The photo a post would carry, chosen as ContentPublisher chooses it when sending: the draft's own unless it was
+     * excluded, else the newest; Autopilot only ever one with recorded rights.
+     */
+    public static function forPost(Business $business, ?int $preferred, bool $autopilot): ?WebsiteAsset
+    {
+        $allowed = self::photos($business)->reject(fn (WebsiteAsset $a): bool => in_array((int) $a->id, self::excluded((int) $business->id), true));
+        $asset = ($preferred === null ? null : $allowed->firstWhere('id', $preferred)) ?? $allowed->first();
+
+        return $autopilot ? self::approvedPhoto($business, $asset === null ? null : (int) $asset->id) : $asset;
+    }
+
     /** The business's published gallery photos, newest first. */
     public static function photos(Business $business): \Illuminate\Support\Collection
     {

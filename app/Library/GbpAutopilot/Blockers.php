@@ -59,7 +59,9 @@ final class Blockers
         if (! $profileReady) {
             $add('connection', 'No connected, verified Google Business Profile.', 'Connect the profile and finish Google verification.');
         }
-        if ($mode === GbpSettings::AUTOPILOT) {
+        if ($mode === GbpSettings::AUTOPILOT && ! Authorizations::availableFor($agency)) {
+            $add('autopilot_unavailable', Authorizations::NOT_AVAILABLE, 'Change the mode to Assisted.');
+        } elseif ($mode === GbpSettings::AUTOPILOT) {
             if (! Authorizations::enabled()) {
                 $add('autopilot_off', 'Autopilot is switched off on this server, so items wait for approval.', 'The platform operator sets GBP_AUTOPILOT_ENABLED.');
             }

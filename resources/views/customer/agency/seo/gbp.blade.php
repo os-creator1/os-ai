@@ -13,6 +13,7 @@
             {{ $publishingEnabled ? '' : 'Google publishing is switched off on this server.' }} {{ $writesEnabled ? '' : 'Profile editing is switched off on this server.' }}
             You can still prepare and review.</span></div>
     @endunless
+    @unless($autopilotAvailable)<div class="banner b"><span>{{ \App\Library\GbpAutopilot\Authorizations::NOT_AVAILABLE }}</span></div>@endunless
     @unless($autopilotEnabled)
         <div class="banner b"><span>Autopilot is switched off on this server, so every change waits for a person whatever the mode says.</span></div>
     @endunless

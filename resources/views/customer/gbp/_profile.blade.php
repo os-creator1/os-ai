@@ -1,13 +1,24 @@
 {{-- One business's Google profile, shared by the agency screen and the self-managed screen. $post($name, $extra) builds action URLs. --}}
 <style>.mgseo select.in,.mgseo input.in{max-width:100%}.mgseo form label{max-width:100%}</style>
-    @if($blockers !== [])
-        <div class="card" data-section="blockers"><div class="ch"><h2>What is stopping automation</h2></div>
-            <div class="list">@foreach($blockers as $b)
-                <div class="chk"><span class="pill {{ $b['severity'] === 'blocking' ? 'r' : 'a' }}">{{ $b['severity'] === 'blocking' ? 'Blocked' : 'Check' }}</span>
-                    <span class="sp">{{ $b['problem'] }}<br><span class="mut sm">{{ $b['fix'] }}</span></span></div>
-            @endforeach</div>
+    <div class="card" data-section="readiness">
+        <div class="ch"><h2>Setup and readiness</h2><span class="pill {{ $readiness['automatic'] ? 'g' : 'a' }}">{{ $readiness['automatic'] ? 'Runs automatically' : 'Does not run automatically' }}</span></div>
+        <div class="list">
+            @foreach($readiness['steps'] as $step)
+                <div class="chk"><span class="pill {{ $step['ok'] ? 'g' : 'a' }}">{{ $step['ok'] ? 'OK' : 'To do' }}</span>
+                    <span class="sp">{{ $step['label'] }}<br><span class="mut sm">{{ $step['note'] }}</span></span></div>
+            @endforeach
         </div>
-    @endif
+        <div class="pad">
+            @if($blockers !== [])
+                <div data-section="blockers"><b>What is stopping automation</b>
+                    @foreach($blockers as $b)<div class="chk"><span class="pill {{ $b['severity'] === 'blocking' ? 'r' : 'a' }}">{{ $b['severity'] === 'blocking' ? 'Blocked' : 'Check' }}</span>
+                        <span class="sp">{{ $b['problem'] }}<br><span class="mut sm">{{ $b['fix'] }}</span></span></div>@endforeach
+                </div>
+            @endif
+            <p class="note">Next: {{ $readiness['next'] }}</p>
+            <a class="btn s" href="{{ $post('preview') }}">Preview the next 30 days</a>
+        </div>
+    </div>
 
     @if(! $audit)
         <div class="banner a"><span>This profile has not been read yet. It needs a connected, verified Google location; the daily check then fills in this page.</span></div>
@@ -17,7 +28,8 @@
         <form method="POST" action="{{ $post('settings') }}" class="card">@csrf
             <div class="ch"><h2>Mode and writing</h2></div>
             <div class="pad">
-                <label>Mode <select class="in" name="mode">@foreach(\App\Library\GbpAutopilot\GbpSettings::MODES as $key => $label)<option value="{{ $key }}" @selected($mode === $key)>{{ $label }}</option>@endforeach</select></label>
+                <label>Mode <select class="in" name="mode">@foreach(\App\Library\GbpAutopilot\GbpSettings::MODES as $key => $label)<option value="{{ $key }}" @selected($mode === $key) @disabled($key === 'autopilot' && ! $autopilotAvailable)>{{ $label }}{{ $key === 'autopilot' && ! $autopilotAvailable ? ' (not available)' : '' }}</option>@endforeach</select></label>
+                @unless($autopilotAvailable)<p class="note">{{ \App\Library\GbpAutopilot\Authorizations::NOT_AVAILABLE }}</p>@endunless
                 <p class="note">Manual: recommendations only, nothing is sent to Google. Assisted: changes are prepared and wait for approval. Autopilot: only what is authorized below runs on its own.</p>
                 @include('customer.agency.seo._gbp-preferences', ['values' => $options, 'noticeFor' => true])
                 <div style="margin-top:10px"><button class="btn p">Save</button></div>
@@ -35,7 +47,7 @@
                             <p class="mut sm">{{ sprintf(['max_per_week' => 'Up to %d a week', 'max_per_month' => 'Up to %d a month', 'min_rating' => 'Reviews of %d stars or more'][$term], $grant->terms[$term] ?? $default) }}
                                 · {{ $grant->granted_at?->format('M j, Y') }}{{ $grant->expires_at ? ' · valid to '.\Illuminate\Support\Carbon::parse($grant->expires_at)->format('M j, Y') : '' }} · {{ $grant->consent_note }}</p>
                             <form method="POST" action="{{ $post('revoke') }}">@csrf<input type="hidden" name="operation" value="{{ $key }}"><button class="btn s d">Stop this</button></form>
-                        @elseif($isOwner)
+                        @elseif($isOwner && $autopilotAvailable)
                             <details><summary>Authorize</summary>
                                 <form method="POST" action="{{ $post('authorize') }}">@csrf<input type="hidden" name="operation" value="{{ $key }}">
                                     <label>{{ ['max_per_week' => 'Most per week', 'max_per_month' => 'Most per month', 'min_rating' => 'Lowest star rating'][$term] }} <input class="in" type="number" name="limit" min="{{ $min }}" max="{{ $max }}" value="{{ $default }}"></label>

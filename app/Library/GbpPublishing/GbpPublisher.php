@@ -19,6 +19,7 @@ use App\Models\GbpPublishItem;
 use App\Models\Notifications;
 use App\Models\User;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Throwable;
@@ -131,8 +132,15 @@ final class GbpPublisher
         return $reviews;
     }
 
+    /** One run stops here so the worker's 120 second timeout never kills it between sending and recording. */
+    public const RUN_SECONDS = 60;
+
+    public const RUN_PROFILES = 200;
+
+    private const CURSOR = 'gbp-publishing:cursor';
+
     /** @return int items Google accepted in this run */
-    public function publishDue(?Carbon $now = null): int
+    public function publishDue(?Carbon $now = null, ?int $seconds = null): int
     {
         // A run that died mid-send: Google may or may not have it, so it is surfaced for a person and never replayed.
         GbpPublishItem::query()->where('status', GbpPublishItem::STATUS_SENDING)->where('updated_at', '<', ($now ?? now())->copy()->subHour())
@@ -145,10 +153,23 @@ final class GbpPublisher
         $now ??= now();
         $published = 0;
 
-        $bindingIds = GbpPublishItem::query()->where('status', GbpPublishItem::STATUS_APPROVED)
-            ->distinct()->orderBy('business_google_location_id')->limit(200)->pluck('business_google_location_id');
+        // Profiles are taken in turn, starting after the last one reached, so none waits behind profiles that are
+        // held, paused or unwritable.
+        $due = fn () => GbpPublishItem::query()->where('status', GbpPublishItem::STATUS_APPROVED)
+            ->distinct()->orderBy('business_google_location_id');
+        $after = (int) Cache::get(self::CURSOR, 0);
+        $bindingIds = $due()->where('business_google_location_id', '>', $after)->limit(self::RUN_PROFILES)->pluck('business_google_location_id');
+        if ($bindingIds->count() < self::RUN_PROFILES) {
+            $bindingIds = $bindingIds->concat($due()->where('business_google_location_id', '<=', $after)
+                ->limit(self::RUN_PROFILES - $bindingIds->count())->pluck('business_google_location_id'));
+        }
+        $stop = microtime(true) + ($seconds ?? self::RUN_SECONDS);
 
         foreach ($bindingIds as $bindingId) {
+            if (microtime(true) >= $stop) {
+                break;
+            }
+            Cache::put(self::CURSOR, (int) $bindingId, now()->addDay());
             $binding = BusinessGoogleLocation::query()->find($bindingId);
 
             if ($binding === null) {
