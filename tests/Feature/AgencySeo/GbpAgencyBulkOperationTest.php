@@ -24,7 +24,7 @@ class GbpAgencyBulkOperationTest extends TestCase
             $this->markTestSkipped('The shared assistant engine is not installed.');
         }
         $this->setUpGbp();
-        config(['grove.api_enabled' => true, 'grove.enabled_modules' => ['*']]);
+        config(['grove.api_enabled' => true, 'gbp_autopilot.ai_actions.enabled' => true, 'grove.enabled_modules' => ['*']]);
     }
 
     protected function tearDown(): void

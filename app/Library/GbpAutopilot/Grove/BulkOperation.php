@@ -17,6 +17,14 @@ abstract class BulkOperation extends AgencyOperation
 {
     protected const OPERATION = '';
 
+    /** Offered only when the assistant has the Google catalogue switched on, like its other Google operations. */
+    public function available(Workspace $agency): bool
+    {
+        $class = (string) config('grove.gbp_catalog');
+
+        return $class !== '' && class_exists($class) && $class::enabled();
+    }
+
     public function writes(): bool
     {
         return true;
