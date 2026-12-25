@@ -188,7 +188,9 @@ class OwnerReviewFixesTest extends TestCase
         ServiceSwitches::block($workspace->id, ServiceSwitches::SMS, null, $this->platformAdminId(), 'Off.');
         Http::fake();
 
-        (new \App\Models\Campaigns)->sendPlainSMS(['user_id' => $this->platformAdminId(), 'conversation_business_id' => $business->id,
+        $campaign = new \App\Models\Campaigns;
+        $campaign->switchBusinessId = $business->id;
+        $campaign->sendPlainSMS(['user_id' => $this->platformAdminId(),
             'phone' => '14165550123', 'message' => 'Hi', 'sms_type' => 'plain', 'sending_server' => new SendingServer, 'sender_id' => 'MG']);
 
         $this->assertStringContainsString('switched off', (string) Reports::query()->latest('id')->value('status'));
@@ -207,5 +209,25 @@ class OwnerReviewFixesTest extends TestCase
         app(\App\Library\PlatformOwner\AccountDeletion\AccountRecordGraph::class)->forgetOwnerAlerts((string) $customer->user->uid, [$workspace->id]);
 
         $this->assertSame(0, $mine());
+    }
+
+    public function test_guesses_sent_at_the_same_moment_cannot_share_one_attempt(): void
+    {
+        $this->signIn();
+        $sessions = app(\App\Library\OwnerApp\Auth\OwnerSessions::class);
+        $id = \App\Models\OwnerApp\OwnerDevice::query()->orderByDesc('id')->value('id');
+        // Ten requests that each read the phone before any of them had failed.
+        $loaded = array_map(fn () => \App\Models\OwnerApp\OwnerDevice::query()->findOrFail($id), range(1, 10));
+
+        foreach ($loaded as $device) {
+            try {
+                $sessions->stepUp($device, 'wrong');
+            } catch (\App\Library\OwnerApp\OwnerAppException) {
+            }
+        }
+
+        $device = \App\Models\OwnerApp\OwnerDevice::query()->findOrFail($id);
+        $this->assertNotNull($device->revoked_at);
+        $this->assertSame(5, (int) $device->step_up_failures);
     }
 }

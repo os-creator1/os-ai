@@ -67,6 +67,9 @@
         /** Set only by platform code sending its own sign-in, billing or notice message. Not an attribute. */
         public ?PlatformSendPurpose $platformPurpose = null;
 
+        /** The Business a queued-through-repository send is for, when the message data does not carry it. */
+        public ?int $switchBusinessId = null;
+
         /**
          * The platform owner's per-account switch, for the sends that reach a gateway without passing the dispatch seam
          * (public API, scheduled API messages, keyword and birthday messages). Administrators get no exemption: only a
@@ -79,7 +82,7 @@
                 return null;
             }
 
-            $businessId = $this->business_id ?? ($data['business_id'] ?? null) ?? ($data['conversation_business_id'] ?? null);
+            $businessId = $this->business_id ?? ($data['business_id'] ?? null) ?? $this->switchBusinessId;
             $workspaceIds = $businessId !== null
                 ? Business::query()->whereKey($businessId)->pluck('workspace_id')
                 : Workspace::query()->where('owner_user_id', $data['user_id'] ?? 0)->pluck('id');

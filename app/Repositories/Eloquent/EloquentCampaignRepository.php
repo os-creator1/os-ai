@@ -598,6 +598,9 @@
                 $preparedData['dlt_telemarketer_id'] = $user->dlt_telemarketer_id;
             }
 
+            // For the service switch only, so it is judged on the Business the message is for. Not part of the data.
+            $campaign->switchBusinessId = $input['business_id'] ?? $input['conversation_business_id'] ?? null;
+
             $data = null;
 
             // Customer Experience Slice 3 §4.5 — managed-messaging

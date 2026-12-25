@@ -145,9 +145,13 @@ final class OwnerSessions
     /** Password re-entry, required again before a sensitive action. Valid for a few minutes on this device only. */
     public function stepUp(OwnerDevice $device, string $password): OwnerDevice
     {
-        if (! Hash::check($password, (string) $device->user->password)) {
-            // Counted per phone, whatever address it guesses from. Five misses and the phone must enroll again.
-            $device->increment('step_up_failures');
+        // Counted per phone, whatever address it guesses from, and reserved before the password is checked so that
+        // requests sent at the same moment cannot share one attempt. Five misses and the phone must enroll again.
+        $reserved = OwnerDevice::query()->whereKey($device->id)->whereNull('revoked_at')->where('step_up_failures', '<', 5)
+            ->increment('step_up_failures');
+
+        if ($reserved === 0 || ! Hash::check($password, (string) $device->user->password)) {
+            $device->refresh();
             $this->audit->record((int) $device->user_id, 'owner_app.step_up_failed', 'owner_device', $device->uid, 'Wrong password on a confirmation');
 
             if ((int) $device->step_up_failures >= 5) {
