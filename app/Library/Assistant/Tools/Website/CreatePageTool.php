@@ -73,6 +73,11 @@ final class CreatePageTool extends BaseAction
 
     public function execute(AssistantContext $context, array $resolved): ActionOutcome
     {
+        return $this->exclusively($context, fn (): ActionOutcome => $this->add($context, $resolved));
+    }
+
+    private function add(AssistantContext $context, array $resolved): ActionOutcome
+    {
         try {
             $page = $this->pages->createPage($this->website($context), $resolved + ['is_home' => ! $this->website($context)->pages()->where('is_home', true)->exists(), 'sections' => []]);
         } catch (\Illuminate\Validation\ValidationException $e) {

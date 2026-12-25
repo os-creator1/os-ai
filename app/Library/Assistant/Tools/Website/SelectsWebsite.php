@@ -2,6 +2,8 @@
 
 namespace App\Library\Assistant\Tools\Website;
 
+use App\Library\Website\GuidedGeneration\WebsiteGenerationCoordinator;
+use App\Library\Website\Setup\Exceptions\GenerationInProgressException;
 use App\Library\Assistant\AssistantActionRefused;
 use App\Library\Assistant\AssistantContext;
 use App\Library\Assistant\AssistantMissingInformation;
@@ -37,5 +39,15 @@ trait SelectsWebsite
     {
         return $this->website($context)->pages()->where('uid', $uid)->first()
             ?? throw new AssistantActionRefused('page_changed', 'That page no longer exists, so nothing was changed.');
+    }
+
+    /** Draft writes wait their turn with site generation, exactly as the website editor's do. */
+    protected function exclusively(AssistantContext $context, \Closure $write): mixed
+    {
+        try {
+            return app(WebsiteGenerationCoordinator::class)->runExclusive($this->website($context), $write);
+        } catch (GenerationInProgressException $e) {
+            throw new AssistantActionRefused('generation_running', $e->getMessage());
+        }
     }
 }

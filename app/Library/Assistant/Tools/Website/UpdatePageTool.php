@@ -104,6 +104,11 @@ final class UpdatePageTool extends BaseAction
 
     public function execute(AssistantContext $context, array $resolved): ActionOutcome
     {
+        return $this->exclusively($context, fn (): ActionOutcome => $this->save($context, $resolved));
+    }
+
+    private function save(AssistantContext $context, array $resolved): ActionOutcome
+    {
         $page = $this->pageByUid($context, (string) $resolved['page_uid']);
         $attributes = [
             'title' => $page->title, 'slug' => $page->slug, 'is_home' => (bool) $page->is_home, 'sections' => $page->sections ?? [],

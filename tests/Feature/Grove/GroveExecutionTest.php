@@ -136,6 +136,22 @@ class GroveExecutionTest extends TestCase
         $this->assertSame('published', Website::query()->where('business_id', $this->business->id)->firstOrFail()->status->value);
     }
 
+    public function test_a_theme_change_invalidates_approval_and_edits_wait_for_generation(): void
+    {
+        $this->website($this->business, 'draft');
+        $this->complete('create_website_page', ['title' => 'Home']);
+
+        $old = $this->preview('publish_website', []);
+        $site = Website::query()->where('business_id', $this->business->id)->firstOrFail();
+        $site->forceFill(['theme' => array_merge((array) $site->theme, ['accent' => '#123456'])])->save();
+        $this->confirm($old)->assertJsonPath('state', 'stale');
+
+        DB::table('websites')->where('id', $site->id)->update(['generation_lease_token' => (string) Str::uuid(), 'generation_lease_started_at' => now()]);
+        $edit = $this->preview('update_website_page', ['page' => 'Home', 'title' => 'Welcome']);
+        $this->assertNotSame('completed', $this->confirm($edit)->json('state'));
+        $this->assertSame('Home', DB::table('website_pages')->where('website_id', $site->id)->value('title'));
+    }
+
     public function test_an_automation_is_built_then_turned_on_and_paused(): void
     {
         $this->complete('build_automation', ['name' => 'Welcome', 'trigger' => 'contact_created', 'steps' => [['type' => 'wait', 'days' => 1], ['type' => 'send_sms', 'message' => 'Welcome!']]]);

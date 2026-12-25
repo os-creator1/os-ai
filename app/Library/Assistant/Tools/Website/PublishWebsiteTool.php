@@ -10,6 +10,8 @@ use App\Library\Assistant\Capability\Risk;
 use App\Library\Assistant\Tools\Support\BaseAction;
 use App\Library\Assistant\Tools\Support\RefusesInDemo;
 use App\Library\Website\WebsitePublisher;
+use App\Library\Website\WebsiteSnapshotBuilder;
+use Illuminate\Support\Arr;
 
 /** Publish the current website draft, with the same publisher (and checks) as the Publish button. */
 final class PublishWebsiteTool extends BaseAction
@@ -68,10 +70,22 @@ final class PublishWebsiteTool extends BaseAction
     {
         $website = $this->website($context);
 
-        return [(string) $website->uid, $website->pages()->orderBy('id')->get()->map(fn ($p): array => [$p->uid, $p->title, $p->slug, $p->seo_title, $p->meta_description, $p->noindex, $p->sections])->all()];
+        // Exactly what would go public (pages, theme, media, forms, prices, business facts), minus the build time.
+        try {
+            $snapshot = app(WebsiteSnapshotBuilder::class)->build($website);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            throw new AssistantActionRefused('publish_refused', (string) collect($e->errors())->flatten()->first());
+        }
+
+        return [(string) $website->uid, hash('sha256', (string) json_encode(Arr::except(Arr::dot($snapshot), ['generated_at'])))];
     }
 
     public function execute(AssistantContext $context, array $resolved): ActionOutcome
+    {
+        return $this->exclusively($context, fn (): ActionOutcome => $this->publish($context));
+    }
+
+    private function publish(AssistantContext $context): ActionOutcome
     {
         $website = $this->website($context);
 
