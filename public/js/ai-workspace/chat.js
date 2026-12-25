@@ -100,7 +100,7 @@
         ]);
         var banner = el('p', { class: 'aiw-banner', role: 'status', hidden: true });
         var chips = el('ul', { class: 'aiw-chips', 'aria-label': 'Suggested requests' });
-        var input = el('textarea', { id: id, class: 'aiw-input', rows: variant === 'home' ? 2 : 1, maxlength: cfg.maxChars, placeholder: 'What would you like to get done?' });
+        var input = el('textarea', { id: id, class: 'aiw-input', rows: variant === 'home' && !window.matchMedia('(max-width: 759.98px)').matches ? 2 : 1, maxlength: cfg.maxChars, placeholder: window.matchMedia('(max-width: 759.98px)').matches ? 'Ask or tell me what to do' : 'What would you like to get done?' });
         var submit = el('button', { type: 'submit', class: 'aiw-send', 'aria-label': 'Send', disabled: true }, [AIW.icon('up')]);
         var file = el('input', { type: 'file', accept: '.csv,.tsv,.txt,.xlsx,.xls', multiple: true, class: 'visually-hidden', tabindex: '-1', 'aria-hidden': 'true' });
         var attach = el('button', { type: 'button', class: 'aiw-btn aiw-btn--quiet aiw-btn--icon aiw-composer__attach', hidden: true, 'aria-label': 'Attach a file', title: 'Attach a spreadsheet', onclick: function () { file.click(); } }, [AIW.icon('clip')]);
@@ -198,6 +198,18 @@
             var rules = [[/repl|message|inbox|answer/, 'msg'], [/pay|deposit|invoice|unpaid|balance|quote|price/, 'dollar'], [/appointment|calendar|date|book/, 'cal'], [/import|file|report|summar/, 'file'], [/automation|workflow|sequence/, 'auto'], [/website|page|google|seo|keyword|ads/, 'seo'], [/customer|contact|lead|follow/, 'users']];
             for (var i = 0; i < rules.length; i++) { if (rules[i][0].test(t)) { return rules[i][1]; } }
             return 'spark';
+        }
+
+        /** The sidebar's "Recent" follows the conversation list without a reload. */
+        function recents() {
+            var box = variant === 'home' ? document.querySelector('.aiw-recent') : null;
+            if (!box) { return; }
+            api.history().then(function (res) {
+                var list = ((res.ok && res.body && res.body.conversations) || []).slice(0, 8);
+                if (!list.length) { return; }
+                while (box.lastElementChild && box.lastElementChild.tagName === 'BUTTON') { box.lastElementChild.remove(); }
+                list.forEach(function (c) { box.appendChild(el('button', { type: 'button', 'data-open-conversation': c.uid, title: c.title, text: c.title })); });
+            }, function () { /* the list already shown stays */ });
         }
 
         function setBusy(on) { state.busy = on; working.hidden = !on; submit.disabled = on || input.value.trim() === ''; }
@@ -446,6 +458,7 @@
             };
 
             api.send(payload).then(function (res) {
+                if (res.ok) { recents(); }
                 if (epoch !== state.epoch) { return; }
                 setBusy(false);
                 if (res.status === 409) { failed('Still working on your last message', 'Try again in a moment.', true); return; }

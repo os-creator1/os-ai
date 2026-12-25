@@ -94,11 +94,15 @@ body:has(.aiw-app) .app-content .content-overlay { left: 256px; }
 html body:has(.aiw-app) .header-navbar.navbar { left: 256px !important; right: 0; top: 0; width: auto !important; max-width: none; margin: 0 !important; height: 57px; min-height: 57px; border-radius: 0; box-shadow: none !important; background: var(--aiw-bg) !important; border-bottom: 1px solid var(--aiw-line2); --mg-topbar-fg: var(--aiw-ink2); --mg-topbar-btn-bg: transparent; --mg-topbar-btn-bg-hover: var(--aiw-gry); }
 body:has(.aiw-app) .header-navbar .navbar-container { padding: 9px 18px; }
 body:has(.aiw-app) .header-navbar [data-role="global-search"], body:has(.aiw-app) .header-navbar .bookmark-wrapper { display: none !important; }
-body:has(.aiw-app) .header-navbar .mg-topbar, body:has(.aiw-app) .header-navbar .mg-topbar .nav-link, body:has(.aiw-app) .header-navbar .mg-topbar .user-name { color: var(--aiw-ink2) !important; }
+body:has(.aiw-app) .header-navbar, body:has(.aiw-app) .header-navbar * { --mg-topbar-fg: var(--aiw-ink2); --mg-topbar-muted: var(--aiw-mute); --mg-topbar-btn-bg: transparent; --mg-topbar-btn-bg-hover: var(--aiw-gry); }
+body:has(.aiw-app) .header-navbar .nav-link, body:has(.aiw-app) .header-navbar .user-name, body:has(.aiw-app) .header-navbar .mg-topbar-item button, body:has(.aiw-app) .header-navbar .aiw-mode__btn { color: var(--aiw-ink2) !important; }
+body:has(.aiw-app) .header-navbar .aiw-mode__btn[aria-pressed="true"] { color: var(--aiw-ink) !important; }
+/* The design shows the person as an avatar alone; their name stays for screen readers. */
+body:has(.aiw-app) .header-navbar .dropdown-user .user-nav { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 body:has(.aiw-app) .header-navbar .aiw-topbar-btn { height: 36px; width: 280px; max-width: 30vw; justify-content: flex-start; border: 1px solid var(--aiw-line); border-radius: 10px; background: var(--aiw-card); color: var(--aiw-mute); }
 body:has(.aiw-app) .header-navbar .aiw-topbar-kbd { margin-left: auto; border: 1px solid var(--aiw-line); border-radius: 5px; padding: 0 5px; }
 body:has(.aiw-app) .header-navbar .aiw-topbar-label { display: inline; }
-body:has(.aiw-app.is-chatting) .header-navbar .navbar-container { padding-left: 45%; }
+body:has(.aiw-app.is-chatting) .header-navbar .aiw-topbar-btn { width: 190px; }
 
 .aiw-side { position: fixed; top: 0; bottom: 0; left: 0; z-index: 1035; width: 256px; display: flex; flex-direction: column; gap: 12px; padding: 14px 10px; background: var(--aiw-side); border-right: 1px solid var(--aiw-line); overflow-y: auto; overscroll-behavior: contain; }
 .aiw-side__logo { display: flex; align-items: center; gap: 10px; padding: 2px 6px; font-weight: 800; font-size: 16px; letter-spacing: -.02em; }
@@ -321,7 +325,6 @@ body:has(.aiw-app) .aiw-mode { background: var(--aiw-gry); }
 @media (max-width: 991.98px) {
     body:has(.aiw-app) .header-navbar .aiw-topbar-btn { width: auto; }
     body:has(.aiw-app) .header-navbar .aiw-topbar-label, body:has(.aiw-app) .header-navbar .aiw-topbar-kbd, body:has(.aiw-app) .header-navbar .user-nav { display: none !important; }
-    body:has(.aiw-app.is-chatting) .header-navbar .navbar-container { padding-left: 50%; }
     .aiw-app.is-chatting .aiw-chat__head { right: 50%; }
 }
 /* phone: the design's mobile frame */
@@ -359,7 +362,7 @@ body:has(.aiw-app) .aiw-mode { background: var(--aiw-gry); }
     body.aiw-typing .aiw-composer, body.aiw-typing .aiw-app.is-chatting .aiw-composer { bottom: 0; }
     .aiw-app.is-chatting .aiw-chat__head { position: static; padding: 0; flex-wrap: wrap; }
     .aiw-app.is-chatting .aiw-home { min-height: 0; }
-    .aiw-palette { margin: 0; width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; border-radius: 0; }
+    .aiw-palette { margin-top: max(12px, 8vh); width: calc(100vw - 12px); max-width: calc(100vw - 12px); max-height: 72dvh; }
     .aiw-palette__keys { display: none; }
     .aiw-field, .aiw-palette__input, .aiw-chat .form-control, .aiw-chat .form-select { font-size: 16px; }
     .aiw-drawer > div { height: 100dvh; }
@@ -373,4 +376,29 @@ body:has(.aiw-app) .aiw-mode { background: var(--aiw-gry); }
     .aiw-mode__btn { padding: 0 .6rem; font-size: .75rem; }
     .aiw-mode__btn[aria-pressed="true"] { display: none; }
     .aiw-fab { right: 12px; bottom: 12px; font-size: 14px; }
+}
+
+/* Briefing: one paragraph, as designed. */
+.aiw-hello [data-role="ai-home-insight-briefing"] p { margin: 0; }
+.aiw-hello:has([data-role="ai-home-insight-briefing"]:not([hidden])) [data-role="ai-home-briefing"] { display: none; }
+.aiw-metric small { font-weight: 500; font-size: 12px; line-height: 1.4; }
+/* Phones: the designed order is briefing, numbers, suggestions, then the rest. */
+@media (max-width: 759.98px) {
+    body:has(.aiw-app) .aiw-app:not(.is-chatting) .aiw-home { display: flex; flex-direction: column; }
+    .aiw-app:not(.is-chatting) .aiw-chat--home { display: contents; }
+    .aiw-app:not(.is-chatting) .aiw-home > * { order: 3; }
+    .aiw-app:not(.is-chatting) .aiw-home > .aiw-hello { order: 0; }
+    .aiw-app:not(.is-chatting) .aiw-home > [data-role="ai-home-metrics"] { order: 1; }
+    .aiw-app:not(.is-chatting) .aiw-chat--home .aiw-chips { order: 2; }
+}
+body:has(.aiw-app.is-chatting) .header-navbar .aiw-topbar-kbd { display: none; }
+.aiw-pairs dt { flex: 0 0 auto; }
+.aiw-pairs dd { min-width: 0; overflow-wrap: anywhere; }
+/* Wide tables scroll inside their panel, never the page. */
+.aiw-home > *, .aiw-grid > *, .aiw-stack > *, .aiw-panel, .aiw-card { min-width: 0; max-width: 100%; }
+.aiw-scroll { max-width: 100%; overflow-x: auto; }
+.aiw-scroll { position: relative; }
+.aiw-scroll:has(tbody):not(:has(tbody tr:not([hidden]))) { display: none; }
+@media (max-width: 759.98px) {
+    .aiw-app.is-chatting .aiw-chat__title { order: 9; flex: 1 0 100%; }
 }

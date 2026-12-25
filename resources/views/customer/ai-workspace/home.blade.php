@@ -29,10 +29,6 @@
     </div>
     <details class="aiw-disclosure" data-home-only><summary>Grove asks before changing anything. How it uses AI</summary><p>{{ $ai['disclosure'] }}</p></details>
 
-    @if($ai['onboarding'] !== null)
-        <div data-home-only>@include($ai['onboarding']['view'], $ai['onboarding']['data'])</div>
-    @endif
-
     <section aria-label="Your numbers{{ $ai['metricsPeriod'] ? ', ' . $ai['metricsPeriod'] : '' }}" data-role="ai-home-metrics" data-home-only>
         @if($ai['metricsFailed'])
             <p class="aiw-banner" role="alert"><span><b>We couldn't load your numbers.</b> Your data is safe.</span><a class="aiw-btn aiw-btn--s" href="{{ route('user.home') }}">Try again</a></p>
@@ -48,6 +44,10 @@
             </div>
         @endif
     </section>
+
+    @if($ai['onboarding'] !== null)
+        <div data-home-only>@include($ai['onboarding']['view'], $ai['onboarding']['data'])</div>
+    @endif
 
     <div class="aiw-grid" data-home-only>
         <div class="aiw-stack">

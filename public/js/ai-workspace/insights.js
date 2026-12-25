@@ -143,7 +143,15 @@
         AIW.request(mount.getAttribute('data-insights-briefing')).then(function (res) {
             var lines = (res.ok && res.body && res.body.lines) || [];
             if (!lines.length) { return; }
-            briefing.appendChild(el('ul', {}, lines.map(function (l) { return el('li', { text: l.text }); })));
+            // The server's own sentences, run together; only their figures are emphasised.
+            var line = el('p');
+            lines.forEach(function (l, i) {
+                if (i) { line.appendChild(document.createTextNode(' ')); }
+                String(l.text).split(/(\$?\d[\d,.]*)/).forEach(function (part, n) {
+                    if (part) { line.appendChild(n % 2 ? el('b', { text: part }) : document.createTextNode(part)); }
+                });
+            });
+            briefing.appendChild(line);
             briefing.hidden = false;
         });
     });

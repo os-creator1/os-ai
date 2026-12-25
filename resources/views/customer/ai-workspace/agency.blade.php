@@ -24,7 +24,7 @@
             @if($c['clients'] === 0)
                 You have no client accounts yet.
             @else
-                <b>{{ $c['attention'] }} of {{ $c['clients'] }} {{ \Illuminate\Support\Str::plural('client', $c['clients']) }}</b> {{ $c['attention'] === 1 ? 'needs' : 'need' }} attention, and
+                <b>{{ $c['attention'] }} of {{ $c['clients'] }} {{ \Illuminate\Support\Str::plural('client', $c['clients']) }}</b> {{ $c['attention'] === 1 ? 'has' : 'have' }} an urgent flag, and
                 <b>{{ $c['approvals'] }} {{ \Illuminate\Support\Str::plural('change', $c['approvals']) }}</b> {{ $c['approvals'] === 1 ? 'is' : 'are' }} waiting for approval.
             @endif
         </p>

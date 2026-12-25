@@ -254,12 +254,13 @@
         d.showModal();
     }
 
-    function read(operation) {
+    var operations = {};
+    function read(operation, question) {
         var chosen = selected();
         var working = note('Looking…');
         post('/reads/' + encodeURIComponent(operation.key), { args: chosen.length === 1 ? { client: chosen[0] } : {} }).then(function (res) {
             working.remove();
-            if (res.ok && res.body) { answer(operation.title, res.body, chosen.length === picks.length ? [] : chosen); return; }
+            if (res.ok && res.body) { answer(question || operation.title, res.body, chosen.length === picks.length ? [] : chosen); return; }
             note(failure(res), true);
         }, function () { working.remove(); note(UNREACHED, true); });
     }
@@ -272,10 +273,17 @@
             say(el('div', { class: 'aiw-card' }, [el('p', { class: 'aiw-card__title', text: text }), el('p', { text: names.length ? 'Setup is incomplete for: ' + names.join(', ') + '. The table below is filtered to them.' : 'Every client has finished setup.' })]));
             return;
         }
+        // A phrasing the engine's free router misses; the engine's own read still answers it, without a model call.
+        if (/clients?.*need(s|ing)? (my |your )attention/i.test(text) && operations.agency_client_overview) { read(operations.agency_client_overview, text); return; }
         var working = note('Grove is working on your request…');
         post('/messages', { q: text, client_message_id: AIW.uuid() }).then(function (res) {
             working.remove();
             var b = res.body || {};
+            // The engine needs a date the sentence did not give: ask for it, using the operation's own form.
+            if (res.status === 422 && /date field is required/i.test(AIW.serverMessage(res) || '') && operations.agency_prepare_google_posts) {
+                ask(operations.agency_prepare_google_posts);
+                return;
+            }
             if (!res.ok) { note(failure(res), true); return; }
             if (b.kind === 'answer') { answer(text, b, []); return; }
             if (b.kind === 'preview' && b.proposal) { previewCard({ key: b.proposal.operation, title: b.proposal.preview.title, args: {} }, [b.proposal], []); return; }
@@ -295,6 +303,7 @@
     AIW.request(base + '/operations').then(function (res) {
         var list = (res.ok && res.body && res.body.operations) || [];
         list.forEach(function (op) {
+            operations[op.key] = op;
             actions.appendChild(el('li', {}, [el('button', { type: 'button', class: 'aiw-chip', title: op.description, 'data-operation': op.key, onclick: function () { if (op.kind === 'read') { read(op); } else { ask(op); } } }, [AIW.icon(op.kind === 'read' ? 'search' : 'spark'), op.title])]));
         });
         if (!list.length) { note(res.ok ? 'Grove has no agency actions switched on for this account yet.' : failure(res)); }
