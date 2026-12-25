@@ -29,7 +29,8 @@ trait SelectsContacts
             'group' => ['nullable', 'string', 'max:120'],
             'with_tag' => ['nullable', 'string', 'max:60'],
             'everyone' => ['nullable', 'boolean'],
-        ];
+            'segment' => ['nullable', 'string', 'max:80'],
+        ] + ContactConditions::rules();
     }
 
     /**
@@ -38,10 +39,16 @@ trait SelectsContacts
      */
     protected function selectContacts(AssistantContext $context, array $args): array
     {
-        $selector = array_filter(array_intersect_key($args, array_flip(['contacts', 'group', 'with_tag', 'everyone'])), fn ($v) => $v !== null && $v !== [] && $v !== false && $v !== '');
+        $selector = array_filter(array_intersect_key($args, array_flip(['contacts', 'group', 'with_tag', 'everyone', 'where', 'segment'])), fn ($v) => $v !== null && $v !== [] && $v !== false && $v !== '');
 
         if ($selector === []) {
-            throw new AssistantMissingInformation(['Which contacts? Name them, or give a group, a tag, or say everyone.']);
+            throw new AssistantMissingInformation(['Which contacts? Name them, or give a group, a tag, a condition, or say everyone.']);
+        }
+
+        if (isset($selector['segment'])) {
+            $segment = \App\Models\AssistantSegment::query()->where('business_id', $context->business->id)->whereRaw('LOWER(name) = ?', [mb_strtolower((string) $selector['segment'])])->first()
+                ?? throw new AssistantMissingInformation(["I couldn't find a segment called \"{$selector['segment']}\". Which one?"]);
+            $selector['where'] = array_merge((array) $segment->conditions, (array) ($selector['where'] ?? []));
         }
 
         if (isset($selector['contacts'])) {
@@ -64,6 +71,8 @@ trait SelectsContacts
             isset($selector['uids']) => count($ids) === 1 ? '1 named contact' : count($ids) . ' named contacts',
             isset($selector['group']) => 'Group "' . $selector['group'] . '"' . (isset($selector['with_tag']) ? ' tagged "' . $selector['with_tag'] . '"' : ''),
             isset($selector['with_tag']) => 'Contacts tagged "' . $selector['with_tag'] . '"',
+            isset($selector['segment']) => 'Segment "' . $selector['segment'] . '"',
+            isset($selector['where']) => 'Contacts matching ' . $this->describeConditions((array) $selector['where']),
             default => 'Everyone',
         };
 
@@ -92,7 +101,17 @@ trait SelectsContacts
             $query->whereIn('id', ContactTag::query()->where('tag_id', $tag->id)->select('contact_id'));
         }
 
+        if (isset($selector['where'])) {
+            app(ContactConditions::class)->apply($query, $context, (array) $selector['where']);
+        }
+
         return $query->orderBy('id')->limit(self::MAX_BULK + 1)->pluck('id')->map(fn ($id): int => (int) $id)->all();
+    }
+
+    /** @param array<string, mixed> $where */
+    protected function describeConditions(array $where): string
+    {
+        return implode(', ', array_map(fn (string $k, mixed $v): string => str_replace('_', ' ', $k) . ': ' . (is_bool($v) ? ($v ? 'yes' : 'no') : str_replace('_', ' ', (string) $v)), array_keys($where), $where));
     }
 
     /**

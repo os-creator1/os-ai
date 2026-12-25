@@ -39,7 +39,7 @@ final class DeleteContactsTool extends BaseAction
 
     public function description(): string
     {
-        return 'Permanently delete several contacts (at most ' . self::MOST . '). args: contacts (names), group or with_tag.';
+        return 'Permanently delete several contacts (at most ' . self::MOST . '). args: contacts (names), group or with_tag. Audience may also be segment (saved name) or where (conditions as in find_contacts).';
     }
 
     public function rules(): array

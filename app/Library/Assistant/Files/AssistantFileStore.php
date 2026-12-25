@@ -66,7 +66,9 @@ final class AssistantFileStore
         $query = AssistantFile::query()
             ->where('business_id', $context->business->id)
             ->where('user_id', $context->user->id)
-            ->where('expires_at', '>', now());
+            ->where('expires_at', '>', now())
+            // Exports are for downloading; they are never picked up as the next file to import.
+            ->where('path', 'not like', 'assistant-exports/%');
 
         $file = $uid !== null && $uid !== '' ? $query->where('uid', $uid)->first() : $query->orderByDesc('id')->first();
 

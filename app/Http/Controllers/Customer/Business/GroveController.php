@@ -425,6 +425,17 @@ class GroveController extends Controller
         abort_unless($this->memory->active($context), 404);
     }
 
+    /** A file this person created here (a contact export), while it lasts. */
+    public function download(string $workspaceUid, string $businessUid, string $fileUid): \Symfony\Component\HttpFoundation\StreamedResponse
+    {
+        $context = $this->writable($workspaceUid, $businessUid);
+        abort_unless($context->can('view_contact') && $context->can('view_contact_group'), 403);
+        $file = \App\Models\AssistantFile::query()->where('uid', $fileUid)->where('business_id', $context->business->id)->where('user_id', $context->user->id)
+            ->where('expires_at', '>', now())->where('path', 'like', 'assistant-exports/%')->firstOrFail();
+
+        return \Illuminate\Support\Facades\Storage::disk('local')->download($file->path, $file->original_name);
+    }
+
     /** Nothing is ever changed on a client's behalf while an agency is viewing as them. */
     private function writable(string $workspaceUid, string $businessUid): AssistantContext
     {

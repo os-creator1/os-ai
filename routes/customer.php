@@ -1951,6 +1951,7 @@
             Route::post('/plans/{planUid}/resume', 'Business\GroveController@resumePlan')->middleware('throttle:20,1,grove-plans')->name('plans.resume');
             Route::post('/plans/{planUid}/cancel', 'Business\GroveController@cancelPlan')->middleware('throttle:20,1,grove-plans')->name('plans.cancel');
             Route::post('/files', 'Business\GroveController@upload')->middleware('throttle:10,1,grove-files')->name('files');
+            Route::get('/files/{fileUid}/download', 'Business\GroveController@download')->middleware('throttle:20,1,grove-downloads')->name('files.download');
             Route::get('/memory', 'Business\GroveController@memories')->middleware('throttle:60,1,grove-memory-read')->name('memory.index');
             Route::post('/memory', 'Business\GroveController@storeMemory')->middleware('throttle:20,1,grove-memory')->name('memory.store');
             Route::patch('/memory/{memoryUid}', 'Business\GroveController@updateMemory')->middleware('throttle:20,1,grove-memory')->name('memory.update');

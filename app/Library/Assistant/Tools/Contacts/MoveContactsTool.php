@@ -37,7 +37,7 @@ final class MoveContactsTool extends BaseAction
 
     public function description(): string
     {
-        return 'Move contacts into another group. args: to (group name) and who: contacts (names), group, with_tag or everyone.';
+        return 'Move contacts into another group. args: to (group name) and who: contacts (names), group, with_tag or everyone. Audience may also be segment (saved name) or where (conditions as in find_contacts).';
     }
 
     public function rules(): array

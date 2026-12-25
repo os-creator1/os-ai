@@ -32,7 +32,7 @@ final class UnsubscribeContactsTool extends BaseAction
 
     public function description(): string
     {
-        return 'Stop texting contacts who asked to opt out. args: ONE audience: contacts (list), group, or with_tag. You can NEVER subscribe anyone back.';
+        return 'Stop texting contacts who asked to opt out. args: ONE audience: contacts (list), group, or with_tag. You can NEVER subscribe anyone back. Audience may also be segment (saved name) or where (conditions as in find_contacts).';
     }
 
     public function rules(): array
