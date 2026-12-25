@@ -139,10 +139,6 @@ final class ContentPublisher
         if ($queued?->status === GbpPublishItem::STATUS_DRAFT) {
             $queued->delete();
         }
-        $pair = $this->profile->writable($business);
-        if ($pair === null) {
-            return ['status' => TaskStatus::Blocked, 'retry' => true, 'message' => 'Approved. Connect and verify the Google Business Profile, then approve it again.'];
-        }
         if (($problems = PostGuard::problems((string) $content->body)) !== []) {
             throw new ExecutionRefused(implode(' ', $problems));
         }
@@ -152,11 +148,16 @@ final class ContentPublisher
             ->where('created_at', '>=', now()->subDays(ContentCalendar::NO_REPEAT_DAYS))->pluck('body'))) {
             throw new ExecutionRefused('This repeats a recent post. Change the text before approving it.');
         }
-        [$cta, $url] = PostLink::callToAction($business->website_url, $business->phone,
-            GbpSettings::options((int) $content->agency_workspace_id, (int) $business->id)['tracking']);
+        $pair = $this->profile->writable($business);
+        if ($pair === null) {
+            return ['status' => TaskStatus::Blocked, 'retry' => true, 'message' => 'Approved. Connect and verify the Google Business Profile, then approve it again.'];
+        }
+        $url = str_starts_with((string) $business->website_url, 'https://') ? (string) $business->website_url : null;
         // Only photos Google accepts: a gallery JPEG or PNG, as the publishing queue's own drafts use.
         $photos = fn () => WebsiteAsset::query()->whereHas('website', fn ($q) => $q->where('business_id', $business->id))
             ->where('purpose', WebsiteAssetPurpose::Gallery->value)->whereIn('mime_type', ['image/jpeg', 'image/png'])->whereNotNull('first_published_at');
+        [$cta, $url] = PostLink::callToAction($url, $business->phone,
+            GbpSettings::options((int) $content->agency_workspace_id, (int) $business->id)['tracking']);
         $asset = ($content->meta['asset_id'] ?? null) ? $photos()->whereNotIn('id', MediaRights::excluded((int) $business->id))->find($content->meta['asset_id']) : null;
         // One added after the draft was written counts; without any, it can be approved later.
         $asset ??= $photos()->whereNotIn('id', MediaRights::excluded((int) $business->id))->latest('id')->first();

@@ -56,7 +56,7 @@ final class OfferPosts
         if ($problems !== []) {
             throw new ExecutionRefused(implode(' ', $problems));
         }
-        [$cta, $url] = PostLink::callToAction($business->website_url, $business->phone, GbpSettings::options((int) $agency->id, (int) $business->id)['tracking']);
+        [$cta, $url] = PostLink::callToAction(PostLink::site($business), $business->phone, GbpSettings::options((int) $agency->id, (int) $business->id)['tracking']);
 
         $item = GbpPublishItem::create([
             'business_id' => $business->id, 'business_google_location_id' => $binding->id, 'kind' => GbpPublishItem::KIND_POST,
@@ -65,7 +65,7 @@ final class OfferPosts
             'event' => ['title' => $title, 'start' => $start->toDateString(), 'end' => $end->toDateString(),
                 'coupon' => mb_substr(trim((string) ($input['coupon'] ?? '')), 0, 58) ?: null,
                 'terms' => mb_substr(trim((string) ($input['terms'] ?? '')), 0, 500) ?: null,
-                'redeem_url' => $topic === 'OFFER' && str_starts_with((string) $business->website_url, 'https://') ? PostLink::tracked((string) $business->website_url, GbpSettings::options((int) $agency->id, (int) $business->id)['tracking']) : null],
+                'redeem_url' => $topic === 'OFFER' && str_starts_with((string) PostLink::site($business), 'https://') ? PostLink::tracked((string) PostLink::site($business), GbpSettings::options((int) $agency->id, (int) $business->id)['tracking']) : null],
         ]);
         $refresher = app(ClientRefresher::class);
         $refresher->sync($link, $business, $refresher->drafts($link, $business));

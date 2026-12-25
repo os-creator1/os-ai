@@ -208,7 +208,7 @@ final class GbpPublishDrafter
             return 0;
         }
 
-        $site = $this->httpsUrl((string) $business->website_url);
+        $site = $this->httpsUrl((string) \App\Library\GbpAutopilot\PostLink::site($business));
 
         GbpPublishItem::create([
             'business_id' => $business->id,

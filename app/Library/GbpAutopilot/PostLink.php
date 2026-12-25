@@ -2,9 +2,26 @@
 
 namespace App\Library\GbpAutopilot;
 
+use App\Library\AgencySeo\ClientFacts;
+use App\Models\Business;
+
 /** The button under a post: the business's own https site with tracking, or "Call now" (which takes no link). */
 final class PostLink
 {
+    /**
+     * The address visitors actually use: the live domain where the platform resolves it (ClientFacts::siteUrl), else
+     * the recorded website.
+     */
+    public static function site(Business $business): ?string
+    {
+        if (method_exists(ClientFacts::class, 'siteUrl')) {
+            return ClientFacts::siteUrl($business);
+        }
+        $recorded = trim((string) $business->website_url);
+
+        return $recorded === '' ? null : $recorded;
+    }
+
     /**
      * @param  array<string, string>  $tracking  utm_* parameters
      * @return array{0: ?string, 1: ?string} [ctaType, ctaUrl]
