@@ -22,6 +22,6 @@ final class BulkHolidayHoursOperation extends BulkOperation
     {
         $closed = (bool) ($args['closed'] ?? false) || empty($args['open']);
 
-        return ['dates' => [['date' => $args['date'] ?? '', 'closed' => $closed] + ($closed ? [] : ['open' => $args['open'], 'close' => $args['close']])]]];
+        return ['dates' => [['date' => $args['date'] ?? '', 'closed' => $closed] + ($closed ? [] : ['open' => $args['open'], 'close' => $args['close']])]];
     }
 }

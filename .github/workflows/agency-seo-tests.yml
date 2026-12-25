@@ -30,6 +30,7 @@ on:
       - 'resources/views/customer/gbp/**'
       - 'resources/views/customer/agency/_report-google.blade.php'
       - 'database/migrations/2027_04_05_*'
+      - 'database/migrations/2027_04_06_*'
       - 'config/gbp_autopilot.php'
       - 'tests/Feature/GbpPublishing/**'
       - 'tests/Feature/AgencySeo/**'
