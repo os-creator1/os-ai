@@ -182,35 +182,10 @@ final class AgencyOnboarding
      */
     public function spreadsheetToCsv(string $path): string
     {
-        $zip = new \ZipArchive();
-
-        if ($zip->open($path, \ZipArchive::RDONLY) !== true) {
-            throw new InvalidArgumentException('That spreadsheet could not be opened.');
-        }
-
-        $size = 0;
-        for ($i = 0; $i < $zip->numFiles; $i++) {
-            $size += $zip->statIndex($i)['size'] ?? 0;
-        }
-        $zip->close();
-
-        // A small file must not unpack into an enormous one.
-        if ($size > 8_000_000) {
-            throw new InvalidArgumentException('That spreadsheet is too large. Keep it to the client list only.');
-        }
-
-        try {
-            $sheets = \Maatwebsite\Excel\Facades\Excel::toArray(new class {}, $path, null, \Maatwebsite\Excel\Excel::XLSX);
-        } catch (\Throwable) {
-            throw new InvalidArgumentException('That spreadsheet could not be read. Save it as CSV and try again.');
-        }
-
         $handle = fopen('php://temp', 'r+');
 
-        foreach (array_slice($sheets[0] ?? [], 0, 1000) as $row) {
-            if (array_filter($row, fn ($v) => $v !== null && $v !== '') !== []) {
-                fputcsv($handle, array_map(fn ($v) => (string) $v, $row), ',', '"', '');
-            }
+        foreach (app(BoundedSheetReader::class)->rows($path) as $row) {
+            fputcsv($handle, $row, ',', '"', '');
         }
 
         rewind($handle);
@@ -234,21 +209,26 @@ final class AgencyOnboarding
         $alias = ['business name' => 'name', 'business' => 'name', 'url' => 'website', 'website url' => 'website', 'client email' => 'email', 'business type' => 'type', 'industry' => 'type'];
         $header = array_map(fn ($h) => $alias[$h] ?? $h, $header);
 
+        // Every row is padded to the header, so a very wide header would multiply memory by the row count.
+        if (count($header) > 30) {
+            fclose($handle);
+            throw new InvalidArgumentException('That file has too many columns. Keep it to the client list only.');
+        }
+
         if (! in_array('name', $header, true)) {
             fclose($handle);
             throw new InvalidArgumentException('The first row needs a "name" column.');
         }
 
+        $max = (int) config('guided_setup.agency.max_import_rows', 50);
         $rows = [];
-        while (($row = fgetcsv($handle, 8000, ',', '"', '')) !== false) {
+        while (count($rows) <= $max && ($row = fgetcsv($handle, 8000, ',', '"', '')) !== false) {
             if ($row === [null]) {
                 continue;
             }
             $rows[] = array_combine($header, array_pad(array_slice($row, 0, count($header)), count($header), ''));
         }
         fclose($handle);
-
-        $max = (int) config('guided_setup.agency.max_import_rows', 50);
 
         if ($rows === [] || count($rows) > $max) {
             throw new InvalidArgumentException($rows === [] ? 'That file has no clients in it.' : "Import up to {$max} clients at a time.");

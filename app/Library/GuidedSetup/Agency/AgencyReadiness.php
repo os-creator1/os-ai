@@ -19,7 +19,7 @@ final class AgencyReadiness
     ) {
     }
 
-    /** @return array{state: string, ready: list<string>, missing: list<string>, failures: list<string>, client: list<string>} */
+    /** @return array{state: string, ready: list<string>, missing: list<string>, failures: list<string>, client: list<string>, blocker: ?string} */
     public function for(GuidedSetupSession $session): array
     {
         $sources = $session->sources()->get();
@@ -61,29 +61,52 @@ final class AgencyReadiness
             }
         }
 
-        $client = [];
-
-        if ($session->business_id === null) {
-            $client[] = $session->shared_with_workspace_id === null
-                ? 'Have their own MotionGrove account linked to your agency (you send the invitation)'
-                : 'Open Guided setup and take over this draft';
-            $client[] = 'Confirm prices and terms, then press Build';
-        }
-
-        if ($session->configured_at === null || $session->activated_at === null) {
-            $client[] = 'Sign in to Google, their email and calendar, and Stripe themselves';
-        }
+        $client = $this->clientSteps($session);
+        $blocker = $session->configured_at === null ? app(AgencyClientSetup::class)->blocker($session) : null;
 
         $state = match (true) {
             $sources->contains(fn ($s) => in_array($s->status, ['pending', 'working'], true)) => 'Reading',
             $session->activated_at !== null => 'Finished',
             $session->configured_at !== null => 'Account built',
-            $session->business_id !== null => 'With the client',
-            $session->shared_with_workspace_id !== null => 'Waiting for the client',
             $failures !== [] => 'Needs a look',
-            default => 'Draft ready',
+            $session->shared_with_workspace_id === null => 'Draft ready',
+            $blocker === null => 'Ready to apply',
+            default => 'Waiting for the client',
         };
 
-        return compact('state', 'ready', 'missing', 'failures', 'client');
+        return compact('state', 'ready', 'missing', 'failures', 'client', 'blocker');
+    }
+
+    /**
+     * What only the client can do. Before the account is built these are the steps that stand in the way; after it,
+     * the consent steps left over, read from what was actually built.
+     *
+     * @return list<string>
+     */
+    private function clientSteps(GuidedSetupSession $session): array
+    {
+        if ($session->configured_at === null) {
+            return array_values(array_filter([
+                $session->shared_with_workspace_id === null ? 'Accept your invitation, so their account is linked to you' : null,
+                'Confirm their business details if their account is new (this activates it)',
+                'Confirm payment and cancellation terms',
+                'Sign in to Google, their email and calendar, and Stripe themselves',
+            ]));
+        }
+
+        $results = $session->results ?? [];
+        $built = fn (string $part) => in_array($results[$part]['status'] ?? null, [StepResult::CREATED, StepResult::KEPT], true);
+        $needsPlan = array_keys(array_filter($results, fn (array $r) => $r['status'] === StepResult::NEEDS_PLAN));
+
+        return array_values(array_filter([
+            $built('quote_form') || $built('appointment_types') ? 'Switch on the inquiry form and booking' : null,
+            $built('follow_ups') ? 'Review and publish the follow-up workflows (they send messages)' : null,
+            $built('website') ? 'Review and publish the website' : null,
+            $built('contract') ? 'Complete and approve the contract' : null,
+            ($results['search_phrases']['status'] ?? null) === StepResult::NEEDS_INPUT ? 'Add the suggested search phrases (one press on their setup screen)' : null,
+            'Confirm payment and cancellation terms',
+            'Sign in to Google, their email and calendar, and Stripe themselves',
+            $needsPlan !== [] ? 'Choose a plan that includes: '.str_replace('_', ' ', implode(', ', $needsPlan)) : null,
+        ]));
     }
 }

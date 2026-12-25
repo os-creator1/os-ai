@@ -26,6 +26,8 @@ return [
         'pdftoppm' => env('GUIDED_SETUP_PDFTOPPM_PATH'),
         'max_pages' => 5,
         'timeout_seconds' => 45,
+        // For all pages of one file together.
+        'total_seconds' => 120,
     ],
 
     'queue' => env('GUIDED_SETUP_QUEUE', 'default'),
@@ -44,6 +46,8 @@ return [
 
     'agency' => [
         'max_import_rows' => 50,
+        // Client accounts set up per press of "Set up selected".
+        'apply_batch' => 5,
     ],
 
     // A discovery still "working" after this long is offered for retry (a lost worker must never strand a setup).

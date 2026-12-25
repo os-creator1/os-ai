@@ -208,6 +208,16 @@
                 @include('customer.guided-setup._connections')
             @endif
 
+            @if($setup->agency_workspace_id !== null && ! $business)
+                <div class="card">
+                    <div class="card-body">
+                        <h4 class="card-title">Client draft</h4>
+                        <p class="mb-1">Confirm or correct the cards above. Then set up the client's account from your client setup page.</p>
+                        @php $agencyUid = \App\Models\Workspace::query()->whereKey($setup->agency_workspace_id)->value('uid'); @endphp
+                        <a class="btn btn-primary" href="{{ route('customer.guided-setup.agency.index', ['workspaceUid' => $agencyUid]) }}">Go to client setup</a>
+                    </div>
+                </div>
+            @else
             <div class="card">
                 <div class="card-body">
                     <h4 class="card-title">{{ $setup->configured_at ? 'Update your account' : 'Build my account' }}</h4>
@@ -222,6 +232,7 @@
                     @endif
                 </div>
             </div>
+            @endif
         </div>
     </div>
 </div>

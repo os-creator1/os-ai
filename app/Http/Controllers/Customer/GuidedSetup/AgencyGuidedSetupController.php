@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Customer\GuidedSetup;
 
 use App\Http\Controllers\Controller;
 use App\Library\Business\BusinessLocaleOptions;
+use App\Library\GuidedSetup\Agency\AgencyClientSetup;
 use App\Library\GuidedSetup\Agency\AgencyOnboarding;
 use App\Library\GuidedSetup\Analytics\SetupProgress;
 use App\Library\GuidedSetup\Conversation\QuestionPlanner;
@@ -109,6 +110,46 @@ class AgencyGuidedSetupController extends Controller
         $client = Workspace::query()->where('uid', $input['client'])->firstOrFail();
 
         return $this->attempt($workspace, fn () => $this->agency->share(Auth::user(), $workspace, $draft, $client), 'The client will see this setup when they open Guided setup. No email was sent.');
+    }
+
+    /** Complete one linked client's configuration for them. */
+    public function apply(Request $request, string $workspaceUid, string $session, AgencyClientSetup $setup): RedirectResponse
+    {
+        $workspace = $this->workspace($workspaceUid);
+        $draft = GuidedSetupSession::query()->where('agency_workspace_id', $workspace->id)->where('uid', $session)->firstOrFail();
+        $result = $setup->apply(Auth::user(), $workspace, $draft, $this->applyOptions($request));
+        $message = $draft->label.': '.$result['message'];
+
+        return $result['ok']
+            ? $this->back($workspace)->with('guided_setup_status', $message)
+            : $this->back($workspace)->withErrors(['agency' => $message]);
+    }
+
+    /** Several at once, a few per press so no request runs long. Each client succeeds or fails on its own. */
+    public function applySelected(Request $request, string $workspaceUid, AgencyClientSetup $setup): RedirectResponse
+    {
+        $workspace = $this->workspace($workspaceUid);
+        $input = $request->validate(['drafts' => ['required', 'array', 'max:200'], 'drafts.*' => ['uuid']]);
+        $limit = max(1, (int) config('guided_setup.agency.apply_batch', 5));
+        $drafts = GuidedSetupSession::query()->where('agency_workspace_id', $workspace->id)->whereIn('uid', $input['drafts'])->orderBy('id')->get();
+        $done = [];
+        $problems = [];
+
+        foreach ($drafts->take($limit) as $draft) {
+            $result = $setup->apply(Auth::user(), $workspace, $draft, $this->applyOptions($request));
+            $result['ok'] ? $done[] = $draft->label.': '.$result['message'] : $problems[] = $draft->label.': '.$result['message'];
+        }
+
+        $left = $drafts->count() - min($limit, $drafts->count());
+        $status = count($done).' of '.min($limit, $drafts->count()).' set up.'.($left > 0 ? " {$left} more selected: tick them and press again." : '');
+
+        return $this->back($workspace)->with('guided_setup_status', trim($status.' '.implode(' ', $done)))->withErrors($problems);
+    }
+
+    /** @return array{approve: bool, branding: bool, website: bool} */
+    private function applyOptions(Request $request): array
+    {
+        return ['approve' => $request->boolean('approve'), 'branding' => $request->boolean('branding'), 'website' => $request->boolean('website')];
     }
 
     /** A workspace the actor has no agency authority over looks like it does not exist. */

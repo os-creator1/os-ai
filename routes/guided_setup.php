@@ -69,6 +69,8 @@ Route::middleware(EnsureGuidedSetupEnabled::class)->group(function () {
             Route::post('/drafts', [Agency::class, 'draft'])->name('drafts.store');
             Route::post('/import', [Agency::class, 'import'])->name('import');
             Route::post('/drafts/{session}/share', [Agency::class, 'share'])->whereUuid('session')->name('drafts.share');
+            Route::post('/drafts/{session}/apply', [Agency::class, 'apply'])->whereUuid('session')->name('drafts.apply');
+            Route::post('/apply', [Agency::class, 'applySelected'])->name('apply');
         });
     });
 });

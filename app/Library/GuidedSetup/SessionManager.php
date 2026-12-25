@@ -3,6 +3,7 @@
 namespace App\Library\GuidedSetup;
 
 use App\Library\Workspace\AgencyClientRelationshipManager;
+use App\Library\Workspace\BusinessRouteAccess;
 use App\Library\Business\BusinessLocationManager;
 use App\Models\Business;
 use App\Models\GuidedSetupMessage;
@@ -29,6 +30,12 @@ final class SessionManager
     public function canAccess(User $actor, GuidedSetupSession $session): bool
     {
         if ($session->agency_workspace_id !== null && $session->business_id === null) {
+            return $this->hasAgencyAuthority($actor, (int) $session->agency_workspace_id);
+        }
+
+        // An agency applying its own draft acts through its audited view of that one client Business.
+        if ($session->agency_workspace_id !== null && $session->business_id !== null
+            && app(BusinessRouteAccess::class)->viewedBusinessIdFor((int) $actor->id) === (int) $session->business_id) {
             return $this->hasAgencyAuthority($actor, (int) $session->agency_workspace_id);
         }
 

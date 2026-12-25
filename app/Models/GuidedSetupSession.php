@@ -65,6 +65,11 @@ class GuidedSetupSession extends Model
         return $this->belongsTo(Business::class);
     }
 
+    public function events(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(GuidedSetupEvent::class, 'session_id')->orderBy('id');
+    }
+
     public function answer(string $key, mixed $default = null): mixed
     {
         return $this->answers[$key] ?? $default;

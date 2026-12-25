@@ -71,15 +71,27 @@
         <div class="col-lg-8">
             <div class="card"><div class="card-body">
                 <h4 class="card-title">Client drafts</h4>
+                @if(collect($readiness)->contains(fn ($r) => $r['state'] === 'Ready to apply'))
+                    <form method="POST" id="gs-apply-many" class="border rounded p-1 mb-1" action="{{ route('customer.guided-setup.agency.apply', ['workspaceUid' => $workspace->uid]) }}">
+                        @csrf
+                        <div class="small mb-50">Tick clients below, then set them up together (up to {{ (int) config('guided_setup.agency.apply_batch', 5) }} per press).</div>
+                        @include('customer.guided-setup._agency-apply-options', ['prefix' => 'many'])
+                        <button class="btn btn-sm btn-primary">Set up selected</button>
+                    </form>
+                @endif
                 @forelse($drafts as $draft)
                     @php $r = $readiness[$draft->id]; $owner = $draft->client_email ? ($suggestedClients[$draft->client_email] ?? null) : null; @endphp
                     <div class="border-top py-1 d-flex flex-wrap justify-content-between gap-1" data-role="client-draft">
                         <div class="flex-grow-1" style="min-width: 14rem">
+                            @if($r['state'] === 'Ready to apply' || ($draft->configured_at && $r['failures']))
+                                <input class="form-check-input me-50" type="checkbox" name="drafts[]" value="{{ $draft->uid }}" form="gs-apply-many" aria-label="Select {{ $draft->label }}">
+                            @endif
                             <strong>{{ $draft->label }}</strong> <span class="badge bg-light-secondary">{{ $percents[$draft->id] }}%</span>
                             <span class="badge bg-light-{{ $r['failures'] ? 'danger' : ($r['state'] === 'Finished' ? 'success' : 'info') }}">{{ $r['state'] }}</span>
                             @if($draft->client_email)<div class="small text-muted gs-card">{{ $draft->client_email }}</div>@endif
                             @foreach($r['failures'] as $failure)<div class="small text-danger">{{ $failure }}</div>@endforeach
                             @if($r['missing'] && ! $draft->configured_at)<div class="small"><strong>Missing:</strong> {{ implode(' · ', $r['missing']) }}</div>@endif
+                            @if($r['blocker'] && $draft->shared_with_workspace_id)<div class="small"><strong>Waiting on:</strong> {{ $r['blocker'] }}</div>@endif
                             <details class="small mt-25">
                                 <summary>What gets prepared, and what the client does</summary>
                                 <div class="mt-25"><strong>Ready from what we have:</strong> {{ implode(' · ', $r['ready']) }}</div>
@@ -100,6 +112,13 @@
                                     </form>
                                 @endif
                             </div>
+                        @endif
+                        @if($r['state'] === 'Ready to apply' || ($draft->configured_at && $draft->shared_with_workspace_id))
+                            <form method="POST" class="w-100" action="{{ route('customer.guided-setup.agency.drafts.apply', ['workspaceUid' => $workspace->uid, 'session' => $draft->uid]) }}">
+                                @csrf
+                                @include('customer.guided-setup._agency-apply-options', ['prefix' => $draft->id])
+                                <button class="btn btn-sm {{ $draft->configured_at ? 'btn-outline-primary' : 'btn-primary' }}">{{ $draft->configured_at ? 'Add anything missing' : 'Set up their account' }}</button>
+                            </form>
                         @endif
                     </div>
                 @empty

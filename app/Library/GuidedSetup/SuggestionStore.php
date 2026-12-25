@@ -126,13 +126,14 @@ final class SuggestionStore
     }
 
     /** Confirm everything we were reasonably sure about; guesses stay for the owner to decide one by one. */
-    public function confirmConfident(GuidedSetupSession $session, ?string $field = null): int
+    public function confirmConfident(GuidedSetupSession $session, ?string $field = null, array $except = []): int
     {
         return GuidedSetupSuggestion::query()
             ->where('session_id', $session->id)
             ->where('status', self::SUGGESTED)
             ->where('confidence', '!=', Fact::LOW)
             ->when($field !== null, fn ($q) => $q->where('field_key', $field))
+            ->whereNotIn('field_key', $except)
             ->update(['status' => self::CONFIRMED, 'updated_at' => now()]);
     }
 

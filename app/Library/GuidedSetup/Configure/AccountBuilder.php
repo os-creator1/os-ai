@@ -8,6 +8,7 @@ use App\Library\GuidedSetup\EventLog;
 use App\Library\GuidedSetup\Playbooks\Playbook;
 use App\Library\GuidedSetup\Playbooks\PlaybookRegistry;
 use App\Library\GuidedSetup\SessionManager;
+use App\Library\Workspace\WorkspaceManager;
 use App\Models\Business;
 use App\Models\GuidedSetupSession;
 use App\Models\User;
@@ -53,6 +54,7 @@ final class AccountBuilder
         private readonly EntitlementManager $entitlements,
         private readonly SessionManager $sessions,
         private readonly EventLog $events,
+        private readonly WorkspaceManager $workspaces,
     ) {
     }
 
@@ -152,7 +154,10 @@ final class AccountBuilder
             'faqs' => $this->sales->faqs($actor, $session, $business),
             'follow_ups' => $this->sales->followUps($actor, $session, $business),
             'contract' => $this->sales->contractDraft($actor, $session, $business),
-            'search_phrases' => $needsPlaybook(fn ($p) => $this->sales->searchPhrases($actor, $session, $business, $p)),
+            // Search phrases accept only the business's own team, so an agency building it leaves them to the client.
+            'search_phrases' => $this->workspaces->userCanAccessBusiness((int) $actor->id, $business)
+                ? $needsPlaybook(fn ($p) => $this->sales->searchPhrases($actor, $session, $business, $p))
+                : StepResult::make(StepResult::NEEDS_INPUT, 'Added when your team presses "Add anything missing".'),
             'website' => $this->sales->websiteDraft($session, $business),
         };
     }
