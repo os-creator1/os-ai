@@ -2,7 +2,12 @@
 
 namespace Tests\Feature\AgencySeo;
 
+use App\Events\GoogleBusinessProfile\GoogleBusinessProfileConnectionRevoked;
 use App\Events\GoogleBusinessProfile\GoogleBusinessProfileDisconnected;
+use App\Library\AgencySeo\Gbp\ProfileWriter;
+use App\Library\AgencySeo\TaskStatus;
+use App\Library\GbpAutopilot\ChangeRequests;
+use App\Models\AgencySeoActivity;
 use App\Library\AgencySeo\Content\ContentCalendar;
 use App\Library\AgencySeo\ExecutionRefused;
 use App\Library\AgencySeo\Gbp\ProfileAudit;
@@ -215,6 +220,65 @@ class GbpPolicyAndBulkTest extends TestCase
         $this->assertSame([], $this->publishing->writes());
     }
 
+    public function test_a_second_holiday_date_is_added_to_the_waiting_request_not_put_in_its_place(): void
+    {
+        $this->profile->profile['regularHours'] = ['periods' => [['openDay' => 'MONDAY', 'openTime' => ['hours' => 9], 'closeDay' => 'MONDAY', 'closeTime' => ['hours' => 17]]]];
+        app(ProfileAudit::class)->run($this->client());
+        $first = $this->requestSpecial(10);
+        $second = $this->requestSpecial(20);
+
+        $this->assertSame($first->id, $second->id);
+        $this->assertCount(2, $second->payload['value']);
+    }
+
+    public function test_values_read_from_google_stay_out_of_the_timeline_and_leave_with_access(): void
+    {
+        $this->profile->profile['regularHours'] = ['periods' => [['openDay' => 'MONDAY', 'openTime' => ['hours' => 9], 'closeDay' => 'MONDAY', 'closeTime' => ['hours' => 17]]]];
+        app(ProfileAudit::class)->run($this->client());
+        $task = $this->requestSpecial(10);
+        $this->assertSame(0, AgencySeoActivity::query()->where('task_id', $task->id)->where(fn ($q) => $q->whereNotNull('old_value')->orWhereNotNull('new_value'))->count());
+
+        event(new GoogleBusinessProfileConnectionRevoked((int) $this->client()->id, 1));
+
+        $task->refresh();
+        $this->assertNull($task->current_value);
+        $this->assertNull($task->proposed_value);
+        $this->assertArrayNotHasKey('value', $task->payload);
+        $this->assertSame(TaskStatus::Superseded, $task->status);
+    }
+
+    public function test_the_change_notice_is_recorded_only_for_what_was_actually_sent(): void
+    {
+        $this->profile->profile['regularHours'] = ['periods' => [['openDay' => 'MONDAY', 'openTime' => ['hours' => 9], 'closeDay' => 'MONDAY', 'closeTime' => ['hours' => 17]]]];
+        app(ProfileAudit::class)->run($this->client());
+        $task = $this->requestSpecial(10);
+        config(['agency_seo.gbp_writes.enabled' => false]);
+        app(ProfileWriter::class)->apply($task, $this->client());
+        app(ChangeNotices::class)->collect();
+        $this->assertSame(0, GbpChangeNotice::query()->count());
+
+        config(['agency_seo.gbp_writes.enabled' => true]);
+        app(ProfileWriter::class)->apply($task, $this->client());
+        $this->assertSame(1, GbpChangeNotice::query()->count());
+        $this->assertTrue(ProfileAudit::outdated((int) $this->client()->id));
+    }
+
+    public function test_holiday_hours_are_never_assumed_to_mean_closed(): void
+    {
+        $this->profile->profile['regularHours'] = ['periods' => [['openDay' => 'MONDAY', 'openTime' => ['hours' => 9], 'closeDay' => 'MONDAY', 'closeTime' => ['hours' => 17]]]];
+        app(ProfileAudit::class)->run($this->client());
+        $rows = app(BulkPrepare::class)->preview($this->ctx['agencyOwner']->user, $this->agency(), 'holiday_hours', [$this->client()->uid],
+            ['dates' => [['date' => now()->addDays(10)->toDateString(), 'closed' => false]]]);
+
+        $this->assertFalse($rows[0]['eligible']);
+    }
+
+    private function requestSpecial(int $days): AgencySeoTask
+    {
+        return app(ChangeRequests::class)->request($this->ctx['agencyOwner']->user, $this->agency(), $this->client(), 'special_hours',
+            [['date' => now()->addDays($days)->toDateString(), 'closed' => true]]);
+    }
+
     /** With the live-domain resolution installed (PR #888), a post links to the domain visitors use, not the old address. */
     public function test_a_post_links_to_the_address_visitors_actually_use(): void
     {
@@ -245,7 +309,8 @@ class GbpPolicyAndBulkTest extends TestCase
         $this->get(route('customer.workspaces.agency.seo.gbp.prepare-form', [$uid]))->assertOk()->assertSee('Preview');
         $this->post(route('customer.workspaces.agency.seo.gbp.prepare', [$uid]), ['operation' => 'month', 'clients' => [$this->client()->uid], 'step' => 'preview'])
             ->assertOk()->assertSee('Posting dates');
-        $this->post(route('customer.workspaces.agency.seo.gbp.prepare', [$uid]), ['operation' => 'month', 'clients' => [$this->client()->uid], 'step' => 'prepare'])
-            ->assertOk()->assertSee('prepared');
+        $done = $this->post(route('customer.workspaces.agency.seo.gbp.prepare', [$uid]), ['operation' => 'month', 'clients' => [$this->client()->uid], 'step' => 'prepare'])
+            ->assertRedirect()->headers->get('Location');
+        $this->get($done)->assertOk()->assertSee('1 of 1 prepared');
     }
 }

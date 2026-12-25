@@ -37,7 +37,7 @@ Read 25 December 2026. Where Google's text does not settle a point, the narrower
 
 | Question | What Google says (source) | Decision |
 |---|---|---|
-| Storing content | "You cannot pre-fetch, cache, index, or store any content" except limited amounts, temporarily, at most 30 days, securely, and "It cannot be manipulated or aggregated in any way" ([API policies, Content storage](https://developers.google.com/my-business/content/policies)) | Snapshots, changes, audits and old values are purged at 30 days; review text at its window; review ratings at 30 days. All of it goes at once on disconnect |
+| Storing content | "You cannot pre-fetch, cache, index, or store any content" except limited amounts, temporarily, at most 30 days, securely, and "It cannot be manipulated or aggregated in any way" ([API policies, Content storage](https://developers.google.com/my-business/content/policies)) | Snapshots and audits are purged at 30 days, copies taken from them (changes, task values) at 23 so none outlives 30; review text at its window; review ratings at 30 days. Google values are never written to the activity timeline. All of it goes at once when the business disconnects or Google reports access revoked |
 | Adding up live figures for a report | The restriction above is written about stored content. The API Terms also limit derivative works unless the content owner or law permits ([terms 5.e](https://developers.google.com/terms)). The third-party policy expects performance reports and mentions aggregated data ([Insights](https://support.google.com/business/answer/7353941)). No page says plainly that monthly sums are allowed | **Off.** The report shows Google's daily values exactly as supplied, plus its own rating and review count. `GBP_REPORT_TOTALS_ENABLED=true` adds sums, month-over-month columns and new-review counts |
 | Temporary caching | Limited, temporary, secure, to improve performance | The raw response, encrypted, one hour. Nothing derived is cached or stored |
 | Emailing a report | "Share your Business Profile management cost and performance reports ... such as by email or via your website" (Insights) | Google figures are attached only when the agency confirms the recipients are the client's own addresses |
@@ -48,7 +48,7 @@ Read 25 December 2026. Where Google's text does not settle a point, the narrower
 | Telling the client | "provide notice to the end-client of the change within 48 hours", separate from Google's own notices | The email above. It names the kind of change and holds no Google content. Unsent changes show as overdue on the profile screen |
 | Programmatic access by others | Agencies and end-clients may not use your project, or your APIs, in a way that avoids applying for their own; "End users ... need to manually sign in" | No public or partner API exposes any Google operation. Keep it that way. Whether an agency authorizing Autopilot inside MotionGrove counts as their "automatic use" is **not answered by either page**: confirm with Google before enabling Autopilot for agencies other than your own |
 | Ending a client relationship | The client must be able to disassociate within 7 business days | The business can disconnect or stop automation itself at any time |
-| Logs, backups, queues | Not addressed by any page | Logs record the exception class, not content. Scheduled jobs carry record ids, not content. **Set database backup retention to 30 days or less** so encrypted snapshots do not outlive the limit |
+| Logs, backups, queues | Not addressed by any page | The Google-specific code logs the exception class only; the shared task runner also logs the error message. Jobs carry ids and what the agency typed, not Google content. **Set database backup retention to 30 days or less** so encrypted snapshots do not outlive the limit |
 | Attribution | Display attribution as Google provides it and do not alter it | Report sections are headed and sourced "Google Business Profile" |
 
 ## 2. Supported API operations
@@ -169,7 +169,7 @@ A send that never reported back is marked "outcome unknown" after an hour and is
 ## Several clients at once
 
 **Prepare for several clients** filters by business type, town and connection, previews each client (with the reason
-anyone is left out), lets you untick, then queues: a 30-day calendar, holiday hours, or a description written from that
+anyone is left out), lets you untick, then queues one job per client: a 30-day calendar, holiday hours, or a description written from that
 business's own facts (two clients whose facts give the same text are refused). Results show per client; prepared items
 can be approved or withdrawn together, and failed clients retried. It only fills the existing approval queue.
 
@@ -243,17 +243,17 @@ must match exactly). Consent screen published for that scope.
 `view:clear`, restart queue workers.
 
 **5. Scheduler and workers.** Forge's scheduler must run `php artisan schedule:run` every minute, and a queue worker
-must be running. Used here: `ProcessGbpPublishing` (10 minutes), `agency-seo:run plan` (hourly), `sweep` (5 minutes),
+must be running and must include the `automation` queue (one job per client for several-client preparation and
+refreshes). Used here: `ProcessGbpPublishing` (10 minutes), `agency-seo:run plan` (hourly), `sweep` (5 minutes),
 `notices` (hourly at :41), `purge` (02:50), `deliver` (09:15).
 
 **6. One client first**
 1. Set only the OAuth variables. The client's owner signs in, you choose their location; confirm it is verified.
 2. Open the client's Google page: check the read profile and "Needs attention".
 3. Enter the business's notice email. Get written agreement naming posts, photos and/or review replies.
-4. Turn on `GBP_PUBLISHING_ENABLED` and `AGENCY_SEO_GBP_WRITES_ENABLED`; stay in Assisted. Approve one post. Check it on
-   Google, then one small profile edit.
-5. Turn on `GBP_CHANGE_NOTICES_ENABLED`; confirm the email arrives.
-6. Only then `GBP_AUTOPILOT_ENABLED`, that one client in Autopilot, one operation. Watch a week.
+4. Turn on `GBP_CHANGE_NOTICES_ENABLED`, then `GBP_PUBLISHING_ENABLED` and `AGENCY_SEO_GBP_WRITES_ENABLED`. Stay in
+   Assisted. Approve one post. Check it on Google and that the email arrives, then one small profile edit.
+5. Only then `GBP_AUTOPILOT_ENABLED`, that one client in Autopilot, one operation. Watch a week.
 
 **Emergency shutdown**, fastest first: pause the client or the whole agency (holds anything not yet sent); "Stop this"
 on an authorization; set `GBP_AUTOPILOT_ENABLED=false`, or `GBP_PUBLISHING_ENABLED=false` and

@@ -31,11 +31,14 @@ final class ActivityLog
     /** @param  array<string, mixed>  $extra */
     public static function task(AgencySeoTask $task, string $action, string $message, array $extra = []): void
     {
+        // What Google held is temporary content (30 days): it never goes into the permanent timeline.
+        $fromGoogle = $task->action_type === 'gbp_profile' || $task->rule_id === 'REV-REPLY';
+
         self::record((int) $task->agency_workspace_id, (int) $task->business_id, $action, $message, $extra + [
             'task_id' => $task->id,
             'rule_id' => $task->rule_id,
-            'old_value' => $task->current_value,
-            'new_value' => $task->proposed_value,
+            'old_value' => $fromGoogle ? null : $task->current_value,
+            'new_value' => $fromGoogle ? null : $task->proposed_value,
             'cost_micros' => $action === 'completed' ? $task->cost_micros : 0,
         ]);
     }

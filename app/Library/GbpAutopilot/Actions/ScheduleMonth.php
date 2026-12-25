@@ -38,7 +38,7 @@ final class ScheduleMonth implements GbpAction
     {
         $business = $this->client($agency, $arguments['client'] ?? null);
         $link = app(AgencySeoContext::class)->relationship((int) $agency->id, $business) ?? throw new ExecutionRefused('That client is not linked.');
-        $planned = app(ContentCalendar::class)->prepare($agency, $business, (int) $link->id);
+        $planned = app(ContentCalendar::class)->prepare($agency, $business, (int) $link->id, true);
         $refresher = app(ClientRefresher::class);
         $refresher->sync($link, $business, $refresher->drafts($link, $business));
 

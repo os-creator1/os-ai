@@ -80,7 +80,7 @@ class AgencySeoActionController extends Controller
     public function bulk(Request $request, string $workspaceUid): RedirectResponse
     {
         $agency = $this->authorizedAgency($workspaceUid);
-        $input = $request->validate(['items' => ['required', 'array', 'max:100'], 'items.*' => ['string', 'max:120'], 'do' => ['required', 'in:approve,reject']]);
+        $input = $request->validate(['items' => ['required', 'array', 'max:500'], 'items.*' => ['string', 'max:120'], 'do' => ['required', 'in:approve,reject']]);
         // Each value is "uid|token": the token is the version the person saw.
         $items = array_map(fn (string $v): array => array_combine(['uid', 'token'], array_pad(explode('|', $v, 2), 2, '')), $input['items']);
 

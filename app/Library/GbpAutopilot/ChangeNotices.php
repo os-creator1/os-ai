@@ -3,11 +3,11 @@
 namespace App\Library\GbpAutopilot;
 
 use App\Library\AgencySeo\AgencySeoContext;
-use App\Models\AgencySeoTask;
 use App\Models\Business;
 use App\Models\GbpChangeNotice;
 use App\Models\GbpPublishItem;
 use App\Models\User;
+use App\Models\Workspace;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 
@@ -44,17 +44,20 @@ final class ChangeNotices
         return self::enabled() && self::address($agencyId, $business) !== null;
     }
 
-    /** @return int new changes recorded. Safe to run any number of times. */
+    /** Called at the moment a profile write succeeds, so only real changes are reported and none is overwritten. */
+    public static function record(int $agencyId, int $businessId, string $ref, string $summary): void
+    {
+        GbpChangeNotice::query()->insertOrIgnore(['agency_workspace_id' => $agencyId, 'business_id' => $businessId, 'ref' => $ref,
+            'summary' => mb_substr($summary, 0, 190), 'occurred_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
+    }
+
+    /** @return int newly published posts, photos and replies recorded. Safe to run any number of times. */
     public function collect(): int
     {
         $since = now()->subDays(7);
         $rows = [];
         foreach (GbpPublishItem::query()->where('status', GbpPublishItem::STATUS_PUBLISHED)->where('published_at', '>=', $since)->get(['uid', 'business_id', 'kind', 'published_at']) as $item) {
             $rows[] = ['business_id' => $item->business_id, 'ref' => 'item:'.$item->uid, 'summary' => self::KINDS[$item->kind] ?? 'The profile was changed', 'occurred_at' => $item->published_at];
-        }
-        foreach (AgencySeoTask::query()->where('action_type', 'gbp_profile')->where('executed_at', '>=', $since)->get() as $task) {
-            $rows[] = ['business_id' => $task->business_id, 'ref' => 'task:'.$task->uid.':'.$task->executed_at->timestamp,
-                'summary' => mb_substr((string) $task->title, 0, 190), 'occurred_at' => $task->executed_at];
         }
         $added = 0;
         foreach ($rows as $row) {
@@ -74,7 +77,9 @@ final class ChangeNotices
         $context = app(AgencySeoContext::class);
         foreach (GbpChangeNotice::query()->whereNull('sent_at')->orderBy('occurred_at')->get()->groupBy('business_id') as $businessId => $notices) {
             $business = Business::query()->find($businessId);
-            $manager = $business === null ? null : $context->managerFor($business);
+            // The agency that made the change still owes the notice after the link ends.
+            $made = $notices->first()->agency_workspace_id;
+            $manager = $business === null ? null : ($made !== null ? Workspace::query()->find($made) : $context->managerFor($business));
             $to = $manager === null ? null : self::address((int) $manager->id, $business);
             if ($to === null) {
                 continue; // stays unsent, and shows as overdue on the profile screen

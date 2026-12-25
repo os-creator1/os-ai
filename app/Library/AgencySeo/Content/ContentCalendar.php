@@ -25,7 +25,7 @@ final class ContentCalendar
     public function __construct(private readonly ClientFacts $facts, private readonly AiWriter $writer) {}
 
     /** @return int drafts created */
-    public function prepare(Workspace $agency, Business $business, int $relationshipId): int
+    public function prepare(Workspace $agency, Business $business, int $relationshipId, bool $googlePostsOnly = false): int
     {
         $f = $this->facts->gather($business);
         $options = GbpSettings::options((int) $agency->id, (int) $business->id);
@@ -36,7 +36,7 @@ final class ContentCalendar
         $created = 0;
         $posts = app(\App\Library\AgencySeo\AgencySeoContext::class)->decision((int) $agency->id, (int) $business->id, 'post_preparation')
             !== \App\Library\AgencySeo\Permissions::DISABLED;
-        $postsOnly = $relationshipId === 0; // self-managed: see SelfManaged
+        $postsOnly = $googlePostsOnly || $relationshipId === 0; // self-managed: see SelfManaged
         foreach (self::slots($f) as $spec) {
             if (($postsOnly && $spec['type'] !== 'gbp_post') || ($spec['type'] === 'gbp_post' && ! $posts)) {
                 continue;

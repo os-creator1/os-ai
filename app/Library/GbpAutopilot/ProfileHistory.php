@@ -2,6 +2,8 @@
 
 namespace App\Library\GbpAutopilot;
 
+use App\Library\AgencySeo\TaskStatus;
+use App\Models\AgencySeoActivity;
 use App\Models\AgencySeoTask;
 use App\Models\Business;
 use App\Models\BusinessGoogleLocation;
@@ -128,20 +130,17 @@ final class ProfileHistory
     /** Deletes Google content past its retention window. Safe to run any number of times. */
     public function purge(?Carbon $now = null): int
     {
-        $cutoff = ($now ?? now())->copy()->subDays(self::days());
+        $now ??= now();
+        $cutoff = $now->copy()->subDays(self::days());
+        // Copies were read from Google up to a week before they were written down, so they go a week sooner.
+        $copies = $now->copy()->subDays(max(1, self::days() - 7));
         $removed = GbpProfileSnapshot::query()->where('captured_at', '<', $cutoff)->delete()
-            + GbpProfileChange::query()->where('detected_at', '<', $cutoff)->delete()
+            + GbpProfileChange::query()->where('detected_at', '<', $copies)->delete()
             + DB::table('agency_seo_gbp_audits')->where('fetched_at', '<', $cutoff)->delete();
 
         // Profile tasks keep what Google held (to show and to undo); past the window that goes too.
-        $old = AgencySeoTask::query()->where('action_type', 'gbp_profile')->where('updated_at', '<', $cutoff)
-            ->where(fn ($q) => $q->whereNotNull('current_value')->orWhereNotNull('rollback'));
-        $removed += (clone $old)->update(['current_value' => null, 'rollback' => null]);
-
-        // A restore still waiting carries an old Google value: it expires with it.
-        AgencySeoTask::query()->where('rule_id', ChangeRequests::RULE)->where('subject', 'like', 'restore:%')->where('created_at', '<', $cutoff)
-            ->get()->each(fn (AgencySeoTask $t) => $t->update(['status' => $t->status->isOpen() ? \App\Library\AgencySeo\TaskStatus::Superseded : $t->status,
-                'payload' => array_diff_key($t->payload, ['value' => 1]) + ['value' => null], 'proposed_value' => null]));
+        $removed += $this->strip(AgencySeoTask::query()->where('action_type', 'gbp_profile')->where('updated_at', '<', $copies));
+        $removed += $this->stripTimeline(AgencySeoActivity::query()->where('occurred_at', '<', $copies));
 
         // Review ratings, and the copy of the review shown beside a waiting reply.
         $removed += \App\Models\GbpPublishItem::query()->whereNotNull('review_rating')->where('created_at', '<', $cutoff)->update(['review_rating' => null]);
@@ -150,15 +149,52 @@ final class ProfileHistory
         return $removed;
     }
 
-    /** The connection was removed: everything read from Google for this business goes now, and nothing waits to be sent. */
+    /** Access to the profile ended: everything read from Google for this business goes now, and nothing waits to be sent. */
     public function forget(int $businessId): void
     {
         GbpProfileSnapshot::query()->where('business_id', $businessId)->delete();
         GbpProfileChange::query()->where('business_id', $businessId)->delete();
         DB::table('agency_seo_gbp_audits')->where('business_id', $businessId)->delete();
         \App\Models\GbpPublishItem::query()->where('business_id', $businessId)->update(['review_excerpt' => null, 'review_rating' => null]);
-        AgencySeoTask::query()->where('business_id', $businessId)->whereIn('action_type', ['gbp_profile', 'gbp_item'])
+        $this->strip(AgencySeoTask::query()->where('business_id', $businessId)->where('action_type', 'gbp_profile'));
+        AgencySeoTask::query()->where('business_id', $businessId)->where(fn ($q) => $q->where('action_type', 'gbp_item')->orWhere('rule_id', 'REV-REPLY'))
             ->update(['current_value' => null, 'rollback' => null]);
+        $this->stripTimeline(AgencySeoActivity::query()->where('business_id', $businessId));
         \App\Models\GbpAutopilotAuthorization::query()->where('business_id', $businessId)->whereNull('revoked_at')->update(['revoked_at' => now()]);
+    }
+
+    /** Removes the values from profile tasks. One still waiting to be sent is withdrawn: what it was based on is gone. */
+    private function strip(\Illuminate\Database\Eloquent\Builder $tasks): int
+    {
+        $count = 0;
+        foreach ($tasks->get() as $task) {
+            $payload = (array) $task->payload;
+            if (! isset($task->current_value) && ! isset($task->rollback) && ! isset($task->proposed_value) && ! isset($payload['value'])) {
+                continue;
+            }
+            $waiting = $task->status->isOpen() || in_array($task->status, [TaskStatus::Approved, TaskStatus::Scheduled], true);
+            // A change the planner wrote from the business's own facts stays approvable; only Google's side goes.
+            if ($waiting && $task->rule_id !== ChangeRequests::RULE) {
+                if ($task->current_value !== null || $task->rollback !== null) {
+                    $task->update(['current_value' => null, 'rollback' => null]);
+                    $count++;
+                }
+
+                continue;
+            }
+            $task->update(['current_value' => null, 'rollback' => null, 'proposed_value' => null,
+                'payload' => array_diff_key($payload, ['value' => 1, 'asked' => 1, 'expected_link' => 1]),
+                'status' => $waiting ? TaskStatus::Superseded : $task->status]);
+            $count++;
+        }
+
+        return $count;
+    }
+
+    private function stripTimeline(\Illuminate\Database\Eloquent\Builder $entries): int
+    {
+        return $entries->where(fn ($q) => $q->whereNotNull('old_value')->orWhereNotNull('new_value'))
+            ->whereIn('task_id', AgencySeoTask::query()->select('id')->where(fn ($q) => $q->where('action_type', 'gbp_profile')->orWhere('rule_id', 'REV-REPLY')))
+            ->toBase()->update(['old_value' => null, 'new_value' => null]);
     }
 }

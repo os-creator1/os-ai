@@ -5,6 +5,7 @@ namespace App\Library\AgencySeo\Gbp;
 use App\Enums\GoogleBusinessProfile\GoogleOperationType;
 use App\Library\AgencySeo\ExecutionRefused;
 use App\Library\AgencySeo\TaskStatus;
+use App\Library\GbpAutopilot\ChangeNotices;
 use App\Library\GbpAutopilot\ChangeRequests;
 use App\Models\AgencySeoTask;
 use App\Models\Business;
@@ -33,6 +34,7 @@ final class ProfileWriter
         }
         $result = $this->within($task, $business, GoogleOperationType::GbpProfileUpdated, fn (string $token, string $location) => $this->send($task, $token, $location));
         app(ChangeRequests::class)->applied($task, $business);
+        ChangeNotices::record((int) $task->agency_workspace_id, (int) $business->id, 'task:'.$task->uid.':'.now()->timestamp, (string) $task->title);
         $this->tellOwner($business, 'changed');
 
         return $result;
@@ -117,6 +119,8 @@ final class ProfileWriter
             throw new ExecutionRefused('Google profile editing is switched off on this server.');
         }
         $message = $this->within($task, $business, GoogleOperationType::GbpProfileUpdated, fn (string $token, string $location) => $this->undo($task, $token, $location));
+        $task->forceFill(['executed_at' => now()])->save(); // so the next read knows this change was ours
+        ChangeNotices::record((int) $task->agency_workspace_id, (int) $business->id, 'undo:'.$task->uid.':'.now()->timestamp, 'Changed back: '.$task->title);
         $this->tellOwner($business, 'changed back');
 
         return $message;

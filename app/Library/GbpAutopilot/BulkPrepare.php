@@ -73,17 +73,22 @@ final class BulkPrepare
     {
         $this->authorize($actor, $agency, $operation);
         $rows = [];
+        // Compared across all the agency's clients, so asking one at a time gives the same answer as asking for all.
         $seen = [];
+        if ($operation === 'description') {
+            foreach ($this->board->businesses($agency) as $other) {
+                $seen[$this->shape($agency, $other)][] = $other;
+            }
+        }
         foreach ($this->selected($agency, $uids) as $business) {
             $reason = $this->ineligible($agency, $business, $operation, $args);
             $line = $reason ?? $this->line($agency, $business, $operation, $args);
             // Each description must say something of its own, not another client's text under a new name.
             if ($reason === null && $operation === 'description') {
-                $shape = mb_strtolower(str_ireplace((string) $business->name, '', $line));
-                if (isset($seen[$shape])) {
-                    $reason = $line = 'Its recorded facts give the same text as '.$seen[$shape].'. Add this business\'s own description first.';
+                $first = $seen[$this->shape($agency, $business)][0] ?? $business;
+                if ((int) $first->id !== (int) $business->id) {
+                    $reason = $line = 'Its recorded facts give the same text as '.$first->name.'. Add this business\'s own description first.';
                 }
-                $seen[$shape] ??= (string) $business->name;
             }
             $rows[] = ['uid' => $business->uid, 'name' => (string) $business->name, 'eligible' => $reason === null, 'line' => $line];
         }
@@ -121,6 +126,24 @@ final class BulkPrepare
         }
 
         return $rows;
+    }
+
+    private function shape(Workspace $agency, Business $business): string
+    {
+        return mb_strtolower(str_ireplace((string) $business->name, '', (string) ServiceDescriptions::profile($this->facts->gather($business))));
+    }
+
+    /**
+     * The ticked businesses that are this agency's clients.
+     *
+     * @param  list<string>  $uids
+     * @return array<string, string> uid => name
+     */
+    public function named(User $actor, Workspace $agency, string $operation, array $uids): array
+    {
+        $this->authorize($actor, $agency, $operation);
+
+        return collect($this->selected($agency, $uids))->mapWithKeys(fn (Business $b): array => [$b->uid => (string) $b->name])->all();
     }
 
     private function authorize(User $actor, Workspace $agency, string $operation): void
@@ -175,6 +198,12 @@ final class BulkPrepare
             foreach ((array) ($args['dates'] ?? []) as $d) {
                 if ((string) ($d['date'] ?? '') < $today) {
                     return 'That date is already past for this business.';
+                }
+            }
+
+            foreach ((array) ($args['dates'] ?? []) as $d) {
+                if (! ($d['closed'] ?? false) && (empty($d['open']) || empty($d['close']))) {
+                    return 'Say closed, or give opening and closing times.';
                 }
             }
 

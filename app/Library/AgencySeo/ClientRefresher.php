@@ -119,7 +119,7 @@ final class ClientRefresher
             'gbp_audit' => function () use ($business) {
                 $audit = app(Gbp\ProfileAudit::class);
                 $age = DB::table('agency_seo_gbp_audits')->where('business_id', $business->id)->value('fetched_at');
-                if ($age === null || \Illuminate\Support\Carbon::parse($age)->lt(now()->subDays(7))) {
+                if ($age === null || \Illuminate\Support\Carbon::parse($age)->lt(now()->subDays(7)) || Gbp\ProfileAudit::outdated((int) $business->id)) {
                     $audit->run($business);
                 }
             },

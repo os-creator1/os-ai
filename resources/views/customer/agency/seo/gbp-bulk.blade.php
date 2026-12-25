@@ -10,6 +10,10 @@
     @php $operations = \App\Library\GbpAutopilot\BulkPrepare::OPERATIONS; @endphp
 
     @if($results !== null)
+        @if(collect($results)->contains('status', 'waiting'))
+            <meta http-equiv="refresh" content="5">
+            <p class="note">Still preparing. This page refreshes itself.</p>
+        @endif
         <form method="POST" action="{{ route('customer.workspaces.agency.seo.tasks.bulk', [$agencyWorkspace->uid]) }}" class="card">@csrf
             <div class="ch"><h2>{{ $operations[$input['operation']] }}: {{ collect($results)->where('status', 'prepared')->count() }} of {{ count($results) }} prepared</h2></div>
             <div class="list">

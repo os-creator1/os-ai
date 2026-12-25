@@ -20,8 +20,9 @@ final class BulkHolidayHoursOperation extends BulkOperation
 
     protected function arguments(array $args): array
     {
-        $closed = (bool) ($args['closed'] ?? false) || empty($args['open']);
+        // Never assumed: without "closed" or both times the client is refused.
+        $closed = (bool) ($args['closed'] ?? false);
 
-        return ['dates' => [['date' => $args['date'] ?? '', 'closed' => $closed] + ($closed ? [] : ['open' => $args['open'], 'close' => $args['close']])]];
+        return ['dates' => [['date' => $args['date'] ?? '', 'closed' => $closed] + ($closed ? [] : ['open' => $args['open'] ?? null, 'close' => $args['close'] ?? null])]];
     }
 }

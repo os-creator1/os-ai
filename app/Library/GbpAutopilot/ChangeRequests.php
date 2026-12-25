@@ -31,6 +31,8 @@ final class ChangeRequests
 {
     public const RULE = 'GBP-REQUEST';
 
+    private const COMBINED = ['hours', 'special_hours', 'attributes', 'service_descriptions'];
+
     private const DAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
 
     private const TITLES = ['hours' => 'Change the opening hours on Google', 'special_hours' => 'Set special hours on Google',
@@ -61,7 +63,7 @@ final class ChangeRequests
             throw new ExecutionRefused('Google profile updates are switched off for this client.');
         }
         $audit = ProfileAudit::latest((int) $business->id);
-        if ($audit === null) {
+        if ($audit === null || ProfileAudit::outdated((int) $business->id)) {
             $this->audit->run($business);
             $audit = ProfileAudit::latest((int) $business->id);
         }
@@ -69,15 +71,26 @@ final class ChangeRequests
             throw new ExecutionRefused('Connect and verify this business\'s Google profile first.');
         }
         $profile = (array) $audit['profile'];
+        $subject = ($restoreOf !== null ? 'restore:' : 'request:').$field;
+        $existing = AgencySeoTask::query()->where('agency_workspace_id', $agency->id)->where('business_id', $business->id)
+            ->where('rule_id', self::RULE)->where('subject', $subject)->first();
+        if ($existing?->status === TaskStatus::Executing) {
+            throw new ExecutionRefused('A change to this is being sent right now. Try again in a minute.');
+        }
+        // What was already asked for and not yet sent is kept: a second request adds to it, it does not replace it.
+        $unsent = $existing !== null && in_array($existing->status, [TaskStatus::AwaitingApproval, TaskStatus::Approved, TaskStatus::Blocked, TaskStatus::Snoozed], true);
+        $asked = $restoreOf === null ? $this->combine($field, $unsent ? ($existing->payload['asked'] ?? null) : null, $input) : null;
         [$value, $expected, $current, $proposed] = $restoreOf !== null
             ? $this->restored($field, $input, $profile)
-            : $this->prepared($business, $field, $input, $profile, $audit);
+            : $this->prepared($business, $field, $asked, $profile, $audit);
         $extra = $field === 'appointment' && $expected !== null ? ['expected_link' => $expected] : [];
+        if (in_array($field, self::COMBINED, true) && $restoreOf === null) {
+            $extra['asked'] = $asked;
+        }
         if ($field !== 'service_descriptions' && $proposed === $current) {
             throw new ExecutionRefused('The profile already shows that.');
         }
 
-        $subject = ($restoreOf !== null ? 'restore:' : 'request:').$field;
         $draft = ['current' => $current, 'proposed' => $proposed, 'cost' => 0, 'blocked' => false,
             'payload' => ['location_id' => $audit['location_id'], 'field' => $field, 'value' => $value, 'expected' => ProfilePlanner::fingerprint($expected)] + $extra];
         $rule = Rulebook::get(self::RULE);
@@ -92,16 +105,33 @@ final class ChangeRequests
             'scheduled_for' => null, 'rollback' => null,
         ];
 
-        $existing = AgencySeoTask::query()->where('agency_workspace_id', $agency->id)->where('business_id', $business->id)
-            ->where('rule_id', self::RULE)->where('subject', $subject)->first();
-        if ($existing?->status === TaskStatus::Executing) {
-            throw new ExecutionRefused('A change to this is being sent right now. Try again in a minute.');
-        }
         $task = $existing ?? new AgencySeoTask(['agency_workspace_id' => $agency->id, 'business_id' => $business->id, 'rule_id' => self::RULE, 'subject' => $subject]);
         $task->fill($values)->save();
         ActivityLog::task($task, 'discovered', 'Prepared "'.$task->title.'" for '.$business->name.'.', ['actor_user_id' => $actor->id, 'trigger' => 'requested']);
 
         return $task->refresh();
+    }
+
+    /** Later entries win for the same date, day, attribute or service; dates already past fall away. */
+    private function combine(string $field, mixed $earlier, mixed $input): mixed
+    {
+        if (! in_array($field, self::COMBINED, true)) {
+            return $input;
+        }
+        $key = ['special_hours' => 'date', 'service_descriptions' => 'name'][$field] ?? null;
+        if ($key === null) {
+            return array_replace((array) $earlier, (array) $input);
+        }
+        $rows = [];
+        foreach (array_merge((array) $earlier, array_values((array) $input)) as $i => $row) {
+            $rows[mb_strtolower((string) ($row[$key] ?? $i))] = $row;
+        }
+        if ($field === 'special_hours') {
+            $keys = array_column((array) $input, 'date');
+            $rows = array_filter($rows, fn (array $r): bool => in_array($r['date'] ?? '', $keys, true) || ($r['date'] ?? '') > now()->subDay()->toDateString());
+        }
+
+        return array_values($rows);
     }
 
     /** Queues the earlier value for approval; never sends anything itself. */
@@ -250,10 +280,11 @@ final class ChangeRequests
                 }
                 $current = (array) ($profile['specialHours']['specialHourPeriods'] ?? []);
                 $byDate = [];
+                $today = now((string) ($business->timezone ?: 'UTC'))->toDateString();
                 foreach ($current as $p) {
                     $d = (array) ($p['startDate'] ?? []);
                     $date = sprintf('%04d-%02d-%02d', $d['year'] ?? 0, $d['month'] ?? 0, $d['day'] ?? 0);
-                    if ($date >= now()->toDateString()) {
+                    if ($date >= $today) {
                         $byDate[$date] = $p;
                     }
                 }
@@ -261,7 +292,7 @@ final class ChangeRequests
                 foreach ((array) $input as $row) {
                     $date = (string) ($row['date'] ?? '');
                     if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) !== 1 || ! checkdate((int) substr($date, 5, 2), (int) substr($date, 8, 2), (int) substr($date, 0, 4))
-                        || $date < now()->toDateString() || $date > now()->addYear()->toDateString()) {
+                        || $date < $today || $date > now()->addYear()->toDateString()) {
                         throw new ExecutionRefused('Give a date within the next year.');
                     }
                     $on = ['year' => (int) substr($date, 0, 4), 'month' => (int) substr($date, 5, 2), 'day' => (int) substr($date, 8, 2)];

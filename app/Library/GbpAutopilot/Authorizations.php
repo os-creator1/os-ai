@@ -56,8 +56,8 @@ final class Authorizations
             return false;
         }
 
-        return $grant->business_google_location_id === null
-            || (int) self::profileOf((int) $grant->business_id) === (int) $grant->business_google_location_id;
+        return $grant->business_google_location_id !== null
+            && (int) self::profileOf((int) $grant->business_id) === (int) $grant->business_google_location_id;
     }
 
     private static function profileOf(int $businessId): ?int
@@ -90,6 +90,9 @@ final class Authorizations
         $consentNote = trim($consentNote);
         if (mb_strlen($consentNote) < 10) {
             throw new ExecutionRefused('Record how the client agreed (who, when, and where it is kept).');
+        }
+        if (self::profileOf((int) $business->id) === null) {
+            throw new ExecutionRefused('Connect and verify the Google profile first: the authorization is for that profile.');
         }
         [, $term, $min, $max] = $spec;
 

@@ -32,7 +32,31 @@ final class ClientFacts
     ) {}
 
     /** @return array<string, mixed> */
+    /** @var array<int, array<string, mixed>>|null */
+    private static ?array $memo = null;
+
+    /** Within $work each business is gathered once: the profiles screen asks several times per client. */
+    public static function once(\Closure $work): mixed
+    {
+        $outer = self::$memo;
+        self::$memo ??= [];
+        try {
+            return $work();
+        } finally {
+            self::$memo = $outer;
+        }
+    }
+
     public function gather(Business $business, ?Carbon $now = null): array
+    {
+        if ($now !== null || self::$memo === null) {
+            return $this->collect($business, $now);
+        }
+
+        return self::$memo[(int) $business->id] ??= $this->collect($business, null);
+    }
+
+    private function collect(Business $business, ?Carbon $now): array
     {
         $now ??= now();
         $id = (int) $business->id;

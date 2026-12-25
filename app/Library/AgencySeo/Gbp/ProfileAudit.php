@@ -72,6 +72,15 @@ final class ProfileAudit
         return $result;
     }
 
+    /** Whether MotionGrove has written to the profile since it was last read, so the stored copy is out of date. */
+    public static function outdated(int $businessId): bool
+    {
+        $read = DB::table('agency_seo_gbp_audits')->where('business_id', $businessId)->value('fetched_at');
+        $written = DB::table('gbp_change_notices')->where('business_id', $businessId)->where('ref', 'not like', 'item:%')->max('occurred_at');
+
+        return $read !== null && $written !== null && $written >= $read;
+    }
+
     /** @return bool whether an audit was stored */
     public function run(Business $business): bool
     {

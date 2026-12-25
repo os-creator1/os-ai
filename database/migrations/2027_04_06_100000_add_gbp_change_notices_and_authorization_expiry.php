@@ -16,6 +16,7 @@ return new class extends Migration
         // One line per change made to a client's profile, until the client has been told.
         Schema::create('gbp_change_notices', function (Blueprint $table) {
             $table->id();
+            $table->unsignedBigInteger('agency_workspace_id')->nullable();
             $table->unsignedBigInteger('business_id')->index();
             $table->string('ref', 80)->unique();
             $table->string('summary', 190);

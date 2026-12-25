@@ -8,11 +8,13 @@ use App\Http\Controllers\Customer\Concerns\ManagesGbpProfile;
 use App\Library\AgencySeo\ActivityLog;
 use App\Library\AgencySeo\AgencySeoContext;
 use App\Library\AgencySeo\AgencyView;
+use App\Library\AgencySeo\ClientFacts;
 use App\Library\AgencySeo\ExecutionRefused;
 use App\Library\AgencySeo\Gbp\ProfileWriter;
 use App\Library\AgencySeo\TaskStatus;
 use App\Library\GbpAutopilot\Authorizations;
 use App\Library\GbpAutopilot\BulkPrepare;
+use App\Library\GbpAutopilot\BulkRuns;
 use App\Library\GbpAutopilot\Declines;
 use App\Library\GbpAutopilot\GbpSettings;
 use App\Library\GbpAutopilot\Health;
@@ -76,7 +78,7 @@ class AgencyGbpController extends Controller
             ->where('published_at', '>=', now()->subDays(14))->latest('published_at')->limit(200)->get();
         $declining = app(Declines::class)->businessIds($ids);
 
-        $rows = $businesses->map(function (Business $business) use ($agency, $insights, $health, $next, $recent, $declining, $pending, $unanswered, $changes, $granted, $failed) {
+        $rows = ClientFacts::once(fn () => $businesses->map(function (Business $business) use ($agency, $insights, $health, $next, $recent, $declining, $pending, $unanswered, $changes, $granted, $failed) {
             $issues = $health->issues($agency, $business);
             $blocking = array_values(array_filter($issues, fn (array $i): bool => $i['severity'] === 'blocking'));
             $mode = GbpSettings::mode((int) $agency->id, (int) $business->id);
@@ -105,7 +107,7 @@ class AgencyGbpController extends Controller
                 'autopilot' => $granted->get($business->id)?->count() ?? 0,
                 'paused' => $this->context->paused((int) $agency->id, (int) $business->id),
             ];
-        })->values();
+        })->values());
 
         $show = (string) request()->query('show', '');
         $filtered = match ($show) {
@@ -142,7 +144,7 @@ class AgencyGbpController extends Controller
     {
         $agency = $this->authorizedAgency($workspaceUid);
         $input = $request->validate([
-            'clients' => ['required', 'array', 'max:200'], 'clients.*' => ['string', 'max:64'],
+            'clients' => ['required', 'array', 'max:'.AgencySeoBoard::MAX_BUSINESSES], 'clients.*' => ['string', 'max:64'],
             'mode' => ['required', 'in:manual,assisted,autopilot'],
             'operations' => ['array'], 'operations.*' => ['in:'.implode(',', array_keys(Authorizations::OPERATIONS))],
             'consent_note' => ['nullable', 'string', 'max:300'], 'confirmed' => ['nullable', 'boolean'],
@@ -246,7 +248,7 @@ class AgencyGbpController extends Controller
         $agency = $this->authorizedAgency($workspaceUid);
         $input = $request->validate([
             'operation' => ['required', 'in:'.implode(',', array_keys(BulkPrepare::OPERATIONS))],
-            'clients' => ['required', 'array', 'max:200'], 'clients.*' => ['string', 'max:64'],
+            'clients' => ['required', 'array', 'max:'.AgencySeoBoard::MAX_BUSINESSES], 'clients.*' => ['string', 'max:64'],
             'step' => ['required', 'in:preview,prepare'],
             'date' => ['nullable', 'date_format:Y-m-d'], 'closed' => ['nullable', 'boolean'],
             'open' => ['nullable', 'date_format:H:i'], 'close' => ['nullable', 'date_format:H:i'],
@@ -259,15 +261,38 @@ class AgencyGbpController extends Controller
             }
             $args = ['dates' => [['date' => $input['date'], 'closed' => $closed] + ($closed ? [] : ['open' => $input['open'], 'close' => $input['close']])]];
         }
-        $bulk = app(BulkPrepare::class);
         try {
-            $preview = $input['step'] === 'preview' ? $bulk->preview(Auth::user(), $agency, $input['operation'], $input['clients'], $args) : null;
-            $results = $input['step'] === 'prepare' ? $bulk->run(Auth::user(), $agency, $input['operation'], $input['clients'], $args) : null;
+            if ($input['step'] === 'prepare') {
+                $run = app(BulkRuns::class)->start(Auth::user(), $agency, $input['operation'], $input['clients'], $args,
+                    array_diff_key($input, ['clients' => 1, 'step' => 1]));
+
+                return redirect()->route('customer.workspaces.agency.seo.gbp.prepare-results', [$agency->uid, $run]);
+            }
+            $preview = ClientFacts::once(fn () => app(BulkPrepare::class)->preview(Auth::user(), $agency, $input['operation'], $input['clients'], $args));
         } catch (ExecutionRefused $e) {
             return back()->withInput()->with(['status' => 'error', 'message' => $e->getMessage()]);
         }
 
-        return $this->page('gbp-bulk', $agency, ['clients' => [], 'filters' => [], 'industries' => collect(), 'preview' => $preview, 'results' => $results, 'input' => $input]);
+        return $this->page('gbp-bulk', $agency, ['clients' => [], 'filters' => [], 'industries' => collect(), 'preview' => $preview, 'results' => null, 'input' => $input]);
+    }
+
+    /** Progress and outcome of one preparation; approving from here returns here. */
+    public function prepareResults(string $workspaceUid, string $run): View
+    {
+        $agency = $this->authorizedAgency($workspaceUid);
+        $found = app(BulkRuns::class)->results($agency, $run) ?? abort(404);
+
+        return $this->page('gbp-bulk', $agency, ['clients' => [], 'filters' => [], 'industries' => collect(), 'preview' => null,
+            'results' => $found['rows'], 'input' => $found['input']]);
+    }
+
+    /** "Back" from the preview page lands here (it was posted): the message is kept for the form. */
+    public function prepareBack(string $workspaceUid): RedirectResponse
+    {
+        $agency = $this->authorizedAgency($workspaceUid);
+        session()->reflash();
+
+        return redirect()->route('customer.workspaces.agency.seo.gbp.prepare-form', [$agency->uid]);
     }
 
     /** Planned and queued posts for the next 30 days, by date. */

@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Events\GoogleBusinessProfile\GoogleBusinessProfileConnectionRevoked;
 use App\Events\GoogleBusinessProfile\GoogleBusinessProfileDisconnected;
 use App\Library\Assistant\Agency\AgencyOperation;
 use App\Library\GbpAutopilot\Grove\BulkDescriptionOperation;
@@ -30,5 +31,6 @@ class GbpAssistantServiceProvider extends ServiceProvider
     {
         // Google's terms: stored content goes when access to it ends.
         Event::listen(GoogleBusinessProfileDisconnected::class, fn (GoogleBusinessProfileDisconnected $e) => app(ProfileHistory::class)->forget($e->businessId));
+        Event::listen(GoogleBusinessProfileConnectionRevoked::class, fn (GoogleBusinessProfileConnectionRevoked $e) => app(ProfileHistory::class)->forget($e->businessId));
     }
 }

@@ -1062,6 +1062,8 @@
         // Google Business Profile Autopilot (docs/seo/GBP-AUTOPILOT.md).
         Route::get('{workspaceUid}/agency/seo/gbp', 'Agency\AgencyGbpController@index')->name('agency.seo.gbp');
         Route::get('{workspaceUid}/agency/seo/gbp-prepare', 'Agency\AgencyGbpController@prepareForm')->name('agency.seo.gbp.prepare-form');
+        Route::get('{workspaceUid}/agency/seo/gbp-prepare/{run}', 'Agency\AgencyGbpController@prepareResults')->whereUuid('run')->name('agency.seo.gbp.prepare-results');
+        Route::get('{workspaceUid}/agency/seo/gbp/prepare', 'Agency\AgencyGbpController@prepareBack');
         Route::get('{workspaceUid}/agency/seo/gbp/{businessUid}', 'Agency\AgencyGbpController@client')->name('agency.seo.gbp.client');
         Route::middleware('throttle:60,1')->prefix('{workspaceUid}/agency/seo/gbp')->name('agency.seo.gbp.')->group(function () {
             Route::post('bulk', 'Agency\AgencyGbpController@bulk')->name('bulk');
