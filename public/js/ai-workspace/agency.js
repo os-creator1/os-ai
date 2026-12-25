@@ -173,8 +173,16 @@
             var again = results.filter(function (r) { return r.status === 'failed' || r.status === 'not_done'; });
             if (!pending.length && !running.length && again.length) {
                 foot.appendChild(el('button', { type: 'button', class: 'aiw-btn', 'data-role': 'aiw-retry', text: 'Retry the ' + again.length + ' that did not go through', onclick: function () {
+                    var failed = again.map(function (r) { return r.client; });
+                    // A preview that came from a typed sentence does not carry its arguments: ask for them again.
+                    if (!request.known && operations[request.key]) {
+                        picks.forEach(function (p) { p.checked = failed.indexOf(p.value) !== -1; });
+                        count();
+                        ask(operations[request.key]);
+                        return;
+                    }
                     busy();
-                    run(request, again.map(function (r) { return r.client; }));
+                    run(request, failed);
                 } }));
             }
             card.appendChild(foot);
@@ -215,7 +223,7 @@
         var chosen = selected();
         if (needsClient && !chosen.length) { note('Select the client (or clients) first: ' + operation.title + ' is prepared one client at a time.', true); return; }
         var fields = Object.keys(properties);
-        if (!fields.length) { run({ key: operation.key, title: operation.title, args: {} }, chosen.length === picks.length && !needsClient ? [] : chosen); return; }
+        if (!fields.length) { run({ key: operation.key, title: operation.title, args: {}, known: true }, chosen.length === picks.length && !needsClient ? [] : chosen); return; }
 
         var d = AIW.dialog(operation.title);
         var readers = {};
@@ -248,7 +256,7 @@
             var args = {};
             Object.keys(readers).forEach(function (k) { var v = readers[k](); if (v !== '' && !(Array.isArray(v) && !v.length)) { args[k] = v; } });
             d.close();
-            run({ key: operation.key, title: operation.title, args: args }, chosen.length === picks.length && !needsClient ? [] : chosen);
+            run({ key: operation.key, title: operation.title, args: args, known: true }, chosen.length === picks.length && !needsClient ? [] : chosen);
         });
         d.appendChild(f);
         d.showModal();

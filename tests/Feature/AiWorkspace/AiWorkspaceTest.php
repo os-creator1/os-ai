@@ -188,11 +188,37 @@ class AiWorkspaceTest extends TestCase
         $this->assertStringContainsString('data-role="ai-agency-home"', $html);
         $this->assertStringContainsString($clientBusiness->name, $html);
         $this->assertStringNotContainsString('Unrelated Florist', $html);
+        // The design's sidebar, without a chat list; the agency API only when it is installed and on.
+        $this->assertStringContainsString('class="aiw-side"', $html);
+        $this->assertStringNotContainsString('data-role="ai-home-conversations"', $html);
+        $this->assertStringNotContainsString('data-grove=', $html);
 
         $response = $this->commands()->assertOk();
         $this->assertContains('client:' . $clientBusiness->uid, array_column($response->json('commands'), 'id'));
         $this->assertStringNotContainsString($stranger->uid, $response->getContent());
         $this->assertSame(0, $this->aiCalls());
+    }
+
+    public function test_ai_home_sidebar_lists_only_what_the_classic_menu_offers(): void
+    {
+        [$customer, $business] = $this->tenant(WorkspacePlanTier::Growth, 'Sidebar Venue', 'Sidebar Account');
+        $customer->user->forceFill(['workspace_mode' => WorkspaceMode::AI])->save();
+        $this->authenticateAs($customer);
+
+        $html = $this->get(route('user.home'))->assertOk()->getContent();
+        preg_match('#<nav class="aiw-nav" aria-label="Modules".*?</nav>#s', $html, $nav);
+        preg_match_all('#<a href="([^"]+)"#', $nav[0] ?? '', $links);
+        $offered = array_column($this->commands()->assertOk()->json('commands'), 'url');
+
+        $this->assertGreaterThan(3, count($links[1]));
+        foreach ($links[1] as $link) {
+            $path = parse_url(html_entity_decode($link), PHP_URL_PATH);
+            if ($path !== parse_url(route('user.home'), PHP_URL_PATH)) {
+                $this->assertContains($path, array_map(fn ($u) => parse_url((string) $u, PHP_URL_PATH), $offered), $link);
+            }
+        }
+        $this->assertStringContainsString($business->name, $html);
+        $this->assertStringContainsString('id="aiw-i-spark"', $html);
     }
 
     public function test_an_onboarding_panel_provider_replaces_the_built_in_checklist(): void
@@ -291,6 +317,11 @@ class AiWorkspaceTest extends TestCase
         $this->assertSame('contact', $config['page']['type']);
         $this->assertSame($contact->uid, $config['page']['uid']);
         $this->assertStringStartsWith('Summarize this customer', $config['page']['prompt']);
+        $this->assertCount(2, $config['page']['prompts']);
+
+        $board = $this->get(route('customer.workspaces.businesses.crm.board', [$workspace->uid, $business->uid]))->assertOk()->getContent();
+        preg_match('#<script type="application/json" id="aiw-config">(.*?)</script>#s', $board, $match);
+        $this->assertSame('pipeline', json_decode($match[1] ?? '', true)['page']['type']);
         $this->assertSame(0, $this->aiCalls());
     }
 

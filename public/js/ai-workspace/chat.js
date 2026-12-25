@@ -121,7 +121,7 @@
             deleteBtn,
             options.onClose ? el('button', { type: 'button', class: 'aiw-btn aiw-btn--s aiw-btn--quiet', 'aria-label': 'Close', onclick: options.onClose }, [AIW.icon('x')]) : null]);
         var app = variant === 'home' ? root.closest('.aiw-app') : null;
-        var key = 'aiw-' + (cfg.assistant.show || '') + ':';
+        var key = 'aiw-' + (cfg.scope || '') + ':';
 
         root.classList.add('aiw-chat', 'aiw-chat--' + variant);
         [head, banner, historyList, thread, working, form, chips].forEach(function (n) { root.appendChild(n); });

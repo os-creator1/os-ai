@@ -25,7 +25,7 @@ final class PageContext
         'customer.workspaces.businesses.automations.workflows.index' => ['automations', null, 'automations', ['Create a follow-up automation', 'Which automations are failing?']],
         'customer.workspaces.businesses.website.pages.edit' => ['website_page', 'pageUid', 'this page', ['Improve this page', 'Prepare SEO improvements']],
         'customer.workspaces.businesses.website.show' => ['website', null, 'your website', ['Suggest website improvements', 'Make a page for corporate events']],
-        'customer.workspaces.businesses.calendar.index' => ['calendar', null, 'your calendar', ['Find available dates', 'What is booked this week?']],
+        'customer.workspaces.businesses.calendar.' => ['calendar', null, 'your calendar', ['Find available dates', 'What is booked this week?']],
         'customer.workspaces.businesses.documents.index' => ['payments', null, 'payments', ['Show me outstanding balances', 'Show me unpaid invoices']],
         'customer.workspaces.businesses.gbp.index' => ['google_profile', null, 'your Google profile', ['Prepare a Google post', 'Which reviews are unanswered?']],
         'customer.workspaces.businesses.analytics.' => ['report', null, 'this report', ['Explain the biggest decline in this report']],
