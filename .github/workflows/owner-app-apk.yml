@@ -72,7 +72,7 @@ jobs:
           bt="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
           ks="$RUNNER_TEMP/owner.keystore"
           trap 'rm -f "$ks"' EXIT
-          printf '%s' "$KEYSTORE" | base64 -d > "$ks"
+          printf '%s' "$KEYSTORE" | tr -d ' \r\n' | base64 -d > "$ks"
           apk=android/app/build/outputs/apk/release/app-release.apk
           "$bt/apksigner" sign --ks "$ks" --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD "$apk"
 
