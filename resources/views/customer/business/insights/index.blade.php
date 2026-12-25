@@ -150,8 +150,12 @@
     @if($events)
         <section class="bi-panel" data-role="events">
             <h2 class="bi-h">Events</h2>
-            <p>{{ $events['open_dates']['open'] }} of the next {{ $events['open_dates']['of'] }} event days (90 days) are open.
+            @if(!$events['open_dates']['availability_recorded'])
+                <p class="bi-muted">Open dates need staff availability: an empty calendar is not the same as being free.</p>
+            @else
+            <p>{{ $events['open_dates']['open'] }} of the next {{ $events['open_dates']['of'] }} event days you can work (90 days) are open.
                 @if($events['open_dates']['dates'])<span class="bi-muted">Next: {{ implode(', ', array_map(fn ($d) => \Carbon\Carbon::parse($d)->format('M j'), array_slice($events['open_dates']['dates'], 0, 6))) }}</span>@endif</p>
+            @endif
             <div class="bi-grid bi-muted">
                 <div><strong>Next 60 days</strong><div>{{ $events['upcoming']['count'] }} booked</div>
                     @foreach(['missing_venue' => 'without a venue', 'without_payment' => 'without a payment', 'unsigned_contract' => 'with an unsigned contract'] as $key => $label)

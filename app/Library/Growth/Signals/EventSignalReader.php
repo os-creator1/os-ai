@@ -38,6 +38,9 @@ final class EventSignalReader extends SignalReader
             return;
         }
 
+        $this->openWeekends($business, $now, $facts);
+        $this->rebooking($business, $now, $facts);
+
         $upcoming = $this->records->upcoming($business, $now, 30);
 
         if ($upcoming->isEmpty()) {
@@ -60,6 +63,27 @@ final class EventSignalReader extends SignalReader
             foreach ($found as $event) {
                 $facts->hit($signal, $event->location_id, $event->uid);
             }
+        }
+    }
+
+    /** Event days in the next 30 that someone can work and nothing is booked on. */
+    private function openWeekends(Business $business, CarbonImmutable $now, SignalFacts $facts): void
+    {
+        $open = $this->events->openDates($business, $now, 30);
+        $facts->population('open_saturdays', $open['of']);
+
+        if ($open['open'] > 0) {
+            $facts->put('open_saturdays', 0, ['count' => $open['open'], 'working_days' => $open['of'], 'dates' => $open['dates'], 'window_days' => 30, 'uids' => []]);
+        }
+    }
+
+    private function rebooking(Business $business, CarbonImmutable $now, SignalFacts $facts): void
+    {
+        $deals = $this->events->rebookCandidates($business, $now);
+        $facts->population('rebook_last_year', $deals->count());
+
+        foreach ($deals as $deal) {
+            $facts->hit('rebook_last_year', $deal->location_id, $deal->uid);
         }
     }
 }

@@ -19,7 +19,7 @@ class EventIntelligence
 {
     private const CAP = 5000;
 
-    public function __construct(private readonly EventRecords $records, private readonly InsightThresholds $limits)
+    public function __construct(private readonly EventRecords $records, private readonly InsightThresholds $limits, private readonly StaffAvailability $availability)
     {
     }
 
@@ -79,18 +79,30 @@ class EventIntelligence
         ];
     }
 
-    /** Weekend days (configurable) in the next 90 with no booked event and no appointment. */
-    public function openDates(Business $business, CarbonImmutable $now): array
+    /**
+     * Event days (configurable weekdays) someone can actually work that hold no
+     * booked event and no appointment. Without recorded availability nothing is
+     * called open: an empty calendar is not the same as being available.
+     *
+     * @return array{window_days: int, open: int, of: int, dates: array<int, string>, availability_recorded: bool}
+     */
+    public function openDates(Business $business, CarbonImmutable $now, int $window = 90): array
     {
         $zone = $business->timezone ?: config('app.timezone');
         $today = $now->setTimezone($zone)->startOfDay();
         $weekdays = array_map('intval', (array) config('business_insights.events.weekdays', [6]));
         $capacity = max(1, (int) config('business_insights.events.daily_capacity', 1));
-        $end = $today->addDays(90);
+        $end = $today->addDays($window);
+        $works = $this->availability->workingDays($business, $today->addDay(), $end);
+
+        if ($works === null) {
+            return ['window_days' => $window, 'open' => 0, 'of' => 0, 'dates' => [], 'availability_recorded' => false];
+        }
 
         $events = DB::table('crm_opportunities')->where('business_id', $business->id)->where('status', 'won')
             ->where('event_date', '>', $today->toDateString())->where('event_date', '<=', $end->toDateString())
-            ->groupBy('event_date')->selectRaw('event_date, COUNT(*) AS c')->pluck('c', 'event_date');
+            ->groupBy('event_date')->selectRaw('event_date, COUNT(*) AS c')->pluck('c', 'event_date')
+            ->mapWithKeys(fn ($c, $date) => [substr((string) $date, 0, 10) => (int) $c]);
 
         $appointments = DB::table('appointments as a')->join('business_locations as l', 'l.id', '=', 'a.business_location_id')
             ->where('l.business_id', $business->id)->where('a.status', 'scheduled')
@@ -102,7 +114,7 @@ class EventIntelligence
         $total = 0;
 
         for ($day = $today->addDay(); $day->lte($end); $day = $day->addDay()) {
-            if (! in_array($day->dayOfWeek, $weekdays, true)) {
+            if (! in_array($day->dayOfWeek, $weekdays, true) || ! $works($day)) {
                 continue;
             }
 
@@ -114,7 +126,34 @@ class EventIntelligence
             }
         }
 
-        return ['window_days' => 90, 'open' => count($dates), 'of' => $total, 'dates' => $dates];
+        return ['window_days' => $window, 'open' => count($dates), 'of' => $total, 'dates' => $dates, 'availability_recorded' => true];
+    }
+
+    /**
+     * Corporate bookings from around this time last year whose customer has
+     * nothing open and nothing booked since.
+     *
+     * @return Collection<int, object> won deals
+     */
+    public function rebookCandidates(Business $business, CarbonImmutable $now): Collection
+    {
+        $from = $now->subYear()->subDays(14)->toDateString();
+        $to = $now->subYear()->addDays(45)->toDateString();
+        $deals = DB::table('crm_opportunities')->where('business_id', $business->id)->where('status', 'won')
+            ->whereBetween('event_date', [$from, $to])->whereNotNull('contact_id')->orderBy('event_date')->limit(self::CAP)->get();
+
+        if ($deals->isEmpty()) {
+            return $deals;
+        }
+
+        $types = $this->eventTypes($business, $deals);
+        $since = DB::table('crm_opportunities')->where('business_id', $business->id)
+            ->whereIn('contact_id', $deals->pluck('contact_id')->unique()->all())
+            ->where(fn ($q) => $q->where('status', 'open')->orWhere(fn ($w) => $w->where('status', 'won')->where('event_date', '>', $to)))
+            ->pluck('contact_id')->flip();
+
+        return $deals->filter(fn (object $d): bool => ($types[$d->id] ?? null) === 'corporate' && ! $since->has($d->contact_id))
+            ->unique('contact_id')->values();
     }
 
     private function seasonal(Collection $won): ?array
@@ -201,7 +240,7 @@ class EventIntelligence
 
         foreach ($deals as $deal) {
             // The recorded field wins; otherwise the words of the deal title and package.
-            $text = mb_strtolower((string) ($recorded[$deal->contact_id] ?? ($deal->title . ' ' . $deal->package)));
+            $text = mb_strtolower((string) ($recorded[$deal->contact_id] ?? ($deal->title . ' ' . ($deal->package ?? ''))));
 
             foreach ($keywords as $type => $words) {
                 foreach ((array) $words as $word) {

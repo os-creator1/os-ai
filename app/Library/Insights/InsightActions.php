@@ -30,7 +30,7 @@ class InsightActions
     // Only findings that mean something is already overdue: the reminder capability lists nothing else.
     private const REMINDER_TYPES = ['payments.overdue_balance:v1'];
 
-    private const PROMOTION_TYPES = ['schedule.availability_gaps:v1', 'schedule.open_high_demand_dates:v1'];
+    private const PROMOTION_TYPES = ['schedule.availability_gaps:v1', 'schedule.open_high_demand_dates:v1', 'events.open_saturdays:v1'];
 
     private const ENGINE_ROUTE = 'customer.workspaces.businesses.grove.actions.prepare';
 

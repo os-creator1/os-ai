@@ -155,9 +155,52 @@ class InsightExpandedSignalsTest extends TestCase
         $this->assertSame(6, $result['upcoming']['count']);
         $this->assertNull($result['upcoming']['missing_venue'], 'no venue is recorded anywhere, so none is called missing');
         $this->assertNull($result['upcoming']['without_payment']);
-        $this->assertGreaterThan(0, $result['open_dates']['open']);
+        $this->assertFalse($result['open_dates']['availability_recorded'], 'an empty calendar is not availability');
+        $this->assertSame(0, $result['open_dates']['open']);
+        $this->worksSaturdays();
+        $this->assertGreaterThan(0, $events->analyse($this->business, self::ALL)['open_dates']['open']);
         $this->assertSame(['wedding', 'corporate'], array_column($result['event_types']['types'], 'type'));
         $this->assertArrayHasKey('profit_by_package', $result['unavailable']);
+    }
+
+    public function test_open_event_dates_need_staff_who_can_work_them(): void
+    {
+        foreach (range(1, 6) as $i) {
+            $this->wonDeal(['title' => 'Wedding booth', 'event_date' => now()->addDays(40 + $i)->toDateString()]);
+        }
+
+        $this->evaluateGrowth();
+        $this->assertNull($this->growthOpportunities('events.open_saturdays:v1')->first());
+
+        $this->worksSaturdays();
+        $this->evaluateGrowth();
+        $found = $this->growthOpportunities('events.open_saturdays:v1')->first();
+
+        $this->assertNotNull($found);
+
+        foreach ($found->evidence[0]['observed_value']['dates'] as $date) {
+            $this->assertSame(6, CarbonImmutable::parse($date)->dayOfWeek);
+        }
+    }
+
+    public function test_last_years_corporate_customer_is_listed_until_they_rebook(): void
+    {
+        $this->wonDeal(['title' => 'Corporate conference', 'event_date' => now()->subYear()->addDays(10)->toDateString()]);
+        $contact = DB::table('crm_opportunities')->where('title', 'Corporate conference')->value('contact_id');
+        $events = app(EventIntelligence::class);
+
+        $this->assertCount(1, $events->rebookCandidates($this->business, CarbonImmutable::now()));
+
+        $this->wonDeal(['title' => 'Corporate conference again', 'event_date' => now()->addDays(20)->toDateString(), 'contact_id' => $contact]);
+        $this->assertCount(0, $events->rebookCandidates($this->business, CarbonImmutable::now()));
+    }
+
+    private function worksSaturdays(): void
+    {
+        DB::table('staff_availability_rules')->insert([
+            'business_location_id' => $this->primaryLocation->id, 'staff_user_id' => (int) $this->business->customer_id, 'day_of_week' => 6,
+            'start_time' => '09:00:00', 'end_time' => '22:00:00', 'created_at' => now(), 'updated_at' => now(),
+        ]);
     }
 
     public function test_the_website_probe_contacts_only_public_active_addresses(): void
