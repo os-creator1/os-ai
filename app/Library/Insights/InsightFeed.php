@@ -10,6 +10,7 @@ use App\Library\Growth\GrowthOpportunityReader;
 use App\Library\Growth\GrowthRuleRegistry;
 use App\Library\Growth\GrowthViewer;
 use App\Models\Business;
+use App\Models\User;
 use App\Models\BusinessInsightPreference;
 use App\Models\Opportunity;
 use Carbon\CarbonImmutable;
@@ -34,6 +35,7 @@ class InsightFeed
         private readonly GrowthOpportunityPresenter $presenter,
         private readonly GrowthAffectedRecords $affected,
         private readonly InsightActions $actions,
+        private readonly Actions\RecommendationActions $plans,
     ) {
     }
 
@@ -93,12 +95,53 @@ class InsightFeed
         return $insight;
     }
 
+    /** What can be prepared for an open finding, record by record; null when it is closed or hidden from this viewer. */
+    public function actionPlan(Business $business, GrowthViewer $viewer, string $workspaceUid, string $uid): ?array
+    {
+        $row = $this->reader->findOpen($business, $viewer, $uid);
+        $user = $row === null ? null : User::query()->find($viewer->userId);
+
+        if ($row === null || $user === null) {
+            return null;
+        }
+
+        $evidence = $row->evidence[0]['observed_value'] ?? [];
+        $insight = $this->insight($row, GrowthOpportunityPresenter::locationNames($business->id), $workspaceUid, $business->uid);
+        $evidence = is_array($evidence) ? $evidence : [];
+        $plan = $this->plans->supports($row->type)
+            ? $this->plans->plan($business, $user, $workspaceUid, $row->type, $evidence)
+            : ['items' => [], 'notes' => [], 'selectable' => false];
+
+        return [
+            'insight_id' => $row->uid,
+            'type' => $row->type,
+            'title' => $insight['title'],
+            'headline' => $insight['headline'],
+            'evidence' => $insight['evidence'],
+            'fallback' => ['label' => $insight['action']['label'], 'url' => $insight['action']['url']],
+        ] + $plan;
+    }
+
     /** A structured action the AI engine can prepare for this finding, or null. */
     private function withProposal(array $insight, Opportunity $o, Business $business, GrowthViewer $viewer, string $workspaceUid): array
     {
         $evidence = $o->evidence[0]['observed_value'] ?? [];
         $proposal = $this->actions->for($business, $viewer->userId, $o->type, is_array($evidence) ? $evidence : []);
         $insight['action']['proposal'] = $proposal !== null && $this->actions->offers($business, $viewer->userId, $workspaceUid, $proposal['tool']) ? $proposal : null;
+
+        // Where the record-by-record actions for this finding are, if it has any.
+        $insight['action']['plan_url'] = $this->plans->supports($o->type)
+            ? route('customer.workspaces.businesses.insights.actions', [$workspaceUid, $business->uid, $o->uid], false)
+            : null;
+
+        if ($proposal !== null && $insight['action']['proposal'] === null) {
+            $insight['action']['disabled_reason'] = $this->actions->status($business, $viewer->userId, $workspaceUid, $proposal['tool'])['reason'];
+        }
+
+        // Lists of people need choosing first, so the single button gives way to the plan.
+        if ($insight['action']['proposal'] !== null && $insight['action']['proposal']['tool'] === 'draft_reply') {
+            $insight['action']['single_proposal'] = $insight['action']['proposal'];
+        }
 
         return $insight;
     }

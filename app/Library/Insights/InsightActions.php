@@ -60,26 +60,68 @@ class InsightActions
         return in_array($tool, $keys, true);
     }
 
-    /** @return array<int, string> */
-    private function offeredTools(Business $business, int $userId, string $workspaceUid): array
+    /**
+     * Whether the engine would accept the tool from this person, why not, and
+     * which permissions it asks for. Read from the engine's own registry and
+     * rollout, so nothing here duplicates its rules.
+     *
+     * @return array{available: bool, reason: ?string, permissions: array<int, string>}
+     */
+    public function status(Business $business, int $userId, string $workspaceUid, string $tool): array
     {
+        if (! $this->engineInstalled()) {
+            return ['available' => false, 'reason' => 'The AI action engine is not installed here.', 'permissions' => []];
+        }
+
+        $registered = app(AssistantToolRegistry::class)->action($tool);
+
+        if ($registered === null) {
+            return ['available' => false, 'reason' => 'This action is not installed here.', 'permissions' => []];
+        }
+
+        $definition = $registered->definition();
+        $permissions = array_values($definition->permissions);
+
+        if ($this->offers($business, $userId, $workspaceUid, $tool)) {
+            return ['available' => true, 'reason' => null, 'permissions' => $permissions];
+        }
+
+        $baseline = in_array($tool, \App\Library\Assistant\Rollout\Rollout::BASELINE, true);
+        $on = $baseline || app(\App\Library\Assistant\Rollout\Rollout::class)->moduleEnabled($definition->module, (int) $business->workspace_id);
+
+        return ['available' => false, 'permissions' => $permissions, 'reason' => $on
+            ? 'Your role or plan does not include this action.'
+            : 'This action is not switched on for your account yet.'];
+    }
+
+    public function engineInstalled(): bool
+    {
+        return Route::has(self::ENGINE_ROUTE);
+    }
+
+    /** The engine's own view of this person in this Business, or null without the engine or without access. */
+    public function context(Business $business, int $userId, string $workspaceUid): ?AssistantContext
+    {
+        if (! $this->engineInstalled()) {
+            return null;
+        }
+
         $user = User::query()->find($userId);
 
         if ($user === null) {
-            return [];
+            return null;
         }
 
         $customer = $this->shell->currentContext($user);
 
         if (! $customer->isBusinessFrame() || $customer->selectedBusiness?->uid !== $business->uid) {
-            return [];
+            return null;
         }
 
         $entitlements = $this->shell->currentMenuEntitlements($customer);
         $scoped = [$workspaceUid, $business->uid];
 
-        // Resolved here, never injected: the registry builds this module's own tools, which need this class.
-        return array_keys(app(AssistantToolRegistry::class)->availableActions(AssistantContext::forOffering(
+        return AssistantContext::forOffering(
             (int) $business->workspace_id,
             $workspaceUid,
             $business,
@@ -88,7 +130,16 @@ class InsightActions
             $entitlements,
             $this->router->forActor($customer, $user, $entitlements, $scoped, null),
             $scoped,
-        )));
+        );
+    }
+
+    /** @return array<int, string> */
+    private function offeredTools(Business $business, int $userId, string $workspaceUid): array
+    {
+        $context = $this->context($business, $userId, $workspaceUid);
+
+        // Resolved here, never injected: the registry builds this module's own tools, which need this class.
+        return $context === null ? [] : array_keys(app(AssistantToolRegistry::class)->availableActions($context));
     }
 
     /**

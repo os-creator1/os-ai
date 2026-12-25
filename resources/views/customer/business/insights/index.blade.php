@@ -79,11 +79,13 @@
                     @if($i['impact']['amount'])<strong>{{ $i['impact']['amount'] }}</strong> — @endif{{ $i['impact']['assumption'] }}
                 </div>
                 <div class="bi-actions">
-                    @if($actionsUrl && $i['action']['proposal'])
+                    @if($i['action']['plan_url'])
+                        <button type="button" class="btn btn-sm btn-primary" data-bi-plan="{{ $i['action']['plan_url'] }}">Review and prepare</button>
+                    @elseif($actionsUrl && $i['action']['proposal'])
                         <button type="button" class="btn btn-sm btn-primary" data-bi-prepare="{{ json_encode(['tool' => $i['action']['proposal']['tool'], 'args' => (object) $i['action']['proposal']['args']]) }}">{{ $i['action']['proposal']['label'] }}</button>
                     @endif
                     @if($i['action']['url'])
-                        <x-button :href="$i['action']['url']" :variant="$actionsUrl && $i['action']['proposal'] ? 'secondary' : 'primary'" size="sm">{{ $i['action']['label'] }}</x-button>
+                        <x-button :href="$i['action']['url']" :variant="$i['action']['plan_url'] || ($actionsUrl && $i['action']['proposal']) ? 'secondary' : 'primary'" size="sm">{{ $i['action']['label'] }}</x-button>
                     @endif
                     <x-button :href="$i['detail_url']" variant="secondary" size="sm">Details</x-button>
                     <form method="POST" action="{{ $r('resolve', [$i['id']]) }}">@csrf
@@ -102,6 +104,7 @@
                         <x-button type="submit" variant="secondary" size="sm">Dismiss</x-button>
                     </form>
                 </div>
+                <div class="bi-plan" data-bi-plan-box hidden></div>
                 <div class="bi-proposal" data-bi-proposal hidden></div>
             </article>
         @empty
@@ -257,8 +260,6 @@
 @endsection
 
 @section('page-script')
-    @if($actionsUrl)
-        <script>window.biActionsUrl = @json($actionsUrl);</script>
-        <script src="{{ asset('js/insights-actions.js') }}"></script>
-    @endif
+    <script>window.biActionsUrl = @json($actionsUrl);</script>
+    <script src="{{ asset('js/insights-actions.js') }}"></script>
 @endsection

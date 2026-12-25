@@ -20,6 +20,7 @@ Route::prefix('{workspaceUid}/businesses/{businessUid}/insights')->name('busines
     Route::get('/range', 'Business\InsightsController@range')->middleware('throttle:20,1')->name('range');
     Route::post('/preferences', 'Business\InsightsController@preferences')->middleware('throttle:30,1')->name('preferences');
     Route::get('/items/{insightUid}', 'Business\InsightsController@show')->name('show');
+    Route::get('/items/{insightUid}/actions', 'Business\InsightsController@actions')->middleware('throttle:60,1')->name('actions');
     Route::post('/items/{insightUid}/dismiss', 'Business\InsightsController@dismiss')->middleware('throttle:30,1')->name('dismiss');
     Route::post('/items/{insightUid}/snooze', 'Business\InsightsController@snooze')->middleware('throttle:30,1')->name('snooze');
     Route::post('/items/{insightUid}/resolve', 'Business\InsightsController@resolve')->middleware('throttle:30,1')->name('resolve');

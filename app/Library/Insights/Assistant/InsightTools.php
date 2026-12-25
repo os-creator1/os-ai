@@ -21,11 +21,11 @@ final class InsightTools implements AssistantToolProvider
 
     public function actions(): array
     {
-        return [PreparePaymentRemindersTool::class];
+        return [PreparePaymentRemindersTool::class, PrepareReviewRepliesTool::class];
     }
 
     public function keywords(): array
     {
-        return ['briefing', 'brief', 'today', 'reminder', 'reminders', 'overdue', 'insight', 'insights'];
+        return ['briefing', 'brief', 'today', 'reminder', 'reminders', 'overdue', 'insight', 'insights', 'review', 'reviews'];
     }
 }

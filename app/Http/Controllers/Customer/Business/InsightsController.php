@@ -105,6 +105,14 @@ class InsightsController extends CustomerBaseController
         return response()->json($this->feed->find($business, $viewer, $workspace->uid, $insightUid) ?? abort(404));
     }
 
+    /** The records behind one open finding and what can be prepared for each. */
+    public function actions(string $workspaceUid, string $businessUid, string $insightUid): JsonResponse
+    {
+        [$workspace, $business, $viewer] = $this->context($workspaceUid, $businessUid);
+
+        return response()->json($this->feed->actionPlan($business, $viewer, $workspace->uid, $insightUid) ?? abort(404));
+    }
+
     public function briefing(string $workspaceUid, string $businessUid): JsonResponse
     {
         [$workspace, $business, $viewer] = $this->context($workspaceUid, $businessUid);
