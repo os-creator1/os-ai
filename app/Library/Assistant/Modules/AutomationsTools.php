@@ -14,6 +14,7 @@ final class AutomationsTools implements AssistantToolProvider
         return [
             \App\Library\Assistant\Tools\AutomationsStatusTool::class,
             \App\Library\Assistant\Tools\Automations\ExplainAutomationTool::class,
+            \App\Library\Assistant\Tools\Automations\AutomationHistoryTool::class,
         ];
     }
 
@@ -22,6 +23,8 @@ final class AutomationsTools implements AssistantToolProvider
         return [
             \App\Library\Assistant\Tools\PrepareAutomationTool::class,
             \App\Library\Assistant\Tools\Automations\BuildAutomationTool::class,
+            \App\Library\Assistant\Tools\Automations\EditAutomationTool::class,
+            \App\Library\Assistant\Tools\Automations\DuplicateAutomationTool::class,
             \App\Library\Assistant\Tools\Automations\SetAutomationStateTool::class,
         ];
     }
