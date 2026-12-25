@@ -3,6 +3,10 @@
 namespace App\Providers;
 
 use App\Events\GoogleBusinessProfile\GoogleBusinessProfileDisconnected;
+use App\Library\Assistant\Agency\AgencyOperation;
+use App\Library\GbpAutopilot\Grove\BulkDescriptionOperation;
+use App\Library\GbpAutopilot\Grove\BulkHolidayHoursOperation;
+use App\Library\GbpAutopilot\Grove\BulkMonthOperation;
 use App\Library\Assistant\Modules\AssistantToolProvider;
 use App\Library\GbpAutopilot\ProfileHistory;
 use App\Library\GbpAutopilot\Grove\GbpToolProvider;
@@ -16,6 +20,9 @@ class GbpAssistantServiceProvider extends ServiceProvider
     {
         if (interface_exists(AssistantToolProvider::class)) {
             $this->app->tag([GbpToolProvider::class], AssistantToolProvider::TAG);
+        }
+        if (class_exists(AgencyOperation::class)) {
+            $this->app->tag([BulkMonthOperation::class, BulkDescriptionOperation::class, BulkHolidayHoursOperation::class], AgencyOperation::TAG);
         }
     }
 
