@@ -243,4 +243,29 @@ class InsightActionPlanTest extends TestCase
         $this->assertTrue($works($day));
         $this->assertFalse($works($day->addDay()));
     }
+
+    public function test_a_date_blocked_in_a_connected_calendar_is_not_available(): void
+    {
+        $db = \Illuminate\Support\Facades\DB::class;
+        $staff = (int) $this->business->customer_id;
+        $location = (int) $db::table('business_locations')->where('business_id', $this->business->id)->value('id');
+        $day = \Carbon\CarbonImmutable::now('UTC')->addDays(10)->startOfDay();
+        $db::table('staff_availability_day_overrides')->insert([
+            'business_location_id' => $location, 'staff_user_id' => $staff, 'local_date' => $day->toDateString(),
+            'windows' => json_encode([['start' => '10:00', 'end' => '18:00']]), 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $connection = $db::table('external_calendar_connections')->insertGetId([
+            'uid' => (string) \Illuminate\Support\Str::uuid(), 'user_id' => $staff, 'provider' => 'google', 'state' => 'active', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $db::table('external_calendar_busy_blocks')->insert([
+            'external_calendar_connection_id' => $connection, 'provider_event_id' => 'all-day',
+            'start_at' => $day, 'end_at' => $day->addDay(), 'synced_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $availability = app(\App\Library\Insights\Events\StaffAvailability::class);
+
+        $this->assertFalse($availability->workingDays($this->business, $day->subDay(), $day->addDay())($day));
+
+        $db::table('external_calendar_connections')->where('id', $connection)->update(['state' => 'revoked']);
+        $this->assertTrue($availability->workingDays($this->business, $day->subDay(), $day->addDay())($day));
+    }
 }

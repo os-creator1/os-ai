@@ -4,19 +4,21 @@ declare(strict_types=1);
 
 namespace App\Library\Insights\Events;
 
+use App\Enums\Calendar\ExternalCalendarConnectionState;
 use App\Models\Business;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Whether anyone can actually work on a date: weekly availability, that
- * date's override, and time off. Booked work is the caller's to subtract.
+ * date's override, time off and connected-calendar busy time. Booked work
+ * is the caller's to subtract.
  */
 final class StaffAvailability
 {
     /**
      * Whether anyone is actually bookable on a local date: weekly hours,
-     * replaced by that date's override (empty = closed), minus time off.
+     * replaced by that date's override (empty = closed), minus time off and busy time.
      * Null when no working hours are recorded at all.
      *
      * @return (\Closure(CarbonImmutable): bool)|null
@@ -43,12 +45,20 @@ final class StaffAvailability
             ->groupBy(fn ($r) => $r->business_location_id . '|' . $r->staff_user_id);
 
         $stored = config('app.timezone');
-        $timeOff = DB::table('staff_time_off')
-            ->whereIn('staff_user_id', $people->map(fn ($rows) => $rows->first()->staff_user_id)->unique()->values()->all())
-            ->where('end_at', '>', $from->setTimezone($stored))
-            ->where('start_at', '<', $to->addDay()->setTimezone($stored))
-            ->orderBy('start_at')
+        $staff = $people->map(fn ($rows) => $rows->first()->staff_user_id)->unique()->values()->all();
+        $within = fn ($query) => $query->where('end_at', '>', $from->setTimezone($stored))->where('start_at', '<', $to->addDay()->setTimezone($stored));
+
+        // Time off and busy time in a connected calendar both block booking.
+        $busy = $within(DB::table('external_calendar_busy_blocks as b')
+            ->join('external_calendar_connections as c', 'c.id', '=', 'b.external_calendar_connection_id')
+            ->where('c.state', ExternalCalendarConnectionState::Active->value)
+            ->whereIn('c.user_id', $staff))
+            ->get(['c.user_id as staff_user_id', 'b.start_at', 'b.end_at']);
+
+        $timeOff = $within(DB::table('staff_time_off')->whereIn('staff_user_id', $staff))
             ->get(['staff_user_id', 'start_at', 'end_at'])
+            ->concat($busy)
+            ->sortBy('start_at')
             ->groupBy('staff_user_id');
 
         return function (CarbonImmutable $day) use ($people, $overrides, $timeOff, $stored): bool {
