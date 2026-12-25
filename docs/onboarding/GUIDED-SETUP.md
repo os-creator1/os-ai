@@ -48,6 +48,17 @@ redirect URI already registered for agencies.
 
 Nothing here runs until `GUIDED_SETUP_ENABLED=true`, so the code can be deployed first and switched on later.
 
+### Minimum to launch
+
+1. Deploy, then `php artisan migrate --force`.
+2. Make sure the admin currency list has at least the currencies your customers use.
+3. Confirm the existing `schedule:run` job runs every minute and `QUEUE_CONNECTION` is not `sync`.
+4. Set `GUIDED_SETUP_ENABLED=true`, then `php artisan config:cache` and `php artisan queue:restart`.
+5. Run `php artisan guided-setup:ready`. It changes nothing and prints no secrets; fix every `FAIL`.
+
+Everything else is optional and limits only its own part when missing: the OCR packages, Google sign-ins,
+AI extraction, and Grove. Raise the web upload limit to 5 MB if owners will upload price lists.
+
 **1. Server packages** (SSH as `forge`, once per server that runs PHP or queue workers):
 
 ```bash
@@ -55,6 +66,7 @@ sudo apt-get update && sudo apt-get install -y tesseract-ocr tesseract-ocr-eng p
 ```
 
 PHP needs `zip`, `xml` (XMLReader), `gd`, `intl` and, for the command line, `pcntl` (check with `php -m`).
+The command line can differ from the web PHP, so check both.
 Uploads are up to 4 MB: set the site's max upload size to at least 5 MB in Forge (PHP's default is 2 MB).
 
 **2. Queue.** The repository's own worker is the scheduler:
@@ -64,7 +76,9 @@ environment and any queue worker or daemon configured in Forge.
 
 - The reading job sets its own `$timeout = 300`, which overrides `--timeout=120`. It hands long reads back to the
   queue after about 100 seconds.
-- `retry_after` must exceed 300. With `QUEUE_CONNECTION=database` it is already 9000: **change nothing**.
+- If `retry_after` is not above 300, picture and scan reading switches itself off so a long read is never started
+  twice; typed text and websites still work.
+- `retry_after` must exceed 300 for OCR. With `QUEUE_CONNECTION=database` it is already 9000: **change nothing**.
   The `redis` connection is configured at 90; if production uses it, do not enable guided setup until that is
   raised for the workers (it affects every job on that connection, so check the other jobs first).
 - Leave `GUIDED_SETUP_QUEUE=default`. A different name needs a worker that listens on it.
@@ -103,7 +117,7 @@ Analytics Admin and Search Console APIs enabled and the consent screen approved 
 recommendations: `GROVE_API_ENABLED=true` and `onboarding` enabled as a Grove module (rollout screen, or
 `GROVE_ENABLED_MODULES=onboarding`).
 
-**8. Check** on a test account: open `/setup`, read a website, upload a photo of a price list, build.
+**8. Check** with `php artisan guided-setup:ready`, then on a test account: open `/setup`, read a website, upload a photo of a price list, build.
 
 To turn it off again, set `GUIDED_SETUP_ENABLED=false`. Records already built in the account stay.
 
@@ -126,7 +140,27 @@ After a client is linked and their account is active, the agency can apply the d
 account"), one or several at a time. It runs inside the audited View As session, fills only what the client does
 not have, and can be retried. Activating the account, payment and cancellation terms, provider sign-ins,
 switching anything on, publishing and plans stay with the client, and each row lists what is still waiting on them.
-Once the client works on the setup themselves, the agency can no longer apply it.
+Once the client works on the setup themselves, the agency can no longer apply it, and while viewing the client's
+account it can read the setup but change nothing in it.
+
+## The client's own changes
+
+Setup records what it wrote and every change made anywhere else (`guided_setup_field_states`), for business
+details, the primary location and website branding.
+
+| Field | A retry |
+|---|---|
+| Never filled | fills it |
+| Filled by setup, untouched | leaves it |
+| Edited or cleared on any screen | leaves it |
+| Changed after the agency opened its page | leaves it (signed preview sent with every apply) |
+
+Only the client's own later decision on that item in setup can change it again. Services, packages, tags, fields,
+forms, pipeline and website draft that were created or found once are not recreated after removal.
+
+Limits: history starts when the migration runs, so a field cleared before then looks never filled; a record removed
+before setup ever saw it can be created; a change made with a direct database query is caught only by the preview
+or by setup having written the field itself.
 
 ## What a new account gets
 
