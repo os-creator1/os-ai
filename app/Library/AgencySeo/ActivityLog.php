@@ -32,7 +32,7 @@ final class ActivityLog
     public static function task(AgencySeoTask $task, string $action, string $message, array $extra = []): void
     {
         // What Google held is temporary content (30 days): it never goes into the permanent timeline.
-        $fromGoogle = $task->action_type === 'gbp_profile' || $task->rule_id === 'REV-REPLY';
+        $fromGoogle = $task->action_type === 'gbp_profile' || in_array($task->rule_id, \App\Library\GbpAutopilot\ProfileHistory::GOOGLE_RULES, true);
 
         self::record((int) $task->agency_workspace_id, (int) $task->business_id, $action, $message, $extra + [
             'task_id' => $task->id,

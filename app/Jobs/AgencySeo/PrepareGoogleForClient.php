@@ -41,7 +41,7 @@ final class PrepareGoogleForClient implements ShouldQueue
         $row = ['status' => 'skipped', 'note' => 'No longer your client.', 'tasks' => []];
         try {
             if ($agency !== null && $actor !== null) {
-                $row = $bulk->run($actor, $agency, $this->operation, [$this->businessUid], $this->args)[0] ?? $row;
+                $row = $bulk->run($actor, $agency, $this->operation, [$this->businessUid], $this->args, true)[0] ?? $row;
             }
         } catch (Throwable $e) {
             Log::warning('Google bulk preparation failed for one client.', ['run' => $this->run, 'exception' => $e::class]);

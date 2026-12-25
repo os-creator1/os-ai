@@ -29,7 +29,14 @@ final class BulkRuns
         $clients = app(BulkPrepare::class)->named($actor, $agency, $operation, $uids);
         $run = (string) Str::uuid();
         Cache::put(self::key($agency, $run), ['operation' => $operation, 'clients' => $clients, 'input' => $input], now()->addHours(self::KEEP_HOURS));
+        // Worked out once here, not again by every job.
+        $duplicates = $operation === 'description' ? app(BulkPrepare::class)->duplicates($agency) : [];
         foreach (array_keys($clients) as $uid) {
+            if (isset($duplicates[$uid])) {
+                $this->finished((int) $agency->id, $run, (string) $uid, ['status' => 'skipped', 'note' => $duplicates[$uid], 'tasks' => []]);
+
+                continue;
+            }
             PrepareGoogleForClient::dispatch($run, (int) $agency->id, (int) $actor->id, $operation, (string) $uid, $args);
         }
 

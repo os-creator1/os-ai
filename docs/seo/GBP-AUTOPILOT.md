@@ -244,7 +244,7 @@ must match exactly). Consent screen published for that scope.
 
 **5. Scheduler and workers.** Forge's scheduler must run `php artisan schedule:run` every minute, and a queue worker
 must be running and must include the `automation` queue (one job per client for several-client preparation and
-refreshes). Used here: `ProcessGbpPublishing` (10 minutes), `agency-seo:run plan` (hourly), `sweep` (5 minutes),
+refreshes; `config/horizon.php` does not list it, so a Horizon worker would not process it). Used here: `ProcessGbpPublishing` (10 minutes), `agency-seo:run plan` (hourly), `sweep` (5 minutes),
 `notices` (hourly at :41), `purge` (02:50), `deliver` (09:15).
 
 **6. One client first**

@@ -273,6 +273,22 @@ class GbpPolicyAndBulkTest extends TestCase
         $this->assertFalse($rows[0]['eligible']);
     }
 
+    public function test_a_change_whose_details_expired_cannot_be_revived_or_sent(): void
+    {
+        $this->profile->profile['regularHours'] = ['periods' => [['openDay' => 'MONDAY', 'openTime' => ['hours' => 9], 'closeDay' => 'MONDAY', 'closeTime' => ['hours' => 17]]]];
+        app(ProfileAudit::class)->run($this->client());
+        $task = $this->requestSpecial(10);
+        $task->update(['status' => TaskStatus::Failed]);
+
+        app(ProfileHistory::class)->forget((int) $this->client()->id);
+
+        $task->refresh();
+        $this->assertSame(TaskStatus::Superseded, $task->status);
+        $this->assertSame('', (string) $task->input_hash);
+        $this->expectException(ExecutionRefused::class);
+        app(ProfileWriter::class)->apply($task, $this->client());
+    }
+
     private function requestSpecial(int $days): AgencySeoTask
     {
         return app(ChangeRequests::class)->request($this->ctx['agencyOwner']->user, $this->agency(), $this->client(), 'special_hours',

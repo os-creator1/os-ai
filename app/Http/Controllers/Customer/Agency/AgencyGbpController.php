@@ -165,6 +165,12 @@ class AgencyGbpController extends Controller
                     throw new ExecutionRefused('Record how the clients agreed (who, when, and where it is kept).');
                 }
             }
+            // Checked for everyone before anything changes, so it is all of them or none.
+            $unconnected = $operations === [] ? [] : array_filter($businesses, fn (Business $b): bool => ! Authorizations::connected((int) $b->id));
+            if ($unconnected !== []) {
+                throw new ExecutionRefused('Nothing was changed. Connect and verify the Google profile first, or untick: '
+                    .implode(', ', array_map(fn (Business $b): string => (string) $b->name, $unconnected)).'.');
+            }
             foreach ($businesses as $business) {
                 $this->setMode($agency, $business, $input['mode']);
                 foreach ($operations as $operation) {

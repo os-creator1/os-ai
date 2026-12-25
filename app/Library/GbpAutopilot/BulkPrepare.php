@@ -69,26 +69,17 @@ final class BulkPrepare
      * @param  array<string, mixed>  $args
      * @return list<array{uid: string, name: string, eligible: bool, line: string}>
      */
-    public function preview(User $actor, Workspace $agency, string $operation, array $uids, array $args): array
+    public function preview(User $actor, Workspace $agency, string $operation, array $uids, array $args, bool $duplicatesChecked = false): array
     {
         $this->authorize($actor, $agency, $operation);
         $rows = [];
-        // Compared across all the agency's clients, so asking one at a time gives the same answer as asking for all.
-        $seen = [];
-        if ($operation === 'description') {
-            foreach ($this->board->businesses($agency) as $other) {
-                $seen[$this->shape($agency, $other)][] = $other;
-            }
-        }
+        $duplicates = $operation === 'description' && ! $duplicatesChecked ? $this->duplicates($agency) : [];
         foreach ($this->selected($agency, $uids) as $business) {
             $reason = $this->ineligible($agency, $business, $operation, $args);
             $line = $reason ?? $this->line($agency, $business, $operation, $args);
             // Each description must say something of its own, not another client's text under a new name.
-            if ($reason === null && $operation === 'description') {
-                $first = $seen[$this->shape($agency, $business)][0] ?? $business;
-                if ((int) $first->id !== (int) $business->id) {
-                    $reason = $line = 'Its recorded facts give the same text as '.$first->name.'. Add this business\'s own description first.';
-                }
+            if ($reason === null && isset($duplicates[$business->uid])) {
+                $reason = $line = $duplicates[$business->uid];
             }
             $rows[] = ['uid' => $business->uid, 'name' => (string) $business->name, 'eligible' => $reason === null, 'line' => $line];
         }
@@ -103,9 +94,9 @@ final class BulkPrepare
      * @param  array<string, mixed>  $args
      * @return list<array{uid: string, name: string, status: string, note: string, tasks: list<AgencySeoTask>}>
      */
-    public function run(User $actor, Workspace $agency, string $operation, array $uids, array $args): array
+    public function run(User $actor, Workspace $agency, string $operation, array $uids, array $args, bool $duplicatesChecked = false): array
     {
-        $allowed = collect($this->preview($actor, $agency, $operation, $uids, $args))->keyBy('uid');
+        $allowed = collect($this->preview($actor, $agency, $operation, $uids, $args, $duplicatesChecked))->keyBy('uid');
         $rows = [];
         foreach ($this->selected($agency, $uids) as $business) {
             $check = $allowed[$business->uid];
@@ -126,6 +117,27 @@ final class BulkPrepare
         }
 
         return $rows;
+    }
+
+    /**
+     * Clients whose recorded facts would give the same description as an earlier client. Compared across all of them,
+     * so asking one at a time gives the same answer as asking for all.
+     *
+     * @return array<string, string> uid => why it is left out
+     */
+    public function duplicates(Workspace $agency): array
+    {
+        $first = [];
+        $out = [];
+        foreach ($this->board->businesses($agency) as $business) {
+            $shape = $this->shape($agency, $business);
+            if (isset($first[$shape])) {
+                $out[$business->uid] = 'Its recorded facts give the same text as '.$first[$shape].'. Add this business\'s own description first.';
+            }
+            $first[$shape] ??= (string) $business->name;
+        }
+
+        return $out;
     }
 
     private function shape(Workspace $agency, Business $business): string

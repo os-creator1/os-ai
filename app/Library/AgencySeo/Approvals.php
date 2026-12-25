@@ -111,7 +111,7 @@ final class Approvals
     {
         $approved = 0;
         $refused = [];
-        foreach (array_slice($items, 0, 100) as $item) {
+        foreach (array_slice($items, 0, 500) as $item) {
             try {
                 $this->approve($actor, $agency, (string) ($item['uid'] ?? ''), (string) ($item['token'] ?? ''));
                 $approved++;

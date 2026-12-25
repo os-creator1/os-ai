@@ -32,6 +32,9 @@ final class ProfileWriter
         if (! self::enabled()) {
             return ['status' => TaskStatus::Blocked, 'retry' => true, 'message' => 'Approved. Google profile editing is switched off on this server (AGENCY_SEO_GBP_WRITES_ENABLED), so nothing was sent.'];
         }
+        if (! array_key_exists('value', (array) $task->payload)) {
+            throw new ExecutionRefused('The details of this change have expired. Prepare it again.');
+        }
         $result = $this->within($task, $business, GoogleOperationType::GbpProfileUpdated, fn (string $token, string $location) => $this->send($task, $token, $location));
         app(ChangeRequests::class)->applied($task, $business);
         ChangeNotices::record((int) $task->agency_workspace_id, (int) $business->id, 'task:'.$task->uid.':'.now()->timestamp, (string) $task->title);

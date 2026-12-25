@@ -75,7 +75,9 @@ final class ChangeNotices
         }
         $sent = 0;
         $context = app(AgencySeoContext::class);
-        foreach (GbpChangeNotice::query()->whereNull('sent_at')->orderBy('occurred_at')->get()->groupBy('business_id') as $businessId => $notices) {
+        foreach (GbpChangeNotice::query()->whereNull('sent_at')->orderBy('occurred_at')->get()
+            ->groupBy(fn (GbpChangeNotice $n): string => $n->business_id.':'.$n->agency_workspace_id) as $notices) {
+            $businessId = (int) $notices->first()->business_id;
             $business = Business::query()->find($businessId);
             // The agency that made the change still owes the notice after the link ends.
             $made = $notices->first()->agency_workspace_id;

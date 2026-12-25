@@ -60,6 +60,11 @@ final class Authorizations
             && (int) self::profileOf((int) $grant->business_id) === (int) $grant->business_google_location_id;
     }
 
+    public static function connected(int $businessId): bool
+    {
+        return self::profileOf($businessId) !== null;
+    }
+
     private static function profileOf(int $businessId): ?int
     {
         return BusinessGoogleLocation::query()->where('business_id', $businessId)->where('has_voice_of_merchant', true)->orderBy('id')->value('id');

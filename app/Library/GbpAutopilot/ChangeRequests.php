@@ -79,7 +79,7 @@ final class ChangeRequests
         }
         // What was already asked for and not yet sent is kept: a second request adds to it, it does not replace it.
         $unsent = $existing !== null && in_array($existing->status, [TaskStatus::AwaitingApproval, TaskStatus::Approved, TaskStatus::Blocked, TaskStatus::Snoozed], true);
-        $asked = $restoreOf === null ? $this->combine($field, $unsent ? ($existing->payload['asked'] ?? null) : null, $input) : null;
+        $asked = $restoreOf === null ? $this->combine($business, $field, $unsent ? ($existing->payload['asked'] ?? null) : null, $input) : null;
         [$value, $expected, $current, $proposed] = $restoreOf !== null
             ? $this->restored($field, $input, $profile)
             : $this->prepared($business, $field, $asked, $profile, $audit);
@@ -113,7 +113,7 @@ final class ChangeRequests
     }
 
     /** Later entries win for the same date, day, attribute or service; dates already past fall away. */
-    private function combine(string $field, mixed $earlier, mixed $input): mixed
+    private function combine(Business $business, string $field, mixed $earlier, mixed $input): mixed
     {
         if (! in_array($field, self::COMBINED, true)) {
             return $input;
@@ -128,7 +128,10 @@ final class ChangeRequests
         }
         if ($field === 'special_hours') {
             $keys = array_column((array) $input, 'date');
-            $rows = array_filter($rows, fn (array $r): bool => in_array($r['date'] ?? '', $keys, true) || ($r['date'] ?? '') > now()->subDay()->toDateString());
+            $rows = array_filter($rows, fn (array $r): bool => in_array($r['date'] ?? '', $keys, true) || ($r['date'] ?? '') >= now((string) ($business->timezone ?: 'UTC'))->toDateString());
+        }
+        if ($field === 'service_descriptions' && count($rows) > 30) {
+            throw new ExecutionRefused('That makes more than 30 service descriptions waiting. Approve the waiting ones first.');
         }
 
         return array_values($rows);

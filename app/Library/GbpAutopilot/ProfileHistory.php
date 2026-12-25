@@ -20,6 +20,9 @@ use Illuminate\Support\Str;
  */
 final class ProfileHistory
 {
+    /** Tasks other than profile changes whose "current" value is something read from Google. */
+    public const GOOGLE_RULES = ['REV-REPLY', 'GBP-DUPLICATE', 'DATA-CONSISTENCY', 'GBP-PHOTOS'];
+
     /** field => label. */
     public const FIELDS = [
         'title' => 'Business name', 'description' => 'Description', 'primary_category' => 'Primary category',
@@ -145,6 +148,7 @@ final class ProfileHistory
         // Review ratings, and the copy of the review shown beside a waiting reply.
         $removed += \App\Models\GbpPublishItem::query()->whereNotNull('review_rating')->where('created_at', '<', $cutoff)->update(['review_rating' => null]);
         $removed += AgencySeoTask::query()->where('rule_id', 'REV-REPLY')->where('created_at', '<', $cutoff)->whereNotNull('current_value')->update(['current_value' => null]);
+        $removed += AgencySeoTask::query()->whereIn('rule_id', self::GOOGLE_RULES)->where('updated_at', '<', $copies)->whereNotNull('current_value')->update(['current_value' => null]);
 
         return $removed;
     }
@@ -157,7 +161,7 @@ final class ProfileHistory
         DB::table('agency_seo_gbp_audits')->where('business_id', $businessId)->delete();
         \App\Models\GbpPublishItem::query()->where('business_id', $businessId)->update(['review_excerpt' => null, 'review_rating' => null]);
         $this->strip(AgencySeoTask::query()->where('business_id', $businessId)->where('action_type', 'gbp_profile'));
-        AgencySeoTask::query()->where('business_id', $businessId)->where(fn ($q) => $q->where('action_type', 'gbp_item')->orWhere('rule_id', 'REV-REPLY'))
+        AgencySeoTask::query()->where('business_id', $businessId)->where(fn ($q) => $q->where('action_type', 'gbp_item')->orWhereIn('rule_id', self::GOOGLE_RULES))
             ->update(['current_value' => null, 'rollback' => null]);
         $this->stripTimeline(AgencySeoActivity::query()->where('business_id', $businessId));
         \App\Models\GbpAutopilotAuthorization::query()->where('business_id', $businessId)->whereNull('revoked_at')->update(['revoked_at' => now()]);
@@ -167,7 +171,8 @@ final class ProfileHistory
     private function strip(\Illuminate\Database\Eloquent\Builder $tasks): int
     {
         $count = 0;
-        foreach ($tasks->get() as $task) {
+        // One being sent right now is left alone; the next purge takes it.
+        foreach ($tasks->where('status', '!=', TaskStatus::Executing->value)->get() as $task) {
             $payload = (array) $task->payload;
             if (! isset($task->current_value) && ! isset($task->rollback) && ! isset($task->proposed_value) && ! isset($payload['value'])) {
                 continue;
@@ -182,9 +187,11 @@ final class ProfileHistory
 
                 continue;
             }
+            // Withdrawn or failed ones cannot be revived empty: the blank hash makes the planner write them afresh.
+            $status = $waiting || $task->status === TaskStatus::Failed ? TaskStatus::Superseded : $task->status;
             $task->update(['current_value' => null, 'rollback' => null, 'proposed_value' => null,
                 'payload' => array_diff_key($payload, ['value' => 1, 'asked' => 1, 'expected_link' => 1]),
-                'status' => $waiting ? TaskStatus::Superseded : $task->status]);
+                'status' => $status] + ($status === TaskStatus::Superseded ? ['input_hash' => ''] : []));
             $count++;
         }
 
@@ -194,7 +201,7 @@ final class ProfileHistory
     private function stripTimeline(\Illuminate\Database\Eloquent\Builder $entries): int
     {
         return $entries->where(fn ($q) => $q->whereNotNull('old_value')->orWhereNotNull('new_value'))
-            ->whereIn('task_id', AgencySeoTask::query()->select('id')->where(fn ($q) => $q->where('action_type', 'gbp_profile')->orWhere('rule_id', 'REV-REPLY')))
+            ->whereIn('task_id', AgencySeoTask::query()->select('id')->where(fn ($q) => $q->where('action_type', 'gbp_profile')->orWhereIn('rule_id', self::GOOGLE_RULES)))
             ->toBase()->update(['old_value' => null, 'new_value' => null]);
     }
 }
