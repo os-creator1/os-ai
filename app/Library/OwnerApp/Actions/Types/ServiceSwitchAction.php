@@ -65,7 +65,7 @@ class ServiceSwitchAction extends WorkspaceAction
             warnings: $off ? [match ($service) {
                 ServiceSwitches::CALLING => 'People on this account cannot place or receive calls in MotionGrove.',
                 ServiceSwitches::SMS => 'Texts, campaigns and automated messages from this account stop. They are not queued for later.',
-                ServiceSwitches::EMAIL => 'Email this account sends to its contacts stops. Sign-in and billing email is not affected.',
+                ServiceSwitches::EMAIL => 'Email this account sends to its contacts stops, including appointment and document email. Payment receipts, sign-in and billing email are not affected.',
                 ServiceSwitches::AI => 'Every AI feature on this account stops working.',
             }] : [],
             state: ['block' => $current === null ? null : [$current->expires_at?->getTimestamp()]],

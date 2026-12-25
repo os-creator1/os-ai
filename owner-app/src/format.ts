@@ -8,6 +8,13 @@ function group(n: number, decimals: number): string {
   return (n < 0 ? '-' : '') + whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + (frac ? `.${frac}` : '');
 }
 
+/** yyyy-mm-dd of an instant as the phone's own calendar shows it. */
+export function localDate(iso: string): string {
+  const d = new Date(iso);
+  const two = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+}
+
 export function money(minor: number, currency: string): string {
   const zero = ZERO_DECIMAL.includes(currency);
   const amount = group(zero ? minor : minor / 100, zero ? 0 : 2);

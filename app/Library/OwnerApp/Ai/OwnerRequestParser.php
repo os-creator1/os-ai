@@ -52,7 +52,8 @@ class OwnerRequestParser
 
         if (preg_match('/\btrials?\b/i', $text) && preg_match('/\b(expir\w*|end(s|ing)?)\b/i', $text)) {
             $days = match (true) {
-                (bool) preg_match('/\b(today|tomorrow)\b/i', $text) => 1,
+                (bool) preg_match('/\btoday\b/i', $text) => 0,
+                (bool) preg_match('/\btomorrow\b/i', $text) => 1,
                 (bool) preg_match('/(\d{1,3}) days?/i', $text, $m) => (int) $m[1],
                 (bool) preg_match('/\bmonth\b/i', $text) => 30,
                 default => 7,

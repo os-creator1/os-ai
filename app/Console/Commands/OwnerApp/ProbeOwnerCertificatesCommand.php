@@ -27,8 +27,11 @@ class ProbeOwnerCertificatesCommand extends Command
         WebsiteDomain::query()->where('status', WebsiteDomainStatus::Active->value)->orderBy('id')
             ->each(function (WebsiteDomain $domain) use ($probe, &$checked): void {
                 $expiry = $probe->expiry((string) $domain->domain);
+                // A lapsed certificate fails the handshake, so keep the past date: it must stay "expired", not "unknown".
+                $known = DB::table('owner_domain_certificates')->where('website_domain_id', $domain->id)->value('expires_at');
+                $lapsed = $expiry === null && $known !== null && \Illuminate\Support\Carbon::parse($known)->isPast();
                 DB::table('owner_domain_certificates')->updateOrInsert(['website_domain_id' => $domain->id],
-                    ['expires_at' => $expiry, 'checked_at' => now(), 'error' => $expiry === null ? 'unreachable_or_invalid' : null]);
+                    ['expires_at' => $lapsed ? $known : $expiry, 'checked_at' => now(), 'error' => $expiry === null ? 'unreachable_or_invalid' : null]);
                 $checked++;
             });
 

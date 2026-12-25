@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { api } from '../api';
 import { Badge, Button, Card, Chips, Empty, Field, Notice, Row, Screen, T } from '../components/ui';
-import { when, words } from '../format';
+import { localDate, when, words } from '../format';
 import { useLoad } from '../useLoad';
 
 export function AnnouncementsScreen({ navigation }: any) {
@@ -59,7 +59,7 @@ export function AnnouncementEditScreen({ navigation, route }: any) {
       setTitle(a.title); setBody(a.body); setSeverity(a.severity); setChannels(a.channels); setStatus(a.status);
       setKind(a.audience.kind); setTiers(a.audience.tiers ?? []);
       setRefs((a.audience.refs ?? []).map((r: string) => ({ uid: r, label: r })));
-      setExpires(a.expires_at ? a.expires_at.slice(0, 10) : '');
+      setExpires(a.expires_at ? localDate(a.expires_at) : '');
       setDelivery(a.delivery ?? []);
     }, (e) => setMessage({ text: e.message, tone: 'bad' }));
   }, [route.params?.uid]);
@@ -87,8 +87,9 @@ export function AnnouncementEditScreen({ navigation, route }: any) {
     const payload = { title, body, severity, channels, audience, expires_at: expires ? new Date(`${expires}T23:59:00`).toISOString() : null };
     const saved = await api.request<any>(uid ? `announcements/${uid}` : 'announcements', { method: uid ? 'PUT' : 'POST', body: payload });
     setUid(saved.uid);
+    setStatus(saved.status);
     setDirty(false);
-    setMessage({ text: 'Draft saved. Nothing has been sent.', tone: 'ok' });
+    setMessage({ text: status === 'scheduled' ? 'Saved as a draft. Review and schedule it again; the old schedule is cancelled.' : 'Draft saved. Nothing has been sent.', tone: 'ok' });
   });
 
   return (

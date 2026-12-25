@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
 import { Card, Chips, Notice, Row, Screen, T } from '../components/ui';
-import { when, words } from '../format';
+import { money, when, words } from '../format';
 import { useLoad } from '../useLoad';
 
 const PLANS = [{ value: 'core', label: 'Core' }, { value: 'growth', label: 'Growth' }, { value: 'agency', label: 'Agency' }] as const;
 
 /** Stripe amounts arrive in minor units; a missing amount is said to be missing, never shown as zero. */
 const amount = (m: { amount_minor: number; currency: string | null } | null) =>
-  m === null ? 'Not available' : `${(m.amount_minor / 100).toFixed(2)} ${m.currency ?? ''}`;
+  m === null ? 'Not available' : money(m.amount_minor, (m.currency ?? '').toUpperCase());
 
 export function PlanPreviewScreen({ route }: any) {
   const { uid, name } = route.params;

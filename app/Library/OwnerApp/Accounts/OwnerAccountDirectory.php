@@ -51,12 +51,15 @@ class OwnerAccountDirectory
 
         match ($filter) {
             'trials' => $assigned(fn ($q) => $activeTrial($q)->where('trial_ends_at', '>', now())),
-            // days=1 means "tomorrow" in the owner's own timezone; days=N means within the next N days from now.
+            // days=0 is the rest of today and days=1 "tomorrow", both in the owner's own timezone; days=N means within
+            // the next N days from now.
             'trial_expiring' => $assigned(function ($q) use ($activeTrial, $params, $tz) {
-                $days = max(1, (int) ($params['days'] ?? 7));
+                $days = max(0, (int) ($params['days'] ?? 7));
                 $activeTrial($q);
 
-                if ($days === 1) {
+                if ($days === 0) {
+                    $q->whereBetween('trial_ends_at', [now(), CarbonImmutable::now($tz)->endOfDay()->utc()]);
+                } elseif ($days === 1) {
                     $start = CarbonImmutable::now($tz)->addDay()->startOfDay();
                     $q->whereBetween('trial_ends_at', [$start->utc(), $start->endOfDay()->utc()]);
                 } else {

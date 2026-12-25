@@ -43,7 +43,11 @@ class OwnerAssistant implements OwnerIntentInterpreter
             'service' => $this->change($intent, $context, 'owner_set_service',
                 ['service' => $intent['target'], 'state' => $intent['state'], 'reason' => $reason]),
             'trials_expiring' => $this->list('trial_expiring', $intent['days'], $timezone,
-                $intent['days'] === 1 ? 'Trials expiring tomorrow' : 'Trials expiring in the next ' . $intent['days'] . ' days'),
+                match ($intent['days']) {
+                    0 => 'Trials expiring today',
+                    1 => 'Trials expiring tomorrow',
+                    default => 'Trials expiring in the next ' . $intent['days'] . ' days',
+                }),
             'inactive' => $this->list('inactive', $intent['days'], $timezone, 'No sign-in for ' . $intent['days'] . ' days'),
             'revenue' => $this->revenue($intent['range'], $timezone),
             'failed_automations' => $this->failedAutomations($timezone),
@@ -104,7 +108,7 @@ class OwnerAssistant implements OwnerIntentInterpreter
             return $this->reply('Revenue ' . $label . ' is not available. ' . ($card['note'] ?? ''));
         }
 
-        $amounts = collect($card['value'])->map(fn ($minor, $currency) => number_format($minor / 100, 2) . ' ' . $currency)->implode(', ');
+        $amounts = collect($card['value'])->map(fn ($minor, $currency) => \App\Library\PlatformBilling\Offers\PlatformMoney::display((int) $minor, (string) $currency))->implode(', ');
 
         return $this->reply('Collected subscription revenue ' . $label . ': ' . ($amounts === '' ? 'nothing yet' : $amounts) . '. ' . ($card['note'] ?? ''));
     }

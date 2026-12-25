@@ -71,6 +71,11 @@ class OwnerAnnouncementController extends Controller
         $a = $this->find($uid);
         $before = $this->present($a);
         $a = $this->announcements->update($a, $this->input($request) + ['publish_at' => $a->publish_at?->toIso8601String()]);
+
+        // What was approved for sending is not what is there now: it goes back to draft until confirmed again.
+        if ($a->status === \App\Enums\PlatformOwner\PlatformAnnouncementStatus::Scheduled) {
+            $a->forceFill(['status' => PlatformAnnouncement::STATUS_DRAFT])->save();
+        }
         $this->audit->record((int) $request->user()->id, 'owner_app.announcement_updated', 'announcement', $a->uid, 'Edited announcement "' . $a->title . '"',
             null, ['before' => $before, 'after' => $this->present($a)]);
 

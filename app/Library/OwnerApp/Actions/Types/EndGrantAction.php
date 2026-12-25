@@ -44,6 +44,10 @@ class EndGrantAction implements OwnerAction
             throw new OwnerAppException('refused', 'It has already ended.');
         }
 
+        if ($this->grants->waitsForActiveAccount($grant)) {
+            throw new OwnerAppException('refused', 'Restore the account first. This access ends by itself once the account is active.');
+        }
+
         return new ActionPlan(
             title: 'End temporary access for ' . $grant->workspace?->name,
             lines: [['label' => 'Access', 'value' => $grant->label], ['label' => 'Would end', 'value' => $grant->expires_at->toDayDateTimeString() . ' UTC']],

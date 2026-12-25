@@ -7,6 +7,7 @@ use App\Enums\Entitlement\WorkspaceEntitlementOverrideState as State;
 use App\Library\Entitlement\EntitlementManager;
 use App\Library\PlatformOwner\PlatformAdminAuditLog;
 use App\Models\OwnerApp\OwnerTemporaryGrant;
+use App\Models\User;
 use App\Models\Workspace;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -71,8 +72,15 @@ class TemporaryGrants
             }
 
             $workspace = Workspace::query()->findOrFail($locked->workspace_id);
-            // The writes are attributed to the administrator who created the grant (or who ends it early).
-            $actor = $actorId ?? (int) $locked->actor_user_id;
+            // A suspended or inactive account cannot have its trial, grace or lock put back. The grant stays recorded
+            // and ends on the first sweep after the account is active again; it cannot be used meanwhile.
+            if ($locked->kind === self::COMPLIMENTARY && $this->needsActiveAccount($workspace, $locked->changes)) {
+                return false;
+            }
+
+            // The writes are attributed to whoever ends it early, else the administrator who created it, else (if that
+            // person is no longer an administrator) another administrator.
+            $actor = $actorId ?? $this->administrator((int) $locked->actor_user_id);
             $notes = $locked->kind === self::COMPLIMENTARY
                 ? $this->endComplimentary($workspace, $locked->changes, $actor)
                 : $this->endOverrides($workspace, $locked->changes, $actor);
@@ -83,6 +91,31 @@ class TemporaryGrants
 
             return true;
         });
+    }
+
+    public function waitsForActiveAccount(OwnerTemporaryGrant $grant): bool
+    {
+        return $grant->kind === self::COMPLIMENTARY
+            && $this->needsActiveAccount(Workspace::query()->findOrFail($grant->workspace_id), $grant->changes);
+    }
+
+    private function needsActiveAccount(Workspace $workspace, array $changes): bool
+    {
+        $summary = $this->entitlements->getWorkspaceEntitlementSummary($workspace);
+        $previous = $changes['previous'] ?? [];
+        $restoresLifecycle = ($previous['locked'] ?? false) || ($previous['grace'] ?? false)
+            || ! ($previous['assigned'] ?? true) || ($previous['trial_ends_at'] ?? null) !== null;
+
+        return $restoresLifecycle && $summary->isComplimentary && $summary->status?->value !== 'active';
+    }
+
+    private function administrator(int $preferred): int
+    {
+        if (User::query()->whereKey($preferred)->where('is_admin', true)->exists()) {
+            return $preferred;
+        }
+
+        return (int) (User::query()->where('is_admin', true)->orderBy('id')->value('id') ?? $preferred);
     }
 
     /** The scheduler sweep. One failing grant is logged and does not stop the others. */

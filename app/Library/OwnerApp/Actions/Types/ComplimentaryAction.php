@@ -53,6 +53,11 @@ class ComplimentaryAction extends WorkspaceAction
             throw new OwnerAppException('refused', 'This account already has complimentary access.');
         }
 
+        // Removed elsewhere but still recorded: its end date would later take away the new grant.
+        if ($grant && $this->grants->hasActiveComplimentary($workspace->id)) {
+            throw new OwnerAppException('refused', 'A temporary complimentary grant is still recorded. End it under Temporary access first.');
+        }
+
         if (! $grant && ! $summary->isComplimentary) {
             throw new OwnerAppException('refused', 'This account does not have complimentary access.');
         }

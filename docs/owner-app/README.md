@@ -143,8 +143,9 @@ Also: business insights (attention list, trials to follow up, broken integration
 operational issues), a read-only Stripe plan change preview, and an assistant.
 
 **Service switches** are operator controls, not plan features: on unless switched off, enforced in the calling, SMS,
-email and AI execution services. A switched-off service refuses; nothing is queued for later. Sign-in and billing
-email is never affected.
+email and AI execution services. A switched-off service refuses; nothing is queued for later. Email covers messages to
+contacts, including appointment, document and agency report email; payment receipts, sign-in and billing email are not
+affected.
 
 **Assistant**: reads common requests itself (grant days, enable or disable a module or service, trials expiring,
 inactive accounts, revenue, failed automations, draft an announcement). It answers from the platform's records and
