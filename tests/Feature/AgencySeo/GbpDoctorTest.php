@@ -20,6 +20,7 @@ class GbpDoctorTest extends TestCase
     {
         parent::setUp();
         $this->setUpGbp();
+        \Illuminate\Support\Facades\Cache::put(\App\Library\GbpAutopilot\Doctor::HEARTBEAT, now()->timestamp);
         config(['queue.default' => 'database',
             'services.google_business_profile.client_id' => 'SECRET-ID', 'services.google_business_profile.client_secret' => 'SECRET-VALUE',
             'services.google_business_profile.redirect' => route(\App\Library\GoogleBusinessProfile\GoogleBusinessProfileOAuthConfig::CALLBACK_ROUTE)]);

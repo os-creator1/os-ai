@@ -67,7 +67,7 @@ for the project owner, a person's click for everyone else.** This is our reading
 | Manual (advice only) | Yes | Yes | Yes |
 | Assisted: prepare, a person approves each item, it is sent | Yes | Yes | Yes (question 2 below) |
 | Several clients at once (prepare only) | Yes | Not applicable | Yes |
-| Assistant in chat (prepare only) | Yes | No | Yes |
+| Assistant in chat (prepare only) | Yes | Yes, their own business only | Yes |
 | Autopilot (sends without a per-item click) | Yes, once your agency workspace is listed, with each client's written authorization | **No**, unless it is your own business and its workspace is listed | **No** |
 | Change notices to the business | Required | Sent to its owner | Required |
 

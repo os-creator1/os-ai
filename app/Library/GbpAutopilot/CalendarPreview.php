@@ -86,8 +86,16 @@ final class CalendarPreview
 
         $planned = AgencySeoContent::query()->where('agency_workspace_id', $agency->id)->where('business_id', $business->id)
             ->where('type', 'gbp_post')->whereBetween('scheduled_for', [$today, $until])->orderBy('scheduled_for')->get();
+        $queued = GbpPublishItem::query()->where('business_id', $business->id)
+            ->whereIn('uid', $planned->pluck('published_ref')->filter()->map(fn ($ref): string => substr((string) $ref, 4)))->pluck('status', 'uid');
+        $state = fn (AgencySeoContent $c): string => match ($queued[substr((string) $c->published_ref, 4)] ?? null) {
+            GbpPublishItem::STATUS_PUBLISHED => 'Published',
+            GbpPublishItem::STATUS_APPROVED, GbpPublishItem::STATUS_SENDING => 'Approved, waiting to go out',
+            GbpPublishItem::STATUS_FAILED => 'Failed',
+            default => 'Drafted',
+        };
         $rows = $planned->map(fn (AgencySeoContent $c): array => $row(Carbon::parse($c->scheduled_for)->toDateString(), (string) $c->body,
-            isset($c->meta['asset_id']) ? (int) $c->meta['asset_id'] : null, $c->published_ref ? 'Approved or sent' : 'Drafted'))->all();
+            isset($c->meta['asset_id']) ? (int) $c->meta['asset_id'] : null, $state($c)))->all();
 
         $recent = AgencySeoContent::query()->where('business_id', $business->id)->where('type', 'gbp_post')
             ->where('scheduled_for', '>=', now()->subDays(ContentCalendar::NO_REPEAT_DAYS)->toDateString())->pluck('body')->all();

@@ -177,7 +177,7 @@ final class GbpPublisher
             }
 
             try {
-                $published += $this->publishForBinding($binding, $now);
+                $published += $this->publishForBinding($binding, $now, $stop);
             } catch (Throwable $exception) {
                 Log::warning('GBP publishing failed for one location; continuing with the rest.', [
                     'business_google_location_id' => $binding->id,
@@ -196,7 +196,7 @@ final class GbpPublisher
             ->update(['review_excerpt' => null, 'updated_at' => now()]);
     }
 
-    private function publishForBinding(BusinessGoogleLocation $binding, Carbon $now): int
+    private function publishForBinding(BusinessGoogleLocation $binding, Carbon $now, float $stop): int
     {
         // The managing agency's emergency or client pause holds approved items in the queue.
         $owner = Business::query()->find($binding->business_id);
@@ -224,6 +224,10 @@ final class GbpPublisher
         $reviews = null;
 
         foreach ($items as $item) {
+            // Never start a send that the worker's timeout could cut off; the rest goes next run.
+            if (microtime(true) >= $stop) {
+                break;
+            }
             // A reply replaces whatever is there, so a review someone has since answered on Google is left alone.
             if ($item->kind === GbpPublishItem::KIND_REVIEW_REPLY) {
                 $reviews ??= collect($this->recentReviews($binding, 50))->keyBy('resourceName');

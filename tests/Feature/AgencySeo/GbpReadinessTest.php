@@ -100,4 +100,25 @@ class GbpReadinessTest extends TestCase
         $this->get($route('preview').'?reviews=1')->assertOk();
         $this->assertSame([], $this->publishing->writes());
     }
+
+    public function test_nothing_is_promised_that_would_not_happen(): void
+    {
+        $this->item(['status' => GbpPublishItem::STATUS_APPROVED, 'approved_at' => now(), 'approved_by_user_id' => $this->ctx['agencyOwner']->user_id]);
+        config(['google_business_profile.publishing.enabled' => false]);
+        $this->assertSame('Nothing: publishing is switched off on this server.', app(Readiness::class)->for($this->agency(), $this->client())['next']);
+
+        config(['google_business_profile.publishing.enabled' => true]);
+        $this->mode(GbpSettings::MANUAL);
+        $this->assertStringContainsString('Manual mode sends nothing', app(Readiness::class)->for($this->agency(), $this->client())['next']);
+    }
+
+    public function test_review_text_expires_while_publishing_is_off(): void
+    {
+        config(['google_business_profile.publishing.enabled' => false]);
+        $item = $this->item(['review_excerpt' => 'Old words', 'review_text_expires_at' => now()->subDay()]);
+
+        $this->artisan('agency-seo:run purge')->assertSuccessful();
+
+        $this->assertNull($item->fresh()->review_excerpt);
+    }
 }

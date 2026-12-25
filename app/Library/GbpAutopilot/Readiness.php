@@ -3,9 +3,12 @@
 namespace App\Library\GbpAutopilot;
 
 use App\Enums\GoogleBusinessProfile\GoogleConnectionProduct;
+use App\Enums\GoogleBusinessProfile\GoogleConnectionState;
 use App\Library\AgencySeo\AgencySeoContext;
 use App\Library\AgencySeo\ClientFacts;
 use App\Library\AgencySeo\Gbp\ProfileAudit;
+use App\Library\AgencySeo\Permissions;
+use App\Library\GbpPublishing\GbpPublisher;
 use App\Models\AgencySeoContent;
 use App\Models\Business;
 use App\Models\BusinessGoogleConnection;
@@ -29,7 +32,14 @@ final class Readiness
         $title = (string) (ProfileAudit::latest((int) $business->id)['profile']['title'] ?? '');
         $facts = $this->facts->gather($business);
         $mode = GbpSettings::mode((int) $agency->id, (int) $business->id);
-        $granted = array_values(array_filter(array_keys(Authorizations::OPERATIONS), fn (string $op): bool => $this->authorizations->active($agency, $business, $op) !== null));
+        // Only authorizations that would hold at the moment of sending, and are not switched off by a permission.
+        $context = app(AgencySeoContext::class);
+        $granted = array_values(array_filter(array_keys(Authorizations::OPERATIONS), function (string $op) use ($agency, $business, $context): bool {
+            $grant = $this->authorizations->active($agency, $business, $op);
+
+            return $grant !== null && $this->authorizations->stands((int) $grant->id, $business)
+                && ($op === 'photo' || $context->decision((int) $agency->id, (int) $business->id, $op === 'post' ? 'gbp_post' : 'review_reply') !== Permissions::DISABLED);
+        }));
         $photos = MediaRights::photos($business)->filter(fn ($a): bool => MediaRights::decision((int) $business->id, (int) $a->id)?->decision === 'approved')->count();
         $options = GbpSettings::options((int) $agency->id, (int) $business->id);
         $address = ChangeNotices::address((int) $agency->id, $business);
@@ -41,9 +51,12 @@ final class Readiness
             $step('Google account connected', (bool) $connection?->isActive(), $connection?->isActive() ? 'Signed in.' : 'The business owner signs in with Google.'),
             $step('Business selected', $binding !== null, $binding === null ? 'Choose the matching Google location.' : ($title !== '' ? 'Google shows "'.$title.'".' : 'Location chosen; not read yet.')),
             $step('Profile verified', (bool) $binding?->has_voice_of_merchant, $binding?->has_voice_of_merchant ? 'Google accepts changes.' : 'Finish verification on Google.'),
-            $step('Authorization', $mode !== GbpSettings::AUTOPILOT ? true : $granted !== [],
-                $mode !== GbpSettings::AUTOPILOT ? ucfirst($mode).' mode: you approve each item, so no standing authorization is needed.'
-                    : ($granted === [] ? 'Authorize posts, photos or review replies.' : 'Authorized: '.implode(', ', str_replace('_', ' ', $granted)).'.')),
+            $step('Authorization', $mode !== GbpSettings::AUTOPILOT || $granted !== [], match (true) {
+                $mode === GbpSettings::MANUAL => 'Manual mode: advice only, nothing is sent to Google.',
+                $mode !== GbpSettings::AUTOPILOT => 'Assisted mode: you approve each item, so no standing authorization is needed.',
+                $granted === [] => 'Authorize posts, photos or review replies.',
+                default => 'Authorized: '.implode(', ', str_replace('_', ' ', $granted)).'.',
+            }),
             $step('Service information', $facts['services'] !== [], $facts['services'] === [] ? 'Add at least one service.' : count($facts['services']).' recorded.'),
             $step('Business location', $city !== '', $city !== '' ? $city.($business->timezone ? ' ('.$business->timezone.')' : '') : 'Add the town or city.'),
             $step('Website', str_starts_with($site, 'https://'), str_starts_with($site, 'https://') ? $site : 'No https website: posts offer "Call now" instead.'),
@@ -69,10 +82,21 @@ final class Readiness
 
     private function next(Workspace $agency, Business $business): string
     {
-        if (app(AgencySeoContext::class)->paused((int) $agency->id, (int) $business->id)) {
-            return 'Nothing: automation is paused.';
+        $context = app(AgencySeoContext::class);
+        $binding = BusinessGoogleLocation::query()->where('business_id', $business->id)->where('has_voice_of_merchant', true)
+            ->whereHas('connection', fn ($q) => $q->where('state', GoogleConnectionState::Active->value))->exists();
+        $why = match (true) {
+            $context->paused((int) $agency->id, (int) $business->id) => 'automation is paused.',
+            GbpSettings::mode((int) $agency->id, (int) $business->id) === GbpSettings::MANUAL => 'Manual mode sends nothing to Google.',
+            ! GbpPublisher::enabled() => 'publishing is switched off on this server.',
+            ! $binding => 'there is no connected, verified Google location.',
+            default => null,
+        };
+        if ($why !== null) {
+            return 'Nothing: '.$why;
         }
-        $waiting = GbpPublishItem::query()->where('business_id', $business->id)->where('status', GbpPublishItem::STATUS_APPROVED)->count();
+        $waiting = GbpPublishItem::query()->where('business_id', $business->id)->where('status', GbpPublishItem::STATUS_APPROVED)->get()
+            ->filter(fn (GbpPublishItem $item): bool => $context->maySend($item, $business))->count();
         if ($waiting > 0) {
             return $waiting.' approved '.($waiting === 1 ? 'item goes' : 'items go').' out on the next publishing run (every 10 minutes).';
         }

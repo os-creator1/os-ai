@@ -2,11 +2,13 @@
 
 namespace App\Library\GbpAutopilot;
 
+use App\Jobs\GoogleBusinessProfile\SweepGoogleBusinessProfileRefreshes;
 use App\Library\GbpPublishing\GbpPublisher;
 use App\Library\GoogleBusinessProfile\GoogleBusinessProfileOAuthConfig;
 use App\Models\GbpPublishItem;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -18,6 +20,11 @@ final class Doctor
     /** Scheduled work that must be registered; matched against each event's command or job name. */
     private const SCHEDULED = ['queue:work', 'ProcessGbpPublishing', 'PurgeExpiredGoogleBusinessProfileMirrors',
         'agency-seo:run plan', 'agency-seo:run sweep', 'agency-seo:run purge', 'agency-seo:run notices'];
+
+    /** Written by the scheduler every minute (app/Console/Kernel.php). */
+    public const HEARTBEAT = 'gbp:scheduler-heartbeat';
+
+    private const QUEUES = ['automation', 'default', 'batch'];
 
     public function __construct(private readonly GoogleBusinessProfileOAuthConfig $oauth) {}
 
@@ -57,7 +64,8 @@ final class Doctor
             $on('Autopilot', Authorizations::enabled(), 'Everyone approves each item'),
             ['Autopilot workspaces', $known < count($owners) ? 'PROBLEM' : ($owners === [] ? 'OFF' : 'OK'),
                 $owners === [] ? 'None listed: nobody can use Autopilot' : $known.' of '.count($owners).' listed workspaces exist'],
-            $on('Change notices', ChangeNotices::enabled(), 'Required before Autopilot runs'),
+            Authorizations::enabled() && ! ChangeNotices::enabled() ? ['Change notices', 'PROBLEM', 'Autopilot is on but runs nothing without them']
+                : $on('Change notices', ChangeNotices::enabled(), 'Required before Autopilot runs'),
             $on('AI actions', (bool) config('gbp_autopilot.ai_actions.enabled'), 'The assistant cannot prepare Google work'),
             $on('Google totals in reports', (bool) config('gbp_autopilot.report.totals'), 'Off by policy'),
             $on('Google figures on public report link', (bool) config('gbp_autopilot.report.shared_link'), 'Off by policy'),
@@ -69,16 +77,21 @@ final class Doctor
         $driver = (string) config('queue.default');
         $events = collect(app(Schedule::class)->events())->map(fn ($e): string => (string) $e->command.' '.(string) $e->description);
         $missing = array_values(array_filter(self::SCHEDULED, fn (string $name): bool => ! $events->contains(fn (string $e): bool => str_contains($e, $name))));
+        $beat = Cache::get(self::HEARTBEAT);
+        $stale = $beat === null || now()->timestamp - (int) $beat > 300;
+        $tripped = (new SweepGoogleBusinessProfileRefreshes)->breakerTripped();
         $rows = [
+            ['Scheduler running', $stale ? 'PROBLEM' : 'OK', $stale ? 'No tick in the last 5 minutes (allow a few minutes after a deploy)' : 'Ticked in the last 5 minutes'],
+            ['Google circuit breaker', $tripped ? 'PROBLEM' : 'OK', $tripped ? 'Tripped: nothing is drafted or sent' : 'Not tripped'],
             ['Queue driver', $driver === 'sync' ? 'PROBLEM' : 'OK', $driver],
             ['Scheduled tasks', $missing === [] ? 'OK' : 'PROBLEM', $missing === [] ? 'All registered. Forge must run "php artisan schedule:run" every minute.' : 'Not registered: '.implode(', ', $missing)],
         ];
         if ($driver === 'database') {
             $jobs = DB::table((string) config('queue.connections.database.table', 'jobs'));
-            $waiting = (clone $jobs)->where('queue', 'automation')->count();
-            $oldest = (clone $jobs)->where('queue', 'automation')->whereNull('reserved_at')->where('available_at', '<=', now()->timestamp)->min('available_at');
+            $waiting = (clone $jobs)->whereIn('queue', self::QUEUES)->count();
+            $oldest = (clone $jobs)->whereIn('queue', self::QUEUES)->whereNull('reserved_at')->where('available_at', '<=', now()->timestamp)->min('available_at');
             $age = $oldest === null ? 0 : (int) floor((now()->timestamp - (int) $oldest) / 60);
-            $rows[] = ['Automation queue', $age > 15 ? 'PROBLEM' : 'OK', $waiting.' waiting, oldest ready one '.$age.' min'.($age > 15 ? ': no worker is taking them' : '')];
+            $rows[] = ['Job queues', $age > 15 ? 'PROBLEM' : 'OK', $waiting.' waiting, oldest ready one '.$age.' min'.($age > 15 ? ': no worker is taking them' : '')];
         }
         $failed = DB::table('failed_jobs')->where('failed_at', '>=', now()->subDay())->count();
         $rows[] = ['Failed jobs, last 24h', $failed > 0 ? 'WARN' : 'OK', (string) $failed];

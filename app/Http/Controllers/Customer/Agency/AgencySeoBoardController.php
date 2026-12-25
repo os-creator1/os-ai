@@ -83,7 +83,8 @@ class AgencySeoBoardController extends Controller
         foreach ($this->board->businesses($agency) as $business) {
             $uids = $byBusiness->get($business->id)?->pluck('uid')->all() ?? [];
 
-            if ($uids === []) {
+            // Manual mode means nothing is sent for this client, from any screen.
+            if ($uids === [] || \App\Library\GbpAutopilot\GbpSettings::mode((int) $agency->id, (int) $business->id) === \App\Library\GbpAutopilot\GbpSettings::MANUAL) {
                 continue;
             }
 

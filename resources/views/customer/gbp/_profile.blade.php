@@ -28,7 +28,7 @@
         <form method="POST" action="{{ $post('settings') }}" class="card">@csrf
             <div class="ch"><h2>Mode and writing</h2></div>
             <div class="pad">
-                <label>Mode <select class="in" name="mode">@foreach(\App\Library\GbpAutopilot\GbpSettings::MODES as $key => $label)<option value="{{ $key }}" @selected($mode === $key) @disabled($key === 'autopilot' && ! $autopilotAvailable)>{{ $label }}{{ $key === 'autopilot' && ! $autopilotAvailable ? ' (not available)' : '' }}</option>@endforeach</select></label>
+                <label>Mode <select class="in" name="mode">@foreach(\App\Library\GbpAutopilot\GbpSettings::MODES as $key => $label)<option value="{{ $key }}" @selected(($mode === 'autopilot' && ! $autopilotAvailable ? 'assisted' : $mode) === $key) @disabled($key === 'autopilot' && ! $autopilotAvailable)>{{ $label }}{{ $key === 'autopilot' && ! $autopilotAvailable ? ' (not available)' : '' }}</option>@endforeach</select></label>
                 @unless($autopilotAvailable)<p class="note">{{ \App\Library\GbpAutopilot\Authorizations::NOT_AVAILABLE }}</p>@endunless
                 <p class="note">Manual: recommendations only, nothing is sent to Google. Assisted: changes are prepared and wait for approval. Autopilot: only what is authorized below runs on its own.</p>
                 @include('customer.agency.seo._gbp-preferences', ['values' => $options, 'noticeFor' => true])

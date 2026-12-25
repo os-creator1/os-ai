@@ -87,6 +87,9 @@
 
             }
 
+            // Lets `gbp:doctor` tell whether cron is really running the schedule.
+            $schedule->call(fn () => \Illuminate\Support\Facades\Cache::put(\App\Library\GbpAutopilot\Doctor::HEARTBEAT, now()->timestamp, now()->addDay()))->everyMinute();
+
             $schedule->command('queue:work --queue=automation,default,batch --timeout=120 --tries=1 --max-time=180 --stop-when-empty')->everyMinute();
 
             // Custom domains: DNS proof -> Forge domains + certificates -> live, with per-domain backoff.

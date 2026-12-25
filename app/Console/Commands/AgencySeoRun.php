@@ -31,7 +31,9 @@ class AgencySeoRun extends Command
             'reports' => $this->done($this->reports().' monthly reports prepared.'),
             'scans' => $this->done(app(GeoSchedule::class)->runDue().' scheduled map scans bought.'),
             'deliver' => $this->done(app(ReportDelivery::class)->deliver().' reports emailed.'),
-            'purge' => $this->done(app(\App\Library\GbpAutopilot\ProfileHistory::class)->purge().' expired Google records removed.'),
+            'purge' => $this->done((app(\App\Library\GbpAutopilot\ProfileHistory::class)->purge()
+                // Also here, so review text still expires while publishing is switched off.
+                + app(\App\Library\GbpPublishing\GbpPublisher::class)->purgeReviewText()).' expired Google records removed.'),
             'notices' => $this->done($this->notices().' change notices emailed.'),
             default => self::INVALID,
         };
