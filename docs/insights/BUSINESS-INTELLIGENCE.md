@@ -160,10 +160,9 @@ first. Muted categories are left out; one row per kind of problem.
 ## AI Home (Session 6, os-creator1/os-ai#891)
 
 AI Home reads `/feed`, `/briefing` and the item controls, replacing its plain
-Growth list so nothing shows twice. Verified on a local merge with `aff2d2e`:
-the fields it draws are present. Its cards offer a link and "Ask Grove", not
-Prepare buttons; drawing them from the action plan above is a change in
-Session 6's script.
+Growth list so nothing shows twice. Verified in a browser on a local merge with
+`072fa1f`: its cards open the action plan above and prepare record by record,
+with each preview waiting for confirmation.
 
 Merge order: any. Every integration stays dormant until the other code exists.
 
