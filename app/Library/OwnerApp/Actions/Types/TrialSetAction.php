@@ -99,6 +99,8 @@ class TrialSetAction extends WorkspaceAction
                 ['label' => 'Plan', 'value' => (string) $name],
                 ['label' => 'Current trial end', 'value' => $this->date($current, $tz)],
                 ['label' => 'New trial end', 'value' => $this->date($end, $tz)],
+                $this->accessNow($workspace),
+                ['label' => 'Access after', 'value' => $name . ' trial: usable until ' . $this->date($end, $tz) . ', then a 3-day grace period, then locked.'],
                 $this->billingLine($workspace),
             ],
             warnings: $warnings,

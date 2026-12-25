@@ -37,6 +37,8 @@ function Body({ a, navigation }: { a: any; navigation: any }) {
         <Row label="Ask about this account" sub="“Disable calling”, “Enable SEO”…" onPress={() => navigation.navigate('Assistant', { account: a.uid, name: a.name })} last />
       </Card>
 
+      <Shortcuts a={a} navigation={navigation} />
+
       <Card title="Change access">
         <Row label="Grant or change trial" onPress={() => act('owner_set_trial')} />
         <Row label="Temporary plan access" sub="Extra features, billing untouched" onPress={() => act('owner_temporary_plan_access')} />
@@ -120,5 +122,23 @@ function Body({ a, navigation }: { a: any; navigation: any }) {
       {webUrl ? <Button title="Open in web admin (View As)" kind="secondary" onPress={() => Linking.openURL(webUrl)} /> : null}
       <T v="small">View As runs in the web admin after your normal sign-in. The app hands over no session.</T>
     </>
+  );
+}
+
+/** The configured one-tap shortcuts. Each opens the ordinary preview and confirmation, already filled in. */
+function Shortcuts({ a, navigation }: { a: any; navigation: any }) {
+  const load = useLoad<any>('actions');
+  const presets: any[] = load.data?.presets ?? [];
+  if (presets.length === 0) return null;
+  return (
+    <Card title="Quick actions">
+      {presets.map((p, i) => (
+        <Row key={p.key} label={p.label} last={i === presets.length - 1}
+          onPress={() => navigation.navigate('Action', {
+            action: p.action, quick: true, subject: a.name, defaults: p.defaults,
+            fixed: { workspace: a.uid, reason: p.label, ...p.args },
+          })} />
+      ))}
+    </Card>
   );
 }

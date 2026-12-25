@@ -20,7 +20,16 @@ class OwnerActionController extends Controller
 
     public function index(): JsonResponse
     {
-        return response()->json(['data' => ['actions' => $this->catalog->runner()->discover(), 'ai_available' => $this->interpreter() !== null]]);
+        return response()->json(['data' => ['actions' => $this->catalog->runner()->discover(), 'ai_available' => $this->interpreter() !== null,
+            'presets' => $this->presets()]]);
+    }
+
+    /** The configured trial lengths, then the other configured shortcuts. */
+    private function presets(): array
+    {
+        return array_merge(array_map(fn (int $days) => [
+            'key' => 'trial_' . $days, 'label' => 'Grant ' . $days . '-day trial', 'action' => 'owner_set_trial', 'args' => ['days' => $days], 'defaults' => [],
+        ], (array) config('owner.trial_preset_days')), (array) config('owner.presets'));
     }
 
     public function preview(Request $request, string $key): JsonResponse

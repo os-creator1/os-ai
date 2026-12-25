@@ -1,5 +1,5 @@
 import * as Crypto from 'expo-crypto';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { api, ApiError, query } from '../api';
 import { actionSpecs, buildArgs, FieldSpec } from '../actions';
@@ -9,9 +9,9 @@ import { timezone } from '../format';
 export type Preview = { action: string; title: string; lines: { label: string; value: string }[]; warnings: string[]; requires_step_up: boolean; fingerprint: string; proposal?: { uid: string; token: string } };
 
 export function ActionScreen({ navigation, route }: any) {
-  const { action, fixed = {}, subject } = route.params;
+  const { action, fixed = {}, defaults = {}, subject, quick } = route.params;
   const spec = actionSpecs[action];
-  const [values, setValues] = useState<Record<string, string>>({});
+  const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(Object.entries(defaults).map(([k, v]) => [k, String(v)])));
   const [confirm, setConfirm] = useState<{ preview: Preview; args: Record<string, unknown> } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -33,6 +33,12 @@ export function ActionScreen({ navigation, route }: any) {
     }
   }
 
+  // A shortcut with nothing left to fill in goes straight to its preview. Nothing is changed by previewing.
+  const autoReview = quick && spec && spec.fields.every((f) => f.optional || fixed[f.name] !== undefined || values[f.name]);
+  useEffect(() => {
+    if (autoReview) review();
+  }, []);
+
   return (
     <Screen>
       {subject ? <T v="title">{subject}</T> : null}
@@ -41,7 +47,7 @@ export function ActionScreen({ navigation, route }: any) {
         <Confirm preview={confirm.preview} args={confirm.args} onBack={(message) => { setConfirm(null); setError(message ?? null); }} onDone={() => navigation.goBack()} />
       ) : (
         <>
-          {spec.fields.map((f) => <FieldInput key={f.name} field={f} value={values[f.name] ?? ''} onChange={(v) => setValues((s) => ({ ...s, [f.name]: v }))} />)}
+          {spec.fields.filter((f) => fixed[f.name] === undefined).map((f) => <FieldInput key={f.name} field={f} value={values[f.name] ?? ''} onChange={(v) => setValues((s) => ({ ...s, [f.name]: v }))} />)}
           <Button title="Review" onPress={review} busy={busy} />
           <T v="small">Nothing changes until you confirm the preview.</T>
         </>

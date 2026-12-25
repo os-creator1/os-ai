@@ -81,6 +81,8 @@ class TemporaryPlanAccessAction extends WorkspaceAction
                 ['label' => 'Account', 'value' => $workspace->name],
                 ['label' => 'Current plan', 'value' => (string) $summary->tierDisplayName],
                 ['label' => 'Added until ' . $this->date($expires), 'value' => implode(', ', array_map(fn ($k) => str_replace('_', ' ', $k), $keys))],
+                $this->accessNow($workspace),
+                ['label' => 'Access after', 'value' => 'The same plan plus the features above until ' . $this->date($expires) . ', then as it is today.'],
                 $this->billingLine($workspace),
             ],
             warnings: ['Business and location limits stay those of the current plan.'],

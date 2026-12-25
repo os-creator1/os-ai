@@ -10,6 +10,7 @@ use App\Library\Entitlement\WorkspaceModuleCatalog;
 use App\Library\OwnerApp\Actions\ActionPlan;
 use App\Library\OwnerApp\Grants\TemporaryGrants;
 use App\Library\OwnerApp\OwnerAppException;
+use App\Models\OwnerApp\OwnerTemporaryGrant;
 use App\Models\User;
 
 /** Turn one module, or one feature key, on, off or back to the plan's default; optionally for a number of days. */
@@ -47,7 +48,35 @@ class EntitlementAction extends WorkspaceAction
         $state = $args['state'];
         $days = isset($args['days']) ? (int) $args['days'] : null;
 
-        if (isset($args['module'])) {
+        $all = ($args['module'] ?? null) === 'all';
+        $endFirst = [];
+
+        if ($all) {
+            if ($state === 'disabled') {
+                throw new OwnerAppException('refused', 'Disabling every module at once is not offered. Suspend the account instead.');
+            }
+
+            $label = $state === 'enabled' ? 'All eligible modules' : 'Standard plan permissions';
+
+            if ($state === 'enabled') {
+                $targets = [];
+
+                foreach (array_keys(WorkspaceModuleCatalog::modules()) as $id) {
+                    if (! WorkspaceModuleCatalog::canEnable($id)) {
+                        continue;
+                    }
+
+                    foreach (WorkspaceModuleCatalog::targetOverrides($id, 'enabled') as $key => $target) {
+                        // What the plan already includes needs no override, only the removal of one that blocks it.
+                        $targets[$key] = in_array($key, $summary->planFeatureKeys, true) ? null : $target;
+                    }
+                }
+            } else {
+                $targets = array_fill_keys(array_keys($summary->overrides), null);
+                $endFirst = OwnerTemporaryGrant::query()->where('workspace_id', $workspace->id)
+                    ->where('status', OwnerTemporaryGrant::ACTIVE)->where('kind', TemporaryGrants::OVERRIDES)->get()->all();
+            }
+        } elseif (isset($args['module'])) {
             if (! WorkspaceModuleCatalog::has($args['module'])) {
                 throw new OwnerAppException('refused', 'Unknown module.');
             }
@@ -84,11 +113,13 @@ class EntitlementAction extends WorkspaceAction
         }
 
         // Checked against every key, changed or not: repeating a temporary value "permanently" must not be undone later.
-        if (array_intersect(array_keys($targets), $this->grants->activeFeatureKeys($workspace->id)) !== []) {
+        $restore = $all && $state === 'default';
+
+        if (! $restore && array_intersect(array_keys($targets), $this->grants->activeFeatureKeys($workspace->id)) !== []) {
             throw new OwnerAppException('temporary_grant_active', 'This has temporary access running. End that first, then change it.');
         }
 
-        if ($changes === []) {
+        if ($changes === [] && $endFirst === []) {
             throw new OwnerAppException('refused', 'It is already set that way.');
         }
 
@@ -99,25 +130,54 @@ class EntitlementAction extends WorkspaceAction
         $expires = $days === null ? null : now()->addDays($days)->startOfSecond();
         $words = ['default' => 'Plan default', 'enabled' => 'Enabled', 'disabled' => 'Disabled'];
 
+        $names = fn (?State $wanted) => implode(', ', array_map(fn ($k) => str_replace('_', ' ', $k),
+            array_keys(array_filter($changes, fn ($c) => $c['applied'] === $wanted?->value))));
+
         return new ActionPlan(
             title: $words[$state] . ': ' . $label . ' for ' . $workspace->name,
             lines: [
                 ['label' => 'Account', 'value' => $workspace->name],
                 ['label' => 'Module', 'value' => $label],
                 ['label' => 'New setting', 'value' => $words[$state]],
+                $this->accessNow($workspace),
+                ['label' => 'Features that change', 'value' => implode('. ', array_filter([
+                    $names(State::Allow) === '' ? null : 'Switched on: ' . $names(State::Allow),
+                    $names(State::Deny) === '' ? null : 'Switched off: ' . $names(State::Deny),
+                    $names(null) === '' ? null : 'Back to the plan: ' . $names(null),
+                ]))],
                 ['label' => 'Ends', 'value' => $expires === null ? 'Stays until changed' : $this->date($expires) . ' (then back to today\'s setting)'],
                 $this->billingLine($workspace),
             ],
-            warnings: $state === 'disabled' ? ['People using this account lose access to it immediately. Their data is kept.'] : [],
+            warnings: array_values(array_filter([
+                $state === 'disabled' ? 'People using this account lose access to it immediately. Their data is kept.' : null,
+                $restore ? 'Every extra feature and block set for this account is removed, including temporary access. Service switches stay as they are.' : null,
+                $summary->lockedAt !== null ? 'The account is locked, so it cannot use any module until access is restored.' : null,
+            ])),
             state: $this->state($workspace),
             before: ['overrides' => array_map(fn ($c) => $c['previous'], $changes)],
             after: ['overrides' => array_map(fn ($c) => $c['applied'], $changes), 'expires_at' => $expires?->toIso8601String()],
             subjectType: 'workspace',
             subjectRef: $workspace->uid,
-            apply: function () use ($workspace, $args, $targets, $changes, $expires, $owner, $label, $state, $words): string {
+            apply: function () use ($workspace, $args, $targets, $changes, $expires, $owner, $label, $state, $words, $all, $endFirst): string {
                 $actor = (int) $owner->id;
 
-                if (isset($args['module'])) {
+                if ($all) {
+                    foreach ($endFirst as $grant) {
+                        $this->grants->end($grant, OwnerTemporaryGrant::REVOKED, $actor);
+                    }
+
+                    $current = $this->summary($workspace)->overrides;
+
+                    foreach ($targets as $key => $target) {
+                        $feature = PlatformFeature::from($key);
+
+                        if ($target !== null) {
+                            $this->entitlements->createOrChangeOverride($workspace, $feature, $target, $actor, $args['reason']);
+                        } elseif (isset($current[$key])) {
+                            $this->entitlements->revertOverride($workspace, $feature, $actor);
+                        }
+                    }
+                } elseif (isset($args['module'])) {
                     $this->entitlements->applyWorkspaceModuleAccess($workspace, [$args['module'] => $state], $actor, $args['reason']);
                 } else {
                     $feature = PlatformFeature::from($args['feature']);

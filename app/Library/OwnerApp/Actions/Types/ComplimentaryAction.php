@@ -74,6 +74,17 @@ class ComplimentaryAction extends WorkspaceAction
             throw new OwnerAppException('tier_required', 'This account has no plan yet. Choose which plan to give it.');
         }
 
+        // A chosen plan the account is not on: change it too, or "complimentary Growth" would quietly give its own plan.
+        $switch = $grant && $summary->isAssigned && ! empty($args['tier']) && $args['tier'] !== $summary->tier?->value;
+
+        if ($switch && $days !== null) {
+            throw new OwnerAppException('refused', 'For another plan for a number of days, use temporary plan access.');
+        }
+
+        if ($switch) {
+            $warnings[] = 'The plan changes from ' . $summary->tierDisplayName . ' to ' . ucfirst($args['tier']) . '. Features only the current plan includes stop working.';
+        }
+
         $lifecycle = $summary->trialEndsAt !== null || $summary->graceStartedAt !== null || $summary->lockedAt !== null;
 
         if ($grant && $lifecycle) {
@@ -86,7 +97,7 @@ class ComplimentaryAction extends WorkspaceAction
         }
 
         $expires = $days === null ? null : now()->addDays($days)->startOfSecond();
-        $plan = $summary->isAssigned ? $summary->tierDisplayName : ucfirst((string) ($args['tier'] ?? ''));
+        $plan = $summary->isAssigned && ! $switch ? $summary->tierDisplayName : ucfirst((string) ($args['tier'] ?? ''));
 
         return new ActionPlan(
             title: ($grant ? 'Grant' : 'Remove') . ' complimentary access for ' . $workspace->name,
@@ -94,6 +105,11 @@ class ComplimentaryAction extends WorkspaceAction
                 ['label' => 'Account', 'value' => $workspace->name],
                 ['label' => 'Plan', 'value' => (string) $plan],
                 $grant ? ['label' => 'Ends', 'value' => $expires === null ? 'No end date' : $this->date($expires)] : null,
+                $this->accessNow($workspace),
+                ['label' => 'Access after', 'value' => $grant
+                    ? $plan . ', complimentary ' . ($expires === null ? 'with no end date.' : 'until ' . $this->date($expires) . ', then as it is today.')
+                    : $plan . ', active and not complimentary.'],
+                $grant ? ['label' => 'Revenue', 'value' => 'No subscription is collected from this account while it is complimentary.'] : null,
                 $this->billingLine($workspace),
             ])),
             warnings: $warnings,
@@ -103,8 +119,12 @@ class ComplimentaryAction extends WorkspaceAction
             after: ['complimentary' => $grant, 'expires_at' => $expires?->toIso8601String()],
             subjectType: 'workspace',
             subjectRef: $workspace->uid,
-            apply: function () use ($workspace, $summary, $grant, $lifecycle, $expires, $owner, $args): string {
+            apply: function () use ($workspace, $summary, $grant, $switch, $lifecycle, $expires, $owner, $args): string {
                 $actor = (int) $owner->id;
+
+                if ($switch) {
+                    $this->entitlements->changePlan($workspace, WorkspacePlanTier::from($args['tier']), $actor, $args['reason']);
+                }
 
                 if (! $grant) {
                     $this->entitlements->revokeComplimentaryStatus($workspace, $actor, $args['reason']);

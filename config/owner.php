@@ -16,6 +16,18 @@ return [
     'step_up_minutes' => (int) env('OWNER_APP_STEP_UP_MINUTES', 5),
     'enrollment_minutes' => 10,
 
+    // One-tap shortcuts on an account. Each only fills in an ordinary action: the same preview, confirmation, password
+    // re-entry and audit apply. `args` are fixed, `defaults` are filled in and can be changed before the preview.
+    'trial_preset_days' => array_values(array_filter(array_map('intval', explode(',', (string) env('OWNER_APP_TRIAL_PRESETS', '7,14,28,30'))), fn ($d) => $d >= 1 && $d <= 365)),
+    'presets' => [
+        ['key' => 'extend_trial', 'label' => 'Extend the trial', 'action' => 'owner_set_trial', 'args' => [], 'defaults' => ['days' => 7]],
+        ['key' => 'comp_growth', 'label' => 'Complimentary Growth', 'action' => 'owner_complimentary_access', 'args' => ['op' => 'grant', 'tier' => 'growth'], 'defaults' => []],
+        ['key' => 'comp_agency', 'label' => 'Complimentary Agency', 'action' => 'owner_complimentary_access', 'args' => ['op' => 'grant', 'tier' => 'agency'], 'defaults' => []],
+        ['key' => 'temporary_seo', 'label' => 'Temporary SEO access', 'action' => 'owner_set_module', 'args' => ['module' => 'seo', 'state' => 'enabled'], 'defaults' => ['days' => 14]],
+        ['key' => 'all_modules', 'label' => 'Enable all eligible modules', 'action' => 'owner_set_module', 'args' => ['module' => 'all', 'state' => 'enabled'], 'defaults' => []],
+        ['key' => 'standard', 'label' => 'Restore standard plan permissions', 'action' => 'owner_set_module', 'args' => ['module' => 'all', 'state' => 'default'], 'defaults' => []],
+    ],
+
     // TLS certificate probe of active customer domains (an outbound connection to each domain). Off until enabled.
     'ssl_probe_enabled' => (bool) env('OWNER_APP_SSL_PROBE_ENABLED', false),
 

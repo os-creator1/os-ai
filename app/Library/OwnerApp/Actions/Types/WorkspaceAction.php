@@ -3,6 +3,7 @@
 namespace App\Library\OwnerApp\Actions\Types;
 
 use App\Library\Entitlement\EntitlementManager;
+use App\Library\Entitlement\WorkspaceModuleCatalog;
 use App\Library\Entitlement\WorkspaceEntitlementSummary;
 use App\Library\OwnerApp\Actions\OwnerAction;
 use App\Library\OwnerApp\OwnerAppException;
@@ -70,6 +71,33 @@ abstract class WorkspaceAction implements OwnerAction
             'grace' => $s->graceStartedAt?->getTimestamp(), 'locked' => $s->lockedAt?->getTimestamp(),
             'overrides' => $overrides, 'subscription' => [$sub?->status?->value, $sub?->provider_subscription_id],
         ];
+    }
+
+    /** What the account can do today, in words: the "before" every access preview shows. */
+    protected function accessNow(Workspace $workspace): array
+    {
+        $s = $this->summary($workspace);
+
+        if (! $s->isAssigned) {
+            return ['label' => 'Access now', 'value' => 'No plan'];
+        }
+
+        $standing = match (true) {
+            $s->status?->value !== 'active' => (string) $s->status?->value,
+            $s->lockedAt !== null => 'locked',
+            $s->graceStartedAt !== null => 'in the grace period',
+            $s->isComplimentary => 'complimentary',
+            $s->trialEndsAt !== null => 'trial until ' . $this->date($s->trialEndsAt),
+            default => 'active, no end date',
+        };
+        $on = 0;
+
+        foreach (array_keys(WorkspaceModuleCatalog::modules()) as $id) {
+            $on += WorkspaceModuleCatalog::effective($id, $s)['on'] ? 1 : 0;
+        }
+
+        return ['label' => 'Access now', 'value' => $s->tierDisplayName . ', ' . $standing . '. ' . $on . ' of '
+            . count(WorkspaceModuleCatalog::modules()) . ' modules included.'];
     }
 
     protected function date(?\DateTimeInterface $at, string $tz = 'UTC'): string
