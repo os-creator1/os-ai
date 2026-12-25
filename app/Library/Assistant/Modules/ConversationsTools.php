@@ -17,6 +17,7 @@ final class ConversationsTools implements AssistantToolProvider
             \App\Library\Assistant\Tools\Conversations\SearchConversationsTool::class,
             \App\Library\Assistant\Tools\Conversations\ConversationThreadTool::class,
             \App\Library\Assistant\Tools\Conversations\SnippetsTool::class,
+            \App\Library\Assistant\Tools\Conversations\EmailThreadsTool::class,
         ];
     }
 
@@ -26,11 +27,12 @@ final class ConversationsTools implements AssistantToolProvider
             \App\Library\Assistant\Tools\Conversations\SetConversationStateTool::class,
             \App\Library\Assistant\Tools\DraftReplyTool::class,
             \App\Library\Assistant\Tools\Conversations\SendReplyTool::class,
+            \App\Library\Assistant\Tools\Conversations\SendEmailTool::class,
         ];
     }
 
     public function keywords(): array
     {
-        return ['message', 'messages', 'conversation', 'reply', 'replied', 'text', 'sms', 'follow up', 'follow-up', 'snippet', 'inbox', 'send', 'waiting', 'unanswered', 'summar'];
+        return ['message', 'messages', 'conversation', 'reply', 'replied', 'text', 'sms', 'follow up', 'follow-up', 'snippet', 'inbox', 'email', 'mail', 'send', 'waiting', 'unanswered', 'summar'];
     }
 }
