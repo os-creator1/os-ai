@@ -84,11 +84,15 @@ Run on 25 December 2026 on a local merge of this branch (`072fa1fb9`) with main 
 |---|---|---|
 | #888 | agency-seo-activation-17981211321609 (already in main) | `9ab905691` |
 | #890 | bold-bell-xgglqi | `9411e6aac` |
-| #892 | confident-hawking-a2g5fk | `d09a8273a` |
-| #893 | business-intelligence-insights | `f594e79cc` |
+| #892 | confident-hawking-a2g5fk | `8a1d0f208` |
+| #893 | business-intelligence-insights | `227aac24a` |
 | #894 | conversational-onboarding | `5b6784a35` |
 | #895 | blissful-brown-h8x1vn | `f77633836` |
 | #896 | blissful-brown-h8x1vn-seo-account-deletion | `0a17fc5ce` |
+
+The browser demonstrations ran with #892 at `d09a8273a` and #893 at `f594e79cc`. Both then moved
+(event-date availability and the age of stored Google values); they were merged again and the
+AgencySeo, Insights, AiWorkspace and Grove suites rerun: 373 tests, 3,513 assertions, all passing.
 
 A real Laravel server, MySQL database and browser with disposable data. The model was a rule-based
 stand-in and Google was the fake provider from the test suite. No live provider, message or spend.
