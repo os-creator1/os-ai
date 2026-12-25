@@ -107,7 +107,6 @@ class SetupExtrasController extends Controller
     {
         $setup = $this->find($session);
         abort_if($setup->business === null, 404);
-        abort_if($this->sessions->actingForClient($this->user(), $setup), 403, 'Only the client can confirm their terms.');
         $input = $request->validate([
             'deposit_type' => ['required', 'in:none,percent,fixed'],
             'deposit_percent' => ['nullable', 'integer'],
@@ -159,6 +158,8 @@ class SetupExtrasController extends Controller
         abort_if($session->status === GuidedSetupSession::ABANDONED, 404);
 
         if (request()->isMethod('post')) {
+            // Handed over: an agency viewing the client's account reads it, and applies only from its own screen.
+            abort_if($this->sessions->actingForClient($this->user(), $session), 403, 'Only the client can change this setup.');
             $this->sessions->noteClientAction($this->user(), $session);
         }
 

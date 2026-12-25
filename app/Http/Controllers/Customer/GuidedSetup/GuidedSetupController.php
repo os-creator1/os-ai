@@ -295,7 +295,6 @@ class GuidedSetupController extends Controller
         $input = $request->validate(['items' => ['required', 'array', 'max:20'], 'items.*' => ['string', 'max:80']]);
         $setup = $this->find($session);
         abort_if($setup->business_id === null, 404);
-        abort_if($this->sessions->actingForClient($this->user(), $setup), 403, 'Only the client can switch this on.');
         $checklist->approve($this->user(), $setup, $input['items']);
 
         return $this->done($request, $setup);
@@ -304,7 +303,6 @@ class GuidedSetupController extends Controller
     public function finish(Request $request, string $session, ActivationChecklist $checklist)
     {
         $setup = $this->find($session);
-        abort_if($this->sessions->actingForClient($this->user(), $setup), 403, 'Only the client can finish this.');
 
         return $this->guarded($request, $setup, fn () => $checklist->finish($this->user(), $setup));
     }
@@ -338,6 +336,8 @@ class GuidedSetupController extends Controller
         abort_if($session->status === GuidedSetupSession::ABANDONED, 404);
 
         if (request()->isMethod('post')) {
+            // Handed over: an agency viewing the client's account reads it, and applies only from its own screen.
+            abort_if($this->sessions->actingForClient($this->user(), $session), 403, 'Only the client can change this setup.');
             $this->sessions->noteClientAction($this->user(), $session);
         }
 

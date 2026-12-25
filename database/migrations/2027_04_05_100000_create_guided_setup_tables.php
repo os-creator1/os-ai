@@ -98,6 +98,8 @@ return new class extends Migration {
             $table->string('evidence', 500)->nullable();
             $table->string('status', 12)->default('suggested');
             $table->boolean('replace_existing')->default(false);
+            // When the client themselves last decided this card; only that is permission to redo a change of theirs.
+            $table->timestamp('client_decided_at')->nullable();
             $table->timestamps();
             $table->unique(['session_id', 'field_key', 'item_key'], 'gs_suggestions_identity_unique');
         });

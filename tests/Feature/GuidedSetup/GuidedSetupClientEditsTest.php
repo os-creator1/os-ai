@@ -117,6 +117,52 @@ class GuidedSetupClientEditsTest extends TestCase
         $this->assertSame(0, CatalogItem::query()->where('business_id', $business->id)->count());
     }
 
+    public function test_after_handover_the_agency_cannot_change_the_setup_even_while_viewing_as_the_client(): void
+    {
+        [$topology, $draft, $business] = $this->linked();
+        $this->apply($topology, $draft)->assertSessionHasNoErrors();
+        $business->refresh()->update(['description' => 'Our own words.']);
+        app(\App\Library\ViewAs\ViewAsManager::class)->startAgencyView($topology['agencyOwner']->user, (string) $topology['agencyWorkspace']->uid, (string) $topology['clientWorkspace']->uid, 'check');
+        $id = ['session' => $draft->uid];
+        $suggestion = $draft->suggestions()->where('field_key', 'business.description')->firstOrFail();
+
+        foreach ([
+            ['build', []], ['branding', ['color' => '#112233', 'replace' => 1]], ['abandon', []], ['ai-reading', ['enabled' => 1]],
+            ['message', ['text' => 'skip']], ['confirm-all', []],
+        ] as [$route, $input]) {
+            $this->assertContains($this->post(route('customer.guided-setup.'.$route, $id), $input)->getStatusCode(), [403, 404], $route);
+        }
+        $this->assertContains($this->post(route('customer.guided-setup.connections.start', $id + ['connection' => 'gmail']))->getStatusCode(), [403, 404]);
+        $this->assertContains($this->post(route('customer.guided-setup.suggestion', $id + ['suggestion' => $suggestion->uid]), ['action' => 'confirm', 'replace' => 1])->getStatusCode(), [403, 404]);
+
+        // Even the builder itself, run by them for the client, leaves the client's values.
+        $suggestion->forceFill(['replace_existing' => true])->save();
+        app(\App\Library\GuidedSetup\Configure\AccountBuilder::class)->build($topology['agencyOwner']->user, $draft->fresh());
+        $this->assertSame('Our own words.', $business->fresh()->description);
+    }
+
+    public function test_only_the_clients_own_decision_counts_as_permission(): void
+    {
+        [$topology, $draft, $business] = $this->linked();
+        $store = app(SuggestionStore::class);
+        $typed = $store->state($draft, 'business.phone', '', ['text' => '+15125551111']);
+        $this->assertNull($typed->fresh()->client_decided_at, 'typed by the agency');
+        $this->apply($topology, $draft)->assertSessionHasNoErrors();
+        $this->assertNull($typed->fresh()->client_decided_at, 'applying is not the client deciding');
+
+        $this->travel(5)->seconds();
+        $business->refresh()->update(['phone' => null]);
+        $this->signIn($topology['clientOwner']);
+        $this->post(route('customer.guided-setup.build', ['session' => $draft->uid]))->assertRedirect();
+        $this->assertNull($business->fresh()->phone);
+
+        // Saying it again, themselves, is.
+        $this->travel(5)->seconds();
+        $store->state($draft->fresh(), 'business.phone', '', ['text' => '+15125552222']);
+        $this->post(route('customer.guided-setup.build', ['session' => $draft->uid]))->assertRedirect();
+        $this->assertSame('+15125552222', $business->fresh()->phone);
+    }
+
     public function test_removed_records_stay_removed(): void
     {
         [$topology, $draft, $business] = $this->linked();
@@ -151,11 +197,11 @@ class GuidedSetupClientEditsTest extends TestCase
 
         $this->travel(5)->seconds();
         $decision = new \App\Models\GuidedSetupSuggestion(['status' => 'edited', 'replace_existing' => false]);
-        $decision->updated_at = now();
+        $decision->client_decided_at = now();
         $this->assertTrue($guard->allows($business, 'business.phone', null, $decision));
         // Never from the agency's side, and an old decision is not permission.
         $guard->onBehalfOfClient($business, $guard->snapshot($business), fn () => $this->assertFalse($guard->allows($business, 'business.phone', null, $decision)));
-        $decision->updated_at = now()->subMinute();
+        $decision->client_decided_at = now()->subMinute();
         $this->assertFalse($guard->allows($business, 'business.phone', null, $decision));
     }
 }

@@ -62,6 +62,10 @@ final class FieldGuard
      */
     public function onBehalfOfClient(Business $business, array $seen, Closure $build): mixed
     {
+        if ($this->onBehalf) {
+            return $build();
+        }
+
         $this->onBehalf = true;
         $this->frozen = array_fill_keys($this->changedSince($business, $seen), true);
 
@@ -82,15 +86,20 @@ final class FieldGuard
 
         $state = DB::table(self::TABLE)->where('business_id', $business->id)->where('field', $field)->first();
 
+        // For a client, only a gap or a value setup put there itself: never something of theirs.
+        if ($this->onBehalf && ! $this->isBlank($current) && $this->hash($current) !== $state?->written_hash) {
+            return false;
+        }
+
         // Never touched by anyone but setup. A field setup filled that is now empty was cleared, however it was done.
         if ($state === null || ($state->edited_at === null && ! ($state->written_hash !== null && $this->isBlank($current)))) {
             return true;
         }
 
         // The owner's own decision, made after the change, is fresh permission.
-        return ! $this->onBehalf && $decision !== null && $state->edited_at !== null
+        return ! $this->onBehalf && $decision?->client_decided_at !== null && $state->edited_at !== null
             && ($decision->replace_existing || $decision->status === 'edited')
-            && $decision->updated_at->getTimestamp() > \Illuminate\Support\Carbon::parse($state->edited_at)->getTimestamp();
+            && $decision->client_decided_at->getTimestamp() > \Illuminate\Support\Carbon::parse($state->edited_at)->getTimestamp();
     }
 
     /** A signed record of what the agency was shown. */
