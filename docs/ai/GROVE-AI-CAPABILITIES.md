@@ -19,64 +19,69 @@ nothing can be changed.
 
 ## How it has been verified
 
-Automated tests use a fake model and local MySQL 8. **No real model, provider, message, payment or Google call
-was made.** How well a real model chooses tools and fills arguments is therefore unverified, as is every screen
-(this PR adds no user interface).
+Automated tests use a fake model and local MySQL 8. A temporary copy combined with PR #891 was also driven in a
+real browser with a scripted model: preview, cancel, confirm, undo, a two-step plan, a CSV import, memory, an
+automation preview and a failed model call. **No real model, provider, message, payment or Google call was
+made**, so how well a real model chooses tools and fills arguments is unverified. The agency and owner surfaces
+have no screen yet and are tested at the HTTP and service level only.
 
-"Tested" below means an automated test previews, confirms and executes it against the real domain service.
-Where it says "no", the capability is registered and listed by discovery but that path has no dedicated test.
+"Tested" means an automated test previews, confirms and executes it against the real domain service.
 
 ## Matrix
 
+Everything below except the original assistant's look-ups and drafts is **off until rolled out** (contract §11.1).
+
 | Module | Capability (tool id) | Status | Tested |
 |---|---|---|---|
-| Contacts | Search (`find_contact`), overview, duplicates | Read-only | search (existing) |
-| Contacts | Add (`create_contact`), update (`update_contact`, undo) | Executable | yes |
-| Contacts | Import CSV/Excel (`import_contacts`) | Executable | yes (Excel: reading only) |
-| Contacts | Create group (`create_contact_group`) | Executable | yes |
-| Contacts | Add/remove tag, custom field create/set, unsubscribe | Executable | yes |
-| Contacts | Merge or delete contacts, resubscribe | Unsupported | |
-| Segments | By tag or group, as an audience for tag/unsubscribe actions | Executable | named contacts only |
+| Contacts | Search, overview, duplicates | Read-only | search |
+| Contacts | Add, update (undo) | Executable | yes |
+| Contacts | Import CSV/Excel | Executable | yes (Excel: reading only) |
+| Contacts | Create group; tags; custom fields; unsubscribe | Executable | yes |
+| Contacts | Move between groups (`move_contacts`), delete one or up to 100 (`delete_contact`, `delete_contacts`) | Executable | yes |
+| Contacts | Merge, copy between groups, resubscribe | Unsupported (resubscribing needs the contact's consent) | |
+| Segments | Tag or group as an audience | Executable | yes |
 | Segments | Saved smart segments | Unsupported | |
-| Conversations | Search, read a thread, unanswered leads, snippets | Read-only | unanswered (existing) |
-| Conversations | Prepare a reply or follow-up (`draft_reply`) | Draft-only | yes (existing) |
-| Conversations | Send SMS or email directly | Unsupported | |
-| Opportunities | Pipeline value, stalled (`pipeline_overview`) | Read-only | runs |
-| Opportunities | Create, move stage, update, create pipeline | Executable | yes |
-| Opportunities | Bulk actions on selected opportunities, delete, mark won/lost in bulk | Unsupported | |
-| Calendar | Upcoming, availability | Read-only | schedule (existing) |
-| Calendar | Create booking type and appointment | Executable | yes (existing) |
-| Calendar | Reschedule and cancel (high risk) | Executable | yes |
-| Calendar | External calendar sync setup | Unsupported | |
-| Automations | Status, explain, find problems (`explain_automation`) | Read-only | status (existing) |
-| Automations | Build from a description (`build_automation`) | Draft-only (never published) | yes |
-| Automations | Turn on, pause, edit an existing one | Unsupported (use the builder) | |
-| Marketing | Audience and recipient counts (`email_audiences`) | Read-only | runs |
-| Marketing | Newsletter draft (`draft_newsletter`) | Draft-only | yes |
-| Marketing | Send or schedule a campaign, sequences, email templates, cost estimates | Unsupported | |
+| Conversations | Search, read, unanswered leads, snippets | Read-only | unanswered |
+| Conversations | Draft a reply; send an approved text (`send_reply`) | Draft / Executable | yes |
+| Conversations | Close, reopen, mark unread, assign (`set_conversation_state`) | Executable | close, reopen, assign |
+| Conversations | Send an email reply in a thread | Unsupported | |
+| Opportunities | Pipeline value, stalled | Read-only | runs |
+| Opportunities | Create pipeline and opportunity, update, move one or many, won/lost/reopen | Executable | yes |
+| Opportunities | Delete | Unsupported | |
+| Calendar | Upcoming, availability | Read-only | yes |
+| Calendar | Create booking type and appointment; reschedule; cancel | Executable | yes |
+| Calendar | External calendar sync | External authorization | no |
+| Automations | Status, explain, find problems | Read-only | status |
+| Automations | Build from a description | Draft-only | yes |
+| Automations | Turn on, pause (`set_automation_state`) | Executable | yes |
+| Automations | Edit the steps of an existing one | Unsupported (use the builder) | |
+| Marketing | Audiences and counts | Read-only | runs |
+| Marketing | Newsletter draft; send it (`send_newsletter`) | Draft / Executable | send: preview and dispatch with doubles |
+| Marketing | Scheduling, sequences, email templates, send-cost estimates | Unsupported | |
 | Business | Profile details (owner only, undo), opening hours | Executable | yes |
-| Business | Gmail, Google, Stripe connection | External authorization (link to the screen) | no |
-| Business | Team, roles, notification and other settings | Unsupported | |
-| Money | Create package or product | Executable | yes |
-| Money | Invoice / proposal / contract draft, from a template for proposals | Draft-only | invoice yes, template no |
+| Business | Connect Gmail, Google, Stripe | External authorization (card linking to the sign-in screen) | no |
+| Business | Team, roles, notifications and other settings | Unsupported | |
+| Money | Packages and products | Executable | yes |
+| Money | Invoice / proposal / contract draft; send; void | Draft / Executable | invoice yes, proposal template no |
 | Money | Overdue payments | Read-only | runs |
-| Money | Send, sign, charge, refund, plan or billing changes | Unsupported | |
+| Money | Sign, charge, refund, plan or billing changes | Unsupported by design | |
 | Website | Pages and SEO fields | Read-only | runs |
-| Website | Edit page title, SEO, exact wording; add a page | Draft-only | yes, wording replacement no |
-| Website | Publish, design/layout changes, domains | Unsupported | |
-| Website | External (non-MotionGrove) site changes | Unsupported | |
-| Google Business Profile | Listing status (`website_and_listings`) | Read-only | existing |
-| Google Business Profile | Posts, review replies, profile updates | Awaiting Session 3 (`gbp` provider) | |
-| Analytics | Snapshot, growth, SEO, ads status | Read-only | existing |
-| Analytics | Arbitrary questions over analytics data | Awaiting Session 5 | |
+| Website | Edit title, SEO, exact wording; add a page | Draft-only | yes |
+| Website | Publish (`publish_website`) | Executable | yes |
+| Website | Design/layout, domains, external sites | Unsupported | |
+| Google Business Profile | Listing status | Read-only | yes |
+| Google Business Profile | Posts, hours, service descriptions, unanswered reviews, competitor gaps | Agency operations, needs PR #892 | with a double, and against #892 in a combined copy |
+| Google Business Profile | Review replies, publishing | Owned by PR #892's own approval flow | |
+| Analytics | Snapshot, growth, SEO, ads status; period comparison (`business_performance`) | Read-only | comparison |
+| Analytics | Arbitrary questions over analytics data | Unsupported | |
 | Ads | Change campaigns or budgets | Unsupported | |
 | Forms, lead capture, voice/calls | — | Unsupported | |
-| Agency | Client list with plan and status (`agency_clients`) | Read-only | runs |
-| Agency | Cross-client changes and bulk operations | Unsupported | |
-| Platform owner | Registry, confirmation and audit (no actions shipped) | Awaiting Session 2 | framework yes |
+| Agency | Client overview, website problems, unanswered reviews | Read-only | overview, problems |
+| Agency | Content drafts for all eligible clients | Draft, in bulk | yes |
+| Agency | Invite, remove or bill clients; bulk messaging | Unsupported | |
+| Platform owner | Staged rollout and emergency stop (`owner_set_ai_rollout`); confirm and audit | Executable through the owner registry | yes |
+| Platform owner | Other owner actions | Awaiting Session 2's registrations | |
 | Memory | Remember, list, correct, delete | Executable / API | yes |
-
-"runs" = the read is executed by `test_every_offered_read_runs_without_a_model` but its numbers are not asserted.
 
 ## Engine
 
@@ -87,12 +92,15 @@ Where it says "no", the capability is registered and listed by discovery but tha
 | Streaming | Not supported |
 | Spending | Existing `AiGateway` budgets, plus an optional per-Business monthly ceiling |
 | Retrieval | No CRM export to the model: tools return counts, handles and clipped, redacted text |
+| Agency | Per-client preview, results and authorization; cost ceiling shown when a model would be used |
 | Undo | `update_contact`, `move_opportunity`, `update_opportunity`, `update_business_details` |
 
 ## Known limitations
 
 - Multi-step plans advance only from a chat conversation; `POST /actions` prepares one action at a time.
-- There is no mobile (Sanctum) route for the Grove API.
+- There is no mobile (Sanctum) route for the Grove API, and no screen for the agency endpoints.
+- #891 must append `follow_up` to show a plan's next step, pass `context`, and use `progress` and the agency endpoints.
+- The `gbp` catalogue, owner-app interpreter, insight and onboarding links work only once their PRs merge.
 - "Remember" through chat and the other assistant-only paths need the included AI; the API does not.
 - A single website wording change requires the exact existing text.
 - Imports are synchronous and capped at 1,000 rows.

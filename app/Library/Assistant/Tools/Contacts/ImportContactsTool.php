@@ -196,15 +196,15 @@ final class ImportContactsTool extends BaseAction
             }
 
             $seen[$phone] = true;
-            $first = $cell('first_name');
-            $last = $cell('last_name');
+            $first = $this->plain($cell('first_name'));
+            $last = $this->plain($cell('last_name'));
 
             if ($first === '' && $last === '' && $cell('full_name') !== '') {
-                [$first, $last] = array_pad(preg_split('/\s+/', $cell('full_name'), 2) ?: [''], 2, '');
+                [$first, $last] = array_pad(preg_split('/\s+/', $this->plain($cell('full_name')), 2) ?: [''], 2, '');
             }
 
             $email = $cell('email') !== '' && filter_var($cell('email'), FILTER_VALIDATE_EMAIL) ? BusinessEmailContactResolver::normalize($cell('email')) : null;
-            $candidates[$phone] = ['phone' => $phone, 'first_name' => mb_substr($first, 0, 120), 'last_name' => mb_substr($last, 0, 120), 'email' => $email, 'company' => $cell('company') === '' ? null : mb_substr($cell('company'), 0, 191)];
+            $candidates[$phone] = ['phone' => $phone, 'first_name' => mb_substr($first, 0, 120), 'last_name' => mb_substr($last, 0, 120), 'email' => $email, 'company' => $this->plain($cell('company')) === '' ? null : mb_substr($this->plain($cell('company')), 0, 191)];
         }
 
         $existing = Contacts::query()->where('business_id', $context->business->id)->where('location_id', $locationId)
@@ -215,6 +215,12 @@ final class ImportContactsTool extends BaseAction
         }
 
         return ['new' => array_values($candidates), 'existing' => count($existing), 'repeated' => $repeated, 'invalid' => $invalid];
+    }
+
+    /** A cell is data: a leading formula character would run when the list is later opened in a spreadsheet. */
+    private function plain(string $value): string
+    {
+        return ltrim($value, "=+@-\t\r ");
     }
 
     private function group(AssistantContext $context, string $uid): ContactGroups

@@ -275,10 +275,33 @@ recommendation with `actionTool` is turned into a preview by `POST /actions` —
 The default provider exposes existing Growth recommendations. Do not compute business intelligence inside the
 AI engine.
 
-## 9. Google Business Profile (Session 3)
+## 9. Google Business Profile (Session 3) — gateway EXISTS, execution in PR #892
 
-Register a `gbp` tool provider (§3). Reuse your execution services inside `execute()`; honour §3.2's external
-call rule; mark publication `risk: high`. The engine ships no GBP write tools.
+Google changes run through `App\Library\Assistant\Gbp\GbpActions`, the single door to Session 3's catalogue
+(`GROVE_GBP_CATALOG`, default `App\Library\GbpAutopilot\Actions\Catalog`): `enabled()`, `describe()`,
+`run(User $actor, Workspace $agency, string $name, array $args)`. Nothing is offered unless the class exists,
+the catalogue is switched on and the `gbp` module is rolled out. They are **agency** operations (§9.1): agency
+staff only reach a client Business read-only, so a single-client change is named from the agency account.
+A business-level `gbp` tool provider (§3) may still be registered by Session 3 for Business members.
+
+### 9.1 Agency layer
+
+Base: `/{workspaceUid}/agency/grove` (route names `customer.workspaces.agency.grove.*`), for agency staff with
+authority over that agency; otherwise `404` (also while viewing as a client).
+
+| Method & path | Purpose |
+|---|---|
+| `GET /operations` | What this agency can run |
+| `POST /reads/{operation}` | A cross-client question, without a model |
+| `POST /messages` `{q}` | Plain language; common requests need no model. Client names are removed before any model call |
+| `POST /actions` `{operation, args, client_request_id}` | Preview: per-client eligibility, plan and cost ceiling |
+| `GET /actions/{uid}` | Per-client results |
+| `POST /actions/{uid}/confirm` `{confirmation_token}` · `POST /actions/{uid}/cancel` | Run or drop it |
+
+Only clients linked to this agency are ever read. Authority and each client's link are checked again per client
+at execution; one client's failure does not undo the others; an interrupted batch resumes without repeating
+finished clients. Add an operation by extending `Agency\AgencyOperation` and tagging it
+`assistant.agency_operations`.
 
 ## 10. Platform owner (Session 2) — PR
 
@@ -304,14 +327,44 @@ interface OwnerAction
 `OwnerActionService` provides `discover`, `prepare`, `confirm`, `cancel` with the same token, staleness,
 single-execution and audit rules, and `token($proposal)` for the confirmation. Register actions with
 `$this->app->tag([...], OwnerAction::TAG)`. **Session 2 owns the HTTP routes** that call it, and must apply
-`PlatformOwnerAuthority::allowsRequest()` there (it refuses a View-as frame). No owner action is shipped
-by this PR, and there is no AI interpretation of owner requests.
+`PlatformOwnerAuthority::allowsRequest()` there (it refuses a View-as frame).
+
+**Reference action:** `Owner\Actions\SetAiRollout` (`owner_set_ai_rollout`).
+
+**Step-up.** An action implementing `Owner\RequiresStepUp` is confirmed only if a bound `Owner\OwnerStepUp`
+says the owner has just re-verified (password, biometric or device, by Session 2's own rules). With nothing
+bound it is refused `step_up_required`. The owner app keeps all of its authentication; this adds a check and
+removes none.
+
+**Plain language.** `Owner\OwnerRequestInterpreter` turns a request into one listed action and only its
+declared arguments, or a reply. It never executes. For PR #895, `Integration\OwnerAppInterpreter` implements
+its `OwnerIntentInterpreter` and is bound only when that interface exists (`OWNER_APP_AI_ENABLED`); the app's
+own catalogue, runner and step-up stay in charge of execution.
 
 ## 11. Feature flags and configuration — PR
 
 `config/grove.php`: `GROVE_API_ENABLED`, `GROVE_OWNER_ACTIONS_ENABLED`, `GROVE_MEMORY_ENABLED`,
-`GROVE_DISABLED_MODULES` (comma list), `GROVE_FILE_MAX_BYTES`, `GROVE_FILE_MAX_ROWS`,
+`GROVE_ENABLED_MODULES`, `GROVE_DISABLED_MODULES` (comma lists), `GROVE_KILL_SWITCH`, `GROVE_GBP_CATALOG`, `GROVE_FILE_MAX_BYTES`, `GROVE_FILE_MAX_ROWS`,
 `GROVE_BUSINESS_MONTHLY_CAP_MICROUSD` (0 = only the plan's AI budgets apply). Rate limits are on the routes.
+### 11.1 Rollout
+
+The Home assistant's original tools stay as they were. Every module added since is **off** until enabled, per
+account or by a stable percentage:
+
+```bash
+php artisan grove:rollout status
+php artisan grove:rollout enable contacts --workspace=<uid>
+php artisan grove:rollout enable crm --percent=10
+php artisan grove:rollout disable crm
+php artisan grove:rollout reset crm
+php artisan grove:rollout kill      # no assistant action runs, old tools included
+php artisan grove:rollout resume
+```
+
+It is checked at discovery, direct reads, model-named tools, preview and execution, so a prepared action stops
+too. Migrations: `2027_03_25_142301` (conversations, plans, memory, files), `…142302` (rollouts),
+`…142303` (agency proposals).
+
 Model, price and budget settings stay in `config/ai.php`; this PR changes no model names (see PR #888).
 
 ## 12. Provider adapters — EXISTS
