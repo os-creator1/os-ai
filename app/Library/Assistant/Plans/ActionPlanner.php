@@ -155,7 +155,13 @@ final class ActionPlanner
             return null;
         }
 
-        if (in_array($proposal->status, [AssistantActionProposal::COMPLETED, AssistantActionProposal::HANDED_OFF], true)) {
+        // A send that happens after approval records its failure in the result; later steps must not build on it.
+        // The plan stops rather than retries, since "could not confirm" may mean it did go out.
+        if (($proposal->fresh()?->result['ok'] ?? null) === false && $proposal->status === AssistantActionProposal::COMPLETED) {
+            $steps[$index]['status'] = 'failed';
+            $plan->update(['steps' => $steps]);
+            $this->cancel($plan->refresh());
+        } elseif (in_array($proposal->status, [AssistantActionProposal::COMPLETED, AssistantActionProposal::HANDED_OFF], true)) {
             $steps[$index]['status'] = 'done';
             $index++;
             $plan->update(['steps' => $steps, 'current_step' => $index, 'status' => $index >= count($steps) ? AssistantActionPlan::COMPLETED : AssistantActionPlan::ACTIVE]);

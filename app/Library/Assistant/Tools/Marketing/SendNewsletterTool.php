@@ -87,6 +87,7 @@ final class SendNewsletterTool extends BaseAction
             title: $sendAt === null ? 'Send campaign now' : 'Schedule campaign',
             lines: [
                 $this->line('Campaign', (string) $newsletter->name), $this->line('Subject', (string) $newsletter->subject), $this->line('From', (string) $summary['sender']),
+                $this->line('List', (string) \App\Models\ContactGroups::query()->where('business_id', $context->business->id)->whereKey($groupId)->value('name')),
                 $this->line('Recipients', (string) $recipients), $this->line('When', $sendAt === null ? 'Now' : $args['send_at'] . ' (' . $context->timezone() . ')'),
             ],
             effects: array_merge(['Unsubscribed and invalid addresses are skipped.'], $sendAt === null ? [] : ['A scheduled campaign goes to the list as it is when it sends.'], $summary['warnings']),

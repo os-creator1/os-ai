@@ -79,6 +79,22 @@ class GroveAutomationEditTest extends TestCase
         $this->assertSame(count($steps), count($this->steps('Welcome (copy)')));
     }
 
+    public function test_previews_show_the_whole_wording_and_what_turning_on_will_run(): void
+    {
+        $long = 'Our barn has space for two hundred guests, a heated marquee, parking for sixty cars and a licensed bar. Call 303 555 0100 END-OF-MESSAGE';
+        $this->run_('build_automation', ['name' => 'Welcome', 'trigger' => 'contact_created', 'steps' => [['type' => 'send_email', 'subject' => 'Hello', 'message' => 'First']]]);
+        $this->run_('set_automation_state', ['name' => 'Welcome', 'state' => 'on']);
+
+        $edit = $this->run_('edit_automation', ['name' => 'Welcome', 'changes' => [['op' => 'set_message', 'message' => $long]]]);
+        $this->assertStringContainsString('END-OF-MESSAGE', (string) json_encode($edit['preview']));
+
+        $this->run_('set_automation_state', ['name' => 'Welcome', 'state' => 'paused']);
+        $on = (string) json_encode($this->run_('set_automation_state', ['name' => 'Welcome', 'state' => 'on'])['preview']);
+        $this->assertStringContainsString('UNPUBLISHED CHANGES ARE NOT INCLUDED', $on);
+        $this->assertStringContainsString('First', $on);
+        $this->assertStringNotContainsString('END-OF-MESSAGE', $on);
+    }
+
     public function test_history_explains_why_nothing_ran(): void
     {
         $this->run_('build_automation', ['name' => 'Welcome', 'trigger' => 'contact_created', 'steps' => [['type' => 'wait', 'days' => 1]]]);

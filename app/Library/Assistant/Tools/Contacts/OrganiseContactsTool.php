@@ -63,6 +63,7 @@ final class OrganiseContactsTool extends BaseAction
         }
 
         $record = $this->find($context, $type, (string) $args['name'], null);
+        $this->assertFreeGroupName($context, $record, $action === 'rename' ? trim((string) $args['new_name']) : '');
         $lines = [$this->line(ucfirst($type), $this->name($record))];
 
         if ($action === 'rename') {
@@ -94,6 +95,7 @@ final class OrganiseContactsTool extends BaseAction
         $this->assertMayChange($context, $resolved['type']);
         $record = $this->find($context, $resolved['type'], null, (int) $resolved['id']);
         $business = $context->business;
+        $this->assertFreeGroupName($context, $record, $resolved['action'] === 'rename' ? $resolved['new_name'] : '');
 
         try {
             match (true) {
@@ -109,6 +111,16 @@ final class OrganiseContactsTool extends BaseAction
         }
 
         return new ActionOutcome('Done.');
+    }
+
+    /** Group names are how audiences are chosen, so two may not share one. */
+    private function assertFreeGroupName(AssistantContext $context, object $record, string $name): void
+    {
+        if ($record instanceof ContactGroups && $name !== '' && ContactGroups::query()->whereKeyNot($record->id)
+            ->where(fn ($q) => $q->where('business_id', $context->business->id)->orWhere('customer_id', $record->customer_id))
+            ->whereRaw('LOWER(name) = ?', [mb_strtolower($name)])->exists()) {
+            throw new AssistantActionRefused('duplicate_name', "There is already a group called \"{$name}\".");
+        }
     }
 
     private function assertMayChange(AssistantContext $context, string $type): void

@@ -82,6 +82,13 @@ final class AssistantFileStore
 
         try {
             if (in_array($extension, ['xlsx', 'xls'], true)) {
+                $full = Storage::disk('local')->path($path);
+                $info = \PhpOffice\PhpSpreadsheet\IOFactory::createReaderForFile($full)->listWorksheetInfo($full);
+
+                if (((int) ($info[0]['totalRows'] ?? 0)) > 4 * (int) config('grove.files.max_rows')) {
+                    throw new AssistantActionRefused('file_rows', 'That file has too many rows. Split it into smaller files.');
+                }
+
                 $sheets = Excel::toArray(new \stdClass(), $path, 'local');
                 $table = $sheets[0] ?? [];
             } else {
@@ -103,6 +110,8 @@ final class AssistantFileStore
                     }
                 }
             }
+        } catch (AssistantActionRefused $e) {
+            throw $e;
         } catch (\Throwable $e) {
             throw new AssistantActionRefused('file_unreadable', "I couldn't read that file. Save it as CSV and try again.");
         }

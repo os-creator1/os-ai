@@ -50,7 +50,9 @@ final class EmailThreadsTool extends BaseRead
                     continue;
                 }
 
-                $messages = $this->inbox->thread($context->business, (int) $context->user->id, $thread['key'])->slice(-8)->map(fn ($m): array => [
+                $messages = $this->inbox->visible($context->business, (int) $context->user->id)
+                    ->where(fn ($q) => $q->where('provider_thread_id', $thread['key'])->orWhere('uid', $thread['key']))
+                    ->orderByDesc('id')->limit(8)->get()->reverse()->map(fn ($m): array => [
                     'from' => $m->direction === 'inbound' ? 'customer' : 'business',
                     'subject' => Str::limit(Redactor::text((string) $m->subject), 80),
                     'text' => Str::limit(Redactor::text(trim((string) $m->body_text)), 300),

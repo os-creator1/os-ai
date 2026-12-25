@@ -107,6 +107,43 @@ class GroveContactPowerTest extends TestCase
         Storage::disk('local')->delete($file->path);
     }
 
+    public function test_a_name_cannot_break_out_of_its_cell_in_an_export(): void
+    {
+        $this->seedContacts();
+        DB::table('contacts_custom_field')->where('contact_id', $this->idOf('13035550101'))->where('value', 'Mira')->update(['value' => 'x\\",=1+1,\\"']);
+
+        $this->run_('export_contacts', ['everyone' => true]);
+        $file = AssistantFile::query()->firstOrFail();
+
+        foreach (explode("\n", trim((string) Storage::disk('local')->get($file->path))) as $line) {
+            foreach (str_getcsv($line, ',', '"', '') as $cell) {
+                $this->assertStringStartsNotWith('=', $cell);
+            }
+        }
+
+        Storage::disk('local')->delete($file->path);
+    }
+
+    public function test_a_condition_that_narrows_nothing_never_means_everyone(): void
+    {
+        $this->seedContacts();
+
+        foreach ([['value' => 'vip'], ['status' => null], ['field' => null]] as $where) {
+            $this->prepare('unsubscribe_contacts', ['where' => $where])->assertStatus(422);
+            $this->prepare('add_contact_tag', ['where' => $where, 'tag' => 'x'])->assertStatus(422);
+        }
+
+        $this->assertSame(2, Contacts::query()->where('business_id', $this->business->id)->where('status', 'subscribe')->count());
+    }
+
+    public function test_a_group_cannot_take_another_groups_name(): void
+    {
+        $group = $this->contactGroup($this->business);
+        $this->run_('create_contact_group', ['name' => 'VIP']);
+
+        $this->prepare('organise_contacts', ['type' => 'group', 'name' => $group->name, 'action' => 'rename', 'new_name' => 'vip'])->assertStatus(422);
+    }
+
     public function test_merging_moves_everything_and_keeps_an_opt_out(): void
     {
         $this->seedContacts();

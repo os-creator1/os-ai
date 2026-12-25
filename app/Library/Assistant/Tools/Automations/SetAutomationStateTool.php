@@ -18,6 +18,8 @@ use App\Models\AutomationWorkflowVersion;
 /** Turn an automation on (publish or resume) or pause it, through the same services as the builder. */
 final class SetAutomationStateTool extends BaseAction
 {
+    use WorkflowSteps;
+
     protected const KEY = 'set_automation_state';
 
     protected const TITLE = 'Turn an automation on or off';
@@ -68,10 +70,24 @@ final class SetAutomationStateTool extends BaseAction
             throw new AssistantActionRefused('already', $on ? 'That automation is already on.' : 'That automation is not on.');
         }
 
+        $lines = [$this->line('Automation', (string) $workflow->name), $this->line('Now', $status === 'published' ? 'On' : ucfirst($status)), $this->line('After', $on ? 'On' : 'Paused')];
+        $effects = [$on ? 'From now on it runs by itself and may message your contacts.' : 'No further steps run until you turn it back on.'];
+
+        if ($on) {
+            // Resuming runs what was published; a first turn-on publishes the draft. Show exactly that version.
+            $latest = $this->latestVersion($workflow);
+            $runs = $status === 'paused' ? AutomationWorkflowVersion::query()->find($workflow->published_version_id) : $latest;
+            $lines[] = $this->line('Steps that will run', implode("\n", $this->outline((array) $runs?->definition)) ?: '(no steps)');
+
+            if ($runs !== null && $latest !== null && $latest->id !== $runs->id) {
+                $effects[] = 'UNPUBLISHED CHANGES ARE NOT INCLUDED: the saved draft stays a draft. Publish it in the automation builder to use it.';
+            }
+        }
+
         return new ActionPreview(
             title: $on ? 'Turn automation on' : 'Pause automation',
-            lines: [$this->line('Automation', (string) $workflow->name), $this->line('Now', $status === 'published' ? 'On' : ucfirst($status)), $this->line('After', $on ? 'On' : 'Paused')],
-            effects: [$on ? 'From now on it runs by itself and may message your contacts.' : 'No further steps run until you turn it back on.'],
+            lines: $lines,
+            effects: $effects,
             recipients: [],
             cost: null,
             resolved: ['workflow_uid' => (string) $workflow->uid, 'state' => $args['state']],

@@ -76,11 +76,11 @@ final class ExportContactsTool extends BaseAction
         // A spreadsheet must never run a cell as a formula.
         $safe = fn (string $v): string => preg_match('/^[=+\-@\t\r]/', $v) === 1 ? "'" . $v : $v;
         $stream = fopen('php://temp', 'r+');
-        fputcsv($stream, ['phone', 'first_name', 'last_name', 'email', 'status']);
+        fputcsv($stream, ['phone', 'first_name', 'last_name', 'email', 'status'], ',', '"', '');
 
         foreach (\App\Models\Contacts::query()->whereIn('id', $ids)->orderBy('id')->get() as $contact) {
             fputcsv($stream, [(string) $contact->phone, $safe((string) $contact->getValueByTag('FIRST_NAME')), $safe((string) $contact->getValueByTag('LAST_NAME')),
-                $safe((string) ($emails->status($contact)['email'] ?? '')), $status[$contact->id] === 'subscribe' ? 'subscribed' : 'unsubscribed']);
+                $safe((string) ($emails->status($contact)['email'] ?? '')), $status[$contact->id] === 'subscribe' ? 'subscribed' : 'unsubscribed'], ',', '"', '');
         }
 
         rewind($stream);

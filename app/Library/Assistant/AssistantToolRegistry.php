@@ -27,7 +27,7 @@ final class AssistantToolRegistry
     public const UNSUPPORTED = [
         'publishing a Google Business Profile post from chat',
         'taking payments, refunds, or changing billing or plans',
-        'changing ads, budgets or ad campaigns',
+        'changing ad budgets or targeting, or creating ad campaigns',
         'connecting Google, Gmail or Stripe accounts (offer the connection page; never ask for a password)',
         'anything about another business or workspace beyond the agency client list',
     ];

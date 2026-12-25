@@ -79,14 +79,17 @@ final class MergeContactsTool extends BaseAction
         $status = $keep->status === 'subscribe' && $other->status === 'subscribe' ? 'subscribed' : 'unsubscribed (an opt-out on either record is kept)';
         $lines[] = $this->line('Texting status', $status);
 
-        foreach ($this->merger->linked($other) as $table => $count) {
+        $linked = $this->merger->linked($other);
+
+        foreach ($linked as $table => $count) {
             $lines[] = $this->line('Moves ' . str_replace('_', ' ', $table), (string) $count);
         }
 
         return new ActionPreview(
             title: 'Merge contacts',
             lines: $lines,
-            effects: ['The second record is removed after its tags, history and links move to the first.', 'This cannot be undone. Nothing is sent to the contact.'],
+            effects: array_values(array_filter(['The second record is removed after its tags, history and links move to the first.', 'This cannot be undone. Merging sends nothing by itself.',
+                isset($linked['automation_enrollments']) || isset($linked['business_event_followups']) ? 'Automations or follow-ups still waiting on the removed record move to the kept contact and can message it later.' : null])),
             recipients: [],
             cost: null,
             resolved: ['keep_uid' => (string) $keep->uid, 'other_uid' => (string) $other->uid, 'prefer_other' => $prefer],

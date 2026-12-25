@@ -3,11 +3,9 @@
 namespace App\Library\Assistant\Tools\Automations;
 
 use App\Library\Assistant\AssistantContext;
-use App\Library\Assistant\Redactor;
 use App\Library\Automation\Workflow\WorkflowLocationAuthority;
 use App\Models\AutomationWorkflow;
 use App\Models\AutomationWorkflowVersion;
-use Illuminate\Support\Str;
 
 /** Shared reading of a workflow definition: which workflows the actor may touch, and its steps in numbered order. */
 trait WorkflowSteps
@@ -66,12 +64,13 @@ trait WorkflowSteps
     private function sentence(array $node): string
     {
         $config = (array) ($node['config'] ?? []);
-        $text = fn (string $key): string => '"' . Str::limit(Redactor::text((string) ($config[$key] ?? 'saved snippet')), 90) . '"';
+        // The person approves these words, so all of them are shown.
+        $text = fn (string $key): string => '"' . (string) ($config[$key] ?? 'saved snippet') . '"';
 
         return match ((string) ($node['type'] ?? '')) {
             'wait' => 'Wait ' . ($config['amount'] ?? '?') . ' ' . ($config['unit'] ?? ''),
             'send_sms' => 'Send a text ' . $text('body'),
-            'send_email' => 'Send an email ' . $text('subject'),
+            'send_email' => 'Send an email, subject ' . $text('subject') . ', saying ' . $text('body'),
             'internal_notification' => 'Tell the team ' . $text('message'),
             'if_else' => 'If ' . str_replace(['contact.', '_', ':'], ['', ' ', ' '], (string) ($config['conditions'][0]['subject'] ?? 'a condition')),
             default => ucfirst(str_replace('_', ' ', (string) ($node['type'] ?? 'step'))),

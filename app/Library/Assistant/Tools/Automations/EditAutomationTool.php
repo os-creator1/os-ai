@@ -74,7 +74,7 @@ final class EditAutomationTool extends BaseAction
             title: 'Edit automation draft',
             lines: $lines,
             effects: array_values(array_merge(
-                ['Only the draft changes. The running automation stays as it is until you publish the draft.'],
+                ['Only the draft changes. The running automation stays as it is until you publish the draft in the automation builder.'],
                 array_map(fn (string $p): string => 'Needs attention before publishing: ' . $p, array_slice($problems, 0, 5)),
             )),
             recipients: [],
@@ -98,7 +98,7 @@ final class EditAutomationTool extends BaseAction
         $draft = $this->drafts->ensureDraft($workflow);
         $this->drafts->autosave($draft, $resolved['definition'], (int) $draft->definition_revision);
 
-        return new ActionOutcome('The draft was saved. Publish it to make the change live.', $this->url($context, 'customer.workspaces.businesses.automations.workflows.show', [$workflow->uid]));
+        return new ActionOutcome('The draft was saved. Publish it in the automation builder to make the change live.', $this->url($context, 'customer.workspaces.businesses.automations.workflows.show', [$workflow->uid]));
     }
 
     private function workflow(AssistantContext $context, array $resolved): \App\Models\AutomationWorkflow

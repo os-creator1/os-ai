@@ -362,7 +362,6 @@ class GroveController extends Controller
         $view = $this->presenter->proposal($proposal);
         $tool = $this->tools->action($proposal->tool_key);
         $view['confirmation_token'] = $view['canConfirm'] ? ConfirmationBinding::token($proposal) : null;
-        $view['requires_password'] = $tool instanceof \App\Library\Assistant\RequiresStepUp;
         $view['canUndo'] = $proposal->status === AssistantActionProposal::COMPLETED && $tool instanceof ReversibleAction;
 
         return $view;
@@ -429,8 +428,12 @@ class GroveController extends Controller
     /** A file this person created here (a contact export), while it lasts. */
     public function download(string $workspaceUid, string $businessUid, string $fileUid): \Symfony\Component\HttpFoundation\StreamedResponse
     {
-        $context = $this->writable($workspaceUid, $businessUid);
-        abort_unless($context->can('view_contact') && $context->can('view_contact_group'), 403);
+        // Not gated on the API switch: the Home assistant makes exports too.
+        [$workspace, $business] = $this->resolveBusinessTenancy($workspaceUid, $businessUid);
+        $context = $this->contexts->make($workspace, $business, Auth::user());
+        abort_if($context->viewingAsClient(), 403, 'Not available while viewing as a client.');
+        // Permission, module, rollout and emergency stop as they are now, not as they were when the file was made.
+        abort_unless(app(\App\Library\Assistant\AssistantToolRegistry::class)->permits($context, 'export_contacts'), 403);
         $file = \App\Models\AssistantFile::query()->where('uid', $fileUid)->where('business_id', $context->business->id)->where('user_id', $context->user->id)
             ->where('expires_at', '>', now())->where('path', 'like', 'assistant-exports/%')->firstOrFail();
 

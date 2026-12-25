@@ -103,7 +103,8 @@ final class SendEmailTool extends BaseAction
 
         // A newer message in the thread, or a changed address, changes what was approved.
         return [
-            $original === null ? null : $this->inbox->thread($context->business, (int) $context->user->id, UnifiedEmailInbox::threadKey($original))->max('id'),
+            $original === null ? null : $this->inbox->visible($context->business, (int) $context->user->id)
+                ->where(fn ($q) => $q->where('provider_thread_id', UnifiedEmailInbox::threadKey($original))->orWhere('uid', UnifiedEmailInbox::threadKey($original)))->max('id'),
             $contact === null ? null : (app(\App\Library\Contacts\ContactEmailIdentity::class)->status($contact)['email'] ?? null),
         ];
     }

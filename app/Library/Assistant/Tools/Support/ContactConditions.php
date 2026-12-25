@@ -44,6 +44,13 @@ final class ContactConditions
     /** @param array<string, mixed> $where */
     public function apply(Builder $query, AssistantContext $context, array $where): void
     {
+        $where = array_filter($where, fn ($v): bool => $v !== null && $v !== '');
+
+        // A condition that narrows nothing would silently mean "everyone".
+        if ($where === [] || (isset($where['value']) && ! isset($where['field']))) {
+            throw new AssistantMissingInformation([isset($where['value']) ? "Which field should be \"{$where['value']}\"? Or did you mean a tag or group?" : 'Which contacts? The condition is empty.']);
+        }
+
         if (isset($where['status'])) {
             $query->where('contacts.status', $where['status'] === 'subscribed' ? 'subscribe' : 'unsubscribe');
         }

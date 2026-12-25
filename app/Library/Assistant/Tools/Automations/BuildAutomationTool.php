@@ -234,9 +234,9 @@ final class BuildAutomationTool extends BaseAction implements DraftsContent
         foreach ($steps as $s) {
             $out[] = $prefix . match ($s['type']) {
                 'wait' => 'Wait ' . $s['amount'] . ' ' . ($s['amount'] === 1 ? rtrim($s['unit'], 's') : $s['unit']),
-                'send_sms' => 'Send a text: "' . Str::limit($s['message'], 140) . '"',
-                'send_email' => 'Send an email "' . $s['subject'] . '": "' . Str::limit($s['message'], 100) . '"',
-                'notify_team' => 'Tell the team: "' . Str::limit($s['message'], 100) . '"',
+                'send_sms' => 'Send a text: "' . $s['message'] . '"',
+                'send_email' => 'Send an email "' . $s['subject'] . '": "' . $s['message'] . '"',
+                'notify_team' => 'Tell the team: "' . $s['message'] . '"',
                 'add_tag' => 'Add the tag "' . $s['tag'] . '"',
                 'remove_tag' => 'Remove the tag "' . $s['tag'] . '"',
                 'if_replied' => 'If they replied…',
