@@ -177,6 +177,11 @@ Send back the `confirmation_token` you rendered. A mismatch is
 (`state: "replayed"`). `GET /actions/{uid}` answers `{"proposal":{…}}`; `POST /actions` and undo answer
 `201 {"proposal":{…}}` (`200` for a repeated `client_request_id`; undo's id is optional).
 
+**Password step-up.** A proposal with `requires_password: true` (team and client invitations) is confirmed with
+`{"confirmation_token": "…", "password": "…"}`. Without the right password the answer is 403
+`{"state":"step_up_required","error":{"code":"step_up_required",…}}` and nothing runs; five wrong attempts lock it for
+five minutes. Collect the password in a password field on the confirm card, never in the conversation.
+
 ### 5.4 Errors, retries, cancellation
 
 | Situation | Response |
@@ -348,6 +353,9 @@ supplies only the registry, the proposal/confirmation service and the reference 
 `GROVE_BUSINESS_MONTHLY_CAP_MICROUSD` (0 = only the plan's AI budgets apply). Rate limits are on the routes.
 ### 11.1 Rollout
 
+Modules: memory, contacts, conversations, crm, calendar, automations, marketing, business, money, website, agency,
+analytics, onboarding, gbp, ads, calling, team.
+
 The `memory` module also covers the memory endpoints: while it is off (or under the emergency stop) memories are neither saved, changed nor sent to the model. Listing and deleting them stay available.
 
 The Home assistant's original tools stay as they were. Every module added since is **off** until enabled, per
@@ -365,7 +373,7 @@ php artisan grove:rollout resume
 
 It is checked at discovery, direct reads, model-named tools, preview and execution, so a prepared action stops
 too. Migrations: `2027_03_25_142301` (conversations, plans, memory, files), `…142302` (rollouts),
-`…142303` (agency proposals).
+`…142303` (agency proposals), `…142304` (saved segments).
 
 Model, price and budget settings stay in `config/ai.php`; this PR changes no model names (see PR #888).
 
