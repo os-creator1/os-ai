@@ -73,6 +73,7 @@ final class OwnerActionRunner
                     'fingerprint' => $fingerprint,
                 ]);
 
+                $this->lockSubject($clean);
                 $plan = $this->plan($action, $owner, $clean);
 
                 if (! hash_equals($this->fingerprint($key, $clean, $plan), $fingerprint)) {
@@ -104,6 +105,7 @@ final class OwnerActionRunner
         $clean = $this->validate($action, $args);
 
         return DB::transaction(function () use ($owner, $action, $key, $clean): string {
+            $this->lockSubject($clean);
             $plan = $this->plan($action, $owner, $clean);
             $message = $this->translating($plan->apply);
             $this->audit->record((int) $owner->id, 'owner_app.' . $key, $plan->subjectType, $plan->subjectRef,
@@ -111,6 +113,18 @@ final class OwnerActionRunner
 
             return $message;
         });
+    }
+
+    /** Two confirmations for the same thing run one after the other, so the second plans from the first's result. */
+    private function lockSubject(array $args): void
+    {
+        if (isset($args['workspace'])) {
+            \App\Models\Workspace::query()->where('uid', $args['workspace'])->lockForUpdate()->first(['id']);
+        }
+
+        if (isset($args['announcement'])) {
+            \App\Models\PlatformAnnouncement::query()->where('uid', $args['announcement'])->lockForUpdate()->first(['id']);
+        }
     }
 
     private function replay(User $owner, string $key, string $fingerprint, string $idempotencyKey): ?array

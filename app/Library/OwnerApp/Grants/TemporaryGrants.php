@@ -2,6 +2,8 @@
 
 namespace App\Library\OwnerApp\Grants;
 
+use App\Enums\Entitlement\WorkspaceEntitlementTransitionType;
+use App\Repositories\Contracts\WorkspaceEntitlementTransitionRepository;
 use App\Enums\Entitlement\PlatformFeature;
 use App\Enums\Entitlement\WorkspaceEntitlementOverrideState as State;
 use App\Library\Entitlement\EntitlementManager;
@@ -30,6 +32,7 @@ class TemporaryGrants
     public function __construct(
         private readonly EntitlementManager $entitlements,
         private readonly PlatformAdminAuditLog $audit,
+        private readonly WorkspaceEntitlementTransitionRepository $transitions,
     ) {
     }
 
@@ -41,7 +44,8 @@ class TemporaryGrants
             'workspace_id' => $workspace->id,
             'kind' => $kind,
             'label' => mb_substr($label, 0, 191),
-            'changes' => $changes,
+            // Anything recorded after this point is a later, deliberate change that ending the grant must not undo.
+            'changes' => $changes + ['after_transition' => (int) $this->transitions->forWorkspace($workspace->id)->max('id')],
             'expires_at' => $expiresAt,
             'reason' => $reason,
             'actor_user_id' => $actorId,
@@ -135,6 +139,13 @@ class TemporaryGrants
         return $ended;
     }
 
+    private function laterTransitions(Workspace $workspace, array $changes): \Illuminate\Support\Collection
+    {
+        $after = $changes['after_transition'] ?? null;
+
+        return $after === null ? collect() : $this->transitions->forWorkspace($workspace->id)->filter(fn ($t) => $t->id > $after);
+    }
+
     private function endOverrides(Workspace $workspace, array $changes, int $actor): array
     {
         $current = $this->entitlements->getWorkspaceEntitlementSummary($workspace)->overrides;
@@ -144,7 +155,9 @@ class TemporaryGrants
             $feature = PlatformFeature::tryFrom((string) $key);
             $now = ($current[$key] ?? null)?->value;
 
-            if ($feature === null || $now !== $change['applied']) {
+            $later = $this->laterTransitions($workspace, $changes)->contains(fn ($t) => $t->feature_key?->value === $key);
+
+            if ($feature === null || $now !== $change['applied'] || $later) {
                 $notes[$key] = 'left unchanged: changed since the grant';
 
                 continue;
@@ -166,6 +179,13 @@ class TemporaryGrants
     {
         if (! $this->entitlements->getWorkspaceEntitlementSummary($workspace)->isComplimentary) {
             return ['complimentary' => 'already removed'];
+        }
+
+        $regranted = $this->laterTransitions($workspace, $changes)->contains(fn ($t) => in_array($t->transition_type,
+            [WorkspaceEntitlementTransitionType::ComplimentaryGranted, WorkspaceEntitlementTransitionType::ComplimentaryRevoked], true));
+
+        if ($regranted) {
+            return ['complimentary' => 'left unchanged: changed since the grant'];
         }
 
         $reason = 'Temporary complimentary access ended.';

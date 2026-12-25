@@ -535,6 +535,31 @@ final class AccountRecordGraph
      * @param  array<int, int>  $workspaceIds  retained Workspaces
      * @param  array<int, int>  $businessIds  retained Businesses
      */
+    /**
+     * Owner alerts name people, accounts and their domains. Call before the rows are purged, while the account's
+     * workspaces and domains can still be found.
+     *
+     * @param  array<int, int>  $workspaceIds
+     */
+    public function forgetOwnerAlerts(string $userUid, array $workspaceIds): void
+    {
+        DB::table('owner_notifications')->where('dedupe_key', 'registration:' . $userUid)->delete();
+
+        if ($workspaceIds === []) {
+            return;
+        }
+
+        DB::table('owner_notifications')->whereIn('account_uid', DB::table('workspaces')->whereIn('id', $workspaceIds)->pluck('uid')->all())->delete();
+
+        $domains = DB::table('website_domains as d')->join('websites as w', 'w.id', '=', 'd.website_id')->join('businesses as b', 'b.id', '=', 'w.business_id')
+            ->whereIn('b.workspace_id', $workspaceIds)->pluck('d.id');
+
+        foreach ($domains as $domainId) {
+            DB::table('owner_notifications')->where('dedupe_key', 'like', 'website_down:' . $domainId . ':%')
+                ->orWhere('dedupe_key', 'like', 'ssl_expiry:' . $domainId . ':%')->delete();
+        }
+    }
+
     public function scrubRetainedReferences(int $userId, array $workspaceIds, array $businessIds): void
     {
         DB::table('legal_acceptances')->where(function ($q) use ($userId, $workspaceIds) {

@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Tests\Feature\Mobile\Support\FakePushTransport;
 use Tests\Feature\OwnerApp\Concerns\OwnerAppFixtures;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 /** Owner-controlled push announcements. The push provider is a fake: nothing is ever sent. */
@@ -142,5 +143,20 @@ class OwnerPushAnnouncementTest extends TestCase
 
         $this->ownerPost('actions/owner_announcement/preview', ['args' => ['announcement' => $uid, 'op' => 'publish']])
             ->assertStatus(422)->assertJsonPath('error.code', 'refused');
+    }
+
+    public function test_a_preview_of_the_same_number_of_different_people_cannot_be_confirmed(): void
+    {
+        $uid = $this->draft();
+        $args = ['announcement' => $uid, 'op' => 'publish'];
+        $preview = $this->preview('owner_announcement', $args);
+        // Same count, one person swapped.
+        \App\Models\User::query()->whereKey($this->withoutPhone->id)->update(['status' => false]);
+        $this->withoutPhone->replicate()->forceFill(['uid' => (string) Str::uuid(), 'email' => 'new-person@example.test', 'status' => true])->save();
+        $this->stepUp();
+
+        $this->ownerPost('actions/owner_announcement/execute', ['args' => $args, 'fingerprint' => $preview['fingerprint'], 'idempotency_key' => (string) Str::uuid()])
+            ->assertStatus(409)->assertJsonPath('error.code', 'stale_preview');
+        $this->assertSame([], $this->push->sent);
     }
 }

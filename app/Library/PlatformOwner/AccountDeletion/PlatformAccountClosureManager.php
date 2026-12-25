@@ -881,6 +881,7 @@ class PlatformAccountClosureManager
                 // Re-derive inside the transaction: ownership is checked against
                 // the database at the instant of deletion, not the earlier read.
                 $workspaceIds = DB::table('workspaces')->where('owner_user_id', $userId)->pluck('id')->map(fn ($id) => (int) $id)->all();
+                $this->graph->forgetOwnerAlerts((string) $closure->user_uid, $workspaceIds);
                 $selection = $this->graph->discover($userId, $workspaceIds);
 
                 if ($selection->blockers !== [] || $selection->unsupported !== [] || $this->graph->protectedRecords($selection) !== []) {
@@ -953,6 +954,7 @@ class PlatformAccountClosureManager
                 }
 
                 $workspaceIds = DB::table('workspaces')->where('owner_user_id', $userId)->pluck('id')->map(fn ($id) => (int) $id)->all();
+                $this->graph->forgetOwnerAlerts($uid, $workspaceIds);
                 $selection = $this->graph->discover($userId, $workspaceIds);
 
                 if ($selection->unsupported !== []) {

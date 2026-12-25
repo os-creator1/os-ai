@@ -146,10 +146,18 @@ final class OwnerSessions
     public function stepUp(OwnerDevice $device, string $password): OwnerDevice
     {
         if (! Hash::check($password, (string) $device->user->password)) {
+            // Counted per phone, whatever address it guesses from. Five misses and the phone must enroll again.
+            $device->increment('step_up_failures');
+            $this->audit->record((int) $device->user_id, 'owner_app.step_up_failed', 'owner_device', $device->uid, 'Wrong password on a confirmation');
+
+            if ((int) $device->step_up_failures >= 5) {
+                $this->revokeDevice($device, 'step_up_failures', (int) $device->user_id);
+            }
+
             throw new OwnerAppException('step_up_refused', 'That password is not correct.', 422);
         }
 
-        $device->forceFill(['step_up_until' => now()->addMinutes((int) config('owner.step_up_minutes'))])->save();
+        $device->forceFill(['step_up_failures' => 0, 'step_up_until' => now()->addMinutes((int) config('owner.step_up_minutes'))])->save();
 
         return $device;
     }

@@ -79,7 +79,7 @@
                 return null;
             }
 
-            $businessId = $this->business_id ?? ($data['business_id'] ?? null);
+            $businessId = $this->business_id ?? ($data['business_id'] ?? null) ?? ($data['conversation_business_id'] ?? null);
             $workspaceIds = $businessId !== null
                 ? Business::query()->whereKey($businessId)->pluck('workspace_id')
                 : Workspace::query()->where('owner_user_id', $data['user_id'] ?? 0)->pluck('id');

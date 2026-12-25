@@ -42,12 +42,13 @@ return new class extends Migration
 
         Schema::table('owner_app_devices', function (Blueprint $table) {
             $table->string('push_token', 200)->nullable();
+            $table->unsignedTinyInteger('step_up_failures')->default(0);
         });
     }
 
     public function down(): void
     {
-        Schema::table('owner_app_devices', fn (Blueprint $table) => $table->dropColumn('push_token'));
+        Schema::table('owner_app_devices', fn (Blueprint $table) => $table->dropColumn(['push_token', 'step_up_failures']));
 
         foreach (['owner_uptime_checks', 'owner_notification_settings', 'owner_notifications'] as $table) {
             Schema::dropIfExists($table);

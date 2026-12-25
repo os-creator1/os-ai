@@ -75,6 +75,11 @@ class EntitlementAction extends WorkspaceAction
                 $targets = array_fill_keys(array_keys($summary->overrides), null);
                 $endFirst = OwnerTemporaryGrant::query()->where('workspace_id', $workspace->id)
                     ->where('status', OwnerTemporaryGrant::ACTIVE)->where('kind', TemporaryGrants::OVERRIDES)->get()->all();
+
+                // Ending a grant puts its earlier value back, which may be a block: those keys are cleared too.
+                foreach ($endFirst as $grant) {
+                    $targets += array_fill_keys(array_keys($grant->changes['features'] ?? []), null);
+                }
             }
         } elseif (isset($args['module'])) {
             if (! WorkspaceModuleCatalog::has($args['module'])) {

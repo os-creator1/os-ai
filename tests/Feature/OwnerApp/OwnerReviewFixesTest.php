@@ -137,4 +137,75 @@ class OwnerReviewFixesTest extends TestCase
         $this->assertNotContains('Ends Today Co', $names(1));
         Carbon::setTestNow();
     }
+
+    public function test_restoring_standard_permissions_does_not_put_an_earlier_block_back(): void
+    {
+        $this->signIn();
+        [, , $workspace] = $this->trialAccount(5);
+        $set = fn (string $module, string $state, array $more = []) => $this->perform('owner_set_module',
+            ['workspace' => $workspace->uid, 'module' => $module, 'state' => $state, 'reason' => 'Because.'] + $more)->assertOk();
+        $set('crm', 'disabled');
+        $set('all', 'enabled', ['days' => 7]);
+
+        $set('all', 'default');
+
+        $this->assertSame([], $this->summary($workspace)->overrides);
+    }
+
+    public function test_complimentary_access_granted_again_is_not_removed_when_the_old_temporary_grant_ends(): void
+    {
+        $this->signIn();
+        [, , $workspace] = $this->trialAccount(5);
+        $this->perform('owner_complimentary_access', ['workspace' => $workspace->uid, 'op' => 'grant', 'days' => 3, 'reason' => 'Three days.'])->assertOk();
+        $manager = app(\App\Library\Entitlement\EntitlementManager::class);
+        $manager->revokeComplimentaryStatus($workspace->fresh(), $this->platformAdminId(), 'Removed on the web.');
+        app()->forgetScopedInstances();
+        app(\App\Library\Entitlement\EntitlementManager::class)->grantComplimentaryStatus($workspace->fresh(), $this->platformAdminId(), 'Given for good.');
+
+        $this->travel(4)->days();
+        app()->forgetScopedInstances();
+        app(TemporaryGrants::class)->expireDue();
+
+        $this->assertTrue($this->summary($workspace)->isComplimentary);
+    }
+
+    public function test_five_wrong_passwords_revoke_the_phone(): void
+    {
+        $this->signIn();
+
+        foreach (range(1, 5) as $ignored) {
+            \Illuminate\Support\Facades\RateLimiter::clear('owner-auth');
+            $this->withServerVariables(['REMOTE_ADDR' => '10.1.1.' . $ignored])->ownerPost('auth/step-up', ['password' => 'wrong'])->assertStatus(422);
+        }
+
+        $this->ownerGet('overview')->assertStatus(401);
+        $this->assertSame('step_up_failures', \Illuminate\Support\Facades\DB::table('owner_app_devices')->orderByDesc('id')->value('revoked_reason'));
+    }
+
+    public function test_a_keyword_reply_for_a_switched_off_business_is_refused_whoever_holds_the_number(): void
+    {
+        [, $business, $workspace] = $this->trialAccount(5);
+        ServiceSwitches::block($workspace->id, ServiceSwitches::SMS, null, $this->platformAdminId(), 'Off.');
+        Http::fake();
+
+        (new \App\Models\Campaigns)->sendPlainSMS(['user_id' => $this->platformAdminId(), 'conversation_business_id' => $business->id,
+            'phone' => '14165550123', 'message' => 'Hi', 'sms_type' => 'plain', 'sending_server' => new SendingServer, 'sender_id' => 'MG']);
+
+        $this->assertStringContainsString('switched off', (string) Reports::query()->latest('id')->value('status'));
+        Http::assertNothingSent();
+    }
+
+    public function test_deleting_an_account_removes_its_name_from_the_owners_alerts(): void
+    {
+        [$customer, , $workspace] = $this->trialAccount(2);
+        $this->artisan('owner-app:notify')->assertSuccessful();
+        config(['owner.enabled' => true]);
+        $mine = fn () => \Illuminate\Support\Facades\DB::table('owner_notifications')
+            ->where('account_uid', $workspace->uid)->orWhere('dedupe_key', 'registration:' . $customer->user->uid)->count();
+        $this->assertGreaterThan(0, $mine());
+
+        app(\App\Library\PlatformOwner\AccountDeletion\AccountRecordGraph::class)->forgetOwnerAlerts((string) $customer->user->uid, [$workspace->id]);
+
+        $this->assertSame(0, $mine());
+    }
 }

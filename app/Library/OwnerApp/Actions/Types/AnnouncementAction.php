@@ -80,7 +80,8 @@ class AnnouncementAction implements OwnerAction
             throw new OwnerAppException('refused', 'It would expire before it is published.');
         }
 
-        $recipients = PlatformAnnouncementAudience::query((array) $a->audience)->count();
+        $ids = PlatformAnnouncementAudience::query((array) $a->audience)->pluck('users.id')->map(fn ($id) => (int) $id)->sort()->values()->all();
+        $recipients = count($ids);
 
         if ($op !== 'cancel' && $recipients === 0) {
             throw new OwnerAppException('refused', 'Nobody is in that audience.');
@@ -101,9 +102,13 @@ class AnnouncementAction implements OwnerAction
             ])),
             warnings: $op === 'cancel' && $status === 'published'
                 ? ['Banners disappear now. Notifications and emails already delivered cannot be recalled.']
-                : (in_array('email', (array) $a->channels, true) && $op !== 'cancel' ? ['This sends email.'] : []),
+                : array_values(array_filter([
+                    in_array('email', (array) $a->channels, true) && $op !== 'cancel' ? 'This sends email.' : null,
+                    $op === 'schedule' ? 'Who receives it is worked out again when it is sent, so the number can differ then.' : null,
+                ])),
             state: ['status' => $status, 'updated' => $a->updated_at?->getTimestamp(), 'content' => [$a->title, $a->body, $a->channels, $a->audience],
-                'recipients' => $op === 'cancel' ? null : $recipients],
+                // The people themselves, not only how many: one leaving as another joins is a different audience.
+                'recipients' => $op === 'cancel' ? null : hash('sha256', implode(',', $ids))],
             before: ['status' => $status],
             after: ['status' => ['publish' => 'published', 'schedule' => 'scheduled', 'cancel' => 'cancelled'][$op], 'recipients' => $recipients],
             subjectType: 'announcement',

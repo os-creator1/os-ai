@@ -1,7 +1,8 @@
 import * as Crypto from 'expo-crypto';
 import * as Device from 'expo-device';
+import * as Notifications from 'expo-notifications';
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { AppState, Platform } from 'react-native';
+import { Alert, AppState, Platform } from 'react-native';
 import { api } from './api';
 import { unlock as unlockDevice } from './lock';
 
@@ -72,7 +73,11 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
-    await api.logout().catch(() => {});
+    // Stops alerts to this phone even if the server cannot be told.
+    await Notifications.unregisterForNotificationsAsync().catch(() => {});
+    await api.logout().catch(() => {
+      Alert.alert('Signed out on this phone', 'The server could not be reached. Revoke this phone under Registered devices on another phone, or on the server with owner-app:access revoke-device.');
+    });
   }, []);
 
   return <SessionContext.Provider value={{ phase, problem, signIn, unlock, signOut }}>{children}</SessionContext.Provider>;
