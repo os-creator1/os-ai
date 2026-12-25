@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Library\Growth\Signals;
 
 use App\Enums\Entitlement\PlatformFeature;
-use App\Library\Entitlement\EntitlementManager;
 use App\Library\Insights\Events\EventIntelligence;
 use App\Library\Insights\Events\EventRecords;
 use App\Library\Insights\InsightThresholds;
@@ -18,12 +17,8 @@ final class EventSignalReader extends SignalReader
     /** Signals that read payments and signatures, which belong to Payments & Contracts. */
     public const PAYMENT_TYPES = ['events.without_payment:v1', 'events.unsigned_contract:v1'];
 
-    public function __construct(
-        InsightThresholds $limits,
-        private readonly EventIntelligence $events,
-        private readonly EventRecords $records,
-        private readonly EntitlementManager $entitlements,
-    ) {
+    public function __construct(InsightThresholds $limits, private readonly EventIntelligence $events, private readonly EventRecords $records)
+    {
         parent::__construct($limits);
     }
 
@@ -49,9 +44,7 @@ final class EventSignalReader extends SignalReader
             return;
         }
 
-        $payments = $business->workspace !== null && ($this->entitlements->snapshotBusinessFeatureDecisions(
-            $business->workspace, $business, [PlatformFeature::PaymentsContracts->value], 0,
-        )[PlatformFeature::PaymentsContracts->value]->allowed ?? false);
+        $payments = $this->paymentsAllowed($business);
 
         foreach ([
             'missing_venue' => $this->records->missingVenue($business, $upcoming),

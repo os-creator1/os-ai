@@ -324,7 +324,14 @@ class RevenueOpportunities
 
             // Nothing already booked in the future, and the last event's anniversary falls soon.
             if ($event !== null && $event < $now->toDateString()) {
-                $next = CarbonImmutable::parse($event)->addYearNoOverflow();
+                // The next anniversary still to come, however many years ago the event was.
+                $date = CarbonImmutable::parse($event);
+                $years = max(1, $now->year - $date->year);
+                $next = $date->addYearsNoOverflow($years);
+
+                if ($next->lt($now->startOfDay())) {
+                    $next = $date->addYearsNoOverflow($years + 1);
+                }
 
                 if ($next->gte($now->startOfDay()) && $next->lte($now->addDays($horizon))) {
                     $out[] = $this->item('recurring_date', (int) $contactId, 'deal:' . $latest->uid,

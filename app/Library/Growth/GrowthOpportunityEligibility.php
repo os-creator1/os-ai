@@ -6,6 +6,7 @@ namespace App\Library\Growth;
 
 use App\Enums\Entitlement\PlatformFeature;
 use App\Library\Growth\Signals\EventSignalReader;
+use App\Library\Growth\Signals\ScheduleSignalReader;
 use App\Enums\Workspace\WorkspaceMemberModule;
 use App\Library\Ads\AdsFeatureAccess;
 use App\Library\Entitlement\EntitlementManager;
@@ -92,9 +93,9 @@ class GrowthOpportunityEligibility
             }
         }
 
-        // Event findings about payments need the module that owns payments, not only the CRM.
+        // Event and booking findings about payments need the module that owns payments too.
         if (! ($decisions[PlatformFeature::PaymentsContracts->value]->allowed ?? false)) {
-            $types = array_values(array_unique([...$types, ...array_intersect(EventSignalReader::PAYMENT_TYPES, array_keys(GrowthRuleRegistry::all()))]));
+            $types = array_values(array_unique([...$types, ...array_intersect([...EventSignalReader::PAYMENT_TYPES, ...ScheduleSignalReader::PAYMENT_TYPES], array_keys(GrowthRuleRegistry::all()))]));
         }
 
         return $types;

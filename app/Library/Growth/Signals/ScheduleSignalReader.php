@@ -12,6 +12,8 @@ use Illuminate\Support\Facades\DB;
 /** Calendar problems from appointments on the Business's own Locations. */
 final class ScheduleSignalReader extends SignalReader
 {
+    public const PAYMENT_TYPES = ['schedule.balance_due_before_booking:v1'];
+
     public function domain(): string
     {
         return 'schedule';
@@ -58,7 +60,9 @@ final class ScheduleSignalReader extends SignalReader
         }
 
         $this->outcomeMissing($business, $now, $facts);
-        $this->outstandingBeforeBooking($business, $now, $facts, $upcoming);
+        if ($this->paymentsAllowed($business)) {
+            $this->outstandingBeforeBooking($business, $now, $facts, $upcoming);
+        }
         $this->openHighDemandDays($business, $now, $facts);
         $this->confirmationsNotSent($business, $now, $facts, $upcoming);
         $this->availabilityGaps($business, $now, $facts);

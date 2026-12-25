@@ -192,6 +192,23 @@ class InsightReviewRegressionTest extends TestCase
         $this->assertContains('events.without_payment:v1', $blocked);
         $this->assertContains('events.unsigned_contract:v1', $blocked);
         $this->assertNotContains('events.missing_venue:v1', $blocked);
+        $this->assertContains('schedule.balance_due_before_booking:v1', $blocked);
+        $this->assertNotContains('schedule.conflicts:v1', $blocked);
+    }
+
+    public function test_an_older_event_still_comes_up_for_its_next_anniversary(): void
+    {
+        $contact = $this->crmContact($this->business)->id;
+        $deal = $this->unansweredDeal();
+        DB::table('crm_opportunities')->where('id', $deal->id)->update([
+            'contact_id' => $contact, 'status' => 'won', 'won_at' => '2025-03-01 12:00:00', 'event_date' => '2025-06-25',
+        ]);
+
+        $report = app(RevenueOpportunities::class)->analyse($this->business, ['crm']);
+        $found = collect($report['categories'])->firstWhere('key', 'recurring_date');
+
+        $this->assertNotNull($found);
+        $this->assertSame(1, $found['count']);
     }
 
     public function test_every_recent_report_is_eventually_rechecked(): void
