@@ -98,7 +98,7 @@ final class ChangeRequests
             'relationship_id' => $link->id, 'category' => $rule['category'], 'action_type' => 'gbp_profile', 'priority' => $rule['priority'],
             'title' => ($restoreOf !== null ? 'Restore: ' : '').self::TITLES[$field], 'reason' => $rule['reason'], 'expected_benefit' => $rule['benefit'],
             'risk' => $rule['risk'], 'evidence' => [$restoreOf !== null ? 'Puts back the value seen before a change detected on the profile.' : 'Requested by '.$actor->displayName().'.'],
-            'current_value' => ['v' => $current], 'proposed_value' => ['v' => $proposed], 'payload' => $draft['payload'] + ['permission' => 'gbp_update'],
+            'current_value' => ['v' => $current, 'at' => now()->timestamp], 'proposed_value' => ['v' => $proposed], 'payload' => $draft['payload'] + ['permission' => 'gbp_update'],
             'public_change' => true, 'cost_micros' => 0, 'recurring_cost' => false, 'input_hash' => TaskStore::hash($draft),
             'status' => TaskStatus::AwaitingApproval, 'edited' => false, 'approved_at' => null, 'approved_by_user_id' => null, 'attempts' => 0,
             'failure_reason' => null, 'rejection_reason' => null, 'snoozed_until' => null, 'executed_at' => null, 'verified_at' => null,

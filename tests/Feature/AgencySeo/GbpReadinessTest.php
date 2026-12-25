@@ -140,4 +140,20 @@ class GbpReadinessTest extends TestCase
 
         $this->assertSame(['v' => 'x'], $request->fresh()->proposed_value);
     }
+
+    public function test_google_values_age_from_when_they_were_read_not_when_the_task_began(): void
+    {
+        $task = fn (string $subject, int $readDaysAgo) => AgencySeoTask::query()->create(['agency_workspace_id' => $this->agency()->id, 'business_id' => $this->client()->id,
+            'relationship_id' => $this->ctx['relationship']->id, 'rule_id' => 'GBP-DUPLICATE', 'subject' => $subject, 'category' => 'profile',
+            'action_type' => 'manual', 'priority' => 'medium', 'status' => \App\Library\AgencySeo\TaskStatus::AwaitingApproval, 'title' => 'T', 'reason' => 'R',
+            'payload' => [], 'current_value' => ['v' => 'Listing', 'at' => now()->subDays($readDaysAgo)->timestamp], 'input_hash' => $subject]);
+        $fresh = $task('a', 1);
+        $stale = $task('b', 25);
+        \Illuminate\Support\Facades\DB::table('agency_seo_tasks')->whereIn('id', [$fresh->id, $stale->id])->update(['created_at' => now()->subDays(60), 'updated_at' => now()]);
+
+        app(\App\Library\GbpAutopilot\ProfileHistory::class)->purge();
+
+        $this->assertSame('Listing', $fresh->fresh()->current_value['v']);
+        $this->assertNull($stale->fresh()->current_value);
+    }
 }
