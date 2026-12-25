@@ -41,7 +41,6 @@ class InsightActions
         private readonly BusinessConversationReadModel $conversations,
         private readonly CustomerShellComposer $shell,
         private readonly HomeActionRouter $router,
-        private readonly AssistantToolRegistry $tools,
     ) {
     }
 
@@ -79,7 +78,8 @@ class InsightActions
         $entitlements = $this->shell->currentMenuEntitlements($customer);
         $scoped = [$workspaceUid, $business->uid];
 
-        return array_keys($this->tools->availableActions(AssistantContext::forOffering(
+        // Resolved here, never injected: the registry builds this module's own tools, which need this class.
+        return array_keys(app(AssistantToolRegistry::class)->availableActions(AssistantContext::forOffering(
             (int) $business->workspace_id,
             $workspaceUid,
             $business,
