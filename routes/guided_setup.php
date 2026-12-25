@@ -58,8 +58,8 @@ Route::middleware(EnsureGuidedSetupEnabled::class)->group(function () {
         });
     });
 
-    Route::post('workspaces/{workspaceUid}/businesses/{businessUid}/documents/{documentUid}/saved-terms', [DocumentTermsController::class, 'apply'])
-        ->middleware('throttle:30,1,gs-terms')->name('guided-setup.documents.saved-terms');
+    Route::post('workspaces/{workspaceUid}/businesses/{businessUid}/saved-terms/{paperUid}', [DocumentTermsController::class, 'apply'])
+        ->middleware('throttle:30,1,gs-terms')->name('guided-setup.terms.apply');
 
     Route::prefix('workspaces/{workspaceUid}/agency/setup')->name('guided-setup.agency.')->group(function () {
         Route::get('/', [Agency::class, 'index'])->name('index');
