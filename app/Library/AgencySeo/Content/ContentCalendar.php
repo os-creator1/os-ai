@@ -30,6 +30,7 @@ final class ContentCalendar
         $f = $this->facts->gather($business);
         $options = GbpSettings::options((int) $agency->id, (int) $business->id);
         $f['gbp_options'] = $options;
+        $f['timezone'] = $business->timezone;
         $recent = AgencySeoContent::query()->where('business_id', $business->id)->where('type', 'gbp_post')
             ->where('scheduled_for', '>=', now()->subDays(self::NO_REPEAT_DAYS)->toDateString())->pluck('body')->all();
         $created = 0;
@@ -87,6 +88,7 @@ final class ContentCalendar
         }
         $f = $this->facts->gather($business);
         $f['gbp_options'] = GbpSettings::options((int) $agency->id, (int) $business->id);
+        $f['timezone'] = $business->timezone;
         $city = $f['locations'][0]['city'] ?? null;
         $services = array_values($f['services']);
         if ($city === null || $services === []) {
@@ -208,7 +210,8 @@ final class ContentCalendar
      */
     public static function slots(array $f, ?Carbon $today = null): array
     {
-        $today ??= now()->startOfDay();
+        // "Today" is the business's own date.
+        $today ??= Carbon::parse(now((string) (($f['timezone'] ?? null) ?: 'UTC'))->toDateString());
         $city = $f['locations'][0]['city'] ?? null;
         $services = array_values($f['services']);
         if ($city === null || $services === []) {
@@ -223,17 +226,25 @@ final class ContentCalendar
         // real photos; extra posts per week fall two days apart.
         $weekday = max(0, min(6, (int) ($f['gbp_options']['post_weekday'] ?? Carbon::TUESDAY)));
         $perWeek = max(1, min(3, (int) ($f['gbp_options']['posts_per_week'] ?? 1)));
-        $day = $today->copy()->next($weekday);
-        while ($day->lte($today->copy()->addDays(self::DAYS))) {
+        $every = max(1, min(4, (int) ($f['gbp_options']['post_every_weeks'] ?? 1)));
+        // The business's own posting days, when chosen, replace the weekday and the per-week count.
+        $days = array_values(array_slice((array) ($f['gbp_options']['post_days'] ?? []), 0, 3));
+        $day = $today->copy()->next($days === [] ? $weekday : Carbon::MONDAY);
+        if ($days !== []) {
+            $day->subWeek();
+        }
+        $last = $today->copy()->addDays(self::DAYS);
+        while ($day->lte($last)) {
             // Counted from a fixed point, not the ISO week, which restarts in January and would repeat an angle.
             $week = intdiv((int) $day->timestamp, 604800);
             $photos = $f['photos'] ?? [];
-            for ($i = 0; $i < $perWeek; $i++) {
-                $date = $day->copy()->addDays(2 * $i);
-                if ($date->gt($today->copy()->addDays(self::DAYS))) {
-                    break;
+            $dates = $days === [] ? array_map(fn (int $i): Carbon => $day->copy()->addDays(2 * $i), range(0, $perWeek - 1))
+                : collect($days)->map(fn (int $d): Carbon => $day->copy()->addDays(($d + 6) % 7))->sort()->values()->all();
+            foreach ($week % $every === 0 ? $dates : [] as $i => $date) {
+                if ($date->lte($today) || $date->gt($last)) {
+                    continue;
                 }
-                $n = $week + $i;
+                $n = intdiv($week, $every) + $i;
                 $add('gbp_post', $day->format('o-W').($i === 0 ? '' : '-'.($i + 1)), $services[$n % count($services)], $date,
                     ['angle' => ($n + intdiv($n, 4)) % 4, 'photo' => $photos === [] ? null : $photos[$n % count($photos)]]);
             }

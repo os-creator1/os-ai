@@ -10,7 +10,8 @@ use App\Models\Workspace;
 /** The Google Business Profile actions, and the one door they are run through. Off unless GBP_AI_ACTIONS_ENABLED. */
 final class Catalog
 {
-    private const ACTIONS = [PreparePosts::class, ChangeOpeningHours::class, UnansweredReviews::class, CompetitorGaps::class, DraftServiceDescriptions::class];
+    private const ACTIONS = [PreparePosts::class, ChangeOpeningHours::class, UnansweredReviews::class, CompetitorGaps::class, DraftServiceDescriptions::class,
+        ScheduleMonth::class, SetHolidayHours::class, ImproveDescription::class];
 
     public function __construct(private readonly AgencySeoContext $context) {}
 

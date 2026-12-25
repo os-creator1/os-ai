@@ -134,6 +134,10 @@ final class GbpPublisher
     /** @return int items Google accepted in this run */
     public function publishDue(?Carbon $now = null): int
     {
+        // A run that died mid-send: Google may or may not have it, so it is surfaced for a person and never replayed.
+        GbpPublishItem::query()->where('status', GbpPublishItem::STATUS_SENDING)->where('updated_at', '<', ($now ?? now())->copy()->subHour())
+            ->update(['status' => GbpPublishItem::STATUS_FAILED, 'failure_reason' => 'outcome_unknown', 'updated_at' => $now ?? now()]);
+
         if (! self::enabled()) {
             return 0;
         }

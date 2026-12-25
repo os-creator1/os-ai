@@ -3,6 +3,7 @@
 @section('seo-title', 'Google profiles')
 @section('seo-sub', 'Every client\'s Google Business Profile: health, what runs on its own, and what needs you.')
 @section('seo-actions')
+    <a class="btn q" href="{{ route('customer.workspaces.agency.seo.gbp.prepare-form', [$agencyWorkspace->uid]) }}">Prepare for several clients</a>
     <a class="btn p" href="{{ route('customer.workspaces.agency.seo.approvals', [$agencyWorkspace->uid]) }}">Open approvals</a>
 @endsection
 @section('seo')
@@ -17,22 +18,38 @@
     @endunless
 
     <div class="kpis">
-        <div class="kpi"><b>{{ $rows->count() }}</b><span>Clients</span></div>
-        <div class="kpi"><b>{{ $rows->where('read', true)->count() }}</b><span>Profiles read</span></div>
-        <div class="kpi {{ $rows->sum('pending') ? 'hot' : '' }}"><b>{{ $rows->sum('pending') }}</b><span>Waiting for approval</span></div>
-        <div class="kpi"><b>{{ $rows->sum('unanswered') }}</b><span>Unanswered reviews</span></div>
-        <div class="kpi {{ $rows->sum('changes') ? 'hot' : '' }}"><b>{{ $rows->sum('changes') }}</b><span>Changes made on Google</span></div>
+        @foreach([
+            ['', $rows->count(), 'Clients', false],
+            ['operational', $rows->where('operational', true)->count(), 'Running on Autopilot', false],
+            ['attention', $rows->where('attention', true)->count(), 'Need attention', true],
+            ['approval', $rows->sum('pending'), 'Waiting for approval', true],
+            ['reviews', $rows->sum('unanswered'), 'Unanswered reviews', true],
+            ['scheduled', $rows->filter(fn ($r) => $r['scheduled'] > 0)->count(), 'With scheduled posts', false],
+            ['declining', $rows->where('declining', true)->count(), 'Declining', true],
+            ['manual', $rows->filter(fn ($r) => $r['cannot_run'] !== null)->count(), 'Not automatic', false],
+        ] as [$key, $count, $label, $hot])
+            <a class="kpi {{ $hot && $count ? 'hot' : '' }}" href="{{ route('customer.workspaces.agency.seo.gbp', [$agencyWorkspace->uid]) }}{{ $key === '' ? '' : '?show='.$key }}" @if($show === $key) aria-current="true" @endif><b>{{ $count }}</b><span>{{ $label }}</span></a>
+        @endforeach
     </div>
+
+    @if($recent->isNotEmpty())
+        <div class="card"><div class="ch"><h2>Published recently</h2></div><div class="list">
+            @foreach($recent as $item)
+                <div class="chk"><span class="sp">{{ $businesses[$item->business_id]->name }} · {{ ['post' => 'Post', 'photo' => 'Photo', 'review_reply' => 'Review reply'][$item->kind] ?? $item->kind }}</span>
+                    <span class="mut sm">{{ $item->published_at->format('M j') }}</span></div>
+            @endforeach
+        </div></div>
+    @endif
 
     <form method="POST" action="{{ route('customer.workspaces.agency.seo.gbp.bulk', [$agencyWorkspace->uid]) }}" class="card">@csrf
         <div class="ch"><h2>Clients</h2></div>
-        @if($rows->isEmpty())
-            <div class="empty">No client is linked to this agency yet.</div>
+        @if($shown->isEmpty())
+            <div class="empty">{{ $rows->isEmpty() ? 'No client is linked to this agency yet.' : 'No client matches this filter.' }}</div>
         @else
             <div class="scroll"><table data-table="gbp">
                 <thead><tr><th><input type="checkbox" class="cb" data-check-all="gbp" aria-label="Select all shown clients"></th><th data-sort>Client</th><th data-sort>Mode</th>
-                    <th data-sort class="num">Profile complete</th><th data-sort class="num">To approve</th><th data-sort class="num">Reviews waiting</th><th data-sort class="num">Changed on Google</th><th data-sort class="num">Failed (30 days)</th></tr></thead>
-                <tbody>@foreach($rows as $row)
+                    <th data-sort class="num">Profile complete</th><th data-sort class="num">To approve</th><th data-sort class="num">Reviews waiting</th><th data-sort class="num">Changed on Google</th><th data-sort class="num">Failed (30 days)</th><th>Next post</th><th>Needs attention</th></tr></thead>
+                <tbody>@foreach($shown as $row)
                     <tr class="hov">
                         <td><input type="checkbox" class="cb" name="clients[]" value="{{ $row['business']->uid }}" data-check="gbp" aria-label="Select {{ $row['business']->name }}"></td>
                         <td><a href="{{ route('customer.workspaces.agency.seo.gbp.client', [$agencyWorkspace->uid, $row['business']->uid]) }}">{{ $row['business']->name }}</a></td>
@@ -41,6 +58,14 @@
                             @if($row['mode'] === 'autopilot' && ! $row['autopilot'])<span class="pill a">Not authorized</span>@endif</td>
                         <td class="num" data-v="{{ $row['of'] ? $row['done'] / $row['of'] : -1 }}">{{ $row['read'] ? $row['done'].' of '.$row['of'] : 'Not read yet' }}</td>
                         <td class="num">{{ $row['pending'] }}</td><td class="num">{{ $row['unanswered'] }}</td><td class="num">{{ $row['changes'] }}</td><td class="num">{{ $row['failed'] }}</td>
+                        <td style="white-space:nowrap">{{ $row['next']?->format('D M j') ?? 'None' }}@if($row['declining']) <span class="pill r">Declining</span>@endif</td>
+                        <td style="min-width:240px">
+                            @if($row['issues'] === [])<span class="pill g">Nothing</span>@else
+                                <details><summary>{{ \Illuminate\Support\Str::limit($row['issues'][0]['text'], 70) }}@if(count($row['issues']) > 1) (+{{ count($row['issues']) - 1 }})@endif</summary>
+                                    <ul class="sm">@foreach($row['issues'] as $issue)<li>{{ $issue['text'] }} <span class="mut">{{ $issue['fix'] }}</span></li>@endforeach</ul></details>
+                            @endif
+                            @if($row['cannot_run'])<div class="mut sm">{{ $row['cannot_run'] }}</div>@endif
+                        </td>
                     </tr>
                 @endforeach</tbody>
             </table></div>

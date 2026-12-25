@@ -176,7 +176,7 @@ class GbpProfileTest extends TestCase
         }
 
         config(['gbp_autopilot.ai_actions.enabled' => true]);
-        $this->assertCount(5, $catalog->describe());
+        $this->assertCount(8, $catalog->describe());
         $other = $this->createAgencyManagedClient(clientBusinessName: 'Other Co', clientWorkspaceName: 'Other');
         foreach ([
             fn () => $catalog->run($other['agencyOwner']->user, $agency, 'gbp_unanswered_reviews'),

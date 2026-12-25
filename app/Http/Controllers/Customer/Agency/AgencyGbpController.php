@@ -12,11 +12,15 @@ use App\Library\AgencySeo\ExecutionRefused;
 use App\Library\AgencySeo\Gbp\ProfileWriter;
 use App\Library\AgencySeo\TaskStatus;
 use App\Library\GbpAutopilot\Authorizations;
+use App\Library\GbpAutopilot\BulkPrepare;
+use App\Library\GbpAutopilot\Declines;
 use App\Library\GbpAutopilot\GbpSettings;
+use App\Library\GbpAutopilot\Health;
 use App\Library\GbpAutopilot\Insights;
 use App\Library\GbpPublishing\GbpPublisher;
 use App\Library\LocalSeo\AgencySeoBoard;
 use App\Library\Workspace\AgencyClientRelationshipManager;
+use App\Models\AgencySeoActivity;
 use App\Models\AgencySeoContent;
 use App\Models\AgencySeoTask;
 use App\Models\Business;
@@ -27,6 +31,7 @@ use App\Models\Workspace;
 use App\Repositories\Contracts\WorkspaceRepository;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 
@@ -63,13 +68,36 @@ class AgencyGbpController extends Controller
         $failed = GbpPublishItem::query()->whereIn('business_id', $ids)->where('status', GbpPublishItem::STATUS_FAILED)
             ->where('updated_at', '>=', now()->subDays(30))->latest('updated_at')->limit(30)->get();
 
-        $rows = $businesses->map(function (Business $business) use ($agency, $insights, $pending, $unanswered, $changes, $granted, $failed) {
+        $health = app(Health::class);
+        $next = AgencySeoContent::query()->where('agency_workspace_id', $agency->id)->whereIn('business_id', $ids)->where('type', 'gbp_post')
+            ->whereNull('published_at')->where('scheduled_for', '>=', now()->toDateString())
+            ->selectRaw('business_id, min(scheduled_for) as d, count(*) as n')->groupBy('business_id')->get()->keyBy('business_id');
+        $recent = GbpPublishItem::query()->whereIn('business_id', $ids)->where('status', GbpPublishItem::STATUS_PUBLISHED)
+            ->where('published_at', '>=', now()->subDays(14))->latest('published_at')->limit(200)->get();
+        $declining = app(Declines::class)->businessIds($ids);
+
+        $rows = $businesses->map(function (Business $business) use ($agency, $insights, $health, $next, $recent, $declining, $pending, $unanswered, $changes, $granted, $failed) {
+            $issues = $health->issues($agency, $business);
+            $blocking = array_values(array_filter($issues, fn (array $i): bool => $i['severity'] === 'blocking'));
+            $mode = GbpSettings::mode((int) $agency->id, (int) $business->id);
+            // Why it cannot run on its own, when it is not doing so.
+            $manual = match (true) {
+                $mode !== GbpSettings::AUTOPILOT => ucfirst($mode).' mode: a person approves each item.',
+                $blocking !== [] => $blocking[0]['text'],
+                default => null,
+            };
             $checks = $insights->completeness($business);
             $known = array_filter($checks, fn ($c) => $c['ok'] !== null);
 
             return [
                 'business' => $business,
-                'mode' => GbpSettings::mode((int) $agency->id, (int) $business->id),
+                'mode' => $mode, 'issues' => $issues, 'cannot_run' => $manual,
+                'operational' => $mode === GbpSettings::AUTOPILOT && $blocking === [],
+                'attention' => $issues !== [],
+                'next' => isset($next[$business->id]) ? Carbon::parse($next[$business->id]->d) : null,
+                'scheduled' => (int) ($next[$business->id]->n ?? 0),
+                'last' => $recent->firstWhere('business_id', $business->id)?->published_at,
+                'declining' => in_array((int) $business->id, $declining, true),
                 'read' => $checks !== [],
                 'done' => count(array_filter($known, fn ($c) => $c['ok'])), 'of' => count($known),
                 'pending' => (int) ($pending[$business->id] ?? 0), 'unanswered' => (int) ($unanswered[$business->id] ?? 0),
@@ -79,7 +107,17 @@ class AgencyGbpController extends Controller
             ];
         })->values();
 
+        $show = (string) request()->query('show', '');
+        $filtered = match ($show) {
+            'attention' => $rows->where('attention', true), 'operational' => $rows->where('operational', true),
+            'declining' => $rows->where('declining', true), 'reviews' => $rows->filter(fn ($r) => $r['unanswered'] > 0),
+            'approval' => $rows->filter(fn ($r) => $r['pending'] > 0), 'scheduled' => $rows->filter(fn ($r) => $r['scheduled'] > 0),
+            'manual' => $rows->filter(fn ($r) => $r['cannot_run'] !== null),
+            default => $rows,
+        };
+
         return $this->page('gbp', $agency, [
+            'shown' => $filtered->values(), 'show' => $show, 'recent' => $recent->take(8),
             'rows' => $rows, 'businesses' => $businesses, 'failed' => $failed,
             'calendar' => $this->calendar($agency, $ids, $businesses),
             'defaults' => GbpSettings::agencyDefaults((int) $agency->id),
@@ -91,7 +129,12 @@ class AgencyGbpController extends Controller
     {
         [$agency, $business] = $this->scope($workspaceUid, $businessUid);
 
-        return $this->page('gbp-client', $agency, ['business' => $business] + $this->profileData($agency, $business));
+        return $this->page('gbp-client', $agency, ['business' => $business,
+            'issues' => app(Health::class)->issues($agency, $business),
+            'timeline' => AgencySeoActivity::query()->where('agency_workspace_id', $agency->id)->where('business_id', $business->id)->latest('occurred_at')->latest('id')->limit(15)->get(),
+            'nextPost' => AgencySeoContent::query()->where('agency_workspace_id', $agency->id)->where('business_id', $business->id)->where('type', 'gbp_post')
+                ->whereNull('published_at')->where('scheduled_for', '>=', now()->toDateString())->orderBy('scheduled_for')->first(),
+        ] + $this->profileData($agency, $business));
     }
 
     /** Set the mode of, or authorize Autopilot for, the clients that were explicitly ticked. */
@@ -182,6 +225,49 @@ class AgencyGbpController extends Controller
     public function media(Request $request, string $workspaceUid, string $businessUid): RedirectResponse
     {
         return $this->decideMedia($request, $this->scope($workspaceUid, $businessUid)[1]);
+    }
+
+    /** Choose clients and what to prepare for them; nothing is written until "prepare". */
+    public function prepareForm(Request $request, string $workspaceUid): View
+    {
+        $agency = $this->authorizedAgency($workspaceUid);
+        $filters = $request->only(['industry', 'city', 'connection']);
+        $bulk = app(BulkPrepare::class);
+
+        return $this->page('gbp-bulk', $agency, [
+            'clients' => $bulk->clients($agency, array_map('strval', $filters)), 'filters' => $filters,
+            'industries' => collect($this->board->businesses($agency))->map(fn (Business $b) => $b->industry?->value)->filter()->unique()->sort()->values(),
+            'preview' => null, 'results' => null, 'input' => [],
+        ]);
+    }
+
+    public function prepare(Request $request, string $workspaceUid): View|RedirectResponse
+    {
+        $agency = $this->authorizedAgency($workspaceUid);
+        $input = $request->validate([
+            'operation' => ['required', 'in:'.implode(',', array_keys(BulkPrepare::OPERATIONS))],
+            'clients' => ['required', 'array', 'max:200'], 'clients.*' => ['string', 'max:64'],
+            'step' => ['required', 'in:preview,prepare'],
+            'date' => ['nullable', 'date_format:Y-m-d'], 'closed' => ['nullable', 'boolean'],
+            'open' => ['nullable', 'date_format:H:i'], 'close' => ['nullable', 'date_format:H:i'],
+        ]);
+        $args = [];
+        if ($input['operation'] === 'holiday_hours') {
+            $closed = $request->boolean('closed');
+            if (empty($input['date']) || (! $closed && (empty($input['open']) || empty($input['close'])))) {
+                return back()->withInput()->with(['status' => 'error', 'message' => 'Give the date, and either tick Closed or give both times.']);
+            }
+            $args = ['dates' => [['date' => $input['date'], 'closed' => $closed] + ($closed ? [] : ['open' => $input['open'], 'close' => $input['close']])]];
+        }
+        $bulk = app(BulkPrepare::class);
+        try {
+            $preview = $input['step'] === 'preview' ? $bulk->preview(Auth::user(), $agency, $input['operation'], $input['clients'], $args) : null;
+            $results = $input['step'] === 'prepare' ? $bulk->run(Auth::user(), $agency, $input['operation'], $input['clients'], $args) : null;
+        } catch (ExecutionRefused $e) {
+            return back()->withInput()->with(['status' => 'error', 'message' => $e->getMessage()]);
+        }
+
+        return $this->page('gbp-bulk', $agency, ['clients' => [], 'filters' => [], 'industries' => collect(), 'preview' => $preview, 'results' => $results, 'input' => $input]);
     }
 
     /** Planned and queued posts for the next 30 days, by date. */
