@@ -17,7 +17,7 @@ import { EnrollScreen, LockScreen } from './src/screens/Enroll';
 import { HealthScreen } from './src/screens/Health';
 import { InsightsScreen } from './src/screens/Insights';
 import { PlanPreviewScreen } from './src/screens/PlanPreview';
-import { MetricScreen } from './src/screens/Metric';
+import { MetricScreen, RecordsScreen } from './src/screens/Metric';
 import { AuditScreen, DevicesScreen, MoreScreen } from './src/screens/More';
 import { OverviewScreen } from './src/screens/Overview';
 import { SessionProvider, useSession } from './src/session';
@@ -67,6 +67,7 @@ function Root() {
             <Stack.Screen name="Insights" component={InsightsScreen} options={{ title: 'Business insights' }} />
             <Stack.Screen name="Action" component={ActionScreen} options={{ title: 'Change' }} />
             <Stack.Screen name="Metric" component={MetricScreen} options={({ route }: any) => ({ title: route.params.label })} />
+            <Stack.Screen name="Records" component={RecordsScreen} options={({ route }: any) => ({ title: route.params.label })} />
             <Stack.Screen name="Announcements" component={AnnouncementsScreen} />
             <Stack.Screen name="AnnouncementEdit" component={AnnouncementEditScreen} options={{ title: 'Announcement' }} />
             <Stack.Screen name="Assistant" component={AssistantScreen} />

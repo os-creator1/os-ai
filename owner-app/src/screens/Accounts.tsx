@@ -7,6 +7,7 @@ import { useLoad } from '../useLoad';
 
 const FILTERS = [
   { value: 'all', label: 'All', days: undefined },
+  { value: 'paying', label: 'Paying', days: undefined },
   { value: 'tomorrow', label: 'Expiring tomorrow', filter: 'trial_expiring', days: 1 },
   { value: 'trials', label: 'Trials', days: undefined },
   { value: 'inactive', label: 'Quiet 14+ days', days: 14 },

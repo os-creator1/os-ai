@@ -7,6 +7,7 @@ use App\Enums\Entitlement\WorkspacePlanAssignmentStatus;
 use App\Enums\Entitlement\WorkspacePlanTier;
 use App\Library\PlatformBilling\BillingCycle;
 use App\Library\PlatformOwner\AccountDeletion\PermanentlyDeletedAccounts;
+use App\Library\OwnerApp\Accounts\OwnerAccountDirectory;
 use App\Models\AiUsageLedgerEntry;
 use App\Models\Business;
 use App\Models\BusinessUsageLedgerEntry;
@@ -96,10 +97,7 @@ class OwnerMetrics
 
     public function recurring(): array
     {
-        $complimentary = WorkspacePlanAssignment::query()->where('is_complimentary', true)->pluck('workspace_id')->all();
-        $subs = PlatformSubscription::query()->whereIn('status', self::PAYING)->whereNotIn('workspace_id', $complimentary)
-            ->tap(fn ($q) => PermanentlyDeletedAccounts::withoutWorkspaces($q, 'platform_subscriptions.workspace_id'))
-            ->get(['status', 'price_snapshot', 'currency_code', 'billing_cycle_snapshot']);
+        $subs = $this->payingSubscriptions()->get(['status', 'price_snapshot', 'currency_code', 'billing_cycle_snapshot']);
 
         $mrr = [];
         $atRisk = [];
@@ -133,7 +131,16 @@ class OwnerMetrics
         ];
     }
 
-    private function monthlyMinor(?string $price, ?string $cycle, string $currency): ?float
+    /** The subscriptions MRR is made of: the figure and its drill-down read the same rows. */
+    public function payingSubscriptions(): \Illuminate\Database\Eloquent\Builder
+    {
+        $complimentary = WorkspacePlanAssignment::query()->where('is_complimentary', true)->pluck('workspace_id')->all();
+
+        return PlatformSubscription::query()->whereIn('status', self::PAYING)->whereNotIn('workspace_id', $complimentary)
+            ->tap(fn ($q) => PermanentlyDeletedAccounts::withoutWorkspaces($q, 'platform_subscriptions.workspace_id'));
+    }
+
+    public function monthlyMinor(?string $price, ?string $cycle, string $currency): ?float
     {
         if ($price === null || strlen($currency) !== 3) {
             return null;
@@ -231,6 +238,7 @@ class OwnerMetrics
             'active_businesses' => $this->metric(Business::query()->where('status', BusinessStatus::Active->value)
                 ->tap(fn ($q) => PermanentlyDeletedAccounts::withoutBusinesses($q, 'businesses.id'))->count()),
             'active_users' => $this->metric($activeUsers($start), null, 'count', 'Signed in on the web or used the mobile app since the range began.'),
+            'inactive_accounts' => $this->metric(app(OwnerAccountDirectory::class)->inactiveCount(), null, 'count', 'No sign-in or app use for 14 days.'),
             'agency_accounts' => $this->metric(WorkspacePlanAssignment::query()
                 ->whereHas('catalog', fn ($c) => $c->where('tier', WorkspacePlanTier::Agency->value))->count()),
         ];

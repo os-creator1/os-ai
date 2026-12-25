@@ -6,6 +6,7 @@ use App\Enums\Entitlement\WorkspacePlanAssignmentStatus;
 use App\Enums\Entitlement\WorkspacePlanTier;
 use App\Library\Entitlement\CustomerAccountAccessResolver;
 use App\Library\PlatformOwner\AccountDeletion\PermanentlyDeletedAccounts;
+use App\Library\OwnerApp\Stats\OwnerMetrics;
 use App\Models\Business;
 use App\Models\MobileDevice;
 use App\Models\PlatformSubscription;
@@ -27,7 +28,7 @@ class OwnerAccountDirectory
 {
     public const PER_PAGE = 25;
 
-    public const FILTERS = ['all', 'trials', 'trial_expiring', 'complimentary', 'suspended', 'locked', 'agencies', 'inactive', 'no_plan'];
+    public const FILTERS = ['all', 'trials', 'trial_expiring', 'complimentary', 'suspended', 'locked', 'agencies', 'inactive', 'no_plan', 'paying'];
 
     public function __construct(private readonly CustomerAccountAccessResolver $access)
     {
@@ -73,6 +74,7 @@ class OwnerAccountDirectory
             'agencies' => $assigned(fn ($q) => $q->whereHas('catalog', fn ($c) => $c->where('tier', WorkspacePlanTier::Agency->value))),
             'no_plan' => $query->whereNotIn('workspaces.id', WorkspacePlanAssignment::query()->select('workspace_id')),
             'inactive' => $this->inactive($query, max(1, (int) ($params['days'] ?? 14))),
+            'paying' => $query->whereIn('workspaces.id', app(OwnerMetrics::class)->payingSubscriptions()->select('workspace_id')),
             default => null,
         };
 
@@ -193,6 +195,14 @@ class OwnerAccountDirectory
     }
 
     /** Accounts where nobody signed in (web) or used the mobile app in the last N days, including never. */
+    public function inactiveCount(int $days = 14): int
+    {
+        $query = Workspace::query()->tap(fn ($q) => PermanentlyDeletedAccounts::withoutWorkspaces($q, 'workspaces.id'));
+        $this->inactive($query, $days);
+
+        return $query->count();
+    }
+
     private function inactive(Builder $query, int $days): void
     {
         $since = now()->subDays($days);

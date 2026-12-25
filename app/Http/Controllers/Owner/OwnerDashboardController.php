@@ -10,6 +10,7 @@ use App\Library\OwnerApp\Health\OwnerHealth;
 use App\Library\OwnerApp\Insights\OwnerBusinessInsights;
 use App\Library\OwnerApp\OwnerAppException;
 use App\Library\OwnerApp\Stats\OwnerMetrics;
+use App\Library\OwnerApp\Stats\OwnerRecords;
 use App\Library\PlatformOwner\AccountDeletion\PermanentlyDeletedAccounts;
 use App\Models\PlatformAdminAction;
 use App\Models\User;
@@ -21,6 +22,20 @@ use Illuminate\Validation\Rule;
 /** The read side: overview, accounts, users, health and the audit trail. */
 class OwnerDashboardController extends Controller
 {
+    /** The records a dashboard figure is made of, for the same period. */
+    public function records(Request $request, string $metric, OwnerRecords $records): JsonResponse
+    {
+        $data = $request->validate([
+            'range' => ['nullable', Rule::in(OwnerMetrics::RANGES)],
+            'timezone' => ['nullable', 'timezone'],
+            'from' => ['nullable', 'date_format:Y-m-d', 'required_if:range,custom'],
+            'to' => ['nullable', 'date_format:Y-m-d', 'required_if:range,custom', 'after_or_equal:from'],
+        ]);
+
+        return response()->json(['data' => $records->list($metric, $data['range'] ?? '30d', $data['timezone'] ?? 'UTC', $data['from'] ?? null, $data['to'] ?? null)
+            ?? throw new OwnerAppException('not_found', 'That figure has no list of records.', 404)]);
+    }
+
     public function overview(Request $request, OwnerMetrics $metrics): JsonResponse
     {
         $data = $request->validate([

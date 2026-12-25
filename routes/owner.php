@@ -28,6 +28,7 @@ Route::middleware([OwnerAppGate::class, 'throttle:owner-api'])->group(function (
     Route::delete('devices/{uid}', [OwnerAuthController::class, 'revoke'])->name('devices.revoke');
 
     Route::get('overview', [OwnerDashboardController::class, 'overview'])->name('overview');
+    Route::get('records/{metric}', [OwnerDashboardController::class, 'records'])->name('records');
     Route::get('accounts', [OwnerDashboardController::class, 'accounts'])->name('accounts.index');
     Route::get('accounts/{uid}', [OwnerDashboardController::class, 'account'])->name('accounts.show');
     Route::get('users', [OwnerDashboardController::class, 'users'])->name('users.index');

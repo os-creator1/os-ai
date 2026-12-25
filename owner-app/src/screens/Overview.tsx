@@ -11,9 +11,14 @@ const RANGES = [
   { value: '30d', label: '30 days' }, { value: '90d', label: '90 days' }, { value: 'year', label: 'Year' }, { value: 'custom', label: 'Custom' },
 ] as const;
 
+/** Figures that list the records they are made of. */
+const RECORDS = ['mrr', 'arr', 'past_due_mrr', 'new_registrations', 'cancellations', 'failed_payments', 'ai_cost', 'sms_cost', 'call_cost', 'other_provider_cost'];
+
 /** Metrics that open the matching account list; the rest open their own detail. */
 const ACCOUNT_LINKS: Record<string, { filter: string; days?: number }> = {
   trial_accounts: { filter: 'trials' },
+  active_subscriptions: { filter: 'paying' },
+  inactive_accounts: { filter: 'inactive', days: 14 },
   expiring_trials: { filter: 'trial_expiring', days: 7 },
   agency_accounts: { filter: 'agencies' },
 };
@@ -23,7 +28,7 @@ const LABELS: Record<string, string> = {
   today: 'Today', week: 'This week', month: 'This month', range: 'Selected period',
   trial_accounts: 'Trial accounts', expiring_trials: 'Trials expiring', new_registrations: 'New registrations', conversion_rate: 'Trial conversion',
   cancellations: 'Cancellations', failed_payments: 'Failed payments', churn_rate: 'Churn', active_businesses: 'Active businesses',
-  active_users: 'Active users', agency_accounts: 'Agency accounts', ai_cost: 'AI cost', ai_requests: 'AI requests', sms_cost: 'SMS cost',
+  active_users: 'Active users', inactive_accounts: 'Inactive accounts', agency_accounts: 'Agency accounts', ai_cost: 'AI cost', ai_requests: 'AI requests', sms_cost: 'SMS cost',
   call_count: 'Calls', call_minutes: 'Call minutes', call_cost: 'Voice cost', other_provider_cost: 'Other provider cost',
   number_rental_monthly: 'Number rental (monthly)', gross_margin: 'Estimated gross contribution',
 };
@@ -34,7 +39,11 @@ export function OverviewScreen({ navigation }: any) {
   const [to, setTo] = useState('');
   const customReady = /^\d{4}-\d\d-\d\d$/.test(from) && /^\d{4}-\d\d-\d\d$/.test(to) && from <= to;
   const effective = range === 'custom' && !customReady ? '30d' : range;
-  const load = useLoad<any>(`overview${query({ range: effective, timezone: timezone(), from: effective === 'custom' ? from : null, to: effective === 'custom' ? to : null })}`);
+  const period = { range: effective, timezone: timezone(), from: effective === 'custom' ? from : null, to: effective === 'custom' ? to : null };
+  const load = useLoad<any>(`overview${query(period)}`);
+  const health = useLoad<any>('health');
+  const revenueRecords = (range: string) => navigation.navigate('Records', { label: 'Revenue collected', metric: 'revenue', query: { ...period, range: range === 'range' ? effective : range } });
+  const accountList = (filter: string, days?: number) => navigation.navigate('Tabs', { screen: 'Accounts', params: { filter, days, stamp: Date.now() } });
 
   function open(key: string, metric: Metric, data: any) {
     const link = ACCOUNT_LINKS[key];
@@ -42,7 +51,8 @@ export function OverviewScreen({ navigation }: any) {
     const series =
       key === 'new_registrations' ? { title: 'Registrations per day', points: data.series.registrations, kind: 'count' } :
       key === 'ai_cost' ? { title: 'AI cost per day', points: data.series.ai_cost_microusd, kind: 'microusd' } : null;
-    navigation.navigate('Metric', { label: LABELS[key] ?? words(key), metric, series });
+    const records = RECORDS.includes(key) ? { metric: key, query: period } : null;
+    navigation.navigate('Metric', { label: LABELS[key] ?? words(key), metric, series, records });
   }
 
   return (
@@ -57,12 +67,21 @@ export function OverviewScreen({ navigation }: any) {
       <Card>
         <Row label="Business insights" sub="Who needs attention, onboarding and adoption" onPress={() => navigation.navigate('Insights')} last />
       </Card>
-      {load.data ? <Body data={load.data} open={open} /> : null}
+      {load.data ? (
+        <Card title="Needs your attention">
+          <Row label="Trials ending in 7 days" value={formatValue(load.data.accounts.expiring_trials.value, 'count')} onPress={() => accountList('trial_expiring', 7)} />
+          <Row label="Failed payments" value={formatValue(load.data.accounts.failed_payments.value, 'count')}
+            onPress={() => navigation.navigate('Records', { label: 'Failed payments', metric: 'failed_payments', query: period })} />
+          <Row label="Inactive accounts" value={formatValue(load.data.accounts.inactive_accounts.value, 'count')} onPress={() => accountList('inactive', 14)} />
+          <Row label="Operational problems" value={health.data ? String(health.data.problems) : '…'} onPress={() => navigation.navigate('Tabs', { screen: 'Health' })} last />
+        </Card>
+      ) : null}
+      {load.data ? <Body data={load.data} open={open} revenueRecords={revenueRecords} /> : null}
     </Screen>
   );
 }
 
-function Body({ data, open }: { data: any; open: (key: string, m: Metric, data: any) => void }) {
+function Body({ data, open, revenueRecords }: { data: any; open: (key: string, m: Metric, data: any) => void; revenueRecords: (range: string) => void }) {
   const revenue = Object.entries(data.series.revenue as Record<string, any[]>);
   const tiles = (group: Record<string, Metric>, keys: string[]) => (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
@@ -74,7 +93,7 @@ function Body({ data, open }: { data: any; open: (key: string, m: Metric, data: 
       {tiles(data.recurring, ['mrr', 'arr', 'active_subscriptions', 'past_due_mrr'])}
       <Card title="Revenue collected">
         {(['today', 'week', 'month', 'range'] as const).map((k, i) => (
-          <Row key={k} label={LABELS[k]} value={formatValue(data.revenue[k].value, 'money')} sub={data.revenue[k].note ?? delta(data.revenue[k])} last={i === 3} />
+          <Row key={k} label={LABELS[k]} value={formatValue(data.revenue[k].value, 'money')} sub={data.revenue[k].note ?? delta(data.revenue[k])} last={i === 3} onPress={() => revenueRecords(k)} />
         ))}
       </Card>
       {revenue.map(([currency, points]) => (
@@ -83,7 +102,7 @@ function Body({ data, open }: { data: any; open: (key: string, m: Metric, data: 
         </Card>
       ))}
       <T v="small">ACCOUNTS</T>
-      {tiles(data.accounts, ['trial_accounts', 'expiring_trials', 'new_registrations', 'conversion_rate', 'cancellations', 'failed_payments', 'churn_rate', 'active_businesses', 'active_users', 'agency_accounts'])}
+      {tiles(data.accounts, ['trial_accounts', 'expiring_trials', 'new_registrations', 'conversion_rate', 'cancellations', 'failed_payments', 'churn_rate', 'active_businesses', 'active_users', 'inactive_accounts', 'agency_accounts'])}
       <T v="small">USAGE AND PROFITABILITY</T>
       {tiles(data.usage, ['ai_cost', 'sms_cost', 'call_cost', 'other_provider_cost', 'number_rental_monthly', 'ai_requests', 'call_count', 'call_minutes'])}
       {tiles(data.profitability, ['gross_margin'])}
