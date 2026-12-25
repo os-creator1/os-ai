@@ -76,9 +76,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     // Also asks the push service to drop this phone. Needs a connection, like telling the server does.
     await Notifications.unregisterForNotificationsAsync().catch(() => {});
     await api.logout().catch((error: unknown) => {
-      // Any other refusal means the server has already ended the session.
-      if ((error as { code?: string })?.code === 'offline') {
-        Alert.alert('Signed out on this phone only', 'The server could not be reached, so it still lists this phone and may keep sending it alerts. Revoke it under Registered devices on another phone, or on the server with owner-app:access revoke-device.');
+      // 401: the server has already ended the session. Anything else may have left it active.
+      if ((error as { status?: number })?.status !== 401) {
+        Alert.alert('Signed out on this phone only', 'The server did not confirm it, so it may still list this phone and keep sending it alerts. Revoke it under Registered devices on another phone, or on the server with owner-app:access revoke-device.');
       }
     });
   }, []);

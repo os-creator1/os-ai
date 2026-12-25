@@ -230,4 +230,14 @@ class OwnerReviewFixesTest extends TestCase
         $this->assertNotNull($device->revoked_at);
         $this->assertSame(5, (int) $device->step_up_failures);
     }
+
+    public function test_a_correct_password_clears_the_failure_count(): void
+    {
+        $this->signIn();
+        $this->ownerPost('auth/step-up', ['password' => 'wrong'])->assertStatus(422);
+        $this->stepUp();
+        $this->stepUp();
+
+        $this->assertSame(0, (int) \App\Models\OwnerApp\OwnerDevice::query()->orderByDesc('id')->value('step_up_failures'));
+    }
 }

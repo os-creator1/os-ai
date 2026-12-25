@@ -149,9 +149,10 @@ final class OwnerSessions
         // requests sent at the same moment cannot share one attempt. Five misses and the phone must enroll again.
         $reserved = OwnerDevice::query()->whereKey($device->id)->whereNull('revoked_at')->where('step_up_failures', '<', 5)
             ->increment('step_up_failures');
+        // The count was changed in the database: reload it, or resetting it below would save nothing.
+        $device->refresh();
 
         if ($reserved === 0 || ! Hash::check($password, (string) $device->user->password)) {
-            $device->refresh();
             $this->audit->record((int) $device->user_id, 'owner_app.step_up_failed', 'owner_device', $device->uid, 'Wrong password on a confirmation');
 
             if ((int) $device->step_up_failures >= 5) {
