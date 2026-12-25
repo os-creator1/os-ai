@@ -3,6 +3,8 @@
 namespace Tests\Feature\Grove;
 
 use App\Enums\Entitlement\WorkspacePlanTier;
+use App\Library\Assistant\AssistantContextFactory;
+use App\Library\Assistant\AssistantHandles;
 use App\Models\BusinessLocation;
 use App\Models\Contacts;
 use App\Models\WorkspaceMembership;
@@ -123,6 +125,31 @@ class GroveSafetyTest extends TestCase
         $action = $this->prepare('unsubscribe_contacts', ['contacts' => ['14150000504']])->assertCreated()->json('proposal');
         $this->confirm($action)->assertOk()->assertJsonPath('state', 'completed');
         $this->assertSame('unsubscribe', DB::table('contacts')->where('uid', 'bulk504')->value('status'));
+    }
+
+    public function test_performance_figures_need_the_reports_permission(): void
+    {
+        $this->customer->forceFill(['permissions' => json_encode(['access_backend', 'view_contact'])])->save();
+        $this->withSession(['permissions' => collect(['access_backend', 'view_contact'])]);
+
+        $this->assertNotSame(200, $this->postJson($this->url('reads', ['business_performance']))->status());
+        $this->assertNotContains('business_performance', array_column($this->getJson($this->url('capabilities'))->json('capabilities'), 'key'));
+    }
+
+    public function test_a_search_handle_for_an_old_contact_still_resolves(): void
+    {
+        $location = BusinessLocation::query()->where('business_id', $this->business->id)->value('id');
+        $rows = [];
+
+        for ($i = 0; $i < 505; $i++) {
+            $rows[] = ['uid' => 'old' . $i, 'customer_id' => $this->business->customer_id, 'business_id' => $this->business->id, 'location_id' => $location, 'group_id' => $this->group->id, 'phone' => (string) (14160000000 + $i), 'status' => 'subscribe', 'created_at' => now(), 'updated_at' => now()];
+        }
+
+        DB::table('contacts')->insert($rows);
+        $context = app(AssistantContextFactory::class)->make($this->workspace, $this->business->fresh(), $this->customer->user);
+        $handle = AssistantHandles::for($context, 'contact', 'old0');
+
+        $this->assertStringContainsString('14160000000', $this->prepare('update_contact', ['contact' => $handle, 'first_name' => 'Oldest'])->assertCreated()->getContent());
     }
 
     public function test_an_expired_preview_never_runs(): void

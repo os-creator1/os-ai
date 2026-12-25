@@ -51,9 +51,14 @@ trait ResolvesRecords
 
         if (str_starts_with($reference, 'h_')) {
             // Handles are issued for search results; match them against what this actor can see now.
-            foreach ($directory->search($context->business, '', 500, (int) $context->user->id) as $row) {
-                if (hash_equals(AssistantHandles::for($context, 'contact', (string) $row['uid']), $reference)) {
-                    return $row;
+            // Every visible contact, not a newest-first page: a search can hand out a handle for an old one.
+            $visible = Contacts::query()
+                ->whereIn('id', $directory->matchingContactIds($context->business, '', (int) $context->user->id))
+                ->select(['id', 'uid']);
+
+            foreach ($visible->lazyByIdDesc(1000) as $row) {
+                if (hash_equals(AssistantHandles::for($context, 'contact', (string) $row->uid), $reference)) {
+                    return $directory->summaries($context->business, [(int) $row->id], (int) $context->user->id)[(int) $row->id];
                 }
             }
 

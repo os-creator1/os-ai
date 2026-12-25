@@ -28,6 +28,9 @@ final class BusinessPerformanceTool extends BaseRead
 
     protected const MODULE = 'analytics';
 
+    // The same right Home's performance figures need; each measure is narrowed further below.
+    protected const PERMISSIONS = ['view_reports'];
+
     public function description(): string
     {
         return 'New contacts, appointments, deals won and money received for the last N days against the N days before. args: days (default 30).';
