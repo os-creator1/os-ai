@@ -30,6 +30,8 @@ class AssistantServiceProvider extends ServiceProvider
         Modules\WebsiteTools::class,
         Modules\AnalyticsTools::class,
         Modules\AgencyTools::class,
+        Modules\AdsTools::class,
+        Modules\CallingTools::class,
     ];
 
     public function register(): void

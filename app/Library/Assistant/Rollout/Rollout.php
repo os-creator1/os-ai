@@ -24,7 +24,7 @@ final class Rollout
 
     public const MODULES = [
         'memory', 'contacts', 'conversations', 'crm', 'calendar', 'automations', 'marketing', 'business', 'money',
-        'website', 'agency', 'analytics', 'onboarding', 'gbp',
+        'website', 'agency', 'analytics', 'onboarding', 'gbp', 'ads', 'calling',
     ];
 
     /** The rows that can matter to this Workspace. @return array<int, object> */
