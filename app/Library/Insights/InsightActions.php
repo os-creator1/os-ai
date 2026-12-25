@@ -4,9 +4,15 @@ declare(strict_types=1);
 
 namespace App\Library\Insights;
 
+use App\Library\Assistant\AssistantContext;
+use App\Library\Assistant\AssistantToolRegistry;
 use App\Library\Conversations\BusinessConversationReadModel;
+use App\Library\Dashboard\Home\HomeActionRouter;
+use App\Library\Navigation\CustomerShellComposer;
 use App\Models\Business;
+use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Route;
 
 /**
  * For a recommendation the AI engine can actually help with: the registered
@@ -26,8 +32,63 @@ class InsightActions
 
     private const PROMOTION_TYPES = ['schedule.availability_gaps:v1', 'schedule.open_high_demand_dates:v1'];
 
-    public function __construct(private readonly BusinessConversationReadModel $conversations)
+    private const ENGINE_ROUTE = 'customer.workspaces.businesses.grove.actions.prepare';
+
+    /** @var array<string, array<int, string>> tool keys the engine would accept, per viewer */
+    private array $offered = [];
+
+    public function __construct(
+        private readonly BusinessConversationReadModel $conversations,
+        private readonly CustomerShellComposer $shell,
+        private readonly HomeActionRouter $router,
+        private readonly AssistantToolRegistry $tools,
+    ) {
+    }
+
+    /**
+     * Would the engine accept this tool from this person right now (permission,
+     * plan, rollout)? A button it would refuse is not shown. Without the engine
+     * installed there are no buttons, so the proposal stays as a description.
+     */
+    public function offers(Business $business, int $userId, string $workspaceUid, string $tool): bool
     {
+        if (! Route::has(self::ENGINE_ROUTE)) {
+            return true;
+        }
+
+        $keys = $this->offered[$business->id . ':' . $userId] ??= $this->offeredTools($business, $userId, $workspaceUid);
+
+        return in_array($tool, $keys, true);
+    }
+
+    /** @return array<int, string> */
+    private function offeredTools(Business $business, int $userId, string $workspaceUid): array
+    {
+        $user = User::query()->find($userId);
+
+        if ($user === null) {
+            return [];
+        }
+
+        $customer = $this->shell->currentContext($user);
+
+        if (! $customer->isBusinessFrame() || $customer->selectedBusiness?->uid !== $business->uid) {
+            return [];
+        }
+
+        $entitlements = $this->shell->currentMenuEntitlements($customer);
+        $scoped = [$workspaceUid, $business->uid];
+
+        return array_keys($this->tools->availableActions(AssistantContext::forOffering(
+            (int) $business->workspace_id,
+            $workspaceUid,
+            $business,
+            $user,
+            $customer,
+            $entitlements,
+            $this->router->forActor($customer, $user, $entitlements, $scoped, null),
+            $scoped,
+        )));
     }
 
     /**

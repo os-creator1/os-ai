@@ -69,7 +69,7 @@ class InsightFeed
         return [
             'total' => $groups->count(),
             'insights' => $groups->take(max(1, min(50, $limit)))
-                ->map(fn (array $g) => $this->withProposal($this->insight($g['row'], $names, $workspaceUid, $business->uid), $g['row'], $business, $viewer)
+                ->map(fn (array $g) => $this->withProposal($this->insight($g['row'], $names, $workspaceUid, $business->uid), $g['row'], $business, $viewer, $workspaceUid)
                     + ['more_locations' => $g['also'], 'rank' => $g['rank']])
                 ->all(),
         ];
@@ -84,7 +84,7 @@ class InsightFeed
             return null;
         }
 
-        $insight = $this->withProposal($this->insight($row, GrowthOpportunityPresenter::locationNames($business->id), $workspaceUid, $business->uid), $row, $business, $viewer);
+        $insight = $this->withProposal($this->insight($row, GrowthOpportunityPresenter::locationNames($business->id), $workspaceUid, $business->uid), $row, $business, $viewer, $workspaceUid);
         $domain = GrowthRuleRegistry::find($row->type)?->definition()->domain ?? '';
         $uids = $row->evidence[0]['observed_value']['uids'] ?? [];
 
@@ -94,10 +94,11 @@ class InsightFeed
     }
 
     /** A structured action the AI engine can prepare for this finding, or null. */
-    private function withProposal(array $insight, Opportunity $o, Business $business, GrowthViewer $viewer): array
+    private function withProposal(array $insight, Opportunity $o, Business $business, GrowthViewer $viewer, string $workspaceUid): array
     {
         $evidence = $o->evidence[0]['observed_value'] ?? [];
-        $insight['action']['proposal'] = $this->actions->for($business, $viewer->userId, $o->type, is_array($evidence) ? $evidence : []);
+        $proposal = $this->actions->for($business, $viewer->userId, $o->type, is_array($evidence) ? $evidence : []);
+        $insight['action']['proposal'] = $proposal !== null && $this->actions->offers($business, $viewer->userId, $workspaceUid, $proposal['tool']) ? $proposal : null;
 
         return $insight;
     }

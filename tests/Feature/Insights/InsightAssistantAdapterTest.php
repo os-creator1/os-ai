@@ -74,6 +74,23 @@ class InsightAssistantAdapterTest extends TestCase
         $this->assertSame($sent, \Illuminate\Support\Facades\DB::table('business_documents')->get()->toJson());
     }
 
+    public function test_no_button_is_offered_for_a_tool_the_engine_would_refuse(): void
+    {
+        $this->actAsOwner();
+        $this->overduePayment();
+        $this->evaluateGrowth();
+        $ids = [$this->workspace->uid, $this->business->uid];
+        // New engine tools stay off until their module is rolled out.
+        config(['grove.enabled_modules' => []]);
+
+        $insights = $this->getJson(route('customer.workspaces.businesses.insights.feed', $ids))->assertOk()->json('insights');
+        $insight = collect($insights)->firstWhere('type', 'payments.overdue_balance:v1');
+
+        $this->assertNull($insight['action']['proposal']);
+        $this->assertNotEmpty($insight['action']['url']);
+        $this->get(route('customer.workspaces.businesses.insights.index', $ids))->assertOk()->assertDontSee('data-bi-prepare="', false);
+    }
+
     public function test_every_proposed_tool_and_arguments_are_accepted_by_the_engine(): void
     {
         $this->actAsOwner();

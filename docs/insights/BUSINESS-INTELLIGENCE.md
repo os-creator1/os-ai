@@ -98,11 +98,15 @@ first. Muted categories are left out; one row per kind of problem.
 - `InsightTools` registers two tools through `AssistantToolProvider::TAG`:
   `business_briefing` (read, module `business`) and `prepare_payment_reminders`
   (hand-off, module `money`, sends nothing). They need those modules switched on
-  in the engine's rollout.
+  in the engine's rollout. `draft_newsletter` (the promotion button) needs
+  `marketing`. Switch them on with `php artisan grove:rollout` or
+  `GROVE_ENABLED_MODULES=business,money,marketing`.
+- A button is shown only when the engine would accept the tool from that person
+  (permission, plan and rollout). Otherwise the finding keeps its link.
 - Proposals reuse engine tools: `draft_reply`, `draft_newsletter`,
   `prepare_automation`.
 - `InsightAssistantAdapterTest` is skipped on this branch. It passes against a
-  local merge with the engine (`22d1dbe`); run it after both are on `main`.
+  local merge with the engine (`3352797`); run it after both are on `main`.
 - There is no engine tool for bulk follow-ups or Google review replies. Review
   replies stay on the Google screens (Session 3).
 
