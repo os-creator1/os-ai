@@ -87,20 +87,25 @@ final class KeywordResearchRunner
             return 0;
         }
 
-        foreach ($phrases as $phrase) {
-            $v = $result['volumes']['items'][$phrase] ?? [];
-            DB::table('agency_seo_keyword_metrics')->updateOrInsert(
-                ['business_id' => $business->id, 'phrase' => mb_substr($phrase, 0, 120), 'location_code' => $country],
-                ['volume' => $v['volume'] ?? null, 'difficulty' => $result['difficulty']['items'][$phrase] ?? null,
-                    'competition' => $v['competition'] ?? null, 'cpc' => $v['cpc'] ?? null, 'monthly' => json_encode($v['monthly'] ?? []), 'fetched_at' => now()]);
-        }
-        foreach ($result['competitors']['items'] as $c) {
-            $row = AgencySeoCompetitor::query()->firstOrNew(['agency_workspace_id' => $agency->id, 'business_id' => $business->id, 'name' => mb_substr($c['domain'], 0, 160)]);
-            if (! $row->exists) {
-                $row->fill(['domain' => mb_substr($c['domain'], 0, 190), 'source' => 'organic', 'excluded' => false]);
+        $written = $this->context->whileServing((int) $business->id, (int) $agency->id, function () use ($phrases, $country, $result, $agency, $business): void {
+            foreach ($phrases as $phrase) {
+                $v = $result['volumes']['items'][$phrase] ?? [];
+                DB::table('agency_seo_keyword_metrics')->updateOrInsert(
+                    ['business_id' => $business->id, 'phrase' => mb_substr($phrase, 0, 120), 'location_code' => $country],
+                    ['volume' => $v['volume'] ?? null, 'difficulty' => $result['difficulty']['items'][$phrase] ?? null,
+                        'competition' => $v['competition'] ?? null, 'cpc' => $v['cpc'] ?? null, 'monthly' => json_encode($v['monthly'] ?? []), 'fetched_at' => now()]);
             }
-            $row->metrics = ['shared' => $c['shared'], 'avg_position' => $c['avg_position'], 'seen' => now()->toDateString()] + (array) $row->metrics;
-            $row->save();
+            foreach ($result['competitors']['items'] as $c) {
+                $row = AgencySeoCompetitor::query()->firstOrNew(['agency_workspace_id' => $agency->id, 'business_id' => $business->id, 'name' => mb_substr($c['domain'], 0, 160)]);
+                if (! $row->exists) {
+                    $row->fill(['domain' => mb_substr($c['domain'], 0, 190), 'source' => 'organic', 'excluded' => false]);
+                }
+                $row->metrics = ['shared' => $c['shared'], 'avg_position' => $c['avg_position'], 'seen' => now()->toDateString()] + (array) $row->metrics;
+                $row->save();
+            }
+        });
+        if (! $written) {
+            return 0;
         }
         ActivityLog::record((int) $agency->id, (int) $business->id, 'researched', 'Researched '.count($phrases).' searches and '.count($result['competitors']['items']).' organic competitors for '.$business->name.'.');
 

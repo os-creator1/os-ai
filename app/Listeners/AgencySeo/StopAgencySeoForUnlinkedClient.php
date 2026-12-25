@@ -42,6 +42,9 @@ final class StopAgencySeoForUnlinkedClient
             ->where('published_ref', 'like', 'gbp:%')->pluck('published_ref')->map(fn (string $ref) => substr($ref, 4));
         GbpPublishItem::query()->whereIn('business_id', $clients)->whereIn('uid', $queued)->where('status', GbpPublishItem::STATUS_APPROVED)
             ->update(['status' => GbpPublishItem::STATUS_DRAFT, 'approved_at' => null, 'approved_by_user_id' => null]);
+        // One being sent right now cannot be recalled, but losing its approval means a failed send is not retried.
+        GbpPublishItem::query()->whereIn('business_id', $clients)->whereIn('uid', $queued)->where('status', GbpPublishItem::STATUS_SENDING)
+            ->update(['approved_at' => null, 'approved_by_user_id' => null]);
 
         foreach (Business::query()->where('workspace_id', $link->client_workspace_id)->get() as $business) {
             $tasks = AgencySeoTask::query()->where('agency_workspace_id', $link->agency_workspace_id)->where('business_id', $business->id)->get();

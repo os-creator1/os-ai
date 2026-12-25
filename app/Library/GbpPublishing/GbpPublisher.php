@@ -222,7 +222,9 @@ final class GbpPublisher
                 $retry = $exception->isDeferrable() || $exception->isRevocation()
                     || $exception->classification === BusinessGoogleOperation::FAILURE_PROVIDER_UNAVAILABLE;
                 GbpPublishItem::query()->whereKey($item->id)->update([
-                    'status' => $retry ? GbpPublishItem::STATUS_APPROVED : GbpPublishItem::STATUS_FAILED,
+                    // An approval withdrawn while it was being sent is not restored: it returns to draft.
+                    'status' => ! $retry ? GbpPublishItem::STATUS_FAILED
+                        : (GbpPublishItem::query()->whereKey($item->id)->value('approved_at') === null ? GbpPublishItem::STATUS_DRAFT : GbpPublishItem::STATUS_APPROVED),
                     'failure_reason' => $exception->isAmbiguous() ? 'outcome_unknown' : $exception->classification,
                     'updated_at' => $now,
                 ]);

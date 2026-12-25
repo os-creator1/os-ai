@@ -268,10 +268,26 @@ final class AccountRecordGraph
         // Business by a plain column are still removed for every Business.
         $doomed = $only ?? $selection;
 
+        // Before anything is deleted: what a map scan cost is a financial record, the rest of the scan is not.
+        $this->keepScanSpend($doomed->ids['agency_seo_geo_scans'] ?? []);
+
+        // An approval an Agency keeps as a record must not keep a deleted client's search phrases or recipients.
+        foreach (array_chunk($doomed->ids['businesses'] ?? [], self::CHUNK) as $chunk) {
+            DB::table('agency_seo_authorizations')->whereIn('business_id', $chunk)->update(['terms' => '{}', 'last_error' => null]);
+        }
+
+        $limits = ProtectedAccountRecords::ownedPredicates();
+
         foreach (ProtectedAccountRecords::ownedByReference() as $table => $columns) {
             foreach ($columns as $column => $root) {
                 foreach (array_chunk($selection->ids[$root] ?? [], self::CHUNK) as $chunk) {
-                    DB::table($table)->whereIn($column, $chunk)->delete();
+                    $query = DB::table($table)->whereIn($column, $chunk);
+
+                    if (isset($limits[$table])) {
+                        $query->where($limits[$table]);
+                    }
+
+                    $query->delete();
                 }
             }
         }
@@ -295,6 +311,32 @@ final class AccountRecordGraph
         }
     }
 
+
+    /**
+     * The only record of a map scan's provider cost is the scan itself, which goes with the client. The cost (not the
+     * keyword, location or results) moves to the Agency's spend ledger, so its history and the spending caps survive.
+     *
+     * @param  array<int, int>  $scanIds
+     */
+    private function keepScanSpend(array $scanIds): void
+    {
+        foreach (array_chunk($scanIds, self::CHUNK) as $chunk) {
+            $rows = DB::table('agency_seo_geo_scans')->whereIn('id', $chunk)->whereRaw('coalesce(actual_micros, reserved_micros) > 0')->get()
+                ->map(fn ($s) => [
+                    'agency_workspace_id' => $s->agency_workspace_id,
+                    'business_id' => $s->business_id,
+                    'kind' => str_starts_with($s->idempotency_key, 'sched:') ? 'geo_schedule' : 'geo_scan',
+                    'micros' => $s->actual_micros ?? $s->reserved_micros,
+                    // No actual cost recorded: the charge is unknown, so it stays a reservation.
+                    'status' => $s->actual_micros === null ? 'reserved' : 'spent',
+                    'idempotency_key' => 'scan:' . $s->uid,
+                    'created_at' => $s->created_at,
+                    'updated_at' => now(),
+                ])->all();
+
+            DB::table('agency_seo_spend')->insertOrIgnore($rows);
+        }
+    }
 
     /**
      * The rows of the selection that must SURVIVE because protected financial
@@ -331,10 +373,16 @@ final class AccountRecordGraph
             }
         }
 
-        foreach (ProtectedAccountRecords::retainedByReference() as $table => [, $columns]) {
-            foreach ($columns as $column => $root) {
+        foreach (ProtectedAccountRecords::retainedByReference() as $table => $entry) {
+            foreach ($entry[1] as $column => $root) {
                 foreach (array_chunk($selection->idsOf($root), self::CHUNK) as $chunk) {
-                    foreach (DB::table($table)->whereIn($column, $chunk)->distinct()->pluck($column) as $id) {
+                    $query = DB::table($table)->whereIn($column, $chunk);
+
+                    if (isset($entry[2])) {
+                        $query->where($entry[2]);
+                    }
+
+                    foreach ($query->distinct()->pluck($column) as $id) {
                         $retain($root, (int) $id);
                     }
                 }
@@ -480,6 +528,9 @@ final class AccountRecordGraph
      *  - messaging_cost_reconciliations keeps every amount, status and the
      *    provider message id. `last_error` is provider free text (it can quote a
      *    phone number or address) and is not needed, so it is blanked.
+     *  - agency_seo_authorizations keeps who approved what kind of spending, the
+     *    monthly maximum and when. `terms` (which can name recipients) and
+     *    `last_error` are not needed for that, and the approval is revoked.
      *
      * @param  array<int, int>  $workspaceIds  retained Workspaces
      * @param  array<int, int>  $businessIds  retained Businesses
@@ -493,6 +544,11 @@ final class AccountRecordGraph
                 $q->orWhereIn('workspace_id', $workspaceIds);
             }
         })->update(['offer_ref' => null]);
+
+        foreach (array_chunk($workspaceIds, self::CHUNK) as $chunk) {
+            DB::table('agency_seo_authorizations')->whereIn('agency_workspace_id', $chunk)
+                ->update(['terms' => '{}', 'last_error' => null, 'revoked_at' => DB::raw('coalesce(revoked_at, now())')]);
+        }
 
         foreach (array_chunk($businessIds, self::CHUNK) as $chunk) {
             DB::table('messaging_cost_reconciliations')->whereIn('business_id', $chunk)->update(['last_error' => null]);
@@ -570,12 +626,19 @@ final class AccountRecordGraph
             }
         }
 
-        foreach (ProtectedAccountRecords::retainedByReference() as $table => [$label, $columns]) {
+        foreach (ProtectedAccountRecords::retainedByReference() as $table => $entry) {
+            [$label, $columns] = $entry;
             $count = 0;
 
             foreach ($columns as $column => $root) {
                 foreach (array_chunk($selection->ids[$root] ?? [], self::CHUNK) as $chunk) {
-                    $count += DB::table($table)->whereIn($column, $chunk)->count();
+                    $query = DB::table($table)->whereIn($column, $chunk);
+
+                    if (isset($entry[2])) {
+                        $query->where($entry[2]);
+                    }
+
+                    $count += $query->count();
                 }
             }
 
