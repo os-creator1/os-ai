@@ -32,7 +32,8 @@ return new class extends Migration
         Schema::create('business_insight_preferences', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('business_id')->constrained('businesses')->cascadeOnDelete();
-            $table->foreignId('user_id')->constrained('users')->cascadeOnDelete();
+            // Nulled, not cascaded: the account-deletion rules treat this as a reference, never as owned data.
+            $table->foreignId('user_id')->nullable()->constrained('users')->nullOnDelete();
             $table->json('muted_categories');
             $table->json('priority_categories');
             // What the last briefing showed this person, to report changes and stop repeating minor items.

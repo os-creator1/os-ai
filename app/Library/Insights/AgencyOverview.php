@@ -131,7 +131,8 @@ class AgencyOverview
             'businesses' => $grouped(fn (array $chunk) => DB::table('businesses')->whereIn('id', $chunk)->select(['id', 'created_at', 'status']))->keyBy('id'),
             'onboarding' => $grouped(fn (array $chunk) => DB::table('customer_onboardings')->whereIn('business_id', $chunk)->where('is_required', true)
                 ->whereNotIn('status', ['completed', 'dismissed'])->select(['business_id']))->keyBy('business_id'),
-            'google' => $grouped(fn (array $chunk) => DB::table('business_google_connections')->whereIn('business_id', $chunk)->where('state', 'active')->select(['business_id']))->keyBy('business_id'),
+            'google' => $grouped(fn (array $chunk) => DB::table('business_google_connections')->whereIn('business_id', $chunk)
+                ->where('product', \App\Enums\GoogleBusinessProfile\GoogleConnectionProduct::BusinessProfile->value)->where('state', 'active')->select(['business_id']))->keyBy('business_id'),
             'tasks' => $grouped(fn (array $chunk) => DB::table('agency_seo_tasks')->where('agency_workspace_id', $agencyWorkspaceId)->whereIn('business_id', $chunk)
                 ->where('status', 'awaiting_approval')->groupBy('business_id')->selectRaw('business_id, COUNT(*) AS c'))->keyBy('business_id'),
             'posts' => $grouped(fn (array $chunk) => DB::table('gbp_publish_items')->whereIn('business_id', $chunk)->where('status', 'draft')
