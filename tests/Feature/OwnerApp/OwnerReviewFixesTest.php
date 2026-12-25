@@ -6,6 +6,11 @@ use App\Enums\Entitlement\WorkspacePlanTier;
 use App\Library\OwnerApp\Accounts\OwnerAccountDirectory;
 use App\Library\OwnerApp\Grants\TemporaryGrants;
 use App\Library\PlatformOwner\ServiceSwitches;
+use App\Library\AgencyProspecting\ProviderAgencyProspectingMessageSender;
+use App\Library\PlatformOwner\PlatformSendPurpose;
+use App\Library\Voice\TelnyxCallDialer;
+use App\Models\AgencyProspectingChannel;
+use App\Models\BusinessVoiceCall;
 use App\Models\Campaigns;
 use App\Models\OwnerApp\OwnerTemporaryGrant;
 use App\Models\Reports;
@@ -49,10 +54,41 @@ class OwnerReviewFixesTest extends TestCase
         $this->assertSame('Failed', $report->customer_status);
         $this->assertSame(1, Reports::query()->count());
 
-        // A platform notice (sent as an administrator) is never stopped by it.
+    }
+
+    public function test_being_an_administrator_is_no_exemption_only_a_declared_platform_purpose_is(): void
+    {
         Workspace::query()->whereKey($this->workspace->id)->update(['owner_user_id' => $this->owner->id]);
+        ServiceSwitches::block((int) $this->workspace->id, 'sms', null, (int) $this->owner->id, 'Abuse.');
         $method = new \ReflectionMethod(Campaigns::class, 'refusedByServiceSwitch');
-        $this->assertNull($method->invoke(new Campaigns(), ['user_id' => $this->owner->id] + $data, 'sms'));
+        $data = ['phone' => '+15550001111', 'user_id' => $this->owner->id, 'sms_type' => 'plain', 'message' => 'Sale!'];
+
+        $this->assertNotNull($method->invoke(new Campaigns(), $data, 'sms'), 'an ordinary send by an administrator is stopped');
+        $this->assertNotNull($method->invoke(new Campaigns(), $data + ['platform_purpose' => 'sign_in_code', 'platformPurpose' => 'sign_in_code'], 'sms'),
+            'request data cannot claim a purpose');
+        $filled = (new Campaigns())->forceFill(['platformPurpose' => null]);
+        $this->assertNull($filled->platformPurpose);
+
+        $signIn = new Campaigns();
+        $signIn->platformPurpose = PlatformSendPurpose::SignInCode;
+        $this->assertNull($method->invoke($signIn, $data, 'sms'), 'a sign-in code still goes');
+    }
+
+    public function test_every_outbound_call_and_the_direct_carrier_sender_honor_the_switches(): void
+    {
+        ServiceSwitches::block((int) $this->workspace->id, 'calling', null, (int) $this->owner->id, 'Abuse.');
+        ServiceSwitches::block((int) $this->workspace->id, 'sms', null, (int) $this->owner->id, 'Abuse.');
+
+        $call = new BusinessVoiceCall();
+        $call->business_id = $this->business->id;
+        app(TelnyxCallDialer::class)->dial($call, 'key', 'conn', '+15550000000', '+15550001111', 'https://example.test/hook', 'token', 30, 60);
+
+        $channel = new AgencyProspectingChannel();
+        $channel->workspace_id = $this->workspace->id;
+        $result = app(ProviderAgencyProspectingMessageSender::class)->send($channel, '15550000000', '15550001111', 'Hi');
+
+        $this->assertSame('sms_switched_off', $result->failureReason);
+        Http::assertNothingSent();
     }
 
     public function test_an_edited_scheduled_announcement_needs_approval_again(): void

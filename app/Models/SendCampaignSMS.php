@@ -2,6 +2,7 @@
 
     namespace App\Models;
 
+    use App\Library\PlatformOwner\PlatformSendPurpose;
     use App\Library\PlatformOwner\ServiceSwitches;
 
     use AlibabaCloud\Client\AlibabaCloud;
@@ -63,22 +64,25 @@
             return hash("sha256", $inputString);
         }
 
+        /** Set only by platform code sending its own sign-in, billing or notice message. Not an attribute. */
+        public ?PlatformSendPurpose $platformPurpose = null;
+
         /**
          * The platform owner's per-account switch, for the sends that reach a gateway without passing the dispatch seam
-         * (public API, scheduled API messages, keyword and birthday messages). The refusal is recorded as a failed
-         * report so callers that read the status, and refund on it, keep working.
+         * (public API, scheduled API messages, keyword and birthday messages). Administrators get no exemption: only a
+         * declared platform purpose does. The refusal is recorded as a failed report so callers that read the status,
+         * and refund on it, keep working.
          */
         private function refusedByServiceSwitch($data, string $service): ?Reports
         {
-            $businessId = $this->business_id ?? ($data['business_id'] ?? null);
-
-            if ($businessId !== null) {
-                $workspaceIds = Business::query()->whereKey($businessId)->pluck('workspace_id');
-            } else {
-                // Platform messages (sign-in codes, admin notices) are sent as an administrator and are never stopped.
-                $workspaceIds = Workspace::query()->where('owner_user_id', $data['user_id'] ?? 0)
-                    ->whereHas('owner', fn ($q) => $q->where('is_admin', false))->pluck('id');
+            if ($this->platformPurpose !== null) {
+                return null;
             }
+
+            $businessId = $this->business_id ?? ($data['business_id'] ?? null);
+            $workspaceIds = $businessId !== null
+                ? Business::query()->whereKey($businessId)->pluck('workspace_id')
+                : Workspace::query()->where('owner_user_id', $data['user_id'] ?? 0)->pluck('id');
 
             if (! $workspaceIds->contains(fn ($id) => $id !== null && ServiceSwitches::blocked((int) $id, $service))) {
                 return null;
