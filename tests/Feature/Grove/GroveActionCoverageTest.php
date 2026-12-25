@@ -147,6 +147,17 @@ class GroveActionCoverageTest extends TestCase
         $this->website($this->business, 'draft');
         $this->run_('create_website_page', ['title' => 'Gallery']);
         $this->run_('update_website_page', ['page' => 'Gallery', 'seo_title' => 'Gallery of our barn', 'meta_description' => 'Photos from real events.']);
+
+        $this->run_('create_website_page', ['title' => 'Prices']);
+        $this->run_('manage_website', ['op' => 'move_page', 'page' => 'Prices', 'position' => 1]);
+        $this->run_('manage_website', ['op' => 'brand_colors', 'primary' => '#1a56db']);
+        $this->run_('create_website_page', ['title' => 'Old offers']);
+        $this->run_('manage_website', ['op' => 'delete_page', 'page' => 'Old offers']);
+        $site = \App\Models\Website::query()->where('business_id', $this->business->id)->firstOrFail();
+        $this->assertSame('Prices', $site->pages()->orderBy('sort_order')->orderBy('id')->value('title'));
+        $this->assertSame('#1a56db', $site->theme['brand_color']);
+        $this->assertFalse($site->pages()->where('title', 'Old offers')->exists());
+        $this->postJson($this->url('reads', ['website_health']), ['args' => []])->assertOk()->assertJsonPath('available', true);
     }
 
     public function test_calendar_actions(): void
