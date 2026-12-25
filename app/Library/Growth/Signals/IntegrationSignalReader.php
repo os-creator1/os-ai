@@ -48,7 +48,7 @@ final class IntegrationSignalReader extends SignalReader
             }
         }
 
-        [$calendarTotal, $calendarBroken] = $this->calendars($business);
+        [$calendarTotal, $calendarBroken] = $this->featureAllowed($business, PlatformFeature::Calendar) ? $this->calendars($business) : [0, 0];
         [$mailTotal, $mailBroken] = $this->mailboxes($business);
         $total += $calendarTotal + $mailTotal;
 

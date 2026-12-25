@@ -34,6 +34,7 @@ class GrowthOpportunityEligibility
         'events.unsigned_contract:v1' => PlatformFeature::PaymentsContracts,
         'schedule.balance_due_before_booking:v1' => PlatformFeature::PaymentsContracts,
         'events.open_saturdays:v1' => PlatformFeature::Calendar,
+        'integrations.calendar_sync:v1' => PlatformFeature::Calendar,
         'marketing.email_delivery_problems:v1' => PlatformFeature::Automations,
         'marketing.campaign_failed:v1' => PlatformFeature::Conversations,
     ];

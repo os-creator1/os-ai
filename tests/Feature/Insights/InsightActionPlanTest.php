@@ -171,7 +171,7 @@ class InsightActionPlanTest extends TestCase
         \Illuminate\Support\Facades\Cache::flush();
         $ineligible = app(\App\Library\Growth\GrowthOpportunityEligibility::class)->ineligibleTypes($this->business->fresh());
 
-        foreach (['events.open_saturdays:v1', 'marketing.email_delivery_problems:v1', 'marketing.campaign_failed:v1'] as $type) {
+        foreach (['events.open_saturdays:v1', 'integrations.calendar_sync:v1', 'marketing.email_delivery_problems:v1', 'marketing.campaign_failed:v1'] as $type) {
             $this->assertContains($type, $ineligible);
         }
 
@@ -225,5 +225,22 @@ class InsightActionPlanTest extends TestCase
         $kept = $method->invoke(app(\App\Library\Insights\AgencyOverview::class), collect([$this->business->id => $rows]));
 
         $this->assertSame(['events.missing_venue:v1'], $kept->get($this->business->id)->pluck('type')->all());
+    }
+
+    public function test_hours_recorded_only_on_specific_dates_count_as_availability(): void
+    {
+        $location = (int) \Illuminate\Support\Facades\DB::table('business_locations')->where('business_id', $this->business->id)->value('id');
+        $day = \Carbon\CarbonImmutable::now('UTC')->addDays(10)->startOfDay();
+        \Illuminate\Support\Facades\DB::table('staff_availability_day_overrides')->insert([
+            'business_location_id' => $location,
+            'staff_user_id' => (int) $this->business->customer_id, 'local_date' => $day->toDateString(),
+            'windows' => json_encode([['start' => '10:00', 'end' => '18:00']]), 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $works = app(\App\Library\Insights\Events\StaffAvailability::class)->workingDays($this->business, $day->subDays(2), $day->addDays(2));
+
+        $this->assertNotNull($works);
+        $this->assertTrue($works($day));
+        $this->assertFalse($works($day->addDay()));
     }
 }
