@@ -63,6 +63,9 @@ final class WorkflowSignalReader extends SignalReader
 
         $facts->population('duplicate_sends', $published->count());
 
+        // A workflow that both texts and emails is still one workflow.
+        $duplicates = [];
+
         foreach (self::MESSAGE_NODES as $node) {
             $versions = $sending->where('node_type', $node)->pluck('version_id')->flip();
 
@@ -70,10 +73,14 @@ final class WorkflowSignalReader extends SignalReader
                 // Manual and date triggers are deliberately targeted, so two of them are not a duplicate risk.
                 if ($group->count() > 1 && in_array($trigger, self::EVENT_TRIGGERS, true)) {
                     foreach ($group as $w) {
-                        $facts->hit('duplicate_sends', null, $w->uid);
+                        $duplicates[$w->uid] = true;
                     }
                 }
             }
+        }
+
+        foreach (array_keys($duplicates) as $uid) {
+            $facts->hit('duplicate_sends', null, (string) $uid);
         }
 
         $leads = (int) DB::table('crm_opportunities')->where('business_id', $business->id)->where('created_at', '>=', $now->subDays(30))->count();

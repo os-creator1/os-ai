@@ -177,4 +177,41 @@ class InsightActionPlanTest extends TestCase
 
         $this->assertNotContains('events.missing_venue:v1', $ineligible);
     }
+
+    public function test_open_date_findings_report_the_upcoming_window_not_the_past_one(): void
+    {
+        $method = new \ReflectionMethod(\App\Library\Insights\InsightFeed::class, 'dateRange');
+        $o = new \App\Models\Opportunity();
+        $o->evidence = [['retrieved_at' => '2027-03-01T12:00:00Z']];
+        $feed = app(\App\Library\Insights\InsightFeed::class);
+
+        $ahead = $method->invoke($feed, $o, ['window_days' => 30, 'dates' => ['2027-03-06']]);
+        $this->assertSame(['from' => '2027-03-01', 'to' => '2027-03-31', 'label' => 'Next 30 days'], $ahead);
+
+        $past = $method->invoke($feed, $o, ['window_days' => 30]);
+        $this->assertSame(['from' => '2027-01-30', 'to' => '2027-03-01', 'label' => 'Last 30 days'], $past);
+    }
+
+    public function test_a_workflow_that_texts_and_emails_is_counted_once(): void
+    {
+        $db = \Illuminate\Support\Facades\DB::class;
+        $business = $this->business;
+
+        foreach (['One', 'Two'] as $name) {
+            $workflow = $db::table('automation_workflows')->insertGetId(['uid' => (string) \Illuminate\Support\Str::uuid(), 'business_id' => $business->id, 'name' => $name, 'status' => 'published', 'created_at' => now(), 'updated_at' => now()]);
+            $version = $db::table('automation_workflow_versions')->insertGetId(['uid' => (string) \Illuminate\Support\Str::uuid(), 'workflow_id' => $workflow, 'business_id' => $business->id, 'version_number' => 1, 'state' => 'published', 'definition' => '{}', 'trigger_type' => 'contact_created', 'published_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
+            $db::table('automation_workflows')->where('id', $workflow)->update(['published_version_id' => $version]);
+
+            foreach (['send_sms', 'send_email'] as $i => $node) {
+                $db::table('automation_workflow_nodes')->insert(['version_id' => $version, 'business_id' => $business->id, 'node_key' => 'n' . $i, 'node_type' => $node, 'config' => '{}', 'created_at' => now()]);
+            }
+        }
+
+        $reader = app(\App\Library\Growth\Signals\WorkflowSignalReader::class);
+        $facts = new \App\Library\Growth\Signals\SignalFacts();
+        (new \ReflectionMethod($reader, 'collect'))->invoke($reader, $business, \Carbon\CarbonImmutable::now(), $facts);
+        $signals = (new \ReflectionProperty($facts, 'signals'))->getValue($facts);
+
+        $this->assertSame(2, $signals['duplicate_sends'][0]['count']);
+    }
 }

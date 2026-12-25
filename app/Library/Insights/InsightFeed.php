@@ -211,10 +211,13 @@ class InsightFeed
 
         $days = isset($evidence['window_days']) ? (int) $evidence['window_days'] : null;
 
+        // Findings that list open dates look forward; every other window is history.
+        $ahead = $days !== null && isset($evidence['dates']);
+
         return [
-            'from' => $days === null ? null : $asOf->subDays($days)->toDateString(),
-            'to' => $asOf->toDateString(),
-            'label' => $days === null ? 'As of ' . $asOf->format('M j, Y') : 'Last ' . $days . ' days',
+            'from' => $days === null ? null : ($ahead ? $asOf : $asOf->subDays($days))->toDateString(),
+            'to' => ($ahead ? $asOf->addDays($days) : $asOf)->toDateString(),
+            'label' => $days === null ? 'As of ' . $asOf->format('M j, Y') : ($ahead ? 'Next ' : 'Last ') . $days . ' days',
         ];
     }
 
