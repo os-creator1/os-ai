@@ -122,6 +122,7 @@ final class SessionManager
             ]);
 
             $this->events->record($session, 'started', ['existing_business' => $business !== null]);
+            app(Playbooks\IndustryInference::class)->apply($session);
             $this->say($session, "Let's set up your business. What's your website?", 'welcome');
 
             return $session;

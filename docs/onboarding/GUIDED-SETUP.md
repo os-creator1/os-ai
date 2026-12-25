@@ -92,7 +92,8 @@ scan that was read is deleted at once.
 - **Grove AI (PR #890).** `Integration/Assistant` provides a read tool (`onboarding_status`) and an
   `InsightProvider`. They are tagged only when those interfaces exist. Either merge order works. Checked by
   merging it with #888, #890, #891, #893 and #895 on 2026-12-24; `GuidedSetupAssistantContractTest` is skipped without it.
-- **AI Workspace (#891).** The resume card is offered to AI Home through `OnboardingPanelProvider`.
+- **AI Workspace (#891).** #891 ships its own `GuidedSetupPanel`, which reads this module's checklist for AI Home.
+  This branch registers nothing there, so there is one implementation.
 - **Business Intelligence (#893).** Merging with this branch conflicts in `config/app.php` only: keep both
   provider lines.
 - **Owner App (#895).** `OWNER-REPORTING-CONTRACT.md`. No screen or route is added here.

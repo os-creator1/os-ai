@@ -110,6 +110,10 @@ final class AnswerInterpreter
 
         if ($question !== null) {
             $this->reply($session, $question, $value);
+        } elseif ($key === 'industry' && $session->configured_at === null && $this->playbooks->find($value) !== null) {
+            // Changing a business type that was picked up automatically, before anything is built from it.
+            $session->forceFill(['playbook_key' => $value])->save();
+            $this->sessions->answer($session, $key, $value);
         }
     }
 

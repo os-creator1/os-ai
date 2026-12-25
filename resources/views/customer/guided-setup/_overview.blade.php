@@ -6,6 +6,8 @@
                 <form method="POST" action="{{ $action($overview['next']['action']) }}" data-setup-form class="gs-next">
                     @csrf<button class="btn btn-primary w-100" data-role="next-action">{{ $overview['next']['label'] }}</button>
                 </form>
+            @elseif($overview['next']['url'] ?? null)
+                <a class="btn btn-primary gs-next" data-role="next-action" href="{{ $overview['next']['url'] }}">{{ $overview['next']['label'] }}</a>
             @elseif($overview['next']['anchor'])
                 <a class="btn btn-primary gs-next" data-role="next-action" href="#{{ $overview['next']['anchor'] }}">{{ \Illuminate\Support\Str::limit($overview['next']['label'], 70) }}</a>
             @else
@@ -25,6 +27,18 @@
                 <dt class="col-sm-3">{{ $term }}</dt><dd class="col-sm-9 mb-25" data-overview="{{ \Illuminate\Support\Str::slug($term) }}">{{ $value }}</dd>
             @endforeach
         </dl>
+        @if($setup->playbook_key && ! $setup->configured_at)
+            <details class="small" data-keep="business-type">
+                <summary>Not the right business type?</summary>
+                <form method="POST" action="{{ $action('answer') }}" data-setup-form class="d-flex gap-50 mt-50">
+                    @csrf<input type="hidden" name="key" value="industry">
+                    <select class="form-select form-select-sm" name="value" aria-label="Business type">
+                        @foreach(app(\App\Library\GuidedSetup\Playbooks\PlaybookRegistry::class)->all() as $key => $type)<option value="{{ $key }}" @selected($key === $setup->playbook_key)>{{ $type->label }}</option>@endforeach
+                    </select>
+                    <button class="btn btn-sm btn-outline-primary">Change</button>
+                </form>
+            </details>
+        @endif
         @if($overview['create'])
             <details class="small" data-keep="will-create">
                 <summary>Will be created ({{ count($overview['create']) }})</summary>

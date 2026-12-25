@@ -143,6 +143,7 @@ final class DiscoveryRunner
             }
         }
 
+        app(\App\Library\GuidedSetup\Playbooks\IndustryInference::class)->apply($session->refresh());
         $this->holdLogo($session->refresh());
         $this->summarize($session->refresh());
     }

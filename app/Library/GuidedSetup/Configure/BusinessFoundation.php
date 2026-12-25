@@ -2,6 +2,7 @@
 
 namespace App\Library\GuidedSetup\Configure;
 
+use App\Enums\Business\BusinessStatus;
 use App\Enums\Business\BusinessIndustry;
 use App\Enums\Business\BusinessServiceMode;
 use App\Enums\Business\OnboardingStatus;
@@ -168,6 +169,18 @@ final class BusinessFoundation
                 'service_area_cities' => $areas === [] ? null : array_slice($areas, 0, 50),
             ], fn ($v) => $v !== null));
             $created++;
+        } elseif ($business->status === BusinessStatus::Draft && $locale !== [] && ! $this->onboarding->locationIsComplete($location)
+            && $this->locations->canManage((int) $actor->id, $business)) {
+            // Signup's blank location on an account that has not opened yet: fill it with what the owner just said.
+            $mode = BusinessServiceMode::tryFrom((string) ($locale['service_mode'] ?? '')) ?? BusinessServiceMode::ServiceArea;
+            $location = $this->locations->updateLocation($location, array_filter([
+                'service_mode' => $mode->value,
+                'address_line_1' => $location->address_line_1 ?: ($locale['address_line_1'] ?? null),
+                'city' => $location->city ?: ($locale['city'] ?? $areas[0] ?? null),
+                'region' => $location->region ?: ($locale['region'] ?? $this->value($session, 'location.region')),
+                'service_area_cities' => $location->service_area_cities ?: ($areas === [] ? null : array_slice($areas, 0, 50)),
+            ], fn ($v) => $v !== null), (int) $actor->id);
+            $created++;
         } elseif ($areas !== [] && empty($location->service_area_cities) && $this->locations->canManage((int) $actor->id, $business)) {
             $this->locations->updateLocation($location, ['service_area_cities' => array_slice($areas, 0, 50)], (int) $actor->id);
             $created++;
@@ -219,6 +232,14 @@ final class BusinessFoundation
 
             if ($location === null || $services->isEmpty()) {
                 return;
+            }
+
+            // The wizard takes its steps in order; signup already gave the business details, so record that first.
+            if (! $this->onboarding->isProvisionalBusiness($onboarding)) {
+                $onboarding = $this->onboarding->saveBusinessStep($onboarding, $customer, array_filter([
+                    'name' => $business->name, 'industry' => $business->industry?->value, 'industry_other' => $business->industry_other,
+                    'country_code' => $business->country_code, 'timezone' => $business->timezone, 'currency_code' => $business->currency_code,
+                ], filled(...)));
             }
 
             $onboarding = $this->onboarding->saveLocationStep($onboarding, $customer, $location->only([

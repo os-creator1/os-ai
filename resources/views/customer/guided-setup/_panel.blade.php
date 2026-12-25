@@ -79,7 +79,7 @@
                                             @foreach($locale['timezones'] as $code => $label)<option value="{{ $code }}" @selected($code === ($business?->timezone))>{{ $label }}</option>@endforeach
                                         </select>
                                     </div>
-                                    <div class="col-sm-6"><label class="form-label" for="gs-city">Main city</label><input class="form-control" id="gs-city" name="city" maxlength="120" value="{{ ($cards->get('location.city')?->first()?->value['text']) ?? '' }}"></div>
+                                    <div class="col-sm-6"><label class="form-label" for="gs-city">Main city</label><input class="form-control" id="gs-city" name="city" maxlength="120" value="{{ $cards->get('location.city')?->first()?->value['text'] ?? $cards->get('area')?->first()?->value['text'] ?? '' }}"></div>
                                     <div class="col-sm-6"><label class="form-label" for="gs-region">State / region</label><input class="form-control" id="gs-region" name="region" maxlength="120" value="{{ ($cards->get('location.region')?->first()?->value['text']) ?? '' }}"></div>
                                     <div class="col-12"><label class="form-label" for="gs-address">Street address (only if customers visit)</label><input class="form-control" id="gs-address" name="address_line_1" maxlength="190" value="{{ ($cards->get('location.address')?->first()?->value['text']) ?? '' }}"></div>
                                     <div class="col-12"><button class="btn btn-primary btn-sm">Save</button></div>

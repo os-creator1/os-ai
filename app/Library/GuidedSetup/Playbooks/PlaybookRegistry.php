@@ -35,11 +35,11 @@ final class PlaybookRegistry
     }
 
     /** The playbook whose keywords appear most; null when nothing points anywhere, so the owner is asked. */
-    public function detect(string $text): ?Playbook
+    public function detect(string $text, int $minimum = 1): ?Playbook
     {
         $text = ' '.mb_strtolower($text).' ';
         $best = null;
-        $bestScore = 0;
+        $bestScore = $minimum - 1;
 
         foreach ($this->all() as $playbook) {
             $score = 0;

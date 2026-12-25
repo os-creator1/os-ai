@@ -2,6 +2,7 @@
 
 namespace App\Library\GuidedSetup;
 
+use App\Enums\Business\BusinessStatus;
 use App\Library\Entitlement\EntitlementManager;
 use App\Library\GuidedSetup\Configure\AccountBuilder;
 use App\Library\GuidedSetup\Configure\StepResult;
@@ -89,6 +90,11 @@ final class SetupOverview
         }
 
         $missing = array_values(array_merge($missing, $needs));
+        $type = app(\App\Library\GuidedSetup\Playbooks\PlaybookRegistry::class)->find($session->playbook_key);
+
+        if ($type !== null) {
+            array_unshift($found, 'Business type: '.$type->label);
+        }
         $optional = $connections->filter(fn (array $c) => ($c['status'] ?? '') !== 'connected' && ($c['url'] ?? null))->pluck('title')->values()->all();
 
         return compact('found', 'confirm', 'check', 'missing', 'create', 'excluded', 'done', 'optional')
@@ -142,6 +148,17 @@ final class SetupOverview
                 $question !== null => $step('Answer: '.$question['prompt'], 'gs-question'),
                 $session->agency_workspace_id !== null && $session->business_id === null => $step('Set up the client from your client setup page.'),
                 default => $step('Build my account', null, 'build'),
+            };
+        }
+
+        $business = $session->business;
+
+        // Built, but a new account is still closed: say what opens it, or the owner lands back in the classic steps.
+        if ($business?->status === BusinessStatus::Draft && $session->agency_workspace_id === null) {
+            return match (true) {
+                ($question['key'] ?? null) === 'services' => $step('Add a service to open your account', 'gs-question'),
+                $cards->has('service') && $business->services()->doesntExist() => $step('Add these and open my account', null, 'build'),
+                default => $step('Finish opening your account') + ['url' => route('customer.onboarding.show', ['classic' => 1])],
             };
         }
 

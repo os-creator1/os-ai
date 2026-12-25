@@ -22,24 +22,19 @@ class GuidedSetupServiceProvider extends ServiceProvider
     public function register(): void
     {
         // Grove AI (docs/ai/GROVE-AI-CONTRACT.md §3). Tagged only once that contract is in this codebase: the
-        // provider class is never autoloaded before then.
-        if (config('guided_setup.enabled') && interface_exists(\App\Library\Assistant\Modules\AssistantToolProvider::class)) {
+        // provider class is never autoloaded before then. Each checks the flag itself when it runs.
+        if (interface_exists(\App\Library\Assistant\Modules\AssistantToolProvider::class)) {
             $this->app->tag(
                 [\App\Library\GuidedSetup\Integration\Assistant\OnboardingToolProvider::class],
                 \App\Library\Assistant\Modules\AssistantToolProvider::TAG,
             );
         }
 
-        if (config('guided_setup.enabled') && interface_exists(\App\Library\Assistant\Insights\InsightProvider::class)) {
+        if (interface_exists(\App\Library\Assistant\Insights\InsightProvider::class)) {
             $this->app->tag(
                 [\App\Library\GuidedSetup\Integration\Assistant\OnboardingInsightProvider::class],
                 \App\Library\Assistant\Insights\InsightProvider::TAG,
             );
-        }
-
-        // AI Home (PR #891): our panel takes the place of the plain setup checklist while a setup is unfinished.
-        if (config('guided_setup.enabled') && interface_exists(\App\Library\AiWorkspace\OnboardingPanelProvider::class)) {
-            $this->app->tag([\App\Library\GuidedSetup\Integration\AiHomeSetupPanel::class], \App\Library\AiWorkspace\OnboardingPanelProvider::TAG);
         }
     }
 }

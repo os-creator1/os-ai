@@ -2,6 +2,9 @@
 
 namespace App\Library\GuidedSetup\Conversation;
 
+use App\Enums\Business\BusinessStatus;
+use App\Library\Business\OnboardingManager;
+use App\Library\Business\OnboardingServiceSuggestions;
 use App\Library\GuidedSetup\Discovery\Fact;
 use App\Library\GuidedSetup\Playbooks\PlaybookRegistry;
 use App\Library\GuidedSetup\SuggestionStore;
@@ -49,7 +52,12 @@ final class QuestionPlanner
             $ask('industry', 'What kind of business is it?', 'choice', $options);
         }
 
-        if ($business === null || $business->primaryLocation === null) {
+        // A new account cannot open without one service, so packages alone are not enough for it.
+        $opening = $business?->status === BusinessStatus::Draft;
+        $location = $business?->primaryLocation;
+
+        // Signup leaves a blank location behind; a new account cannot open until it says where the work happens.
+        if ($location === null || ($opening && ! app(OnboardingManager::class)->locationIsComplete($location))) {
             $ask('locale', 'Where are you based?', 'locale', [], 'So times, prices and your calendar are right.');
         }
 
@@ -64,8 +72,10 @@ final class QuestionPlanner
             $ask('packages', 'Do you have packages or set prices? Tell me, for example "Gold package $500".', 'list');
         }
 
-        if ($found->get('service', collect())->isEmpty() && ($business === null || $business->services()->doesntExist()) && $packages->isEmpty()) {
-            $ask('services', 'What services do you offer?', 'list', [], 'Separate them with commas.');
+        if ($found->get('service', collect())->isEmpty() && ($business === null || $business->services()->doesntExist()) && ($packages->isEmpty() || $opening)) {
+            $common = OnboardingServiceSuggestions::for($business?->industry);
+            $ask('services', 'What services do you offer?', $common === [] ? 'list' : 'choice', array_combine($common, $common),
+                $common === [] ? 'Separate them with commas.' : 'Pick your main one, or type your own, separated by commas.');
         }
 
         if ($found->get('area', collect())->isEmpty() && empty($business?->primaryLocation?->service_area_cities)) {
