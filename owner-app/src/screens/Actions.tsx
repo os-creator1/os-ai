@@ -8,11 +8,7 @@ export function ActionsScreen({ navigation }: any) {
   return (
     <Screen load={load}>
       <Card title="Assistant">
-        {load.data?.ai_available ? (
-          <Row label="Ask in your own words" sub="It prepares a preview; you confirm" onPress={() => navigation.navigate('Assistant')} last />
-        ) : (
-          <Row label="Not available yet" sub="The AI engine does not handle owner requests yet. Everything below works without it." last />
-        )}
+        <Row label="Ask in your own words" sub="Answers from your records; changes are previewed and you confirm" onPress={() => navigation.navigate('Assistant')} last />
       </Card>
       <Card title="Find">
         <Row label="Trials expiring tomorrow" onPress={() => accounts('trial_expiring', 1)} />

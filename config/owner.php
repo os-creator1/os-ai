@@ -23,6 +23,7 @@ return [
     'spend_spike_multiple' => 3.0,
     'spend_spike_floor_microusd' => 1_000_000,
 
-    // Owner AI. Interpretation belongs to the Grove AI engine (Session 1, PR #890); off until it offers it.
+    // The assistant always reads the common requests itself. This additionally lets an AI model classify other wording
+    // (only the typed sentence is sent; metered on the platform AI budget).
     'ai_enabled' => (bool) env('OWNER_APP_AI_ENABLED', false),
 ];

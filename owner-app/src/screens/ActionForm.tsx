@@ -6,7 +6,7 @@ import { actionSpecs, buildArgs, FieldSpec } from '../actions';
 import { Button, Card, Chips, Field, Notice, Row, Screen, T } from '../components/ui';
 import { timezone } from '../format';
 
-export type Preview = { action: string; title: string; lines: { label: string; value: string }[]; warnings: string[]; requires_step_up: boolean; fingerprint: string };
+export type Preview = { action: string; title: string; lines: { label: string; value: string }[]; warnings: string[]; requires_step_up: boolean; fingerprint: string; proposal?: { uid: string; token: string } };
 
 export function ActionScreen({ navigation, route }: any) {
   const { action, fixed = {}, subject } = route.params;
@@ -71,10 +71,13 @@ export function Confirm({ preview, args, onBack, onDone }: { preview: Preview; a
         setPassword('');
         setAskPassword(false);
       }
-      const result = await api.request<{ message: string }>(`actions/${preview.action}/execute`, {
-        method: 'POST',
-        body: { args, fingerprint: preview.fingerprint, idempotency_key: key },
-      });
+      // A proposal is Grove's own single-use confirmation; otherwise the preview fingerprint and idempotency key.
+      const result = preview.proposal
+        ? await api.request<{ message: string }>(`ai/proposals/${preview.proposal.uid}/confirm`, { method: 'POST', body: { token: preview.proposal.token } })
+        : await api.request<{ message: string }>(`actions/${preview.action}/execute`, {
+          method: 'POST',
+          body: { args, fingerprint: preview.fingerprint, idempotency_key: key },
+        });
       setDone(result.message);
     } catch (e: any) {
       if (e instanceof ApiError && e.code === 'step_up_required') setAskPassword(true);

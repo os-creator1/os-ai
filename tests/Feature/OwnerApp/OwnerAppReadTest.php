@@ -201,15 +201,12 @@ class OwnerAppReadTest extends TestCase
             ->assertStatus(409);
     }
 
-    public function test_the_assistant_is_off_without_an_engine_and_can_only_propose_with_one(): void
+    public function test_a_bound_interpreter_can_only_propose(): void
     {
         $this->signIn();
         [, , $workspace] = $this->trialAccount(5);
 
-        $this->ownerGet('actions')->assertOk()->assertJsonPath('data.ai_available', false);
-        $this->ownerPost('ai/requests', ['request' => 'Give them 30 more days'])->assertStatus(409)->assertJsonPath('error.code', 'ai_unavailable');
-
-        config(['owner.ai_enabled' => true]);
+        $this->ownerGet('actions')->assertOk()->assertJsonPath('data.ai_available', true);
         $fake = new class($workspace->uid) implements OwnerIntentInterpreter {
             public ?string $action = 'owner_set_trial';
 
@@ -217,7 +214,7 @@ class OwnerAppReadTest extends TestCase
             {
             }
 
-            public function interpret(User $owner, string $request, array $catalog): array
+            public function interpret(User $owner, string $request, array $catalog, array $context = []): array
             {
                 return ['action' => $this->action, 'reply' => 'Here is the change.', 'args' => ['workspace' => $this->uid, 'days' => 30, 'reason' => $request]];
             }

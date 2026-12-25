@@ -42,8 +42,9 @@ export function AnnouncementEditScreen({ navigation, route }: any) {
   const [body, setBody] = useState('');
   const [severity, setSeverity] = useState('info');
   const [channels, setChannels] = useState<string[]>(['banner']);
-  const [kind, setKind] = useState('everyone');
-  const [tiers, setTiers] = useState<string[]>([]);
+  const draft = route.params?.draft;
+  const [kind, setKind] = useState(draft?.audience.kind ?? 'everyone');
+  const [tiers, setTiers] = useState<string[]>(draft?.audience.tiers ?? []);
   const [refs, setRefs] = useState<Ref[]>([]);
   const [expires, setExpires] = useState('');
   const [delivery, setDelivery] = useState<any[]>([]);

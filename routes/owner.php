@@ -39,6 +39,7 @@ Route::middleware([OwnerAppGate::class, 'throttle:owner-api'])->group(function (
     Route::post('actions/{key}/preview', [OwnerActionController::class, 'preview'])->name('actions.preview');
     Route::post('actions/{key}/execute', [OwnerActionController::class, 'execute'])->name('actions.execute');
     Route::post('ai/requests', [OwnerActionController::class, 'ask'])->name('ai.requests');
+    Route::post('ai/proposals/{uid}/confirm', [OwnerActionController::class, 'confirmProposal'])->name('ai.proposals.confirm');
 
     Route::get('announcements', [OwnerAnnouncementController::class, 'index'])->name('announcements.index');
     Route::post('announcements', [OwnerAnnouncementController::class, 'store'])->name('announcements.store');

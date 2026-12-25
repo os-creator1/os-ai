@@ -94,6 +94,25 @@ final class OwnerActionRunner
         }
     }
 
+    /**
+     * Apply and audit an action whose preview, confirmation, password re-entry and single execution are handled by the
+     * caller (Grove's proposal service). Runs inside the caller's transaction.
+     */
+    public function apply(User $owner, string $key, array $args): string
+    {
+        $action = $this->action($owner, $key);
+        $clean = $this->validate($action, $args);
+
+        return DB::transaction(function () use ($owner, $action, $key, $clean): string {
+            $plan = $this->plan($action, $owner, $clean);
+            $message = $this->translating($plan->apply);
+            $this->audit->record((int) $owner->id, 'owner_app.' . $key, $plan->subjectType, $plan->subjectRef,
+                $plan->title, $clean['reason'] ?? null, ['before' => $plan->before, 'after' => $plan->after]);
+
+            return $message;
+        });
+    }
+
     private function replay(User $owner, string $key, string $fingerprint, string $idempotencyKey): ?array
     {
         $receipt = DB::table('owner_action_receipts')->where('idempotency_key', $idempotencyKey)->first();

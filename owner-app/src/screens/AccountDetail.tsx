@@ -33,6 +33,10 @@ function Body({ a, navigation }: { a: any; navigation: any }) {
         <Row label="Last active" value={when(a.last_active_at)} last />
       </Card>
 
+      <Card>
+        <Row label="Ask about this account" sub="“Disable calling”, “Enable SEO”…" onPress={() => navigation.navigate('Assistant', { account: a.uid, name: a.name })} last />
+      </Card>
+
       <Card title="Change access">
         <Row label="Grant or change trial" onPress={() => act('owner_set_trial')} />
         <Row label="Temporary plan access" sub="Extra features, billing untouched" onPress={() => act('owner_temporary_plan_access')} />
