@@ -97,14 +97,15 @@
     }
 
     // The wording a person may change before anything is prepared.
-    var EDITABLE = ['message', 'body', 'subject', 'seo_title', 'meta_description'];
+    var EDITABLE = ['subject', 'message', 'body', 'seo_title', 'meta_description'];
+    var LABELS = { subject: 'Subject', message: 'Message', body: 'Message', seo_title: 'SEO title', meta_description: 'Search description' };
 
     function actionForm(action) {
         var wrap = node('div', '', 'bi-plan-action');
         var fields = {};
         EDITABLE.forEach(function (name) {
             if (typeof action.args[name] !== 'string') { return; }
-            var label = node('label', name.replace('_', ' '), 'bi-muted');
+            var label = node('label', LABELS[name], 'bi-muted');
             var input = document.createElement(name === 'message' || name === 'body' || name === 'meta_description' ? 'textarea' : 'input');
             input.className = 'form-control form-control-sm';
             input.value = action.args[name];
