@@ -68,6 +68,7 @@ class AgencyOverview
         $clients = $this->portfolio->activeClientsFor($agencyWorkspaceId);
         $ids = array_values(array_map(fn ($c) => $c->id, $clients));
         $data = $this->measure($ids, $agencyWorkspaceId, $now);
+        $data['findings'] = $this->eligible($data['findings']);
 
         $rows = array_map(fn ($c) => $this->assess($c, $data), $clients);
         $summary = array_fill_keys(array_keys(self::CONCERNS), 0);
@@ -258,16 +259,32 @@ class AgencyOverview
         return null;
     }
 
-    /** Rule titles for the visible page only, filtered by what each client is entitled to now. */
+    /**
+     * Drops findings from modules a client no longer has, BEFORE anything is
+     * counted, so status, filters and ranking agree with the client's own list.
+     * Only clients that have findings are checked.
+     */
+    private function eligible(Collection $findings): Collection
+    {
+        if ($findings->isEmpty()) {
+            return $findings;
+        }
+
+        $models = Business::query()->with('workspace')->whereIn('id', $findings->keys()->all())->get()->keyBy('id');
+
+        return $findings->map(function (Collection $rows, int|string $id) use ($models): Collection {
+            $business = $models->get($id);
+            $blocked = $business === null ? [] : $this->eligibility->ineligibleTypes($business);
+
+            return $rows->reject(fn ($o) => in_array($o->type, $blocked, true))->values();
+        });
+    }
+
+    /** Rule titles for the visible page only. */
     private function withTitles(array $rows, Collection $findings): array
     {
-        $models = Business::query()->with('workspace')->whereIn('id', array_column($rows, 'business_id'))->get()->keyBy('id');
-
-        return array_map(function (array $row) use ($models, $findings) {
-            $business = $models->get($row['business_id']);
-            $blocked = $business === null ? [] : $this->eligibility->ineligibleTypes($business);
+        return array_map(function (array $row) use ($findings) {
             $row['top'] = ($findings->get($row['business_id']) ?? collect())
-                ->reject(fn ($o) => in_array($o->type, $blocked, true))
                 ->sortByDesc(fn ($o) => [(int) $o->impact, (int) $o->urgency])
                 ->unique('type')->take(3)
                 ->map(fn ($o) => GrowthRuleRegistry::find($o->type)->definition()->title)->values()->all();

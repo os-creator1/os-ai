@@ -214,4 +214,16 @@ class InsightActionPlanTest extends TestCase
 
         $this->assertSame(2, $signals['duplicate_sends'][0]['count']);
     }
+
+    public function test_agency_health_ignores_findings_from_modules_the_client_lost(): void
+    {
+        \Illuminate\Support\Facades\DB::table('workspace_plan_features')->where('feature_key', 'calendar')->delete();
+        \Illuminate\Support\Facades\Cache::flush();
+
+        $rows = collect([(object) ['type' => 'events.open_saturdays:v1'], (object) ['type' => 'events.missing_venue:v1']]);
+        $method = new \ReflectionMethod(\App\Library\Insights\AgencyOverview::class, 'eligible');
+        $kept = $method->invoke(app(\App\Library\Insights\AgencyOverview::class), collect([$this->business->id => $rows]));
+
+        $this->assertSame(['events.missing_venue:v1'], $kept->get($this->business->id)->pluck('type')->all());
+    }
 }
