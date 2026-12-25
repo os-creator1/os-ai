@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Switch, View } from 'react-native';
+import { Platform, Switch, View } from 'react-native';
 import { api } from '../api';
 import { Button, Card, Empty, Field, Notice, Row, Screen, T } from '../components/ui';
 import { timezone, when } from '../format';
@@ -77,7 +77,8 @@ function Settings({ s, reload }: { s: any; reload: () => void }) {
         {Object.entries<string>(s.labels).map(([key, label], i, all) => (
           <Row key={key} label={label} last={i === all.length - 1}
             sub={(key === 'website_down' && !s.checks.website_downtime) || (key === 'ssl_expiry' && !s.checks.ssl_expiry) ? 'The server check for this is off' : null}
-            right={<Switch accessibilityLabel={label} value={!!s.types[key]} trackColor={{ true: t.brand, false: t.fill }}
+            right={<Switch accessibilityLabel={label} value={!!s.types[key]} trackColor={{ true: t.brand, false: t.fill }} thumbColor={t.ink}
+              {...(Platform.OS === 'web' ? { activeThumbColor: t.ink } : {})}
               onValueChange={(on) => run(() => save({ types: { [key]: on } }), on ? `${label}: on` : `${label}: off`)} />} />
         ))}
       </Card>

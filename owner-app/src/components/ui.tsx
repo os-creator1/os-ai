@@ -1,6 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
-import React from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TextInputProps, View } from 'react-native';
+import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
+import { HeaderHeightContext } from '@react-navigation/elements';
+import React, { useContext } from 'react';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import { ActivityIndicator, KeyboardAvoidingView, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TextInputProps, View } from 'react-native';
 import { useTheme } from '../theme';
 import type { Load } from '../useLoad';
 
@@ -9,16 +12,25 @@ export type Tone = 'neutral' | 'ok' | 'warn' | 'bad';
 export function T({ children, v = 'body', color, style, lines }: { children: React.ReactNode; v?: 'title' | 'head' | 'body' | 'sub' | 'small' | 'big'; color?: string; style?: any; lines?: number }) {
   const { t } = useTheme();
   const tone = color ?? (v === 'sub' || v === 'small' ? t.mute : t.ink);
-  return <Text numberOfLines={lines} style={[styles[v], { color: tone }, style]}>{children}</Text>;
+  return <Text numberOfLines={lines} accessibilityRole={v === 'title' || v === 'big' ? 'header' : undefined} style={[styles[v], { color: tone }, style]}>{children}</Text>;
 }
 
 /** A scrolling screen with pull to refresh and honest loading, error and empty states. */
 export function Screen<D>({ load, children }: { load?: Load<D>; children: React.ReactNode | ((data: D) => React.ReactNode) }) {
   const { t } = useTheme();
+  // Android draws edge to edge: keep clear of the status bar, the navigation bar and the keyboard. A screen with a
+  // header or a tab bar already has that edge covered.
+  const insets = useContext(SafeAreaInsetsContext) ?? { top: 0, bottom: 0, left: 0, right: 0 };
+  const header = useContext(HeaderHeightContext) ?? 0;
+  const tabs = useContext(BottomTabBarHeightContext) ?? 0;
   return (
+    <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={header} style={{ flex: 1, backgroundColor: t.bg }}>
     <ScrollView
-      style={{ flex: 1, backgroundColor: t.bg }}
-      contentContainerStyle={styles.screen}
+      style={{ flex: 1 }}
+      contentContainerStyle={[styles.screen, {
+        paddingTop: 16 + (header ? 0 : insets.top), paddingBottom: 40 + (tabs ? 0 : insets.bottom),
+        paddingLeft: 16 + insets.left, paddingRight: 16 + insets.right,
+      }]}
       keyboardShouldPersistTaps="handled"
       refreshControl={load ? <RefreshControl refreshing={load.loading && load.data !== null} onRefresh={load.reload} tintColor={t.brand} colors={[t.brand]} /> : undefined}
     >
@@ -31,6 +43,7 @@ export function Screen<D>({ load, children }: { load?: Load<D>; children: React.
       {load && load.data === null && load.loading ? <ActivityIndicator color={t.brand} style={{ marginTop: 40 }} accessibilityLabel="Loading" /> : null}
       {typeof children === 'function' ? (load && load.data !== null ? children(load.data) : null) : children}
     </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -57,7 +70,7 @@ export function Row({ label, value, sub, onPress, right, last }: { label: string
       {onPress ? <Ionicons name="chevron-forward" size={18} color={t.mute} /> : null}
     </View>
   );
-  return onPress ? <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => pressed && { opacity: 0.6 }}>{body}</Pressable> : body;
+  return onPress ? <Pressable accessibilityRole="button" accessibilityLabel={[label, value, sub].filter(Boolean).join(', ')} onPress={onPress} style={({ pressed }) => pressed && { opacity: 0.6 }}>{body}</Pressable> : body;
 }
 
 export function Button({ title, onPress, kind = 'primary', busy, disabled }: { title: string; onPress: () => void; kind?: 'primary' | 'secondary' | 'danger'; busy?: boolean; disabled?: boolean }) {
@@ -80,7 +93,7 @@ export function Chips<V extends string>({ options, value, onChange }: { options:
       {options.map((o) => {
         const on = o.value === value;
         return (
-          <Pressable key={o.value} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => onChange(o.value)}
+          <Pressable key={o.value} hitSlop={{ top: 6, bottom: 6 }} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => onChange(o.value)}
             style={[styles.chip, { backgroundColor: on ? t.brand : t.fill }]}>
             <T v="small" color={on ? t.onBrand : t.ink2}>{o.label}</T>
           </Pressable>
@@ -140,7 +153,8 @@ export function BarChart({ points, format }: { points: { date: string; value: nu
 }
 
 export const styles = StyleSheet.create({
-  screen: { padding: 16, gap: 16, paddingBottom: 40 },
+  // Capped and centred so a tablet or unfolded screen stays readable.
+  screen: { gap: 16, width: '100%', maxWidth: 640, alignSelf: 'center' },
   card: { borderRadius: 14, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 14, paddingVertical: 4, gap: 4 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingVertical: 10 },
   rowValue: { maxWidth: '55%', textAlign: 'right' },
