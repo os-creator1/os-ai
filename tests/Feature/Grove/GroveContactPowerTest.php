@@ -107,6 +107,21 @@ class GroveContactPowerTest extends TestCase
         Storage::disk('local')->delete($file->path);
     }
 
+    public function test_deleting_the_account_takes_export_files_and_its_rollout_rows(): void
+    {
+        $this->seedContacts();
+        DB::table('grove_rollouts')->insert(['module' => 'contacts', 'workspace_id' => $this->workspace->id, 'enabled' => true, 'created_at' => now(), 'updated_at' => now()]);
+        $this->run_('export_contacts', ['everyone' => true]);
+        $file = AssistantFile::query()->firstOrFail();
+        $graph = app(\App\Library\PlatformOwner\AccountDeletion\AccountRecordGraph::class);
+
+        $selection = $graph->discover((int) \Illuminate\Support\Facades\Auth::id(), [(int) $this->workspace->id]);
+
+        $this->assertContains(['disk' => 'local', 'path' => $file->path], $graph->files($selection));
+        $this->assertArrayHasKey('grove_rollouts', \App\Library\PlatformOwner\AccountDeletion\ProtectedAccountRecords::ownedByReference());
+        Storage::disk('local')->delete($file->path);
+    }
+
     public function test_a_name_cannot_break_out_of_its_cell_in_an_export(): void
     {
         $this->seedContacts();
