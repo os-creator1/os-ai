@@ -1,6 +1,6 @@
 # Google Business Profile Autopilot
 
-**Version 1.1. Sources checked 25 December 2026.** Re-check the linked pages before changing behaviour that depends on them.
+**Version 1.2. Sources checked 25 December 2026.** Re-check the linked pages before changing behaviour that depends on them.
 
 This extends the Google publishing queue (`docs/product/GBP-PUBLISHING.md`) and Agency SEO automation
 (`AGENCY-SEO-IMPLEMENTATION.md`). There is one approval queue, one publisher, one Google connection and one spending
@@ -46,10 +46,59 @@ Read 25 December 2026. Where Google's text does not settle a point, the narrower
 | One client's data shown to another | "You must not compare or share one customer's Business Profile-specific data with your other customers" | Every screen and report is scoped to one client, or to the agency managing them. Competitor figures come from map scans, not the Google APIs |
 | Consent for automated actions | No review replies, listing edits "or other actions without the user's prior specific and express consent"; "Verbal consent isn't sufficient" for replying on a customer's behalf | Per-item approval, or a per-client, per-operation authorization that records the written agreement, lapses after `GBP_AUTHORIZATION_DAYS` (180) and is void if the connected profile or agency link changes |
 | Telling the client | "provide notice to the end-client of the change within 48 hours", separate from Google's own notices | The email above. It names the kind of change and holds no Google content. Unsent changes show as overdue on the profile screen |
-| Programmatic access by others | Agencies and end-clients may not use your project, or your APIs, in a way that avoids applying for their own; "End users ... need to manually sign in" | No public or partner API exposes any Google operation. Keep it that way. Whether an agency authorizing Autopilot inside MotionGrove counts as their "automatic use" is **not answered by either page**: confirm with Google before enabling Autopilot for agencies other than your own |
+| Programmatic access by others | Agencies and end-clients may not use your project, or your APIs, in a way that avoids applying for their own; "End users ... need to manually sign in" | No public or partner API exposes any Google operation. Keep it that way. Autopilot is **off for everyone except the workspaces listed in `GBP_AUTOPILOT_WORKSPACES`** (section 1b) |
 | Ending a client relationship | The client must be able to disassociate within 7 business days | The business can disconnect or stop automation itself at any time |
-| Logs, backups, queues | Not addressed by any page | The Google-specific code logs the exception class only; the shared task runner also logs the error message. Jobs carry ids and what the agency typed, not Google content. **Set database backup retention to 30 days or less** so encrypted snapshots do not outlive the limit |
+| Logs, backups, queues | Not addressed by any page | The Google-specific code logs the exception class only; the shared task runner also logs the error message. Jobs carry ids and what the agency typed, not Google content. See "Backups" (section 1c) |
 | Attribution | Display attribution as Google provides it and do not alter it | Report sections are headed and sourced "Google Business Profile" |
+
+## 1b. Who may do what
+
+Google's policy text ([Automated use of your Business Profile project](https://developers.google.com/my-business/content/policies),
+read 25 December 2026): "Any automatic or programmatic use of Business Profile by agencies or end-clients requires
+them to use their own Business Profile project"; "You cannot allow agencies, end-clients, or other third parties to
+use your Business Profile project"; "This policy doesn't restrict your own use of the Business Profile APIs in a
+programmatic or automated way"; and "you must not automate or trigger review replies ... listing edits, or other
+actions without the user's prior specific and express consent". The same page also says that if you provide the APIs
+to end-clients you cannot require them to apply for their own project. Read together, the safe line is: **automation
+for the project owner, a person's click for everyone else.** This is our reading, not Google's ruling.
+
+| | A. Your own agency, authorized client businesses | B. Independent business, its own profile | C. Another agency using MotionGrove as its provider |
+|---|---|---|---|
+| Manual (advice only) | Yes | Yes | Yes |
+| Assisted: prepare, a person approves each item, it is sent | Yes | Yes | Yes (question 2 below) |
+| Several clients at once (prepare only) | Yes | Not applicable | Yes |
+| Assistant in chat (prepare only) | Yes | No | Yes |
+| Autopilot (sends without a per-item click) | Yes, once your agency workspace is listed, with each client's written authorization | **No**, unless it is your own business and its workspace is listed | **No** |
+| Change notices to the business | Required | Sent to its owner | Required |
+
+A business connects by signing in with Google itself; nobody enters a password into MotionGrove.
+
+**Authorization or clarification still needed from Google**
+
+1. A: none beyond the approved project and each client's prior, specific written consent. Ask Google to confirm that
+   running your own agency's authorized routine posts and replies counts as your own programmatic use.
+2. C: confirm that other agencies may use your approved project through your software when a person approves each
+   item. If Google says no, keep Google features off for them (their plan does not include the module).
+3. B and C: may MotionGrove's scheduled **reads** (daily profile and review checks) run for them?
+4. B and C: would an Autopilot they authorize inside MotionGrove be their "automatic use"? Until Google says it is
+   not, it stays unavailable, and Assisted is the fallback.
+5. Monthly totals of performance figures, and Google figures on a public report link (section 1a).
+
+## 1c. Backups
+
+The 30-day limit is about Google content. Do **not** shorten retention for the whole production database to meet it:
+billing, CRM, audit and recovery needs are separate. Instead treat the few places that hold Google content separately.
+
+| Data | Holds | In backups kept longer than 30 days |
+|---|---|---|
+| `gbp_profile_snapshots`, `agency_seo_gbp_audits` | copies re-read from Google within a day | **Leave the rows out** (keep the table structure): `mysqldump --ignore-table=DB.gbp_profile_snapshots --ignore-table=DB.agency_seo_gbp_audits`, then a second `--no-data` dump of those two |
+| `gbp_profile_changes` | encrypted before and after values | Same way; the cost is losing recent change history after a restore |
+| `gbp_publish_items.review_excerpt`, review ratings, `agency_seo_tasks` old values, `business_google_locations` mirror columns | a few columns in tables worth keeping | Cannot be left out by table. After any restore run `php artisan agency-seo:run purge` and let the hourly mirror purge run **before** the application is opened |
+
+A second option is a short-retention (30 days or less) full backup for disaster recovery beside the long-retention
+one that excludes the three tables. Forge's built-in database backups copy whole databases, so the exclusion needs
+your own scheduled dump. Nothing in this branch changes any backup: confirm the policy reading with whoever owns your
+legal and recovery requirements. `php artisan gbp:doctor` cannot see backups and says so.
 
 ## 2. Supported API operations
 
@@ -112,6 +161,9 @@ rejecting Google's suggested edits.
 | Manual | Recommendations only. Google writes are held and cannot be approved |
 | Assisted (default) | Changes are prepared and wait for approval |
 | Autopilot | As Assisted, plus the authorized routine operations are approved automatically |
+
+Autopilot exists only for workspaces listed in `GBP_AUTOPILOT_WORKSPACES`; anywhere else it cannot be selected or
+authorized, earlier authorizations have no effect, and Assisted is what remains.
 
 The agency default can be Manual or Assisted, so new clients are enrolled automatically; **Autopilot is never a
 default** and is authorized client by client (or for an explicitly ticked list) by the agency owner.
@@ -208,67 +260,109 @@ To switch on: `GBP_AI_ACTIONS_ENABLED=true`, the engine's `GROVE_API_ENABLED=tru
 (`php artisan grove:rollout`, or `GROVE_ENABLED_MODULES`).
 
 `GbpAssistantIntegrationTest` and `GbpAgencyBulkOperationTest` skip without the engine. They were run in a temporary
-merge of this branch with #888 `9ab905691`, #890 `14844882f`, #891 `cca3c7ff7` and #893 `b48df15b2`; re-run when
-any of those move.
+merge of this branch with the sibling branches (see the pull request for the exact commits); re-run when any of
+those move.
 
 ## 9. Activation
 
-Use the Google Cloud project Google already approved for the Business Profile APIs.
+### Google Cloud
 
-**1. APIs to enable** (Cloud console, APIs and services): Google My Business API (v4.9), My Business Account Management,
-My Business Business Information, My Business Place Actions, Business Profile Performance, and, per Google's setup
-page, My Business Verifications, My Business Notifications and My Business Lodging. Quota 300 QPM means approved; 0
-means not ([prerequisites](https://developers.google.com/my-business/content/prereqs)).
+Use the project Google already approved for the Business Profile APIs (quota 300 QPM means approved; 0 means not,
+[prerequisites](https://developers.google.com/my-business/content/prereqs)). For your photo booth businesses:
 
-**2. OAuth.** Scope `https://www.googleapis.com/auth/business.manage`. Web client with authorized redirect URI
-`https://getmotiongrove.com/gbp/oauth/callback` (confirm with `php artisan route:list --name=gbp.oauth.callback`; it
-must match exactly). Consent screen published for that scope.
-
-**3. Forge environment**
-
-| Variable | Default | Purpose |
+| API | Why | Needed? |
 |---|---|---|
-| `GOOGLE_BUSINESS_PROFILE_CLIENT_ID`, `_CLIENT_SECRET`, `_REDIRECT` | none | the OAuth client |
-| `GOOGLE_BUSINESS_PROFILE_MIRROR_RETENTION_DAYS` | unset (nothing kept) | existing mirror retention, at most 30 |
-| `GBP_PUBLISHING_ENABLED` | false | posts, photos and replies may be sent |
-| `AGENCY_SEO_GBP_WRITES_ENABLED` | false | profile edits may be sent |
-| `GBP_CHANGE_NOTICES_ENABLED` | false | change emails to businesses; needs working mail |
-| `GBP_AUTOPILOT_ENABLED` | false | standing authorizations take effect |
-| `GBP_AI_ACTIONS_ENABLED` | false | assistant tools and action catalogue |
-| `GBP_AUTHORIZATION_DAYS` | 180 | how long an authorization lasts |
-| `GBP_HISTORY_DAYS` | 30 | Google content retention, capped at 30 |
-| `GBP_REPORT_TOTALS_ENABLED`, `GBP_REPORT_SHARED_LINK_ENABLED` | false | section 1a |
+| My Business Account Management | list the signed-in accounts and locations | **Required** |
+| My Business Business Information | read and edit the profile | **Required** |
+| My Business Verifications | read whether the profile may be edited (voice of merchant) | **Required** |
+| Google My Business API (v4.9) | posts, photos, reviews and replies | **Required** |
+| Business Profile Performance API | views, calls, clicks in the monthly report and performance screen | Optional |
+| My Business Place Actions | the booking link only | Optional |
+| My Business Notifications, My Business Lodging | not called by any code here | Not used |
 
-**4. Deploy:** `php artisan migrate --force` (`2027_04_05_100000`, `2027_04_06_100000`), `config:cache`, `route:cache`,
-`view:clear`, restart queue workers.
+Google's [setup page](https://developers.google.com/my-business/content/basic-setup) says the Business Profile APIs
+"must be enabled" as a set, without marking any optional. Enabling the unused ones costs nothing.
 
-**5. Scheduler and workers.** Forge's scheduler must run `php artisan schedule:run` every minute, and a queue worker
-must be running and must include the `automation` queue (one job per client for several-client preparation and
-refreshes; `config/horizon.php` does not list it, so a Horizon worker would not process it). Used here: `ProcessGbpPublishing` (10 minutes), `agency-seo:run plan` (hourly), `sweep` (5 minutes),
+**OAuth.** Scope `https://www.googleapis.com/auth/business.manage`. A web client with authorized redirect URI
+`https://getmotiongrove.com/gbp/oauth/callback` (it must match exactly; `gbp:doctor` prints the expected value). The
+consent screen must be published for that scope; while it is in Testing, only listed test users can sign in and their
+sign-in lapses after a few days.
+
+### Forge environment
+
+| Variable | Set to | Default | Purpose |
+|---|---|---|---|
+| `GOOGLE_BUSINESS_PROFILE_CLIENT_ID` | from Cloud console | none | OAuth client |
+| `GOOGLE_BUSINESS_PROFILE_CLIENT_SECRET` | from Cloud console | none | OAuth client |
+| `GOOGLE_BUSINESS_PROFILE_REDIRECT` | `https://getmotiongrove.com/gbp/oauth/callback` | none | must match |
+| `GBP_AUTOPILOT_WORKSPACES` | your own workspace uid(s), comma separated (the uid in the workspace's address bar) | empty | who may use Autopilot |
+| `GBP_CHANGE_NOTICES_ENABLED` | true at step 4 | false | change emails; needs working mail |
+| `GBP_PUBLISHING_ENABLED` | true at step 4 | false | posts, photos, replies may be sent |
+| `AGENCY_SEO_GBP_WRITES_ENABLED` | true at step 4 | false | profile edits may be sent |
+| `GBP_AUTOPILOT_ENABLED` | true at step 5 | false | standing authorizations take effect |
+| `GBP_AI_ACTIONS_ENABLED` | optional | false | assistant tools |
+| `GOOGLE_BUSINESS_PROFILE_MIRROR_RETENTION_DAYS` | optional, at most 30 | unset (nothing kept) | existing mirror retention |
+| `GBP_AUTHORIZATION_DAYS` | leave | 180 | how long an authorization lasts |
+| `GBP_HISTORY_DAYS` | leave | 30 | Google content retention, capped at 30 |
+| `GBP_REPORT_TOTALS_ENABLED`, `GBP_REPORT_SHARED_LINK_ENABLED` | leave false | false | section 1a |
+
+`QUEUE_CONNECTION` must not be `sync`.
+
+### Deploy, scheduler and workers
+
+`php artisan migrate --force` (`2027_04_05_100000`, `2027_04_06_100000`), `config:cache`, `route:cache`,
+`view:clear`, restart queue workers, then `php artisan gbp:doctor`.
+
+Forge's scheduler must run `php artisan schedule:run` every minute. The application's schedule itself runs
+`queue:work --queue=automation,default,batch` every minute, so no extra daemon is required. If you run Horizon or a
+daemon as well, note that `config/horizon.php` lists only `default` and `batch`. Scheduled work used here:
+`ProcessGbpPublishing` (10 minutes), `agency-seo:run plan` (hourly, 40 clients a time), `sweep` (5 minutes),
 `notices` (hourly at :41), `purge` (02:50), `deliver` (09:15).
 
-**6. One client first**
-1. Set only the OAuth variables. The client's owner signs in, you choose their location; confirm it is verified.
-2. Open the client's Google page: check the read profile and "Needs attention".
-3. Enter the business's notice email. Get written agreement naming posts, photos and/or review replies.
-4. Turn on `GBP_CHANGE_NOTICES_ENABLED`, then `GBP_PUBLISHING_ENABLED` and `AGENCY_SEO_GBP_WRITES_ENABLED`. Stay in
-   Assisted. Approve one post. Check it on Google and that the email arrives, then one small profile edit.
-5. Only then `GBP_AUTOPILOT_ENABLED`, that one client in Autopilot, one operation. Watch a week.
+### One client first
 
-**Emergency shutdown**, fastest first: pause the client or the whole agency (holds anything not yet sent); "Stop this"
-on an authorization; set `GBP_AUTOPILOT_ENABLED=false`, or `GBP_PUBLISHING_ENABLED=false` and
-`AGENCY_SEO_GBP_WRITES_ENABLED=false`, then `php artisan config:cache` and restart workers; last resort, disconnect the
-profile (also deletes stored Google content) or revoke the OAuth client in Cloud console.
+1. Set the three OAuth variables. Open the client's Google page: the **Setup and readiness** list shows each missing
+   step. The client's owner signs in with Google, you choose their location, and it must show verified.
+2. Fill what the list still asks for: services, town, https website, the business's notice email, approved photos.
+3. Open **Preview the next 30 days**. It saves and sends nothing. Get the client's written agreement naming posts,
+   photos and/or review replies.
+4. Turn on change notices, publishing and profile writes. Stay in Assisted. Approve one post; check it on Google and
+   that the email arrives; then one small profile edit.
+5. Only then: list your workspace in `GBP_AUTOPILOT_WORKSPACES`, set `GBP_AUTOPILOT_ENABLED=true`, put that one
+   client in Autopilot and authorize one operation. Watch a week.
+
+### Emergency shutdown, fastest first
+
+1. **Pause** the client, or the whole agency, on screen: approved work is held at once.
+2. **Stop this** on an authorization, or change the mode: what Autopilot approved goes back to waiting.
+3. Server-wide: set `GBP_AUTOPILOT_ENABLED=false`, `GBP_PUBLISHING_ENABLED=false` and
+   `AGENCY_SEO_GBP_WRITES_ENABLED=false`, then `php artisan config:cache` and `php artisan queue:restart`.
+4. Last resort: disconnect the profile (also deletes stored Google content) or disable the OAuth client in Cloud
+   console. Items already being sent at that moment may still land; check the profile.
 
 **Cost:** Google charges nothing for these APIs. Templates cost nothing. Change emails use your existing mail service.
 AI rewriting and map scans are the existing paid, separately authorized features with their own caps.
+
+### Scale (measured locally with fake providers)
+
+| Businesses | Publish one item each: queries / time | Profiles screen: queries / time | Hourly planner |
+|---|---|---|---|
+| 10 | 377 / 0.2 s | 541 / 0.3 s | 1 run |
+| 50 | 1,857 / 0.7 s | 2,541 / 0.8 s | 2 runs |
+| 100 | 3,707 / 1.4 s | 5,041 / 1.5 s | 3 runs |
+| 250 | 9,260 / 3.7 s (2 runs) | 12,541 / 4.1 s | 7 runs |
+
+Real Google calls add network time: a publishing run stops after 60 seconds and takes up to 200 profiles in turn, so
+a large backlog drains over several 10-minute runs. The profiles screen is about 50 queries a client and is not
+paginated; beyond roughly 100 clients on a remote database it will feel slow.
 
 ## 10. Merge order and shared files
 
 1. PR #888 (live domains). The earlier conflict in `ContentPublisher` is resolved on this side; with it present, post
    links use the live domain.
 2. PR #890, #891 and #893 merge cleanly with this branch in any order.
-3. This work.
+3. This work. #888 adds `agency-seo:doctor`; when both are merged, add `$this->call('gbp:doctor');` at the end of its
+   `handle()` so one command covers both (its worker checks overlap the queue rows here and can stay).
 
 Shared files edited here: `routes/customer.php`, `app/Console/Kernel.php`, the Agency SEO layout, planner, task
 runner, approvals, rulebook, content calendar, report PDF and delivery, and the GBP publishing classes.
