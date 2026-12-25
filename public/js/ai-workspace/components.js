@@ -108,7 +108,8 @@
         var done = steps.filter(function (s) { return UI.statusKey(s.status) === 'completed'; }).length;
         var current = -1;
         if (!over) {
-            steps.some(function (s, i) { if (['completed', 'cancelled'].indexOf(UI.statusKey(s.status)) === -1) { current = i; return true; } return false; });
+            // The first step the server has not marked done; a stale or expired one can still be resumed.
+            steps.some(function (s, i) { if (s.status !== 'done' && s.status !== 'completed') { current = i; return true; } return false; });
         }
         var box = card('plan', null, [el('div', { class: 'aiw-card__head' }, [
             el('p', { class: 'aiw-card__title', text: plan.title || 'Plan' }),
@@ -120,7 +121,8 @@
             return el('li', { 'data-status': key, 'data-current': i === current ? '1' : null, 'aria-current': i === current ? 'step' : null }, [mark, el('span', { text: s.title || s.label || s.tool }), UI.pill(s.status)]);
         }))]);
         var foot = el('div', { class: 'aiw-card__foot' });
-        if (!over && current !== -1 && onResume && ['approval', 'running'].indexOf(UI.statusKey(steps[current].status)) === -1) {
+        // Resuming is safe for an open preview too: the engine hands the same one back, or a fresh one if it expired.
+        if (!over && current !== -1 && onResume && ['authorized', 'running'].indexOf(UI.statusKey(steps[current].status)) === -1) {
             foot.appendChild(el('button', { type: 'button', class: 'aiw-btn aiw-btn--s', 'data-role': 'aiw-resume', text: 'Resume this step', onclick: onResume }));
         }
         if (!over && current !== -1 && onCancel) {
@@ -144,6 +146,7 @@
     // Editable only when the server can turn the edit into a NEW preview: what is approved is always what runs.
     function draft(type, title, b, fields, handlers) {
         var editable = !!(b.tool && handlers && handlers.prepare);
+        var held = { card: null, busy: false }; // the latest preview made from this draft
         var inputs = {};
         var box = card(type, title, [UI.pill(b.status || 'drafted')]);
         fields.forEach(function (f) {
@@ -160,7 +163,7 @@
                 var args = Object.assign({}, b.args || {});
                 // A text reply's draft shows as "body" but its action takes "message".
                 Object.keys(inputs).forEach(function (k) { args[k === 'body' && 'message' in args && !('body' in args) ? 'message' : k] = inputs[k].value; });
-                handlers.prepare(b.tool, args);
+                handlers.prepare(b.tool, args, held);
             } }));
         }
         var open = link({ url: b.url, label: 'Open to review and send' }, 'aiw-btn aiw-btn--s');
@@ -222,6 +225,7 @@
 
     /** An uploaded CSV/XLSX (GROVE §6): what was found, how columns map, and a button that only asks for a preview. */
     UI.csvImport = function (file, handlers) {
+        var held = { card: null, busy: false }; // one file, one live preview
         var FIELDS = [['', 'Do not import'], ['phone', 'Phone'], ['first_name', 'First name'], ['last_name', 'Last name'], ['full_name', 'Full name'], ['email', 'Email'], ['company', 'Company']];
         var selects = {};
         var mapping = file.suggested_mapping || {};
@@ -255,7 +259,7 @@
                 Object.keys(selects).forEach(function (c) { if (selects[c].value) { chosen[c] = selects[c].value; } });
                 var phone = Object.keys(chosen).some(function (c) { return chosen[c] === 'phone'; });
                 error.textContent = !phone ? 'Choose which column is the phone number.' : (group.value.trim() === '' ? 'Name the contact group.' : '');
-                if (error.textContent === '') { handlers.prepare('import_contacts', { file: file.uid, group: group.value.trim(), mapping: chosen }); }
+                if (error.textContent === '') { handlers.prepare('import_contacts', { file: file.uid, group: group.value.trim(), mapping: chosen }, held); }
             } }));
         }
         return box;

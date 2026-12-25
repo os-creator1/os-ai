@@ -31,7 +31,9 @@
         if (typeof u !== 'string' || u === '') { return null; }
         try {
             var parsed = new URL(u, window.location.origin);
-            return parsed.origin === window.location.origin ? parsed.pathname + parsed.search + parsed.hash : null;
+            var path = parsed.pathname + parsed.search + parsed.hash;
+            // "/.//host" passes the origin check but would be read as another site.
+            return parsed.origin === window.location.origin && path.indexOf('//') !== 0 ? path : null;
         } catch (e) { return null; }
     };
 

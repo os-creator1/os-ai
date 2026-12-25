@@ -79,11 +79,13 @@
         if (only.length) {
             var names = list.map(function (c) { return c.name || nameOf(c.client); });
             nodes.push(el('p', { class: 'aiw-muted', text: 'Showing your ' + only.length + ' selected ' + (only.length === 1 ? 'client' : 'clients') + (names.length ? ': ' + names.join(', ') : ': none of them has anything here') + '.' }));
+            // Built from every row the server returned, not the table block, which is capped before we could filter it.
+            var keys = list.length ? Object.keys(list[0]).filter(function (k) { return k !== 'client'; }) : [];
             blocks = blocks.map(function (b) {
                 if (b.type !== 'table') { return b; }
-                var keep = list.map(function (c) { return c.name; });
-                return { type: 'table', title: b.title, columns: b.columns, rows: b.rows.filter(function (r) { return keep.indexOf(r[0]) !== -1; }) };
+                return { type: 'table', title: b.title, columns: b.columns.length === keys.length ? b.columns : keys, rows: list.map(function (c) { return keys.map(function (k) { return c[k]; }); }) };
             });
+            nodes[1] = el('p', { text: list.length + ' of your selected ' + (only.length === 1 ? 'client has' : 'clients have') + ' something here.' });
         }
         say(el('div', { class: 'aiw-card', 'data-role': 'aiw-agency-answer' }, nodes.concat(AIW.ui.blocks(blocks))));
     }
@@ -155,9 +157,12 @@
             if (pending.length) {
                 foot.appendChild(el('button', { type: 'button', class: 'aiw-btn', 'data-role': 'aiw-cancel', text: 'Cancel', onclick: function () { busy(); each(pending, 'cancel'); } }));
                 foot.appendChild(el('span', { class: 'aiw-sp' }));
-                var label = 'Confirm for ' + included.length + ' ' + (included.length === 1 ? 'client' : 'clients');
+                var due = function (key) { return pending.reduce(function (out, p) { return out.concat((p.preview && p.preview[key]) || []); }, []); };
+                var dueClients = due('clients');
+                var dueCosts = pending.map(function (p) { return p.preview && p.preview.cost; }).filter(Boolean);
+                var label = 'Confirm for ' + dueClients.length + ' ' + (dueClients.length === 1 ? 'client' : 'clients');
                 foot.appendChild(el('button', { type: 'button', class: 'aiw-btn aiw-btn--primary', 'data-role': 'aiw-confirm', onclick: function () {
-                    AIW.ui.confirmDialog({ title: request.title + '?', lines: included.map(function (c) { return { label: c.name, value: c.line }; }), recipients: [], cost: costs.join(' · ') || null, effects: effects, confirmLabel: label }, function () { busy(); each(pending, 'confirm'); });
+                    AIW.ui.confirmDialog({ title: request.title + '?', lines: dueClients.map(function (c) { return { label: c.name, value: c.line }; }), recipients: [], cost: dueCosts.join(' · ') || null, effects: effects, confirmLabel: label }, function () { busy(); each(pending, 'confirm'); });
                 } }, [AIW.icon('check'), label]));
             }
             if (running.length) {
@@ -178,6 +183,7 @@
                     if (!request.known && operations[request.key]) {
                         picks.forEach(function (p) { p.checked = failed.indexOf(p.value) !== -1; });
                         count();
+                        if (selected().length !== failed.length) { draw('Some of those clients are not in the table any more. Reload the page, then select them.'); return; }
                         ask(operations[request.key]);
                         return;
                     }
@@ -275,7 +281,7 @@
 
     function send(text) {
         // Setup state is already on this page and the engine has no operation for it.
-        if (/incomplete|unfinished|onboarding|set ?up/i.test(text) && /client|who|which/i.test(text)) {
+        if (/^\s*(which|who|what|show|list)\b/i.test(text) && /incomplete|unfinished|onboarding|finish(ed)? (their )?set ?up/i.test(text)) {
             filter('incomplete');
             var names = rows.filter(function (r) { return r.getAttribute('data-incomplete') === '1'; }).map(function (r) { return r.getAttribute('data-name'); });
             say(el('div', { class: 'aiw-card' }, [el('p', { class: 'aiw-card__title', text: text }), el('p', { text: names.length ? 'Setup is incomplete for: ' + names.join(', ') + '. The table below is filtered to them.' : 'Every client has finished setup.' })]));
@@ -289,6 +295,14 @@
             var b = res.body || {};
             // The engine needs a date the sentence did not give: ask for it, using the operation's own form.
             if (res.status === 422 && /date field is required/i.test(AIW.serverMessage(res) || '') && operations.agency_prepare_google_posts) {
+                // Keep a client the sentence named: without this the form would cover everyone.
+                var named = rows.filter(function (r) { return text.toLowerCase().indexOf((r.getAttribute('data-name') || '').toLowerCase()) !== -1; })
+                    .map(function (r) { return r.getAttribute('data-client'); });
+                if (named.length) {
+                    picks.forEach(function (p) { p.checked = named.indexOf(p.value) !== -1; });
+                    count();
+                    if (!selected().length) { note('That client is not active, so nothing was prepared.', true); return; }
+                }
                 ask(operations.agency_prepare_google_posts);
                 return;
             }

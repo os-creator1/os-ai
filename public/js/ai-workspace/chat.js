@@ -233,14 +233,28 @@
                     say('The earlier preview could not be cancelled. Cancel it before confirming the new one.');
                 });
             };
-            handlers.prepare = function (tool, args, old) {
+            // `held` is one draft's latest preview, so a second edit retires the first edit's preview, not only the original.
+            handlers.prepare = function (tool, args, held) {
+                held = held || {};
+                if (held.busy) { return; }
+                held.busy = true;
                 say('');
+                var epoch = state.epoch;
                 api.prepare(tool, args).then(function (res) {
+                    held.busy = false;
+                    if (epoch !== state.epoch) { return; }
                     var proposal = res.body && (res.body.proposal || (res.body.preview ? res.body : null));
-                    if (res.ok && proposal) { retire(old); chatting(true); thread.appendChild(wrap('assistant', [proposalCard(proposal)])); toEnd(); return; }
+                    if (res.ok && proposal) {
+                        retire(held.card);
+                        held.card = proposalCard(proposal);
+                        chatting(true);
+                        thread.appendChild(wrap('assistant', [held.card]));
+                        toEnd();
+                        return;
+                    }
                     var errors = res.body && res.body.errors;
                     say(errors ? Object.keys(errors).map(function (k) { return errors[k][0]; }).join(' ') : (AIW.serverMessage(res) || 'That could not be prepared. Nothing was changed.'));
-                }, function () { say(UNREACHED); });
+                }, function () { held.busy = false; say(UNREACHED); });
             };
         }
 
@@ -262,7 +276,9 @@
         // Every preview in the thread can hand us the plan's next step and tell us it changed.
         function proposalCard(p) {
             var box = UI.proposal(p, api);
-            box.aiwFollowUp = function (message) { paint({ messages: [message] }, 'append'); };
+            var epoch = state.epoch;
+            // A reply that arrives after the person moved to another conversation is not painted into it.
+            box.aiwFollowUp = function (message) { if (epoch === state.epoch) { paint({ messages: [message] }, 'append'); } };
             box.aiwSettled = function () { plans.forEach(function (refresh) { refresh(); }); };
             return box;
         }
@@ -298,9 +314,13 @@
                 parts.push(el('ul', { class: 'aiw-bullets aiw-muted', 'aria-label': 'Worth knowing' }, p.limitations.map(function (t) { return el('li', { text: t }); })));
             }
             var action = m.proposal ? proposalCard(m.proposal) : null;
-            parts = parts.concat(UI.blocks(p.blocks, handlers.prepare ? {
-                prepare: function (tool, args) { handlers.prepare(tool, args, action); }
-            } : handlers));
+            // A plan step's draft is not editable: replacing its preview would cancel the rest of the plan.
+            parts = parts.concat(UI.blocks(p.blocks, handlers.prepare && !p.plan ? {
+                prepare: function (tool, args, held) {
+                    held.card = held.card || action;
+                    handlers.prepare(tool, args, held);
+                }
+            } : {}));
             var links = UI.links(p.links);
             if (links) { parts.push(links); }
             if (p.plan) { parts.push(planCard(p.plan)); }
@@ -332,6 +352,7 @@
                     api.cancelPlan(current.uid).then(refresh);
                 } : null, api.resumePlan ? function () {
                     api.resumePlan(current.uid).then(function (res) {
+                        if (epoch !== state.epoch) { return; }
                         if (!res.ok || !res.body) { say(AIW.serverMessage(res) || 'That step could not be resumed. Nothing was changed.'); return; }
                         if (res.body.proposal) { thread.appendChild(wrap('assistant', [el('p', { text: res.body.message || '' }), proposalCard(res.body.proposal)])); toEnd(); }
                         else if (res.body.message) { say(res.body.message); }
@@ -396,6 +417,7 @@
         } });
 
         function reset() {
+            state.loading = null;
             state.epoch++;
             state.uid = null;
             state.shown = {};
@@ -409,7 +431,7 @@
             return state.epoch;
         }
 
-        function fresh() { reset(); state.startNew = true; store('conversation', ''); chatting(false); historyList.hidden = true; historyBtn.setAttribute('aria-expanded', 'false'); input.focus(); }
+        function fresh() { reset(); state.loading = null; state.startNew = true; store('conversation', ''); chatting(false); historyList.hidden = true; historyBtn.setAttribute('aria-expanded', 'false'); input.focus(); }
 
         function open(uid) {
             var epoch = reset();
@@ -418,21 +440,27 @@
             historyList.hidden = true;
             historyBtn.setAttribute('aria-expanded', 'false');
             thread.appendChild(el('p', { class: 'aiw-muted', role: 'status', text: 'Loading…' }));
-            return api.load(uid).then(function (res) {
+            var loading = state.loading = api.load(uid).then(function (res) {
                 if (epoch !== state.epoch) { return; }
+                state.loading = null;
                 thread.textContent = '';
                 if (res.ok && res.body) { paint(res.body, 'replace'); return; }
+                if (res.status === 404) { store('conversation', ''); }
                 thread.appendChild(UI.failure("That conversation couldn't be opened", res.status === 404 ? 'It no longer exists.' : 'Please try again.', function () { open(uid); }));
             }, function () {
                 if (epoch !== state.epoch) { return; }
+                state.loading = null;
                 thread.textContent = '';
                 thread.appendChild(UI.failure("Your conversation couldn't be loaded", 'Check your connection.', function () { open(uid); }));
             });
+            return loading;
         }
 
         function send(text, attempt) {
             text = String(text || '').trim();
             if (!text || state.busy) { return; }
+            // Wait for the thread to finish loading, or its late answer would wipe this message off the screen.
+            if (state.loading) { state.loading.then(function () { send(text, attempt); }); return; }
             var epoch = state.epoch;
             // A retry reuses the SAME message id, so a request the server already handled is replayed, never run twice.
             var payload = attempt || { q: text.slice(0, cfg.maxChars), client_message_id: AIW.uuid() };
@@ -693,6 +721,11 @@
         if (!api) { return; }
         (inline || drawer()).open(uid);
     };
+
+    // "Home" means the briefing: the conversation is put away rather than reopened by the next page load.
+    document.addEventListener('click', function (e) {
+        if (inline && e.target.closest && e.target.closest('[data-aiw-home]')) { e.preventDefault(); inline.fresh(); }
+    });
 
     AIW.newChat = function () { if (inline) { inline.fresh(); return true; } return false; };
 

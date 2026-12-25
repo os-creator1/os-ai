@@ -126,6 +126,8 @@
     function load(done) {
         return AIW.request(mount.getAttribute('data-insights-feed') + '?limit=5').then(function (res) {
             if (!res.ok || !res.body || !res.body.insights) { return false; }
+            // No findings is not "nothing to do": Home's own list (approvals, attention) stays.
+            if (!res.body.insights.length && !done) { return true; }
             var head = mount.firstElementChild;
             mount.textContent = '';
             mount.appendChild(head);
