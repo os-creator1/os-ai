@@ -60,6 +60,10 @@ final class ViewAsRouteClassification
         'user.account.update',
         'user.account.update_information',
         'user.account.appearance',
+        // AI workspace: the actor's own Classic/AI choice, and a read-only command list built from the current
+        // context (which View-as has already narrowed to the viewed Business).
+        'user.account.workspace-mode',
+        'user.workspace.commands',
         'user.account.change.password',
         'user.account.twofactor.auth',
         'user.account.twofactor.generate_code',

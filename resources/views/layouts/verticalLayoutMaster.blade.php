@@ -74,6 +74,9 @@
 {{-- include default scripts --}}
 @include('panels/scripts')
 
+{{-- AI workspace: command bar and Ask Grove (renders nothing when off or outside the customer portal). --}}
+@include('customer.ai-workspace.shell')
+
 <script type="text/javascript">
     $(window).on('load', function () {
         if (feather) {

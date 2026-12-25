@@ -159,6 +159,9 @@
                             </script>
                         @endif
 
+                        {{-- AI workspace: command bar button and the Classic / AI switch. --}}
+                        @include('customer.ai-workspace.topbar')
+
                         {{-- Appearance: the signed-in person's own theme (components/appearance-picker). --}}
                         <li class="nav-item dropdown mg-topbar-item mg-theme-item" data-role="topbar-appearance">
                             <button type="button" class="mg-topbar-btn" data-bs-toggle="dropdown" data-bs-auto-close="outside"
