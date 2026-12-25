@@ -39,7 +39,7 @@ class InsightHttpTest extends TestCase
 
     private function asOwner(): void
     {
-        $this->authenticateAs($this->owner, ['business_advisor', 'view_contact']);
+        $this->authenticateAs($this->owner, ['business_advisor', 'view_contact', 'chat_box']);
     }
 
     private function seedProblems(): void

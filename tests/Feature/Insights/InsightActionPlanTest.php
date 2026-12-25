@@ -145,4 +145,36 @@ class InsightActionPlanTest extends TestCase
         $this->assertSame(['Coming up'], $titles('documents.signed_unpaid:v1'));
         $this->assertSame([], $titles('payments.failed_payment:v1'));
     }
+
+    public function test_every_rule_is_mapped_to_a_permission_or_deliberately_open(): void
+    {
+        foreach (\App\Library\Growth\GrowthRuleRegistry::all() as $type => $rule) {
+            $module = $rule->definition()->sourceModule;
+            $this->assertTrue(
+                isset(\App\Library\Insights\FindingAccess::PERMISSION[$module]) || in_array($module, \App\Library\Insights\FindingAccess::OPEN, true),
+                $type . ' reads the unmapped module ' . $module,
+            );
+        }
+
+        $customer = Customer::query()->where('user_id', $this->business->customer_id)->firstOrFail();
+        $this->authenticateAs($customer, ['business_advisor', 'access_backend']);
+        $hidden = app(\App\Library\Insights\FindingAccess::class)->hiddenTypes($this->business, (int) $this->business->customer_id);
+
+        foreach (['leads.no_next_action:v1', 'events.without_payment:v1', 'payments.upcoming_due:v1', 'payments.overdue_balance:v1', 'responses.missed_calls:v1', 'events.rebook_last_year:v1'] as $type) {
+            $this->assertContains($type, $hidden);
+        }
+    }
+
+    public function test_findings_from_a_module_the_plan_dropped_are_not_listed(): void
+    {
+        \Illuminate\Support\Facades\DB::table('workspace_plan_features')->whereIn('feature_key', ['calendar', 'automations', 'conversations'])->delete();
+        \Illuminate\Support\Facades\Cache::flush();
+        $ineligible = app(\App\Library\Growth\GrowthOpportunityEligibility::class)->ineligibleTypes($this->business->fresh());
+
+        foreach (['events.open_saturdays:v1', 'marketing.email_delivery_problems:v1', 'marketing.campaign_failed:v1'] as $type) {
+            $this->assertContains($type, $ineligible);
+        }
+
+        $this->assertNotContains('events.missing_venue:v1', $ineligible);
+    }
 }

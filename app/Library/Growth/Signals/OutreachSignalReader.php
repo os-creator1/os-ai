@@ -29,6 +29,18 @@ final class OutreachSignalReader extends SignalReader
     {
         $since = $now->subDays(30);
 
+        // Each channel only while the Business still has the module that sends on it.
+        if ($this->featureAllowed($business, PlatformFeature::Automations)) {
+            $this->email($business, $since, $facts);
+        }
+
+        if ($this->featureAllowed($business, PlatformFeature::Conversations)) {
+            $this->texts($business, $since, $facts);
+        }
+    }
+
+    private function email(Business $business, CarbonImmutable $since, SignalFacts $facts): void
+    {
         $email = DB::table('newsletter_recipients as r')
             ->join('newsletters as n', 'n.id', '=', 'r.newsletter_id')
             ->where('n.business_id', $business->id)
@@ -46,6 +58,10 @@ final class OutreachSignalReader extends SignalReader
             $facts->put('email_problems', 0, ['count' => $bad, 'sent' => $attempted, 'percent' => (int) round($bad * 100 / $attempted), 'window_days' => 30, 'uids' => []]);
         }
 
+    }
+
+    private function texts(Business $business, CarbonImmutable $since, SignalFacts $facts): void
+    {
         $campaigns = DB::table('campaigns')->where('business_id', $business->id)->where('created_at', '>=', $since);
         $facts->population('campaign_failed', (clone $campaigns)->count());
         $failed = (clone $campaigns)->whereIn('status', ['failed', 'error'])->count();

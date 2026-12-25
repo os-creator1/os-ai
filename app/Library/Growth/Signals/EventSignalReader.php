@@ -38,7 +38,9 @@ final class EventSignalReader extends SignalReader
             return;
         }
 
-        $this->openWeekends($business, $now, $facts);
+        if ($this->featureAllowed($business, PlatformFeature::Calendar)) {
+            $this->openWeekends($business, $now, $facts);
+        }
         $this->rebooking($business, $now, $facts);
 
         $upcoming = $this->records->upcoming($business, $now, 30);
@@ -47,7 +49,7 @@ final class EventSignalReader extends SignalReader
             return;
         }
 
-        $payments = $this->paymentsAllowed($business);
+        $payments = $this->featureAllowed($business, PlatformFeature::PaymentsContracts);
 
         foreach ([
             'missing_venue' => $this->records->missingVenue($business, $upcoming),

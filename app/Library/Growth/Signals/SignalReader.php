@@ -23,13 +23,11 @@ abstract class SignalReader implements GrowthFactReader
     {
     }
 
-    /** Signals that read payments and signatures also need the module that owns them. */
-    protected function paymentsAllowed(Business $business): bool
+    /** A signal that reads a second module (payments, calendar, a sending channel) needs that module too. */
+    protected function featureAllowed(Business $business, PlatformFeature $feature): bool
     {
-        $key = PlatformFeature::PaymentsContracts->value;
-
         return $business->workspace !== null
-            && (app(EntitlementManager::class)->snapshotBusinessFeatureDecisions($business->workspace, $business, [$key], 0)[$key]->allowed ?? false);
+            && (app(EntitlementManager::class)->snapshotBusinessFeatureDecisions($business->workspace, $business, [$feature->value], 0)[$feature->value]->allowed ?? false);
     }
 
     abstract protected function collect(Business $business, CarbonImmutable $now, SignalFacts $facts): void;

@@ -21,18 +21,28 @@ use Illuminate\Support\Facades\Gate;
  */
 class FindingAccess
 {
-    /** rule module or domain => permission that opens that module */
-    private const PERMISSION = [
+    /** rule source module => permission that opens that module */
+    public const PERMISSION = [
         'crm' => 'view_contact',
         'contacts' => 'view_contact',
         'conversations' => 'chat_box',
         'calendar' => 'access_backend',
-        'booking' => 'access_backend',
         'documents' => 'payments_contracts',
+        'payments' => 'payments_contracts',
         'website' => 'website',
+        'forms' => 'website',
         'automations' => 'automations',
         'google_business_profile' => 'view_google_business_profile',
         'reviews' => 'view_google_business_profile',
+    ];
+
+    /** Source modules with no permission of their own (ads are decided per platform). */
+    public const OPEN = ['seo', 'citations', 'integrations', 'ads'];
+
+    /** Findings that also quote a second module. */
+    private const ALSO = [
+        'schedule.balance_due_before_booking:v1' => 'payments_contracts',
+        'marketing.email_delivery_problems:v1' => 'automations',
     ];
 
     public function __construct(private readonly GrowthOpportunityReader $reader)
@@ -60,15 +70,24 @@ class FindingAccess
         $hidden = [];
 
         foreach (GrowthRuleRegistry::all() as $type => $rule) {
-            $definition = $rule->definition();
-            $module = $definition->moduleKey ?? $definition->domain;
+            $module = $rule->definition()->sourceModule;
 
-            if ($module === 'ads' || $definition->domain === 'ads') {
+            if ($module === 'ads') {
                 if (! $this->mayReadAds($business, $gate, (string) $type)) {
                     $hidden[] = (string) $type;
                 }
-            } elseif (isset(self::PERMISSION[$module]) && ! $gate->allows(self::PERMISSION[$module])) {
-                $hidden[] = (string) $type;
+
+                continue;
+            }
+
+            $needed = array_filter([self::PERMISSION[$module] ?? null, self::ALSO[$type] ?? null]);
+
+            foreach ($needed as $permission) {
+                if (! $gate->allows($permission)) {
+                    $hidden[] = (string) $type;
+
+                    break;
+                }
             }
         }
 

@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace App\Library\Growth;
 
 use App\Enums\Entitlement\PlatformFeature;
-use App\Library\Growth\Signals\EventSignalReader;
-use App\Library\Growth\Signals\ScheduleSignalReader;
 use App\Enums\Workspace\WorkspaceMemberModule;
 use App\Library\Ads\AdsFeatureAccess;
 use App\Library\Entitlement\EntitlementManager;
@@ -27,6 +25,19 @@ use Throwable;
  */
 class GrowthOpportunityEligibility
 {
+    /**
+     * Findings that read a module their domain does not stand for. Each needs
+     * that module too, both when it is generated and whenever it is read.
+     */
+    public const EXTRA_FEATURES = [
+        'events.without_payment:v1' => PlatformFeature::PaymentsContracts,
+        'events.unsigned_contract:v1' => PlatformFeature::PaymentsContracts,
+        'schedule.balance_due_before_booking:v1' => PlatformFeature::PaymentsContracts,
+        'events.open_saturdays:v1' => PlatformFeature::Calendar,
+        'marketing.email_delivery_problems:v1' => PlatformFeature::Automations,
+        'marketing.campaign_failed:v1' => PlatformFeature::Conversations,
+    ];
+
     public function __construct(
         private readonly GrowthFactSnapshotBuilder $snapshots,
         private readonly EntitlementManager $entitlements,
@@ -46,7 +57,7 @@ class GrowthOpportunityEligibility
             ->unique()
             ->values()
             ->merge(AdsFeatureAccess::fullModuleKeys())
-            ->push(PlatformFeature::PaymentsContracts->value)
+            ->merge(array_map(fn (PlatformFeature $f): string => $f->value, array_values(self::EXTRA_FEATURES)))
             ->unique()
             ->values()
             ->all();
@@ -93,10 +104,13 @@ class GrowthOpportunityEligibility
             }
         }
 
-        // Event and booking findings about payments need the module that owns payments too.
-        if (! ($decisions[PlatformFeature::PaymentsContracts->value]->allowed ?? false)) {
-            $types = array_values(array_unique([...$types, ...array_intersect([...EventSignalReader::PAYMENT_TYPES, ...ScheduleSignalReader::PAYMENT_TYPES], array_keys(GrowthRuleRegistry::all()))]));
+        foreach (self::EXTRA_FEATURES as $type => $feature) {
+            if (GrowthRuleRegistry::find($type) !== null && ! ($decisions[$feature->value]->allowed ?? false)) {
+                $types[] = $type;
+            }
         }
+
+        $types = array_values(array_unique($types));
 
         return $types;
     }

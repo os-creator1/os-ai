@@ -67,7 +67,7 @@ final class ScheduleSignalReader extends SignalReader
         }
 
         $this->outcomeMissing($business, $now, $facts);
-        if ($this->paymentsAllowed($business)) {
+        if ($this->featureAllowed($business, PlatformFeature::PaymentsContracts)) {
             $this->outstandingBeforeBooking($business, $now, $facts, $upcoming);
         }
         $this->openHighDemandDays($business, $now, $facts);
