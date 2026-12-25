@@ -117,8 +117,13 @@ final class ProfileAudit
             $reviews = [];
             $data['reviews'] = null;
         }
-        DB::table('agency_seo_gbp_audits')->updateOrInsert(['business_id' => $business->id],
-            ['business_google_location_id' => $binding->id, 'data' => json_encode($data), 'fetched_at' => now()]);
+        $written = app(\App\Library\AgencySeo\AgencySeoContext::class)->whileServing((int) $business->id, null, function () use ($business, $binding, $data): void {
+            DB::table('agency_seo_gbp_audits')->updateOrInsert(['business_id' => $business->id],
+                ['business_google_location_id' => $binding->id, 'data' => json_encode($data), 'fetched_at' => now()]);
+        });
+        if (! $written) {
+            return false;
+        }
 
         // Unanswered reviews become drafts in the existing publishing queue (one per review, ever).
         $this->drafter->draftReplies($business, $binding, $reviews);

@@ -113,6 +113,10 @@ final class ProtectedAccountRecords
             // by, what an Agency spent working on that client. A released
             // reservation cost nothing and is not a record.
             'agency_seo_spend' => ['Agency SEO spend records', ['agency_workspace_id' => 'workspaces'], self::seoChargedSpend()],
+            // An Agency that paid for map scans is not erasable: the cost is moved to its spend ledger before the
+            // scans are purged (AccountRecordGraph::keepScanSpend).
+            'agency_seo_geo_scans' => ['Agency map scan costs', ['agency_workspace_id' => 'workspaces'],
+                fn (Builder $q) => $q->whereRaw('coalesce(agency_seo_geo_scans.actual_micros, agency_seo_geo_scans.reserved_micros) > 0')],
             // The Agency owner's approval for money that was then spent.
             'agency_seo_authorizations' => ['Agency SEO spending approvals', ['agency_workspace_id' => 'workspaces'], self::seoUsedApproval()],
         ];
@@ -183,11 +187,19 @@ final class ProtectedAccountRecords
     /** An approval under which something was actually charged (or may have been). */
     private static function seoUsedApproval(): \Closure
     {
-        return fn (Builder $q) => $q->whereExists(fn (Builder $spend) => $spend->from('agency_seo_spend')
+        return fn (Builder $q) => $q->where(fn (Builder $any) => $any->whereExists(fn (Builder $spend) => $spend->from('agency_seo_spend')
             ->whereColumn('agency_seo_spend.agency_workspace_id', 'agency_seo_authorizations.agency_workspace_id')
             ->whereColumn('agency_seo_spend.kind', 'agency_seo_authorizations.kind')
             ->where('agency_seo_spend.status', '!=', 'released')
             ->where(fn (Builder $w) => $w->whereNull('agency_seo_authorizations.business_id')
-                ->orWhereColumn('agency_seo_spend.business_id', 'agency_seo_authorizations.business_id')));
+                ->orWhereColumn('agency_seo_spend.business_id', 'agency_seo_authorizations.business_id')))
+            // Scheduled map scans are charged on the scan itself, not in the spend table.
+            ->orWhere(fn (Builder $geo) => $geo->where('agency_seo_authorizations.kind', 'geo_schedule')
+                ->whereExists(fn (Builder $scan) => $scan->from('agency_seo_geo_scans')
+                    ->whereColumn('agency_seo_geo_scans.agency_workspace_id', 'agency_seo_authorizations.agency_workspace_id')
+                    ->where('agency_seo_geo_scans.idempotency_key', 'like', 'sched:%')
+                    ->whereRaw('coalesce(agency_seo_geo_scans.actual_micros, agency_seo_geo_scans.reserved_micros) > 0')
+                    ->where(fn (Builder $w) => $w->whereNull('agency_seo_authorizations.business_id')
+                        ->orWhereColumn('agency_seo_geo_scans.business_id', 'agency_seo_authorizations.business_id')))));
     }
 }

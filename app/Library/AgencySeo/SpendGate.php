@@ -69,7 +69,11 @@ final class SpendGate
         if ($kind === self::GEO_SCHEDULE) {
             return (int) DB::table('agency_seo_geo_scans')->where('agency_workspace_id', $agencyId)->where('idempotency_key', 'like', 'sched:%')
                 ->where('created_at', '>=', now()->startOfMonth())->when($businessId !== null, fn ($q) => $q->where('business_id', $businessId))
-                ->sum(DB::raw('coalesce(actual_micros, reserved_micros)'));
+                ->sum(DB::raw('coalesce(actual_micros, reserved_micros)'))
+                // Plus those moved to the spend table when a client's account was deleted.
+                + (int) DB::table('agency_seo_spend')->where('agency_workspace_id', $agencyId)->where('kind', $kind)
+                    ->where('status', '!=', 'released')->where('created_at', '>=', now()->startOfMonth())
+                    ->when($businessId !== null, fn ($q) => $q->where('business_id', $businessId))->sum('micros');
         }
 
         return (int) DB::table('agency_seo_spend')->where('agency_workspace_id', $agencyId)->where('kind', $kind)

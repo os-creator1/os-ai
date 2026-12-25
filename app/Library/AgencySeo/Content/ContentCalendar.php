@@ -43,13 +43,20 @@ final class ContentCalendar
             } else {
                 $text = ContentTemplates::write($f, $spec);
             }
+            $content = null;
             try {
-                $content = AgencySeoContent::query()->create(['agency_workspace_id' => $agency->id, 'business_id' => $business->id, 'relationship_id' => $relationshipId,
+                app(\App\Library\AgencySeo\AgencySeoContext::class)->whileServing((int) $business->id, (int) $agency->id,
+                    function () use (&$content, $agency, $business, $relationshipId, $spec, $text): void {
+                        $content = AgencySeoContent::query()->create(['agency_workspace_id' => $agency->id, 'business_id' => $business->id, 'relationship_id' => $relationshipId,
                     'type' => $spec['type'], 'slot_key' => $spec['key'], 'title' => mb_substr($text['title'], 0, 190), 'body' => $text['body'],
                     'meta' => ['service' => $spec['service'], 'city' => $spec['city'], 'asset_id' => $spec['photo']['id'] ?? null,
                         'slug' => self::key($spec['type'] === 'location_page' ? $spec['service'].' '.$spec['city'] : ($spec['type'] === 'article' ? $text['title'] : $spec['service'])),
                         'target' => $spec['target'] ?? null],
                     'scheduled_for' => $spec['date'], 'source' => 'template']);
+                    });
+                if ($content === null) {
+                    break; // the client is no longer being served
+                }
                 $created++;
                 $this->writer->improve($agency, $business, $content, $f);
             } catch (UniqueConstraintViolationException) {

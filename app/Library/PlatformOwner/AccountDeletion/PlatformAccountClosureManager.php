@@ -2,6 +2,8 @@
 
 namespace App\Library\PlatformOwner\AccountDeletion;
 
+use App\Events\Workspace\AgencyClientRelationshipTerminated;
+use App\Listeners\AgencySeo\StopAgencySeoForUnlinkedClient;
 use App\Enums\AgencyBilling\AgencyClientSubscriptionStatus;
 use App\Enums\GoogleBusinessProfile\GoogleConnectionProduct;
 use App\Enums\PlatformOwner\AccountClosureState;
@@ -532,10 +534,8 @@ class PlatformAccountClosureManager
             DB::table('agency_prospect_campaigns')->whereIn('workspace_id', $workspaceIds)->where('status', 'active')->update(['status' => 'paused', 'updated_at' => now()]);
             DB::table('agency_prospects')->whereIn('workspace_id', $workspaceIds)->where('status', 'active')->update(['status' => 'stopped', 'updated_at' => now()]);
 
-            // Standing approvals to spend or send end now. Termination here goes
-            // through the repository, which fires no unlink event, so both the
-            // Agency's own approvals and approvals about these Businesses are
-            // revoked directly.
+            // Standing approvals to spend or send end now: both the Agency's own
+            // approvals and approvals about these Businesses, linked or not.
             DB::table('agency_seo_authorizations')->whereNull('revoked_at')
                 ->where(fn ($q) => $q->whereIn('agency_workspace_id', $workspaceIds)->orWhereIn('business_id', $businessIds))
                 ->update(['revoked_at' => now()]);
@@ -743,7 +743,14 @@ class PlatformAccountClosureManager
             ->get();
 
         foreach ($relationships as $relationship) {
-            $repository->markTerminated($relationship, $actorId, 'Account closure ' . $closure->user_uid);
+            $reason = 'Account closure ' . $closure->user_uid;
+            $repository->markTerminated($relationship, $actorId, $reason);
+
+            // The repository fires no unlink event, so the same cleanup is run here, now, while the rows that name
+            // the Agency's queued work still exist: approved posts go back to draft and its automations stop.
+            app(StopAgencySeoForUnlinkedClient::class)->handle(new AgencyClientRelationshipTerminated(
+                (int) $relationship->id, (int) $relationship->agency_workspace_id, (int) $relationship->client_workspace_id, $actorId, $reason,
+            ));
         }
     }
 

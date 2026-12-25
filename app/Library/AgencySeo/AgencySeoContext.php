@@ -37,6 +37,26 @@ final class AgencySeoContext
             ->first();
     }
 
+    /**
+     * Run a write for a client only if, at this moment, the business still exists, is active and (when an agency is
+     * given) is still linked to it. A job that was already running when an account was deleted writes nothing.
+     */
+    public function whileServing(int $businessId, ?int $agencyWorkspaceId, \Closure $write): bool
+    {
+        return \Illuminate\Support\Facades\DB::transaction(function () use ($businessId, $agencyWorkspaceId, $write): bool {
+            $business = Business::query()->whereKey($businessId)->lockForUpdate()->first();
+
+            if ($business === null || $business->status === BusinessStatus::Inactive
+                || ($agencyWorkspaceId !== null && $this->relationship($agencyWorkspaceId, $business) === null)) {
+                return false;
+            }
+
+            $write();
+
+            return true;
+        });
+    }
+
     /** The agency managing this Business now, or null. */
     public function agencyFor(Business $business): ?Workspace
     {
