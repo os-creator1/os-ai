@@ -46,7 +46,8 @@ final class ConversationThreadTool extends BaseRead
         $boxes = ChatBox::query()->where('business_id', $context->business->id);
         $this->locations->restrict($boxes, $context->business, (int) $context->user->id, 'location_id');
 
-        foreach ($boxes->orderByDesc('updated_at')->limit(200)->get(['id', 'uid']) as $box) {
+        // Every visible thread, not the newest page: a search can hand out a handle for an old one.
+        foreach ($boxes->select(['id', 'uid'])->lazyByIdDesc(1000) as $box) {
             if (! hash_equals(\App\Library\Assistant\AssistantHandles::for($context, 'conversation', (string) $box->uid), (string) $args['handle'])) {
                 continue;
             }

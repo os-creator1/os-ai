@@ -265,6 +265,22 @@ class GroveApiTest extends TestCase
         $this->assertSame(1, DB::table('assistant_action_proposals')->count(), 'No second copy of the step was prepared.');
     }
 
+    public function test_cancelling_a_plan_also_declines_a_step_that_could_be_retried(): void
+    {
+        [, $business, $workspace] = $this->signIn();
+        $this->modelSays(['action' => 'plan', 'steps' => [
+            ['tool' => 'create_contact_group', 'args' => ['name' => 'Fair leads']],
+            ['tool' => 'create_contact_group', 'args' => ['name' => 'Fair vendors']],
+        ], 'message' => 'Two groups.']);
+        $reply = $this->lastReply($this->postJson($this->url($workspace, $business, 'messages'), ['q' => 'Create groups for fair leads and fair vendors', 'client_message_id' => (string) Str::uuid()])->assertOk());
+        DB::table('assistant_action_proposals')->where('uid', $reply['proposal']['uid'])->update(['status' => AssistantActionProposal::FAILED]);
+
+        $this->postJson($this->url($workspace, $business, 'plans.cancel', [$reply['payload']['plan']['uid']]))->assertOk();
+        $this->confirm($workspace, $business, $reply['proposal']);
+
+        $this->assertSame(0, ContactGroups::query()->where('name', 'like', 'Fair%')->count());
+    }
+
     public function test_resuming_a_plan_never_prepares_a_finished_step_again(): void
     {
         [, $business, $workspace] = $this->signIn();

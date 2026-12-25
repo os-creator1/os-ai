@@ -227,7 +227,8 @@ class GroveController extends Controller
         $plan = $this->planner->find($context, $planUid) ?? abort(404);
         $uid = $plan->steps[$plan->current_step]['proposal_uid'] ?? null;
 
-        if ($uid !== null && $this->actions->find($context, $uid)?->status === AssistantActionProposal::PENDING) {
+        // A failed step may still be retried, so cancelling the plan has to decline it too.
+        if ($uid !== null && in_array($this->actions->find($context, $uid)?->status, [AssistantActionProposal::PENDING, AssistantActionProposal::FAILED], true)) {
             $this->actions->decline($context, $uid);
         }
 

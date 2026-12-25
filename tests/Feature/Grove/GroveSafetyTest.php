@@ -147,6 +147,21 @@ class GroveSafetyTest extends TestCase
         $this->assertStringNotContainsString('Everywhere', (string) json_encode($response->json('options')));
     }
 
+    public function test_a_search_handle_for_an_old_conversation_can_be_read(): void
+    {
+        $rows = [];
+
+        for ($i = 0; $i < 205; $i++) {
+            $rows[] = ['uid' => 'thread' . $i, 'user_id' => $this->business->customer_id, 'business_id' => $this->business->id, 'from' => '15550000000', 'to' => (string) (14170000000 + $i), 'created_at' => now()->subDays(300 - $i), 'updated_at' => now()->subDays(300 - $i)];
+        }
+
+        DB::table('chat_boxes')->insert($rows);
+        $context = app(AssistantContextFactory::class)->make($this->workspace, $this->business->fresh(), $this->customer->user);
+
+        $this->postJson($this->url('reads', ['read_conversation']), ['args' => ['handle' => AssistantHandles::for($context, 'conversation', 'thread0')]])
+            ->assertOk()->assertJsonPath('facts.0.label', 'Messages read');
+    }
+
     public function test_performance_figures_need_the_reports_permission(): void
     {
         $this->customer->forceFill(['permissions' => json_encode(['access_backend', 'view_contact'])])->save();
