@@ -7,13 +7,16 @@ use App\Enums\Entitlement\WorkspaceEntitlementOverrideState;
 use App\Enums\Workspace\WorkspaceMemberModule;
 use App\Jobs\Insights\GenerateInsightReports;
 use App\Library\Entitlement\EntitlementManager;
+use App\Library\Growth\GrowthOpportunityReader;
 use App\Library\Growth\GrowthViewer;
 use App\Library\Insights\DailyBriefing;
 use App\Library\Insights\Events\EventIntelligence;
 use App\Library\Insights\Events\EventRecords;
 use App\Library\Insights\InsightActions;
 use App\Library\Insights\InsightReportService;
+use App\Library\Insights\ReportPresenter;
 use App\Library\Insights\Revenue\RevenueOpportunities;
+use App\Library\Insights\SectionAccess;
 use App\Models\BusinessInsightReport;
 use App\Models\Customer;
 use App\Models\User;
@@ -66,6 +69,38 @@ class InsightReviewRegressionTest extends TestCase
         );
         $briefing = app(DailyBriefing::class)->build($this->business, $user->fresh(), $restricted, $this->workspace->uid);
         $this->assertNull($briefing['today']['appointments']);
+    }
+
+    public function test_a_restricted_member_does_not_see_business_wide_signal_totals(): void
+    {
+        $this->actAsOwner();
+        $this->missedCall('+15550007777');
+        $this->evaluateGrowth();
+        $user = (int) $this->business->customer_id;
+        $reader = app(GrowthOpportunityReader::class);
+        $wide = fn (GrowthViewer $viewer) => $reader->base($this->business, $viewer)->whereNull('location_id')->pluck('type')->all();
+
+        $this->assertContains('responses.missed_calls:v1', $wide(GrowthViewer::forTest($user, [], true)));
+        $this->assertNotContains('responses.missed_calls:v1', $wide(GrowthViewer::forTest($user, [(int) $this->primaryLocation->id], false)));
+    }
+
+    public function test_reports_grant_each_ad_provider_and_newsletters_on_their_own_permission(): void
+    {
+        $user = User::query()->findOrFail($this->business->customer_id);
+        $this->actAsOwner(['business_advisor', 'chat_box', 'view_google_ads', 'access_backend']);
+        $sections = app(SectionAccess::class)->allowed($this->business, $user->fresh());
+
+        $this->assertNotContains('ads.meta', $sections);
+        $this->assertNotContains('marketing.email', $sections);
+        $this->assertContains('marketing.sms', $sections);
+
+        $report = app(ReportPresenter::class)->present(
+            app(InsightReportService::class)->ensure($this->business, 'weekly'),
+            ['ads', 'ads.google', 'marketing', 'marketing.sms'],
+        );
+
+        $this->assertSame(['google_spend_micros'], array_column($report['sections']['ads']['metrics'], 'key'));
+        $this->assertSame(['sms_campaigns'], array_keys($report['sections']['marketing']['breakdowns']));
     }
 
     public function test_every_recent_report_is_eventually_rechecked(): void

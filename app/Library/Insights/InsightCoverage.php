@@ -58,8 +58,8 @@ class InsightCoverage
             ->join('business_locations as l', 'l.id', '=', 'r.business_location_id')
             ->join('external_calendar_connections as c', 'c.user_id', '=', 'r.staff_user_id')->where('l.business_id', $id)->exists(),
             'Nobody who takes bookings has connected an external calendar.', 'calendar');
-        $add('marketing', 'email', 'Email campaign delivery', fn () => $has('newsletters'), 'Send a newsletter (connect a business email first). Opens and clicks are not tracked.', 'people');
-        $add('marketing', 'campaigns', 'Text campaign results', fn () => $has('campaigns'), 'Send a text campaign.', 'conversations');
+        $add('marketing.email', 'email', 'Email campaign delivery', fn () => $has('newsletters'), 'Send a newsletter (connect a business email first). Opens and clicks are not tracked.', 'people');
+        $add('marketing.sms', 'campaigns', 'Text campaign results', fn () => $has('campaigns'), 'Send a text campaign.', 'conversations');
         $add('ads', 'ads', 'Advertising cost changes', fn () => $has('google_ads_daily_metrics') || $has('meta_ads_daily_insights'),
             'Connect Google Ads or Meta Ads and let four weeks of results sync.', 'ads');
         $add('crm', 'conversion', 'Conversion changes', fn () => DB::table('crm_opportunities')->where('business_id', $id)->whereIn('status', ['won', 'lost'])->count() >= 2 * $this->limits->get('min_rate_sample'),

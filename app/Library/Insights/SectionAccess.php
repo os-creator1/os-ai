@@ -13,6 +13,8 @@ use Illuminate\Support\Facades\Gate;
 /**
  * Which report sections this person may read: the same plan feature,
  * permission and hidden-module rules that open the owning module's screen.
+ * "ads" and "marketing" mix two owners, so each half is granted on its own
+ * ("ads.meta", "marketing.email"); the parent means at least one half.
  */
 class SectionAccess
 {
@@ -23,8 +25,10 @@ class SectionAccess
         'conversations' => [['conversations'], ['chat_box']],
         'documents' => [['payments_contracts'], ['payments_contracts']],
         'website' => [['website_generation'], ['website']],
-        'ads' => [['ads_module', 'meta_ads_module', 'google_ads_module'], ['view_google_ads', 'view_meta_ads']],
-        'marketing' => [['conversations'], ['chat_box']],
+        'ads.google' => [['ads_module', 'google_ads_module'], ['view_google_ads']],
+        'ads.meta' => [['ads_module', 'meta_ads_module'], ['view_meta_ads']],
+        'marketing.email' => [['automations'], ['automations']],
+        'marketing.sms' => [['conversations'], ['chat_box']],
     ];
 
     public function __construct(
@@ -60,6 +64,8 @@ class SectionAccess
             }
         }
 
-        return $allowed;
+        $parents = array_map(fn (string $section): string => explode('.', $section)[0], $allowed);
+
+        return array_values(array_unique([...$parents, ...$allowed]));
     }
 }

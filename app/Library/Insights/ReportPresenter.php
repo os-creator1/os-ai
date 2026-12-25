@@ -57,6 +57,19 @@ class ReportPresenter
         ],
     ];
 
+    /** Metrics and breakdowns that need their own grant inside a section. */
+    private const OWNED = [
+        'google_spend_micros' => 'ads.google',
+        'meta_spend_micros' => 'ads.meta',
+        'email_recipients' => 'marketing.email',
+        'sms_campaigns' => 'marketing.sms',
+    ];
+
+    private function mayRead(string $key, array $sections): bool
+    {
+        return ! isset(self::OWNED[$key]) || in_array(self::OWNED[$key], $sections, true);
+    }
+
     /**
      * @param  array<int, string>  $sections  what the reader may see
      * @return array<string, mixed>
@@ -75,6 +88,10 @@ class ReportPresenter
             $previous = $payload['previous'][$section] ?? [];
 
             foreach ($metrics as $key => [$label, $kind]) {
+                if (! $this->mayRead($key, $sections)) {
+                    continue;
+                }
+
                 $out[$section]['metrics'][] = $this->metric($key, $label, $kind, $current[$key] ?? null, $previous[$key] ?? null);
             }
         }
@@ -82,7 +99,7 @@ class ReportPresenter
         // Breakdowns are lists, not comparisons.
         foreach (['crm' => ['best_services', 'lost_reasons', 'lead_sources', 'stage_reach', 'closed_sample'], 'marketing' => ['email_recipients', 'sms_campaigns']] as $section => $keys) {
             if (in_array($section, $sections, true)) {
-                foreach ($keys as $key) {
+                foreach (array_filter($keys, fn (string $k): bool => $this->mayRead($k, $sections)) as $key) {
                     $out[$section]['breakdowns'][$key] = $payload['current'][$section][$key] ?? [];
                 }
             }
@@ -121,6 +138,10 @@ class ReportPresenter
             }
 
             foreach ($metrics as $key => [$label, $kind]) {
+                if (! $this->mayRead($key, $sections)) {
+                    continue;
+                }
+
                 $value = $payload['current'][$section][$key] ?? null;
                 $row = $this->metric($key, $label, $kind, $value, $payload['previous'][$section][$key] ?? null);
 

@@ -22,7 +22,7 @@ class InsightExpandedSignalsTest extends TestCase
     use RefreshDatabase;
     use Concerns\CreatesInsightFixtures;
 
-    private const ALL = ['crm', 'calendar', 'conversations', 'documents', 'website', 'ads', 'marketing'];
+    private const ALL = ['crm', 'calendar', 'conversations', 'documents', 'website', 'ads', 'ads.google', 'ads.meta', 'marketing', 'marketing.email', 'marketing.sms'];
 
     protected function setUp(): void
     {
