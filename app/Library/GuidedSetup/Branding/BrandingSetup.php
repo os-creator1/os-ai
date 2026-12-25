@@ -34,6 +34,9 @@ final class BrandingSetup
 {
     private const MAX_LOGO_BYTES = 2_000_000;
 
+    /** Decoded in PHP for the preview colour, so the pixel count is bounded as well as each side. */
+    private const MAX_LOGO_PIXELS = 9_000_000;
+
     private const MIMES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
 
     public function __construct(
@@ -174,7 +177,7 @@ final class BrandingSetup
     {
         $info = $bytes === '' ? false : @getimagesizefromstring($bytes);
 
-        if ($info === false || ! in_array($info['mime'], self::MIMES, true) || $info[0] > 4000 || $info[1] > 4000 || $info[0] < 16 || $info[1] < 16) {
+        if ($info === false || ! in_array($info['mime'], self::MIMES, true) || $info[0] > 4000 || $info[1] > 4000 || $info[0] * $info[1] > self::MAX_LOGO_PIXELS || $info[0] < 16 || $info[1] < 16) {
             throw new InvalidArgumentException('A logo needs to be a PNG, JPG, WebP or GIF picture between 16 and 4000 pixels.');
         }
 

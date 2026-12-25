@@ -57,8 +57,13 @@ final class DocumentTextReader
             return null;
         }
 
-        $xml = (string) $zip->getFromName('word/document.xml');
+        // The declared size can lie, so the read itself is capped too.
+        $xml = (string) $zip->getFromName('word/document.xml', self::MAX_INFLATED + 1);
         $zip->close();
+
+        if (strlen($xml) > self::MAX_INFLATED) {
+            return null;
+        }
 
         // No XML parser is involved, so there are no entities to expand.
         $xml = str_replace(['</w:p>', '<w:br/>', '<w:tab/>', '</w:tc>'], ["\n", "\n", ' ', ' '], $xml);

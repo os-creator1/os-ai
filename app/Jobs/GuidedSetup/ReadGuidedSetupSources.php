@@ -23,6 +23,13 @@ final class ReadGuidedSetupSources implements ShouldQueue
     {
     }
 
+    /** A job that was stopped (time, memory) says so at once, so the owner can retry instead of waiting. */
+    public function failed(?\Throwable $e): void
+    {
+        \App\Models\GuidedSetupSource::query()->where('session_id', $this->sessionId)->where('status', 'working')
+            ->update(['status' => 'failed', 'error_code' => 'stopped', 'updated_at' => now()]);
+    }
+
     public function handle(DiscoveryRunner $runner): void
     {
         $session = GuidedSetupSession::query()->find($this->sessionId);

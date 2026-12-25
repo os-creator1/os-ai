@@ -91,7 +91,16 @@ final class DiscoveryRunner
 
     public function run(GuidedSetupSession $session): void
     {
-        foreach ($session->sources()->where('status', 'pending')->get() as $source) {
+        $started = microtime(true);
+
+        foreach ($session->sources()->where('status', 'pending')->get() as $i => $source) {
+            // Many slow files are read over several jobs, each inside its own time limit.
+            if ($i > 0 && microtime(true) - $started > 100) {
+                ReadGuidedSetupSources::dispatch($session->id)->onQueue((string) config('guided_setup.queue', 'default'));
+
+                break;
+            }
+
             // Claim it: a second worker (or a duplicate job) finds nothing to do.
             if (GuidedSetupSource::query()->whereKey($source->id)->where('status', 'pending')->update(['status' => 'working', 'updated_at' => now()]) !== 1) {
                 continue;

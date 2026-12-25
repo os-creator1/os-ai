@@ -43,6 +43,9 @@ final class OcrReader
     /** @return ?string null when nothing readable came out */
     public function read(string $bytes, string $mime): ?string
     {
+        $this->sweep();
+        // All pages share one budget, so a slow file cannot outlive the queue job that reads it.
+        $deadline = microtime(true) + (int) config('guided_setup.ocr.total_seconds', 120);
         $directory = sys_get_temp_dir().'/gs-ocr-'.bin2hex(random_bytes(8));
 
         if (! mkdir($directory, 0700)) {
@@ -73,7 +76,13 @@ final class OcrReader
             $text = '';
 
             foreach ($images as $image) {
-                $text .= $this->run([(string) $this->binary('tesseract'), $image, 'stdout', '-l', 'eng'])."\n";
+                $left = $deadline - microtime(true);
+
+                if ($left < 1) {
+                    break;
+                }
+
+                $text .= $this->run([(string) $this->binary('tesseract'), $image, 'stdout', '-l', 'eng'], $left)."\n";
 
                 if (mb_strlen($text) >= (int) config('guided_setup.uploads.max_text_chars', 60000)) {
                     break;
@@ -94,11 +103,23 @@ final class OcrReader
         }
     }
 
+    /** Working folders left behind by a worker that was killed mid-read. */
+    private function sweep(): void
+    {
+        foreach (glob(sys_get_temp_dir().'/gs-ocr-*', GLOB_ONLYDIR) ?: [] as $old) {
+            if ((int) @filemtime($old) < time() - 3600) {
+                array_map('unlink', glob($old.'/*') ?: []);
+                @rmdir($old);
+            }
+        }
+    }
+
     /** @param list<string> $command */
-    private function run(array $command): string
+    private function run(array $command, ?float $limit = null): string
     {
         $process = new Process($command, env: ['OMP_THREAD_LIMIT' => '1']);
-        $process->setTimeout((float) config('guided_setup.ocr.timeout_seconds', 45));
+        $each = (float) config('guided_setup.ocr.timeout_seconds', 45);
+        $process->setTimeout($limit === null ? $each : min($each, $limit));
         $process->mustRun();
 
         return $process->getOutput();
