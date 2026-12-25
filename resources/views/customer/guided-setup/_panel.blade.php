@@ -18,9 +18,7 @@
         <a class="small text-nowrap" href="{{ route('user.home') }}">Finish later</a>
     </div>
 
-    @if($missing)
-        <div class="alert alert-secondary p-1" data-role="setup-missing"><strong>Still missing:</strong> {{ implode(' · ', $missing) }}</div>
-    @endif
+    @include('customer.guided-setup._overview')
 
     <div class="row">
         <div class="col-lg-5 order-lg-1">
@@ -43,7 +41,7 @@
                     </div>
 
                     @if($question)
-                        <div class="border rounded p-1 mb-1" data-question="{{ $question['key'] }}">
+                        <div class="border rounded p-1 mb-1" id="gs-question" data-question="{{ $question['key'] }}">
                             <div class="fw-bolder">{{ $question['prompt'] }}</div>
                             @if($question['hint'])<div class="text-muted small mb-50">{{ $question['hint'] }}</div>@endif
 
@@ -64,14 +62,14 @@
                                         <label class="form-label" for="gs-country">Country</label>
                                         <select class="form-select" id="gs-country" name="country_code" required>
                                             <option value="">Choose…</option>
-                                            @foreach($locale['countries'] as $code => $label)<option value="{{ $code }}" @selected($code === ($business?->country_code))>{{ $label }}</option>@endforeach
+                                            @foreach($locale['countries'] as $code => $label)<option value="{{ $code }}" @selected($code === ($business?->country_code ?? $guess['country']))>{{ $label }}</option>@endforeach
                                         </select>
                                     </div>
                                     <div class="col-sm-6">
                                         <label class="form-label" for="gs-currency">Currency</label>
                                         <select class="form-select" id="gs-currency" name="currency_code" required>
                                             <option value="">Choose…</option>
-                                            @foreach($locale['currencies'] as $code => $label)<option value="{{ $code }}" @selected($code === ($business?->currency_code))>{{ $label }}</option>@endforeach
+                                            @foreach($locale['currencies'] as $code => $label)<option value="{{ $code }}" @selected($code === ($business?->currency_code ?? $guess['currency']))>{{ $label }}</option>@endforeach
                                         </select>
                                     </div>
                                     <div class="col-12">

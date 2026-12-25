@@ -73,7 +73,9 @@ final class QuestionPlanner
         }
 
         $email = $this->first($found, 'business.email') ?? $business?->email;
-        $ask('inquiry_email', 'Where should booking inquiries be delivered?', 'text', [], $email ? "I found {$email}. Say \"yes\" to use it." : 'An email address you check often.');
+        // An address we already know is one tap; a different one can still be typed.
+        $ask('inquiry_email', 'Where should booking inquiries be delivered?', $email ? 'choice' : 'text', $email ? ['yes' => "Use {$email}"] : [],
+            $email ? 'Or type a different address below.' : 'An email address you check often.');
 
         if (! $reliable('policy.deposit')) {
             $ask('deposit', 'Do you require a deposit?', 'text', [], 'For example "yes, 30%", "$100" or "no".');

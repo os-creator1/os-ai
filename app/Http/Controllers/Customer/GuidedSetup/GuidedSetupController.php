@@ -372,22 +372,27 @@ class GuidedSetupController extends Controller
         $working = $sources->contains(fn ($s) => in_array($s->status, ['pending', 'working'], true) && ! $this->discovery->isStale($s));
         $locale = app(BusinessLocaleOptions::class);
 
+        $cards = $live->toBase()->groupBy('field_key');
+        $question = $working ? null : $this->planner->next($session);
+        $checklist = $session->configured_at !== null ? app(ActivationChecklist::class)->build($user, $session) : null;
+
         return [
+            'overview' => app(\App\Library\GuidedSetup\SetupOverview::class)->for($user, $session, $cards, $question, $checklist, collect($connections)->keyBy('key'), $working),
+            'guess' => app(\App\Library\GuidedSetup\Conversation\LocaleGuess::class)->for($cards),
             'setup' => $session,
             'business' => $session->business,
             'messages' => $session->messages()->reorder('id', 'desc')->limit(40)->get()->reverse()->values(),
-            'question' => $working ? null : $this->planner->next($session),
+            'question' => $question,
             'questionProgress' => $this->planner->progress($session),
-            'cards' => $live->toBase()->groupBy('field_key'),
+            'cards' => $cards,
             'sources' => $sources,
             'staleSources' => $sources->filter(fn ($s) => $this->discovery->isStale($s))->pluck('id')->all(),
             'working' => $working,
             'connections' => collect($connections)->keyBy('key'),
             'branding' => $session->business === null ? null : app(\App\Library\GuidedSetup\Branding\BrandingSetup::class)->options($session),
             'paymentTerms' => $session->business === null ? null : app(\App\Library\GuidedSetup\Finance\PaymentPreferences::class)->for($session->business),
-            'checklist' => $session->configured_at !== null ? app(ActivationChecklist::class)->build($user, $session) : null,
+            'checklist' => $checklist,
             'percent' => $progress->percent($session),
-            'missing' => $session->business === null || $session->configured_at !== null ? [] : app(SetupStatus::class)->missing($session->business),
             'playbook' => app(PlaybookRegistry::class)->find($session->playbook_key),
             'locale' => ['countries' => $locale->countries(), 'timezones' => $locale->timezones(), 'currencies' => $locale->currencies()],
             'problem' => session('guided_setup_problem'),
