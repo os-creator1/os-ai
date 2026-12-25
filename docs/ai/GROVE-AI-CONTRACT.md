@@ -200,6 +200,10 @@ bounded by the turn budget.
 **Not supported.** `AiCompletionClient` is request/response. Show a pending state while `POST /messages`
 runs, and poll `GET /plans/{uid}` for multi-step progress.
 
+When a confirmed step belongs to a plan with more steps, the confirm response also carries `follow_up`: the next
+step as a conversation message (the same shape as `messages[]`, with its own proposal and confirmation token).
+Append it to the thread; without it the next step only appears on reload.
+
 ### 5.6 Result cards (`blocks`)
 
 `POST /messages` (in `message.payload.blocks`) and `POST /reads/{tool}` (top-level `blocks`) may carry structured

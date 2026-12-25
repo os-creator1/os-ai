@@ -170,18 +170,18 @@ class GroveController extends Controller
         }
 
         $result = $this->actions->approve($context, $actionUid);
-        $this->assistant->recordOutcome($context, $result);
+        $next = $this->assistant->recordOutcome($context, $result);
 
-        return $this->outcome($context, $result);
+        return $this->outcome($context, $result, $next);
     }
 
     public function cancel(string $workspaceUid, string $businessUid, string $actionUid): JsonResponse
     {
         $context = $this->writable($workspaceUid, $businessUid);
         $result = $this->actions->decline($context, $actionUid);
-        $this->assistant->recordOutcome($context, $result);
+        $next = $this->assistant->recordOutcome($context, $result);
 
-        return $this->outcome($context, $result);
+        return $this->outcome($context, $result, $next);
     }
 
     /** Undo is a new action: previewed and confirmed like any other. */
@@ -380,9 +380,17 @@ class GroveController extends Controller
         return $view;
     }
 
-    private function outcome(AssistantContext $context, array $result): JsonResponse
+    private function outcome(AssistantContext $context, array $result, ?\App\Models\AssistantMessage $next = null): JsonResponse
     {
-        return response()->json([
+        $followUp = null;
+
+        if ($next !== null) {
+            $proposal = ($next->payload['proposal_uid'] ?? null) === null ? null : $this->actions->find($context, (string) $next->payload['proposal_uid']);
+            $view = $this->presenter->message($next, $proposal, $this->allowance->forWorkspace($context->workspace, $context->business));
+            $followUp = $this->withTokens($context, ['messages' => [$view]])['messages'][0];
+        }
+
+        return response()->json(($followUp === null ? [] : ['follow_up' => $followUp]) + [
             'state' => $result['state'],
             'proposal' => $this->action($context, $result['proposal']),
             'message' => $result['message'],

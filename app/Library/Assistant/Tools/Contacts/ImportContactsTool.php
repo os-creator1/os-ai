@@ -182,7 +182,8 @@ final class ImportContactsTool extends BaseAction
             $cell = fn (string $field): string => isset($mapping[$field]) ? trim((string) ($row[$mapping[$field]] ?? '')) : '';
             $phone = $cell('phone') === '' ? '' : ContactPhone::canonical($cell('phone'), $region);
 
-            if (strlen($phone) < 8) {
+            // Digits only: the shared normaliser keeps letters, so "not-a-number" would pass a length check.
+            if (preg_match('/^\d{8,15}$/', $phone) !== 1) {
                 $invalid++;
 
                 continue;

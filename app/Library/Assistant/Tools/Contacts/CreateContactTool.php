@@ -55,7 +55,8 @@ final class CreateContactTool extends BaseAction
     {
         $phone = ContactPhone::canonical((string) $args['phone'], ContactPhone::regionFor($context->business));
 
-        if (strlen($phone) < 8) {
+        // The shared normaliser keeps letters, so "not-a-number" would pass a length check.
+        if (preg_match('/^\d{8,15}$/', $phone) !== 1) {
             throw new AssistantMissingInformation(['What is their full phone number, including the area code?']);
         }
 

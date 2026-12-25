@@ -143,17 +143,17 @@ class GroveApiTest extends TestCase
     {
         [, $business, $workspace] = $this->signIn();
         $group = $this->contactGroup($business);
-        $csv = "First Name,Surname,Mobile Number,E-mail\nAda,Byron,(303) 555-0101,ada@example.test\nAda,Again,303-555-0101,\nNo,Phone,,x@example.test\nGrace,Hopper,3035550102,not-an-email\n";
+        $csv = "First Name,Surname,Mobile Number,E-mail\nAda,Byron,(303) 555-0101,ada@example.test\nAda,Again,303-555-0101,\nNo,Phone,,x@example.test\nGrace,Hopper,3035550102,not-an-email\nBad,Value,not-a-number,\n";
 
         $file = $this->post($this->url($workspace, $business, 'files'), ['file' => UploadedFile::fake()->createWithContent('leads.csv', $csv)], ['Accept' => 'application/json'])
             ->assertCreated()->json();
-        $this->assertSame(4, $file['rows']);
+        $this->assertSame(5, $file['rows']);
 
         $action = $this->prepare($workspace, $business, 'import_contacts', ['group' => $group->name])->assertCreated()->json('proposal');
         $lines = collect($action['preview']['lines'])->pluck('value', 'label');
         $this->assertSame('2', $lines['New contacts']);
         $this->assertSame('1', $lines['Repeated in file (skipped)']);
-        $this->assertSame('1', $lines['No valid phone (skipped)']);
+        $this->assertSame('2', $lines['No valid phone (skipped)'], 'A blank cell and words are both skipped.');
         $this->assertSame(0, Contacts::query()->where('business_id', $business->id)->count());
 
         $this->confirm($workspace, $business, $action)->assertOk()->assertJsonPath('state', 'completed');
@@ -162,6 +162,15 @@ class GroveApiTest extends TestCase
 
         $repeat = $this->prepare($workspace, $business, 'import_contacts', ['group' => $group->name]);
         $repeat->assertStatus(422)->assertJsonPath('error.code', 'refused');
+    }
+
+    public function test_a_contact_is_not_created_from_words_in_place_of_a_number(): void
+    {
+        [, $business, $workspace] = $this->signIn();
+        $this->contactGroup($business);
+
+        $this->prepare($workspace, $business, 'create_contact', ['phone' => 'not-a-number', 'first_name' => 'Ada'])->assertStatus(422);
+        $this->assertSame(0, Contacts::query()->where('business_id', $business->id)->count());
     }
 
     public function test_the_shape_the_ai_workspace_client_sends_is_accepted(): void
@@ -222,14 +231,17 @@ class GroveApiTest extends TestCase
         $this->assertSame(['proposed', 'waiting'], array_column($reply['payload']['plan']['steps'], 'status'));
         $this->assertSame(0, ContactGroups::query()->where('name', 'like', 'Fair%')->count());
 
-        $this->confirm($workspace, $business, $reply['proposal'])->assertOk()->assertJsonPath('state', 'completed');
+        $done = $this->confirm($workspace, $business, $reply['proposal'])->assertOk()->assertJsonPath('state', 'completed');
         $this->assertSame(1, ContactGroups::query()->where('name', 'like', 'Fair%')->count(), 'Only the confirmed step ran.');
+        $this->assertSame('pending', $done->json('follow_up.proposal.status'), 'The next step comes back with the answer.');
+        $this->assertSame(64, strlen((string) $done->json('follow_up.proposal.confirmation_token')));
 
         $plan = $this->getJson($this->url($workspace, $business, 'plans.show', [$reply['payload']['plan']['uid']]))->json('plan');
         $this->assertSame(['done', 'proposed'], array_column($plan['steps'], 'status'));
 
         $next = $this->postJson($this->url($workspace, $business, 'plans.resume', [$plan['uid']]))->assertOk()->json('proposal');
-        $this->confirm($workspace, $business, $next)->assertOk()->assertJsonPath('state', 'completed');
+        $this->assertSame($done->json('follow_up.proposal.uid'), $next['uid'], 'Resume hands back the same step, not a second copy.');
+        $this->confirm($workspace, $business, $next)->assertOk()->assertJsonPath('state', 'completed')->assertJsonMissingPath('follow_up');
 
         $this->assertSame('completed', $this->getJson($this->url($workspace, $business, 'plans.show', [$plan['uid']]))->json('plan.status'));
         $this->assertSame(2, ContactGroups::query()->where('name', 'like', 'Fair%')->count());
