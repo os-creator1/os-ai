@@ -48,9 +48,11 @@ final class OrganiseContactsTool extends BaseAction
     {
         ['type' => $type, 'action' => $action] = $args;
 
-        if ($type === 'group' && ($action !== 'rename' || ! $context->can('update_contact_group'))) {
-            throw new AssistantActionRefused('not_supported', $action !== 'rename' ? 'Groups can be renamed here, not archived.' : 'You are not allowed to change groups.');
+        if ($type === 'group' && $action !== 'rename') {
+            throw new AssistantActionRefused('not_supported', 'Groups can be renamed here, not archived.');
         }
+
+        $this->assertMayChange($context, $type);
 
         if ($action === 'restore' && $type !== 'field') {
             throw new AssistantActionRefused('not_supported', 'Only archived custom fields can be restored here.');
@@ -80,6 +82,8 @@ final class OrganiseContactsTool extends BaseAction
 
     protected function state(AssistantContext $context, array $resolved): array
     {
+        // Groups need their own permission, checked again at confirmation, not only when previewed.
+        $this->assertMayChange($context, $resolved['type']);
         $record = $this->find($context, $resolved['type'], null, (int) $resolved['id']);
 
         return [$this->name($record), (string) ($record->archived_at ?? '')];
@@ -87,6 +91,7 @@ final class OrganiseContactsTool extends BaseAction
 
     public function execute(AssistantContext $context, array $resolved): ActionOutcome
     {
+        $this->assertMayChange($context, $resolved['type']);
         $record = $this->find($context, $resolved['type'], null, (int) $resolved['id']);
         $business = $context->business;
 
@@ -104,6 +109,13 @@ final class OrganiseContactsTool extends BaseAction
         }
 
         return new ActionOutcome('Done.');
+    }
+
+    private function assertMayChange(AssistantContext $context, string $type): void
+    {
+        if ($type === 'group' && ! $context->can('update_contact_group')) {
+            throw new AssistantActionRefused('not_allowed', 'You are not allowed to change groups.');
+        }
     }
 
     private function name(object $record): string

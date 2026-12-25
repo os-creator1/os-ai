@@ -140,6 +140,20 @@ class GroveContactPowerTest extends TestCase
         }
     }
 
+    public function test_a_group_rename_stops_if_the_group_permission_is_removed_after_the_preview(): void
+    {
+        $group = $this->contactGroup($this->business);
+        $action = $this->prepare('organise_contacts', ['type' => 'group', 'name' => $group->name, 'action' => 'rename', 'new_name' => 'Changed'])->assertCreated()->json('proposal');
+        $user = \Illuminate\Support\Facades\Auth::user();
+        $this->withSession(['permissions' => collect(['access_backend', 'view_contact', 'update_contact'])]);
+        $user->customer->forceFill(['permissions' => json_encode(['access_backend', 'view_contact', 'update_contact'])])->save();
+
+        $done = $this->postJson($this->url('actions.confirm', [$action['uid']]), ['confirmation_token' => $action['confirmation_token']]);
+
+        $this->assertNotSame('completed', $done->json('state'));
+        $this->assertSame($group->name, DB::table('contact_groups')->where('id', $group->id)->value('name'));
+    }
+
     public function test_tags_and_groups_are_renamed_and_archived(): void
     {
         $this->seedContacts();
