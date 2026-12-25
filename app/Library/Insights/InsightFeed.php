@@ -151,11 +151,6 @@ class InsightFeed
             $insight['action']['disabled_reason'] = $this->actions->status($business, $viewer->userId, $workspaceUid, $proposal['tool'])['reason'];
         }
 
-        // Lists of people need choosing first, so the single button gives way to the plan.
-        if ($insight['action']['proposal'] !== null && $insight['action']['proposal']['tool'] === 'draft_reply') {
-            $insight['action']['single_proposal'] = $insight['action']['proposal'];
-        }
-
         return $insight;
     }
 

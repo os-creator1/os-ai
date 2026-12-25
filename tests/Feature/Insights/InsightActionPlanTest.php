@@ -109,4 +109,40 @@ class InsightActionPlanTest extends TestCase
         $this->post(route('customer.workspaces.businesses.insights.dismiss', [...$ids, $row->uid]))->assertNotFound();
         $this->get(route('customer.workspaces.businesses.insights.index', $ids))->assertOk()->assertDontSee('$850');
     }
+
+    public function test_an_unsubscribed_customer_is_listed_for_a_payment_but_offered_no_email(): void
+    {
+        $this->document('signed', ['signed_at' => now()->subDays(20)], [[85000, -10]], 85000);
+        $contact = \App\Models\Contacts::query()->where('business_id', $this->business->id)->firstOrFail();
+        app(\App\Library\Contacts\ContactEmailIdentity::class)->ensureField($contact->contactGroup);
+        app(\App\Library\Contacts\ContactEmailIdentity::class)->save($contact, 'payer@example.test');
+        $this->evaluateGrowth();
+        $uid = $this->growthOpportunities('payments.overdue_balance:v1')->first()->uid;
+        $this->authenticateAs(Customer::query()->where('user_id', $this->business->customer_id)->firstOrFail(), ['business_advisor', 'payments_contracts', 'view_contact', 'access_backend']);
+
+        $this->assertSame('send_email', $this->plan($uid)['items'][0]['actions'][0]['tool']);
+
+        $contact->update(['status' => 'unsubscribe']);
+        $item = $this->plan($uid)['items'][0];
+        $this->assertFalse($item['eligible']);
+        $this->assertSame([], $item['actions']);
+    }
+
+    public function test_each_payment_finding_lists_only_its_own_eligible_records(): void
+    {
+        $this->document('signed', ['title' => 'Late'], [[85000, -10]], 85000);
+        $this->document('signed', ['title' => 'Coming up'], [[30000, 5]], 30000);
+        $this->document('void', ['title' => 'Cancelled'], [[10000, -10]], 10000);
+        $this->document('paid', ['title' => 'Settled'], [[10000, -10]], 10000);
+        $this->authenticateAs(Customer::query()->where('user_id', $this->business->customer_id)->firstOrFail(), ['business_advisor', 'payments_contracts', 'view_contact', 'access_backend']);
+        $user = \App\Models\User::query()->findOrFail($this->business->customer_id);
+        $titles = fn (string $type) => array_map(
+            fn (array $i) => collect($i['detail'])->firstWhere('label', 'For')['value'],
+            app(\App\Library\Insights\Actions\RecommendationActions::class)->plan($this->business, $user, $this->workspace->uid, $type, [])['items'],
+        );
+
+        $this->assertSame(['Late'], $titles('payments.overdue_balance:v1'));
+        $this->assertSame(['Coming up'], $titles('documents.signed_unpaid:v1'));
+        $this->assertSame([], $titles('payments.failed_payment:v1'));
+    }
 }

@@ -95,7 +95,7 @@ class RecommendationActions
             in_array($type, self::REPLY, true) => $this->replies($run, $type),
             $type === 'responses.missed_calls:v1' => $this->missedCalls($run),
             in_array($type, self::DEALS, true) => $this->deals($run, $uids),
-            in_array($type, self::PAYMENTS, true) => $this->payments($run),
+            in_array($type, self::PAYMENTS, true) => $this->payments($run, $type, $uids),
             $type === 'reviews.awaiting_reply:v1' => $this->reviews($run),
             $type === 'leads.duplicate_contacts:v1' => $this->duplicates($run),
             in_array($type, self::WEBSITE, true) => $this->website($run, $type),
@@ -218,6 +218,11 @@ class RecommendationActions
             $stage = DB::table('crm_pipeline_stages')->where('id', $deal->stage_id)->first(['name', 'position', 'pipeline_id']);
             $next = $stage === null ? null : DB::table('crm_pipeline_stages')->where('pipeline_id', $stage->pipeline_id)->whereNull('archived_at')
                 ->where('position', '>', $stage->position)->orderBy('position')->value('name');
+
+            // Closing a deal is the person's call, never a suggested "next step".
+            if ($next !== null && preg_match('/\b(lost|closed|cancel|dead|won|declined)/i', $next) === 1) {
+                $next = null;
+            }
             $lines = array_filter([
                 'Stage' => $stage?->name,
                 'In this stage' => $days === null ? null : GrowthMoney::plural($days, 'day'),
@@ -258,7 +263,7 @@ class RecommendationActions
         return ['items' => $items, 'notes' => ['Stage moves are suggestions: move a deal only if it has really progressed. Automations watching the stage will run.']];
     }
 
-    private function payments(PlanRequest $run): array
+    private function payments(PlanRequest $run, string $type, array $uids): array
     {
         if (! $run->may('documents')) {
             return ['items' => [], 'notes' => ['Payments belong to Payments & Contracts, which you do not have access to.']];
@@ -270,11 +275,20 @@ class RecommendationActions
             // Void, expired, draft and fully paid documents are never chased.
             ->where(fn ($q) => $q->where('d.status', 'signed')->orWhere(fn ($s) => $s->where('d.status', 'sent')->where('d.requires_signature', false)))
             ->where('s.status', 'pending')
-            ->where('s.due_at', '<', now())
             // A payment already under way is not chased again.
             ->whereNotExists(fn ($q) => $q->from('business_document_payments as p')->whereColumn('p.schedule_item_id', 's.id')
                 ->whereIn('p.status', ['processing', 'succeeded']));
         $this->locations->restrict($query, $run->business, (int) $run->user->id, 'd.business_location_id');
+
+        // Each finding is about its own slice of what is outstanding.
+        match ($type) {
+            'payments.overdue_balance:v1' => $query->where('s.due_at', '<', now()),
+            'documents.signed_unpaid:v1' => $query->where('d.status', 'signed')->where(fn ($q) => $q->whereNull('s.due_at')->orWhere('s.due_at', '>=', now())),
+            'payments.failed_payment:v1' => $query->whereExists(fn ($q) => $q->from('business_document_payments as f')->whereColumn('f.schedule_item_id', 's.id')
+                ->where('f.status', 'failed')->where('f.created_at', '>=', now()->subDays(30))),
+            // Booked events with nothing paid: the evidence names the deals.
+            default => $query->whereIn('d.crm_opportunity_id', DB::table('crm_opportunities')->where('business_id', $run->business->id)->whereIn('uid', $uids ?: [''])->select('id')),
+        };
 
         $rows = $query->orderBy('s.due_at')->limit(self::LIMIT)
             ->get(['s.uid as item', 's.amount_minor', 's.currency_code', 's.due_at', 'd.title', 'd.contact_id', 'd.recipient_name_snapshot']);
@@ -283,18 +297,23 @@ class RecommendationActions
         foreach ($rows as $row) {
             $contact = $this->contact($run, (int) $row->contact_id);
             $amount = GrowthMoney::format((int) $row->amount_minor, (string) $row->currency_code);
-            $lines = ['Outstanding' => $amount, 'For' => (string) $row->title, 'Was due' => substr((string) $row->due_at, 0, 10)];
+            $due = $row->due_at === null ? null : substr((string) $row->due_at, 0, 10);
+            $late = $row->due_at !== null && CarbonImmutable::parse($row->due_at)->isPast();
+            $lines = ['Outstanding' => $amount, 'For' => (string) $row->title] + ($due === null ? [] : [$late ? 'Was due' : 'Due' => $due]);
             $title = (string) ($row->recipient_name_snapshot ?: $row->title);
 
             $items[] = $contact === null
                 ? $this->item('payment:' . $row->item, $title, $lines, 'No contact you can see, so no reminder is offered.', [])
                 : $this->emailItem($run, 'payment:' . $row->item, $contact, $title, $lines,
                     mb_substr('Payment reminder: ' . $row->title, 0, 150),
-                    'a friendly reminder that ' . $amount . ' for "' . $row->title . '" was due on ' . substr((string) $row->due_at, 0, 10)
-                        . '. If you have already paid, please ignore this. Any questions, just reply.');
+                    'a friendly reminder that ' . $amount . ' for "' . $row->title . '" ' . match (true) {
+                        $due === null => 'is still outstanding',
+                        $late => 'was due on ' . $due,
+                        default => 'is due on ' . $due,
+                    } . '. If you have already paid, please ignore this. Any questions, just reply.');
         }
 
-        return ['items' => $items, 'notes' => ['Only overdue amounts on signed (or no-signature) documents are listed. Nothing is ever charged from here.']];
+        return ['items' => $items, 'notes' => ['Only unpaid amounts on live documents are listed; paid, void and expired ones and payments already processing are left out. MotionGrove does not record disputes, so check for one before sending. Nothing is ever charged from here.']];
     }
 
     private function reviews(PlanRequest $run): array
@@ -367,7 +386,7 @@ class RecommendationActions
         foreach ($pages as $page) {
             $title = mb_substr($page->title . ' | ' . $name, 0, 70);
             $description = mb_substr($page->title . ' from ' . $name . ($city === '' ? '' : ' in ' . $city) . '. See the details and get in touch to check your date.', 0, 160);
-            $args = ['page' => (string) $page->title];
+            $args = ['page' => (string) ($page->slug ?: 'home')]; // unambiguous, unlike titles
             $lines = [];
 
             if (trim((string) $page->seo_title) === '') {
@@ -640,6 +659,11 @@ class RecommendationActions
 
     private function email(PlanRequest $run, Contacts $contact): ?string
     {
+        // An unsubscribed contact asked not to hear from the Business, by any channel offered here.
+        if ($contact->status !== Contacts::STATUS_SUBSCRIBE) {
+            return null;
+        }
+
         $email = $this->emails->status($contact)['email'] ?? null;
 
         if ($email === null) {
