@@ -20,6 +20,10 @@ repeated. `payload`: `title`, `facts[{label,value}]`, `limitations[]`, `links[{l
 `{uid, status, canConfirm, retry, risk, confirmation_token, canUndo, resultMessage, resultUrl,
 preview{title, lines[{label,value}], effects[], recipients[], cost, confirmLabel}}`.
 A second confirmation dialog appears when `risk` is `high` or there is a cost or a recipient.
+`requires_password` adds a password field. A confirmation response's `follow_up` message is appended at
+once. A plan card shows the server's step states, marks the current step, and offers Resume and Cancel;
+"Edit message" (only when the screen holds the preview's `tool` and `args`) prepares a new preview and
+cancels the old one.
 
 ## Blocks (`payload.blocks[]`; Grove contract §5.6 is the source of truth, the legacy assistant sends none)
 
@@ -45,6 +49,6 @@ server for a new preview, so what is approved is what runs. Unknown types are sk
 
 ## Adding "Ask Grove" to a screen
 
-Every Business screen already has it. To give a record page its own button and question, add its
+Every Business screen already has it. To give a page its own button and questions, add its
 route to `App\Library\AiWorkspace\PageContext::PAGES`. An element with
 `data-ask-grove="question"` asks that question.

@@ -58,38 +58,66 @@ if it did not exist.
 The browser asks the Business Intelligence routes itself, so their plan, permission and Location rules
 apply unchanged. Guided setup is read through its own `ActivationChecklist`; no second checklist is kept.
 
+## Design
+
+The owner-approved "MotionGrove next generation" prototype is the visual reference: tokens per theme
+(Light, Dark, Mocha), Figtree, the 256px sidebar, the ask box, metrics, ranked recommendations, the
+conversation view, approval cards, the command bar and the phone layout with its tab bar. No prototype
+data is used. Sections the prototype does not have (setup, activity, the agency console) use the same
+components. Differences: the Classic/AI switch, the appearance picker, History and Delete stay in the
+top bar; the sidebar lists only what the person's Classic menu offers.
+
 ## Agency AI Home
 
-In an Agency account frame (not the agency's own business): the clients of this Agency's active
-relationships, what is flagged on each, pending SEO and Google approvals, website and setup state, and
-this month's SEO spend (only for someone allowed to spend it). The question buttons filter that table
-in the browser. Opening a client is Agency "view as". Bulk work links to the agency screens.
+In an Agency account frame: the clients of this Agency's active relationships, what is flagged on each,
+approvals, website and setup state, SEO spend, and a Grove console on
+`/workspaces/{ws}/agency/grove` (#890): typed questions, the engine's operations, client selection,
+a preview with eligible and left-out clients and cost, confirmation, per-client results, and retry of
+the ones that did not go through. The API takes one client or every eligible client, so a partial
+selection makes one engine preview per client, each listed and confirmed together.
 
 ## Integration status
 
-Run on 24 December 2026 against a local merge of #888, #890 (`4b3d714d`), #892, #893, #894 and #895
-with this branch: a real server, database and browser, with a rule-based stand-in for the model and no
-outside network. Exercised: AI Home with insight cards and briefing, snooze, pipeline table and chart,
-package and newsletter previews, confirm, draft editing, two file uploads and an import preview,
-conversation rename and search, guided setup panel, agency AI Home, client switching, a phone width.
-Not exercised: a real model, real providers, undo, plan progress.
+Run on 25 December 2026 against a local merge of #890 (`14844882f`), #892 (`65bac0fff`),
+#893 (`b48df15b2`), #894 (`049da0587`), #895 (`a0bf7c5a9`), #896 (`241ac60f2`) and main (`80365eb8b`,
+which already holds #888) with this branch: a real server, database and browser, a rule-based stand-in
+for the model and no outside network.
 
-That merge had two conflicts for whoever merges: a provider line in `config/app.php` (#893 and #894,
-keep both) and `app/Library/AgencySeo/Content/ContentPublisher.php` (#888 and #892).
+Exercised: AI Home; "Prepare a follow-up" from an insight card; a two-step plan (tag contacts, then a
+newsletter draft) with the next step appearing on confirmation; undo of the tagging; a workflow preview;
+command bar; reload recovery; Classic mode; Ask Grove on inbox, calendar, pipeline, contacts,
+automations and website; agency questions, a Google post preview, confirmation, per-client "not done"
+results with reasons; Light, Dark and Mocha at 390, 768, 1280 and 1920px.
+
+Not exercised: a real model or provider; a successful Google post (the seeded clients have no service
+and town, so both were honestly refused); guided setup's own screens in this run; spreadsheet import in
+this run (exercised on 24 December).
+
+### Merge conflicts for whoever merges
+
+- `config/app.php`: keep both provider lines (#893 `BusinessInsightsServiceProvider`, #894
+  `GuidedSetupServiceProvider`).
+- `app/Library/AgencySeo/Gbp/ProfileAudit.php` (#892 against #895): keep #895's `whileServing` guard and
+  put #892's `ProfileHistory::record` call inside it, so nothing is written for a business no longer served.
+- `ContentPublisher.php` now merges cleanly: it keeps the live-domain lookup (`ClientFacts::siteUrl`).
 
 ## Still needed from other modules
 
 Grove (#890):
 
 1. No conversation search or rename (provided here meanwhile).
-2. `POST /messages` ignores the `context: {type, uid}` sent from a record page.
-3. No producer for `opportunities`, `progress`, `profile_compare`, `auth` or `oauth` blocks, and none for
-   customer summaries, quote or campaign previews or recipient lists beyond the proposal's own lines.
-4. No streaming.
-5. No agency-wide tools beyond the client list, so there is no cross-client chat or bulk action.
+2. `POST /messages` has no record context, so a question from a record page carries the record's name
+   in its text.
+3. A proposal does not return its `tool` and `args`, so only previews this screen prepared itself (from
+   an insight) and draft blocks can be edited before approval.
+4. No producer for `opportunities`, `progress`, `profile_compare`, `auth` or `attachment` blocks, and no
+   customer summary, invoice, quote or package preview, campaign preview or recipient list blocks.
+5. No streaming.
+6. Agency API: no multi-client argument, no operation for incomplete onboarding (answered here from the
+   table), no retry of failed clients within a proposal, and the free router misses "need my attention"
+   (handled here by calling the same read).
 
-Google Business Profile (#892): its AI actions are off and not registered with Grove, so no profile
-comparison card is produced.
+Business Intelligence (#893): no proposal for Google review replies.
 
 ## Shared files and merge order
 
@@ -98,11 +126,18 @@ Small edits to shared files: `routes/auth.php`, `routes/customer.php` (two route
 
 This can merge on its own with the flag off. Merge #890 before expecting any Grove feature.
 
+## Switches for the whole experience
+
+`AI_WORKSPACE_ENABLED`, `GROVE_API_ENABLED`, `GROVE_ENABLED_MODULES` (or `grove:rollout`; the agency
+console needs `agency`, Google operations need `gbp`), `BUSINESS_INSIGHTS_ENABLED`,
+`OPPORTUNITY_ENGINE_ENABLED`, `GUIDED_SETUP_ENABLED`, `GBP_AUTOPILOT_ENABLED`, `GBP_AI_ACTIONS_ENABLED`.
+
 ## Limits
 
-- No streaming: neither backend offers it.
-- With the current assistant there is no undo, file import or typed result blocks.
-- No design handoff had been supplied; the existing design system is the visual reference.
+- No streaming: no backend offers it. A working state is shown until the answer arrives.
+- With the legacy assistant alone there is no undo, file import or typed result blocks.
+- Voice input appears only where the browser offers speech recognition; the browser's vendor turns the
+  audio into text, and nothing is sent until the person presses send.
 
 ## Running costs
 
