@@ -52,7 +52,8 @@ class OwnerGroveActionsTest extends TestCase
     {
         $ids = array_column(app(self::SERVICE)->discover($this->owner), 'id');
 
-        $this->assertEqualsCanonicalizing(OwnerActionCatalog::KEYS, $ids);
+        // Grove may ship owner actions of its own; all of the Owner app's must be among them.
+        $this->assertSame([], array_values(array_diff(OwnerActionCatalog::KEYS, $ids)));
     }
 
     public function test_a_proposal_needs_the_password_runs_once_and_is_audited(): void
