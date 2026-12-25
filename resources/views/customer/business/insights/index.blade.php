@@ -239,6 +239,48 @@
         </section>
     @endif
 
+    @if($packages !== [])
+        <section class="bi-panel" data-role="package-economics">
+            <h2 class="bi-h">Package costs (private)</h2>
+            <p class="bi-muted">Only you and people with Payments &amp; Contracts can see this; customers never do. Estimated contribution is the price less the direct costs you record. It is not net profit: rent, tax, software and your own time are not included.</p>
+            @error('costs')<p class="text-danger" role="alert">{{ $message }}</p>@enderror
+            @foreach($packages as $p)
+                <details class="bi-item" data-role="package">
+                    <summary><strong>{{ $p['name'] }}</strong>
+                        <span class="bi-muted">
+                            {{ $p['price_minor'] === null ? 'Quote only' : \App\Library\Growth\GrowthMoney::format($p['price_minor'], $p['currency']) }} ·
+                            @if($p['contribution_minor'] !== null)
+                                estimated contribution {{ $p['contribution_minor'] < 0 ? '−' : '' }}{{ \App\Library\Growth\GrowthMoney::format(abs($p['contribution_minor']), $p['currency']) }}@if($p['margin_percent'] !== null) ({{ $p['margin_percent'] }}%)@endif
+                            @else
+                                no contribution figure until costs are recorded
+                            @endif
+                        </span>
+                    </summary>
+                    @if($p['cost_total_minor'] !== null && $p['missing'] !== [])
+                        <p class="bi-muted">Not recorded, so not subtracted: {{ strtolower(implode(', ', $p['missing'])) }}.</p>
+                    @endif
+                    @if($p['sold_contribution_minor'] !== null)
+                        <p class="bi-muted">On {{ $p['sold_quantity'] }} sold on signed documents in the last year, after today's costs: {{ $p['sold_contribution_minor'] < 0 ? '−' : '' }}{{ \App\Library\Growth\GrowthMoney::format(abs($p['sold_contribution_minor']), $p['currency']) }}.</p>
+                    @endif
+                    @if($p['currency'] !== '')
+                        <form method="POST" action="{{ $r('package-costs', [$p['uid']]) }}" class="bi-grid">
+                            @csrf
+                            @foreach(\App\Library\Insights\PackageEconomics::COSTS as $key => $label)
+                                <label class="bi-muted">{{ $label }} ({{ $p['currency'] }})
+                                    <input type="text" inputmode="decimal" class="form-control form-control-sm" name="{{ $key }}" maxlength="15"
+                                        value="{{ $p['costs'][$key] === null ? '' : \App\Library\Catalog\CatalogMoney::toInput($p['costs'][$key], $p['currency']) }}">
+                                </label>
+                            @endforeach
+                            <div><x-button type="submit" variant="secondary" size="sm">Save costs</x-button></div>
+                        </form>
+                    @else
+                        <p class="bi-muted">Give this package a price and currency to record costs.</p>
+                    @endif
+                </details>
+            @endforeach
+        </section>
+    @endif
+
     <section class="bi-panel" data-role="preferences">
         <h2 class="bi-h">What to show me</h2>
         <form method="POST" action="{{ $r('preferences') }}">

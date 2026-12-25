@@ -74,7 +74,7 @@ class EventIntelligence
                 'unsigned_contract' => $money ? $this->records->unsignedContract($business, $events)->count() : null,
             ],
             'unavailable' => [
-                'profit_by_package' => 'MotionGrove does not record what a package costs you, so profit by package is not calculated. Revenue by package is shown instead.',
+                'profit_by_package' => 'Net profit by package is not calculated. Where you have recorded a package\'s direct costs, its estimated contribution is shown; otherwise revenue only.',
             ],
         ];
     }

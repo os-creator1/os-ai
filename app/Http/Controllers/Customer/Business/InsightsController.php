@@ -27,6 +27,8 @@ use App\Models\BusinessInsightPreference;
 use App\Models\Workspace;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
+use App\Library\Catalog\Exceptions\CatalogRuleException;
+use App\Library\Insights\PackageEconomics;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -58,6 +60,7 @@ class InsightsController extends CustomerBaseController
         private readonly RevenueOpportunities $revenue,
         private readonly EventIntelligence $events,
         private readonly InsightCoverage $coverage,
+        private readonly PackageEconomics $packages,
     ) {
     }
 
@@ -84,6 +87,8 @@ class InsightsController extends CustomerBaseController
             'revenue' => $sections === [] ? null : $this->revenue->analyse($business, $sections, null, 5),
             'events' => $sections === [] ? null : $this->events->analyse($business, $sections),
             'coverage' => $sections === [] ? [] : $this->coverage->for($business, $sections, $workspace->uid),
+            // Internal costs and margins: every Location and Payments & Contracts, or nothing.
+            'packages' => $this->maySeeCosts($sections) ? $this->packages->packages($business) : [],
             // Present only once the AI engine is installed and switched on; it owns preview and confirmation.
             'actionsUrl' => Route::has($groveRoute) && config('grove.api_enabled') ? route($groveRoute, [$workspace->uid, $business->uid], false) : null,
         ]);
@@ -111,6 +116,29 @@ class InsightsController extends CustomerBaseController
         [$workspace, $business, $viewer] = $this->context($workspaceUid, $businessUid);
 
         return response()->json($this->feed->actionPlan($business, $viewer, $workspace->uid, $insightUid) ?? abort(404));
+    }
+
+    /** The Business's own direct costs for one package. Never shown to customers. */
+    public function packageCosts(Request $request, string $workspaceUid, string $businessUid, string $itemUid)
+    {
+        [, $business, $viewer] = $this->context($workspaceUid, $businessUid);
+        abort_unless($viewer->fullAccess && $this->maySeeCosts($this->sections->allowed($business, Auth::user())), 403);
+
+        $data = $request->validate(array_fill_keys(array_keys(PackageEconomics::COSTS), ['nullable', 'string', 'max:15']));
+
+        try {
+            abort_unless($this->packages->save($business, $itemUid, $data, $viewer->userId), 404);
+        } catch (CatalogRuleException $e) {
+            throw ValidationException::withMessages(['costs' => $e->getMessage()]);
+        }
+
+        return $this->done($request, $workspaceUid, $businessUid, 'Package costs saved.');
+    }
+
+    /** @param  array<int, string>  $sections already empty for anyone limited to some Locations */
+    private function maySeeCosts(array $sections): bool
+    {
+        return in_array('documents', $sections, true) && Auth::user()->can('payments_contracts');
     }
 
     public function briefing(string $workspaceUid, string $businessUid): JsonResponse
