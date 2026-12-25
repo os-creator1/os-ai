@@ -347,10 +347,10 @@ AI rewriting and map scans are the existing paid, separately authorized features
 
 | Businesses | Publish one item each: queries / time | Profiles screen: queries / time | Hourly planner |
 |---|---|---|---|
-| 10 | 377 / 0.2 s | 541 / 0.3 s | 1 run |
-| 50 | 1,857 / 0.7 s | 2,541 / 0.8 s | 2 runs |
-| 100 | 3,707 / 1.4 s | 5,041 / 1.5 s | 3 runs |
-| 250 | 9,260 / 3.7 s (2 runs) | 12,541 / 4.1 s | 7 runs |
+| 10 | 437 / 0.2 s | 541 / 0.3 s | 1 run |
+| 50 | 2,157 / 1.0 s | 2,541 / 0.9 s | 2 runs |
+| 100 | 4,307 / 2.1 s | 5,041 / 1.8 s | 3 runs |
+| 250 | 10,760 / 4.7 s (2 runs) | 12,541 / 4.8 s | 7 runs |
 
 Real Google calls add network time: a publishing run stops after 60 seconds and takes up to 200 profiles in turn, so
 a large backlog drains over several 10-minute runs. The profiles screen is about 50 queries a client and is not

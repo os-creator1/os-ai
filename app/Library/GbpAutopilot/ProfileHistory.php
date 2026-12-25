@@ -142,16 +142,18 @@ final class ProfileHistory
             + DB::table('agency_seo_gbp_audits')->where('fetched_at', '<', $cutoff)->delete();
 
         // Profile tasks keep what Google held (to show and to undo); past the window that goes too.
-        // Snoozing or rejecting touches the task without reading Google again, so those age from when it was written.
-        $aged = fn ($q) => $q->where('updated_at', '<', $copies)->orWhere(fn ($w) => $w->where('created_at', '<', $copies)
-            ->whereIn('status', [TaskStatus::Snoozed->value, TaskStatus::Rejected->value]));
-        $removed += $this->strip(AgencySeoTask::query()->where('action_type', 'gbp_profile')->where($aged));
+        // Snoozing or rejecting touches a task without reading Google again, so planner tasks left undecided or turned
+        // down also age from when they were written. A requested change keeps its row for months and is exempt.
+        $removed += $this->strip(AgencySeoTask::query()->where('action_type', 'gbp_profile')->where(fn ($q) => $q->where('updated_at', '<', $copies)
+            ->orWhere(fn ($w) => $w->where('created_at', '<', $copies)->where('rule_id', '!=', ChangeRequests::RULE)
+                ->whereIn('status', [TaskStatus::AwaitingApproval->value, TaskStatus::Blocked->value, TaskStatus::Snoozed->value, TaskStatus::Rejected->value]))));
         $removed += $this->stripTimeline(AgencySeoActivity::query()->where('occurred_at', '<', $copies));
 
         // Review ratings, and the copy of the review shown beside a waiting reply.
         $removed += \App\Models\GbpPublishItem::query()->whereNotNull('review_rating')->where('created_at', '<', $cutoff)->update(['review_rating' => null]);
         $removed += AgencySeoTask::query()->where('rule_id', 'REV-REPLY')->where('created_at', '<', $cutoff)->whereNotNull('current_value')->update(['current_value' => null]);
-        $removed += AgencySeoTask::query()->whereIn('rule_id', self::GOOGLE_RULES)->where($aged)->whereNotNull('current_value')->update(['current_value' => null]);
+        // Only the displayed value goes, so age alone decides; a later read simply fills it again.
+        $removed += AgencySeoTask::query()->whereIn('rule_id', self::GOOGLE_RULES)->where('created_at', '<', $copies)->whereNotNull('current_value')->update(['current_value' => null]);
 
         return $removed;
     }

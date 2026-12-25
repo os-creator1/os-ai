@@ -121,4 +121,23 @@ class GbpReadinessTest extends TestCase
 
         $this->assertNull($item->fresh()->review_excerpt);
     }
+
+    public function test_a_board_approval_is_held_in_manual_mode_and_a_snoozed_request_survives_the_purge(): void
+    {
+        $item = $this->item(['status' => GbpPublishItem::STATUS_APPROVED, 'approved_at' => now(), 'approved_by_user_id' => $this->ctx['agencyOwner']->user_id]);
+        $context = app(\App\Library\AgencySeo\AgencySeoContext::class);
+        $this->assertTrue($context->maySend($item, $this->client()));
+        $this->mode(GbpSettings::MANUAL);
+        $this->assertFalse($context->maySend($item, $this->client()));
+
+        $request = AgencySeoTask::query()->create(['agency_workspace_id' => $this->agency()->id, 'business_id' => $this->client()->id,
+            'relationship_id' => $this->ctx['relationship']->id, 'rule_id' => \App\Library\GbpAutopilot\ChangeRequests::RULE, 'subject' => 'request:hours',
+            'category' => 'profile', 'action_type' => 'gbp_profile', 'priority' => 'medium', 'status' => \App\Library\AgencySeo\TaskStatus::Snoozed,
+            'title' => 'Hours', 'reason' => 'Asked.', 'payload' => ['value' => 'x'], 'proposed_value' => ['v' => 'x'], 'input_hash' => 'h']);
+        \Illuminate\Support\Facades\DB::table('agency_seo_tasks')->where('id', $request->id)->update(['created_at' => now()->subDays(90)]);
+
+        app(\App\Library\GbpAutopilot\ProfileHistory::class)->purge();
+
+        $this->assertSame(['v' => 'x'], $request->fresh()->proposed_value);
+    }
 }

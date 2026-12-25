@@ -24,7 +24,8 @@ final class Doctor
     /** Written by the scheduler every minute (app/Console/Kernel.php). */
     public const HEARTBEAT = 'gbp:scheduler-heartbeat';
 
-    private const QUEUES = ['automation', 'default', 'batch'];
+    /** `batch` is campaign sending, lowest priority: a long wait there is normal. */
+    private const QUEUES = ['automation', 'default'];
 
     public function __construct(private readonly GoogleBusinessProfileOAuthConfig $oauth) {}
 
@@ -92,6 +93,9 @@ final class Doctor
             $oldest = (clone $jobs)->whereIn('queue', self::QUEUES)->whereNull('reserved_at')->where('available_at', '<=', now()->timestamp)->min('available_at');
             $age = $oldest === null ? 0 : (int) floor((now()->timestamp - (int) $oldest) / 60);
             $rows[] = ['Job queues', $age > 15 ? 'PROBLEM' : 'OK', $waiting.' waiting, oldest ready one '.$age.' min'.($age > 15 ? ': no worker is taking them' : '')];
+        }
+        if ($driver !== 'database' && $driver !== 'sync') {
+            $rows[] = ['Job queues', 'WARN', 'Waiting jobs cannot be measured on this queue driver'];
         }
         $failed = DB::table('failed_jobs')->where('failed_at', '>=', now()->subDay())->count();
         $rows[] = ['Failed jobs, last 24h', $failed > 0 ? 'WARN' : 'OK', (string) $failed];

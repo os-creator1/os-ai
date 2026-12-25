@@ -4,11 +4,13 @@ namespace App\Library\GbpAutopilot;
 
 use App\Enums\GoogleBusinessProfile\GoogleConnectionProduct;
 use App\Enums\GoogleBusinessProfile\GoogleConnectionState;
+use App\Jobs\GoogleBusinessProfile\SweepGoogleBusinessProfileRefreshes;
 use App\Library\AgencySeo\AgencySeoContext;
 use App\Library\AgencySeo\ClientFacts;
 use App\Library\AgencySeo\Gbp\ProfileAudit;
 use App\Library\AgencySeo\Permissions;
 use App\Library\GbpPublishing\GbpPublisher;
+use App\Library\GbpPublishing\GbpPublishingEligibility;
 use App\Models\AgencySeoContent;
 use App\Models\Business;
 use App\Models\BusinessGoogleConnection;
@@ -37,8 +39,9 @@ final class Readiness
         $granted = array_values(array_filter(array_keys(Authorizations::OPERATIONS), function (string $op) use ($agency, $business, $context): bool {
             $grant = $this->authorizations->active($agency, $business, $op);
 
-            return $grant !== null && $this->authorizations->stands((int) $grant->id, $business)
-                && ($op === 'photo' || $context->decision((int) $agency->id, (int) $business->id, $op === 'post' ? 'gbp_post' : 'review_reply') !== Permissions::DISABLED);
+            // The server switch is left to `automatic`: with it off, a good authorization must not look missing.
+            return $grant !== null && $context->hasAuthority((int) $grant->granted_by_user_id, $agency)
+                && $context->decision((int) $agency->id, (int) $business->id, $op === 'review_reply' ? 'review_reply' : 'gbp_post') !== Permissions::DISABLED;
         }));
         $photos = MediaRights::photos($business)->filter(fn ($a): bool => MediaRights::decision((int) $business->id, (int) $a->id)?->decision === 'approved')->count();
         $options = GbpSettings::options((int) $agency->id, (int) $business->id);
@@ -90,6 +93,8 @@ final class Readiness
             GbpSettings::mode((int) $agency->id, (int) $business->id) === GbpSettings::MANUAL => 'Manual mode sends nothing to Google.',
             ! GbpPublisher::enabled() => 'publishing is switched off on this server.',
             ! $binding => 'there is no connected, verified Google location.',
+            ! app(GbpPublishingEligibility::class)->allows($business) => 'the plan does not include Google Business Profile.',
+            (new SweepGoogleBusinessProfileRefreshes)->breakerTripped() => 'Google calls are paused after repeated errors.',
             default => null,
         };
         if ($why !== null) {

@@ -77,6 +77,7 @@ class AgencySeoBoardController extends Controller
 
         $approved = 0;
         $refused = 0;
+        $manual = 0;
         $byBusiness = GbpPublishItem::query()->whereIn('uid', array_values($input['items']))
             ->where('status', GbpPublishItem::STATUS_DRAFT)->get(['uid', 'business_id'])->groupBy('business_id');
 
@@ -84,7 +85,12 @@ class AgencySeoBoardController extends Controller
             $uids = $byBusiness->get($business->id)?->pluck('uid')->all() ?? [];
 
             // Manual mode means nothing is sent for this client, from any screen.
-            if ($uids === [] || \App\Library\GbpAutopilot\GbpSettings::mode((int) $agency->id, (int) $business->id) === \App\Library\GbpAutopilot\GbpSettings::MANUAL) {
+            if ($uids === []) {
+                continue;
+            }
+            if (\App\Library\GbpAutopilot\GbpSettings::mode((int) $agency->id, (int) $business->id) === \App\Library\GbpAutopilot\GbpSettings::MANUAL) {
+                $manual += count($uids);
+
                 continue;
             }
 
@@ -94,6 +100,9 @@ class AgencySeoBoardController extends Controller
         }
 
         $message = $approved === 1 ? '1 item approved.' : $approved . ' items approved.';
+        if ($manual > 0) {
+            $message .= ' ' . $manual . ' left as drafts: that client is in Manual mode.';
+        }
         if ($refused > 0) {
             $message .= ' ' . $refused . ' could not be approved: the text is empty or too long for Google.';
         }

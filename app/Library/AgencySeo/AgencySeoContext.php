@@ -122,7 +122,17 @@ final class AgencySeoContext
             ->where('subject', $item->uid)->where('approved_by_user_id', $item->approved_by_user_id)->latest('id')->first();
         $agencyId = $post ?? $task?->agency_workspace_id;
         if ($agencyId === null) {
-            return true;
+            // Approved straight from the agency's SEO board: no task or calendar record, but the agency's rules apply.
+            // Authority is only looked up when those rules would actually hold the item.
+            $manager = $this->agencyFor($business);
+            if ($manager === null || $item->approved_by_user_id === null) {
+                return true;
+            }
+            $key = $item->kind === \App\Models\GbpPublishItem::KIND_REVIEW_REPLY ? 'review_reply' : 'gbp_post';
+            $held = \App\Library\GbpAutopilot\GbpSettings::mode((int) $manager->id, (int) $business->id) === \App\Library\GbpAutopilot\GbpSettings::MANUAL
+                || $this->decision((int) $manager->id, (int) $business->id, $key) === Permissions::DISABLED;
+
+            return ! $held || ! $this->hasAuthority((int) $item->approved_by_user_id, $manager);
         }
         if ($this->relationship((int) $agencyId, $business) === null) {
             \App\Models\GbpPublishItem::query()->whereKey($item->id)->where('status', \App\Models\GbpPublishItem::STATUS_APPROVED)
