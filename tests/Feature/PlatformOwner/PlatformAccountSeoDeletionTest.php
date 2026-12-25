@@ -172,4 +172,74 @@ class PlatformAccountSeoDeletionTest extends TestCase
         $this->assertSame(AccountClosureState::Deleted, $closure->state, json_encode($closure->pending_items));
         $this->assertSame(0, $this->rows('business_google_connections', 'business_id', $client));
     }
+
+    private function scan(int $agencyId, int $businessId, string $key, int $micros): void
+    {
+        DB::table('agency_seo_geo_scans')->insert(['uid' => (string) Str::uuid(), 'agency_workspace_id' => $agencyId, 'business_id' => $businessId,
+            'relationship_id' => 1, 'keyword' => 'photo booth', 'grid_size' => 3, 'radius_km' => 5, 'center_lat' => 43.6, 'center_lng' => -79.4,
+            'status' => 'completed', 'reserved_micros' => $micros, 'actual_micros' => $micros, 'provider' => 'fake', 'idempotency_key' => $key,
+            'created_at' => now(), 'updated_at' => now()]);
+    }
+
+    public function test_deleting_a_client_keeps_what_its_map_scans_cost_and_the_approval_for_them(): void
+    {
+        $agencyId = (int) $this->ctx['agencyWorkspace']->id;
+        $clientId = (int) $this->ctx['clientBusiness']->id;
+        $this->seedAgencyWork($agencyId, $clientId, 'released', 'geo_schedule');
+        $this->scan($agencyId, $clientId, 'sched:one', 700);
+        $this->scan($agencyId, $clientId, 'manual-one', 300);
+
+        $this->deletePermanently($this->ctx['clientOwner']->user);
+
+        $this->assertSame(0, DB::table('agency_seo_geo_scans')->where('business_id', $clientId)->count());
+        $this->assertSame(1000, (int) DB::table('agency_seo_spend')->where('agency_workspace_id', $agencyId)->sum('micros'));
+        $this->assertSame(700, \App\Library\AgencySeo\SpendGate::spentThisMonth($agencyId, 'geo_schedule'));
+        $this->assertSame(1000, \App\Library\Seo\Rank\PlatformDataSpend::beyondRankLedger(\Carbon\CarbonImmutable::now('UTC'), $agencyId));
+        $this->assertSame(1, $this->rows('agency_seo_authorizations', 'agency_workspace_id', $agencyId), 'the approval money was spent under');
+    }
+
+    public function test_an_agency_whose_only_spend_is_map_scans_keeps_that_record(): void
+    {
+        $agencyId = (int) $this->ctx['agencyWorkspace']->id;
+        $this->scan($agencyId, (int) $this->ctx['clientBusiness']->id, 'sched:two', 500);
+
+        $closure = $this->deletePermanently($this->ctx['agencyOwner']->user);
+
+        $this->assertSame('deleted_anonymized', $closure->outcome);
+        $this->assertSame(500, (int) DB::table('agency_seo_spend')->where('agency_workspace_id', $agencyId)->sum('micros'));
+    }
+
+    public function test_deleting_an_agency_takes_its_queued_posts_back_and_stops_its_automations(): void
+    {
+        $agencyId = (int) $this->ctx['agencyWorkspace']->id;
+        $businessId = (int) $this->ctx['clientBusiness']->id;
+        $business = $this->ctx['clientBusiness'];
+        $connection = \App\Models\BusinessGoogleConnection::create(['business_id' => $businessId, 'state' => 'active', 'product' => 'business_profile',
+            'refresh_token_encrypted' => 'token', 'granted_scopes' => 'https://www.googleapis.com/auth/business.manage', 'connected_at' => now()]);
+        $location = \App\Models\BusinessGoogleLocation::create(['business_google_connection_id' => $connection->id, 'business_id' => $businessId,
+            'business_location_id' => \App\Models\BusinessLocation::query()->create(['business_id' => $businessId, 'name' => 'Main'])->id, 'provider_account_resource_name' => 'accounts/1',
+            'provider_location_resource_name' => 'locations/1', 'has_voice_of_merchant' => true]);
+        $item = \App\Models\GbpPublishItem::query()->create(['uid' => (string) Str::uuid(), 'business_id' => $businessId, 'kind' => 'post',
+            'business_google_location_id' => $location->id, 'body' => 'Sale', 'status' => \App\Models\GbpPublishItem::STATUS_APPROVED,
+            'approved_at' => now(), 'approved_by_user_id' => $this->ctx['agencyOwner']->user->id, 'idempotency_key' => Str::random(20)]);
+        $this->seedAgencyWork($agencyId, $businessId);
+        DB::table('agency_seo_contents')->where('business_id', $businessId)->update(['published_ref' => 'gbp:' . $item->uid]);
+
+        $this->deletePermanently($this->ctx['agencyOwner']->user);
+
+        $this->assertSame(\App\Models\GbpPublishItem::STATUS_DRAFT, $item->fresh()->status);
+    }
+
+    public function test_a_job_already_running_writes_nothing_for_an_account_that_is_gone(): void
+    {
+        $businessId = (int) $this->ctx['clientBusiness']->id;
+        $agencyId = (int) $this->ctx['agencyWorkspace']->id;
+        $context = app(\App\Library\AgencySeo\AgencySeoContext::class);
+        $write = fn () => $this->fail('must not write');
+
+        $this->deletePermanently($this->ctx['clientOwner']->user);
+
+        $this->assertFalse($context->whileServing($businessId, null, $write));
+        $this->assertFalse($context->whileServing($businessId, $agencyId, $write));
+    }
 }
