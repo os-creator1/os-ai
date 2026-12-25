@@ -80,6 +80,19 @@ class GroveSafetyTest extends TestCase
         $this->assertStringNotContainsString('=HYPERLINK', $stored, 'No cell is stored as a live spreadsheet formula.');
     }
 
+    public function test_an_import_preview_names_every_message_it_would_set_off(): void
+    {
+        foreach ([['build_automation', ['name' => 'Welcome flow', 'trigger' => 'contact_created', 'steps' => [['type' => 'send_sms', 'message' => 'Hi']]]], ['set_automation_state', ['name' => 'Welcome flow', 'state' => 'on']]] as [$tool, $args]) {
+            $this->confirm($this->prepare($tool, $args)->assertCreated()->json('proposal'))->assertOk()->assertJsonPath('state', 'completed');
+        }
+
+        $this->upload('leads.csv', "Phone\n14155550123\n")->assertCreated();
+        $preview = json_encode($this->prepare('import_contacts', ['group' => $this->group->name])->assertCreated()->json('proposal.preview'));
+
+        $this->assertStringContainsString('AUTOMATIONS WILL START', $preview);
+        $this->assertStringContainsString('Welcome flow', $preview);
+    }
+
     public function test_a_permission_removed_after_the_preview_blocks_the_confirmation(): void
     {
         $action = $this->prepare('create_contact', ['phone' => '14155550111', 'first_name' => 'Ada'])->assertCreated()->json('proposal');

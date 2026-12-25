@@ -101,8 +101,10 @@ final class ImportContactsTool extends BaseAction
             effects: array_values(array_filter([
                 'New contacts are added as subscribed. Only import people who agreed to hear from you.',
                 'Existing contacts are not changed or re-subscribed.',
-                $group->send_welcome_sms || $group->signup_sms ? 'This group may send each new contact an automatic welcome text.' : null,
-                'Automations that start when a contact is added may run.',
+                $group->send_welcome_sms || $group->signup_sms ? 'MESSAGES WILL BE SENT: this group texts each new contact an automatic welcome, up to ' . count($plan['new']) . ' texts at your usual texting rate. Turn the welcome off in the group first if you do not want that.' : 'This group sends no automatic welcome text.',
+                ($running = $this->startedAutomations($context, $group)) === []
+                    ? 'No automation currently starts when a contact is added.'
+                    : 'AUTOMATIONS WILL START for each new contact and may message them: ' . implode(', ', $running) . '. Pause them first if you do not want that.',
             ])),
             recipients: [],
             cost: null,
@@ -121,7 +123,7 @@ final class ImportContactsTool extends BaseAction
         $group = $this->group($context, (string) $resolved['group_uid']);
         $plan = $this->analyse($context, $file, $resolved['mapping'], (int) $location->id);
 
-        return ['sha' => $file->sha256, 'new' => array_column($plan['new'], 'phone'), 'welcome' => (bool) ($group->send_welcome_sms || $group->signup_sms)];
+        return ['sha' => $file->sha256, 'new' => array_column($plan['new'], 'phone'), 'welcome' => (bool) ($group->send_welcome_sms || $group->signup_sms), 'automations' => $this->startedAutomations($context, $group)];
     }
 
     public function execute(AssistantContext $context, array $resolved): ActionOutcome
@@ -215,6 +217,21 @@ final class ImportContactsTool extends BaseAction
         }
 
         return ['new' => array_values($candidates), 'existing' => count($existing), 'repeated' => $repeated, 'invalid' => $invalid];
+    }
+
+    /** @return array<int, string> names of switched-on automations that a new contact in this group would start */
+    private function startedAutomations(AssistantContext $context, ContactGroups $group): array
+    {
+        $workflows = \App\Models\AutomationWorkflow::query()->where('automation_workflows.business_id', $context->business->id)
+            ->where('automation_workflows.status', 'published')
+            ->join('automation_workflow_versions as v', 'v.id', '=', 'automation_workflows.published_version_id')
+            ->where('v.trigger_type', 'contact_created')->pluck('automation_workflows.name');
+        $legacy = \App\Models\Automation::query()->where('business_id', $context->business->id)->where('status', \App\Models\Automation::STATUS_ACTIVE)
+            ->where('trigger_type', 'contact_created')->get()
+            ->filter(fn ($a): bool => ($a->trigger_config['contact_group_id'] ?? null) === null || (int) $a->trigger_config['contact_group_id'] === (int) $group->id)
+            ->pluck('name');
+
+        return $workflows->concat($legacy)->map(fn ($n): string => (string) $n)->sort()->values()->all();
     }
 
     /** A cell is data: a leading formula character would run when the list is later opened in a spreadsheet. */
