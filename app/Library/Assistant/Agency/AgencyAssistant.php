@@ -60,7 +60,8 @@ final class AgencyAssistant
         $rows = $this->rollout->rows((int) $agency->id);
 
         return array_filter($this->operations, fn (AgencyOperation $o): bool => $o->available($agency)
-            && $this->rollout->allows($o->key(), 'agency', $o->writes(), (int) $agency->id, $rows));
+            && $this->rollout->allows($o->key(), 'agency', $o->writes(), (int) $agency->id, $rows)
+            && ($o->module() === 'agency' || $this->rollout->allows($o->key(), $o->module(), $o->writes(), (int) $agency->id, $rows)));
     }
 
     /** @return list<array<string, mixed>> */

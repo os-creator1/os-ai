@@ -29,6 +29,11 @@ final class UnansweredReviews extends AgencyOperation
         return 'Which clients have Google reviews without a reply.';
     }
 
+    public function module(): string
+    {
+        return 'gbp';
+    }
+
     public function available(Workspace $agency): bool
     {
         return $this->gbp->has('gbp_unanswered_reviews');

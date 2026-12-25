@@ -37,7 +37,8 @@ final class OverduePaymentsTool extends BaseRead
             ->join('business_documents as d', 'd.current_version_id', '=', 's.business_document_version_id')
             ->where('d.business_id', $context->business->id)
             ->whereIn('d.business_location_id', $locations)
-            ->whereNotIn('d.status', ['draft', 'void', 'paid'])
+            // Only documents that can still be paid: an expired offer keeps its pending rows but owes nothing.
+            ->whereIn('d.status', ['sent', 'signed'])
             ->where('s.status', 'pending')
             ->whereNotNull('s.due_at')
             ->where('s.due_at', '<', now());

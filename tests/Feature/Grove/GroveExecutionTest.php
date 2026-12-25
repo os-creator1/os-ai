@@ -176,6 +176,13 @@ class GroveExecutionTest extends TestCase
 
         $this->assertSame('sent', BusinessDocument::query()->firstOrFail()->status->value);
 
+        DB::table('business_document_payment_schedule_items')->update(['due_at' => now()->subWeek()]);
+        $overdue = fn (): int => $this->postJson($this->url('reads', ['overdue_payments']))->assertOk()->json('data.overdue_count');
+        $this->assertSame(1, $overdue());
+        DB::table('business_documents')->update(['status' => 'expired']);
+        $this->assertSame(0, $overdue(), 'An expired document can no longer be paid.');
+        DB::table('business_documents')->update(['status' => 'sent']);
+
         $this->complete('void_document', ['document' => 'Deposit', 'reason' => 'Booked by phone instead']);
         $this->assertSame('void', BusinessDocument::query()->firstOrFail()->status->value);
     }

@@ -28,6 +28,11 @@ final class CompetitorGaps extends AgencyOperation
         return 'Where nearby competitors are ahead of one client, from the last map scans.';
     }
 
+    public function module(): string
+    {
+        return 'gbp';
+    }
+
     public function available(Workspace $agency): bool
     {
         return $this->gbp->has('gbp_competitor_gaps');

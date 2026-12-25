@@ -53,6 +53,11 @@ final class Rollout
      */
     public function allows(string $key, string $module, bool $writes, int $workspaceId, ?array $rows = null): bool
     {
+        // The operator's off switch holds for every surface, not only the ones that build the tool registry.
+        if (in_array($module, (array) config('grove.disabled_modules', []), true)) {
+            return false;
+        }
+
         $baseline = in_array($key, self::BASELINE, true);
 
         if ($baseline && ! $writes) {

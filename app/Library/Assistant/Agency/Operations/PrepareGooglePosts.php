@@ -39,6 +39,11 @@ final class PrepareGooglePosts extends AgencyOperation
         return true;
     }
 
+    public function module(): string
+    {
+        return 'gbp';
+    }
+
     public function available(Workspace $agency): bool
     {
         return $this->gbp->has('gbp_prepare_posts');

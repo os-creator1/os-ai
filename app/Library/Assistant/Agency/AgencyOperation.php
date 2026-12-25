@@ -27,6 +27,12 @@ abstract class AgencyOperation
         return false;
     }
 
+    /** A second module that must also be switched on, beyond the agency layer itself. */
+    public function module(): string
+    {
+        return 'agency';
+    }
+
     public function available(Workspace $agency): bool
     {
         return true;

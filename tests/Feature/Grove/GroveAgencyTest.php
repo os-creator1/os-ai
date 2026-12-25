@@ -189,6 +189,17 @@ class GroveAgencyTest extends TestCase
         $this->assertSame([['gbp_change_hours', ['days' => ['saturday' => [['open' => '10:00', 'close' => '14:00']]], 'client' => $this->one['clientBusiness']->uid]]], FakeGbpCatalog::$calls);
     }
 
+    public function test_a_disabled_module_takes_its_agency_operations_with_it(): void
+    {
+        $keys = fn (): array => array_column($this->getJson($this->url('operations'))->json('operations') ?? [], 'key');
+        config(['grove.disabled_modules' => ['gbp']]);
+        $this->assertContains('agency_prepare_content', $keys());
+        $this->assertNotContains('agency_prepare_google_posts', $keys());
+
+        config(['grove.disabled_modules' => ['agency']]);
+        $this->assertSame([], $keys());
+    }
+
     public function test_without_the_google_catalogue_no_google_operation_exists(): void
     {
         FakeGbpCatalog::$enabled = false;

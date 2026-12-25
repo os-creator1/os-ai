@@ -31,6 +31,11 @@ abstract class GoogleForOneClient extends AgencyOperation
         return true;
     }
 
+    public function module(): string
+    {
+        return 'gbp';
+    }
+
     public function available(Workspace $agency): bool
     {
         return $this->gbp->has($this->action());
