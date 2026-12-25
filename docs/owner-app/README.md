@@ -13,7 +13,7 @@ platform owner. It is side-loaded, never published. The customer app in `mobile/
 | Device registration | Email + password + a single-use console code (10 minutes). |
 | Session | Access token 15 min. Refresh token rotates; reuse of an old one revokes the device. Idle limit 14 days, hard limit 90 days. |
 | Revocation | From the app, from the console, or automatically on password change, admin removal or account disable. |
-| Step-up | Sensitive actions need the password again (valid 5 minutes). |
+| Step-up | Sensitive actions need the password again (valid 5 minutes). Five wrong passwords revoke the device. |
 | Changes | Server-built preview, fingerprint (stale previews are refused), idempotency key, audit row with before/after. |
 | On the phone | Refresh token only, in Android Keystore storage. Biometric or screen-lock gate on open and after 30 s away. No backup, no cleartext traffic, no secrets in the APK. |
 
@@ -31,8 +31,8 @@ In Forge, deploy `main`, then:
 php artisan migrate --force
 ```
 
-Migrations are additive: `2027_04_02_120000_create_owner_app_tables`, `2027_04_06_130000_create_workspace_service_blocks_table`,
-`2027_04_06_140000_create_voice_call_costs_table`. Confirm the Laravel **scheduler** and a **queue worker** are running
+Migrations are additive: `2027_04_02_120000_create_owner_app_tables`, `2027_04_03_100000_create_owner_notification_tables`,
+`2027_04_06_130000_create_workspace_service_blocks_table`, `2027_04_06_140000_create_voice_call_costs_table`. Confirm the Laravel **scheduler** and a **queue worker** are running
 (the scheduler ends temporary access; the queue sends announcements).
 
 ### 2. Turn it on
@@ -125,8 +125,8 @@ or `revoke` to withdraw access entirely. Changing your password also signs every
 (`call_cost_in_webhooks`; "Enable Call Cost" under the connection's webhook settings). Costs are recorded from then on;
 earlier calls cannot be filled in.
 
-Scheduled: `owner-app:sweep` (every minute), `owner-app:ingest-revenue` (every 10 minutes),
-`owner-app:probe-certificates` (daily, does nothing unless enabled).
+Scheduled: `owner-app:sweep` (every minute), `owner-app:ingest-revenue` (every 10 minutes), `owner-app:notify` and
+`owner-app:probe-uptime` (every 5 minutes), `owner-app:probe-certificates` (daily). The probes do nothing unless enabled.
 
 Rollback: set `OWNER_APP_ENABLED=false`. Active temporary grants and service switches stay as they are, so end them
 first or keep the scheduler running.
@@ -186,7 +186,11 @@ counted against your plan's included minutes for a private repository.
 
 1. **PR #896** (account deletion fix for eight SEO tables) first. This branch already contains it.
 2. **This PR (#895)**, #890, #893 and #894 can merge in any order; each section or path switches on when its module is
-   present. CI tests this branch merged with the other three.
+   present. CI tests the owner app merged with the other three.
+   **Account deletion:** #890 and #893 each add a table that the deletion guard tests must be told about. Whichever
+   branch merges after #896 needs, in the same change: `'grove_rollouts' => ['workspace_id' => 'workspaces']` in
+   `ProtectedAccountRecords::ownedByReference()` (#890), and `'business_insight_preferences.user_id'` in
+   `AccountRecordGraph::USER_OWNED` (#893). Without them two tests in `PlatformAccountDeletionTest` fail.
 3. Expected conflicts: the provider list in `config/app.php` (keep every line) between #893 and #894, and
    `ProtectedAccountRecords.php` / `AccountRecordGraph.php` with #894 (keep both sets of entries).
 
@@ -235,3 +239,20 @@ Phone alerts also need a build with Firebase and an Expo project (both free; no 
 4. In the app: More → Alerts → Alert settings → Turn on phone alerts.
 
 A lock screen shows only a fixed phrase such as "A payment failed", never a name, amount or address.
+
+## Phone checklist
+
+Use a test account of your own for anything that changes an account.
+
+1. The app opens only after your fingerprint or screen lock, and again after 30 seconds away.
+2. A screenshot is refused, and the recent-apps view shows a blank card.
+3. Overview, Accounts, Actions, Health and More open; Mocha is the default; Light and Dark switch.
+4. Nothing is hidden behind the status bar, camera cut-out or navigation bar, and the keyboard covers no field.
+5. A revenue row and a "Needs your attention" row open their records.
+6. On your test account, **Grant 7-day trial** shows the new end date, access before and after, and billing effect.
+   Confirm it: the password is asked, and Activity shows the change.
+7. **Restore standard plan permissions** and **End temporary access** undo what you did.
+8. Switch texting off for the test account, try to send from it, then switch it back on. Your own sign-in code still arrives.
+9. Draft an announcement and use **test** to your own address only.
+10. More → Registered devices → revoke this phone: the app returns to sign-in.
+11. Turn on airplane mode: figures show an error, never zeros.
