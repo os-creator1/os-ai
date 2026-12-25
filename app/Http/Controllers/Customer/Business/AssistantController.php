@@ -109,7 +109,7 @@ class AssistantController extends Controller
     public function approve(string $workspaceUid, string $businessUid, string $proposalUid): JsonResponse
     {
         $context = $this->context($workspaceUid, $businessUid);
-        $result = $this->actions->approve($context, $proposalUid);
+        $result = $this->actions->approve($context, $proposalUid, request()->string('password')->value() ?: null);
         $this->assistant->recordOutcome($context, $result);
 
         return $this->proposalResponse($context, $result);

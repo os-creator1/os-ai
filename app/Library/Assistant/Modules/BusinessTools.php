@@ -11,7 +11,7 @@ final class BusinessTools implements AssistantToolProvider
 
     public function reads(): array
     {
-        return [];
+        return [\App\Library\Assistant\Tools\Team\PlanStatusTool::class];
     }
 
     public function actions(): array

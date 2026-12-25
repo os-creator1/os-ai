@@ -18,11 +18,11 @@ final class AgencyTools implements AssistantToolProvider
 
     public function actions(): array
     {
-        return [];
+        return [\App\Library\Assistant\Tools\Team\InviteClientTool::class];
     }
 
     public function keywords(): array
     {
-        return ['client', 'clients', 'agency', 'account', 'accounts'];
+        return ['client', 'clients', 'invite', 'agency', 'account', 'accounts'];
     }
 }

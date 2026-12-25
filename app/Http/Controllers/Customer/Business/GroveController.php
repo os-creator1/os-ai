@@ -161,7 +161,7 @@ class GroveController extends Controller
 
     public function confirm(Request $request, string $workspaceUid, string $businessUid, string $actionUid): JsonResponse
     {
-        $data = $request->validate(['confirmation_token' => ['required', 'string', 'size:64']]);
+        $data = $request->validate(['confirmation_token' => ['required', 'string', 'size:64'], 'password' => ['nullable', 'string', 'max:200']]);
         $context = $this->writable($workspaceUid, $businessUid);
         $proposal = $this->actions->find($context, $actionUid) ?? abort(404);
 
@@ -169,7 +169,7 @@ class GroveController extends Controller
             return response()->json(['state' => 'token_mismatch', 'error' => ['code' => 'token_mismatch', 'message' => 'The confirmation does not match what was shown. Reload the preview.', 'retryable' => false]], 409);
         }
 
-        $result = $this->actions->approve($context, $actionUid);
+        $result = $this->actions->approve($context, $actionUid, $data['password'] ?? null);
         $next = $this->assistant->recordOutcome($context, $result);
 
         return $this->outcome($context, $result, $next);
@@ -362,6 +362,7 @@ class GroveController extends Controller
         $view = $this->presenter->proposal($proposal);
         $tool = $this->tools->action($proposal->tool_key);
         $view['confirmation_token'] = $view['canConfirm'] ? ConfirmationBinding::token($proposal) : null;
+        $view['requires_password'] = $tool instanceof \App\Library\Assistant\RequiresStepUp;
         $view['canUndo'] = $proposal->status === AssistantActionProposal::COMPLETED && $tool instanceof ReversibleAction;
 
         return $view;

@@ -51,7 +51,7 @@ final class AssistantActionService
     }
 
     /** @return array{state: string, proposal: AssistantActionProposal, message: ?string, url: ?string, transitioned: bool} */
-    public function approve(AssistantContext $context, string $uid): array
+    public function approve(AssistantContext $context, string $uid, ?string $password = null): array
     {
         $proposal = $this->find($context, $uid);
 
@@ -59,7 +59,7 @@ final class AssistantActionService
             abort(404);
         }
 
-        $claim = $this->claimForExecution($context, $proposal);
+        $claim = $this->claimForExecution($context, $proposal, $password);
 
         if ($claim['kind'] !== 'claimed') {
             return $this->view($claim['kind'] === 'replay' ? 'replayed' : ($claim['kind'] === 'busy' ? 'busy' : $claim['proposal']->status), $claim['proposal'], $claim['transitioned']);
@@ -68,17 +68,41 @@ final class AssistantActionService
         return $this->executeClaimed($context, $claim['proposal'], $claim['token'], $claim['fence']);
     }
 
+    /** Access-granting actions need the person's password again. Checked before anything is claimed or run. */
+    private function assertStepUp(AssistantContext $context, AssistantActionProposal $proposal, ?string $password): void
+    {
+        if (! $this->tools->action($proposal->tool_key) instanceof RequiresStepUp) {
+            return;
+        }
+
+        $key = 'grove-stepup:' . $context->user->id;
+        $limited = \Illuminate\Support\Facades\RateLimiter::tooManyAttempts($key, 5);
+
+        if (! $limited && $password !== null && $password !== '' && \Illuminate\Support\Facades\Hash::check($password, (string) $context->user->password)) {
+            \Illuminate\Support\Facades\RateLimiter::clear($key);
+
+            return;
+        }
+
+        if ($password !== null && $password !== '') {
+            \Illuminate\Support\Facades\RateLimiter::hit($key, 300);
+        }
+
+        abort(response()->json(['state' => 'step_up_required', 'error' => ['code' => 'step_up_required', 'retryable' => true,
+            'message' => $limited ? 'Too many incorrect attempts. Try again in a few minutes.' : 'Enter your password to confirm this.']], 403));
+    }
+
     /**
      * Phase 1 — revalidate, then take (or refuse) the lease. Public so the protocol can be exercised step by step.
      *
      * @return array{kind: string, proposal: AssistantActionProposal, token: ?string, fence: ?int, transitioned: bool}
      */
-    public function claimForExecution(AssistantContext $context, AssistantActionProposal $proposal): array
+    public function claimForExecution(AssistantContext $context, AssistantActionProposal $proposal, ?string $password = null): array
     {
         $tool = $this->tools->action($proposal->tool_key);
 
         try {
-            return DB::transaction(function () use ($proposal, $context, $tool): array {
+            return DB::transaction(function () use ($proposal, $context, $tool, $password): array {
                 $locked = AssistantActionProposal::query()->whereKey($proposal->id)->lockForUpdate()->first();
                 $out = fn (string $kind, bool $changed = false, ?string $token = null, ?int $fence = null): array => ['kind' => $kind, 'proposal' => $locked, 'token' => $token, 'fence' => $fence, 'transitioned' => $changed];
 
@@ -114,6 +138,9 @@ final class AssistantActionService
 
                     return $out('final', true);
                 }
+
+                // Only an action that could otherwise run asks for the password.
+                $this->assertStepUp($context, $locked, $password);
 
                 $token = (string) Str::uuid();
                 $fence = (int) $locked->fence + 1;
