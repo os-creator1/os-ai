@@ -1,10 +1,9 @@
 {{-- Guided setup's own checklist. Every change happens on its screens; this only shows and links. --}}
-<section class="aiw-section" aria-labelledby="aiw-setup-title" data-role="ai-home-guided-setup">
-    <div class="aiw-row">
-        <div class="aiw-row__main">
-            <h2 class="aiw-h2" id="aiw-setup-title">Finish setting up @if($guided['done'] !== [] || $guided['missing'] !== [])<span class="aiw-muted">{{ count($guided['done']) }} of {{ count($guided['done']) + count($guided['missing']) }} prepared</span>@endif</h2>
-        </div>
-        <a class="btn btn-sm btn-primary" href="{{ $guided['url'] }}">Continue setup</a>
+<section class="aiw-panel" aria-labelledby="aiw-setup-title" data-role="ai-home-guided-setup">
+    <div class="aiw-panel__head">
+        <h2 class="aiw-h2" id="aiw-setup-title">Finish setting up</h2>
+        @if($guided['done'] !== [] || $guided['missing'] !== [])<small>{{ count($guided['done']) }} of {{ count($guided['done']) + count($guided['missing']) }} prepared</small>@endif
+        <a class="aiw-btn aiw-btn--s aiw-btn--primary" href="{{ $guided['url'] }}">Continue setup</a>
     </div>
 
     @if($guided['missing'] !== [] || $guided['toSwitchOn'] !== [] || $guided['toReview'] !== [])
@@ -17,7 +16,7 @@
                             <span class="aiw-row__title">{{ $item['title'] }}</span>
                             @if($item['detail'] !== '')<span class="aiw-row__detail">{{ $item['detail'] }}</span>@endif
                         </div>
-                        @if($item['url'])<a class="btn btn-sm btn-outline-secondary" href="{{ $item['url'] }}">Open</a>@endif
+                        @if($item['url'])<a class="aiw-btn aiw-btn--s" href="{{ $item['url'] }}">Open</a>@endif
                     </li>
                 @endforeach
             @endforeach
@@ -25,7 +24,7 @@
     @endif
 
     @if($guided['done'] !== [])
-        <details class="aiw-disclosure">
+        <details class="aiw-panel__body">
             <summary>What has been set up ({{ count($guided['done']) }})</summary>
             <ul class="aiw-list">
                 @foreach($guided['done'] as $item)
@@ -39,7 +38,7 @@
     @endif
 
     @if($guided['connections'] !== [])
-        <h3 class="aiw-h2">Connections</h3>
+        <div class="aiw-panel__head"><h3 class="aiw-h2">Connections</h3></div>
         <ul class="aiw-list">
             @foreach($guided['connections'] as $connection)
                 <li class="aiw-row" data-role="aiw-connection" data-key="{{ $connection['key'] }}">
@@ -50,7 +49,7 @@
                     @if($connection['status'] === 'connected')
                         <span class="aiw-pill" data-status="completed">Connected</span>
                     @elseif($connection['url'])
-                        <a class="btn btn-sm btn-outline-secondary" href="{{ $connection['url'] }}">{{ in_array($connection['key'], ['analytics', 'search_console'], true) ? 'Open' : 'Connect' }}</a>
+                        <a class="aiw-btn aiw-btn--s" href="{{ $connection['url'] }}">{{ in_array($connection['key'], ['analytics', 'search_console'], true) ? 'Open' : 'Connect' }}</a>
                     @endif
                 </li>
             @endforeach

@@ -68,13 +68,18 @@ final class CommandRegistry
 
         return [
             // Recent commands are kept in the browser per person AND per place, so one Business's never show in another.
-            'scope' => sha1($user->uid . '|' . ($business[1] ?? 'account')),
+            'scope' => self::scope($user, $business[1] ?? null),
             'commands' => $this->unique($commands),
             'search' => $business !== null && Route::has('customer.workspaces.businesses.search')
                 ? route('customer.workspaces.businesses.search', $business, false)
                 : null,
             'assistant' => $this->assistant->forContext($context),
         ];
+    }
+
+    public static function scope(User $user, ?string $businessUid): string
+    {
+        return sha1($user->uid . '|' . ($businessUid ?? 'account'));
     }
 
     /**

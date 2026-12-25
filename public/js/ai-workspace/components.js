@@ -101,16 +101,32 @@
     };
 
     // ── multi-step plan and progress ───────────────────────────────────
-    UI.plan = function (plan, onCancel) {
+    // The engine's own state: a step is marked done only when the server says so; the current one is the first unfinished.
+    UI.plan = function (plan, onCancel, onResume) {
         var steps = (plan && plan.steps) || [];
-        var box = card('plan', plan.title || 'Plan', [el('ol', { class: 'aiw-steps' }, steps.map(function (s) {
-            return el('li', {}, [el('span', { text: s.title || s.label || s.tool }), UI.pill(s.status)]);
-        }))]);
-        var open = plan.status !== 'cancelled' && plan.status !== 'completed'
-            && steps.some(function (s) { return ['suggested', 'approval', 'authorized', 'running'].indexOf(UI.statusKey(s.status)) !== -1; });
-        if (open && onCancel) {
-            box.appendChild(el('button', { type: 'button', class: 'btn btn-sm btn-outline-secondary', text: 'Cancel remaining steps', onclick: onCancel }));
+        var over = ['cancelled', 'completed', 'failed'].indexOf(plan.status) !== -1;
+        var done = steps.filter(function (s) { return UI.statusKey(s.status) === 'completed'; }).length;
+        var current = -1;
+        if (!over) {
+            steps.some(function (s, i) { if (['completed', 'cancelled'].indexOf(UI.statusKey(s.status)) === -1) { current = i; return true; } return false; });
         }
+        var box = card('plan', null, [el('div', { class: 'aiw-card__head' }, [
+            el('p', { class: 'aiw-card__title', text: plan.title || 'Plan' }),
+            el('span', { class: 'aiw-muted', text: done + ' of ' + steps.length + ' done' }),
+            plan.status && plan.status !== 'active' ? UI.pill(plan.status) : null
+        ]), el('ol', { class: 'aiw-steps' }, steps.map(function (s, i) {
+            var key = UI.statusKey(s.status);
+            var mark = el('span', { class: 'aiw-steps__mark', 'aria-hidden': 'true' }, key === 'completed' ? [AIW.icon('check')] : [String(i + 1)]);
+            return el('li', { 'data-status': key, 'data-current': i === current ? '1' : null, 'aria-current': i === current ? 'step' : null }, [mark, el('span', { text: s.title || s.label || s.tool }), UI.pill(s.status)]);
+        }))]);
+        var foot = el('div', { class: 'aiw-card__foot' });
+        if (!over && current !== -1 && onResume && ['approval', 'running'].indexOf(UI.statusKey(steps[current].status)) === -1) {
+            foot.appendChild(el('button', { type: 'button', class: 'aiw-btn aiw-btn--s', 'data-role': 'aiw-resume', text: 'Resume this step', onclick: onResume }));
+        }
+        if (!over && current !== -1 && onCancel) {
+            foot.appendChild(el('button', { type: 'button', class: 'aiw-btn aiw-btn--s aiw-btn--quiet', text: 'Cancel remaining steps', onclick: onCancel }));
+        }
+        box.appendChild(foot);
         return box;
     };
 
@@ -140,14 +156,14 @@
         });
         if (b.recipients && b.recipients.length) { box.appendChild(el('p', {}, ['To: ' + b.recipients.join(', ')])); }
         if (editable) {
-            box.appendChild(el('button', { type: 'button', class: 'btn btn-sm btn-primary', text: 'Update preview', onclick: function () {
+            box.appendChild(el('button', { type: 'button', class: 'aiw-btn aiw-btn--s aiw-btn--primary', text: 'Update preview', onclick: function () {
                 var args = Object.assign({}, b.args || {});
                 // A text reply's draft shows as "body" but its action takes "message".
                 Object.keys(inputs).forEach(function (k) { args[k === 'body' && 'message' in args && !('body' in args) ? 'message' : k] = inputs[k].value; });
                 handlers.prepare(b.tool, args);
             } }));
         }
-        var open = link({ url: b.url, label: 'Open to review and send' }, 'btn btn-sm btn-outline-secondary');
+        var open = link({ url: b.url, label: 'Open to review and send' }, 'aiw-btn aiw-btn--s');
         if (open) { box.appendChild(open); }
         return box;
     }
@@ -161,7 +177,7 @@
             el('ol', { class: 'aiw-flow' }, (b.steps || []).map(function (s) {
                 return el('li', {}, [el('strong', { text: s.kind || 'Step' }), el('span', { text: s.label })]);
             })),
-            link({ url: b.url, label: 'Open in the builder' }, 'btn btn-sm btn-outline-secondary')
+            link({ url: b.url, label: 'Open in the builder' }, 'aiw-btn aiw-btn--s')
         ]);
     };
 
@@ -172,7 +188,7 @@
             el('div', { class: 'aiw-page' }, (b.sections || []).map(function (s) {
                 return el('section', {}, [el('strong', { text: s.heading }), el('p', { text: s.text })]);
             })),
-            link({ url: b.url, label: 'Open preview' }, 'btn btn-sm btn-outline-secondary')
+            link({ url: b.url, label: 'Open preview' }, 'aiw-btn aiw-btn--s')
         ]);
     };
 
@@ -189,7 +205,7 @@
 
     // ── connections: always the app's own connect page; a password is never asked for here ──
     UI.connect = function (b) {
-        var a = link({ url: b.url, label: b.label || 'Connect' }, 'btn btn-sm btn-primary');
+        var a = link({ url: b.url, label: b.label || 'Connect' }, 'aiw-btn aiw-btn--s aiw-btn--primary');
         return card(b.type === 'auth' ? 'authorization' : 'oauth', b.title || 'Connect your account', [
             b.body ? el('p', { text: b.body }) : null,
             bullets(b.permissions),
@@ -234,7 +250,7 @@
         var error = el('p', { class: 'aiw-error', role: 'alert' });
         box.appendChild(error);
         if (handlers && handlers.prepare) {
-            box.appendChild(el('button', { type: 'button', class: 'btn btn-sm btn-primary', text: 'Preview import', onclick: function () {
+            box.appendChild(el('button', { type: 'button', class: 'aiw-btn aiw-btn--s aiw-btn--primary', text: 'Preview import', onclick: function () {
                 var chosen = {};
                 Object.keys(selects).forEach(function (c) { if (selects[c].value) { chosen[c] = selects[c].value; } });
                 var phone = Object.keys(chosen).some(function (c) { return chosen[c] === 'phone'; });
@@ -278,10 +294,10 @@
     /** A second look before anything that contacts people, costs money or the server rates high risk. */
     UI.confirmDialog = function (preview, onYes) {
         var d = AIW.dialog(preview.title, 'aiw-confirm');
-        var yes = el('button', { type: 'button', class: 'btn btn-primary', text: preview.confirmLabel || 'Confirm', onclick: function () { d.close(); onYes(); } });
+        var yes = el('button', { type: 'button', class: 'aiw-btn aiw-btn--primary', text: preview.confirmLabel || 'Confirm', onclick: function () { d.close(); onYes(); } });
         d.appendChild(el('h2', { class: 'aiw-h2', text: preview.title }));
         changes(preview).forEach(function (c) { if (c) { d.appendChild(c); } });
-        d.appendChild(el('div', { class: 'aiw-actions' }, [el('button', { type: 'button', class: 'btn btn-outline-secondary', autofocus: true, text: 'Go back', onclick: function () { d.close(); } }), yes]));
+        d.appendChild(el('div', { class: 'aiw-actions' }, [el('button', { type: 'button', class: 'aiw-btn', autofocus: true, text: 'Go back', onclick: function () { d.close(); } }), yes]));
         d.showModal();
         return d;
     };
@@ -296,7 +312,10 @@
      * @param p        the server's preview object (GROVE §5.2; today's assistant sends the same shape without risk/undo)
      * @param actions  {confirm(p), cancel(p), undo(p)} — each returns a promise of {proposal} or {error}
      */
-    UI.proposal = function (p, actions) {
+    var WORDING = { message: 'Message', body: 'Message', subject: 'Subject' };
+
+    /** @param spec optional {tool, args}: the prepared wording can be edited, which makes a NEW preview and cancels this one. */
+    UI.proposal = function (p, actions, spec) {
         var box = card('action', p.preview.title, []);
         // (kept current so an edited draft can retire the preview it replaces)
         box.setAttribute('data-proposal', p.uid);
@@ -304,37 +323,54 @@
         function draw(current, note, isError) {
             box.textContent = '';
             box.setAttribute('data-status', UI.statusKey(current.status) || '');
-            box.appendChild(el('div', { class: 'aiw-card__head' }, [el('p', { class: 'aiw-card__title', text: current.preview.title }), UI.pill(current.status)]));
-            changes(current.preview).forEach(function (c) { if (c) { box.appendChild(c); } });
+            var preview = current.preview;
+            box.appendChild(el('div', { class: 'aiw-card__head' }, [
+                el('p', { class: 'aiw-card__title', text: preview.title }),
+                preview.cost ? el('span', { class: 'aiw-pill aiw-pill--warn', 'data-role': 'aiw-cost' }, [AIW.icon('dollar'), String(preview.cost)]) : null,
+                UI.pill(current.status)
+            ]));
+            changes(Object.assign({}, preview, { cost: null })).forEach(function (c) { if (c) { box.appendChild(c); } });
 
             var message = note || current.resultMessage || STATE_TEXT[current.status] || '';
-            var result = el('p', { class: isError || current.status === 'failed' ? 'aiw-error' : 'aiw-muted', role: 'status', text: message });
+            var result = el('p', { class: isError || current.status === 'failed' ? 'aiw-error' : (current.status === 'completed' ? 'aiw-ok' : 'aiw-muted'), role: 'status', text: message });
             if (message) { box.appendChild(result); }
 
-            var row = el('div', { class: 'aiw-actions' });
+            var row = el('div', { class: 'aiw-card__foot' });
             if (current.canConfirm) {
-                var ok = el('button', { type: 'button', class: 'btn btn-sm btn-primary', 'data-role': 'aiw-confirm', text: current.retry ? 'Try again' : (current.preview.confirmLabel || 'Confirm') });
-                var no = el('button', { type: 'button', class: 'btn btn-sm btn-outline-secondary', 'data-role': 'aiw-cancel', text: 'Cancel' });
-                var careful = current.risk === 'high' || !!current.preview.cost || !!(current.preview.recipients && current.preview.recipients.length);
+                var ok = el('button', { type: 'button', class: 'aiw-btn aiw-btn--primary', 'data-role': 'aiw-confirm' }, [AIW.icon('check'), current.retry ? 'Try again' : (preview.confirmLabel || 'Confirm')]);
+                var no = el('button', { type: 'button', class: 'aiw-btn', 'data-role': 'aiw-cancel', text: 'Cancel' });
+                var password = current.requires_password
+                    ? el('input', { type: 'password', class: 'aiw-field', autocomplete: 'current-password', placeholder: 'Your password, to confirm this', 'aria-label': 'Your password' }) : null;
+                if (password) { box.appendChild(password); }
+                var careful = current.risk === 'high' || !!preview.cost || !!(preview.recipients && preview.recipients.length);
                 var run = function (verb) {
                     ok.disabled = true; no.disabled = true;
+                    result.className = 'aiw-muted';
                     result.textContent = verb === 'confirm' ? 'Sending your approval…' : 'Cancelling…';
                     if (!result.parentNode) { box.insertBefore(result, row); }
-                    actions[verb](current).then(function (outcome) {
+                    actions[verb](current, password ? password.value : undefined).then(function (outcome) {
                         draw(outcome.proposal || current, outcome.error || outcome.note, !!outcome.error);
+                        // The next step of a plan arrives with the confirmation itself.
+                        if (outcome.followUp && box.aiwFollowUp) { box.aiwFollowUp(outcome.followUp); }
+                        if (outcome.proposal && box.aiwSettled) { box.aiwSettled(outcome.proposal); }
                     });
                 };
                 ok.addEventListener('click', function () {
-                    if (careful) { UI.confirmDialog(current.preview, function () { run('confirm'); }); } else { run('confirm'); }
+                    if (careful) { UI.confirmDialog(preview, function () { run('confirm'); }); } else { run('confirm'); }
                 });
                 no.addEventListener('click', function () { run('cancel'); });
-                row.appendChild(ok);
                 row.appendChild(no);
+                var wording = spec ? Object.keys(WORDING).filter(function (k) { return typeof spec.args[k] === 'string'; }) : [];
+                if (wording.length && actions.prepare) {
+                    row.appendChild(el('button', { type: 'button', class: 'aiw-btn', 'data-role': 'aiw-edit', onclick: function () { edit(current, wording); } }, [AIW.icon('edit'), 'Edit message']));
+                }
+                row.appendChild(el('span', { class: 'aiw-sp' }));
+                row.appendChild(ok);
             }
-            var view = link({ url: current.resultUrl, label: current.status === 'handed_off' ? 'Review it' : 'View it' }, 'btn btn-sm btn-outline-secondary');
+            var view = link({ url: current.resultUrl, label: current.status === 'handed_off' ? 'Review it' : 'View it' }, 'aiw-btn aiw-btn--s');
             if (view && (current.status === 'completed' || current.status === 'handed_off')) { row.appendChild(view); }
             if (current.canUndo && actions.undo) {
-                var undo = el('button', { type: 'button', class: 'btn btn-sm btn-outline-secondary', 'data-role': 'aiw-undo', text: 'Undo', onclick: function () {
+                var undo = el('button', { type: 'button', class: 'aiw-btn aiw-btn--s', 'data-role': 'aiw-undo', text: 'Undo', onclick: function () {
                     undo.disabled = true;
                     actions.undo(current).then(function (outcome) {
                         if (outcome.error) { draw(current, outcome.error, true); return; }
@@ -347,6 +383,39 @@
             box.appendChild(row);
         }
 
+        function edit(current, wording) {
+            var fields = {};
+            var form = el('form', { 'data-role': 'aiw-editor' }, wording.map(function (k) {
+                var id = 'aiw-' + AIW.uuid();
+                fields[k] = el(k === 'subject' ? 'input' : 'textarea', { id: id, class: 'aiw-field', rows: k === 'subject' ? null : 5 });
+                fields[k].value = spec.args[k];
+                return el('div', {}, [el('label', { class: 'aiw-label', for: id, text: WORDING[k] }), fields[k]]);
+            }));
+            var why = el('p', { class: 'aiw-error', role: 'alert' });
+            var save = el('button', { type: 'submit', class: 'aiw-btn aiw-btn--s aiw-btn--primary', text: 'Update preview' });
+            form.appendChild(why);
+            form.appendChild(el('div', { class: 'aiw-actions' }, [save, el('button', { type: 'button', class: 'aiw-btn aiw-btn--s', text: 'Keep as it was', onclick: function () { draw(current); } })]));
+            form.addEventListener('submit', function (e) {
+                e.preventDefault();
+                save.disabled = true;
+                var args = Object.assign({}, spec.args);
+                wording.forEach(function (k) { args[k] = fields[k].value; });
+                actions.prepare(spec.tool, args).then(function (res) {
+                    var next = res.body && res.body.proposal;
+                    if (!res.ok || !next) { save.disabled = false; why.textContent = AIW.serverMessage(res) || 'That could not be prepared. Nothing was changed.'; return; }
+                    // The replaced preview is cancelled first, so it can never also run.
+                    actions.cancel(current).then(function (outcome) {
+                        spec = { tool: spec.tool, args: args };
+                        box.aiwProposal = next;
+                        current = next;
+                        draw(next, outcome.proposal ? null : 'The earlier preview could not be cancelled; do not confirm it elsewhere.', !outcome.proposal);
+                    });
+                }, function () { save.disabled = false; why.textContent = "We couldn't reach MotionGrove. Nothing was changed."; });
+            });
+            box.querySelector('.aiw-card__foot').replaceWith(form);
+            fields[wording[0]].focus();
+        }
+
         draw(p);
         box.aiwProposal = p;
         box.aiwDraw = function (current, note) { box.aiwProposal = current; draw(current, note); };
@@ -357,7 +426,7 @@
         var box = card('failure', title, [el('p', { text: body })]);
         box.setAttribute('role', 'alert');
         if (onRetry) {
-            var b = el('button', { type: 'button', class: 'btn btn-sm btn-outline-secondary', 'data-role': 'aiw-retry', text: 'Try again', onclick: function () { b.disabled = true; onRetry(); } });
+            var b = el('button', { type: 'button', class: 'aiw-btn aiw-btn--s', 'data-role': 'aiw-retry', text: 'Try again', onclick: function () { b.disabled = true; onRetry(); } });
             box.appendChild(b);
         }
         return box;

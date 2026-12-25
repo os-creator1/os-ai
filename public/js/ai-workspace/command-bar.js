@@ -59,9 +59,44 @@
         return total;
     }
 
+    // Records opened lately, in this browser only, per person and per Business: the title they could already see, and its own page.
+    function opened() {
+        try { return JSON.parse(window.localStorage.getItem('aiw-opened:' + cfg.scope) || '[]'); } catch (e) { return []; }
+    }
+    function rememberRecord(label, url, hint) {
+        var safe = AIW.safeUrl(url);
+        if (!safe || !label) { return; }
+        try {
+            var list = [{ label: String(label).slice(0, 80), url: safe, hint: hint || '' }].concat(opened().filter(function (r) { return r.url !== safe; })).slice(0, MAX_RECENT);
+            window.localStorage.setItem('aiw-opened:' + cfg.scope, JSON.stringify(list));
+        } catch (e) { /* storage is optional */ }
+    }
+    if (cfg.page && cfg.page.uid && cfg.page.label) { rememberRecord(cfg.page.label, window.location.pathname, cfg.page.type.replace('_', ' ')); }
+
+    var conversations = [];
+    function loadConversations() {
+        if (!AIW.api) { return; }
+        AIW.api.history().then(function (res) {
+            conversations = ((res.ok && res.body && res.body.conversations) || []).slice(0, 4).map(function (c) { return { label: c.title, conversation: c.uid }; });
+            if (dialog && data) { draw(); }
+        }, function () { /* the rest of the list still works */ });
+    }
+
+    var ICONS = [[/inbox|conversation|message|repl/, 'msg'], [/calendar|appointment|booking/, 'cal'], [/pipeline|opportunit/, 'opp'], [/contact|client|people|team/, 'users'], [/automation|workflow/, 'auto'], [/website|page/, 'web'], [/seo|google|analytics|report|ads/, 'seo'], [/setting/, 'gear'], [/pay|invoice|contract|revenue|package|product/, 'dollar'], [/import|file|form|document/, 'file'], [/home/, 'home']];
+    function iconFor(item, section) {
+        if (section === 'Ask Grove' || section === 'On this page') { return 'spark'; }
+        if (item.conversation) { return 'msg'; }
+        if (section === 'Create') { return 'plus'; }
+        var t = item.label.toLowerCase();
+        for (var i = 0; i < ICONS.length; i++) { if (ICONS[i][0].test(t)) { return ICONS[i][1]; } }
+        return 'right';
+    }
+
     function run(item) {
         if (item.id) { remember(item.id); }
+        if (item.record) { rememberRecord(item.label, item.url, item.hint); }
         dialog.close();
+        if (item.conversation) { AIW.openConversation(item.conversation); return; }
         if (item.ask !== undefined) { AIW.ask(item.ask, { send: !!item.send, context: cfg.page }); return; }
         if (item.post) { AIW.post(item.post.url, item.post.fields); return; }
         var url = AIW.safeUrl(item.url);
@@ -70,13 +105,13 @@
 
     function build() {
         dialog = AIW.dialog('Search and commands', 'aiw-palette');
-        var input = el('input', { type: 'search', class: 'aiw-palette__input', role: 'combobox', 'aria-expanded': 'true', 'aria-controls': 'aiw-palette-list', 'aria-autocomplete': 'list', 'aria-label': 'Search pages, people, settings and actions', placeholder: cfg.assistant ? 'Search, run a command, or ask Grove…' : 'Search or run a command…', autocomplete: 'off', autofocus: true });
+        var input = el('input', { type: 'search', class: 'aiw-palette__input', role: 'combobox', 'aria-expanded': 'true', 'aria-controls': 'aiw-palette-list', 'aria-autocomplete': 'list', 'aria-label': 'Search pages, people, settings and actions', placeholder: cfg.assistant ? 'Search, jump to a page, or ask Grove to do something' : 'Search or jump to a page', autocomplete: 'off', autofocus: true });
         var list = el('div', { id: 'aiw-palette-list', class: 'aiw-palette__list', role: 'listbox', 'aria-label': 'Results' });
         var status = el('p', { class: 'aiw-muted aiw-palette__status', role: 'status' });
         dialog.appendChild(input);
         dialog.appendChild(list);
         dialog.appendChild(status);
-        dialog.appendChild(el('p', { class: 'aiw-palette__keys aiw-muted', text: '↑ ↓ to move · Enter to open · Esc to close' }));
+        dialog.appendChild(el('p', { class: 'aiw-palette__keys' }, [el('span', { text: '↑↓ to move · Enter to run · Esc to close' }), cfg.assistant ? el('span', { text: 'Type a request to ask the assistant' }) : null]));
 
         parts = { input: input, list: list, status: status, items: [], active: 0, records: [], timer: null, controller: null };
 
@@ -123,7 +158,12 @@
             var byId = {};
             data.commands.forEach(function (c) { byId[c.id] = c; });
             var recent = recentIds().map(function (id) { return byId[id]; }).filter(Boolean);
-            var out = recent.length ? [['Recent', recent]] : [];
+            var out = [];
+            if (cfg.assistant && cfg.page) { out.push(['On this page', cfg.page.prompts.map(function (p) { return { label: p, ask: p }; })]); }
+            if (recent.length) { out.push(['Recently used', recent]); }
+            var records = opened().map(function (r) { return { label: r.label, hint: r.hint, url: r.url }; });
+            if (records.length) { out.push(['Recently opened', records]); }
+            if (conversations.length) { out.push(['Recent conversations', conversations]); }
             var create = data.commands.filter(function (c) { return c.group === 'Create'; });
             var pages = data.commands.filter(function (c) { return c.group === 'Go to'; });
             var switches = data.commands.filter(function (c) { return c.group === 'Switch'; });
@@ -143,6 +183,8 @@
         // A sentence is a request; a word or two is usually a place or a person, so Ask goes last.
         if (ask && words.length > 3) { result.push(ask); ask = null; }
         if (matched.length) { result.push(['Commands', matched]); }
+        var talks = conversations.filter(function (c) { return c.label.toLowerCase().indexOf(q.toLowerCase()) !== -1; });
+        if (talks.length) { result.push(['Recent conversations', talks]); }
         parts.records.forEach(function (group) { result.push(group); });
         if (ask) { result.push(ask); }
         return result;
@@ -160,7 +202,7 @@
                     role: 'option', id: 'aiw-option-' + index, class: 'aiw-palette__item', 'aria-selected': 'false',
                     onclick: function () { run(item); },
                     onmousemove: function () { if (parts.active !== index) { parts.active = index; highlight(); } }
-                }, [el('span', { text: item.label }), el('span', { class: 'aiw-muted', text: item.hint || (section[0] === 'Commands' || section[0] === 'Recent' ? item.group : '') })]));
+                }, [AIW.icon(iconFor(item, section[0])), el('span', { text: item.label }), el('small', { text: item.hint || (section[0] === 'Commands' || section[0] === 'Recently used' ? item.group || '' : '') })]));
             });
             parts.list.appendChild(group);
         });
@@ -184,7 +226,7 @@
                 parts.status.textContent = res.ok ? '' : 'Records could not be searched.';
                 var results = (res.ok && res.body && res.body.results) || {};
                 parts.records = Object.keys(RECORD_GROUPS).filter(function (k) { return results[k] && results[k].length; }).map(function (k) {
-                    return [RECORD_GROUPS[k], results[k].map(function (r) { return { label: r.title, hint: r.subtitle, url: r.url }; })];
+                    return [RECORD_GROUPS[k], results[k].map(function (r) { return { label: r.title, hint: r.subtitle, url: r.url, record: true }; })];
                 });
                 draw();
             }, function (e) {
@@ -193,10 +235,12 @@
         }, 250);
     }
 
-    function open() {
+    function open(prefill) {
         if (dialog) { return; }
         build();
         dialog.showModal();
+        parts.input.value = typeof prefill === 'string' ? prefill : '';
+        loadConversations();
         parts.input.focus();
         parts.status.textContent = data ? '' : 'Loading…';
         draw();
@@ -221,9 +265,28 @@
         if (dialog) { dialog.close(); } else { open(); }
     });
 
+    // The workspace frame's own controls (the design's sidebar, phone header and tabs).
+    function menu(force) {
+        var side = document.getElementById('aiw-side');
+        if (!side) { return; }
+        var on = typeof force === 'boolean' ? force : !side.classList.contains('is-open');
+        side.classList.toggle('is-open', on);
+        var scrim = document.querySelector('.aiw-scrim');
+        if (scrim) { scrim.hidden = !on; }
+        var toggle = document.querySelector('.aiw-mtop [data-aiw-menu]');
+        if (toggle) { toggle.setAttribute('aria-expanded', on ? 'true' : 'false'); }
+        if (on) { side.querySelector('a, button').focus(); }
+    }
+
     document.addEventListener('click', function (e) {
-        if (e.target.closest && e.target.closest('[data-command-bar-open]')) { open(); }
+        if (!e.target.closest) { return; }
+        if (e.target.closest('[data-command-bar-open], [data-aiw-palette]')) { open(); }
+        if (e.target.closest('[data-aiw-switch]')) { menu(false); open('switch'); }
+        if (e.target.closest('[data-aiw-menu]')) { menu(); }
+        if (e.target.closest('[data-aiw-new]')) { menu(false); if (AIW.newChat) { AIW.newChat(); } }
+        if (e.target.closest('.aiw-side [data-open-conversation]')) { menu(false); }
     });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { menu(false); } });
 
     if (mac) {
         var kbd = document.querySelector('[data-role="aiw-kbd"]');

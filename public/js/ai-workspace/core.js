@@ -97,3 +97,17 @@
         return d;
     };
 })();
+
+/* One icon set, defined once in the page (ai-workspace/_icons.blade.php). Only fixed names are ever passed. */
+window.AIW.icon = function (name) {
+    'use strict';
+    var ns = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(ns, 'svg');
+    var use = document.createElementNS(ns, 'use');
+    svg.setAttribute('class', 'aiw-i');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('focusable', 'false');
+    use.setAttribute('href', '#aiw-i-' + name);
+    svg.appendChild(use);
+    return svg;
+};

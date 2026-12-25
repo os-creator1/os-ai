@@ -1,7 +1,8 @@
 /*
  * AI Home — Business Intelligence. When that module is installed and on, its stored findings replace the
  * plain recommendation list. Its own routes decide who may see them: anything but a good answer leaves
- * the list Home already rendered exactly as it was. Nothing here is computed or generated in the browser.
+ * the list Home already rendered exactly as it was. Whether something can be prepared is the server's
+ * answer (action.proposal); nothing is decided or computed here.
  */
 (function () {
     'use strict';
@@ -18,7 +19,7 @@
             line = el('p', { 'data-role': 'aiw-insight-note', role: 'status' });
             mount.appendChild(line);
         }
-        line.className = isError ? 'aiw-error' : 'aiw-muted';
+        line.className = 'aiw-panel__body m-0 ' + (isError ? 'aiw-error' : 'aiw-muted');
         line.textContent = text;
     }
 
@@ -26,73 +27,111 @@
         return value ? el('div', {}, [el('dt', { text: label }), el('dd', { text: value })]) : null;
     }
 
-    function change(item, verb, body, done, buttons) {
+    function button(cls, text, onclick) { return el('button', { type: 'button', class: 'aiw-btn aiw-btn--s ' + cls, onclick: onclick }, [text]); }
+
+    function change(item, verb, body, done, card) {
+        var buttons = Array.prototype.slice.call(card.querySelectorAll('button'));
         buttons.forEach(function (b) { b.disabled = true; });
+        var failed = function (why) { buttons.forEach(function (b) { b.disabled = false; }); note(why, true); };
         AIW.request(base + '/' + encodeURIComponent(item.id) + '/' + verb, { method: 'POST', body: body || {} }).then(function (res) {
-            if (!res.ok) {
-                buttons.forEach(function (b) { b.disabled = false; });
-                note(AIW.serverMessage(res) || 'That could not be changed. Nothing happened.', true);
-                return;
-            }
+            if (!res.ok) { failed(AIW.serverMessage(res) || 'That could not be changed. Nothing happened.'); return; }
             load(done);
-        }, function () {
-            buttons.forEach(function (b) { b.disabled = false; });
-            note("We couldn't reach MotionGrove. Nothing was changed.", true);
-        });
+        }, function () { failed("We couldn't reach MotionGrove. Nothing was changed."); });
     }
 
-    function card(item) {
-        var buttons = [];
-        function button(text, onclick) {
-            var b = el('button', { type: 'button', class: 'btn btn-sm btn-link', text: text, onclick: onclick });
-            buttons.push(b);
-            return b;
-        }
-        var days = el('select', { class: 'form-select form-select-sm aiw-snooze', 'aria-label': 'Snooze for' },
+    /** Prepare through the engine: it builds the preview, checks permission and waits for confirmation. */
+    function prepare(proposal, control, slot) {
+        control.disabled = true;
+        slot.textContent = '';
+        slot.appendChild(el('span', { class: 'aiw-muted', role: 'status', text: 'Preparing…' }));
+        var failed = function (why) { control.disabled = false; slot.textContent = ''; slot.appendChild(el('p', { class: 'aiw-error', role: 'alert', text: why })); };
+        AIW.api.prepare(proposal.tool, proposal.args).then(function (res) {
+            var preview = res.body && res.body.proposal;
+            if (!res.ok || !preview) { failed(AIW.serverMessage(res) || 'That could not be prepared. Nothing was changed.'); return; }
+            slot.textContent = '';
+            slot.appendChild(AIW.ui.proposal(preview, AIW.api, proposal));
+        }, function () { failed("We couldn't reach MotionGrove. Nothing was changed."); });
+    }
+
+    function affected(item, control, slot) {
+        control.disabled = true;
+        AIW.request(base + '/' + encodeURIComponent(item.id)).then(function (res) {
+            var rows = (res.ok && res.body && res.body.affected_records) || [];
+            slot.textContent = '';
+            if (!rows.length) { slot.appendChild(el('p', { class: 'aiw-muted', text: res.ok ? 'No individual records to list.' : "The records couldn't be loaded." })); return; }
+            slot.appendChild(el('ul', { class: 'aiw-records' }, rows.map(function (r) {
+                var url = AIW.safeUrl(r.url);
+                return el('li', {}, [url ? el('a', { href: url, text: r.label }) : el('span', { text: r.label })]);
+            })));
+        }, function () { control.disabled = false; });
+    }
+
+    function card(item, index) {
+        var proposal = item.action && item.action.proposal;
+        var open = item.action && AIW.safeUrl(item.action.url);
+        var impact = item.impact || {};
+        var prepared = el('div', { class: 'aiw-rec__prepared' });
+        var who = el('div');
+        var days = el('select', { class: 'aiw-field', 'aria-label': 'Snooze for', style: 'width:auto' },
             [[1, '1 day'], [3, '3 days'], [7, '1 week'], [30, '30 days']].map(function (d) { return el('option', { value: d[0], text: d[1] }); }));
         days.value = '7';
-        var open = item.action && AIW.safeUrl(item.action.url);
-        var detail = AIW.safeUrl(item.detail_url);
-        var impact = item.impact || {};
+        var node;
 
-        return el('li', { class: 'aiw-row aiw-insight', 'data-role': 'aiw-insight', 'data-severity': item.severity }, [
-            el('div', { class: 'aiw-row__main' }, [
-                el('span', { class: 'aiw-muted', text: [item.category_label, item.urgency, item.location].filter(Boolean).join(' · ') }),
-                el('span', { class: 'aiw-row__title', text: item.headline || item.title }),
-                el('span', { class: 'aiw-row__detail', text: item.explanation }),
+        var first = null;
+        if (proposal && AIW.api && AIW.api.prepare) {
+            first = el('button', { type: 'button', class: 'aiw-btn aiw-btn--s aiw-btn--primary', 'data-role': 'aiw-prepare' }, [AIW.icon('spark'), proposal.label]);
+            first.addEventListener('click', function () { prepare(proposal, first, prepared); });
+        } else if (open) {
+            first = el('a', { class: 'aiw-btn aiw-btn--s aiw-btn--primary', href: open, text: item.action.label || 'Open' });
+        }
+        var whoButton = button('', 'See who’s affected', function () { affected(item, whoButton, who); });
+
+        node = el('li', { class: 'aiw-rec', 'data-role': 'aiw-insight', 'data-severity': item.severity }, [
+            el('span', { class: 'aiw-rec__n', text: String(index + 1) }),
+            el('div', {}, [
+                el('span', { class: 'aiw-rec__meta', text: [item.category_label, item.urgency, item.location, impact.amount].filter(Boolean).join(' · ') }),
+                el('span', { class: 'aiw-rec__title', text: item.headline || item.title }),
+                el('p', { class: 'aiw-rec__detail', text: item.explanation }),
                 el('details', {}, [
-                    el('summary', { text: 'Why this is suggested' }),
+                    el('summary', { text: 'Evidence and options' }),
                     el('dl', { class: 'aiw-pairs' }, [
                         figure('Evidence', item.evidence && item.evidence.summary),
                         figure('Period', item.date_range && item.date_range.label),
+                        figure(item.baseline ? item.baseline.label : '', item.baseline && item.baseline.value),
                         figure('Estimated value', impact.amount),
                         figure('About that estimate', impact.assumption),
                         figure('What to expect', impact.expected),
                         figure('Confidence', item.confidence)
                     ]),
-                    detail ? el('a', { href: detail, text: 'See the records' }) : null
+                    el('div', { class: 'aiw-actions' }, [
+                        whoButton,
+                        button('', 'Mark as handled', function () { change(item, 'resolve', {}, 'Marked as handled.', node); }),
+                        button('', 'Dismiss', function () { change(item, 'dismiss', {}, 'Dismissed.', node); }),
+                        days,
+                        button('', 'Snooze', function () { change(item, 'snooze', { days: Number(days.value) }, 'Snoozed.', node); })
+                    ]),
+                    who
                 ]),
                 el('div', { class: 'aiw-actions' }, [
-                    open ? el('a', { class: 'btn btn-sm btn-primary', href: open, text: item.action.label || 'Open' }) : null,
-                    el('button', { type: 'button', class: 'btn btn-sm btn-outline-secondary', 'data-ask-grove': 'Help me act on this: ' + (item.headline || item.title), text: 'Ask Grove' }),
-                    button('Done', function () { change(item, 'resolve', {}, 'Marked as handled.', buttons); }),
-                    button('Dismiss', function () { change(item, 'dismiss', {}, 'Dismissed.', buttons); }),
-                    days,
-                    button('Snooze', function () { change(item, 'snooze', { days: Number(days.value) }, 'Snoozed.', buttons); })
-                ])
+                    first,
+                    el('button', { type: 'button', class: 'aiw-btn aiw-btn--s aiw-btn--quiet', 'data-ask-grove': 'Help me act on this: ' + (item.headline || item.title), text: 'Ask about it' }),
+                    button('aiw-btn--quiet', 'Not now', function () { change(item, 'snooze', { days: 1 }, 'Hidden until tomorrow.', node); })
+                ]),
+                prepared
             ])
         ]);
+        return node;
     }
 
     function load(done) {
         return AIW.request(mount.getAttribute('data-insights-feed') + '?limit=5').then(function (res) {
             if (!res.ok || !res.body || !res.body.insights) { return false; }
-            var heading = mount.querySelector('h2');
+            var head = mount.firstElementChild;
             mount.textContent = '';
-            mount.appendChild(heading);
+            mount.appendChild(head);
             mount.appendChild(res.body.insights.length
                 ? el('ol', { class: 'aiw-list' }, res.body.insights.map(card))
-                : el('p', { class: 'aiw-empty', text: 'Nothing needs your attention right now.' }));
+                : el('p', { class: 'aiw-empty' }, [AIW.icon('check'), el('strong', { text: 'You’re all caught up' }), 'Nothing needs your attention right now.']));
             if (done) { note(done); }
             return true;
         }, function () { return false; });
@@ -104,28 +143,8 @@
         AIW.request(mount.getAttribute('data-insights-briefing')).then(function (res) {
             var lines = (res.ok && res.body && res.body.lines) || [];
             if (!lines.length) { return; }
-            briefing.appendChild(el('ul', { class: 'aiw-bullets' }, lines.map(function (l) { return el('li', { text: l.text }); })));
+            briefing.appendChild(el('ul', {}, lines.map(function (l) { return el('li', { text: l.text }); })));
             briefing.hidden = false;
         });
-    });
-})();
-
-/* Agency AI Home: the question buttons narrow the client table that is already on the page. No request is made. */
-(function () {
-    'use strict';
-
-    var root = document.querySelector('[data-role="ai-agency-home"]');
-    if (!root) { return; }
-    root.addEventListener('click', function (e) {
-        var chip = e.target.closest ? e.target.closest('[data-client-filter]') : null;
-        if (!chip) { return; }
-        var key = chip.getAttribute('data-client-filter');
-        var shown = 0;
-        root.querySelectorAll('[data-client-filter]').forEach(function (b) { b.setAttribute('aria-pressed', b === chip ? 'true' : 'false'); });
-        root.querySelectorAll('[data-role="ai-agency-clients"] tbody tr').forEach(function (row) {
-            row.hidden = key !== 'all' && row.getAttribute('data-' + key) !== '1';
-            if (!row.hidden) { shown++; }
-        });
-        root.querySelector('[data-role="ai-agency-none"]').hidden = shown > 0;
     });
 })();

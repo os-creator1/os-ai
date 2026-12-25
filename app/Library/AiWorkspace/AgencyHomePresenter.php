@@ -32,6 +32,7 @@ final class AgencyHomePresenter
         private readonly AgencyClientRelationshipManager $relationships,
         private readonly AgencyClientPortfolio $portfolio,
         private readonly DashboardStatusReader $statuses,
+        private readonly SidebarNavigation $sidebar,
     ) {
     }
 
@@ -79,6 +80,7 @@ final class AgencyHomePresenter
             $attention = array_merge($attention, $insight['top'] ?? []);
 
             $rows[] = [
+                'uid' => $client->uid,
                 'name' => $client->name,
                 'openUrl' => $client->isSelectable() && Route::has('customer.workspaces.clients.view-as')
                     ? route('customer.workspaces.clients.view-as', [$agency->uid, $client->workspaceUid], false)
@@ -96,6 +98,9 @@ final class AgencyHomePresenter
         usort($rows, fn (array $a, array $b): int => [count($b['attention']) + ($b['approvals'] ?? 0), $a['name']] <=> [count($a['attention']) + ($a['approvals'] ?? 0), $b['name']]);
 
         return [
+            'nav' => $this->sidebar->for($context, $user),
+            'business' => ['name' => (string) $agency->name, 'place' => 'Agency account', 'initials' => SidebarNavigation::initials((string) $agency->name)],
+            'grove' => $this->grove($agency),
             'heading' => $agency->name,
             'userName' => trim((string) $user->first_name),
             'rows' => $rows,
@@ -114,6 +119,16 @@ final class AgencyHomePresenter
             'capacity' => $dashboard->band(DashboardSnapshot::BAND_CAPACITY),
             'account' => $dashboard->band(DashboardSnapshot::BAND_ACCOUNT),
         ];
+    }
+
+    /** Session 1's agency API, when it is installed and switched on. Every call is authorized there again. */
+    private function grove(Workspace $agency): ?string
+    {
+        $route = 'customer.workspaces.agency.grove.operations';
+
+        return Route::has($route) && config('grove.api_enabled')
+            ? preg_replace('#/operations$#', '', route($route, [$agency->uid], false))
+            : null;
     }
 
     /** The same authority and eligibility the agency's own screens require. */

@@ -9,7 +9,6 @@ use App\Library\Dashboard\DashboardSnapshot;
 use App\Library\Dashboard\Home\HomeActionRouter;
 use App\Library\Dashboard\Home\HomeBookingReader;
 use App\Library\Navigation\CustomerContext;
-use App\Library\Navigation\CustomerMenuBuilder;
 use App\Library\Navigation\CustomerShellComposer;
 use App\Models\Business;
 use App\Models\User;
@@ -28,14 +27,15 @@ final class AiHomePresenter
 {
     public const MAX_RECOMMENDATIONS = 5;
 
+
     public function __construct(
         private readonly CustomerShellComposer $shell,
-        private readonly CustomerMenuBuilder $menu,
         private readonly HomeActionRouter $router,
         private readonly HomeBookingReader $booking,
         private readonly AssistantService $conversations,
         private readonly AssistantToolRegistry $tools,
         private readonly AssistantEndpoints $endpoints,
+        private readonly SidebarNavigation $sidebar,
     ) {
     }
 
@@ -74,7 +74,8 @@ final class AiHomePresenter
             'activity' => array_slice($home['activity'], 0, 6),
             'activityFailed' => $dashboard->failed(DashboardSnapshot::BAND_RECENT_WORK),
             'conversations' => $this->recentConversations($assistant),
-            'modules' => $this->modules($context, $user),
+            'nav' => $this->sidebar->for($context, $user),
+            'business' => $this->business($assistant),
             'onboarding' => $this->onboarding($assistant, $home),
             'billing' => $dashboard->band(DashboardSnapshot::BAND_BILLING_EXCEPTION),
         ];
@@ -169,7 +170,7 @@ final class AiHomePresenter
     private function recentConversations(AssistantContext $context): array
     {
         try {
-            return array_slice($this->conversations->history($context)['conversations'], 0, 4);
+            return array_slice($this->conversations->history($context)['conversations'], 0, 8);
         } catch (Throwable $e) {
             report($e);
 
@@ -177,13 +178,17 @@ final class AiHomePresenter
         }
     }
 
-    /** The sidebar's own top-level entries: quick access never offers more than the menu does. */
-    private function modules(CustomerContext $context, User $user): array
+    /** @return array{name: string, place: ?string, initials: string} */
+    private function business(AssistantContext $context): array
     {
-        return array_values(array_filter(
-            $this->menu->build($context, $user, $this->shell->currentMenuEntitlements($context)),
-            fn ($item): bool => ! $item->header && $item->key !== 'home' && ($item->url !== null || $item->children !== [])
-        ));
+        $name = trim((string) $context->business->name);
+        $place = implode(', ', array_filter([$context->business->city ?? null, $context->business->state ?? null]));
+
+        return [
+            'name' => $name,
+            'place' => $place === '' ? null : $place,
+            'initials' => SidebarNavigation::initials($name),
+        ];
     }
 
     /** @return array{view: string, data: array<string, mixed>}|null */
