@@ -154,7 +154,10 @@ calls, ad budgets and new campaigns, anything in another business.
 
 - Multi-step plans advance only from a chat conversation; `POST /actions` prepares one action at a time.
 - There is no mobile (Sanctum) route for the Grove API, and no screen for the agency endpoints.
-- #891 must append `follow_up` to show a plan's next step, pass `context`, and use `progress` and the agency endpoints.
+- #891 handles `follow_up` and the password field on the confirm card. It still does not pass `context`, and there is
+  no screen for the agency endpoints.
+- A contact export stays downloadable for its 24 hours even if the person loses access to one of its Locations.
+- An email whose send fails after confirmation says so in its result, but the proposal still reads `completed`.
 - The `gbp` catalogue, owner-app interpreter, insight and onboarding links work only once their PRs merge.
 - Access-granting actions need a `password` field on the confirm request; a client that does not send it gets 403 `step_up_required`.
 - "Remember" through chat and the other assistant-only paths need the included AI; the API does not.

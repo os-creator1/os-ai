@@ -372,7 +372,8 @@ php artisan grove:rollout resume
 ```
 
 It is checked at discovery, direct reads, model-named tools, preview and execution, so a prepared action stops
-too. Migrations: `2027_03_25_142301` (conversations, plans, memory, files), `…142302` (rollouts),
+too. Account deletion removes an account's rollout rows and its uploaded and exported files.
+Migrations: `2027_03_25_142301` (conversations, plans, memory, files), `…142302` (rollouts),
 `…142303` (agency proposals), `…142304` (saved segments).
 
 Model, price and budget settings stay in `config/ai.php`; this PR changes no model names (see PR #888).
