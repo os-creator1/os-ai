@@ -94,6 +94,7 @@ class RecommendationActions
             $type === 'leads.duplicate_contacts:v1' => $this->duplicates($run),
             in_array($type, self::WEBSITE, true) => $this->website($run, $type),
             in_array($type, self::AUTOMATIONS, true) => $this->automations($run, $type, $uids),
+            $type === 'automations.missing_followup:v1' => $this->followUpAutomation($run),
             $type === 'events.rebook_last_year:v1' => $this->rebook($run, $uids),
             $type === 'events.missing_venue:v1' => $this->missingVenue($run, $uids),
             default => $this->single($run, $type, $evidence),
@@ -467,7 +468,27 @@ class RecommendationActions
         return ['items' => $items, 'notes' => ['Asking the customer is prepared here; record the answer on the deal.']];
     }
 
-    /** Recommendations with one action for the whole finding (promotions, a new automation). */
+    /** A new-lead follow-up, built as a draft with its steps written out. It is never switched on from here. */
+    private function followUpAutomation(PlanRequest $run): array
+    {
+        $name = trim((string) $run->business->name);
+
+        return ['items' => [$this->item('new-lead-follow-up', 'New lead follow-up', [
+            'Starts when' => 'A new opportunity is created',
+            'Steps' => 'Wait 5 minutes, send a text, wait 2 days, send one more text',
+        ], null, [$this->action($run, 'build_automation', 'Prepare draft automation', 'draft', [
+            'name' => 'New lead follow-up',
+            'trigger' => 'opportunity_created',
+            'steps' => [
+                ['type' => 'wait', 'minutes' => 5],
+                ['type' => 'send_sms', 'message' => 'Hi, thanks for your enquiry to ' . $name . '. When is your date, and what are you looking for?'],
+                ['type' => 'wait', 'days' => 2],
+                ['type' => 'send_sms', 'message' => 'Just checking you got our last message. Would you like us to check your date?'],
+            ],
+        ])])], 'notes' => ['The draft stays switched off until you publish it in the automation builder.']];
+    }
+
+    /** Recommendations with one action for the whole finding (promotions). */
     private function single(PlanRequest $run, string $type, array $evidence): array
     {
         $proposal = $this->actions->for($run->business, (int) $run->user->id, $type, $evidence);
@@ -646,7 +667,7 @@ class RecommendationActions
         return $first === '' || preg_match('/^[\d+()\-]+$/', $first) === 1 ? 'Hi,' : 'Hi ' . mb_substr($first, 0, 30) . ',';
     }
 
-    private function digits(?string $value): string
+    private function digits(mixed $value): string
     {
         return (string) preg_replace('/\D+/', '', (string) $value);
     }
