@@ -196,6 +196,14 @@ No AI or provider calls, so no usage cost. Database: three small tables and one
 report job per active Business per day. The optional probe sends one `HEAD` per
 published website every 15 minutes (batch of 200).
 
+## Which dates count as available
+
+A date is offered for a promotion only when someone recorded as bookable can
+work it: weekly hours or that date's own hours, less time off and busy time in
+an active Google or Microsoft calendar, on a weekday the business has worked,
+with no appointment booked and room left for another event. With no working
+hours recorded, no dates are claimed.
+
 ## Every check and the action it offers
 
 **Real action** changes or sends something when confirmed; **draft** saves or
