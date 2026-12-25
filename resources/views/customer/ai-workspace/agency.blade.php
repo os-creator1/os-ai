@@ -87,7 +87,7 @@
     <div class="aiw-grid">
         <section class="aiw-panel" aria-labelledby="aiw-bulk-title">
             <div class="aiw-panel__head"><h2 class="aiw-h2" id="aiw-bulk-title">Approvals and agency screens</h2></div>
-            @foreach(['approvals' => 'Review pending approvals', 'posts' => 'Google posts queue', 'seo' => 'Agency SEO overview', 'clients' => 'Manage client accounts'] as $key => $label)
+            @foreach(['approvals' => 'Review pending approvals', 'posts' => 'Google posts queue', 'seo' => 'Agency SEO overview', 'clients' => 'Manage client accounts', 'setup' => "Finish a client's setup"] as $key => $label)
                 @isset($ai['links'][$key])<div class="aiw-row"><a class="aiw-row__title" href="{{ $ai['links'][$key] }}">{{ $label }}</a><span></span></div>@endisset
             @endforeach
         </section>

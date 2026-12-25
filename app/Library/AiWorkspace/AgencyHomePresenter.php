@@ -235,8 +235,9 @@ final class AgencyHomePresenter
             'posts' => 'customer.workspaces.agency.seo.gbp',
             'seo' => 'customer.workspaces.agency.seo.index',
             'clients' => 'customer.workspaces.clients.index',
+            'setup' => 'customer.guided-setup.agency.index',
         ] as $key => $name) {
-            if (Route::has($name)) {
+            if (Route::has($name) && ($key !== 'setup' || config('guided_setup.enabled'))) {
                 $out[$key] = route($name, [$agency->uid], false);
             }
         }

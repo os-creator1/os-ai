@@ -66,7 +66,7 @@ svg.aiw-i { width: 18px; height: 18px; flex: none; fill: none; stroke: currentCo
 .aiw-pill[data-status="authorized"], .aiw-pill[data-status="running"], .aiw-pill--info { background: var(--aiw-blubg); color: var(--aiw-blu); }
 .aiw-pill[data-status="completed"], .aiw-pill--good { background: var(--aiw-grnbg); color: var(--aiw-grn); }
 .aiw-pill[data-status="failed"], .aiw-pill--bad { background: var(--aiw-redbg); color: var(--aiw-redd); }
-.aiw-field, .aiw-chat .form-control, .aiw-chat .form-select, .aiw-dialog .form-control { width: 100%; border: 1px solid var(--aiw-line); border-radius: 10px; background: var(--aiw-card2); color: var(--aiw-ink); padding: 8px 12px; font-size: 15px; }
+.aiw-field, .aiw-chat .form-control, .aiw-chat .form-select, .aiw-dialog .form-control { width: 100%; border: 1px solid var(--aiw-line); border-radius: 10px; background-color: var(--aiw-card2); color: var(--aiw-ink); padding: 8px 12px; font-size: 15px; }
 .aiw-banner { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0; padding: 11px 14px; border-radius: 12px; font-size: 14px; background: var(--aiw-redbg); color: var(--aiw-redd); }
 .aiw-banner > span { flex: 1 1 200px; }
 .aiw-banner[hidden] { display: none; }
@@ -103,7 +103,7 @@ body:has(.aiw-app) .header-navbar .dropdown-user .user-nav { position: absolute;
 body:has(.aiw-app) .header-navbar .aiw-topbar-btn { height: 36px; width: 280px; max-width: 30vw; justify-content: flex-start; border: 1px solid var(--aiw-line); border-radius: 10px; background: var(--aiw-card); color: var(--aiw-mute); }
 body:has(.aiw-app) .header-navbar .aiw-topbar-kbd { margin-left: auto; border: 1px solid var(--aiw-line); border-radius: 5px; padding: 0 5px; }
 body:has(.aiw-app) .header-navbar .aiw-topbar-label { display: inline; }
-body:has(.aiw-app.is-chatting) .header-navbar .aiw-topbar-btn { width: 190px; }
+@media (min-width: 1200px) { body:has(.aiw-app.is-chatting) .header-navbar .aiw-topbar-btn { width: 190px; } }
 
 .aiw-side { position: fixed; top: 0; bottom: 0; left: 0; z-index: 1035; width: 256px; display: flex; flex-direction: column; gap: 12px; padding: 14px 10px; background: var(--aiw-side); border-right: 1px solid var(--aiw-line); overflow-y: auto; overscroll-behavior: contain; }
 .aiw-side__logo { display: flex; align-items: center; gap: 10px; padding: 2px 6px; font-weight: 800; font-size: 16px; letter-spacing: -.02em; }
@@ -248,8 +248,8 @@ button.aiw-row:hover { background: var(--aiw-card2); }
 .aiw-links, .aiw-records, .aiw-steps { list-style: none; margin: 0; padding: 0; }
 .aiw-links { display: flex; flex-wrap: wrap; gap: 12px; font-weight: 600; font-size: 14px; }
 .aiw-links a, .aiw-card a:not(.aiw-btn) { color: var(--aiw-redd); }
-.aiw-records li, .aiw-steps li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid var(--aiw-line2); }
-.aiw-records li:first-child, .aiw-steps li:first-child { border-top: 0; }
+.aiw-records > li, .aiw-steps > li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid var(--aiw-line2); }
+.aiw-records > li:first-child, .aiw-steps > li:first-child { border-top: 0; }
 .aiw-steps__mark { width: 22px; height: 22px; flex: none; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--aiw-gry); color: var(--aiw-ink2); font-size: 11.5px; font-weight: 800; }
 .aiw-steps li[data-status="completed"] .aiw-steps__mark { background: var(--aiw-grnbg); color: var(--aiw-grn); }
 .aiw-steps li[data-current="1"] .aiw-steps__mark { background: var(--aiw-red); color: #FFF; }
@@ -326,7 +326,10 @@ body:has(.aiw-app) .aiw-mode { background: var(--aiw-gry); }
 @media (max-width: 991.98px) {
     body:has(.aiw-app) .header-navbar .aiw-topbar-btn { width: auto; }
     body:has(.aiw-app) .header-navbar .aiw-topbar-label, body:has(.aiw-app) .header-navbar .aiw-topbar-kbd, body:has(.aiw-app) .header-navbar .user-nav { display: none !important; }
-    .aiw-app.is-chatting .aiw-chat__head { right: 50%; }
+}
+/* Narrower than this the top bar has no room beside the search box: the conversation keeps its own header. */
+@media (max-width: 1199.98px) {
+    .aiw-app.is-chatting .aiw-chat__head { position: static; flex-wrap: wrap; }
 }
 /* phone: the design's mobile frame */
 @media (max-width: 759.98px) {
@@ -403,3 +406,9 @@ body:has(.aiw-app.is-chatting) .header-navbar .aiw-topbar-kbd { display: none; }
 @media (max-width: 759.98px) {
     .aiw-app.is-chatting .aiw-chat__title { order: 9; flex: 1 0 100%; }
 }
+
+/* Record-by-record plan under a recommendation. */
+.aiw-rec__prepared .aiw-records > li { align-items: flex-start; }
+.aiw-rec__prepared .aiw-records__main { display: flex; flex-direction: column; gap: 4px; flex: 1; }
+.aiw-rec__prepared .aiw-records__main > .aiw-card, .aiw-rec__prepared .aiw-records__main > div > .aiw-card { font-weight: 400; }
+.aiw-rec__prepared .aiw-records__main > .aiw-pill { align-self: flex-start; }

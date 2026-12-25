@@ -17,6 +17,7 @@ on:
       - 'public/js/ai-workspace/**'
       - 'public/css/ai-workspace.css'
       - 'tests/Feature/AiWorkspace/**'
+      - 'tests/js/ai-workspace.spec.js'
       - '.github/workflows/ai-workspace-tests.yml'
 
 permissions:
@@ -76,3 +77,12 @@ jobs:
           set -o pipefail
           vendor/bin/phpunit tests/Feature/AiWorkspace tests/Feature/Security/ViewAsRouteBoundaryTest.php | tee out.txt
           grep -Eq 'Tests: [1-9][0-9]*|OK \([1-9][0-9]* tests?' out.txt
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Run AI workspace browser regression (real Chromium)
+        run: |
+          npm install --no-save --no-package-lock playwright@1.63.0
+          npx playwright install --with-deps chromium
+          node tests/js/ai-workspace.spec.js

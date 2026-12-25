@@ -53,6 +53,98 @@
         }, function () { failed("We couldn't reach MotionGrove. Nothing was changed."); });
     }
 
+    /**
+     * Session 5's plan for a finding: one row per affected record, the server's own eligibility and reason,
+     * and the arguments for each action. Every prepared row gets its own preview and its own confirmation.
+     * A row holds at most one live preview, so pressing twice can never queue the same message twice.
+     */
+    function planRow(entry, selectable) {
+        var usable = entry.eligible && (entry.actions || []).some(function (a) { return a.available; });
+        var slot = el('div', { class: 'aiw-rec__prepared' });
+        var tick = selectable ? el('input', { type: 'checkbox', class: 'aiw-check', 'aria-label': 'Select ' + entry.title, disabled: !usable }) : null;
+        var first = null;
+        var buttons = [];
+        var live = null;
+        function lock(on) { buttons.forEach(function (b) { b.disabled = on || !b.aiwAvailable; }); if (tick) { tick.disabled = on || !usable; if (on) { tick.checked = false; } } }
+
+        function run(action, control) {
+            if (live) { return Promise.resolve(); }
+            live = true;
+            lock(true);
+            slot.textContent = '';
+            slot.appendChild(el('span', { class: 'aiw-muted', role: 'status', text: 'Preparing…' }));
+            var args = Object.assign({}, action.args);
+            var failed = function (why) { live = null; lock(false); slot.textContent = ''; slot.appendChild(el('p', { class: 'aiw-error', role: 'alert', text: why })); };
+            return AIW.api.prepare(action.tool, args).then(function (res) {
+                var preview = res.body && res.body.proposal;
+                if (!res.ok || !preview) { failed(res.status === 429 ? 'Too many previews at once. Wait a minute, then prepare this one.' : (AIW.serverMessage(res) || 'That could not be prepared. Nothing was changed.')); return; }
+                slot.textContent = '';
+                var card = AIW.ui.proposal(preview, AIW.api, { tool: action.tool, args: args });
+                // Cancelled or gone stale: this record may be prepared again.
+                card.aiwSettled = function (p) { if (['declined', 'expired', 'stale'].indexOf(p.status) !== -1) { live = null; lock(false); } };
+                slot.appendChild(card);
+            }, function () { failed("We couldn't reach MotionGrove. Nothing was changed."); });
+        }
+
+        var controls = (entry.actions || []).map(function (action) {
+            var control = el('button', { type: 'button', class: 'aiw-btn aiw-btn--s', 'data-role': 'aiw-plan-prepare', disabled: !action.available || !entry.eligible, text: action.label });
+            control.aiwAvailable = action.available && entry.eligible;
+            control.addEventListener('click', function () { run(action, control); });
+            buttons.push(control);
+            if (!first && control.aiwAvailable) { first = function () { return run(action, control); }; }
+            return el('div', {}, [control, el('span', { class: 'aiw-muted', text: ' ' + ((action.available ? action.effect : action.disabled_reason) || '') })]);
+        });
+
+        var node = el('li', { 'data-role': 'aiw-plan-item', 'data-eligible': entry.eligible ? '1' : '0' }, [tick, el('div', { class: 'aiw-records__main' }, [
+            el('strong', { text: entry.title })
+        ].concat((entry.detail || []).map(function (d) { return el('span', { class: 'aiw-muted', text: d.label + ': ' + d.value }); }), [
+            entry.history && entry.history.length ? el('details', {}, [el('summary', { text: 'Conversation' })].concat(entry.history.map(function (m) { return el('p', { class: 'aiw-muted', text: m.from + ' (' + m.at + '): ' + m.text }); }))) : null,
+            entry.reason ? el('span', { class: 'aiw-pill aiw-pill--warn', text: 'Left out' }) : null,
+            entry.reason ? el('span', { class: 'aiw-muted', text: entry.reason }) : null
+        ], controls, [slot]))]);
+        node.aiwSelected = function () { return tick && tick.checked && !live ? first : null; };
+        node.aiwTick = tick;
+        return node;
+    }
+
+    function showPlan(plan, slot) {
+        slot.textContent = '';
+        var entries = (plan.items || []);
+        var selectable = !!plan.selectable;
+        var list = entries.map(function (e) { return planRow(e, selectable); });
+        var ready = entries.filter(function (e) { return e.eligible; }).length;
+        slot.appendChild(el('p', { class: 'aiw-muted', 'data-role': 'aiw-plan-summary', text: entries.length
+            ? ready + ' of ' + entries.length + ' can be prepared, ' + (entries.length - ready) + ' left out.'
+            : 'Nothing here can be prepared for you right now.' }));
+        if (selectable && ready) {
+            var all = el('input', { type: 'checkbox', class: 'aiw-check', 'data-role': 'aiw-plan-all' });
+            var go = el('button', { type: 'button', class: 'aiw-btn aiw-btn--s aiw-btn--primary', 'data-role': 'aiw-plan-selected', text: 'Prepare selected' });
+            all.addEventListener('change', function () { list.forEach(function (n) { if (n.aiwTick && !n.aiwTick.disabled) { n.aiwTick.checked = all.checked; } }); });
+            go.addEventListener('click', function () {
+                var queue = list.map(function (n) { return n.aiwSelected(); }).filter(Boolean);
+                if (!queue.length) { return; }
+                go.disabled = true;
+                queue.reduce(function (before, next) { return before.then(next); }, Promise.resolve()).then(function () { go.disabled = false; all.checked = false; });
+            });
+            slot.appendChild(el('div', { class: 'aiw-actions' }, [el('label', { class: 'aiw-actions' }, [all, 'Select everyone who can be prepared']), go]));
+        }
+        slot.appendChild(el('ul', { class: 'aiw-records' }, list));
+        (plan.notes || []).forEach(function (n) { slot.appendChild(el('p', { class: 'aiw-muted', text: n })); });
+    }
+
+    function openPlan(url, control, slot) {
+        control.disabled = true;
+        AIW.request(url).then(function (res) {
+            if (!res.ok || !res.body || !res.body.items) {
+                control.disabled = false;
+                slot.textContent = '';
+                slot.appendChild(el('p', { class: 'aiw-error', role: 'alert', text: res.status === 404 ? 'This recommendation is no longer open, or not available to you.' : "The records couldn't be loaded." }));
+                return;
+            }
+            showPlan(res.body, slot);
+        }, function () { control.disabled = false; });
+    }
+
     function affected(item, control, slot) {
         control.disabled = true;
         AIW.request(base + '/' + encodeURIComponent(item.id)).then(function (res) {
@@ -78,7 +170,12 @@
         var node;
 
         var first = null;
-        if (proposal && AIW.api && AIW.api.prepare) {
+        var planUrl = item.action && AIW.safeUrl(item.action.plan_url);
+        var why = item.action && item.action.disabled_reason;
+        if (planUrl && AIW.api && AIW.api.prepare) {
+            first = el('button', { type: 'button', class: 'aiw-btn aiw-btn--s aiw-btn--primary', 'data-role': 'aiw-review' }, [AIW.icon('spark'), (proposal && proposal.label) || 'Review and prepare']);
+            first.addEventListener('click', function () { openPlan(planUrl, first, prepared); });
+        } else if (proposal && AIW.api && AIW.api.prepare) {
             first = el('button', { type: 'button', class: 'aiw-btn aiw-btn--s aiw-btn--primary', 'data-role': 'aiw-prepare' }, [AIW.icon('spark'), proposal.label]);
             first.addEventListener('click', function () { prepare(proposal, first, prepared); });
         } else if (open) {
@@ -104,7 +201,7 @@
                         figure('Confidence', item.confidence)
                     ]),
                     el('div', { class: 'aiw-actions' }, [
-                        whoButton,
+                        planUrl ? null : whoButton,
                         button('', 'Mark as handled', function () { change(item, 'resolve', {}, 'Marked as handled.', node); }),
                         button('', 'Dismiss', function () { change(item, 'dismiss', {}, 'Dismissed.', node); }),
                         days,
@@ -117,6 +214,7 @@
                     el('button', { type: 'button', class: 'aiw-btn aiw-btn--s aiw-btn--quiet', 'data-ask-grove': 'Help me act on this: ' + (item.headline || item.title), text: 'Ask about it' }),
                     button('aiw-btn--quiet', 'Not now', function () { change(item, 'snooze', { days: 1 }, 'Hidden until tomorrow.', node); })
                 ]),
+                why ? el('p', { class: 'aiw-muted', text: why }) : null,
                 prepared
             ])
         ]);
