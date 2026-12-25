@@ -215,6 +215,23 @@ class GbpPolicyAndBulkTest extends TestCase
         $this->assertSame([], $this->publishing->writes());
     }
 
+    /** With the live-domain resolution installed (PR #888), a post links to the domain visitors use, not the old address. */
+    public function test_a_post_links_to_the_address_visitors_actually_use(): void
+    {
+        $business = $this->client();
+        $business->forceFill(['website_url' => 'https://old-address.example'])->save();
+        if (! method_exists(\App\Library\AgencySeo\ClientFacts::class, 'siteUrl')) {
+            $this->assertSame('https://old-address.example', \App\Library\GbpAutopilot\PostLink::site($business));
+
+            return;
+        }
+        $this->photo();
+        $website = \App\Models\Website::query()->where('business_id', $business->id)->firstOrFail();
+        \App\Models\WebsiteDomain::create(['website_id' => $website->id, 'domain' => 'live-domain.example', 'status' => 'verified', 'is_primary' => true]);
+
+        $this->assertSame('https://live-domain.example', \App\Library\GbpAutopilot\PostLink::site($business->fresh()));
+    }
+
     public function test_the_profiles_screen_and_the_prepare_screen_render(): void
     {
         $this->setReviews($this->review('R1', 5, 'Lovely booth'));
