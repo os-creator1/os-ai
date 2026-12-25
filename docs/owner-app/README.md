@@ -187,12 +187,7 @@ counted against your plan's included minutes for a private repository.
 1. **PR #896** (account deletion fix for eight SEO tables) first. This branch already contains it.
 2. **This PR (#895)**, #890, #893 and #894 can merge in any order; each section or path switches on when its module is
    present. CI tests the owner app merged with the other three.
-   **Account deletion:** #890 and #893 each add a table that the deletion guard tests must be told about. Whichever
-   branch merges after #896 needs, in the same change: `'grove_rollouts' => ['workspace_id' => 'workspaces']` in
-   `ProtectedAccountRecords::ownedByReference()` (#890), and `'business_insight_preferences.user_id'` in
-   `AccountRecordGraph::USER_OWNED` (#893). Without them two tests in `PlatformAccountDeletionTest` fail.
-3. Expected conflicts: the provider list in `config/app.php` (keep every line) between #893 and #894, and
-   `ProtectedAccountRecords.php` / `AccountRecordGraph.php` with #894 (keep both sets of entries).
+3. Expected conflict: the provider list in `config/app.php` between #893 and #894 (keep every line).
 
 **Shared files touched**: `RouteServiceProvider`, `Console/Kernel`, `Exceptions/Handler`, `AppServiceProvider`,
 account deletion records, the messaging dispatchers, calling authority and placers, `BusinessEmailSender`, `AiGateway`,
