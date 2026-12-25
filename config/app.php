@@ -553,6 +553,7 @@
             App\Providers\MenuServiceProvider::class,
             App\Providers\JobServiceProvider::class,
             App\Providers\AssistantServiceProvider::class,
+            App\Providers\BusinessInsightsServiceProvider::class,
         ],
 
         /*

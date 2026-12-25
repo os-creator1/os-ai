@@ -7,6 +7,7 @@ namespace App\Library\Growth;
 use App\Enums\Opportunity\OpportunityFreshness;
 use App\Enums\Opportunity\OpportunityStatus;
 use App\Enums\Opportunity\OpportunityWorkerKey;
+use App\Library\Growth\Signals\SignalRule;
 use App\Models\Business;
 use App\Models\Opportunity;
 use Carbon\CarbonImmutable;
@@ -23,7 +24,9 @@ use Illuminate\Database\Eloquent\Builder;
  *
  * Business-wide Opportunities (location_id NULL) carry only Business-level
  * evidence by construction (see GrowthRuleDefinition scope), so they are
- * visible to every actor who may see the Growth Center at all.
+ * visible to every actor who may see the Growth Center at all. The exception is
+ * a signal rule's Business-wide finding: it totals records across Locations
+ * (calendar gaps, reply times), so a restricted actor does not see it.
  *
  * It reads; it never writes. Dismiss / snooze / reopen go through
  * OpportunityManager.
@@ -88,8 +91,10 @@ final class GrowthOpportunityReader
             // Ad spend and cost figures are Business-wide money data: a Location-restricted actor never sees them.
             $query->where('worker_key', '!=', OpportunityWorkerKey::Ads->value);
 
-            $query->where(function (Builder $q) use ($viewer): void {
-                $q->whereNull('location_id');
+            $signalTypes = array_values(array_filter($types, fn (string $type): bool => GrowthRuleRegistry::find($type) instanceof SignalRule));
+
+            $query->where(function (Builder $q) use ($viewer, $signalTypes): void {
+                $q->where(fn (Builder $wide) => $wide->whereNull('location_id')->whereNotIn('type', $signalTypes));
 
                 if ($viewer->accessibleLocationIds !== []) {
                     $q->orWhereIn('location_id', $viewer->accessibleLocationIds);

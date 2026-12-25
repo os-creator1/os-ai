@@ -52,6 +52,7 @@ final class GrowthRuleDefinition
         public readonly string $why,
         public readonly string $expected,
         public readonly array $goalKeys = [],
+        public readonly bool $scored = true,
     ) {
     }
 
