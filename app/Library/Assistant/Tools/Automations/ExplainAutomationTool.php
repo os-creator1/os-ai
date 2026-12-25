@@ -41,7 +41,9 @@ final class ExplainAutomationTool extends BaseRead
 
     public function read(AssistantContext $context, array $args): ToolResult
     {
-        $all = AutomationWorkflow::query()->where('business_id', $context->business->id)->orderByDesc('id')->limit(30)->get();
+        $query = AutomationWorkflow::query()->where('business_id', $context->business->id);
+        app(\App\Library\Automation\Workflow\WorkflowLocationAuthority::class)->restrictListing($query, (int) $context->user->id, $context->business);
+        $all = $query->orderByDesc('id')->limit(30)->get();
         $name = mb_strtolower(trim((string) ($args['name'] ?? '')));
         $workflow = $name === '' ? null : $all->first(fn ($w): bool => str_contains(mb_strtolower((string) $w->name), $name));
 

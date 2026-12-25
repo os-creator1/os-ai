@@ -10,6 +10,7 @@ use App\Library\Assistant\AssistantMissingInformation;
 use App\Library\Assistant\Capability\Risk;
 use App\Library\Assistant\Tools\Support\BaseAction;
 use App\Library\Automation\Workflow\Runtime\WorkflowLifecycleService;
+use App\Library\Automation\Workflow\WorkflowLocationAuthority;
 use App\Library\Automation\Workflow\WorkflowPublisher;
 use App\Models\AutomationWorkflow;
 use App\Models\AutomationWorkflowVersion;
@@ -45,7 +46,7 @@ final class SetAutomationStateTool extends BaseAction
 
     public function prepare(AssistantContext $context, array $args): ActionPreview
     {
-        $all = AutomationWorkflow::query()->where('business_id', $context->business->id)->orderByDesc('id')->limit(100)->get();
+        $all = $this->operable($context)->orderByDesc('id')->limit(100)->get();
         $name = mb_strtolower(trim((string) $args['name']));
         $matches = $all->filter(fn ($w): bool => mb_strtolower((string) $w->name) === $name);
         $matches = $matches->isNotEmpty() ? $matches : $all->filter(fn ($w): bool => str_contains(mb_strtolower((string) $w->name), $name));
@@ -106,8 +107,17 @@ final class SetAutomationStateTool extends BaseAction
 
     private function workflow(AssistantContext $context, string $uid): AutomationWorkflow
     {
-        return AutomationWorkflow::query()->where('business_id', $context->business->id)->where('uid', $uid)->first()
-            ?? throw new AssistantActionRefused('workflow_gone', 'That automation no longer exists, so nothing was changed.');
+        return $this->operable($context)->where('uid', $uid)->first()
+            ?? throw new AssistantActionRefused('workflow_gone', 'That automation is no longer available to you, so nothing was changed.');
+    }
+
+    /** The automations page's own Location rule: a Business-wide workflow needs reach of every Location. */
+    private function operable(AssistantContext $context): \Illuminate\Database\Eloquent\Builder
+    {
+        $query = AutomationWorkflow::query()->where('business_id', $context->business->id);
+        app(WorkflowLocationAuthority::class)->restrictListing($query, (int) $context->user->id, $context->business);
+
+        return $query;
     }
 
     private function status(AutomationWorkflow $workflow): string

@@ -2,6 +2,7 @@
 
 namespace App\Library\Assistant\Plans;
 
+use App\Library\Assistant\AssistantActionService;
 use App\Library\Assistant\AssistantContext;
 use App\Library\Assistant\AssistantProposals;
 use App\Library\Assistant\AssistantToolRegistry;
@@ -81,8 +82,9 @@ final class ActionPlanner
             $current = $this->currentProposal($context, $plan);
         }
 
-        // A still-open preview is handed back as it is.
-        if ($current !== null && $current->status === AssistantActionProposal::PENDING && $current->expires_at->isFuture()) {
+        // A step whose proposal could still run is handed back as it is: a second copy would run alongside it. That is an
+        // open preview, one that is executing, or a failed one that may be retried.
+        if ($current !== null && $this->canStillRun($current)) {
             return new AssistantTurn(AssistantTurn::PROPOSAL, 'Here is the step waiting for your confirmation.', ['plan' => $this->view($plan)], $current);
         }
 
@@ -105,6 +107,16 @@ final class ActionPlanner
         }
 
         return new AssistantTurn($turn->kind, $turn->body, $turn->payload + ['plan' => $this->view($plan->refresh())], $turn->proposal);
+    }
+
+    private function canStillRun(AssistantActionProposal $proposal): bool
+    {
+        return match ($proposal->status) {
+            AssistantActionProposal::EXECUTING => true,
+            AssistantActionProposal::PENDING => $proposal->expires_at->isFuture(),
+            AssistantActionProposal::FAILED => $proposal->attempts < AssistantActionService::MAX_ATTEMPTS && $proposal->expires_at->isFuture(),
+            default => false,
+        };
     }
 
     public function currentProposal(AssistantContext $context, AssistantActionPlan $plan): ?AssistantActionProposal

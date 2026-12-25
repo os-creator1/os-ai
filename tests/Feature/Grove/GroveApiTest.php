@@ -247,6 +247,24 @@ class GroveApiTest extends TestCase
         $this->assertSame(2, ContactGroups::query()->where('name', 'like', 'Fair%')->count());
     }
 
+    public function test_resuming_hands_back_a_step_that_could_still_run(): void
+    {
+        [, $business, $workspace] = $this->signIn();
+        $this->modelSays(['action' => 'plan', 'steps' => [
+            ['tool' => 'create_contact_group', 'args' => ['name' => 'Fair leads']],
+            ['tool' => 'create_contact_group', 'args' => ['name' => 'Fair vendors']],
+        ], 'message' => 'Two groups.']);
+        $reply = $this->lastReply($this->postJson($this->url($workspace, $business, 'messages'), ['q' => 'Create groups for fair leads and fair vendors', 'client_message_id' => (string) Str::uuid()])->assertOk());
+
+        foreach ([AssistantActionProposal::EXECUTING, AssistantActionProposal::FAILED] as $status) {
+            DB::table('assistant_action_proposals')->where('uid', $reply['proposal']['uid'])->update(['status' => $status]);
+            $resumed = $this->postJson($this->url($workspace, $business, 'plans.resume', [$reply['payload']['plan']['uid']]))->assertOk()->json('proposal');
+            $this->assertSame($reply['proposal']['uid'], $resumed['uid'], $status);
+        }
+
+        $this->assertSame(1, DB::table('assistant_action_proposals')->count(), 'No second copy of the step was prepared.');
+    }
+
     public function test_resuming_a_plan_never_prepares_a_finished_step_again(): void
     {
         [, $business, $workspace] = $this->signIn();

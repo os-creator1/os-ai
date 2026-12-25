@@ -127,6 +127,26 @@ class GroveSafetyTest extends TestCase
         $this->assertSame('unsubscribe', DB::table('contacts')->where('uid', 'bulk504')->value('status'));
     }
 
+    public function test_an_automation_outside_a_members_locations_cannot_be_switched(): void
+    {
+        $built = $this->prepare('build_automation', ['name' => 'Everywhere', 'trigger' => 'contact_created', 'steps' => [['type' => 'send_sms', 'message' => 'Hi']]])->assertCreated()->json('proposal');
+        $this->confirm($built)->assertOk()->assertJsonPath('state', 'completed');
+        $this->prepare('set_automation_state', ['name' => 'Everywhere', 'state' => 'on'])->assertCreated();
+
+        $first = BusinessLocation::query()->where('business_id', $this->business->id)->orderBy('id')->first()
+            ?? BusinessLocation::create(['business_id' => $this->business->id, 'name' => 'A', 'service_mode' => 'storefront', 'country_code' => 'US']);
+        BusinessLocation::create(['business_id' => $this->business->id, 'name' => 'B', 'service_mode' => 'storefront', 'country_code' => 'US']);
+        $staff = $this->createCustomer();
+        $staff->forceFill(['permissions' => json_encode(['access_backend', 'automations'])])->save();
+        $membership = WorkspaceMembership::create(['workspace_id' => $this->workspace->id, 'user_id' => $staff->user_id, 'role' => 'staff', 'business_access_scope' => 'all', 'location_access_scope' => 'selected', 'is_active' => true]);
+        app(WorkspaceMembershipLocationRepository::class)->assign($membership, $first);
+        $this->authenticateAs($staff);
+
+        $response = $this->prepare('set_automation_state', ['name' => 'Everywhere', 'state' => 'on']);
+        $this->assertNotSame(201, $response->status(), $response->getContent());
+        $this->assertStringNotContainsString('Everywhere', (string) json_encode($response->json('options')));
+    }
+
     public function test_performance_figures_need_the_reports_permission(): void
     {
         $this->customer->forceFill(['permissions' => json_encode(['access_backend', 'view_contact'])])->save();
