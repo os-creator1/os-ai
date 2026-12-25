@@ -18,6 +18,7 @@ final readonly class PlanRequest
         public string $workspaceUid,
         public array $sections,
         public ?AssistantContext $context,
+        public bool $everyLocation,
     ) {
     }
 

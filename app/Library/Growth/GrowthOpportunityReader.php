@@ -234,12 +234,6 @@ final class GrowthOpportunityReader
         return $this->base($business, $viewer)->where('uid', $uid)->first();
     }
 
-    /** Only while it is still asking to be acted on: not dismissed, snoozed or resolved. */
-    public function findOpen(Business $business, GrowthViewer $viewer, string $uid): ?Opportunity
-    {
-        return $this->applyState($this->base($business, $viewer), self::STATE_OPEN)->where('uid', $uid)->first();
-    }
-
     /**
      * Counts and money for the header cards, computed ONLY over what the actor
      * may see. Money is reported separately for the two canonical kinds (deal

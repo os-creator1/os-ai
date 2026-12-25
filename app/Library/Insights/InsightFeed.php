@@ -36,6 +36,7 @@ class InsightFeed
         private readonly GrowthAffectedRecords $affected,
         private readonly InsightActions $actions,
         private readonly Actions\RecommendationActions $plans,
+        private readonly FindingAccess $access,
     ) {
     }
 
@@ -44,7 +45,7 @@ class InsightFeed
     {
         [$muted, $first] = $this->preferences($business, $viewer->userId);
 
-        $rows = $this->reader->applyState($this->reader->base($business, $viewer), GrowthOpportunityReader::STATE_OPEN)
+        $rows = $this->reader->applyState($this->access->query($business, $viewer), GrowthOpportunityReader::STATE_OPEN)
             ->orderByDesc('priority_score')->orderByDesc('impact')->orderBy('first_detected_at')->orderBy('id')
             ->limit(self::SCAN_CAP)
             ->get();
@@ -77,10 +78,22 @@ class InsightFeed
         ];
     }
 
+    /** The stored finding, only when this person may read it (and, if asked, only while it is open). */
+    public function row(Business $business, GrowthViewer $viewer, string $uid, bool $openOnly = false): ?Opportunity
+    {
+        $query = $this->access->query($business, $viewer);
+
+        if ($openOnly) {
+            $query = $this->reader->applyState($query, GrowthOpportunityReader::STATE_OPEN);
+        }
+
+        return $query->where('uid', $uid)->first();
+    }
+
     /** One insight with its affected records, or null when this viewer may not see it. */
     public function find(Business $business, GrowthViewer $viewer, string $workspaceUid, string $uid): ?array
     {
-        $row = $this->reader->find($business, $viewer, $uid);
+        $row = $this->row($business, $viewer, $uid);
 
         if ($row === null) {
             return null;
@@ -98,7 +111,7 @@ class InsightFeed
     /** What can be prepared for an open finding, record by record; null when it is closed or hidden from this viewer. */
     public function actionPlan(Business $business, GrowthViewer $viewer, string $workspaceUid, string $uid): ?array
     {
-        $row = $this->reader->findOpen($business, $viewer, $uid);
+        $row = $this->row($business, $viewer, $uid, openOnly: true);
         $user = $row === null ? null : User::query()->find($viewer->userId);
 
         if ($row === null || $user === null) {

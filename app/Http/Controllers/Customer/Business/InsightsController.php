@@ -20,7 +20,6 @@ use App\Library\Opportunity\Exceptions\InvalidOpportunityStateException;
 use App\Library\Opportunity\Exceptions\InvalidSnoozeUntilException;
 use App\Library\Opportunity\Exceptions\OpportunityEngineDisabledException;
 use App\Library\Opportunity\OpportunityManager;
-use App\Library\Growth\GrowthOpportunityReader;
 use App\Library\Workspace\LocationAccessGuard;
 use App\Models\Business;
 use App\Models\BusinessInsightPreference;
@@ -29,6 +28,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use App\Library\Catalog\Exceptions\CatalogRuleException;
 use App\Library\Insights\PackageEconomics;
+use App\Library\Navigation\CustomerContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -55,7 +55,6 @@ class InsightsController extends CustomerBaseController
         private readonly ReportPresenter $presenter,
         private readonly SectionAccess $sections,
         private readonly OpportunityManager $manager,
-        private readonly GrowthOpportunityReader $reader,
         private readonly LocationAccessGuard $locationGuard,
         private readonly RevenueOpportunities $revenue,
         private readonly EventIntelligence $events,
@@ -138,7 +137,11 @@ class InsightsController extends CustomerBaseController
     /** @param  array<int, string>  $sections already empty for anyone limited to some Locations */
     private function maySeeCosts(array $sections): bool
     {
-        return in_array('documents', $sections, true) && Auth::user()->can('payments_contracts');
+        $context = request()->attributes->get('customerContext');
+
+        // Margins are the owner's own: never shown to someone viewing as the client.
+        return ! ($context instanceof CustomerContext && $context->isViewingAsClient())
+            && in_array('documents', $sections, true) && Auth::user()->can('payments_contracts');
     }
 
     public function briefing(string $workspaceUid, string $businessUid): JsonResponse
@@ -258,7 +261,7 @@ class InsightsController extends CustomerBaseController
     private function change(Request $request, string $workspaceUid, string $businessUid, string $insightUid, string $message, callable $apply)
     {
         [, $business, $viewer] = $this->context($workspaceUid, $businessUid);
-        $row = $this->reader->find($business, $viewer, $insightUid) ?? abort(404);
+        $row = $this->feed->row($business, $viewer, $insightUid) ?? abort(404);
 
         try {
             $apply($row);

@@ -58,7 +58,7 @@ class EventIntelligence
 
         return [
             'applies' => true,
-            'open_dates' => $this->openDates($business, $now),
+            'open_dates' => in_array('calendar', $sections, true) ? $this->openDates($business, $now) : null,
             'seasonal' => $this->seasonal($won),
             'packages' => $this->packages($business, $won, $now, $money),
             'event_types' => $this->byType($won, $decided, $types),

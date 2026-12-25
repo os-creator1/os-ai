@@ -51,6 +51,10 @@ class InsightActions
      */
     public function offers(Business $business, int $userId, string $workspaceUid, string $tool): bool
     {
+        if ($this->engineInstalled() && $this->viewingAsClient($userId)) {
+            return false;
+        }
+
         if (! Route::has(self::ENGINE_ROUTE)) {
             return true;
         }
@@ -82,6 +86,10 @@ class InsightActions
         $definition = $registered->definition();
         $permissions = array_values($definition->permissions);
 
+        if ($this->viewingAsClient($userId)) {
+            return ['available' => false, 'permissions' => $permissions, 'reason' => 'Actions are not available while viewing as a client.'];
+        }
+
         if ($this->offers($business, $userId, $workspaceUid, $tool)) {
             return ['available' => true, 'reason' => null, 'permissions' => $permissions];
         }
@@ -92,6 +100,13 @@ class InsightActions
         return ['available' => false, 'permissions' => $permissions, 'reason' => $on
             ? 'Your role or plan does not include this action.'
             : 'This action is not switched on for your account yet.'];
+    }
+
+    public function viewingAsClient(int $userId): bool
+    {
+        $user = User::query()->find($userId);
+
+        return $user !== null && $this->shell->currentContext($user)->isViewingAsClient();
     }
 
     public function engineInstalled(): bool

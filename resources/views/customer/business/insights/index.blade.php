@@ -150,7 +150,8 @@
     @if($events)
         <section class="bi-panel" data-role="events">
             <h2 class="bi-h">Events</h2>
-            @if(!$events['open_dates']['availability_recorded'])
+            @if($events['open_dates'] === null)
+            @elseif(!$events['open_dates']['availability_recorded'])
                 <p class="bi-muted">Open dates need staff availability: an empty calendar is not the same as being free.</p>
             @else
             <p>{{ $events['open_dates']['open'] }} of the next {{ $events['open_dates']['of'] }} event days you can work (90 days) are open.

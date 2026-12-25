@@ -11,9 +11,11 @@ use App\Library\Contacts\ContactEmailIdentity;
 use App\Library\Conversations\BusinessConversationReadModel;
 use App\Library\Crm\CrmLocationScope;
 use App\Library\Growth\GrowthMoney;
+use App\Library\Growth\GrowthViewer;
 use App\Library\Insights\InsightActions;
 use App\Library\Insights\MissedCalls;
 use App\Library\Insights\SectionAccess;
+use App\Library\Workspace\LocationAccessGuard;
 use App\Models\Business;
 use App\Models\ChatBox;
 use App\Models\Contacts;
@@ -63,6 +65,7 @@ class RecommendationActions
         private readonly ContactDirectory $contacts,
         private readonly ContactEmailIdentity $emails,
         private readonly CrmLocationScope $locations,
+        private readonly LocationAccessGuard $guard,
     ) {
     }
 
@@ -82,7 +85,10 @@ class RecommendationActions
      */
     public function plan(Business $business, User $user, string $workspaceUid, string $type, array $evidence): array
     {
-        $run = new PlanRequest($business, $user, $workspaceUid, $this->sections->allowed($business, $user), $this->actions->context($business, (int) $user->id, $workspaceUid));
+        $run = new PlanRequest(
+            $business, $user, $workspaceUid, $this->sections->allowed($business, $user), $this->actions->context($business, (int) $user->id, $workspaceUid),
+            GrowthViewer::resolve($this->guard, (int) $user->id, $business)->fullAccess,
+        );
         $uids = array_values(array_filter((array) ($evidence['uids'] ?? []), 'is_string'));
 
         $plan = match (true) {
@@ -162,6 +168,10 @@ class RecommendationActions
         foreach ($calls->take(self::LIMIT) as $call) {
             $contact = $call->contact_id === null ? null : $this->contact($run, (int) $call->contact_id);
 
+            if ($call->contact_id === null && ! $run->everyLocation) {
+                continue; // an unknown caller belongs to no Location
+            }
+
             if ($call->contact_id !== null && $contact === null) {
                 continue; // at a Location this person cannot see
             }
@@ -231,7 +241,7 @@ class RecommendationActions
                     $actions[] = $this->action($run, 'send_reply', 'Review text follow-up', 'send', ['contact' => $this->ref($run, $contact), 'message' => $message]);
                 }
 
-                if ($this->email($run, $contact) !== null) {
+                if ($run->user->can('view_contact') && $this->email($run, $contact) !== null) {
                     $actions[] = $this->action($run, 'send_email', 'Review email follow-up', 'send', [
                         'contact' => $this->ref($run, $contact), 'subject' => mb_substr('About ' . $deal->title, 0, 150), 'body' => $message,
                     ]);
@@ -289,7 +299,14 @@ class RecommendationActions
 
     private function reviews(PlanRequest $run): array
     {
-        $count = DB::table('gbp_publish_items')->where('business_id', $run->business->id)->where('kind', 'review_reply')->where('status', 'draft')->count();
+        if (! $run->user->can('view_google_business_profile')) {
+            return ['items' => [], 'notes' => ['You do not have access to the Google Business Profile.']];
+        }
+
+        $query = DB::table('gbp_publish_items as i')->join('business_google_locations as g', 'g.id', '=', 'i.business_google_location_id')
+            ->where('i.business_id', $run->business->id)->where('i.kind', 'review_reply')->where('i.status', 'draft');
+        $this->locations->restrict($query, $run->business, (int) $run->user->id, 'g.business_location_id');
+        $count = $query->count();
 
         if ($count === 0) {
             return ['items' => [], 'notes' => ['No review reply is waiting.']];
@@ -506,6 +523,10 @@ class RecommendationActions
 
     private function emailItem(PlanRequest $run, string $key, Contacts $contact, string $title, array $lines, string $subject, string $sentence): array
     {
+        if (! $run->user->can('view_contact')) {
+            return $this->item($key, $title, $lines, 'You do not have access to contact details.', []);
+        }
+
         $email = $this->email($run, $contact);
 
         if ($email === null) {

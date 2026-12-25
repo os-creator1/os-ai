@@ -87,4 +87,26 @@ class InsightActionPlanTest extends TestCase
         $this->assertNull($this->plan($row->uid));
         $this->getJson(route('customer.workspaces.businesses.insights.actions', [$this->workspace->uid, $this->business->uid, $row->uid]))->assertNotFound();
     }
+
+    public function test_a_finding_needs_the_permission_of_the_module_it_quotes(): void
+    {
+        $this->document('signed', ['signed_at' => now()->subDays(20)], [[85000, -10]], 85000);
+        $this->evaluateGrowth();
+        $row = $this->growthOpportunities('payments.overdue_balance:v1')->first();
+        $ids = [$this->workspace->uid, $this->business->uid];
+        $customer = Customer::query()->where('user_id', $this->business->customer_id)->firstOrFail();
+
+        $this->authenticateAs($customer, ['business_advisor', 'payments_contracts', 'access_backend']);
+        $this->assertContains('payments.overdue_balance:v1', array_column($this->getJson(route('customer.workspaces.businesses.insights.feed', $ids))->json('insights'), 'type'));
+
+        // The permission is taken away: the same stored finding disappears everywhere.
+        $this->authenticateAs($customer, ['business_advisor', 'access_backend']);
+        $feed = $this->getJson(route('customer.workspaces.businesses.insights.feed', $ids))->assertOk();
+        $this->assertNotContains('payments.overdue_balance:v1', array_column($feed->json('insights'), 'type'));
+        $this->assertStringNotContainsString('$850', $feed->getContent());
+        $this->getJson(route('customer.workspaces.businesses.insights.show', [...$ids, $row->uid]))->assertNotFound();
+        $this->getJson(route('customer.workspaces.businesses.insights.actions', [...$ids, $row->uid]))->assertNotFound();
+        $this->post(route('customer.workspaces.businesses.insights.dismiss', [...$ids, $row->uid]))->assertNotFound();
+        $this->get(route('customer.workspaces.businesses.insights.index', $ids))->assertOk()->assertDontSee('$850');
+    }
 }
