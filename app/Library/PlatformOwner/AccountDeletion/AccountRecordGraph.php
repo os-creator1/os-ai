@@ -271,6 +271,11 @@ final class AccountRecordGraph
         // Before anything is deleted: what a map scan cost is a financial record, the rest of the scan is not.
         $this->keepScanSpend($doomed->ids['agency_seo_geo_scans'] ?? []);
 
+        // An approval an Agency keeps as a record must not keep a deleted client's search phrases or recipients.
+        foreach (array_chunk($doomed->ids['businesses'] ?? [], self::CHUNK) as $chunk) {
+            DB::table('agency_seo_authorizations')->whereIn('business_id', $chunk)->update(['terms' => '{}', 'last_error' => null]);
+        }
+
         $limits = ProtectedAccountRecords::ownedPredicates();
 
         foreach (ProtectedAccountRecords::ownedByReference() as $table => $columns) {
@@ -322,7 +327,8 @@ final class AccountRecordGraph
                     'business_id' => $s->business_id,
                     'kind' => str_starts_with($s->idempotency_key, 'sched:') ? 'geo_schedule' : 'geo_scan',
                     'micros' => $s->actual_micros ?? $s->reserved_micros,
-                    'status' => 'spent',
+                    // No actual cost recorded: the charge is unknown, so it stays a reservation.
+                    'status' => $s->actual_micros === null ? 'reserved' : 'spent',
                     'idempotency_key' => 'scan:' . $s->uid,
                     'created_at' => $s->created_at,
                     'updated_at' => now(),
