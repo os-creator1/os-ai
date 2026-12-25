@@ -227,7 +227,7 @@ class GbpPolicyAndBulkTest extends TestCase
         }
         $this->photo();
         $website = \App\Models\Website::query()->where('business_id', $business->id)->firstOrFail();
-        \App\Models\WebsiteDomain::create(['website_id' => $website->id, 'domain' => 'live-domain.example', 'status' => 'verified', 'is_primary' => true]);
+        \App\Models\WebsiteDomain::create(['website_id' => $website->id, 'domain' => 'live-domain.example', 'status' => 'active', 'is_primary' => true]);
 
         $this->assertSame('https://live-domain.example', \App\Library\GbpAutopilot\PostLink::site($business->fresh()));
     }
