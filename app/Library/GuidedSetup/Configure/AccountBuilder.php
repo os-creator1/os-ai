@@ -55,6 +55,7 @@ final class AccountBuilder
         private readonly SessionManager $sessions,
         private readonly EventLog $events,
         private readonly WorkspaceManager $workspaces,
+        private readonly FieldGuard $guard,
     ) {
     }
 
@@ -70,7 +71,7 @@ final class AccountBuilder
         }
 
         try {
-            return Cache::lock('guided-setup:build:'.$session->id, 120)->block(5, fn () => $this->run($actor, $session->refresh()));
+            return Cache::lock('guided-setup:build:'.$session->id, 120)->block(5, fn () => $this->guard->writing(fn () => $this->run($actor, $session->refresh())));
         } catch (LockTimeoutException) {
             return ['ok' => false, 'missing' => [], 'message' => 'Your account is already being built. Give it a moment.'];
         }

@@ -47,6 +47,7 @@ final class BrandingSetup
         private readonly WebsiteStarterDraftService $websites,
         private readonly EntitlementManager $entitlements,
         private readonly EventLog $events,
+        private readonly \App\Library\GuidedSetup\Configure\FieldGuard $guard,
     ) {
     }
 
@@ -110,6 +111,11 @@ final class BrandingSetup
      * @return list<string> what was applied
      */
     public function apply(User $actor, GuidedSetupSession $session, array $choices): array
+    {
+        return $this->guard->writing(fn () => $this->write($actor, $session, $choices));
+    }
+
+    private function write(User $actor, GuidedSetupSession $session, array $choices): array
     {
         $business = $session->business;
 

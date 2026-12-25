@@ -19,6 +19,7 @@ use App\Models\BusinessKnowledgeProfileFieldState;
 use App\Models\GuidedSetupSession;
 use App\Models\User;
 use App\Repositories\Contracts\CustomerOnboardingRepository;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -37,6 +38,7 @@ final class BusinessFoundation
         private readonly BusinessServiceManager $services,
         private readonly BusinessKnowledgeProfileManager $knowledge,
         private readonly PlaybookRegistry $playbooks,
+        private readonly FieldGuard $guard,
     ) {
     }
 
@@ -97,6 +99,12 @@ final class BusinessFoundation
 
     public function profile(User $actor, GuidedSetupSession $session, Business $business): array
     {
+        // Decide and write while holding the row, so an edit made at the same moment is not overwritten.
+        return DB::transaction(fn () => $this->writeProfile($actor, $session, Business::query()->lockForUpdate()->findOrFail($business->id)));
+    }
+
+    private function writeProfile(User $actor, GuidedSetupSession $session, Business $business): array
+    {
         $map = [
             'name' => 'business.name', 'email' => 'business.email', 'phone' => 'business.phone', 'description' => 'business.description',
             'facebook_url' => 'social.facebook', 'instagram_url' => 'social.instagram', 'google_business_profile_url' => 'social.google',
@@ -120,10 +128,16 @@ final class BusinessFoundation
                 continue;
             }
 
+            if (! $placeholder && ! $this->guard->allows($business, 'business.'.$column, $business->{$column}, $suggestion)) {
+                $kept++;
+
+                continue;
+            }
+
             $change[$column] = $value;
         }
 
-        if (blank($business->website_url) && $session->website_url !== null
+        if (blank($business->website_url) && $this->guard->allows($business, 'business.website_url', $business->website_url) && $session->website_url !== null
             && $session->sources()->where('type', 'website')->where('status', 'ready')->exists()) {
             $change['website_url'] = $session->website_url;
         }
@@ -131,7 +145,7 @@ final class BusinessFoundation
         // Where they are based, as just answered, replaces signup's defaults on an account that has not opened yet.
         if ($business->status === BusinessStatus::Draft) {
             foreach (array_intersect_key((array) $session->answer('locale', []), array_flip(['country_code', 'timezone', 'currency_code'])) as $column => $value) {
-                if (filled($value) && $value !== $business->{$column}) {
+                if (filled($value) && $value !== $business->{$column} && $this->guard->allows($business, 'business.'.$column, $business->{$column})) {
                     $change[$column] = $value;
                 }
             }
@@ -147,6 +161,16 @@ final class BusinessFoundation
     }
 
     public function location(User $actor, GuidedSetupSession $session, Business $business): array
+    {
+        return DB::transaction(function () use ($actor, $session, $business) {
+            $locked = Business::query()->lockForUpdate()->findOrFail($business->id);
+            $locked->primaryLocation()->lockForUpdate()->first();
+
+            return $this->writeLocation($actor, $session, $locked);
+        });
+    }
+
+    private function writeLocation(User $actor, GuidedSetupSession $session, Business $business): array
     {
         $location = $business->primaryLocation()->first();
         $created = 0;
@@ -182,16 +206,17 @@ final class BusinessFoundation
             && $this->locations->canManage((int) $actor->id, $business)) {
             // Signup's blank location on an account that has not opened yet: fill it with what the owner just said.
             $mode = BusinessServiceMode::tryFrom((string) ($locale['service_mode'] ?? '')) ?? BusinessServiceMode::ServiceArea;
-            $location = $this->locations->updateLocation($location, array_filter([
+            $location = $this->locations->updateLocation($location, $this->allowed($business, $location, array_filter([
                 'service_mode' => $mode->value,
                 'country_code' => $locale['country_code'] ?? null,
                 'address_line_1' => $location->address_line_1 ?: ($locale['address_line_1'] ?? null),
                 'city' => $location->city ?: ($locale['city'] ?? $areas[0] ?? null),
                 'region' => $location->region ?: ($locale['region'] ?? $this->value($session, 'location.region')),
                 'service_area_cities' => $location->service_area_cities ?: ($areas === [] ? null : array_slice($areas, 0, 50)),
-            ], fn ($v) => $v !== null), (int) $actor->id);
+            ], fn ($v) => $v !== null)), (int) $actor->id);
             $created++;
-        } elseif ($areas !== [] && empty($location->service_area_cities) && $this->locations->canManage((int) $actor->id, $business)) {
+        } elseif ($areas !== [] && empty($location->service_area_cities) && $this->locations->canManage((int) $actor->id, $business)
+            && $this->guard->allows($business, 'location.service_area_cities', $location->service_area_cities)) {
             $this->locations->updateLocation($location, ['service_area_cities' => array_slice($areas, 0, 50)], (int) $actor->id);
             $created++;
         }
@@ -201,7 +226,8 @@ final class BusinessFoundation
             $hours[$row->item_key] = isset($row->value['closed']) ? 'closed' : [['open' => $row->value['open'], 'close' => $row->value['close']]];
         }
 
-        if ($hours !== [] && empty($location->hours) && $this->locations->canManage((int) $actor->id, $business)) {
+        if ($hours !== [] && empty($location->hours) && $this->locations->canManage((int) $actor->id, $business)
+            && $this->guard->allows($business, 'location.hours', $location->hours)) {
             $this->knowledge->updateLocationHours($business, $location->refresh(), $hours, 'onboarding', (int) $actor->id, true);
             $created++;
         }
@@ -218,6 +244,11 @@ final class BusinessFoundation
         // The ledger keeps a service the owner has since renamed or removed from being made again.
         $created = 0;
         $ledger = app(Ledger::class);
+
+        // One already there is remembered too, so removing it later is not undone.
+        foreach ($names->filter(fn ($n) => in_array(mb_strtolower($n), $existing, true)) as $name) {
+            $ledger->record($business, $session, 'service', mb_strtolower($name));
+        }
 
         foreach ($new as $name) {
             $created += (int) $ledger->once($business, $session, 'service', mb_strtolower($name), fn () => null,
@@ -269,6 +300,13 @@ final class BusinessFoundation
             // The classic wizard still shows whatever is left (most often: no active plan yet).
             Log::info('Guided setup left the classic onboarding open.', ['business' => $business->id, 'reason' => $e::class]);
         }
+    }
+
+    /** Drop the columns the owner has made their own. */
+    private function allowed(Business $business, \App\Models\BusinessLocation $location, array $change): array
+    {
+        return array_filter($change, fn ($value, $column) => $value === $location->{$column}
+            || $this->guard->allows($business, 'location.'.$column, $location->{$column}), ARRAY_FILTER_USE_BOTH);
     }
 
     private function value(GuidedSetupSession $session, string $field): ?string

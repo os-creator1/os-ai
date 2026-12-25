@@ -343,6 +343,10 @@ final class SalesSetup
         }
 
         $existed = Website::query()->where('business_id', $business->id)->first();
+        if ($existed === null && $this->ledger->has($business, 'website', 'draft')) {
+            return StepResult::make(StepResult::KEPT, 'You removed the website draft, so it was not made again.', 0, 1);
+        }
+
         $website = $existed ?? $this->websites->create($business, (string) array_key_first(\App\Library\Website\WebsiteStarterDesigns::all()), null);
         $this->ledger->record($business, $session, 'website', 'draft', $website);
 

@@ -158,6 +158,17 @@ return new class extends Migration {
             $table->index(['session_id', 'kind']);
         });
 
+        // Whose each Business detail is: what setup wrote, and when anyone else last changed it.
+        Schema::create('guided_setup_field_states', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('business_id')->constrained('businesses')->cascadeOnDelete();
+            $table->string('field', 64);
+            $table->char('written_hash', 64)->nullable();
+            $table->timestamp('edited_at')->nullable();
+            $table->timestamps();
+            $table->unique(['business_id', 'field'], 'gs_field_states_identity_unique');
+        });
+
         // How this Business wants to be paid, only as its owner confirmed it.
         Schema::create('business_payment_preferences', function (Blueprint $table) {
             $table->id();
@@ -182,7 +193,7 @@ return new class extends Migration {
     {
         Schema::dropIfExists('business_payment_preferences');
 
-        foreach (['files', 'events', 'artifacts', 'messages', 'suggestions', 'sources', 'sessions', 'agency_templates', 'batches'] as $name) {
+        foreach (['field_states', 'files', 'events', 'artifacts', 'messages', 'suggestions', 'sources', 'sessions', 'agency_templates', 'batches'] as $name) {
             Schema::dropIfExists('guided_setup_'.$name);
         }
     }

@@ -85,6 +85,7 @@
                         <div class="flex-grow-1" style="min-width: 14rem">
                             @if($r['state'] === 'Ready to apply' || ($draft->configured_at && $r['failures']))
                                 <input class="form-check-input me-50" type="checkbox" name="drafts[]" value="{{ $draft->uid }}" form="gs-apply-many" aria-label="Select {{ $draft->label }}">
+                                <input type="hidden" name="preview[{{ $draft->uid }}]" value="{{ $previews[$draft->id] }}" form="gs-apply-many">
                             @endif
                             <strong>{{ $draft->label }}</strong> <span class="badge bg-light-secondary">{{ $percents[$draft->id] }}%</span>
                             <span class="badge bg-light-{{ $r['failures'] ? 'danger' : ($r['state'] === 'Finished' ? 'success' : 'info') }}">{{ $r['state'] }}</span>
@@ -117,6 +118,7 @@
                         @if($r['state'] === 'Ready to apply' || ($draft->configured_at && $draft->shared_with_workspace_id))
                             <form method="POST" class="w-100" action="{{ route('customer.guided-setup.agency.drafts.apply', ['workspaceUid' => $workspace->uid, 'session' => $draft->uid]) }}">
                                 @csrf
+                                <input type="hidden" name="preview[{{ $draft->uid }}]" value="{{ $previews[$draft->id] }}">
                                 @include('customer.guided-setup._agency-apply-options', ['prefix' => $draft->id, 'built' => (bool) $draft->configured_at])
                                 <button class="btn btn-sm {{ $draft->configured_at ? 'btn-outline-primary' : 'btn-primary' }}">{{ $draft->configured_at ? 'Add anything missing' : 'Set up their account' }}</button>
                             </form>

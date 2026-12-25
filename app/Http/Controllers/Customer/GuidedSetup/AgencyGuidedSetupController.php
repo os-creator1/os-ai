@@ -32,7 +32,13 @@ class AgencyGuidedSetupController extends Controller
         $drafts = GuidedSetupSession::query()->where('agency_workspace_id', $workspace->id)
             ->where('status', '!=', GuidedSetupSession::ABANDONED)->with('business')->latest('id')->limit(200)->get();
 
+        // What each linked client has right now; applying leaves alone anything that changes after this.
+        $guard = app(\App\Library\GuidedSetup\Configure\FieldGuard::class);
+        $clientBusinesses = \App\Models\Business::query()->whereIn('workspace_id', $drafts->pluck('shared_with_workspace_id')->filter()->unique())->get()->groupBy('workspace_id');
+        $previews = $drafts->mapWithKeys(fn ($d) => [$d->id => ($own = $clientBusinesses->get($d->shared_with_workspace_id)) !== null && $own->count() === 1 ? $guard->preview($own->first()) : null]);
+
         return view('customer.guided-setup.agency', [
+            'previews' => $previews,
             'workspace' => $workspace,
             'drafts' => $drafts,
             'templates' => GuidedSetupAgencyTemplate::query()->where('workspace_id', $workspace->id)->orderBy('name')->get(),
@@ -117,7 +123,7 @@ class AgencyGuidedSetupController extends Controller
     {
         $workspace = $this->workspace($workspaceUid);
         $draft = GuidedSetupSession::query()->where('agency_workspace_id', $workspace->id)->where('uid', $session)->firstOrFail();
-        $result = $setup->apply(Auth::user(), $workspace, $draft, $this->applyOptions($request));
+        $result = $setup->apply(Auth::user(), $workspace, $draft, $this->applyOptions($request, $draft));
         $message = $draft->label.': '.$result['message'];
 
         return $result['ok']
@@ -136,7 +142,7 @@ class AgencyGuidedSetupController extends Controller
         $problems = [];
 
         foreach ($drafts->take($limit) as $draft) {
-            $result = $setup->apply(Auth::user(), $workspace, $draft, $this->applyOptions($request));
+            $result = $setup->apply(Auth::user(), $workspace, $draft, $this->applyOptions($request, $draft));
             $result['ok'] ? $done[] = $draft->label.': '.$result['message'] : $problems[] = $draft->label.': '.$result['message'];
         }
 
@@ -146,10 +152,12 @@ class AgencyGuidedSetupController extends Controller
         return $this->back($workspace)->with('guided_setup_status', trim($status.' '.implode(' ', $done)))->withErrors($problems);
     }
 
-    /** @return array{approve: bool, branding: bool, website: bool} */
-    private function applyOptions(Request $request): array
+    /** @return array{approve: bool, branding: bool, website: bool, preview: ?string} */
+    private function applyOptions(Request $request, GuidedSetupSession $draft): array
     {
-        return ['approve' => $request->boolean('approve'), 'branding' => $request->boolean('branding'), 'website' => $request->boolean('website')];
+        $preview = $request->input('preview.'.$draft->uid);
+
+        return ['approve' => $request->boolean('approve'), 'branding' => $request->boolean('branding'), 'website' => $request->boolean('website'), 'preview' => is_string($preview) ? $preview : null];
     }
 
     /** A workspace the actor has no agency authority over looks like it does not exist. */

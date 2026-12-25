@@ -48,8 +48,16 @@ class GuidedSetupAgencyApplyTest extends TestCase
         return [$topology, $draft->refresh()];
     }
 
+    /** What the agency's page would carry for this client right now. */
+    private function preview(array $topology, GuidedSetupSession $draft): array
+    {
+        return [$draft->uid => app(\App\Library\GuidedSetup\Configure\FieldGuard::class)->preview($topology['clientBusiness']->fresh())];
+    }
+
     private function apply(array $topology, GuidedSetupSession $draft, array $options = ['approve' => 1])
     {
+        $options['preview'] ??= $this->preview($topology, $draft);
+
         return $this->post(route('customer.guided-setup.agency.drafts.apply', ['workspaceUid' => $topology['agencyWorkspace']->uid, 'session' => $draft->uid]), $options);
     }
 
@@ -170,7 +178,7 @@ class GuidedSetupAgencyApplyTest extends TestCase
         $this->post(route('customer.guided-setup.agency.drafts.store', ['workspaceUid' => $uid]), ['name' => 'Unlinked Client']);
         $unlinked = GuidedSetupSession::query()->latest('id')->firstOrFail();
 
-        $this->post(route('customer.guided-setup.agency.apply', ['workspaceUid' => $uid]), ['drafts' => [$ready->uid, $unlinked->uid], 'approve' => 1])
+        $this->post(route('customer.guided-setup.agency.apply', ['workspaceUid' => $uid]), ['drafts' => [$ready->uid, $unlinked->uid], 'approve' => 1, 'preview' => $this->preview($topology, $ready)])
             ->assertSessionHas('guided_setup_status', fn (string $s) => str_contains($s, '1 of 2 set up') && str_contains($s, 'Alpha Client'))
             ->assertSessionHasErrors();
 

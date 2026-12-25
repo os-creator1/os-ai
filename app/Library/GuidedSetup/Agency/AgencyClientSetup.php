@@ -45,6 +45,7 @@ final class AgencyClientSetup
         private readonly SuggestionStore $suggestions,
         private readonly SessionManager $sessions,
         private readonly EventLog $events,
+        private readonly \App\Library\GuidedSetup\Configure\FieldGuard $guard,
     ) {
     }
 
@@ -95,7 +96,7 @@ final class AgencyClientSetup
     }
 
     /**
-     * @param  array{approve?: bool, branding?: bool, website?: bool}  $options
+     * @param  array{approve?: bool, branding?: bool, website?: bool, preview?: ?string}  $options  preview is what the agency was shown
      * @return array{ok: bool, message: string}
      *
      * @throws AuthorizationException
@@ -123,6 +124,12 @@ final class AgencyClientSetup
 
         $business = $this->clientBusiness($draft);
         $client = Workspace::query()->findOrFail($draft->shared_with_workspace_id);
+        $seen = $this->guard->readPreview($business, $options['preview'] ?? null);
+
+        if ($seen === null) {
+            return ['ok' => false, 'message' => 'Reload this page and try again, so you are working from what the client has now.'];
+        }
+
         try {
             $this->viewAs->startAgencyView($actor, (string) $agency->uid, (string) $client->uid, 'Guided setup for a client');
         } catch (HttpExceptionInterface) {
@@ -152,13 +159,20 @@ final class AgencyClientSetup
             // From here the setup is the client's: they see what was built and do the consent steps.
             $draft->forceFill(['business_id' => $business->id, 'user_id' => $client->owner_user_id])->save();
             $draft->setRelation('business', $business);
-            $result = $this->builder->build($actor, $draft);
+            $changed = $this->guard->changedSince($business, $seen);
+            [$result, $note] = $this->guard->onBehalfOfClient($business, $seen, function () use ($actor, $draft, $options): array {
+                $result = $this->builder->build($actor, $draft);
+
+                return [$result, $result['ok'] && ! empty($options['branding']) ? $this->applyBranding($actor, $draft->refresh()) : ''];
+            });
 
             if (! $result['ok']) {
                 return ['ok' => false, 'message' => $result['message']];
             }
 
-            $note = ! empty($options['branding']) ? $this->applyBranding($actor, $draft->refresh()) : '';
+            if ($changed !== []) {
+                $note .= ' Details that changed after you opened the page were left as they are.';
+            }
             $done = true;
             $this->events->record($draft, 'applied_by_agency', ['approved_details' => ! empty($options['approve'])], (int) $actor->id);
 
@@ -186,7 +200,7 @@ final class AgencyClientSetup
             $options = $this->branding->options($draft);
             $choices = [];
 
-            if ($current['logo'] === null) {
+            if ($current['logo'] === null && $this->guard->allows($draft->business, 'brand.logo_asset_uid', null)) {
                 $file = $options['files']->last();
 
                 if ($file === null && $options['logos'] !== []) {
@@ -197,7 +211,7 @@ final class AgencyClientSetup
                 $choices['logo'] = $file?->uid;
             }
 
-            if ($current['color'] === null) {
+            if ($current['color'] === null && $this->guard->allows($draft->business, 'brand.brand_color', null)) {
                 $choices['color'] = $options['colors'][0] ?? null;
             }
 

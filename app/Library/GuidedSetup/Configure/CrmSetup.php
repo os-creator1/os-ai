@@ -121,7 +121,14 @@ final class CrmSetup
     /** A pipeline is only added to a Business that has none: an owner's own sales process is left alone. */
     public function pipeline(User $actor, GuidedSetupSession $session, Business $business, Playbook $playbook): array
     {
+        // Made or seen once: one the owner has since removed is not brought back.
+        if ($this->ledger->has($business, 'pipeline', 'sales')) {
+            return StepResult::make(StepResult::KEPT, 'Your sales pipeline was left as it is.', 0, 1);
+        }
+
         if (CrmPipeline::query()->forBusiness($business)->exists()) {
+            $this->ledger->record($business, $session, 'pipeline', 'sales');
+
             return StepResult::make(StepResult::KEPT, 'You already have a sales pipeline, so it was left as it is.', 0, 1);
         }
 
