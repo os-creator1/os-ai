@@ -400,7 +400,7 @@ class GuidedSetupController extends Controller
             'checklist' => $checklist,
             'percent' => $progress->percent($session),
             'playbook' => app(PlaybookRegistry::class)->find($session->playbook_key),
-            'locale' => ['countries' => $locale->countries(), 'timezones' => $locale->timezones(), 'currencies' => $locale->currencies()],
+            'locale' => ['countries' => $locale->countries(), 'timezones' => $locale->timezones(), 'currencies' => BusinessLocaleOptions::withStoredValue($locale->currencies(), $session->business?->currency_code)],
             'problem' => session('guided_setup_problem'),
             'ocr' => app(OcrReader::class)->available(),
             // The paid pass is offered only where the platform switched it on; a state, never a price or a guess.

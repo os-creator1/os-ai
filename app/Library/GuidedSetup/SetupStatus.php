@@ -2,6 +2,7 @@
 
 namespace App\Library\GuidedSetup;
 
+use App\Library\Business\BusinessLocaleOptions;
 use App\Library\Business\OnboardingManager;
 use App\Library\GuidedSetup\Analytics\SetupProgress;
 use App\Models\Business;
@@ -68,7 +69,8 @@ final class SetupStatus
     /** Whether a brand-new signup should open guided setup instead of the first classic step. */
     public function startsAutomatically(Request $request, CustomerOnboarding $onboarding): bool
     {
-        if (! config('guided_setup.enabled') || ! config('guided_setup.auto_for_new')) {
+        // With no currency to choose, nobody is sent into a form they could not finish.
+        if (! config('guided_setup.enabled') || ! config('guided_setup.auto_for_new') || app(BusinessLocaleOptions::class)->currencies() === []) {
             return false;
         }
 

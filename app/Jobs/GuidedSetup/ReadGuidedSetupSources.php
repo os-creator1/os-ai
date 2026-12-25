@@ -23,6 +23,14 @@ final class ReadGuidedSetupSources implements ShouldQueue
     {
     }
 
+    /** False when the queue would hand a long read to a second worker before the first had finished. */
+    public static function queueCanHoldIt(): bool
+    {
+        $retry = config('queue.connections.'.config('queue.default').'.retry_after');
+
+        return config('queue.default') === 'sync' || $retry === null || (int) $retry > (new self(0))->timeout;
+    }
+
     /** A job that was stopped (time, memory) says so at once, so the owner can retry instead of waiting. */
     public function failed(?\Throwable $e): void
     {

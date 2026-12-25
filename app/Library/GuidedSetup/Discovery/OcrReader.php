@@ -22,7 +22,8 @@ final class OcrReader
 
     public function available(): bool
     {
-        return config('guided_setup.ocr.enabled') && $this->binary('tesseract') !== null;
+        return config('guided_setup.ocr.enabled') && $this->binary('tesseract') !== null
+            && \App\Jobs\GuidedSetup\ReadGuidedSetupSources::queueCanHoldIt();
     }
 
     public function readsPdf(): bool

@@ -22,6 +22,7 @@ class GuidedSetupDiscoverabilityTest extends TestCase
     {
         config(['guided_setup.auto_for_new' => true]);
         $customer = $this->createCustomer();
+        \App\Models\Currency::query()->updateOrCreate(['code' => 'USD'], ['uid' => uniqid(), 'name' => 'US Dollar', 'format' => '${PRICE}', 'status' => true, 'user_id' => $customer->user_id]);
         $this->signIn($customer);
 
         $this->get(route('customer.onboarding.show'))->assertRedirect(route('customer.guided-setup.index'));

@@ -82,7 +82,10 @@
                                     <div class="col-sm-6"><label class="form-label" for="gs-city">Main city</label><input class="form-control" id="gs-city" name="city" maxlength="120" value="{{ $cards->get('location.city')?->first()?->value['text'] ?? $cards->get('area')?->first()?->value['text'] ?? '' }}"></div>
                                     <div class="col-sm-6"><label class="form-label" for="gs-region">State / region</label><input class="form-control" id="gs-region" name="region" maxlength="120" value="{{ ($cards->get('location.region')?->first()?->value['text']) ?? '' }}"></div>
                                     <div class="col-12"><label class="form-label" for="gs-address">Street address (only if customers visit)</label><input class="form-control" id="gs-address" name="address_line_1" maxlength="190" value="{{ ($cards->get('location.address')?->first()?->value['text']) ?? '' }}"></div>
-                                    <div class="col-12"><button class="btn btn-primary btn-sm">Save</button></div>
+                                    @if($locale['currencies'] === [])
+                                        <div class="col-12"><div class="alert alert-warning p-1 mb-0" role="alert">No currency is available on this system yet, so this step can't be saved. Please contact support. Everything you've entered so far is kept.</div></div>
+                                    @endif
+                                    <div class="col-12"><button class="btn btn-primary btn-sm" @disabled($locale['currencies'] === [])>Save</button></div>
                                 </form>
                             @elseif($question['kind'] === 'choice')
                                 <div class="d-flex flex-wrap gap-50">
