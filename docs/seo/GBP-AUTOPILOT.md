@@ -159,13 +159,20 @@ MotionGrove's control.
 | `gbp_improve_description`, `gbp_draft_service_descriptions` | action, approval task | "Improve this business's Google description." |
 
 No tool writes to Google: confirming in chat adds to the approval queue, and the exact content is approved there.
-Risk is `medium`. A client is named, never given by id, and matched only against the businesses the actor manages;
-missing details are asked for. `GBP_AI_ACTIONS_ENABLED` switches them on; the engine's own `GROVE_API_ENABLED` and
-`grove.disabled_modules` also apply. "All clients" forms work for an agency because these tools resolve agency
-scope themselves; broader agency orchestration belongs to the engine.
+Risk is `medium`. A business is named, never given by id, and matched only against the businesses the actor manages;
+missing details are asked for. The action tools work on one business at a time.
 
-`tests/Feature/AgencySeo/GbpAssistantIntegrationTest.php` skips without the engine. It was run in a temporary merge
-of this branch with #890 at `5f60d48cd`; re-run it after #890 changes.
+**Agency-wide runs belong to the engine.** #890 has its own agency operations (`agency_prepare_google_posts`,
+`agency_change_google_hours`, `agency_draft_google_services`, `agency_unanswered_reviews`, `agency_competitor_gaps`)
+that call `App\Library\GbpAutopilot\Actions\Catalog` (`config('grove.gbp_catalog')`). The catalogue's three methods
+and result shapes are a contract: change them only with that adapter. Holiday hours, description improvement and
+30-day scheduling have no agency-wide operation yet; they work one business at a time.
+
+To switch on: `GBP_AI_ACTIONS_ENABLED=true`, the engine's `GROVE_API_ENABLED=true`, and roll the `gbp` module out
+(`php artisan grove:rollout`, or `GROVE_ENABLED_MODULES`).
+
+`tests/Feature/AgencySeo/GbpAssistantIntegrationTest.php` skips without the engine. It was run, with #890's own
+tests including its real-catalogue test, in a temporary merge with #890 at `2ebd53093`; re-run after #890 changes.
 
 ## 9. Configuration, deployment, cost
 
@@ -190,8 +197,8 @@ and map scans are the existing paid, separately authorized features with their o
 
 1. PR #888 (live domains, AI model parameters): touches `ContentPublisher`, `AgencySeoController`, the Agency SEO
    implementation document. Merge first and resolve here.
-2. PR #890 (Grove AI): shares `routes/customer.php` and `config/app.php`; merged cleanly in the test worktree. The tools
-   in section 8 register themselves once it is present; either order is safe.
+2. PR #890 (Grove AI): shares `routes/customer.php`; merged cleanly in the test worktree. The tools in section 8
+   register themselves once it is present; either order is safe.
 3. This work.
 
 Shared files edited here: `routes/customer.php`, `app/Console/Kernel.php`, the Agency SEO layout, planner, task
