@@ -42,7 +42,7 @@ final class MissedCalls
             ->where('created_at', '>=', $since)->whereIn('to_hash', $missed->keys()->all())->get(['to_hash', 'created_at']);
         $laterAnswered = $inbound->whereIn('outcome', ['answered', 'forwarded']);
 
-        $texted = DB::table('chat_boxes as b')
+        $texted = ResponseTimes::exceptFailedSends(DB::table('chat_boxes as b'))
             ->join('chat_box_messages as m', 'm.box_id', '=', 'b.id')
             ->where('b.business_id', $business->id)
             ->where('m.direction', 'outgoing')

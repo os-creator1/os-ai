@@ -17,10 +17,16 @@ final class ResponseTimes
 {
     private const ROW_CAP = 20000;
 
+    /** A message recorded as not sent answered nobody. Older rows carry no status. */
+    public static function exceptFailedSends(\Illuminate\Database\Query\Builder $query): \Illuminate\Database\Query\Builder
+    {
+        return $query->where(fn ($q) => $q->whereNull('m.send_status')->orWhereNotIn('m.send_status', ['failed', 'delivery_failed']));
+    }
+
     /** @return array{median_minutes: int, sample: int} */
     public function measure(Business $business, CarbonImmutable $from, CarbonImmutable $to): array
     {
-        $rows = DB::table('chat_boxes as b')
+        $rows = self::exceptFailedSends(DB::table('chat_boxes as b'))
             ->join('chat_box_messages as m', 'm.box_id', '=', 'b.id')
             ->where('b.business_id', $business->id)
             ->where('m.created_at', '>=', $from)

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\Insights\Revenue;
 
+use App\Library\Insights\ResponseTimes;
 use App\Library\Insights\InsightThresholds;
 use App\Library\Insights\MissedCalls;
 use App\Library\Growth\GrowthMoney;
@@ -244,11 +245,11 @@ class RevenueOpportunities
             return [];
         }
 
-        $texts = DB::table('chat_boxes as b')->join('chat_box_messages as m', 'm.box_id', '=', 'b.id')
+        $texts = ResponseTimes::exceptFailedSends(DB::table('chat_boxes as b'))->join('chat_box_messages as m', 'm.box_id', '=', 'b.id')
             ->where('b.business_id', $business->id)->whereIn('b.contact_id', $contactIds)->where('m.direction', 'outgoing')
             ->groupBy('b.contact_id')->selectRaw('b.contact_id AS id, MAX(m.created_at) AS at')->pluck('at', 'id')->all();
         $emails = DB::table('business_email_messages')->where('business_id', $business->id)->whereIn('contact_id', $contactIds)
-            ->where('direction', 'outbound')->groupBy('contact_id')->selectRaw('contact_id AS id, MAX(created_at) AS at')->pluck('at', 'id')->all();
+            ->where('direction', 'outbound')->where('status', '!=', 'failed')->groupBy('contact_id')->selectRaw('contact_id AS id, MAX(created_at) AS at')->pluck('at', 'id')->all();
 
         foreach ($emails as $id => $at) {
             $texts[$id] = max((string) ($texts[$id] ?? ''), (string) $at);
@@ -360,7 +361,7 @@ class RevenueOpportunities
             return [];
         }
 
-        $threads = DB::table('chat_boxes as b')->join('chat_box_messages as m', 'm.box_id', '=', 'b.id')
+        $threads = ResponseTimes::exceptFailedSends(DB::table('chat_boxes as b'))->join('chat_box_messages as m', 'm.box_id', '=', 'b.id')
             ->where('b.business_id', $business->id)->whereIn('b.contact_id', $deals->keys()->all())
             ->groupBy('b.contact_id')
             ->selectRaw("b.contact_id AS id, MAX(CASE WHEN m.direction = 'incoming' THEN m.created_at END) AS heard, MAX(CASE WHEN m.direction = 'outgoing' THEN m.created_at END) AS said")

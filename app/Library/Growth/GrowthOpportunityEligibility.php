@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Library\Growth;
 
+use App\Enums\Entitlement\PlatformFeature;
+use App\Library\Growth\Signals\EventSignalReader;
 use App\Enums\Workspace\WorkspaceMemberModule;
 use App\Library\Ads\AdsFeatureAccess;
 use App\Library\Entitlement\EntitlementManager;
@@ -43,6 +45,7 @@ class GrowthOpportunityEligibility
             ->unique()
             ->values()
             ->merge(AdsFeatureAccess::fullModuleKeys())
+            ->push(PlatformFeature::PaymentsContracts->value)
             ->unique()
             ->values()
             ->all();
@@ -87,6 +90,11 @@ class GrowthOpportunityEligibility
             if (isset($blockedDomains[$rule->definition()->domain])) {
                 $types[] = $key;
             }
+        }
+
+        // Event findings about payments need the module that owns payments, not only the CRM.
+        if (! ($decisions[PlatformFeature::PaymentsContracts->value]->allowed ?? false)) {
+            $types = array_values(array_unique([...$types, ...array_intersect(EventSignalReader::PAYMENT_TYPES, array_keys(GrowthRuleRegistry::all()))]));
         }
 
         return $types;

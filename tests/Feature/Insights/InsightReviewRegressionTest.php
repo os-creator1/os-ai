@@ -7,6 +7,7 @@ use App\Enums\Entitlement\WorkspaceEntitlementOverrideState;
 use App\Enums\Workspace\WorkspaceMemberModule;
 use App\Jobs\Insights\GenerateInsightReports;
 use App\Library\Entitlement\EntitlementManager;
+use App\Library\Growth\GrowthOpportunityEligibility;
 use App\Library\Growth\GrowthOpportunityReader;
 use App\Library\Growth\GrowthViewer;
 use App\Library\Growth\Signals\MarketSignalReader;
@@ -18,6 +19,7 @@ use App\Library\Insights\Events\EventRecords;
 use App\Library\Insights\InsightActions;
 use App\Library\Insights\InsightReportService;
 use App\Library\Insights\ReportPresenter;
+use App\Library\Insights\ResponseTimes;
 use App\Library\Insights\Revenue\RevenueOpportunities;
 use App\Library\Insights\SectionAccess;
 use App\Models\BusinessInsightReport;
@@ -164,6 +166,32 @@ class InsightReviewRegressionTest extends TestCase
             ->invoke($reader, $this->business, CarbonImmutable::now()->subDays(30), CarbonImmutable::now());
 
         $this->assertSame(['Rival Booths' => 1], $count);
+    }
+
+    public function test_a_failed_send_is_not_counted_as_a_reply(): void
+    {
+        $this->conversation([['incoming', 3], ['outgoing', 2, 'failed']]);
+
+        $measured = app(ResponseTimes::class)->measure($this->business, CarbonImmutable::now()->subDay(), CarbonImmutable::now());
+
+        $this->assertSame(0, $measured['sample']);
+    }
+
+    public function test_event_payment_findings_need_payments_and_contracts(): void
+    {
+        $eligibility = app(GrowthOpportunityEligibility::class);
+        $admin = User::create([
+            'first_name' => 'Platform', 'last_name' => 'Owner', 'email' => 'events-admin@example.test',
+            'status' => true, 'is_admin' => true, 'is_customer' => false, 'active_portal' => 'admin',
+        ]);
+        app(EntitlementManager::class)->createOrChangeOverride(
+            $this->workspace, PlatformFeature::PaymentsContracts, WorkspaceEntitlementOverrideState::Deny, (int) $admin->id, 'Insights test: no payments.',
+        );
+        $blocked = $eligibility->ineligibleTypes($this->business->fresh());
+
+        $this->assertContains('events.without_payment:v1', $blocked);
+        $this->assertContains('events.unsigned_contract:v1', $blocked);
+        $this->assertNotContains('events.missing_venue:v1', $blocked);
     }
 
     public function test_every_recent_report_is_eventually_rechecked(): void
