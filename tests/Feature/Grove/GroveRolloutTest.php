@@ -133,28 +133,6 @@ class GroveRolloutTest extends TestCase
         $this->assertNotSame(0, Artisan::call('grove:rollout', ['action' => 'enable', 'module' => 'everything']));
     }
 
-    public function test_owner_requests_are_interpreted_for_administrators_only_and_only_into_listed_actions(): void
-    {
-        $interpreter = app(\App\Library\Assistant\Owner\OwnerRequestInterpreter::class);
-        $catalog = [['key' => 'account_status', 'description' => 'Suspend or restore an account.', 'arguments' => ['account', 'status']]];
-        $owner = User::create(['first_name' => 'Plat', 'last_name' => 'Owner', 'email' => 'o-' . uniqid() . '@example.test', 'status' => true, 'is_admin' => true, 'is_customer' => false, 'active_portal' => 'admin']);
-        $customer = User::create(['first_name' => 'Not', 'last_name' => 'Owner', 'email' => 'n-' . uniqid() . '@example.test', 'status' => true, 'is_admin' => false, 'is_customer' => true, 'active_portal' => 'customer']);
-
-        $this->assertNull($interpreter->interpret($customer, 'Suspend Acme', $catalog)['action']);
-        $this->assertSame(0, $this->aiCalls());
-
-        $this->modelSays(['action' => 'account_status', 'args' => ['account' => 'Acme', 'status' => 'suspended', 'also' => 'delete'], 'reply' => 'Suspend Acme?']);
-        $this->assertSame(['action' => 'account_status', 'args' => ['account' => 'Acme', 'status' => 'suspended'], 'reply' => 'Suspend Acme?'], $interpreter->interpret($owner, 'Suspend Acme', $catalog));
-
-        $this->modelSays(['action' => 'drop_database', 'args' => []]);
-        $this->assertNull($interpreter->interpret($owner, 'Drop it', $catalog)['action']);
-
-        config(['grove.kill_switch' => true]);
-        $calls = $this->aiCalls();
-        $this->assertNull($interpreter->interpret($owner, 'Suspend Acme', $catalog)['action']);
-        $this->assertSame($calls, $this->aiCalls());
-    }
-
     public function test_the_platform_owner_switches_the_rollout_through_the_owner_registry(): void
     {
         config(['grove.owner_actions_enabled' => true]);

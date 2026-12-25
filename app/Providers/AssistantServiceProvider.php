@@ -57,10 +57,6 @@ class AssistantServiceProvider extends ServiceProvider
             $app->make(\App\Library\Assistant\Rollout\Rollout::class),
         ));
 
-        // The Owner app (#895) asks for an interpreter through its own interface, when that project is present.
-        if (interface_exists(\App\Library\OwnerApp\Ai\OwnerIntentInterpreter::class)) {
-            $this->app->bindIf(\App\Library\OwnerApp\Ai\OwnerIntentInterpreter::class, \App\Library\Assistant\Integration\OwnerAppInterpreter::class);
-        }
 
         // Platform-owner actions live apart from the customer registry; the owner app tags its own.
         $this->app->singleton(OwnerActionRegistry::class, fn ($app): OwnerActionRegistry => new OwnerActionRegistry($app->tagged(OwnerAction::TAG)));

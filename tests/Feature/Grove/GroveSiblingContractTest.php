@@ -29,22 +29,30 @@ class GroveSiblingContractTest extends TestCase
         config(['grove.api_enabled' => true, 'grove.enabled_modules' => ['*']]);
     }
 
-    public function test_the_owner_apps_assistant_seam_is_filled_and_reads_its_real_catalogue(): void
+    public function test_the_owner_apps_actions_register_here_but_cannot_be_executed_without_its_device_check(): void
     {
-        if (! interface_exists(\App\Library\OwnerApp\Ai\OwnerIntentInterpreter::class)) {
+        if (! class_exists(\App\Library\OwnerApp\Grove\GroveOwnerAction::class)) {
             $this->markTestSkipped('The Owner app (#895) is not in this codebase yet.');
         }
 
+        config(['grove.owner_actions_enabled' => true]);
         $owner = User::create(['first_name' => 'Plat', 'last_name' => 'Owner', 'email' => 'o-' . uniqid() . '@example.test', 'status' => true, 'is_admin' => true, 'is_customer' => false, 'active_portal' => 'admin']);
-        $interpreter = app(\App\Library\OwnerApp\Ai\OwnerIntentInterpreter::class);
-        $this->assertInstanceOf(\App\Library\Assistant\Integration\OwnerAppInterpreter::class, $interpreter);
+        $registry = app(\App\Library\Assistant\Owner\OwnerActionRegistry::class);
 
-        $catalog = app(\App\Library\OwnerApp\Actions\OwnerActionCatalog::class)->runner()->discover();
-        $this->assertNotEmpty($catalog);
-        $this->modelSays(['action' => $catalog[0]['key'], 'args' => ['not_an_argument' => 1], 'reply' => 'Ready to review.']);
+        foreach (\App\Library\OwnerApp\Actions\OwnerActionCatalog::KEYS as $key) {
+            $action = app('owner.grove.' . $key);
+            $this->assertInstanceOf(\App\Library\Assistant\Owner\OwnerAction::class, $action);
+            $this->assertSame($key, $action->key());
+        }
 
-        $proposal = $interpreter->interpret($owner, 'Please do the first thing', $catalog);
-        $this->assertSame(['action' => $catalog[0]['key'], 'args' => [], 'reply' => 'Ready to review.'], $proposal);
+        $listed = array_column(app(\App\Library\Assistant\Owner\OwnerActionService::class)->discover($owner), 'key');
+        foreach (\App\Library\OwnerApp\Actions\OwnerActionCatalog::KEYS as $key) {
+            $this->assertContains($key, $listed);
+        }
+
+        // Outside an Owner app request there is no verified device, so execution is refused.
+        $this->expectException(\App\Library\Assistant\AssistantActionRefused::class);
+        app('owner.grove.' . \App\Library\OwnerApp\Actions\OwnerActionCatalog::KEYS[0])->execute($owner, []);
     }
 
     public function test_agency_operations_run_against_the_real_google_catalogue(): void

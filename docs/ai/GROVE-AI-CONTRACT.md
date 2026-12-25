@@ -336,10 +336,10 @@ says the owner has just re-verified (password, biometric or device, by Session 2
 bound it is refused `step_up_required`. The owner app keeps all of its authentication; this adds a check and
 removes none.
 
-**Plain language.** `Owner\OwnerRequestInterpreter` turns a request into one listed action and only its
-declared arguments, or a reply. It never executes. For PR #895, `Integration\OwnerAppInterpreter` implements
-its `OwnerIntentInterpreter` and is bound only when that interface exists (`OWNER_APP_AI_ENABLED`); the app's
-own catalogue, runner and step-up stay in charge of execution.
+**Owner app (PR #895).** Session 2 owns plain-language interpretation (`OwnerApp\Ai\OwnerAssistant`), the
+HTTP routes and the device/password checks, and registers each of its actions here through
+`OwnerApp\Grove\GroveOwnerAction`, which refuses to execute without its own verified device. This project
+supplies only the registry, the proposal/confirmation service and the reference action.
 
 ## 11. Feature flags and configuration — PR
 
