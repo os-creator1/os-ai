@@ -99,7 +99,7 @@ class GuidedSetupAgencyApplyTest extends TestCase
         $this->assertSame($before, $this->counts($business->id));
 
         $this->get(route('customer.guided-setup.agency.index', ['workspaceUid' => $topology['agencyWorkspace']->uid]))
-            ->assertOk()->assertSee('Account built')->assertSee('Switch on the inquiry form and booking');
+            ->assertOk()->assertSee('Account built')->assertSee('Still needs the client:')->assertSee('Switch on the inquiry form and booking');
 
         // The client sees what was built and does the consent steps themselves.
         $this->signIn($topology['clientOwner']);

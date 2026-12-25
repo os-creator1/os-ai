@@ -40,7 +40,7 @@ class GuidedSetupNewAccountTest extends TestCase
         $business = Business::query()->sole();
 
         $this->get(route('customer.onboarding.show'))->assertRedirect(route('customer.guided-setup.index'));
-        $this->get(route('customer.guided-setup.index'))->assertOk();
+        $this->get(route('customer.guided-setup.index'))->assertOk()->assertDontSee('Set up clients for');
         if (GuidedSetupSession::query()->doesntExist()) {
             $this->post(route('customer.guided-setup.start'), ['business' => $business->uid])->assertRedirect();
         }

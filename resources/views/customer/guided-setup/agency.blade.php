@@ -92,6 +92,7 @@
                             @foreach($r['failures'] as $failure)<div class="small text-danger">{{ $failure }}</div>@endforeach
                             @if($r['missing'] && ! $draft->configured_at)<div class="small"><strong>Missing:</strong> {{ implode(' · ', $r['missing']) }}</div>@endif
                             @if($r['blocker'] && $draft->shared_with_workspace_id)<div class="small"><strong>Waiting on:</strong> {{ $r['blocker'] }}</div>@endif
+                            @if($draft->configured_at && ! $draft->activated_at && $r['client'])<div class="small" data-role="client-steps"><strong>Still needs the client:</strong> {{ implode(' · ', $r['client']) }}</div>@endif
                             <details class="small mt-25">
                                 <summary>What gets prepared, and what the client does</summary>
                                 <div class="mt-25"><strong>Ready from what we have:</strong> {{ implode(' · ', $r['ready']) }}</div>
@@ -116,7 +117,7 @@
                         @if($r['state'] === 'Ready to apply' || ($draft->configured_at && $draft->shared_with_workspace_id))
                             <form method="POST" class="w-100" action="{{ route('customer.guided-setup.agency.drafts.apply', ['workspaceUid' => $workspace->uid, 'session' => $draft->uid]) }}">
                                 @csrf
-                                @include('customer.guided-setup._agency-apply-options', ['prefix' => $draft->id])
+                                @include('customer.guided-setup._agency-apply-options', ['prefix' => $draft->id, 'built' => (bool) $draft->configured_at])
                                 <button class="btn btn-sm {{ $draft->configured_at ? 'btn-outline-primary' : 'btn-primary' }}">{{ $draft->configured_at ? 'Add anything missing' : 'Set up their account' }}</button>
                             </form>
                         @endif

@@ -94,7 +94,8 @@ final class AnswerInterpreter
         $last = $session->messages()->where('role', 'assistant')->reorder('id', 'desc')->first();
         $key = $question['key'] ?? 'done';
 
-        if ($last !== null && ($last->payload['question'] ?? null) === $key) {
+        // Once built there is nothing left to say when nothing is left to ask.
+        if (($question === null && $session->configured_at !== null) || ($last !== null && ($last->payload['question'] ?? null) === $key)) {
             return;
         }
 

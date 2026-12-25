@@ -23,7 +23,7 @@
                                 <h4 class="card-title mb-50">Let us set it up from your website</h4>
                                 <p class="mb-0 text-muted">We read what you already have, ask only what's missing and prepare your account. Or carry on with the steps below.</p>
                             </div>
-                            <a class="btn btn-primary" href="{{ route('customer.guided-setup.index') }}">Start guided setup</a>
+                            <a class="btn btn-primary" href="{{ route('customer.guided-setup.index') }}">{{ \App\Models\GuidedSetupSession::query()->where('user_id', auth()->id())->where('status', '!=', \App\Models\GuidedSetupSession::ABANDONED)->exists() ? 'Resume guided setup' : 'Start guided setup' }}</a>
                         </div>
                     </div>
                 @endif

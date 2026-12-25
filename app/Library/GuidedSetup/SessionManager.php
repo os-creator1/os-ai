@@ -74,7 +74,8 @@ final class SessionManager
     public function agencyWorkspacesFor(User $actor): \Illuminate\Support\Collection
     {
         return Workspace::query()->whereIn('id', $this->businessesFor($actor)->pluck('workspace_id'))->get()
-            ->filter(fn (Workspace $w) => $this->hasAgencyAuthority($actor, (int) $w->id))->values();
+            ->filter(fn (Workspace $w) => $this->hasAgencyAuthority($actor, (int) $w->id)
+                && app(AgencyClientRelationshipManager::class)->agencyWorkspaceHasManagementEligibility($w))->values();
     }
 
     /** @throws AuthorizationException */
