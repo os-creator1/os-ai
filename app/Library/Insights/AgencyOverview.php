@@ -175,7 +175,7 @@ class AgencyOverview
         if (($n = $count(fn (string $t) => str_starts_with($t, 'website.'))) > 0) {
             $concerns['website'] = $n . ' website ' . ($n === 1 ? 'problem is' : 'problems are') . ' open.';
         }
-        if ($count(fn (string $t) => str_starts_with($t, 'ads.')) > 0) {
+        if ($count(fn (string $t) => str_starts_with($t, 'ads.') && $t !== 'ads.connection_needed:v1') > 0) {
             $concerns['advertising'] = 'Advertising needs a look.';
         }
 

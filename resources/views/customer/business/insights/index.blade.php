@@ -83,7 +83,7 @@
                         <button type="button" class="btn btn-sm btn-primary" data-bi-prepare="{{ json_encode(['tool' => $i['action']['proposal']['tool'], 'args' => (object) $i['action']['proposal']['args']]) }}">{{ $i['action']['proposal']['label'] }}</button>
                     @endif
                     @if($i['action']['url'])
-                        <x-button :href="$i['action']['url']" variant="primary" size="sm">{{ $i['action']['label'] }}</x-button>
+                        <x-button :href="$i['action']['url']" :variant="$actionsUrl && $i['action']['proposal'] ? 'secondary' : 'primary'" size="sm">{{ $i['action']['label'] }}</x-button>
                     @endif
                     <x-button :href="$i['detail_url']" variant="secondary" size="sm">Details</x-button>
                     <form method="POST" action="{{ $r('resolve', [$i['id']]) }}">@csrf

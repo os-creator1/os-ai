@@ -22,5 +22,7 @@
     .bi-table th, .bi-table td { padding: .4rem .5rem; border-bottom: 1px solid var(--color-border, #E5E1DA); text-align: right; }
     .bi-table th:first-child, .bi-table td:first-child { text-align: left; }
     .bi-proposal { border: 1px solid var(--color-border, #E5E1DA); border-radius: .5rem; padding: .75rem; margin-top: .5rem; overflow-wrap: anywhere; white-space: pre-line; }
+    .bi-search { width: auto; max-width: 100%; }
+    .bi a.btn[aria-current="page"] { border-color: var(--color-primary, #B5524C); color: var(--color-primary, #B5524C); font-weight: 600; }
     .bi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: .25rem 1rem; }
 </style>

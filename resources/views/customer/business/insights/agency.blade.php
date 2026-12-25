@@ -14,18 +14,18 @@
         <h1 class="bi-title">Client health</h1>
         <p class="bi-muted">{{ $total }} linked {{ \Illuminate\Support\Str::plural('client', $total) }}. This describes what is recorded now; it does not predict whether a client will stay.</p>
         <div class="bi-tags">
-            <a class="bi-btn" href="{{ $link(['q' => $search]) }}" @if($concern === null) aria-current="page" @endif>All ({{ $total }})</a>
+            <a class="btn btn-sm btn-outline-secondary" href="{{ $link(['q' => $search]) }}" @if($concern === null) aria-current="page" @endif>All ({{ $total }})</a>
             @foreach(\App\Library\Insights\AgencyOverview::CONCERNS as $key => $label)
                 @if($summary[$key] > 0)
-                    <a class="bi-btn" href="{{ $link(['concern' => $key, 'q' => $search]) }}" @if($concern === $key) aria-current="page" @endif>{{ $label }} ({{ $summary[$key] }})</a>
+                    <a class="btn btn-sm btn-outline-secondary" href="{{ $link(['concern' => $key, 'q' => $search]) }}" @if($concern === $key) aria-current="page" @endif>{{ $label }} ({{ $summary[$key] }})</a>
                 @endif
             @endforeach
         </div>
         <form method="get" class="bi-actions">
             @if($concern)<input type="hidden" name="concern" value="{{ $concern }}">@endif
             <label class="bi-muted" for="bi-client-search">Find a client</label>
-            <input id="bi-client-search" type="search" name="q" value="{{ $search }}" maxlength="80">
-            <button type="submit" class="bi-btn">Search</button>
+            <input id="bi-client-search" type="search" class="form-control form-control-sm bi-search" name="q" value="{{ $search }}" maxlength="80">
+            <button type="submit" class="btn btn-sm btn-primary">Search</button>
         </form>
     </section>
 
@@ -50,9 +50,9 @@
 
         @if($pages > 1)
             <nav class="bi-actions" aria-label="Pages">
-                @if($page > 1)<a class="bi-btn" href="{{ $link(['concern' => $concern, 'q' => $search, 'page' => $page - 1]) }}">Previous</a>@endif
+                @if($page > 1)<a class="btn btn-sm btn-outline-secondary" href="{{ $link(['concern' => $concern, 'q' => $search, 'page' => $page - 1]) }}">Previous</a>@endif
                 <span class="bi-muted">Page {{ $page }} of {{ $pages }} ({{ $matching }} clients)</span>
-                @if($page < $pages)<a class="bi-btn" href="{{ $link(['concern' => $concern, 'q' => $search, 'page' => $page + 1]) }}">Next</a>@endif
+                @if($page < $pages)<a class="btn btn-sm btn-outline-secondary" href="{{ $link(['concern' => $concern, 'q' => $search, 'page' => $page + 1]) }}">Next</a>@endif
             </nav>
         @endif
     </section>
