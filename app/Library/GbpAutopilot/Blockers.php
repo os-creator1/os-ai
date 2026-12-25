@@ -11,6 +11,7 @@ use App\Library\GbpPublishing\GbpPublisher;
 use App\Library\GbpPublishing\GbpPublishingEligibility;
 use App\Models\AgencySeoTask;
 use App\Models\Business;
+use App\Models\GbpAutopilotAuthorization;
 use App\Models\GbpAutomationSetting;
 use App\Models\GbpPublishItem;
 use App\Models\Notifications;
@@ -62,6 +63,16 @@ final class Blockers
             if (! Authorizations::enabled()) {
                 $add('autopilot_off', 'Autopilot is switched off on this server, so items wait for approval.', 'The platform operator sets GBP_AUTOPILOT_ENABLED.');
             }
+            if (! ChangeNotices::enabled()) {
+                $add('notices_off', 'Change notices are switched off on this server, so Autopilot waits.', 'The platform operator sets GBP_CHANGE_NOTICES_ENABLED.');
+            } elseif (ChangeNotices::address((int) $agency->id, $business) === null) {
+                $add('notice_address', 'No email address to tell this business about changes. Google requires that within 48 hours.', 'Add the client\'s address in its Google preferences.');
+            }
+            $lapsed = GbpAutopilotAuthorization::query()->where('agency_workspace_id', $agency->id)->where('business_id', $business->id)->whereNull('revoked_at')->get()
+                ->reject(fn (GbpAutopilotAuthorization $g): bool => Authorizations::current($g));
+            if ($lapsed->isNotEmpty()) {
+                $add('reauthorize', 'An Autopilot authorization has expired or was for a different Google profile.', 'Ask the client again and authorize it anew.');
+            }
             $granted = array_filter(array_keys(Authorizations::OPERATIONS), fn (string $op): bool => $this->authorizations->active($agency, $business, $op) !== null);
             if ($granted === []) {
                 $add('unauthorized', 'Autopilot is on but nothing has been authorized.', 'Authorize posts, photos or review replies.');
@@ -76,6 +87,11 @@ final class Blockers
         }
         if ($profileReady && ProfileAudit::latest((int) $business->id) === null) {
             $add('stale', 'The profile has not been read recently.', 'It is read again on the next daily run.', 'warning');
+        }
+
+        if (($late = ChangeNotices::overdue((int) $business->id)) > 0) {
+            $add('notice_overdue', $late.' '.($late === 1 ? 'change was' : 'changes were').' made more than 48 hours ago without the business being told.',
+                'Add its notice address, or tell it yourself today.', 'warning');
         }
 
         $failed = GbpPublishItem::query()->where('business_id', $business->id)->where('status', GbpPublishItem::STATUS_FAILED)

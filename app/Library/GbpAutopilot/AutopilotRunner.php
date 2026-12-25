@@ -31,7 +31,9 @@ final class AutopilotRunner
     public function run(Workspace $agency, Business $business): int
     {
         if (! Authorizations::enabled() || GbpSettings::mode((int) $agency->id, (int) $business->id) !== GbpSettings::AUTOPILOT
-            || $this->context->paused((int) $agency->id, (int) $business->id)) {
+            || $this->context->paused((int) $agency->id, (int) $business->id)
+            // Nothing runs unwatched that the business cannot be told about within 48 hours.
+            || ! ChangeNotices::canNotify((int) $agency->id, $business)) {
             return 0;
         }
         $approved = 0;

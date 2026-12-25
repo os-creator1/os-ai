@@ -8,6 +8,7 @@ use App\Library\AgencySeo\ExecutionRefused;
 use App\Library\AgencySeo\TaskStatus;
 use App\Models\AgencySeoTask;
 use App\Models\Business;
+use App\Models\BusinessGoogleLocation;
 use App\Models\GbpAutopilotAuthorization;
 use App\Models\GbpPublishItem;
 use App\Models\User;
@@ -42,15 +43,33 @@ final class Authorizations
             return null;
         }
 
-        return GbpAutopilotAuthorization::query()->where('agency_workspace_id', $agency->id)->where('business_id', $business->id)
+        $grant = GbpAutopilotAuthorization::query()->where('agency_workspace_id', $agency->id)->where('business_id', $business->id)
             ->where('relationship_id', $link->id)->where('operation', $operation)->whereNull('revoked_at')->latest('id')->first();
+
+        return $grant !== null && self::current($grant) ? $grant : null;
+    }
+
+    /** Not lapsed, and the business is still connected to the profile that was agreed to. */
+    public static function current(GbpAutopilotAuthorization $grant): bool
+    {
+        if ($grant->expires_at !== null && \Illuminate\Support\Carbon::parse($grant->expires_at)->isPast()) {
+            return false;
+        }
+
+        return $grant->business_google_location_id === null
+            || (int) self::profileOf((int) $grant->business_id) === (int) $grant->business_google_location_id;
+    }
+
+    private static function profileOf(int $businessId): ?int
+    {
+        return BusinessGoogleLocation::query()->where('business_id', $businessId)->where('has_voice_of_merchant', true)->orderBy('id')->value('id');
     }
 
     /** Is this grant still one Autopilot may act on right now? */
     public function stands(int $authorizationId, Business $business): bool
     {
         $grant = GbpAutopilotAuthorization::query()->whereKey($authorizationId)->where('business_id', $business->id)->whereNull('revoked_at')->first();
-        if (! self::enabled() || $grant === null) {
+        if (! self::enabled() || $grant === null || ! self::current($grant)) {
             return false;
         }
         $agency = Workspace::query()->find($grant->agency_workspace_id);
@@ -80,6 +99,8 @@ final class Authorizations
                 'agency_workspace_id' => $agency->id, 'business_id' => $business->id, 'relationship_id' => $link->id, 'operation' => $operation,
                 'terms' => [$term => max($min, min($max, $limit))], 'consent_note' => mb_substr($consentNote, 0, 300),
                 'granted_by_user_id' => $actor->id, 'granted_at' => now(),
+                'expires_at' => now()->addDays(max(1, min(365, (int) config('gbp_autopilot.authorization_days', 180)))),
+                'business_google_location_id' => self::profileOf((int) $business->id),
             ]);
             ActivityLog::record((int) $agency->id, (int) $business->id, 'authorized', 'Autopilot authorized for '.$business->name.': '.$spec[0].'.',
                 ['actor_user_id' => $actor->id, 'trigger' => 'manual']);

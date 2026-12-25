@@ -143,6 +143,22 @@ final class ProfileHistory
             ->get()->each(fn (AgencySeoTask $t) => $t->update(['status' => $t->status->isOpen() ? \App\Library\AgencySeo\TaskStatus::Superseded : $t->status,
                 'payload' => array_diff_key($t->payload, ['value' => 1]) + ['value' => null], 'proposed_value' => null]));
 
+        // Review ratings, and the copy of the review shown beside a waiting reply.
+        $removed += \App\Models\GbpPublishItem::query()->whereNotNull('review_rating')->where('created_at', '<', $cutoff)->update(['review_rating' => null]);
+        $removed += AgencySeoTask::query()->where('rule_id', 'REV-REPLY')->where('created_at', '<', $cutoff)->whereNotNull('current_value')->update(['current_value' => null]);
+
         return $removed;
+    }
+
+    /** The connection was removed: everything read from Google for this business goes now, and nothing waits to be sent. */
+    public function forget(int $businessId): void
+    {
+        GbpProfileSnapshot::query()->where('business_id', $businessId)->delete();
+        GbpProfileChange::query()->where('business_id', $businessId)->delete();
+        DB::table('agency_seo_gbp_audits')->where('business_id', $businessId)->delete();
+        \App\Models\GbpPublishItem::query()->where('business_id', $businessId)->update(['review_excerpt' => null, 'review_rating' => null]);
+        AgencySeoTask::query()->where('business_id', $businessId)->whereIn('action_type', ['gbp_profile', 'gbp_item'])
+            ->update(['current_value' => null, 'rollback' => null]);
+        \App\Models\GbpAutopilotAuthorization::query()->where('business_id', $businessId)->whereNull('revoked_at')->update(['revoked_at' => now()]);
     }
 }

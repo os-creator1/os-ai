@@ -193,12 +193,16 @@ trait ManagesGbpProfile
         $input = $request->validate([
             'tone' => ['required', 'in:'.implode(',', array_keys(GbpSettings::TONES))], 'signoff' => ['nullable', 'string', 'max:60'],
             'posts_per_week' => ['required', 'integer', 'min:1', 'max:3'], 'post_weekday' => ['required', 'integer', 'min:0', 'max:6'],
-            'post_templates' => ['nullable', 'string', 'max:6000'],
+            'post_templates' => ['nullable', 'string', 'max:6000'], 'post_every_weeks' => ['nullable', 'in:1,2,4'],
+            'post_days' => ['nullable', 'array', 'max:3'], 'post_days.*' => ['integer', 'min:0', 'max:6'], 'notice_email' => ['nullable', 'email', 'max:190'],
             'utm_source' => ['nullable', 'string', 'max:40', 'regex:/^[A-Za-z0-9_.-]*$/'], 'utm_medium' => ['nullable', 'string', 'max:40', 'regex:/^[A-Za-z0-9_.-]*$/'],
             'utm_campaign' => ['nullable', 'string', 'max:60', 'regex:/^[A-Za-z0-9_.-]*$/'],
         ]);
 
-        return [
+        // Only a client's own form carries the notice address; an agency-wide default never does.
+        return ($request->has('notice_email') ? ['notice_email' => trim((string) ($input['notice_email'] ?? '')) ?: null] : []) + [
+            'post_every_weeks' => (int) ($input['post_every_weeks'] ?? 1),
+            'post_days' => array_values(array_unique(array_map('intval', (array) ($input['post_days'] ?? [])))),
             'tone' => $input['tone'], 'signoff' => trim((string) ($input['signoff'] ?? '')) ?: null,
             'posts_per_week' => (int) $input['posts_per_week'], 'post_weekday' => (int) $input['post_weekday'],
             // One approved template per line.

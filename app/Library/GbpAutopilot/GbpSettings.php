@@ -26,7 +26,7 @@ final class GbpSettings
     public const TONES = ['friendly' => 'Friendly', 'professional' => 'Professional', 'warm' => 'Warm and personal'];
 
     public const DEFAULTS = [
-        'tone' => 'friendly', 'signoff' => null, 'posts_per_week' => 1, 'post_weekday' => 2, 'post_templates' => [],
+        'tone' => 'friendly', 'signoff' => null, 'notice_email' => null, 'post_days' => [], 'post_every_weeks' => 1, 'posts_per_week' => 1, 'post_weekday' => 2, 'post_templates' => [],
         'tracking' => ['utm_source' => 'google', 'utm_medium' => 'organic', 'utm_campaign' => 'gbp_post'],
     ];
 
@@ -47,7 +47,9 @@ final class GbpSettings
         $own = GbpAutomationSetting::query()->where('agency_workspace_id', $agencyId)->where('business_id', $businessId)->value('options');
         $own = is_string($own) ? (array) json_decode($own, true) : (array) $own;
 
-        return array_merge(self::DEFAULTS, array_intersect_key(self::agencyDefaults($agencyId), self::DEFAULTS), array_intersect_key($own, self::DEFAULTS));
+        // A notice address belongs to one business: never inherited from the agency's defaults.
+        return array_merge(self::DEFAULTS, array_diff_key(array_intersect_key(self::agencyDefaults($agencyId), self::DEFAULTS), ['notice_email' => 1]),
+            array_intersect_key($own, self::DEFAULTS));
     }
 
     /** @return array<string, mixed> */

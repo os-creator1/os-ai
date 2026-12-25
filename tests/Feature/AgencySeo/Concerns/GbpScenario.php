@@ -45,10 +45,11 @@ trait GbpScenario
         $this->assignTier($this->ctx['clientWorkspace'], \App\Enums\Entitlement\WorkspacePlanTier::Growth);
         config([
             'google_business_profile.publishing.enabled' => true, 'agency_seo.gbp_writes.enabled' => true,
-            'gbp_autopilot.autopilot.enabled' => true, 'gbp_autopilot.ai_actions.enabled' => false,
+            'gbp_autopilot.autopilot.enabled' => true, 'gbp_autopilot.notices.enabled' => true, 'gbp_autopilot.ai_actions.enabled' => false,
             'services.google_business_profile.client_id' => 'id', 'services.google_business_profile.client_secret' => 'secret',
         ]);
         $this->connectProfile();
+        GbpSettings::save((int) $this->ctx['agencyWorkspace']->id, (int) $this->ctx['clientBusiness']->id, null, ['notice_email' => 'owner@client.test'], (int) $this->ctx['agencyOwner']->user_id);
     }
 
     protected function tearDownGbp(): void

@@ -120,7 +120,7 @@ class AgencySeoConnectionsController extends Controller
                     break;
                 case SpendGate::REPORT_EMAIL:
                     $input = $request->validate(['recipients' => ['required', 'string', 'max:600']]);
-                    $delivery->authorize($user, $agency, $business, preg_split('/[\s,;]+/', $input['recipients']));
+                    $delivery->authorize($user, $agency, $business, preg_split('/[\s,;]+/', $input['recipients']), $request->boolean('client_recipients'));
                     $message = 'Monthly reports will be emailed to those addresses.';
                     break;
                 case SpendGate::KEYWORD_RESEARCH:
@@ -193,14 +193,14 @@ class AgencySeoConnectionsController extends Controller
     {
         $report = $reports->byToken($token) ?? abort(404);
 
-        return $this->download($report);
+        return $this->download($report, (bool) config('gbp_autopilot.report.shared_link'));
     }
 
-    private function download(AgencySeoReportRecord $report): Response
+    private function download(AgencySeoReportRecord $report, bool $google = true): Response
     {
         $data = $report->data;
 
-        return response(ReportPdf::render($data + ['gbp' => \App\Library\GbpAutopilot\Performance::forReport($report)]), 200, ['Content-Type' => 'application/pdf', 'X-Robots-Tag' => 'noindex',
+        return response(ReportPdf::render($data + ['gbp' => $google ? \App\Library\GbpAutopilot\Performance::forReport($report) : null]), 200, ['Content-Type' => 'application/pdf', 'X-Robots-Tag' => 'noindex',
             'Content-Disposition' => 'attachment; filename="'.ReportPdf::filename($data).'"']);
     }
 

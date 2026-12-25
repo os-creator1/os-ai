@@ -25,14 +25,14 @@ final class ReportDelivery
     }
 
     /** @param  list<string>  $recipients */
-    public function authorize(User $owner, Workspace $agency, Business $business, array $recipients): AgencySeoAuthorization
+    public function authorize(User $owner, Workspace $agency, Business $business, array $recipients, bool $clientRecipients = false): AgencySeoAuthorization
     {
         $recipients = array_values(array_unique(array_filter(array_map('trim', $recipients), fn ($e) => filter_var($e, FILTER_VALIDATE_EMAIL) !== false)));
         if ($recipients === [] || count($recipients) > 5) {
             throw new ExecutionRefused('Enter between one and five email addresses.');
         }
 
-        return $this->gate->authorize($owner, $agency, $business, SpendGate::REPORT_EMAIL, ['recipients' => $recipients], 0);
+        return $this->gate->authorize($owner, $agency, $business, SpendGate::REPORT_EMAIL, ['recipients' => $recipients, 'client_recipients' => $clientRecipients], 0);
     }
 
     /** @return int reports sent */
@@ -59,7 +59,7 @@ final class ReportDelivery
             }
             try {
                 $url = route('agency-seo.shared-report', [$this->reports->share($report)]);
-                Mail::to($auth->terms['recipients'])->send(new AgencySeoReportMail($report->data, $url, ReportPdf::render($report->data + ['gbp' => \App\Library\GbpAutopilot\Performance::forReport($report)])));
+                Mail::to($auth->terms['recipients'])->send(new AgencySeoReportMail($report->data, $url, ReportPdf::render($report->data + ['gbp' => ($auth->terms['client_recipients'] ?? false) ? \App\Library\GbpAutopilot\Performance::forReport($report) : null])));
                 $sent++;
                 $auth->update(['last_run_at' => now(), 'last_error' => null]);
                 ActivityLog::record((int) $agency->id, (int) $business->id, 'report_sent', 'Emailed the '.$month.' report for '.$business->name.'.', ['actor_user_id' => $auth->approved_by_user_id]);

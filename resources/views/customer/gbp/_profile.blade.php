@@ -19,7 +19,7 @@
             <div class="pad">
                 <label>Mode <select class="in" name="mode">@foreach(\App\Library\GbpAutopilot\GbpSettings::MODES as $key => $label)<option value="{{ $key }}" @selected($mode === $key)>{{ $label }}</option>@endforeach</select></label>
                 <p class="note">Manual: recommendations only, nothing is sent to Google. Assisted: changes are prepared and wait for approval. Autopilot: only what is authorized below runs on its own.</p>
-                @include('customer.agency.seo._gbp-preferences', ['values' => $options])
+                @include('customer.agency.seo._gbp-preferences', ['values' => $options, 'noticeFor' => true])
                 <div style="margin-top:10px"><button class="btn p">Save</button></div>
             </div>
         </form>
@@ -33,7 +33,7 @@
                         <div class="mgrow"><b class="sp">{{ $label }}</b><span class="pill {{ $grant ? 'g' : 'a' }}">{{ $grant ? 'Authorized' : 'Off' }}</span></div>
                         @if($grant)
                             <p class="mut sm">{{ sprintf(['max_per_week' => 'Up to %d a week', 'max_per_month' => 'Up to %d a month', 'min_rating' => 'Reviews of %d stars or more'][$term], $grant->terms[$term] ?? $default) }}
-                                · {{ $grant->granted_at?->format('M j, Y') }} · {{ $grant->consent_note }}</p>
+                                · {{ $grant->granted_at?->format('M j, Y') }}{{ $grant->expires_at ? ' · valid to '.\Illuminate\Support\Carbon::parse($grant->expires_at)->format('M j, Y') : '' }} · {{ $grant->consent_note }}</p>
                             <form method="POST" action="{{ $post('revoke') }}">@csrf<input type="hidden" name="operation" value="{{ $key }}"><button class="btn s d">Stop this</button></form>
                         @elseif($isOwner)
                             <details><summary>Authorize</summary>

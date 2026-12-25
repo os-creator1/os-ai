@@ -50,11 +50,20 @@ final class ReportPdf
             $gbp = $r['gbp'];
             $pdf->heading('Google Business Profile');
             if ($gbp['available']) {
-                $pdf->row(['Measure', 'This month', 'Month before'], $widths, true);
-                foreach ($gbp['metrics'] as $m) {
-                    $pdf->row([$m['label'], $n($m['current']), $n($m['previous'])], $widths);
+                if ($gbp['totals']) {
+                    $pdf->row(['Measure', 'This month', 'Month before'], $widths, true);
+                    foreach ($gbp['metrics'] as $m) {
+                        $pdf->row([$m['label'], $n($m['current']), $n($m['previous'])], $widths);
+                    }
+                    $pdf->row(['New reviews', $n($gbp['reviews_received']), $n($gbp['reviews_received_previous'])], $widths);
+                } elseif ($gbp['daily'] !== []) {
+                    $pdf->text('Daily figures as Google reports them.');
+                    $columns = [70, 60, 60, 60, 60, 60, 50, 60];
+                    $pdf->row(['Date', 'Search PC', 'Search mob', 'Maps PC', 'Maps mob', 'Website', 'Calls', 'Directions'], $columns, true);
+                    foreach ($gbp['daily'] as $day) {
+                        $pdf->row(array_merge([$day['date']], array_map(fn (string $k): string => (string) ($day['values'][$k] ?? '-'), array_keys($gbp['daily_labels']))), $columns);
+                    }
                 }
-                $pdf->row(['New reviews', $n($gbp['reviews_received']), $n($gbp['reviews_received_previous'])], $widths);
                 $pdf->text('Rating today: '.$n($gbp['rating']).' from '.$n($gbp['review_count']).' reviews. Reviews waiting for a reply: '.$gbp['unanswered'].'.');
             } else {
                 $pdf->text('Google did not return figures for this profile just now.');

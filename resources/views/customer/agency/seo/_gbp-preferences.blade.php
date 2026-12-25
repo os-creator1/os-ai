@@ -13,3 +13,15 @@
     <label>medium <input class="in" name="utm_medium" maxlength="40" value="{{ $tracking['utm_medium'] ?? '' }}"></label>
     <label>campaign <input class="in" name="utm_campaign" maxlength="60" value="{{ $tracking['utm_campaign'] ?? '' }}"></label>
 </div>
+<div class="mgrow" style="margin-top:10px">
+    <label>Post every <select class="in" name="post_every_weeks">@foreach([1 => 'week', 2 => '2 weeks', 4 => '4 weeks (monthly)'] as $n => $label)<option value="{{ $n }}" @selected((int) ($values['post_every_weeks'] ?? 1) === $n)>{{ $label }}</option>@endforeach</select></label>
+    <span class="mut sm">Only on these days (overrides the post day):</span>
+    @foreach([1 => 'Mon', 2 => 'Tue', 3 => 'Wed', 4 => 'Thu', 5 => 'Fri', 6 => 'Sat', 0 => 'Sun'] as $i => $day)
+        <label class="chk" style="display:inline-flex"><input type="checkbox" class="cb" name="post_days[]" value="{{ $i }}" @checked(in_array($i, (array) ($values['post_days'] ?? [])))><span>{{ $day }}</span></label>
+    @endforeach
+</div>
+@isset($noticeFor)
+    <label style="display:block;margin-top:10px">Tell the business about changes at (its own email address)
+        <input class="in" type="email" name="notice_email" maxlength="190" value="{{ $values['notice_email'] ?? '' }}" placeholder="owner@client.com" style="width:100%"></label>
+    <p class="note">Google requires the business to be told within 48 hours of any change. Autopilot does not run without this address.</p>
+@endisset

@@ -319,6 +319,8 @@
             $schedule->command('agency-seo:run deliver')->dailyAt('09:15')->withoutOverlapping();
             // Google Business Profile content is kept at most 30 days (docs/seo/GBP-AUTOPILOT.md).
             $schedule->command('agency-seo:run purge')->dailyAt('02:50')->withoutOverlapping();
+            // Tell a business what was changed on its Google profile, well inside Google's 48 hour limit.
+            $schedule->command('agency-seo:run notices')->hourlyAt(41)->withoutOverlapping();
 
             // Platform Automations: state-based triggers every 15 minutes, and the
             // announcement lifecycle (publish due / expire lapsed) every minute.
