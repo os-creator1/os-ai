@@ -27,7 +27,7 @@
             <b>{{ $r['rating'] }} stars</b> @if($r['person'])<span class="pill a">A person must approve this one</span>@endif
             @if($r['review'])<div class="mut sm">“{{ $r['review'] }}”</div>@endif<div>{{ $r['body'] }}</div></div>@endforeach</div>
     @endif
-    <div class="pad"><a class="btn s q" href="{{ $self_url }}?reviews=1">Read current reviews from Google and show reply wording</a></div>
+    <div class="pad"><a class="btn s q" style="white-space:normal;height:auto" href="{{ $self_url }}?reviews=1">Show reply wording for current reviews</a></div>
 </div>
 <div class="card" data-section="costs"><div class="ch"><h2>Expected provider costs</h2></div>
     <div class="list">@foreach($preview['costs'] as [$what, $cost])<div class="chk"><span class="sp">{{ $what }}</span><span>{{ $cost }}</span></div>@endforeach</div>
