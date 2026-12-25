@@ -89,6 +89,11 @@ final class AssistantFileStore
                 $table = [];
 
                 foreach ($csv->getRecords() as $record) {
+                    // Blank records never count, or they would push real rows past the limit and silently drop them.
+                    if (trim(implode('', $record), " \t\r\n\x0B\u{FEFF}") === '') {
+                        continue;
+                    }
+
                     $table[] = array_values($record);
 
                     if (count($table) > (int) config('grove.files.max_rows') + 1) {

@@ -25,7 +25,9 @@ final class ColumnMapper
     {
         // A surface that shows every column sends the whole choice as heading => field. That choice is final: a column
         // left out is not imported, and nothing is guessed back in.
-        if ($overrides !== [] && array_diff(array_keys($overrides), self::FIELDS) !== [] && array_diff($overrides, self::FIELDS) === []) {
+        // Recognised by shape: every key is a heading of this file and every value a field. That still holds when the
+        // headings are themselves field names.
+        if ($overrides !== [] && array_diff(array_map('strval', array_keys($overrides)), $headers) === [] && array_diff($overrides, self::FIELDS) === []) {
             $chosen = [];
 
             foreach ($overrides as $heading => $field) {

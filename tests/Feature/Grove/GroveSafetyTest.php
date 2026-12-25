@@ -5,6 +5,8 @@ namespace Tests\Feature\Grove;
 use App\Enums\Entitlement\WorkspacePlanTier;
 use App\Library\Assistant\AssistantContextFactory;
 use App\Library\Assistant\AssistantHandles;
+use App\Library\Assistant\Files\AssistantFileStore;
+use App\Library\Assistant\Files\ColumnMapper;
 use App\Models\BusinessLocation;
 use App\Models\Contacts;
 use App\Models\WorkspaceMembership;
@@ -12,6 +14,7 @@ use App\Repositories\Contracts\WorkspaceMembershipLocationRepository;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Tests\Feature\Assistant\Concerns\AssistantTestSupport;
 use Tests\TestCase;
@@ -160,6 +163,19 @@ class GroveSafetyTest extends TestCase
 
         $this->postJson($this->url('reads', ['read_conversation']), ['args' => ['handle' => AssistantHandles::for($context, 'conversation', 'thread0')]])
             ->assertOk()->assertJsonPath('facts.0.label', 'Messages read');
+    }
+
+    public function test_blank_rows_never_truncate_an_import_and_excluded_columns_stay_excluded(): void
+    {
+        config(['grove.files.max_rows' => 3]);
+        $path = 'blank-rows.csv';
+        Storage::disk('local')->put($path, "phone,first_name,email\n,,\n,,\n14165550101,A,a@x.test\n14165550102,B,b@x.test\n14165550103,C,c@x.test\n");
+
+        [$headers, $rows] = app(AssistantFileStore::class)->parse($path);
+        Storage::disk('local')->delete($path);
+
+        $this->assertCount(3, $rows);
+        $this->assertSame(['phone' => 0], ColumnMapper::map($headers, ['phone' => 'phone']));
     }
 
     public function test_the_overview_names_groups_only_with_the_group_permission(): void
