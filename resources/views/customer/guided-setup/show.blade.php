@@ -9,7 +9,7 @@
         .gs-text { white-space: pre-wrap; }
         .gs-card { overflow-wrap: anywhere; }
         @media (max-width: 575.98px) { .gs-next { width: 100%; white-space: normal; } }
-        #gs-question, #gs-share, #gs-checklist, #gs-connections { scroll-margin-top: 6rem; }
+        #gs-cards, #gs-question, #gs-share, #gs-checklist, #gs-connections { scroll-margin-top: 6rem; }
         .gs-swatch { display: inline-block; width: 1.5rem; height: 1.5rem; border-radius: .25rem; vertical-align: middle; border: 1px solid currentColor; }
     </style>
 @endsection

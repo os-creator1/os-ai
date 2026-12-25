@@ -57,11 +57,13 @@ class GuidedSetupNewAccountTest extends TestCase
         $this->assertContains('services', $keys, 'a new account cannot open without a service');
         $this->post(route('customer.guided-setup.answer', $id), ['key' => 'services', 'value' => 'Open-air photo booth'])->assertRedirect();
         $this->assertContains('locale', $keys, 'signup left no address or service area');
-        $this->post(route('customer.guided-setup.answer', $id), ['key' => 'locale', 'country_code' => 'US', 'timezone' => 'America/Chicago',
-            'currency_code' => 'USD', 'service_mode' => 'service_area', 'city' => 'Austin', 'region' => 'TX'])->assertRedirect();
+        $this->post(route('customer.guided-setup.answer', $id), ['key' => 'locale', 'country_code' => 'CA', 'timezone' => 'America/Toronto',
+            'currency_code' => 'CAD', 'service_mode' => 'service_area', 'city' => 'Ottawa', 'region' => 'ON'])->assertRedirect();
         $this->post(route('customer.guided-setup.build', $id))->assertRedirect();
 
         $this->assertSame(BusinessStatus::Active, $business->fresh()->status);
+        $this->assertSame(['CA', 'CAD', 'America/Toronto'], array_values($business->fresh()->only(['country_code', 'currency_code', 'timezone'])), 'what they said replaces signup defaults');
+        $this->assertSame('CA', $business->fresh()->primaryLocation->country_code);
         $this->assertSame('created', $session->fresh()->results['pipeline']['status']);
         $this->assertSame('created', $session->fresh()->results['quote_form']['status']);
         $this->get(route('user.home'))->assertOk();

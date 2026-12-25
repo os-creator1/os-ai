@@ -128,6 +128,15 @@ final class BusinessFoundation
             $change['website_url'] = $session->website_url;
         }
 
+        // Where they are based, as just answered, replaces signup's defaults on an account that has not opened yet.
+        if ($business->status === BusinessStatus::Draft) {
+            foreach (array_intersect_key((array) $session->answer('locale', []), array_flip(['country_code', 'timezone', 'currency_code'])) as $column => $value) {
+                if (filled($value) && $value !== $business->{$column}) {
+                    $change[$column] = $value;
+                }
+            }
+        }
+
         if ($change !== []) {
             $customer = $business->customer ?? $actor->customer;
             $this->businesses->updateBusiness($customer, $business, $change);
@@ -175,6 +184,7 @@ final class BusinessFoundation
             $mode = BusinessServiceMode::tryFrom((string) ($locale['service_mode'] ?? '')) ?? BusinessServiceMode::ServiceArea;
             $location = $this->locations->updateLocation($location, array_filter([
                 'service_mode' => $mode->value,
+                'country_code' => $locale['country_code'] ?? null,
                 'address_line_1' => $location->address_line_1 ?: ($locale['address_line_1'] ?? null),
                 'city' => $location->city ?: ($locale['city'] ?? $areas[0] ?? null),
                 'region' => $location->region ?: ($locale['region'] ?? $this->value($session, 'location.region')),
@@ -205,11 +215,16 @@ final class BusinessFoundation
         $existing = $business->services()->pluck('name')->map(fn ($n) => mb_strtolower(trim($n)))->all();
         $new = $names->reject(fn ($n) => in_array(mb_strtolower($n), $existing, true))->unique(fn ($n) => mb_strtolower($n))->take(30)->values();
 
+        // The ledger keeps a service the owner has since renamed or removed from being made again.
+        $created = 0;
+        $ledger = app(Ledger::class);
+
         foreach ($new as $name) {
-            $this->services->add((int) $actor->id, $business, mb_substr($name, 0, 100));
+            $created += (int) $ledger->once($business, $session, 'service', mb_strtolower($name), fn () => null,
+                fn () => $this->services->add((int) $actor->id, $business, mb_substr($name, 0, 100)));
         }
 
-        return StepResult::counted($new->count(), $names->count() - $new->count(), 'service', 'No services yet. You can add them on the Services screen.');
+        return StepResult::counted($created, $names->count() - $created, 'service', 'No services yet. You can add them on the Services screen.');
     }
 
     /**

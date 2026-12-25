@@ -177,4 +177,52 @@ class GuidedSetupAgencyApplyTest extends TestCase
         $this->assertNotNull($ready->fresh()->configured_at);
         $this->assertNull($unlinked->fresh()->configured_at);
     }
+
+    public function test_terms_set_by_the_agency_and_consent_actions_stay_with_the_client(): void
+    {
+        [$topology, $draft] = $this->linkedDraft();
+        app(\App\Library\GuidedSetup\SuggestionStore::class)->state($draft, 'policy.cancellation', '', ['text' => 'Agency wording, never agreed.']);
+
+        $this->apply($topology, $draft)->assertSessionHasNoErrors();
+        $this->assertSame(0, $draft->suggestions()->whereIn('field_key', ['policy.cancellation', 'policy.deposit'])->whereIn('status', ['confirmed', 'edited'])->count());
+
+        // Even while viewing as the client, the agency cannot confirm terms or switch anything on.
+        app(\App\Library\ViewAs\ViewAsManager::class)->startAgencyView($topology['agencyOwner']->user, (string) $topology['agencyWorkspace']->uid, (string) $topology['clientWorkspace']->uid, 'check');
+        $id = ['session' => $draft->uid];
+        $this->assertContains($this->post(route('customer.guided-setup.approve', $id), ['items' => ['x']])->getStatusCode(), [403, 404]);
+        $this->assertContains($this->post(route('customer.guided-setup.finish', $id))->getStatusCode(), [403, 404]);
+        $this->assertContains($this->post(route('customer.guided-setup.payment-terms', $id), ['deposit_type' => 'none', 'confirm' => 1])->getStatusCode(), [403, 404]);
+        $this->assertNull($draft->fresh()->activated_at);
+    }
+
+    public function test_a_retry_does_not_remake_a_renamed_service_and_stops_once_the_client_takes_over(): void
+    {
+        [$topology, $draft] = $this->linkedDraft();
+        app(\App\Library\GuidedSetup\SuggestionStore::class)->state($draft, 'service', 'dj', ['name' => 'DJ']);
+        $this->apply($topology, $draft)->assertSessionHasNoErrors();
+        $services = fn () => \App\Models\BusinessService::query()->where('business_id', $topology['clientBusiness']->id);
+        $services()->where('name', 'DJ')->sole()->forceFill(['name' => 'Wedding DJ'])->save();
+        $count = $services()->count();
+
+        $this->apply($topology, $draft->fresh())->assertSessionHasNoErrors();
+        $this->assertSame($count, $services()->count());
+
+        $this->signIn($topology['clientOwner']);
+        $this->post(route('customer.guided-setup.message', ['session' => $draft->uid]), ['text' => 'skip'])->assertRedirect();
+        $this->signIn($topology['agencyOwner']);
+        $this->apply($topology, $draft->fresh())->assertSessionHasErrors('agency');
+    }
+
+    public function test_an_applied_client_is_not_imported_twice_and_a_closed_account_does_not_break_a_batch(): void
+    {
+        [$topology, $draft] = $this->linkedDraft('Alpha Client');
+        $uid = $topology['agencyWorkspace']->uid;
+        $this->apply($topology, $draft)->assertSessionHasNoErrors();
+        $this->post(route('customer.guided-setup.agency.drafts.store', ['workspaceUid' => $uid]), ['name' => 'Alpha Client'])->assertSessionHasNoErrors();
+        $this->assertSame(1, GuidedSetupSession::query()->where('label', 'Alpha Client')->count());
+
+        $topology['clientWorkspace']->forceFill(['is_active' => false])->save();
+        $this->post(route('customer.guided-setup.agency.apply', ['workspaceUid' => $uid]), ['drafts' => [$draft->uid]])
+            ->assertRedirect()->assertSessionHasErrors();
+    }
 }

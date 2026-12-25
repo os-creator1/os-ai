@@ -93,8 +93,8 @@ final class AgencyOnboarding
             throw new InvalidArgumentException("\"{$email}\" is not an email address.");
         }
 
-        // One open draft per client name: importing the same list twice makes nothing new.
-        $existing = GuidedSetupSession::query()->where('agency_workspace_id', $agency->id)->whereNull('business_id')
+        // One draft per client name, applied or not: importing the same list twice makes nothing new.
+        $existing = GuidedSetupSession::query()->where('agency_workspace_id', $agency->id)
             ->where('status', '!=', GuidedSetupSession::ABANDONED)->where('label', $name)->first();
 
         if ($existing !== null) {

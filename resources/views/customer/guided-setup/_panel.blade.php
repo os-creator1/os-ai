@@ -198,7 +198,9 @@
                 @include('customer.guided-setup._checklist')
             @endif
 
+            <div id="gs-cards">
             @include('customer.guided-setup._cards')
+            </div>
 
             @if($business)
                 @include('customer.guided-setup._branding')

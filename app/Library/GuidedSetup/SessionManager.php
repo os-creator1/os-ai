@@ -47,6 +47,21 @@ final class SessionManager
             || ($session->business !== null && $this->access->canManage((int) $actor->id, $session->business));
     }
 
+    /** True when an agency is looking at a setup that has been handed to the client: consent stays theirs. */
+    public function actingForClient(User $actor, GuidedSetupSession $session): bool
+    {
+        return $session->agency_workspace_id !== null && (int) $session->user_id !== (int) $actor->id;
+    }
+
+    /** Once the client changes an agency-prepared setup, it is theirs and the agency stops applying it. */
+    public function noteClientAction(User $actor, GuidedSetupSession $session): void
+    {
+        if ($session->agency_workspace_id !== null && $session->business_id !== null
+            && ! $this->actingForClient($actor, $session) && ! $this->hasAgencyAuthority($actor, (int) $session->agency_workspace_id)) {
+            $this->events->once($session, 'claimed_by_client');
+        }
+    }
+
     public function hasAgencyAuthority(User $actor, int $workspaceId): bool
     {
         $workspace = Workspace::query()->find($workspaceId);

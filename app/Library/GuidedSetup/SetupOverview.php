@@ -155,9 +155,13 @@ final class SetupOverview
 
         // Built, but a new account is still closed: say what opens it, or the owner lands back in the classic steps.
         if ($business?->status === BusinessStatus::Draft && $session->agency_workspace_id === null) {
+            $closed = $business->services()->doesntExist();
+            $services = $cards->get('service', collect());
+
             return match (true) {
+                $closed && $services->contains('status', '!=', SuggestionStore::SUGGESTED) => $step('Add these and open my account', null, 'build'),
+                $closed && $services->isNotEmpty() => $step('Confirm your services', 'gs-cards'),
                 ($question['key'] ?? null) === 'services' => $step('Add a service to open your account', 'gs-question'),
-                $cards->has('service') && $business->services()->doesntExist() => $step('Add these and open my account', null, 'build'),
                 default => $step('Finish opening your account') + ['url' => route('customer.onboarding.show', ['classic' => 1])],
             };
         }

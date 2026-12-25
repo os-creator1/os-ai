@@ -45,4 +45,18 @@ class GuidedSetupOverviewTest extends TestCase
         $this->post(route('customer.guided-setup.build', ['session' => $session->uid]))->assertRedirect();
         $show()->assertSee('data-overview="done"', false)->assertSee('Switch on what you want')->assertDontSee('Will be created');
     }
+
+    public function test_a_closed_account_with_only_unconfirmed_services_is_sent_to_confirm_them(): void
+    {
+        [, $business] = $this->owner();
+        $business->forceFill(['status' => 'draft'])->save();
+        $session = $this->startSetup($business->uid);
+        $session->forceFill(['configured_at' => now()])->save();
+        app(\App\Library\GuidedSetup\SuggestionStore::class)->propose($session, 'service', ['name' => 'Booth hire'], 'guess');
+
+        $next = app(\App\Library\GuidedSetup\SetupOverview::class)->for(auth()->user(), $session->fresh(),
+            app(\App\Library\GuidedSetup\SuggestionStore::class)->live($session)->toBase()->groupBy('field_key'), null, null, collect(), false)['next'];
+
+        $this->assertSame(['Confirm your services', 'gs-cards', null], [$next['label'], $next['anchor'], $next['action']]);
+    }
 }

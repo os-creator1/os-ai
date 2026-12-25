@@ -19,6 +19,7 @@ use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use InvalidArgumentException;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Throwable;
 
 /**
@@ -62,6 +63,10 @@ final class AgencyClientSetup
 
         if ($relationship === null || (int) $relationship->agency_workspace_id !== (int) $draft->agency_workspace_id) {
             return 'That account is no longer one of your active clients.';
+        }
+
+        if (! Workspace::query()->whereKey($draft->shared_with_workspace_id)->value('is_active')) {
+            return "The client's account is not active.";
         }
 
         $business = $this->clientBusiness($draft);
@@ -118,10 +123,23 @@ final class AgencyClientSetup
 
         $business = $this->clientBusiness($draft);
         $client = Workspace::query()->findOrFail($draft->shared_with_workspace_id);
-        $this->viewAs->startAgencyView($actor, (string) $agency->uid, (string) $client->uid, 'Guided setup for a client');
+        try {
+            $this->viewAs->startAgencyView($actor, (string) $agency->uid, (string) $client->uid, 'Guided setup for a client');
+        } catch (HttpExceptionInterface) {
+            return ['ok' => false, 'message' => "This client's account can't be opened right now."];
+        }
+
+        $before = [$draft->business_id, $draft->user_id];
+        $done = false;
 
         try {
-            if (! empty($options['approve'])) {
+            // Terms entered or confirmed from the agency's side are only proposals: the client confirms them.
+            $draft->suggestions()->whereIn('field_key', self::CLIENT_ONLY_FIELDS)
+                ->whereIn('status', [SuggestionStore::CONFIRMED, SuggestionStore::EDITED])
+                ->update(['status' => SuggestionStore::SUGGESTED]);
+
+            // A retry finishes what was approved the first time; it never approves newer material.
+            if (! empty($options['approve']) && $draft->configured_at === null) {
                 $this->suggestions->confirmConfident($draft, null, self::CLIENT_ONLY_FIELDS);
             }
 
@@ -141,6 +159,7 @@ final class AgencyClientSetup
             }
 
             $note = ! empty($options['branding']) ? $this->applyBranding($actor, $draft->refresh()) : '';
+            $done = true;
             $this->events->record($draft, 'applied_by_agency', ['approved_details' => ! empty($options['approve'])], (int) $actor->id);
 
             return ['ok' => true, 'message' => 'Set up.'.$note];
@@ -150,6 +169,11 @@ final class AgencyClientSetup
 
             return ['ok' => false, 'message' => 'Something went wrong. Nothing was duplicated; you can try again.'];
         } finally {
+            // Nothing was built: the draft stays with the agency, so it can be corrected.
+            if (! $done && $draft->refresh()->configured_at === null) {
+                $draft->forceFill(['business_id' => $before[0], 'user_id' => $before[1]])->save();
+            }
+
             $this->viewAs->exit($actor);
         }
     }
