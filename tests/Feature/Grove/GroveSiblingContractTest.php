@@ -45,7 +45,7 @@ class GroveSiblingContractTest extends TestCase
             $this->assertSame($key, $action->key());
         }
 
-        $listed = array_column(app(\App\Library\Assistant\Owner\OwnerActionService::class)->discover($owner), 'key');
+        $listed = array_column(app(\App\Library\Assistant\Owner\OwnerActionService::class)->discover($owner), 'id');
         foreach (\App\Library\OwnerApp\Actions\OwnerActionCatalog::KEYS as $key) {
             $this->assertContains($key, $listed);
         }
