@@ -82,7 +82,7 @@ final class UnsubscribeContactsTool extends BaseAction
     {
         return Contacts::query()
             ->where('business_id', $context->business->id)
-            ->whereIn('id', array_intersect($ids, $this->matching($context, ['everyone' => true])))
+            ->whereIn('id', $this->visible($context, $ids))
             ->where('status', 'subscribe')
             ->orderBy('id')
             ->pluck('id')->map(fn ($v): int => (int) $v)->all();

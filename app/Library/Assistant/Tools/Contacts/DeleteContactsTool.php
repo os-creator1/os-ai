@@ -74,13 +74,19 @@ final class DeleteContactsTool extends BaseAction
 
     protected function state(AssistantContext $context, array $resolved): array
     {
-        return Contacts::query()->where('business_id', $context->business->id)->whereIn('id', $resolved['ids'])->orderBy('id')->get(['id', 'group_id', 'phone'])
+        return Contacts::query()->whereIn('id', $this->visible($context, $resolved['ids']))->orderBy('id')->get(['id', 'group_id', 'phone'])
             ->map(fn ($c): array => [(int) $c->id, (int) $c->group_id, (string) $c->phone])->all();
     }
 
     public function execute(AssistantContext $context, array $resolved): ActionOutcome
     {
-        $byGroup = Contacts::query()->where('business_id', $context->business->id)->whereIn('id', $resolved['ids'])->get(['uid', 'group_id'])->groupBy('group_id');
+        $visible = $this->visible($context, $resolved['ids']);
+
+        if (count($visible) !== count($resolved['ids'])) {
+            throw new AssistantActionRefused('contact_changed', 'Some of those contacts are no longer available to you, so nothing was deleted.');
+        }
+
+        $byGroup = Contacts::query()->whereIn('id', $visible)->get(['uid', 'group_id'])->groupBy('group_id');
 
         foreach ($byGroup as $groupId => $rows) {
             $group = ContactGroups::query()->where('business_id', $context->business->id)->find($groupId)

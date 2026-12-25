@@ -71,14 +71,20 @@ final class MoveContactsTool extends BaseAction
     protected function state(AssistantContext $context, array $resolved): array
     {
         return [
-            'contacts' => Contacts::query()->where('business_id', $context->business->id)->whereIn('id', $resolved['ids'])->orderBy('id')->get(['id', 'group_id'])->map(fn ($c): array => [(int) $c->id, (int) $c->group_id])->all(),
+            'contacts' => Contacts::query()->whereIn('id', $this->visible($context, $resolved['ids']))->orderBy('id')->get(['id', 'group_id'])->map(fn ($c): array => [(int) $c->id, (int) $c->group_id])->all(),
             'target' => ContactGroups::query()->where('business_id', $context->business->id)->whereKey($resolved['group_id'])->exists(),
         ];
     }
 
     public function execute(AssistantContext $context, array $resolved): ActionOutcome
     {
-        $byGroup = Contacts::query()->where('business_id', $context->business->id)->whereIn('id', $resolved['ids'])->get(['uid', 'group_id'])->groupBy('group_id');
+        $visible = $this->visible($context, $resolved['ids']);
+
+        if (count($visible) !== count($resolved['ids'])) {
+            throw new AssistantActionRefused('contact_changed', 'Some of those contacts are no longer available to you, so nothing was moved.');
+        }
+
+        $byGroup = Contacts::query()->whereIn('id', $visible)->get(['uid', 'group_id'])->groupBy('group_id');
 
         foreach ($byGroup as $groupId => $rows) {
             $source = ContactGroups::query()->where('business_id', $context->business->id)->find($groupId)

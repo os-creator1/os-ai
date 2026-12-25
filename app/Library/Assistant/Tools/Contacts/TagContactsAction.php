@@ -123,7 +123,7 @@ abstract class TagContactsAction extends BaseAction implements ReversibleAction
     /** @param array<int, int> $ids @return array<int, int> those whose tag state this action would change */
     private function changing(AssistantContext $context, array $ids, ?Tag $tag): array
     {
-        $visible = array_values(array_intersect($ids, $this->matching($context, ['everyone' => true])));
+        $visible = $this->visible($context, $ids);
 
         if ($tag === null) {
             return $visible;

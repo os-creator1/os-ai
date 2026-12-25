@@ -95,6 +95,23 @@ trait SelectsContacts
         return $query->orderBy('id')->limit(self::MAX_BULK + 1)->pluck('id')->map(fn ($id): int => (int) $id)->all();
     }
 
+    /**
+     * Which of already-chosen records this actor can still see. Filtered before any limit, so a large Business never
+     * loses one, and re-read at confirmation so lost Location access stops the change.
+     *
+     * @param  array<int, int>  $ids
+     * @return array<int, int> sorted
+     */
+    protected function visible(AssistantContext $context, array $ids): array
+    {
+        return Contacts::query()
+            ->where('business_id', $context->business->id)
+            ->whereIn('id', $ids)
+            ->whereIn('id', app(ContactDirectory::class)->matchingContactIds($context->business, '', (int) $context->user->id))
+            ->orderBy('id')
+            ->pluck('id')->map(fn ($id): int => (int) $id)->all();
+    }
+
     protected function existingTag(AssistantContext $context, string $name): Tag
     {
         return Tag::query()->where('business_id', $context->business->id)->whereNull('archived_at')->whereRaw('LOWER(name) = ?', [mb_strtolower(trim($name))])->first()

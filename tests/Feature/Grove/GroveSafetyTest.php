@@ -3,7 +3,10 @@
 namespace Tests\Feature\Grove;
 
 use App\Enums\Entitlement\WorkspacePlanTier;
+use App\Models\BusinessLocation;
 use App\Models\Contacts;
+use App\Models\WorkspaceMembership;
+use App\Repositories\Contracts\WorkspaceMembershipLocationRepository;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -82,6 +85,44 @@ class GroveSafetyTest extends TestCase
 
         $this->assertNotSame('completed', $response->json('state'));
         $this->assertSame(0, Contacts::query()->where('business_id', $this->business->id)->count());
+    }
+
+    public function test_losing_a_location_after_the_preview_stops_a_bulk_delete(): void
+    {
+        $first = BusinessLocation::query()->where('business_id', $this->business->id)->orderBy('id')->first()
+            ?? BusinessLocation::create(['business_id' => $this->business->id, 'name' => 'A', 'service_mode' => 'storefront', 'country_code' => 'US']);
+        $second = BusinessLocation::create(['business_id' => $this->business->id, 'name' => 'B', 'service_mode' => 'storefront', 'country_code' => 'US']);
+        DB::table('contacts')->insert(['uid' => uniqid(), 'customer_id' => $this->business->customer_id, 'business_id' => $this->business->id, 'location_id' => $second->id, 'group_id' => $this->group->id, 'phone' => '14155550199', 'status' => 'subscribe', 'created_at' => now(), 'updated_at' => now()]);
+
+        $staff = $this->createCustomer();
+        $staff->forceFill(['permissions' => json_encode(['access_backend', 'view_contact', 'delete_contact'])])->save();
+        $membership = WorkspaceMembership::create(['workspace_id' => $this->workspace->id, 'user_id' => $staff->user_id, 'role' => 'staff', 'business_access_scope' => 'all', 'location_access_scope' => 'selected', 'is_active' => true]);
+        $assignments = app(WorkspaceMembershipLocationRepository::class);
+        $assignments->assign($membership, $first);
+        $assignments->assign($membership, $second);
+        $this->authenticateAs($staff);
+
+        $action = $this->prepare('delete_contacts', ['group' => $this->group->name])->assertCreated()->json('proposal');
+        DB::table('workspace_membership_locations')->where('business_location_id', $second->id)->delete();
+
+        $this->assertNotSame('completed', $this->confirm($action)->json('state'));
+        $this->assertSame(1, Contacts::query()->where('business_id', $this->business->id)->count());
+    }
+
+    public function test_a_named_contact_beyond_the_bulk_limit_can_still_be_unsubscribed(): void
+    {
+        $location = BusinessLocation::query()->where('business_id', $this->business->id)->value('id');
+        $rows = [];
+
+        for ($i = 0; $i < 505; $i++) {
+            $rows[] = ['uid' => 'bulk' . $i, 'customer_id' => $this->business->customer_id, 'business_id' => $this->business->id, 'location_id' => $location, 'group_id' => $this->group->id, 'phone' => (string) (14150000000 + $i), 'status' => 'subscribe', 'created_at' => now(), 'updated_at' => now()];
+        }
+
+        DB::table('contacts')->insert($rows);
+
+        $action = $this->prepare('unsubscribe_contacts', ['contacts' => ['14150000504']])->assertCreated()->json('proposal');
+        $this->confirm($action)->assertOk()->assertJsonPath('state', 'completed');
+        $this->assertSame('unsubscribe', DB::table('contacts')->where('uid', 'bulk504')->value('status'));
     }
 
     public function test_an_expired_preview_never_runs(): void

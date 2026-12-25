@@ -11,6 +11,7 @@ use App\Library\Assistant\AssistantMissingInformation;
 use App\Library\Assistant\Capability\Risk;
 use App\Library\Assistant\Tools\Support\BaseAction;
 use App\Library\Assistant\Tools\Support\RefusesInDemo;
+use App\Library\Newsletters\AudienceResolver;
 use App\Library\Newsletters\NewsletterService;
 use App\Models\Newsletter;
 use Illuminate\Support\Carbon;
@@ -87,7 +88,7 @@ final class SendNewsletterTool extends BaseAction
                 $this->line('Campaign', (string) $newsletter->name), $this->line('Subject', (string) $newsletter->subject), $this->line('From', (string) $summary['sender']),
                 $this->line('Recipients', (string) $recipients), $this->line('When', $sendAt === null ? 'Now' : $args['send_at'] . ' (' . $context->timezone() . ')'),
             ],
-            effects: array_merge(['Unsubscribed and invalid addresses are skipped.'], $summary['warnings']),
+            effects: array_merge(['Unsubscribed and invalid addresses are skipped.'], $sendAt === null ? [] : ['A scheduled campaign goes to the list as it is when it sends.'], $summary['warnings']),
             recipients: [$recipients . ' contacts'],
             cost: null,
             resolved: ['newsletter_uid' => (string) $newsletter->uid, 'group_id' => (int) $groupId, 'send_at' => $args['send_at'] ?? null],
@@ -101,7 +102,14 @@ final class SendNewsletterTool extends BaseAction
         $newsletter->contact_group_id = (int) $resolved['group_id'];
         $summary = $this->service->summary($newsletter, $context->business, (int) $context->user->id);
 
-        return [$newsletter->subject, $newsletter->content, $summary['sender'], $summary['eligible_recipients']];
+        // Who would receive it, not just how many: a swapped address must not ride on an old approval.
+        $recipients = array_map(
+            fn (array $r): string => $r['contact_id'] . ':' . $r['email'] . ':' . (int) ($r['suppressed'] ?? false),
+            app(AudienceResolver::class)->resolve($context->business, (int) $resolved['group_id'], true)['recipients'],
+        );
+        sort($recipients);
+
+        return [$newsletter->subject, $newsletter->content, $summary['sender'], hash('sha256', implode('|', $recipients))];
     }
 
     public function execute(AssistantContext $context, array $resolved): ActionOutcome
