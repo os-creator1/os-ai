@@ -50,10 +50,11 @@ final class SendNewsletterTool extends BaseAction
     public function prepare(AssistantContext $context, array $args): ActionPreview
     {
         $this->refuseInDemo();
-        $drafts = Newsletter::query()->where('business_id', $context->business->id)->where('status', Newsletter::STATUS_DRAFT)->orderByDesc('id')->limit(50)->get();
         $name = mb_strtolower(trim((string) $args['name']));
-        $matches = $drafts->filter(fn ($n): bool => mb_strtolower((string) $n->name) === $name);
-        $matches = $matches->isNotEmpty() ? $matches : $drafts->filter(fn ($n): bool => str_contains(mb_strtolower((string) $n->name), $name));
+        $query = fn () => Newsletter::query()->where('business_id', $context->business->id)->where('status', Newsletter::STATUS_DRAFT)->orderByDesc('id');
+        $matches = $query()->whereRaw('LOWER(name) = ?', [$name])->limit(8)->get();
+        $matches = $matches->isNotEmpty() ? $matches : $query()->whereRaw('LOWER(name) LIKE ?', ['%' . addcslashes($name, '%_\\') . '%'])->limit(8)->get();
+        $drafts = $matches->isNotEmpty() ? $matches : $query()->limit(8)->get();
 
         if ($matches->count() !== 1) {
             throw new AssistantMissingInformation(['Which draft campaign?'], ($matches->isEmpty() ? $drafts : $matches)->pluck('name')->take(8)->values()->all());

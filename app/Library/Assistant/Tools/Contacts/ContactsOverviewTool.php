@@ -41,7 +41,8 @@ final class ContactsOverviewTool extends BaseRead
         $byStatus = DB::table('contacts')->whereIn('id', $ids)->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');
         $byGroup = DB::table('contacts')->whereIn('id', $this->directory->matchingContactIds($context->business, '', (int) $context->user->id))
             ->selectRaw('group_id, count(*) as total')->groupBy('group_id')->pluck('total', 'group_id');
-        $groups = ContactGroups::query()->where('business_id', $context->business->id)->orderBy('name')->limit(25)->get(['id', 'name'])
+        // Group names follow the contact list's own rule: the group permission, and only groups with a visible contact.
+        $groups = ! $context->can('view_contact_group') ? [] : ContactGroups::query()->where('business_id', $context->business->id)->whereIn('id', $byGroup->keys())->orderBy('name')->limit(25)->get(['id', 'name'])
             ->map(fn (ContactGroups $g): array => ['name' => (string) $g->name, 'contacts' => (int) ($byGroup[$g->id] ?? 0)])->all();
         $tagNames = $this->tags->tagsForBusiness($context->business)->take(30)->pluck('name')->all();
         $fieldNames = $this->fields->forBusiness($context->business)->take(30)->pluck('label')->all();

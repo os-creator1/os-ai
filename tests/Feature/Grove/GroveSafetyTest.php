@@ -162,6 +162,21 @@ class GroveSafetyTest extends TestCase
             ->assertOk()->assertJsonPath('facts.0.label', 'Messages read');
     }
 
+    public function test_the_overview_names_groups_only_with_the_group_permission(): void
+    {
+        Contacts::create(['customer_id' => $this->customer->user_id, 'business_id' => $this->business->id, 'group_id' => $this->group->id, 'phone' => '14165550111', 'status' => 'subscribe']);
+        $groups = function (string ...$permissions): array {
+            $all = ['access_backend', ...$permissions];
+            $this->withSession(['permissions' => collect($all)]);
+            $this->customer->forceFill(['permissions' => json_encode($all)])->save();
+
+            return $this->postJson($this->url('reads', ['contacts_overview']))->assertOk()->json('data.groups');
+        };
+
+        $this->assertNotSame([], $groups('view_contact', 'view_contact_group'));
+        $this->assertSame([], $groups('view_contact'));
+    }
+
     public function test_performance_figures_need_the_reports_permission(): void
     {
         $this->customer->forceFill(['permissions' => json_encode(['access_backend', 'view_contact'])])->save();

@@ -53,9 +53,11 @@ final class SendDocumentTool extends BaseAction
     {
         $this->refuseInDemo();
         $needle = mb_strtolower(trim((string) $args['document']));
-        $drafts = $this->reachable($context)->where('status', DocumentStatus::Draft->value)->orderByDesc('id')->limit(100)->get();
-        $matches = $drafts->filter(fn ($d): bool => mb_strtolower((string) $d->title) === $needle);
-        $matches = $matches->isNotEmpty() ? $matches : $drafts->filter(fn ($d): bool => str_contains(mb_strtolower((string) $d->title), $needle));
+        // Match in the query, so an old draft is never cut off by the list limit.
+        $query = fn () => $this->reachable($context)->where('status', DocumentStatus::Draft->value)->orderByDesc('id');
+        $matches = $query()->whereRaw('LOWER(title) = ?', [$needle])->limit(8)->get();
+        $matches = $matches->isNotEmpty() ? $matches : $query()->whereRaw('LOWER(title) LIKE ?', ['%' . addcslashes($needle, '%_\\') . '%'])->limit(8)->get();
+        $drafts = $matches->isNotEmpty() ? $matches : $query()->limit(8)->get();
 
         if ($matches->count() !== 1) {
             throw new AssistantMissingInformation(['Which draft do you want to send?'], ($matches->isEmpty() ? $drafts : $matches)->pluck('title')->take(8)->values()->all());

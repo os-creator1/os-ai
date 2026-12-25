@@ -43,9 +43,9 @@ final class ExplainAutomationTool extends BaseRead
     {
         $query = AutomationWorkflow::query()->where('business_id', $context->business->id);
         app(\App\Library\Automation\Workflow\WorkflowLocationAuthority::class)->restrictListing($query, (int) $context->user->id, $context->business);
-        $all = $query->orderByDesc('id')->limit(30)->get();
         $name = mb_strtolower(trim((string) ($args['name'] ?? '')));
-        $workflow = $name === '' ? null : $all->first(fn ($w): bool => str_contains(mb_strtolower((string) $w->name), $name));
+        $workflow = $name === '' ? null : (clone $query)->whereRaw('LOWER(name) LIKE ?', ['%' . addcslashes($name, '%_\\') . '%'])->orderByDesc('id')->first();
+        $all = $query->orderByDesc('id')->limit(30)->get();
 
         if ($workflow === null) {
             return new ToolResult($this->key(), ['automations' => $all->map(fn ($w): array => ['name' => (string) $w->name, 'status' => $w->status instanceof \BackedEnum ? $w->status->value : (string) $w->status])->all()], [['label' => 'Automations', 'value' => (string) $all->count()]], [], $name === '' ? [] : ['No automation matched that name.']);

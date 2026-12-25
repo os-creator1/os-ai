@@ -98,7 +98,7 @@ final class DraftDocumentTool extends BaseAction
             }
 
             $owned = DocumentTemplate::query()->where('business_id', $context->business->id)->orderByDesc('id')->limit(100)->get();
-            $template = $owned->first(fn ($t): bool => mb_strtolower((string) $t->name) === mb_strtolower(trim($args['template'])))
+            $template = DocumentTemplate::query()->where('business_id', $context->business->id)->whereRaw('LOWER(name) = ?', [mb_strtolower(trim($args['template']))])->orderByDesc('id')->first()
                 ?? throw new AssistantMissingInformation(["I couldn't find a template called \"{$args['template']}\". Which one?"], $owned->pluck('name')->take(8)->all());
         }
 

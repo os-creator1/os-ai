@@ -46,10 +46,11 @@ final class SetAutomationStateTool extends BaseAction
 
     public function prepare(AssistantContext $context, array $args): ActionPreview
     {
-        $all = $this->operable($context)->orderByDesc('id')->limit(100)->get();
         $name = mb_strtolower(trim((string) $args['name']));
-        $matches = $all->filter(fn ($w): bool => mb_strtolower((string) $w->name) === $name);
-        $matches = $matches->isNotEmpty() ? $matches : $all->filter(fn ($w): bool => str_contains(mb_strtolower((string) $w->name), $name));
+        $query = fn () => $this->operable($context)->orderByDesc('id')->limit(8);
+        $matches = $query()->whereRaw('LOWER(name) = ?', [$name])->get();
+        $matches = $matches->isNotEmpty() ? $matches : $query()->whereRaw('LOWER(name) LIKE ?', ['%' . addcslashes($name, '%_\\') . '%'])->get();
+        $all = $matches->isNotEmpty() ? $matches : $query()->get();
 
         if ($matches->count() !== 1) {
             throw new AssistantMissingInformation(['Which automation?'], ($matches->isEmpty() ? $all : $matches)->pluck('name')->take(8)->values()->all());
