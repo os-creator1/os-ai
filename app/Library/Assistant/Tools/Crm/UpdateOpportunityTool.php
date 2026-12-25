@@ -2,6 +2,7 @@
 
 namespace App\Library\Assistant\Tools\Crm;
 
+use App\Library\Assistant\AssistantHandles;
 use App\Library\Assistant\ActionOutcome;
 use App\Library\Assistant\ActionPreview;
 use App\Library\Assistant\AssistantActionRefused;
@@ -102,6 +103,6 @@ final class UpdateOpportunityTool extends BaseAction implements ReversibleAction
             return null;
         }
 
-        return [self::KEY, ['opportunity' => $resolved['title'], 'title' => $previous['title']] + ($previous['value'] === null ? [] : ['value' => CrmMoney::toInput((int) $previous['value'])])];
+        return [self::KEY, ['opportunity' => AssistantHandles::for($context, 'opportunity', (string) $resolved['opportunity_uid']), 'title' => $previous['title']] + ($previous['value'] === null ? [] : ['value' => CrmMoney::toInput((int) $previous['value'])])];
     }
 }

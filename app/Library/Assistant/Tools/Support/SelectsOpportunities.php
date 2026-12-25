@@ -2,6 +2,7 @@
 
 namespace App\Library\Assistant\Tools\Support;
 
+use App\Library\Assistant\AssistantHandles;
 use App\Library\Assistant\AssistantActionRefused;
 use App\Library\Assistant\AssistantContext;
 use App\Library\Assistant\AssistantMissingInformation;
@@ -53,6 +54,17 @@ trait SelectsOpportunities
     /** An open opportunity found by its title or its contact's name/number. */
     protected function oneOpportunity(AssistantContext $context, string $reference): CrmOpportunity
     {
+        // A handle names one exact record (an undo uses it): a title may since have moved to another deal.
+        if (str_starts_with($reference, 'h_')) {
+            foreach ($this->opportunities($context)->where('status', 'open')->lazyByIdDesc(1000) as $row) {
+                if (hash_equals(AssistantHandles::for($context, 'opportunity', (string) $row->uid), $reference)) {
+                    return $row;
+                }
+            }
+
+            throw new AssistantActionRefused('opportunity_gone', 'That opportunity is no longer available, so nothing was changed.');
+        }
+
         $needle = '%' . addcslashes(mb_strtolower(trim($reference)), '%_\\') . '%';
         $contactIds = app(\App\Library\Contacts\ContactDirectory::class)->matchingContactIds($context->business, trim($reference), (int) $context->user->id);
         $found = $this->opportunities($context)->where('status', 'open')

@@ -2,6 +2,7 @@
 
 namespace App\Library\Assistant\Tools\Crm;
 
+use App\Library\Assistant\AssistantHandles;
 use App\Library\Assistant\ActionOutcome;
 use App\Library\Assistant\ActionPreview;
 use App\Library\Assistant\AssistantActionRefused;
@@ -94,6 +95,6 @@ final class MoveOpportunityTool extends BaseAction implements ReversibleAction
 
     public function inverse(AssistantContext $context, array $resolved, array $details): ?array
     {
-        return isset($details['from'], $details['title']) ? [self::KEY, ['opportunity' => $details['title'], 'stage' => $details['from']]] : null;
+        return isset($details['from'], $details['title']) ? [self::KEY, ['opportunity' => AssistantHandles::for($context, 'opportunity', (string) $resolved['opportunity_uid']), 'stage' => $details['from']]] : null;
     }
 }

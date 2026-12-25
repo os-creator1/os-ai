@@ -49,7 +49,7 @@ class GroveActionCoverageTest extends TestCase
         $done = $this->postJson($this->url('actions.confirm', [$action['uid']]), ['confirmation_token' => $action['confirmation_token']]);
         $this->assertSame('completed', $done->json('state'), $tool . ' confirm: ' . $done->getContent());
 
-        return $done->json();
+        return $done->json() + ['uid' => $action['uid']];
     }
 
     private function seedContact(string $phone = '3035550150', string $first = 'Mira'): void
@@ -79,6 +79,20 @@ class GroveActionCoverageTest extends TestCase
         $this->run_('update_opportunity', ['opportunity' => 'Barn wedding', 'value' => 3000]);
 
         $this->assertSame(300000, (int) CrmOpportunity::query()->where('business_id', $this->business->id)->value('value_minor'));
+    }
+
+    public function test_undo_targets_the_same_deal_after_a_rename(): void
+    {
+        $this->seedContact();
+        $this->run_('create_pipeline', ['name' => 'Events']);
+        $this->run_('create_opportunity', ['contact' => '3035550150', 'title' => 'Barn wedding', 'value' => 2500, 'pipeline' => 'Events']);
+        $moved = $this->run_('move_opportunity', ['opportunity' => 'Barn wedding', 'stage' => 'Qualified']);
+        $this->run_('update_opportunity', ['opportunity' => 'Barn wedding', 'title' => 'Barn party']);
+        $this->run_('create_opportunity', ['contact' => '3035550150', 'title' => 'Barn wedding', 'value' => 10, 'pipeline' => 'Events']);
+
+        $undo = $this->postJson($this->url('actions.undo', [$moved['uid']]))->assertCreated()->json('proposal');
+
+        $this->assertStringContainsString('Barn party', (string) json_encode($undo));
     }
 
     public function test_marketing_and_automation_drafts(): void
