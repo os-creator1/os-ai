@@ -208,7 +208,7 @@ To switch on: `GBP_AI_ACTIONS_ENABLED=true`, the engine's `GROVE_API_ENABLED=tru
 (`php artisan grove:rollout`, or `GROVE_ENABLED_MODULES`).
 
 `GbpAssistantIntegrationTest` and `GbpAgencyBulkOperationTest` skip without the engine. They were run in a temporary
-merge of this branch with #888 `9ab905691`, #890 `14844882f`, #891 `380daa3f4` and #893 `b48df15b2`; re-run when
+merge of this branch with #888 `9ab905691`, #890 `14844882f`, #891 `cca3c7ff7` and #893 `b48df15b2`; re-run when
 any of those move.
 
 ## 9. Activation
