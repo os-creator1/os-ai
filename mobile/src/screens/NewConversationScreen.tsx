@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { ContactHit, SenderNumber } from '../api/types';
@@ -20,6 +20,8 @@ export function NewConversationScreen({ navigation, route }: Props) {
   const [picked, setPicked] = useState<ContactHit | null>(null);
   const [hits, setHits] = useState<ContactHit[] | null>(null);
   const [senders, setSenders] = useState<SenderNumber[] | null>(null);
+  // A failed lookup is NOT "texting isn't set up": only an answered, empty list is that.
+  const [sendersFailed, setSendersFailed] = useState(false);
   const [from, setFrom] = useState<string | null>(null);
   const [fromOpen, setFromOpen] = useState(false);
   const [body, setBody] = useState('');
@@ -29,10 +31,17 @@ export function NewConversationScreen({ navigation, route }: Props) {
   const key = useRef(uuidv4());
   const seq = useRef(0);
 
-  useEffect(() => {
+  const loadSenders = useCallback(() => {
     if (!scope) return;
-    api.senders(scope).then((s) => { setSenders(s); setFrom(s[0]?.number ?? null); }).catch(() => setSenders([]));
+    setSendersFailed(false);
+    api.senders(scope).then((list) => {
+      setSenders(list);
+      // Keep a sender the person already chose if it is still offered; otherwise the primary one.
+      setFrom((cur) => (cur && list.some((x) => x.number === cur) ? cur : (list.find((x) => x.primary) ?? list[0])?.number ?? null));
+    }).catch(() => { setSenders(null); setSendersFailed(true); });
   }, [api, scope]);
+
+  useEffect(() => { loadSenders(); }, [loadSenders]);
 
   useEffect(() => {
     if (!scope || picked) return;
@@ -88,6 +97,7 @@ export function NewConversationScreen({ navigation, route }: Props) {
           ))}
         </View>
       ) : null}
+      {sendersFailed ? <View style={s.pad}><Banner tone="error" message="Couldn't load your sending numbers. Check your connection." onRetry={loadSenders} testID="senders-error" /></View> : null}
       {notReady ? <View style={s.pad}><Banner tone="warning" message="Texting isn't set up for this business yet, so new messages can't be sent from the app." /></View> : null}
       {error ? <View style={s.pad}><Banner tone="error" message={error} testID="new-error" /></View> : null}
       {!picked ? (
