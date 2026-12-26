@@ -99,11 +99,13 @@ class GroveApiTest extends TestCase
     public function test_a_stale_session_cannot_approve_after_permission_removal(): void
     {
         [$customer, $business, $workspace] = $this->signIn();
+        $customer->forceFill(['permissions' => json_encode(array_merge(['access_backend'], $this->allCustomerPermissions()))])->save();
+        $this->withSession([auth()->guard('web')->getName() => $customer->user_id]);
         $action = $this->prepare($workspace, $business, 'create_contact_group', ['name' => 'No longer allowed'])->assertCreated()->json('proposal');
         DB::table('customers')->where('id', $customer->id)->update(['permissions' => json_encode(array_values(
             array_diff(array_merge(['access_backend'], $this->allCustomerPermissions()), ['create_contact_group'])
         ))]);
-        $this->confirm($workspace, $business, $action);
+        $this->confirm($workspace, $business, $action)->assertOk()->assertJsonPath('state', 'stale');
         $this->assertDatabaseMissing('contact_groups', ['name' => 'No longer allowed']);
         $this->assertNotSame('completed', AssistantActionProposal::where('uid', $action['uid'])->value('status'));
     }

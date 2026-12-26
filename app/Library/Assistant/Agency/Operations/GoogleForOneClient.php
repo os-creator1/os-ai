@@ -53,7 +53,17 @@ abstract class GoogleForOneClient extends AgencyOperation
 
     public function ineligible(Workspace $agency, User $actor, Business $business, AgencyClientWorkspaceRelationship $link, array $args): ?string
     {
-        return $this->context->paused((int) $agency->id, (int) $business->id) ? 'Paused' : null;
+        if ($this->context->paused((int) $agency->id, (int) $business->id)) {
+            return 'Paused';
+        }
+        if ($this->action() === 'gbp_draft_service_descriptions') {
+            $facts = app(\App\Library\AgencySeo\ClientFacts::class)->gather($business);
+            if (empty($facts['services']) || blank($facts['locations'][0]['city'] ?? null)) {
+                return 'Add a service and town first';
+            }
+        }
+
+        return null;
     }
 
     public function plan(Workspace $agency, Business $business, AgencyClientWorkspaceRelationship $link, array $args): array

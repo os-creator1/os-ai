@@ -155,13 +155,16 @@ const scenarios = {
   },
 
   '8 an expired step can be resumed': async (browser) => {
-    const plan = { uid: 'pl', status: 'active', steps: [{ title: 'One', status: 'done' }, { title: 'Two', status: 'expired' }] };
+    const plan = { uid: 'pl', status: 'active', steps: [{ title: 'One', status: 'done' }, { title: 'Already tagged', status: 'skipped' }, { title: 'Two', status: 'expired' }] };
     const { page, posted } = await open(browser, { body: homeBody, scripts: chatScripts, route: (m, p) => {
       if (p === '/g/messages') { return { uid: 'c1', messages: [answer('m1', { payload: { plan } })] }; }
       if (p === '/g/plans/pl') { return { plan }; }
       if (p === '/g/plans/pl/resume') { return { proposal: preview('p2'), message: 'Here it is again.' }; }
     } });
     await say(page, 'resume');
+    await page.waitForSelector('[aria-current="step"]');
+    assert.match(await page.locator('[aria-current="step"]').first().innerText(), /Two/);
+    assert.ok(await page.locator('[data-status="skipped"]').count() > 0);
     await page.click('[data-role="aiw-resume"]');
     await page.waitForSelector('[data-role="aiw-confirm"]');
     assert.equal(posted('/g/plans/pl/resume').length, 1);

@@ -278,29 +278,34 @@
 
             $permissions = Session::get('permissions');
 
-            if ($permissions === null) {
-                return $this->durablePermissions($user)->contains($name);
+            if ($permissions == null) {
+                $permissions = $this->durablePermissions($user);
             }
 
-            // A session can restrict access, never preserve a revoked grant. Reuse
-            // the database read only for this request, actor and active portal.
-            $attributes = request()->attributes;
-            $key = 'account.permissions.' . $user->id . '.' . $user->active_portal;
-            if (! $attributes->has($key)) {
-                $current = $user->is_admin && $user->active_portal === 'admin'
-                    ? collect($user->fresh()?->getPermissions() ?? [])
-                    : $this->durablePermissions($user, true);
-                $attributes->set($key, $current);
+            if ($permissions->isEmpty()) {
+                return false;
             }
 
-            return collect($permissions)->containsStrict($name) && $attributes->get($key)->containsStrict($name);
+            return $permissions->contains($name);
         }
 
         /**
          * The same permission set hasPermission() decides from, read from its
          * DURABLE source only — never from the session copy.
          *
-         * Jobs and cache identities need this set independently of any session restrictions.
+         * WHY IT IS SEPARATE. hasPermission() prefers Session::get('permissions'),
+         * which is correct for an ordinary web request and useless anywhere
+         * else: a queued job has no session, so the same user resolves a
+         * different permission set inside a job than inside a request. That is
+         * invisible for a boolean check, but Implementation Contract 19 §5.8
+         * folds the consulted capability keys into a cache identity that a job
+         * writes and a request reads back. Those two must agree, and R-21
+         * forbids anything session-derived from entering that identity at all.
+         *
+         * This is not a second permission mechanism (Contract 19 R-0): it is
+         * the durable half of the one mechanism, extracted so hasPermission()
+         * itself now calls it and the session remains a pure optimisation over
+         * the same data.
          *
          * @return \Illuminate\Support\Collection<int, string>
          */

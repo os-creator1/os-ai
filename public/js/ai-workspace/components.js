@@ -15,14 +15,14 @@
     // ── status vocabulary ──────────────────────────────────────────────
     var STATUS = {
         suggested: 'Suggested', drafted: 'Drafted', approval: 'Waiting for approval', authorized: 'Authorized',
-        running: 'Running', completed: 'Completed', failed: 'Failed', cancelled: 'Cancelled'
+        running: 'Running', completed: 'Completed', failed: 'Failed', skipped: 'Skipped', cancelled: 'Cancelled'
     };
-    // The server's own proposal and step states, mapped onto the eight words the customer sees.
+    // The server's own proposal and step states, mapped onto the labels the customer sees.
     var FROM_SERVER = {
         suggested: 'suggested', waiting: 'suggested', proposed: 'approval', drafted: 'drafted', handed_off: 'drafted', pending: 'approval', approval: 'approval',
         waiting_approval: 'approval', authorized: 'authorized', queued: 'authorized', executing: 'running', running: 'running',
         completed: 'completed', done: 'completed', failed: 'failed', stale: 'cancelled', declined: 'cancelled',
-        expired: 'cancelled', cancelled: 'cancelled'
+        expired: 'cancelled', skipped: 'skipped', cancelled: 'cancelled'
     };
 
     UI.statusKey = function (server) { return FROM_SERVER[server] || null; };
@@ -106,14 +106,15 @@
         var steps = (plan && plan.steps) || [];
         var over = ['cancelled', 'completed', 'failed'].indexOf(plan.status) !== -1;
         var done = steps.filter(function (s) { return UI.statusKey(s.status) === 'completed'; }).length;
+        var skipped = steps.filter(function (s) { return s.status === 'skipped'; }).length;
         var current = -1;
         if (!over) {
             // The first step the server has not marked done; a stale or expired one can still be resumed.
-            steps.some(function (s, i) { if (s.status !== 'done' && s.status !== 'completed') { current = i; return true; } return false; });
+            steps.some(function (s, i) { if (['done', 'completed', 'skipped'].indexOf(s.status) === -1) { current = i; return true; } return false; });
         }
         var box = card('plan', null, [el('div', { class: 'aiw-card__head' }, [
             el('p', { class: 'aiw-card__title', text: plan.title || 'Plan' }),
-            el('span', { class: 'aiw-muted', text: done + ' of ' + steps.length + ' done' }),
+            el('span', { class: 'aiw-muted', text: done + ' of ' + steps.length + ' done' + (skipped ? ', ' + skipped + ' skipped' : '') }),
             plan.status && plan.status !== 'active' ? UI.pill(plan.status) : null
         ]), el('ol', { class: 'aiw-steps' }, steps.map(function (s, i) {
             var key = UI.statusKey(s.status);

@@ -141,8 +141,10 @@
             // session authorizes with (loaded from customers.permissions at
             // login, and what every `can:` gate reads), else the stored set.
             $held = session('permissions');
-            $stored = app(\App\Repositories\Contracts\AccountRepository::class)->durablePermissions(Auth::user(), true);
-            $ceiling = $held === null ? $stored->all() : $stored->intersect(collect($held))->all();
+            $ceiling = $held !== null
+                ? collect($held)->all()
+                : json_decode((string) optional(Auth::user()?->customer)->permissions, true);
+            $ceiling = is_array($ceiling) ? $ceiling : [];
             $defined = array_keys((array) config('customer-permissions'));
 
             foreach ($requested as $permission) {
