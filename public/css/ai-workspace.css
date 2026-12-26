@@ -376,6 +376,8 @@ body:has(.aiw-app) .aiw-mode { background: var(--aiw-gry); }
 @media (max-width: 575.98px) {
     .aiw-topbar-kbd { display: none; }
     .aiw-topbar { gap: .25rem; margin-right: .25rem; }
+    /* The Classic header already has its own search: a second one pushed the account menu off a phone. */
+    body:not(:has(.aiw-app)) .aiw-topbar-btn { display: none; }
     /* A phone has room for one button: the workspace you can switch to. */
     .aiw-mode__btn { padding: 0 .6rem; font-size: .75rem; }
     .aiw-mode__btn[aria-pressed="true"] { display: none; }
