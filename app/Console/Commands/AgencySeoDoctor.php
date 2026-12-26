@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Library\Ai\Providers\OpenAiCompletionClient;
 use App\Library\AgencySeo\AgencySeoContext;
 use App\Library\AgencySeo\ClientFacts;
+use App\Library\AgencySeo\ClientSetupNeeds;
 use App\Library\AgencySeo\Presets;
 use App\Library\GbpPublishing\GbpPublisher;
 use App\Library\LocalSeo\AgencySeoBoard;
@@ -25,7 +26,7 @@ class AgencySeoDoctor extends Command
 
     protected $description = 'Read-only check of Agency SEO configuration, workers and client readiness';
 
-    public function handle(AgencySeoContext $context, AgencySeoBoard $board, ClientFacts $facts, Presets $presets): int
+    public function handle(AgencySeoContext $context, AgencySeoBoard $board, Presets $presets): int
     {
         $this->configuration();
         $this->workers();
@@ -38,7 +39,7 @@ class AgencySeoDoctor extends Command
         }
         foreach ($ids as $id) {
             if (($agency = Workspace::query()->find($id)) !== null) {
-                $this->agency($agency, $context, $board, $facts, $presets);
+                $this->agency($agency, $context, $board, $presets);
             }
         }
 
@@ -101,7 +102,7 @@ class AgencySeoDoctor extends Command
         ]);
     }
 
-    private function agency(Workspace $agency, AgencySeoContext $context, AgencySeoBoard $board, ClientFacts $facts, Presets $presets): void
+    private function agency(Workspace $agency, AgencySeoContext $context, AgencySeoBoard $board, Presets $presets): void
     {
         $id = (int) $agency->id;
         $settings = $context->settings($id);
@@ -113,20 +114,8 @@ class AgencySeoDoctor extends Command
         $rows = [];
         $count = 0;
         foreach ($board->businesses($agency) as $business) {
-            $f = $facts->gather($business);
+            ['facts' => $f, 'needs' => $needs] = app(ClientSetupNeeds::class)->for($business);
             $client = $context->clientSettings($id, (int) $business->id);
-            $located = collect($f['locations'])->contains(fn ($l) => $l['lat'] !== null && $l['lng'] !== null);
-            $properties = DB::table('seo_google_properties')->where('business_id', $business->id)->pluck('product')->all();
-            $needs = array_keys(array_filter([
-                'website' => $f['website']['type'] === 'none',
-                'services' => $f['services'] === [],
-                'city' => ($f['locations'][0]['city'] ?? null) === null,
-                'map position' => ! $located,
-                'Google Business Profile sign-in' => ! $f['google']['connected'],
-                'Google verification' => $f['google']['connected'] && ! $f['google']['verified'],
-                'Search Console' => ! in_array('search_console', $properties, true),
-                'Analytics' => ! in_array('analytics', $properties, true),
-            ]));
             $rows[] = [$business->name, $f['website']['type'], ClientFacts::siteUrl($business, $f['website']['sites']) ?? '-',
                 count($f['services']), count($f['locations']), $client->preset ?? '-', $needs === [] ? 'nothing' : implode(', ', $needs)];
             $count++;

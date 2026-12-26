@@ -32,6 +32,10 @@ on:
       - 'database/migrations/2027_04_05_*'
       - 'database/migrations/2027_04_06_*'
       - 'config/gbp_autopilot.php'
+      - 'app/Library/Diagnostics/**'
+      - 'app/Console/Commands/MotionGroveDoctor.php'
+      - 'app/Console/Commands/AgencySeoDoctor.php'
+      - 'tests/Feature/Diagnostics/**'
       - 'tests/Feature/GbpPublishing/**'
       - 'tests/Feature/AgencySeo/**'
       - 'tests/Feature/LocalSeo/**'
@@ -90,5 +94,5 @@ jobs:
       - name: Run Agency SEO tests (positive test count required)
         run: |
           set -o pipefail
-          vendor/bin/phpunit tests/Feature/AgencySeo tests/Feature/LocalSeo tests/Feature/GbpPublishing tests/Unit/Appearance | tee out.txt
+          vendor/bin/phpunit tests/Feature/AgencySeo tests/Feature/LocalSeo tests/Feature/GbpPublishing tests/Feature/Diagnostics tests/Unit/Appearance | tee out.txt
           grep -Eq 'Tests: [1-9][0-9]*|OK \([1-9][0-9]* tests?' out.txt
