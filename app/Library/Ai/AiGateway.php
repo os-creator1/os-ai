@@ -104,6 +104,11 @@ final class AiGateway
             return AiResult::refused(AiRefusalReason::AiDisabled);
         }
 
+        // The platform owner's per-account switch. Never applies to the platform's own calls.
+        if (! $isPlatform && \App\Library\PlatformOwner\ServiceSwitches::blocked((int) $request->workspace->id, \App\Library\PlatformOwner\ServiceSwitches::AI)) {
+            return AiResult::refused(AiRefusalReason::EntitlementMissing);
+        }
+
         // Gate 2 (§10.1 step 2): resolve the budget policy. Platform scope
         // (§5.7a D) resolves its own finite, config-derived cap — no
         // customer plan lookup occurs, and EntitlementManager is not

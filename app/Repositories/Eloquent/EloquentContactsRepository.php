@@ -1146,50 +1146,62 @@
 
             $contactGroups->updateCache();
 
-            $sendMessage = new EloquentCampaignRepository($campaign = new Campaigns());
+            $sendGroupTexts = function () use ($contactGroups, $input, $phone): void {
+                $sendMessage = new EloquentCampaignRepository($campaign = new Campaigns());
 
-            $phoneUtil         = PhoneNumberUtil::getInstance();
-            $phoneNumberObject = $phoneUtil->parse('+' . $phone);
-            $countryCode       = $phoneNumberObject->getCountryCode();
-            $isoCode           = $phoneUtil->getRegionCodeForNumber($phoneNumberObject);
+                $phoneUtil         = PhoneNumberUtil::getInstance();
+                $phoneNumberObject = $phoneUtil->parse('+' . $phone);
+                $countryCode       = $phoneNumberObject->getCountryCode();
+                $isoCode           = $phoneUtil->getRegionCodeForNumber($phoneNumberObject);
 
-            if ($contactGroups->send_welcome_sms && $contactGroups->welcome_sms) {
-                $message = Tool::renderSMS($contactGroups->welcome_sms, [
-                    'FIRST_NAME' => $input['FIRST_NAME'],
-                    'LAST_NAME'  => $input['LAST_NAME'],
-                ]);
+                if ($contactGroups->send_welcome_sms && $contactGroups->welcome_sms) {
+                    $message = Tool::renderSMS($contactGroups->welcome_sms, [
+                        'FIRST_NAME' => $input['FIRST_NAME'],
+                        'LAST_NAME'  => $input['LAST_NAME'],
+                    ]);
 
-                $sendMessage->quickSend($campaign, [
-                    'sender_id'    => $contactGroups->sender_id,
-                    'sms_type'     => 'plain',
-                    'message'      => $message,
-                    'recipient'    => $phoneNumberObject->getNationalNumber(),
-                    'user'         => User::find($contactGroups->customer_id),
-                    'country_code' => $countryCode,
-                    'region_code'  => $isoCode,
-                    'exist_c_code' => 'yes',
-                ]);
+                    $sendMessage->quickSend($campaign, [
+                        'sender_id'    => $contactGroups->sender_id,
+                        'sms_type'     => 'plain',
+                        'message'      => $message,
+                        'recipient'    => $phoneNumberObject->getNationalNumber(),
+                        'user'         => User::find($contactGroups->customer_id),
+                        'country_code' => $countryCode,
+                        'region_code'  => $isoCode,
+                        'exist_c_code' => 'yes',
+                    ]);
 
-            }
+                }
 
-            if ($contactGroups->signup_sms) {
+                if ($contactGroups->signup_sms) {
 
-                $message = Tool::renderSMS($contactGroups->signup_sms, [
-                    'FIRST_NAME' => $input['FIRST_NAME'],
-                    'LAST_NAME'  => $input['LAST_NAME'],
-                ]);
+                    $message = Tool::renderSMS($contactGroups->signup_sms, [
+                        'FIRST_NAME' => $input['FIRST_NAME'],
+                        'LAST_NAME'  => $input['LAST_NAME'],
+                    ]);
 
-                $sendMessage->quickSend($campaign, [
-                    'sender_id'    => $contactGroups->sender_id,
-                    'sms_type'     => 'plain',
-                    'message'      => $message,
-                    'recipient'    => $phoneNumberObject->getNationalNumber(),
-                    'user'         => User::find($contactGroups->customer_id),
-                    'country_code' => $countryCode,
-                    'region_code'  => $isoCode,
-                    'exist_c_code' => 'yes',
-                ]);
+                    $sendMessage->quickSend($campaign, [
+                        'sender_id'    => $contactGroups->sender_id,
+                        'sms_type'     => 'plain',
+                        'message'      => $message,
+                        'recipient'    => $phoneNumberObject->getNationalNumber(),
+                        'user'         => User::find($contactGroups->customer_id),
+                        'country_code' => $countryCode,
+                        'region_code'  => $isoCode,
+                        'exist_c_code' => 'yes',
+                    ]);
 
+                }
+            };
+
+            // A text cannot be recalled. A caller that creates contacts inside its own transaction (which may still roll
+            // back, or be retried) gets the texts only once that transaction has committed; everyone else, at once.
+            if (DB::transactionLevel() === 0) {
+                $sendGroupTexts();
+            } else {
+                DB::afterCommit(function () use ($sendGroupTexts): void {
+                    rescue($sendGroupTexts);
+                });
             }
 
             $contactGroups->updateCache();

@@ -25,23 +25,39 @@ use Throwable;
  */
 class ProcessGbpPublishing extends Base
 {
+    /** Drafting and sending share the worker's 120 seconds; what is left over is picked up ten minutes later. */
+    public const DRAFT_SECONDS = 40;
+
+    /** Drafting never starts another profile later than this into the run, however long sending took. */
+    public const LAST_DRAFT_AT = 75;
+
+
     public function handle(GbpPublishDrafter $drafter, GbpPublisher $publisher, GbpPublishingEligibility $eligibility): void
     {
         if (! GbpPublisher::enabled() || (new SweepGoogleBusinessProfileRefreshes())->breakerTripped()) {
             return;
         }
 
+        $started = microtime(true);
+        // Send first: what people approved matters more than preparing tomorrow's drafts.
+        $publisher->publishDue();
+        $stop = min(microtime(true) + self::DRAFT_SECONDS, $started + self::LAST_DRAFT_AT);
+
         BusinessGoogleLocation::query()
             ->whereHas('connection', fn ($query) => $query->where('state', GoogleConnectionState::Active->value))
             ->where('has_voice_of_merchant', true)
             ->orderBy('id')
-            ->chunkById(100, function ($bindings) use ($drafter, $publisher, $eligibility): void {
+            ->chunkById(100, function ($bindings) use ($drafter, $publisher, $eligibility, $stop): bool {
                 foreach ($bindings as $binding) {
+                    if (microtime(true) >= $stop) {
+                        return false;
+                    }
                     $this->draftDaily($binding, $drafter, $publisher, $eligibility);
                 }
+
+                return true;
             });
 
-        $publisher->publishDue();
         $publisher->purgeReviewText();
     }
 

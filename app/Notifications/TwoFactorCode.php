@@ -78,6 +78,7 @@
                 ];
 
                 $campaign = new Campaigns();
+                $campaign->platformPurpose = \App\Library\PlatformOwner\PlatformSendPurpose::SignInCode;
 
                 $status = $campaign->sendPlainSMS($input);
                 if ($status) {

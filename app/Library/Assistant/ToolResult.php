@@ -11,7 +11,8 @@ namespace App\Library\Assistant;
  *  - `limitations` plain statements of what is missing, stale, disconnected or not built yet;
  *  - `display`     server-side presentation rows (full names, phone numbers, message text) used by the deterministic
  *                  fast path. NEVER sent to the model: forModel() reads `data` and `limitations` only. `facts` and
- *                  `links` are customer-visible and are not sent to the model either.
+ *                  `links` are customer-visible and are not sent to the model either;
+ *  - `blocks`      structured cards for the screen (Blocks\Blocks), likewise never sent to the model.
  */
 final class ToolResult
 {
@@ -29,6 +30,7 @@ final class ToolResult
         public readonly array $limitations = [],
         public readonly bool $available = true,
         public readonly array $display = [],
+        public readonly array $blocks = [],
     ) {
     }
 

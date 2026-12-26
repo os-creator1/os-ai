@@ -113,16 +113,19 @@ final class AssistantPresenter
     /** @return array<string, mixed> */
     public function proposal(AssistantActionProposal $p): array
     {
+        $stepUp = app(AssistantToolRegistry::class)->action($p->tool_key) instanceof RequiresStepUp;
         $status = $p->status === AssistantActionProposal::PENDING && $p->expires_at->isPast() ? AssistantActionProposal::EXPIRED : $p->status;
         $actionable = in_array($status, [AssistantActionProposal::PENDING, AssistantActionProposal::FAILED], true)
             && ($status === AssistantActionProposal::PENDING || $p->attempts < AssistantActionService::MAX_ATTEMPTS)
             && ! $p->expires_at->isPast();
 
         return [
+            'requires_password' => $stepUp,
             'uid' => $p->uid,
             'tool' => $p->tool_key,
             'status' => $status,
             'preview' => $p->preview,
+            'risk' => $p->preview['risk'] ?? null,
             'canConfirm' => $actionable,
             'retry' => $status === AssistantActionProposal::FAILED && $actionable,
             'expiresAt' => $p->expires_at->toIso8601String(),

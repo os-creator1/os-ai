@@ -262,4 +262,17 @@ class NewslettersTest extends TestCase
         $this->assertStringContainsString('<img', (string) $this->fakeGoogle->sent[0]->bodyHtml);
         $this->assertSame('sent', $n->fresh()->status);
     }
+
+    public function test_a_test_send_is_refused_when_the_platform_switched_email_off(): void
+    {
+        [$customer, $business, $workspace, $groupId] = $this->fixture();
+        $this->authenticateAs($customer);
+        $this->post($this->url($workspace, $business), ['name' => 'Winter', 'mode' => 'designed'])->assertRedirect();
+        $n = Newsletter::query()->firstOrFail();
+        $this->putJson($this->url($workspace, $business, '/' . $n->uid), ['subject' => 'Hi', 'content' => $this->designed(), 'contact_group_id' => $groupId])->assertOk();
+        \App\Library\PlatformOwner\ServiceSwitches::block((int) $business->workspace_id, 'email', null, 1, 'Abuse.');
+
+        $this->postJson($this->url($workspace, $business, '/' . $n->uid . '/test'), ['email' => 'me@example.com'])->assertStatus(422);
+        $this->assertCount(0, $this->fakeGoogle->sent);
+    }
 }

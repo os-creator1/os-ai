@@ -29,6 +29,11 @@ final class ProviderAgencyProspectingMessageSender implements AgencyProspectingM
 {
     public function send(AgencyProspectingChannel $channel, string $from, string $to, string $body): AgencyProspectingSendResult
     {
+        // This sender calls the carrier directly, so it checks the account's switch itself.
+        if (\App\Library\PlatformOwner\ServiceSwitches::blocked((int) $channel->workspace_id, \App\Library\PlatformOwner\ServiceSwitches::SMS)) {
+            return AgencyProspectingSendResult::failure('sms_switched_off');
+        }
+
         $server = $channel->sendingServer;
 
         if ($server === null) {

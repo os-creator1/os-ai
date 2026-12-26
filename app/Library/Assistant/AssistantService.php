@@ -291,19 +291,20 @@ final class AssistantService
      *
      * @param  array{state: string, proposal: \App\Models\AssistantActionProposal, message: ?string, url: ?string, transitioned?: bool}  $result
      */
-    public function recordOutcome(AssistantContext $context, array $result): void
+    /** Returns the plan's next-step message when this outcome produced one. */
+    public function recordOutcome(AssistantContext $context, array $result): ?AssistantMessage
     {
         // Only a call that actually moved the proposal records anything: a repeated approve/decline on a final proposal,
         // a replay and a busy answer add no message.
         if (! ($result['transitioned'] ?? false) || in_array($result['state'], ['replayed', 'busy'], true)) {
-            return;
+            return null;
         }
 
         $proposal = $result['proposal'];
         $conversation = $this->find($context, (string) AssistantConversation::query()->whereKey($proposal->conversation_id)->value('uid'));
 
         if ($conversation === null) {
-            return;
+            return null;
         }
 
         $body = match ($result['state']) {
@@ -326,12 +327,57 @@ final class AssistantService
 
             $conversation->forceFill(['last_message_at' => now()])->save();
             $conversation->increment('message_count');
+            return $this->advancePlan($context, $conversation, $proposal->fresh() ?? $proposal);
         } catch (QueryException $e) {
             // The conversation was deleted in the instant between finding it and writing: the outcome has nowhere to go.
             if (AssistantConversation::query()->whereKey($conversation->id)->exists()) {
                 throw $e;
             }
         }
+
+        return null;
+    }
+
+    /** An operator-set monthly ceiling per Business, on top of the plan's AI budgets. */
+    private function overBusinessCap(AssistantContext $context): bool
+    {
+        $cap = (int) config('grove.business_monthly_cap_microusd');
+
+        if ($cap <= 0) {
+            return false;
+        }
+
+        return (int) \App\Models\AiUsageLedgerEntry::query()
+            ->where('business_id', $context->business->id)
+            ->whereNull('refusal_reason')
+            ->where('created_at', '>=', now()->startOfMonth())
+            ->sum(\Illuminate\Support\Facades\DB::raw('COALESCE(actual_cost_microusd, estimated_cost_microusd)')) >= $cap;
+    }
+
+    /** When the finished action was a step of a plan, offer the next one. */
+    private function advancePlan(AssistantContext $context, AssistantConversation $conversation, \App\Models\AssistantActionProposal $proposal): ?AssistantMessage
+    {
+        $planner = app(Plans\ActionPlanner::class);
+        $plan = $planner->record($context, $proposal);
+
+        if ($plan === null || $plan->status !== \App\Models\AssistantActionPlan::ACTIVE || $plan->current_step === 0 || ! in_array($proposal->status, ['completed', 'handed_off'], true)) {
+            return null;
+        }
+
+        $turn = $planner->prepareCurrent($context, $plan, $conversation, null);
+        $payload = $turn->payload + ($turn->proposal !== null ? ['proposal_uid' => $turn->proposal->uid] : []);
+        $next = AssistantMessage::create([
+            'conversation_id' => $conversation->id,
+            'uid' => (string) Str::uuid(),
+            'role' => AssistantMessage::ROLE_ASSISTANT,
+            'kind' => $turn->kind,
+            'body' => $turn->body,
+            'payload' => $payload,
+            'created_at' => now(),
+        ]);
+        $conversation->increment('message_count');
+
+        return $next;
     }
 
     /**
@@ -401,7 +447,7 @@ final class AssistantService
             if ($turn === null) {
                 $state = $this->allowance->forWorkspace($context->workspace, $context->business);
 
-                if (! $state->usable()) {
+                if (! $state->usable() || $this->overBusinessCap($context)) {
                     $turn = $this->interpreter->limit($context);
                 } else {
                     $this->compactor->maybeCompact($context, $conversation, $userMessage, $deadline);

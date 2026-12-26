@@ -22,11 +22,32 @@ interface GbpProfileClient
 
     public function deleteActionLink(string $accessToken, string $name): void;
 
-    /** My Business v4 media.list: @return array{count: int, newest: ?string} */
+    /**
+     * Business Information v1 attributes.list and locations.getAttributes: the yes/no attributes this location may set
+     * and the names of those it has.
+     *
+     * @return array{available: list<array{name: string, label: string}>, set: list<string>, values?: array<string, bool>}
+     */
+    public function attributes(string $accessToken, string $location): array;
+
+    /** My Business v4 media.list: @return array{count: int, newest: ?string, categories?: list<string>} */
     public function media(string $accessToken, string $parent): array;
 
     /** Business Information v1 categories.list: the resource name ("categories/gcid:…") for an exact display name. */
     public function category(string $accessToken, string $displayName, string $regionCode): ?string;
+
+    /**
+     * Business Information v1 locations.updateAttributes, yes/no attributes only. Only the named ones change.
+     *
+     * @param  array<string, bool>  $values  attribute resource name => value
+     */
+    public function updateAttributes(string $accessToken, string $location, array $values): void;
+
+    /** Place Actions v1 patch of the link's address. */
+    public function updateActionLink(string $accessToken, string $name, string $uri): void;
+
+    /** The overall rating and review count from v4 reviews.list. @return array{count: ?int, average: ?float} */
+    public function reviewSummary(string $accessToken, string $parent): array;
 
     /** Business Information v1 googleLocations.search: listings Google has that resemble this business. */
     public function similar(string $accessToken, string $query): array;

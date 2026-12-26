@@ -2,6 +2,9 @@
 
     namespace App\Models;
 
+    use App\Library\PlatformOwner\PlatformSendPurpose;
+    use App\Library\PlatformOwner\ServiceSwitches;
+
     use AlibabaCloud\Client\AlibabaCloud;
     use AlibabaCloud\Client\Exception\ClientException;
     use AlibabaCloud\Client\Exception\ServerException;
@@ -61,6 +64,51 @@
             return hash("sha256", $inputString);
         }
 
+        /** Set only by platform code sending its own sign-in, billing or notice message. Not an attribute. */
+        public ?PlatformSendPurpose $platformPurpose = null;
+
+        /** The Business a queued-through-repository send is for, when the message data does not carry it. */
+        public ?int $switchBusinessId = null;
+
+        /**
+         * The platform owner's per-account switch, for the sends that reach a gateway without passing the dispatch seam
+         * (public API, scheduled API messages, keyword and birthday messages). Administrators get no exemption: only a
+         * declared platform purpose does. The refusal is recorded as a failed report so callers that read the status,
+         * and refund on it, keep working.
+         */
+        private function refusedByServiceSwitch($data, string $service): ?Reports
+        {
+            if ($this->platformPurpose !== null) {
+                return null;
+            }
+
+            $businessId = $this->business_id ?? ($data['business_id'] ?? null) ?? $this->switchBusinessId;
+            $workspaceIds = $businessId !== null
+                ? Business::query()->whereKey($businessId)->pluck('workspace_id')
+                : Workspace::query()->where('owner_user_id', $data['user_id'] ?? 0)->pluck('id');
+
+            if (! $workspaceIds->contains(fn ($id) => $id !== null && ServiceSwitches::blocked((int) $id, $service))) {
+                return null;
+            }
+
+            return Reports::create([
+                'user_id'         => $data['user_id'],
+                'business_id'     => $businessId,
+                'to'              => str_replace(['(', ')', '+', '-', ' '], '', (string) $data['phone']),
+                'from'            => $data['sender_id'] ?? null,
+                'message'         => $data['message'] ?? null,
+                'sms_type'        => $data['sms_type'],
+                'status'          => 'Rejected: this service is switched off for the account.',
+                'customer_status' => 'Failed',
+                'sms_count'       => $data['sms_count'] ?? 1,
+                'cost'            => '0',
+                'campaign_id'     => $data['campaign_id'] ?? null,
+                'automation_id'   => $data['automation_id'] ?? null,
+                'api_key'         => $data['api_key'] ?? null,
+                'direction'       => isset($data['api_key']) ? Reports::DIRECTION_API : Reports::DIRECTION_OUTGOING,
+            ]);
+        }
+
         /**
          * send plain message
          *
@@ -70,6 +118,10 @@
          */
         public function sendPlainSMS($data)
         {
+            if ($refused = $this->refusedByServiceSwitch($data, \App\Library\PlatformOwner\ServiceSwitches::SMS)) {
+                return $refused;
+            }
+
             $phone          = $data['phone'];
             $sending_server = $data['sending_server'];
             $gateway_name   = $data['sending_server']->settings;
@@ -13565,6 +13617,10 @@
         public
         function sendVoiceSMS($data)
         {
+            if ($refused = $this->refusedByServiceSwitch($data, \App\Library\PlatformOwner\ServiceSwitches::CALLING)) {
+                return $refused;
+            }
+
             $phone          = $data['phone'];
             $sending_server = $data['sending_server'];
             $gateway_name   = $data['sending_server']->settings;
@@ -14451,6 +14507,10 @@
         public
         function sendMMS($data)
         {
+            if ($refused = $this->refusedByServiceSwitch($data, \App\Library\PlatformOwner\ServiceSwitches::SMS)) {
+                return $refused;
+            }
+
             $phone          = str_replace(['+', '(', ')', '-', ' '], '', $data['phone']);
             $sending_server = $data['sending_server'];
             $gateway_name   = $data['sending_server']->settings;
@@ -15664,6 +15724,10 @@
         public
         function sendWhatsApp($data)
         {
+            if ($refused = $this->refusedByServiceSwitch($data, \App\Library\PlatformOwner\ServiceSwitches::SMS)) {
+                return $refused;
+            }
+
             $phone          = $data['phone'];
             $sending_server = $data['sending_server'];
             $gateway_name   = $data['sending_server']->settings;
@@ -17161,6 +17225,10 @@
         public
         function sendViber($data)
         {
+            if ($refused = $this->refusedByServiceSwitch($data, \App\Library\PlatformOwner\ServiceSwitches::SMS)) {
+                return $refused;
+            }
+
             $phone          = $data['phone'];
             $sending_server = $data['sending_server'];
             $gateway_name   = $data['sending_server']->settings;
@@ -17439,6 +17507,10 @@
         public
         function sendOTP($data)
         {
+            if ($refused = $this->refusedByServiceSwitch($data, \App\Library\PlatformOwner\ServiceSwitches::SMS)) {
+                return $refused;
+            }
+
             $phone          = $data['phone'];
             $sending_server = $data['sending_server'];
             $gateway_name   = $data['sending_server']->settings;

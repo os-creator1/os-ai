@@ -2,6 +2,8 @@
 
 namespace App\Library\Assistant\Tools;
 
+use App\Library\Assistant\Capability\CapabilityDefinition;
+use App\Library\Assistant\Capability\Risk;
 use App\Library\Analytics\AnalyticsDateRange;
 use App\Library\Analytics\BusinessDashboardAnalyticsPresenter;
 use App\Library\Assistant\AssistantContext;
@@ -20,6 +22,11 @@ final class BusinessSnapshotTool implements ReadTool
     public function key(): string
     {
         return 'business_snapshot';
+    }
+
+    public function definition(): CapabilityDefinition
+    {
+        return new CapabilityDefinition('Business overview', 'core', Risk::Read, [], []);
     }
 
     public function description(): string

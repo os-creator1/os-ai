@@ -13,6 +13,10 @@
         'insights' => ['Insights', $growthRoute('insights')],
         'advisor' => ['Advisor', $growthRoute('advisor')],
     ];
+
+    if (config('business_insights.enabled')) {
+        $tabs = ['briefing' => ['Today', route('customer.workspaces.businesses.insights.index', [$workspaceUid, $businessUid])]] + $tabs;
+    }
 @endphp
 
 <div class="gc" data-surface="growth-center">

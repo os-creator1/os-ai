@@ -96,6 +96,12 @@ class SendDocumentLinkEmail extends Base implements ShouldQueueAfterCommit, Shou
 
         $business = Business::query()->find($document->business_id);
 
+        if (\App\Library\PlatformOwner\ServiceSwitches::blocked((int) $business?->workspace_id, \App\Library\PlatformOwner\ServiceSwitches::EMAIL)) {
+            Log::info('Document email skipped: email is switched off for this account.', ['document_id' => $this->documentId]);
+
+            return;
+        }
+
         Notification::route('mail', $recipient)->notify(new DocumentIssuedNotification(
             (string) $document->uid,
             $this->plaintextToken,

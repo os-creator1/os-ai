@@ -87,11 +87,21 @@
 
             }
 
+            // Lets `gbp:doctor` tell whether cron is really running the schedule.
+            $schedule->call(fn () => \Illuminate\Support\Facades\Cache::put(\App\Library\GbpAutopilot\Doctor::HEARTBEAT, now()->timestamp, now()->addDay()))->everyMinute();
+
             $schedule->command('queue:work --queue=automation,default,batch --timeout=120 --tries=1 --max-time=180 --stop-when-empty')->everyMinute();
 
             // Custom domains: DNS proof -> Forge domains + certificates -> live, with per-domain backoff.
             $schedule->command('website-domains:process')->everyMinute()->withoutOverlapping();
             $schedule->command('business-email:sync-inbound')->everyFiveMinutes()->withoutOverlapping();
+            // Owner app: end expired temporary access (and record the scheduler heartbeat), keep revenue figures
+            // current before webhook payload retention, and check customer certificates once a day.
+            $schedule->command('owner-app:sweep')->everyMinute()->withoutOverlapping();
+            $schedule->command('owner-app:ingest-revenue')->everyTenMinutes()->withoutOverlapping();
+            $schedule->command('owner-app:probe-certificates')->dailyAt('03:40')->withoutOverlapping();
+            $schedule->command('owner-app:probe-uptime')->everyFiveMinutes()->withoutOverlapping();
+            $schedule->command('owner-app:notify')->everyFiveMinutes()->withoutOverlapping();
             $schedule->command('campaign:recurring')->everyMinute();
             $schedule->command('campaign:scheduled')->everyMinute();
             $schedule->command('newsletters:dispatch-due')->everyMinute()->withoutOverlapping();
@@ -209,6 +219,12 @@
                 '--page=' . (int) config('growth.evaluation.sweep_page', 100),
             ])->dailyAt('03:40')->withoutOverlapping();
 
+            // Business Intelligence aggregation. Hourly so each Business is built
+            // on its own local morning; the command owns the disabled no-op.
+            $schedule->command('insights:generate')->hourlyAt(20)->withoutOverlapping();
+            // Self-gated: does nothing unless the uptime check is switched on.
+            $schedule->command('insights:probe-websites')->everyFifteenMinutes()->withoutOverlapping();
+
             // Implementation Contract 17 §12.F — the three document sweeps.
             // Registered unconditionally for exactly the reason the snooze
             // sweep above is: each command owns the documents.enabled no-op,
@@ -317,6 +333,10 @@
             // Both do nothing without a server switch AND the agency owner's stored authorization.
             $schedule->command('agency-seo:run scans')->dailyAt('04:40')->withoutOverlapping();
             $schedule->command('agency-seo:run deliver')->dailyAt('09:15')->withoutOverlapping();
+            // Google Business Profile content is kept at most 30 days (docs/seo/GBP-AUTOPILOT.md).
+            $schedule->command('agency-seo:run purge')->dailyAt('02:50')->withoutOverlapping();
+            // Tell a business what was changed on its Google profile, well inside Google's 48 hour limit.
+            $schedule->command('agency-seo:run notices')->hourlyAt(41)->withoutOverlapping();
 
             // Platform Automations: state-based triggers every 15 minutes, and the
             // announcement lifecycle (publish due / expire lapsed) every minute.

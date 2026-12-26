@@ -61,12 +61,26 @@ class GrowthFactSnapshotBuilder
         GrowthRankFactReader $rank,
         GrowthFormsFactReader $forms,
     ) {
-        $this->readers = [
+        $readers = [
             $crm, $conversations, $booking, $website, $seo, $content, $reviews, $citations, $documents, $automations,
             $ads, $rank, $forms,
             // No reader exists for these: reported Unavailable, never zero.
             new GrowthUnavailableFactReader('search_console'),
         ];
+
+        if (config('business_insights.enabled', false)) {
+            foreach ([
+                Signals\LeadSignalReader::class, Signals\ResponseSignalReader::class, Signals\ScheduleSignalReader::class,
+                Signals\DeadlineSignalReader::class, Signals\TrafficSignalReader::class, Signals\IntegrationSignalReader::class,
+                Signals\WorkflowSignalReader::class, Signals\ProfileSignalReader::class,
+                Signals\FeedbackSignalReader::class, Signals\MarketSignalReader::class,
+                Signals\OutreachSignalReader::class, Signals\AdSpendSignalReader::class, Signals\EventSignalReader::class,
+            ] as $signalReader) {
+                $readers[] = app($signalReader);
+            }
+        }
+
+        $this->readers = $readers;
     }
 
     /**

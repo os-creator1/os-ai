@@ -38,7 +38,8 @@ final class InboundCallingGate
     /** Whether inbound calling may run for this Business: platform-wide, with no per-Business approval. */
     public function available(Business $business): bool
     {
-        return $this->platformEnabled();
+        return $this->platformEnabled()
+            && ! \App\Library\PlatformOwner\ServiceSwitches::blocked((int) $business->workspace_id, \App\Library\PlatformOwner\ServiceSwitches::CALLING);
     }
 
     /** Available AND the Business has chosen a routing mode. */

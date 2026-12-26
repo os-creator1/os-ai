@@ -2,6 +2,8 @@
 
 namespace App\Library\Assistant\Tools;
 
+use App\Library\Assistant\Capability\CapabilityDefinition;
+use App\Library\Assistant\Capability\Risk;
 use App\Enums\Automation\Workflow\WorkflowTriggerType;
 use App\Library\Assistant\ActionOutcome;
 use App\Library\Assistant\ActionPreview;
@@ -24,6 +26,11 @@ final class PrepareAutomationTool implements ActionTool
     public function key(): string
     {
         return 'prepare_automation';
+    }
+
+    public function definition(): CapabilityDefinition
+    {
+        return new CapabilityDefinition('Start a draft automation', 'automations', Risk::Low, ['automations'], ['automations']);
     }
 
     public function description(): string

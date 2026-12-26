@@ -2,6 +2,8 @@
 
 namespace App\Library\Assistant\Tools;
 
+use App\Library\Assistant\Capability\CapabilityDefinition;
+use App\Library\Assistant\Capability\Risk;
 use App\Library\Assistant\ActionOutcome;
 use App\Library\Assistant\ActionPreview;
 use App\Library\Assistant\AssistantActionRefused;
@@ -25,6 +27,11 @@ final class DraftReplyTool implements ActionTool
     public function key(): string
     {
         return 'draft_reply';
+    }
+
+    public function definition(): CapabilityDefinition
+    {
+        return new CapabilityDefinition('Draft a reply', 'conversations', Risk::Low, ['chat_box'], ['conversations']);
     }
 
     public function description(): string

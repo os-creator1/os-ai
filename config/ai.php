@@ -329,6 +329,7 @@ return [
         'content_autopilot' => 'routine',
         'ask_assistant' => 'assistant',
         'seo_content' => 'routine',
+        'onboarding_discovery' => 'routine',
     ],
 
     /*

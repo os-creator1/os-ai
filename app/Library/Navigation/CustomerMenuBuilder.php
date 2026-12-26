@@ -796,6 +796,11 @@ final class CustomerMenuBuilder
             $setup[] = $this->item($user, 'business-details', 'Business details', 'briefcase', ['access_backend'], 'customer.business.edit', [], $current, ['customer.business.']);
         }
 
+        // Guided setup, permanently: to resume it, or to fill in what an existing business is still missing.
+        if (config('guided_setup.enabled') && ! $this->viewingAsClient) {
+            $setup[] = $this->item($user, 'setup-assistant', 'Setup assistant', 'compass', ['access_backend'], 'customer.guided-setup.index', ['business' => $business->uid], $current, ['customer.guided-setup.']);
+        }
+
         // Customer Experience Slice 1A — the selected Business's physical
         // locations. A location is part of the Business, never an account or
         // a switcher level; the destination enforces its own tenancy.

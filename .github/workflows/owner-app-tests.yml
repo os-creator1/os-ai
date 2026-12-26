@@ -1,0 +1,178 @@
+name: Owner App Tests
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'owner-app/**'
+      - 'config/owner.php'
+      - 'routes/owner.php'
+      - 'app/Library/OwnerApp/**'
+      - 'app/Http/Controllers/Owner/**'
+      - 'app/Http/Middleware/OwnerAppGate.php'
+      - 'app/Console/Commands/OwnerApp/**'
+      - 'app/Models/OwnerApp/**'
+      - 'app/Exceptions/Handler.php'
+      - 'app/Providers/RouteServiceProvider.php'
+      - 'app/Library/PlatformOwner/**'
+      - 'app/Library/Entitlement/**'
+      - 'database/migrations/2027_04_02_120000_create_owner_app_tables.php'
+      - 'database/migrations/2027_04_06_*'
+      - 'app/Providers/AppServiceProvider.php'
+      - 'app/Library/Voice/**'
+      - 'app/Library/Messaging/**'
+      - 'app/Library/BusinessEmail/**'
+      - 'app/Library/Ai/AiGateway.php'
+      - 'app/Library/PlatformBilling/**'
+      - 'app/Library/PlatformAutomation/Announcements/**'
+      - 'app/Jobs/PlatformAutomation/**'
+      - 'app/Library/Mobile/Push/**'
+      - 'tests/Feature/OwnerApp/**'
+      - '.github/workflows/owner-app-tests.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: owner-app-tests-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  api:
+    name: Owner API (PHP + MySQL)
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      APP_ENV: testing
+      APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: '3306'
+      DB_DATABASE: ultimatesms_testing
+      DB_USERNAME: ultimatesms_test
+      DB_PASSWORD: Choose-A-Local-Test-Password
+      EXPECTED_TEST_DATABASE: ultimatesms_testing
+      QUEUE_CONNECTION: sync
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_DATABASE: ultimatesms_testing
+          MYSQL_USER: ultimatesms_test
+          MYSQL_PASSWORD: Choose-A-Local-Test-Password
+          MYSQL_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: bcmath, curl, dom, exif, fileinfo, gd, intl, mbstring, pdo_mysql, zip
+          coverage: none
+          tools: composer:v2
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Run Owner App tests (positive test count required, no failures)
+        shell: bash
+        run: |
+          set -o pipefail
+          php artisan test tests/Feature/OwnerApp | tee out.txt
+          grep -Eq 'Tests:.*[1-9][0-9]* passed' out.txt
+          ! grep -Eq 'Tests:.*[0-9]+ failed' out.txt
+
+  # The Owner app uses three other modules when they are installed (Grove owner actions, business intelligence, guided
+  # setup). Until they are on main this tests the PR merged with their branches; a merged or deleted branch is skipped.
+  combined:
+    name: Owner API with Grove, intelligence and onboarding branches
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      APP_ENV: testing
+      APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: '3306'
+      DB_DATABASE: ultimatesms_testing
+      DB_USERNAME: ultimatesms_test
+      DB_PASSWORD: Choose-A-Local-Test-Password
+      EXPECTED_TEST_DATABASE: ultimatesms_testing
+      QUEUE_CONNECTION: sync
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_DATABASE: ultimatesms_testing
+          MYSQL_USER: ultimatesms_test
+          MYSQL_PASSWORD: Choose-A-Local-Test-Password
+          MYSQL_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Merge the open companion branches
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name ci && git config user.email ci@example.invalid
+          # Each of them adds a line to the provider list; keep every line.
+          echo 'config/app.php merge=union' >> .git/info/attributes
+          for branch in claude/bold-bell-xgglqi claude/business-intelligence-insights claude/conversational-onboarding; do
+            if git ls-remote --exit-code --heads origin "$branch" >/dev/null; then
+              git fetch --no-tags origin "$branch"
+              git merge --no-edit FETCH_HEAD
+              echo "Merged $branch at $(git rev-parse --short FETCH_HEAD)"
+            else
+              echo "$branch is gone; assuming it is already on main."
+            fi
+          done
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: bcmath, curl, dom, exif, fileinfo, gd, intl, mbstring, pdo_mysql, zip
+          coverage: none
+          tools: composer:v2
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Run Owner App tests (positive test count required, no failures)
+        shell: bash
+        run: |
+          set -o pipefail
+          php artisan test tests/Feature/OwnerApp | tee out.txt
+          grep -Eq 'Tests:.*[1-9][0-9]* passed' out.txt
+          ! grep -Eq 'Tests:.*[0-9]+ failed' out.txt
+          # With Grove present its adapter tests must really run.
+          if [ -f app/Library/Assistant/Owner/OwnerActionService.php ]; then ! grep -Eq 'Tests:.*[0-9]+ skipped' out.txt; fi
+
+  app:
+    name: Android app (typecheck + Jest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: owner-app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: owner-app/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npx tsc --noEmit
+      - name: Jest (positive test count required)
+        shell: bash
+        run: |
+          set -o pipefail
+          npx jest --ci 2>&1 | tee out.txt
+          grep -Eq 'Tests:.*[1-9][0-9]* passed' out.txt

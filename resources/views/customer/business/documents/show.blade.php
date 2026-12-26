@@ -382,6 +382,7 @@
 
                     <div class="dd-section" data-role="draft-terms">
                         <h4>Payment terms</h4>
+                        @includeWhen(config('guided_setup.enabled'), 'customer.guided-setup._apply-terms')
                         <form method="post" action="{{ route('customer.workspaces.businesses.documents.schedule.update', $base) }}">
                             @csrf @method('PUT')
                             <input type="hidden" name="terms[0][kind]" value="full">

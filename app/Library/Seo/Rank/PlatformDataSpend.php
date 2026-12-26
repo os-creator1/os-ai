@@ -20,7 +20,7 @@ final class PlatformDataSpend
             ->when($workspaceId !== null, fn ($q) => $q->where('agency_workspace_id', $workspaceId))
             ->sum(DB::raw('coalesce(actual_micros, reserved_micros)'))
             + (int) DB::table('agency_seo_spend')->where('created_at', '>=', $from)->where('status', '!=', 'released')
-                ->whereIn('kind', ['keyword_research', 'competitor_research'])
+                ->whereIn('kind', ['keyword_research', 'competitor_research', 'geo_scan', 'geo_schedule'])
                 ->when($workspaceId !== null, fn ($q) => $q->where('agency_workspace_id', $workspaceId))->sum('micros');
     }
 

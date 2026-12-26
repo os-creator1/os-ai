@@ -5,11 +5,13 @@ namespace App\Http\Controllers\Customer\Business;
 use App\Enums\Entitlement\PlatformFeature;
 use App\Http\Controllers\Customer\Business\Concerns\ResolvesBusinessTenancy;
 use App\Http\Controllers\Customer\CustomerBaseController;
+use App\Library\GbpAutopilot\Authorizations;
 use App\Library\GbpPublishing\GbpPublishDrafter;
 use App\Library\GbpPublishing\GbpPublisher;
 use App\Library\Workspace\WorkspaceManagementAuthority;
 use App\Models\Business;
 use App\Models\BusinessGoogleLocation;
+use App\Models\GbpAutopilotAuthorization;
 use App\Models\GbpPublishItem;
 use App\Models\Workspace;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -60,7 +62,9 @@ class GbpPublishingController extends CustomerBaseController
             'drafts' => $items->where('status', GbpPublishItem::STATUS_DRAFT)->values(),
             'waiting' => $items->whereIn('status', [GbpPublishItem::STATUS_APPROVED, GbpPublishItem::STATUS_SENDING])->values(),
             'done' => $items->whereIn('status', [GbpPublishItem::STATUS_PUBLISHED, GbpPublishItem::STATUS_FAILED, GbpPublishItem::STATUS_REJECTED])->take(30)->values(),
+            'autopilot' => GbpAutopilotAuthorization::query()->where('business_id', $business->id)->whereNull('revoked_at')->get(),
             'hasBinding' => BusinessGoogleLocation::query()->where('business_id', $business->id)->exists(),
+            'selfManaged' => app(\App\Library\GbpAutopilot\SelfManaged::class)->available($business),
         ]);
     }
 
@@ -105,6 +109,18 @@ class GbpPublishingController extends CustomerBaseController
         GbpPublishItem::query()->whereKey($item->id)->where('status', GbpPublishItem::STATUS_DRAFT)->update(['body' => $body, 'updated_at' => now()]);
 
         return $this->back($workspaceUid, $businessUid, 'Saved.');
+    }
+
+    /** The business may always stop what its agency runs automatically; unsent items go back to waiting. */
+    public function stopAutopilot(string $workspaceUid, string $businessUid, Authorizations $authorizations): RedirectResponse
+    {
+        [, $business] = $this->managed($workspaceUid, $businessUid);
+        $agencies = GbpAutopilotAuthorization::query()->where('business_id', $business->id)->whereNull('revoked_at')->pluck('agency_workspace_id')->unique();
+        foreach (Workspace::query()->whereIn('id', $agencies)->get() as $agency) {
+            $authorizations->revoke(Auth::user(), $agency, $business, null, 'Stopped by the business.');
+        }
+
+        return $this->back($workspaceUid, $businessUid, 'Automatic publishing is stopped. Nothing goes to Google without an approval.');
     }
 
     /** Draft from the website now instead of waiting for the daily pass (posts and photos only; no Google call). */

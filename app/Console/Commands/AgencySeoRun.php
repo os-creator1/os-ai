@@ -19,7 +19,7 @@ use Throwable;
 /** The Agency SEO scheduler entry points: `plan` (queue due clients), `sweep` (retries, verification), `reports`. */
 class AgencySeoRun extends Command
 {
-    protected $signature = 'agency-seo:run {step : plan, sweep, reports, scans or deliver}';
+    protected $signature = 'agency-seo:run {step : plan, sweep, reports, scans, deliver, purge or notices}';
 
     protected $description = 'Agency SEO automation: queue due client refreshes, run due tasks, or prepare monthly reports';
 
@@ -31,6 +31,10 @@ class AgencySeoRun extends Command
             'reports' => $this->done($this->reports().' monthly reports prepared.'),
             'scans' => $this->done(app(GeoSchedule::class)->runDue().' scheduled map scans bought.'),
             'deliver' => $this->done(app(ReportDelivery::class)->deliver().' reports emailed.'),
+            'purge' => $this->done((app(\App\Library\GbpAutopilot\ProfileHistory::class)->purge()
+                // Also here, so review text still expires while publishing is switched off.
+                + app(\App\Library\GbpPublishing\GbpPublisher::class)->purgeReviewText()).' expired Google records removed.'),
+            'notices' => $this->done($this->notices().' change notices emailed.'),
             default => self::INVALID,
         };
     }
@@ -43,6 +47,14 @@ class AgencySeoRun extends Command
     }
 
     /** Last month's report for every managed client. Preparing is free and sends nothing. */
+    private function notices(): int
+    {
+        $notices = app(\App\Library\GbpAutopilot\ChangeNotices::class);
+        $notices->collect();
+
+        return $notices->send();
+    }
+
     private function reports(): int
     {
         $context = app(AgencySeoContext::class);

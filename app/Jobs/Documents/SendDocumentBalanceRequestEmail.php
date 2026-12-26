@@ -70,6 +70,12 @@ class SendDocumentBalanceRequestEmail extends Base implements ShouldQueueAfterCo
         $business = Business::query()->find($document->business_id);
         $timezone = (string) ($business?->timezone ?: config('app.timezone'));
 
+        if (\App\Library\PlatformOwner\ServiceSwitches::blocked((int) $business?->workspace_id, \App\Library\PlatformOwner\ServiceSwitches::EMAIL)) {
+            Log::info('Document email skipped: email is switched off for this account.', ['document_id' => $this->documentId]);
+
+            return;
+        }
+
         Notification::route('mail', $document->recipient_email_snapshot)->notify(new DocumentBalanceRequestNotification(
             (string) $document->uid,
             $this->plaintextToken,

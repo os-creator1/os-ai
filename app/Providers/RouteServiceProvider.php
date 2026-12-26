@@ -180,6 +180,11 @@
                 ->middleware(['api', 'json.response'])
                 ->group(base_path('routes/mobile.php'));
 
+            // MotionGrove Owner: the private platform-owner app (docs/owner-app/README.md). Its own session store.
+            Route::prefix('api/owner/v1')
+                ->name('owner.')
+                ->middleware(['api', 'json.response'])
+                ->group(base_path('routes/owner.php'));
         }
 
         /**
@@ -208,6 +213,11 @@
             // counter per user, so ordinary screen loads used up the small "write" allowance and saves/sends failed with 429.
             RateLimiter::for('mobile-read', fn (Request $request) => Limit::perMinute(1200)->by('mobile-read|' . ($request->user()?->getAuthIdentifier() ?? $request->ip())));
             RateLimiter::for('mobile-write', fn (Request $request) => Limit::perMinute(600)->by('mobile-write|' . ($request->user()?->getAuthIdentifier() ?? $request->ip())));
+
+            // Owner app: enrollment and step-up are password guesses, so they are tight and keyed on address.
+            RateLimiter::for('owner-auth', fn (Request $request) => Limit::perMinute(5)->by('owner-auth|' . $request->ip()));
+            RateLimiter::for('owner-refresh', fn (Request $request) => Limit::perMinute(30)->by('owner-refresh|' . $request->ip()));
+            RateLimiter::for('owner-api', fn (Request $request) => Limit::perMinute(240)->by('owner-api|' . ($request->user()?->getAuthIdentifier() ?? $request->ip())));
 
             RateLimiter::for('api', function (Request $request) {
                 return Limit::perMinute(config('app.api_rate_limit'))->by(optional($request->user())->id ?: $request->ip());

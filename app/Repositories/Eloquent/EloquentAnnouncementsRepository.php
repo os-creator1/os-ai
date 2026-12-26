@@ -102,6 +102,7 @@
                         ];
 
                         $campaign = new Campaigns();
+                        $campaign->platformPurpose = \App\Library\PlatformOwner\PlatformSendPurpose::PlatformNotice;
                         $campaign->sendPlainSMS($sendData);
                     }
                 }

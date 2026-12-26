@@ -19,6 +19,20 @@ on:
       - 'app/Http/Middleware/ServeStaticSiteHost.php'
       - 'app/Library/GbpPublishing/**'
       - 'config/agency_seo.php'
+      - 'app/Library/GbpAutopilot/**'
+      - 'app/Models/Gbp*'
+      - 'app/Http/Controllers/Customer/Agency/AgencyGbpController.php'
+      - 'app/Http/Controllers/Customer/Business/GbpPublishingController.php'
+      - 'app/Http/Controllers/Customer/Business/GbpAutomationController.php'
+      - 'app/Http/Controllers/Customer/Concerns/**'
+      - 'app/Providers/GbpAssistantServiceProvider.php'
+      - 'app/Library/GoogleBusinessProfilePerformance/**'
+      - 'resources/views/customer/gbp/**'
+      - 'resources/views/customer/agency/_report-google.blade.php'
+      - 'database/migrations/2027_04_05_*'
+      - 'database/migrations/2027_04_06_*'
+      - 'config/gbp_autopilot.php'
+      - 'tests/Feature/GbpPublishing/**'
       - 'tests/Feature/AgencySeo/**'
       - 'tests/Feature/LocalSeo/**'
       - '.github/workflows/agency-seo-tests.yml'
@@ -76,5 +90,5 @@ jobs:
       - name: Run Agency SEO tests (positive test count required)
         run: |
           set -o pipefail
-          vendor/bin/phpunit tests/Feature/AgencySeo tests/Feature/LocalSeo tests/Unit/Appearance | tee out.txt
+          vendor/bin/phpunit tests/Feature/AgencySeo tests/Feature/LocalSeo tests/Feature/GbpPublishing tests/Unit/Appearance | tee out.txt
           grep -Eq 'Tests: [1-9][0-9]*|OK \([1-9][0-9]* tests?' out.txt

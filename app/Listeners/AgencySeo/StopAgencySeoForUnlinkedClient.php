@@ -14,6 +14,7 @@ use App\Models\AgencySeoTask;
 use App\Models\Business;
 use App\Models\BusinessLocalSeoSetting;
 use App\Models\GbpPublishItem;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Unlinking a client stops the agency's SEO work at once: pending items are closed, agency-funded tracking stops, and
@@ -41,6 +42,16 @@ final class StopAgencySeoForUnlinkedClient
         $queued = AgencySeoContent::query()->where('agency_workspace_id', $link->agency_workspace_id)->whereIn('business_id', $clients)
             ->where('published_ref', 'like', 'gbp:%')->pluck('published_ref')->map(fn (string $ref) => substr($ref, 4));
         GbpPublishItem::query()->whereIn('business_id', $clients)->whereIn('uid', $queued)->where('status', GbpPublishItem::STATUS_APPROVED)
+            ->update(['status' => GbpPublishItem::STATUS_DRAFT, 'approved_at' => null, 'approved_by_user_id' => null]);
+        // One being sent right now cannot be recalled, but losing its approval means a failed send is not retried.
+        GbpPublishItem::query()->whereIn('business_id', $clients)->whereIn('uid', $queued)->where('status', GbpPublishItem::STATUS_SENDING)
+            ->update(['approved_at' => null, 'approved_by_user_id' => null]);
+
+        // So is anything an agency user approved straight from the board, which leaves no task or calendar record.
+        $agencyUsers = DB::table('workspaces')->where('id', $link->agency_workspace_id)->pluck('owner_user_id')
+            ->merge(DB::table('workspace_memberships')->where('workspace_id', $link->agency_workspace_id)->pluck('user_id'));
+        GbpPublishItem::query()->whereIn('business_id', $clients)->where('status', GbpPublishItem::STATUS_APPROVED)
+            ->whereIn('approved_by_user_id', $agencyUsers)
             ->update(['status' => GbpPublishItem::STATUS_DRAFT, 'approved_at' => null, 'approved_by_user_id' => null]);
 
         foreach (Business::query()->where('workspace_id', $link->client_workspace_id)->get() as $business) {

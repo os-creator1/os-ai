@@ -67,6 +67,9 @@ final class AccountRecordGraph
         'external_calendar_connections.user_id',
         'failed_contact_imports.user_id',
         'file_campaign_data.user_id',
+        'guided_setup_agency_templates.created_by_user_id',
+        'guided_setup_batches.created_by_user_id',
+        'guided_setup_sessions.user_id',
         'invoices.user_id',
         'keywords.user_id',
         'mobile_devices.user_id',
@@ -123,6 +126,8 @@ final class AccountRecordGraph
         'website_assets' => ['disk', 'path'],
         'business_backdrop_images' => ['disk', 'path'],
         'catalog_item_images' => ['disk', 'path'],
+        // Uploads and contact exports: always on the private local disk.
+        'assistant_files' => [null, 'path'],
     ];
 
     /** @var array<int, array{child: string, columns: array<int, string>, parent: string, parent_columns: array<int, string>, rule: string}>|null */
@@ -268,10 +273,26 @@ final class AccountRecordGraph
         // Business by a plain column are still removed for every Business.
         $doomed = $only ?? $selection;
 
+        // Before anything is deleted: what a map scan cost is a financial record, the rest of the scan is not.
+        $this->keepScanSpend($doomed->ids['agency_seo_geo_scans'] ?? []);
+
+        // An approval an Agency keeps as a record must not keep a deleted client's search phrases or recipients.
+        foreach (array_chunk($doomed->ids['businesses'] ?? [], self::CHUNK) as $chunk) {
+            DB::table('agency_seo_authorizations')->whereIn('business_id', $chunk)->update(['terms' => '{}', 'last_error' => null]);
+        }
+
+        $limits = ProtectedAccountRecords::ownedPredicates();
+
         foreach (ProtectedAccountRecords::ownedByReference() as $table => $columns) {
             foreach ($columns as $column => $root) {
                 foreach (array_chunk($selection->ids[$root] ?? [], self::CHUNK) as $chunk) {
-                    DB::table($table)->whereIn($column, $chunk)->delete();
+                    $query = DB::table($table)->whereIn($column, $chunk);
+
+                    if (isset($limits[$table])) {
+                        $query->where($limits[$table]);
+                    }
+
+                    $query->delete();
                 }
             }
         }
@@ -295,6 +316,32 @@ final class AccountRecordGraph
         }
     }
 
+
+    /**
+     * The only record of a map scan's provider cost is the scan itself, which goes with the client. The cost (not the
+     * keyword, location or results) moves to the Agency's spend ledger, so its history and the spending caps survive.
+     *
+     * @param  array<int, int>  $scanIds
+     */
+    private function keepScanSpend(array $scanIds): void
+    {
+        foreach (array_chunk($scanIds, self::CHUNK) as $chunk) {
+            $rows = DB::table('agency_seo_geo_scans')->whereIn('id', $chunk)->whereRaw('coalesce(actual_micros, reserved_micros) > 0')->get()
+                ->map(fn ($s) => [
+                    'agency_workspace_id' => $s->agency_workspace_id,
+                    'business_id' => $s->business_id,
+                    'kind' => str_starts_with($s->idempotency_key, 'sched:') ? 'geo_schedule' : 'geo_scan',
+                    'micros' => $s->actual_micros ?? $s->reserved_micros,
+                    // No actual cost recorded: the charge is unknown, so it stays a reservation.
+                    'status' => $s->actual_micros === null ? 'reserved' : 'spent',
+                    'idempotency_key' => 'scan:' . $s->uid,
+                    'created_at' => $s->created_at,
+                    'updated_at' => now(),
+                ])->all();
+
+            DB::table('agency_seo_spend')->insertOrIgnore($rows);
+        }
+    }
 
     /**
      * The rows of the selection that must SURVIVE because protected financial
@@ -331,10 +378,16 @@ final class AccountRecordGraph
             }
         }
 
-        foreach (ProtectedAccountRecords::retainedByReference() as $table => [, $columns]) {
-            foreach ($columns as $column => $root) {
+        foreach (ProtectedAccountRecords::retainedByReference() as $table => $entry) {
+            foreach ($entry[1] as $column => $root) {
                 foreach (array_chunk($selection->idsOf($root), self::CHUNK) as $chunk) {
-                    foreach (DB::table($table)->whereIn($column, $chunk)->distinct()->pluck($column) as $id) {
+                    $query = DB::table($table)->whereIn($column, $chunk);
+
+                    if (isset($entry[2])) {
+                        $query->where($entry[2]);
+                    }
+
+                    foreach ($query->distinct()->pluck($column) as $id) {
                         $retain($root, (int) $id);
                     }
                 }
@@ -472,6 +525,31 @@ final class AccountRecordGraph
     }
 
     /**
+     * Owner alerts name people, accounts and their domains. Call before the rows are purged, while the account's
+     * workspaces and domains can still be found.
+     *
+     * @param  array<int, int>  $workspaceIds
+     */
+    public function forgetOwnerAlerts(string $userUid, array $workspaceIds): void
+    {
+        DB::table('owner_notifications')->where('dedupe_key', 'registration:' . $userUid)->delete();
+
+        if ($workspaceIds === []) {
+            return;
+        }
+
+        DB::table('owner_notifications')->whereIn('account_uid', DB::table('workspaces')->whereIn('id', $workspaceIds)->pluck('uid')->all())->delete();
+
+        $domains = DB::table('website_domains as d')->join('websites as w', 'w.id', '=', 'd.website_id')->join('businesses as b', 'b.id', '=', 'w.business_id')
+            ->whereIn('b.workspace_id', $workspaceIds)->pluck('d.id');
+
+        foreach ($domains as $domainId) {
+            DB::table('owner_notifications')->where('dedupe_key', 'like', 'website_down:' . $domainId . ':%')
+                ->orWhere('dedupe_key', 'like', 'ssl_expiry:' . $domainId . ':%')->delete();
+        }
+    }
+
+    /**
      * Retained-by-reference records have no foreign key, so they are not in the
      * selection. Their identity-bearing columns are blanked by stable id:
      *  - legal_acceptances keeps who (the user id, now anonymized), which
@@ -480,6 +558,9 @@ final class AccountRecordGraph
      *  - messaging_cost_reconciliations keeps every amount, status and the
      *    provider message id. `last_error` is provider free text (it can quote a
      *    phone number or address) and is not needed, so it is blanked.
+     *  - agency_seo_authorizations keeps who approved what kind of spending, the
+     *    monthly maximum and when. `terms` (which can name recipients) and
+     *    `last_error` are not needed for that, and the approval is revoked.
      *
      * @param  array<int, int>  $workspaceIds  retained Workspaces
      * @param  array<int, int>  $businessIds  retained Businesses
@@ -493,6 +574,11 @@ final class AccountRecordGraph
                 $q->orWhereIn('workspace_id', $workspaceIds);
             }
         })->update(['offer_ref' => null]);
+
+        foreach (array_chunk($workspaceIds, self::CHUNK) as $chunk) {
+            DB::table('agency_seo_authorizations')->whereIn('agency_workspace_id', $chunk)
+                ->update(['terms' => '{}', 'last_error' => null, 'revoked_at' => DB::raw('coalesce(revoked_at, now())')]);
+        }
 
         foreach (array_chunk($businessIds, self::CHUNK) as $chunk) {
             DB::table('messaging_cost_reconciliations')->whereIn('business_id', $chunk)->update(['last_error' => null]);
@@ -526,9 +612,9 @@ final class AccountRecordGraph
 
         foreach (self::FILE_TABLES as $table => [$diskColumn, $pathColumn]) {
             foreach (array_chunk($selection->ids[$table] ?? [], self::CHUNK) as $chunk) {
-                foreach (DB::table($table)->whereIn('id', $chunk)->get([$diskColumn, $pathColumn]) as $row) {
+                foreach (DB::table($table)->whereIn('id', $chunk)->get(array_filter([$diskColumn, $pathColumn])) as $row) {
                     if ($row->{$pathColumn} !== null && $row->{$pathColumn} !== '') {
-                        $files[] = ['disk' => (string) ($row->{$diskColumn} ?: 'public'), 'path' => (string) $row->{$pathColumn}];
+                        $files[] = ['disk' => $diskColumn === null ? 'local' : (string) ($row->{$diskColumn} ?: 'public'), 'path' => (string) $row->{$pathColumn}];
                     }
                 }
             }
@@ -570,12 +656,19 @@ final class AccountRecordGraph
             }
         }
 
-        foreach (ProtectedAccountRecords::retainedByReference() as $table => [$label, $columns]) {
+        foreach (ProtectedAccountRecords::retainedByReference() as $table => $entry) {
+            [$label, $columns] = $entry;
             $count = 0;
 
             foreach ($columns as $column => $root) {
                 foreach (array_chunk($selection->ids[$root] ?? [], self::CHUNK) as $chunk) {
-                    $count += DB::table($table)->whereIn($column, $chunk)->count();
+                    $query = DB::table($table)->whereIn($column, $chunk);
+
+                    if (isset($entry[2])) {
+                        $query->where($entry[2]);
+                    }
+
+                    $count += $query->count();
                 }
             }
 

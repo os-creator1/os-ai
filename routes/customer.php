@@ -1059,6 +1059,26 @@
         foreach (['approvals', 'clients', 'rankings', 'keywords', 'content', 'reviews', 'reports', 'activity', 'automation', 'presets'] as $screen) {
             Route::get('{workspaceUid}/agency/seo/'.$screen, 'Agency\AgencySeoController@'.$screen)->name('agency.seo.'.$screen);
         }
+        // Google Business Profile Autopilot (docs/seo/GBP-AUTOPILOT.md).
+        Route::get('{workspaceUid}/agency/seo/gbp', 'Agency\AgencyGbpController@index')->name('agency.seo.gbp');
+        Route::get('{workspaceUid}/agency/seo/gbp-prepare', 'Agency\AgencyGbpController@prepareForm')->name('agency.seo.gbp.prepare-form');
+        Route::get('{workspaceUid}/agency/seo/gbp-prepare/{run}', 'Agency\AgencyGbpController@prepareResults')->whereUuid('run')->name('agency.seo.gbp.prepare-results');
+        Route::get('{workspaceUid}/agency/seo/gbp/prepare', 'Agency\AgencyGbpController@prepareBack');
+        Route::get('{workspaceUid}/agency/seo/gbp/{businessUid}', 'Agency\AgencyGbpController@client')->name('agency.seo.gbp.client');
+        Route::get('{workspaceUid}/agency/seo/gbp/{businessUid}/preview', 'Agency\AgencyGbpController@preview')->middleware('throttle:20,1')->name('agency.seo.gbp.preview');
+        Route::middleware('throttle:60,1')->prefix('{workspaceUid}/agency/seo/gbp')->name('agency.seo.gbp.')->group(function () {
+            Route::post('bulk', 'Agency\AgencyGbpController@bulk')->name('bulk');
+            Route::post('prepare', 'Agency\AgencyGbpController@prepare')->name('prepare');
+            Route::post('defaults', 'Agency\AgencyGbpController@defaults')->name('defaults');
+            Route::post('{businessUid}/settings', 'Agency\AgencyGbpController@settings')->name('settings');
+            Route::post('{businessUid}/authorize', 'Agency\AgencyGbpController@authorizeOperation')->name('authorize');
+            Route::post('{businessUid}/revoke', 'Agency\AgencyGbpController@revoke')->name('revoke');
+            Route::post('{businessUid}/change', 'Agency\AgencyGbpController@change')->name('change');
+            Route::post('{businessUid}/changes/{changeUid}/restore', 'Agency\AgencyGbpController@restore')->name('restore');
+            Route::post('{businessUid}/changes/{changeUid}/acknowledge', 'Agency\AgencyGbpController@acknowledge')->name('acknowledge');
+            Route::post('{businessUid}/offer', 'Agency\AgencyGbpController@offer')->name('offer');
+            Route::post('{businessUid}/media', 'Agency\AgencyGbpController@media')->name('media');
+        });
         Route::get('{workspaceUid}/agency/seo/client/{businessUid}', 'Agency\AgencySeoController@client')->name('agency.seo.client');
         Route::get('{workspaceUid}/agency/seo/client/{businessUid}/patch', 'Agency\AgencySeoController@patch')->name('agency.seo.patch');
         Route::get('{workspaceUid}/agency/seo/client/{businessUid}/report.pdf', 'Agency\AgencySeoConnectionsController@pdf')->name('agency.seo.client.pdf');
@@ -1353,7 +1373,27 @@
             Route::post('/approve', 'Business\GbpPublishingController@approve')->middleware('throttle:30,1')->name('approve');
             Route::post('/reject', 'Business\GbpPublishingController@reject')->middleware('throttle:30,1')->name('reject');
             Route::post('/draft', 'Business\GbpPublishingController@draft')->middleware('throttle:6,1')->name('draft');
+            Route::post('/autopilot/stop', 'Business\GbpPublishingController@stopAutopilot')->middleware('throttle:12,1')->name('autopilot.stop');
             Route::post('/{itemUid}/update', 'Business\GbpPublishingController@update')->middleware('throttle:60,1')->name('update');
+        });
+
+        // A business managing its own Google profile automation (docs/seo/GBP-AUTOPILOT.md).
+        Route::prefix('{workspaceUid}/businesses/{businessUid}/google-automation')->name('businesses.gbp-automation.')->group(function () {
+            Route::get('/', 'Business\GbpAutomationController@show')->name('show');
+            Route::get('/preview', 'Business\GbpAutomationController@preview')->middleware('throttle:20,1')->name('preview');
+            Route::middleware('throttle:60,1')->group(function () {
+                Route::post('/settings', 'Business\GbpAutomationController@settings')->name('settings');
+                Route::post('/pause', 'Business\GbpAutomationController@pause')->name('pause');
+                Route::post('/authorize', 'Business\GbpAutomationController@authorizeOperation')->name('authorize');
+                Route::post('/revoke', 'Business\GbpAutomationController@revoke')->name('revoke');
+                Route::post('/change', 'Business\GbpAutomationController@change')->name('change');
+                Route::post('/changes/{changeUid}/restore', 'Business\GbpAutomationController@restore')->name('restore');
+                Route::post('/changes/{changeUid}/acknowledge', 'Business\GbpAutomationController@acknowledge')->name('acknowledge');
+                Route::post('/offer', 'Business\GbpAutomationController@offer')->name('offer');
+                Route::post('/media', 'Business\GbpAutomationController@media')->name('media');
+                Route::post('/tasks/{taskUid}/approve', 'Business\GbpAutomationController@approve')->name('approve');
+                Route::post('/tasks/{taskUid}/reject', 'Business\GbpAutomationController@reject')->name('reject');
+            });
         });
 
         /*
@@ -1528,6 +1568,8 @@
                 Route::post('/articles/{articleUid}/track', 'Business\SeoContentArticleController@track')->middleware('throttle:30,1')->name('articles.track');
             });
         });
+
+        require __DIR__ . '/customer_insights.php';
 
         /*
         |----------------------------------------------------------------------
@@ -1924,11 +1966,54 @@
             Route::get('/assistant/conversations', 'Business\AssistantController@index')->middleware('throttle:60,1')->name('assistant.conversations');
             Route::post('/assistant/messages', 'Business\AssistantController@message')->middleware('throttle:20,1')->name('assistant.message');
             Route::post('/assistant/conversations/{conversationUid}/delete', 'Business\\AssistantController@destroy')->middleware('throttle:20,1')->name('assistant.delete');
+            // AI workspace: search and rename your own conversations (no model).
+            Route::get('/conversation-search', 'AiWorkspace\ConversationController@search')->middleware('throttle:30,1,aiw-search')->name('assistant.search');
+            Route::post('/assistant/conversations/{conversationUid}/rename', 'AiWorkspace\ConversationController@rename')->middleware('throttle:20,1,aiw-rename')->name('assistant.rename');
             Route::post('/assistant/proposals/{proposalUid}/approve', 'Business\AssistantController@approve')->middleware('throttle:20,1')->name('assistant.approve');
             // Inline "Complete your business description": an explicit AI improve (metered) and the trusted approve & save.
             Route::post('/description/improve', 'Business\HomeDescriptionController@improve')->middleware('throttle:10,1')->name('description.improve');
             Route::post('/description/{opportunityUid}/approve', 'Business\HomeDescriptionController@approve')->middleware('throttle:20,1')->name('description.approve');
             Route::post('/assistant/proposals/{proposalUid}/decline', 'Business\AssistantController@decline')->middleware('throttle:20,1')->name('assistant.decline');
+        });
+
+        // Grove AI API (docs/ai/GROVE-AI-CONTRACT.md). Off unless GROVE_API_ENABLED; BusinessScoped for view-as.
+        // Each kind of request has its own throttle bucket: unprefixed ones share one per user, so polling and history
+        // would use up the upload limit.
+        Route::prefix('{workspaceUid}/businesses/{businessUid}/grove')->name('businesses.grove.')->group(function () {
+            Route::get('/capabilities', 'Business\GroveController@capabilities')->middleware('throttle:60,1,grove-discovery')->name('capabilities');
+            Route::post('/reads/{tool}', 'Business\GroveController@read')->middleware('throttle:60,1,grove-reads')->name('reads');
+            Route::get('/conversation', 'Business\GroveController@current')->middleware('throttle:60,1,grove-history')->name('conversation');
+            Route::get('/conversations', 'Business\GroveController@conversations')->middleware('throttle:60,1,grove-history')->name('conversations.index');
+            Route::get('/conversations/{conversationUid}', 'Business\GroveController@conversation')->middleware('throttle:60,1,grove-history')->name('conversations.show');
+            Route::delete('/conversations/{conversationUid}', 'Business\GroveController@deleteConversation')->middleware('throttle:20,1,grove-delete')->name('conversations.destroy');
+            Route::post('/messages', 'Business\GroveController@message')->middleware('throttle:20,1,grove-messages')->name('messages');
+            Route::post('/actions', 'Business\GroveController@prepare')->middleware('throttle:30,1,grove-actions')->name('actions.prepare');
+            Route::get('/actions/{actionUid}', 'Business\GroveController@show')->middleware('throttle:120,1,grove-poll')->name('actions.show');
+            Route::post('/actions/{actionUid}/confirm', 'Business\GroveController@confirm')->middleware('throttle:30,1,grove-actions')->name('actions.confirm');
+            Route::post('/actions/{actionUid}/cancel', 'Business\GroveController@cancel')->middleware('throttle:30,1,grove-actions')->name('actions.cancel');
+            Route::post('/actions/{actionUid}/undo', 'Business\GroveController@undo')->middleware('throttle:30,1,grove-actions')->name('actions.undo');
+            Route::get('/plans/{planUid}', 'Business\GroveController@plan')->middleware('throttle:60,1,grove-plans')->name('plans.show');
+            Route::post('/plans/{planUid}/resume', 'Business\GroveController@resumePlan')->middleware('throttle:20,1,grove-plans')->name('plans.resume');
+            Route::post('/plans/{planUid}/cancel', 'Business\GroveController@cancelPlan')->middleware('throttle:20,1,grove-plans')->name('plans.cancel');
+            Route::post('/files', 'Business\GroveController@upload')->middleware('throttle:10,1,grove-files')->name('files');
+            Route::get('/files/{fileUid}/download', 'Business\GroveController@download')->middleware('throttle:20,1,grove-downloads')->name('files.download');
+            Route::get('/memory', 'Business\GroveController@memories')->middleware('throttle:60,1,grove-memory-read')->name('memory.index');
+            Route::post('/memory', 'Business\GroveController@storeMemory')->middleware('throttle:20,1,grove-memory')->name('memory.store');
+            Route::patch('/memory/{memoryUid}', 'Business\GroveController@updateMemory')->middleware('throttle:20,1,grove-memory')->name('memory.update');
+            Route::delete('/memory/{memoryUid}', 'Business\GroveController@destroyMemory')->middleware('throttle:20,1,grove-memory')->name('memory.destroy');
+            Route::get('/recommendations', 'Business\GroveController@recommendations')->middleware('throttle:30,1,grove-discovery')->name('recommendations');
+            Route::get('/usage', 'Business\GroveController@usage')->middleware('throttle:60,1,grove-discovery')->name('usage');
+        });
+
+        // Grove across an agency's clients (contract §7.1). Agency authority is checked in the controller.
+        Route::prefix('{workspaceUid}/agency/grove')->name('agency.grove.')->group(function () {
+            Route::get('/operations', 'Agency\AgencyGroveController@operations')->middleware('throttle:60,1,grove-agency-read')->name('operations');
+            Route::post('/reads/{operation}', 'Agency\AgencyGroveController@read')->middleware('throttle:30,1,grove-agency-read')->name('reads');
+            Route::post('/messages', 'Agency\AgencyGroveController@message')->middleware('throttle:20,1,grove-agency-messages')->name('messages');
+            Route::post('/actions', 'Agency\AgencyGroveController@prepare')->middleware('throttle:20,1,grove-agency-actions')->name('actions.prepare');
+            Route::get('/actions/{actionUid}', 'Agency\AgencyGroveController@show')->middleware('throttle:120,1,grove-agency-poll')->name('actions.show');
+            Route::post('/actions/{actionUid}/confirm', 'Agency\AgencyGroveController@confirm')->middleware('throttle:20,1,grove-agency-actions')->name('actions.confirm');
+            Route::post('/actions/{actionUid}/cancel', 'Agency\AgencyGroveController@cancel')->middleware('throttle:20,1,grove-agency-actions')->name('actions.cancel');
         });
 
         Route::prefix('{workspaceUid}/businesses/{businessUid}/conversations')->name('businesses.conversations.')->group(function () {
@@ -2736,3 +2821,6 @@
     });
 
 
+
+// Conversational onboarding (off unless GUIDED_SETUP_ENABLED).
+require __DIR__.'/guided_setup.php';

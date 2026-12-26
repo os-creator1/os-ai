@@ -13,9 +13,9 @@ namespace App\Library\AgencySeo;
  */
 final class Rulebook
 {
-    public const VERSION = '2026.12';
+    public const VERSION = '2026.12.2';
 
-    public const REVIEWED_ON = '2026-12-22';
+    public const REVIEWED_ON = '2026-12-25';
 
     public const WHITESPARK = 'https://whitespark.ca/local-search-ranking-factors/';
 
@@ -34,9 +34,7 @@ final class Rulebook
     {
         static $rules = null;
 
-        return $rules ??= array_map(
-            fn (array $r): array => $r + ['applies_to' => 'All local service businesses', 'reviewed_on' => self::REVIEWED_ON],
-            [
+        return $rules ??= collect([
                 'GBP-CONNECT' => self::rule('gbp', 'critical', 'expert', 'high', self::WHITESPARK,
                     'Without a connected, verified Google Business Profile the business cannot compete in the map results, and MotionGrove cannot check or publish anything on it.',
                     'Whitespark 2026 ranks Google Business Profile signals as a leading group for map results.',
@@ -49,7 +47,7 @@ final class Rulebook
                     'Manual change on Google (no category write is supported)', 'Confirm the category matches the main business; add other real services as secondary categories.'),
                 'GBP-SERVICES' => self::rule('gbp', 'normal', 'expert', 'medium', self::WHITESPARK,
                     'Services listed on the profile help Google match it to the jobs the business really does.',
-                    'Whitespark 2026 added predefined GBP services as a ranking factor.',
+                    'Whitespark 2026 ranks predefined services 22nd of 187 for map results. The one published test behind it is a single business (Shaw, 2023).',
                     'Better matching for service searches.', 'low', 'Manual change on Google',
                     'Add only services the business actually offers, using Google\'s predefined services where they exist.'),
                 'GBP-HOURS' => self::rule('gbp', 'normal', 'expert', 'high', self::WHITESPARK,
@@ -64,7 +62,7 @@ final class Rulebook
                     'Point the profile\'s website link at the current site.'),
                 'GBP-POST' => self::rule('gbp', 'low', 'experimental', 'low', self::GBP_GUIDELINES,
                     'Posts and photos keep the profile current for people comparing providers. Posting frequency is not a guaranteed ranking factor.',
-                    'Google recommends keeping profiles up to date; no published evidence that post frequency alone lifts rankings.',
+                    'Whitespark 2026 experts rank post signals near the bottom for map results (about 148th to 168th of 187 factors). No test shows that post frequency lifts rankings; there is no posting quota.',
                     'A fresher profile and a clear call to book.', 'low',
                     'Prior express consent for each publish (Business Profile API policy)', 'Approve the drafted post or photo.'),
                 'REV-LINK' => self::rule('review', 'high', 'expert', 'medium', self::WHITESPARK,
@@ -147,6 +145,10 @@ final class Rulebook
                     'Wrong holiday hours send customers to a closed business.',
                     'Google recommends setting special hours for holidays.',
                     'Accurate holiday hours.', 'low', 'Manual: only the business knows', 'Set or confirm special hours.'),
+                'GBP-REQUEST' => self::rule('gbp', 'normal', 'google_policy', 'high', self::GBP_API_POLICIES,
+                    'Someone with authority over this client asked for this profile change.',
+                    'Google requires the business\'s specific consent for changes to its profile.',
+                    'The profile says what the business asked it to say.', 'medium', 'Approval of the change', 'Check the before and after, then approve.'),
                 'GBP-APPOINTMENT' => self::rule('gbp', 'normal', 'expert', 'medium', self::WHITESPARK,
                     'A booking link gives searchers a direct way to act.',
                     'Recommended profile completeness; no ranking claim.',
@@ -199,9 +201,22 @@ final class Rulebook
                     'SEO work must use verified facts. Missing facts are asked for once, never invented.',
                     'Google requires accurate representation of the business.', 'Everything else can be prepared correctly.', 'low',
                     'Agency or client input', 'Add the missing information.'),
-            ]
-        );
+            ])->map(fn (array $r, string $id): array => $r + ['effect' => self::EFFECTS[$id] ?? 'ranking',
+                'applies_to' => 'All local service businesses', 'reviewed_on' => self::REVIEWED_ON])->all();
     }
+
+    /**
+     * What following a rule is mainly for. "ranking" means experts associate it with being found, never that it will
+     * move a position; "conversion" means it helps someone who already found the business choose it.
+     */
+    private const EFFECTS = [
+        'GBP-WEBSITE' => 'conversion', 'GBP-POST' => 'conversion', 'CONT-GBPCAL' => 'conversion', 'REV-LINK' => 'both', 'REV-AUTO' => 'both',
+        'REV-REPLY' => 'conversion', 'GBP-PHOTOS' => 'conversion', 'GBP-APPOINTMENT' => 'conversion', 'GBP-DESCRIPTION' => 'conversion',
+        'GBP-PHONE' => 'conversion', 'GBP-SPECIAL-HOURS' => 'conversion', 'GBP-AREAS' => 'conversion', 'WEB-META' => 'conversion',
+        'WEB-ALT' => 'compliance', 'CONT-FAQ' => 'conversion', 'CONT-IMPROVE' => 'conversion', 'GBP-DUPLICATE' => 'compliance',
+        'DATA-CONSISTENCY' => 'compliance', 'CONT-LOCATION' => 'compliance', 'CONT-ARTICLE' => 'compliance', 'GBP-REQUEST' => 'compliance',
+        'DATA-MISSING' => 'compliance', 'GBP-CONNECT' => 'measurement', 'RANK-TRACK' => 'measurement', 'RANK-DROP' => 'measurement',
+    ];
 
     /** @return array<string, mixed> */
     public static function get(string $id): array

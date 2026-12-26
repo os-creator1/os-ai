@@ -52,6 +52,11 @@ class PlatformAnnouncementManager
         $this->assertIn($a, [Status::Draft, Status::Scheduled], 'Only a draft or scheduled announcement can be edited.');
 
         $input = $this->toCanonical($this->normalise($data)) + ['publish_at' => $a->publish_at];
+
+        // The web form has no push checkbox; keep a push chosen in the Owner app.
+        if (in_array('push', (array) $a->channels, true)) {
+            $input['channels'][] = 'push';
+        }
         $a = $this->canonical->update($a, $input);
         $this->audit->record($actorId, 'announcement.updated', 'announcement', $a->uid, 'Edited announcement "' . $a->title . '"');
 

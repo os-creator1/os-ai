@@ -15,19 +15,22 @@ use App\Library\GbpPublishing\GbpReview;
 interface GbpPublishingClient
 {
     /**
-     * accounts.locations.localPosts.create — a STANDARD post, optionally with one photo given by a public URL.
+     * accounts.locations.localPosts.create — a STANDARD post, or an EVENT/OFFER one when $offer is given, optionally
+     * with one photo given by a public URL.
+     *
+     * @param  array{topic: string, title: string, start: string, end: string, coupon?: ?string, terms?: ?string, redeem_url?: ?string}|null  $offer
      *
      * @return string the new post's resource name
      */
-    public function createPost(string $accessToken, string $location, string $summary, ?string $ctaType, ?string $ctaUrl, ?string $photoUrl): string;
+    public function createPost(string $accessToken, string $location, string $summary, ?string $ctaType, ?string $ctaUrl, ?string $photoUrl, ?array $offer = null): string;
 
     /**
-     * media.startUpload → upload the bytes → accounts.locations.media.create (category ADDITIONAL). The byte path,
+     * media.startUpload → upload the bytes → accounts.locations.media.create. The byte path,
      * so a photo never needs a public URL.
      *
      * @return string the new media item's resource name
      */
-    public function uploadPhoto(string $accessToken, string $location, string $bytes, string $mimeType): string;
+    public function uploadPhoto(string $accessToken, string $location, string $bytes, string $mimeType, string $category = 'ADDITIONAL'): string;
 
     /**
      * accounts.locations.reviews.list, newest first, one page.

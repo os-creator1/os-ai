@@ -33,6 +33,9 @@ final class GrowthNavigation
         'seo.citations' => 'customer.workspaces.businesses.seo.citations.index',
         'documents' => 'customer.workspaces.businesses.documents.index',
         'automations' => 'customer.workspaces.businesses.automations.workflows.index',
+        'people' => 'customer.workspaces.businesses.people.index',
+        'gbp' => 'customer.workspaces.businesses.gbp.index',
+        'settings' => 'customer.workspaces.businesses.settings.show',
     ];
 
     /**
@@ -55,6 +58,9 @@ final class GrowthNavigation
         'seo.citations' => ['abilities' => ['view_seo'], 'feature' => 'seo_module'],
         'documents' => ['abilities' => ['payments_contracts'], 'feature' => 'payments_contracts'],
         'automations' => ['abilities' => ['automations'], 'feature' => 'automations'],
+        'people' => ['abilities' => ['view_contact'], 'feature' => 'crm'],
+        'gbp' => ['abilities' => ['view_seo'], 'feature' => 'google_business_profile_module'],
+        'settings' => ['abilities' => ['access_backend'], 'feature' => 'ai_coo_basic'],
     ];
 
     /** @return array{route: string, abilities: array<int, string>, feature: ?string}|null null for an unregistered target */

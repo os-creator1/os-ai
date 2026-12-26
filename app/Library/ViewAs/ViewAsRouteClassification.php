@@ -60,6 +60,10 @@ final class ViewAsRouteClassification
         'user.account.update',
         'user.account.update_information',
         'user.account.appearance',
+        // AI workspace: the actor's own Classic/AI choice, and a read-only command list built from the current
+        // context (which View-as has already narrowed to the viewed Business).
+        'user.account.workspace-mode',
+        'user.workspace.commands',
         'user.account.change.password',
         'user.account.twofactor.auth',
         'user.account.twofactor.generate_code',
@@ -121,6 +125,8 @@ final class ViewAsRouteClassification
 
     /** Route-name prefixes that are denied (404) while viewing. */
     public const DENIED_PREFIXES = [
+        // Guided setup acts as the signed-in person on their own account; never while viewing a client.
+        'customer.guided-setup.',
         'customer.contacts.',
         'customer.contact.',
         'customer.chatbox.',

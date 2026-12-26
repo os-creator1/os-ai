@@ -189,6 +189,10 @@ class AppointmentNotificationSender
             return [AppointmentNotification::STATUS_SKIPPED, 'no_email'];
         }
 
+        if (\App\Library\PlatformOwner\ServiceSwitches::blocked((int) \App\Models\Business::query()->whereKey($row->business_id)->value('workspace_id'), \App\Library\PlatformOwner\ServiceSwitches::EMAIL)) {
+            return [AppointmentNotification::STATUS_SKIPPED, 'email_switched_off'];
+        }
+
         Notification::route('mail', $recipient)->notify(
             new AppointmentCustomerNotification($details, $isReminder, $this->customEmail($row, $details, $isReminder), $row->kind),
         );

@@ -71,6 +71,7 @@
                 ];
 
                 $campaign = new Campaigns();
+                $campaign->platformPurpose = \App\Library\PlatformOwner\PlatformSendPurpose::BillingNotice;
 
                 $status = $campaign->sendPlainSMS($input);
                 if ($status) {

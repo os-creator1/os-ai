@@ -93,6 +93,17 @@ interface PlatformStripeGateway
     ): PlatformSubscriptionSnapshot;
 
     /**
+     * What moving this subscription to another Price would invoice right now,
+     * with proration. READ-ONLY: Stripe builds a preview invoice and changes
+     * nothing.
+     *
+     * @return array{currency: string, amount_due_minor: int, proration_minor: int}
+     *
+     * @throws PlatformBillingException
+     */
+    public function previewPriceChange(string $providerSubscriptionId, string $providerPriceId): array;
+
+    /**
      * §10.3 — schedule cancellation at the end of the paid period, or undo
      * that scheduling. Lane A never destroys access the customer has already
      * paid for.

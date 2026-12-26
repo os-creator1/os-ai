@@ -129,6 +129,17 @@
             // cached here ever survives past the request/test that wrote it.
             $this->app->singleton(\App\Library\Support\RequestScopedCache::class);
 
+            // Owner app assistant; and, when Grove's owner-action contract (PR #890) is installed, the same actions
+            // registered with its registry.
+            $this->app->bind(\App\Library\OwnerApp\Ai\OwnerIntentInterpreter::class, \App\Library\OwnerApp\Ai\OwnerAssistant::class);
+
+            if (interface_exists(\App\Library\Assistant\Owner\OwnerAction::class)) {
+                foreach (\App\Library\OwnerApp\Actions\OwnerActionCatalog::KEYS as $key) {
+                    $this->app->bind('owner.grove.' . $key, fn () => new \App\Library\OwnerApp\Grove\GroveOwnerAction($key));
+                    $this->app->tag('owner.grove.' . $key, \App\Library\Assistant\Owner\OwnerAction::TAG);
+                }
+            }
+
             // MotionGrove Mobile push: Expo in production; every test rebinds a fake.
             $this->app->bind(\App\Library\Mobile\Push\MobilePushTransport::class, \App\Library\Mobile\Push\ExpoPushTransport::class);
 

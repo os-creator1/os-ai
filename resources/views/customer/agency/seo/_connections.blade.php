@@ -69,7 +69,7 @@
             <form method="POST" action="{{ $r('revoke', ['kind' => 'report_email']) }}">@csrf<button class="btn s">Stop</button></form></div>
     @elseif($maySpend)
         <form method="POST" action="{{ $r('authorize', ['kind' => 'report_email']) }}" class="mgrow">@csrf
-            <input class="in" name="recipients" required placeholder="client@example.com" aria-label="Recipient email addresses"><button class="btn p s">Authorize monthly email</button></form>
+            <input class="in" name="recipients" required placeholder="client@example.com" aria-label="Recipient email addresses"><label class="chk"><input type="checkbox" class="cb" name="client_recipients" value="1"><span class="sp">These addresses are the client's own (required to include their Google figures)</span></label><button class="btn p s">Authorize monthly email</button></form>
         <div class="note">Nothing is sent until you do this.</div>
     @else
         <div class="mut sm">Only the agency owner can authorize email delivery.</div>

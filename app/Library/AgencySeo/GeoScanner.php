@@ -143,7 +143,7 @@ final class GeoScanner
             throw new ExecutionRefused('The provider call failed, so what it charged is unknown. The reserved amount stays counted and it is not bought again.');
         }
         $name = self::fold($business->name);
-        $host = self::host($business->website_url);
+        $host = self::host(ClientFacts::siteUrl($business));
         $answered = 0;
         $unknown = 0;
         $seen = [];
@@ -238,12 +238,12 @@ final class GeoScanner
         ];
     }
 
-    private static function fold(?string $name): string
+    public static function fold(?string $name): string
     {
         return preg_replace('/[^\p{L}\p{M}\p{N}]+/u', '', mb_strtolower((string) $name)) ?? '';
     }
 
-    private static function host(?string $url): ?string
+    public static function host(?string $url): ?string
     {
         if ($url === null || trim($url) === '') {
             return null;

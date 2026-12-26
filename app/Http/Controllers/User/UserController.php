@@ -4,6 +4,9 @@
 
     use App\Http\Controllers\Controller;
     use App\Library\Dashboard\AccountHomePresenter;
+    use App\Library\AiWorkspace\AgencyHomePresenter;
+    use App\Library\AiWorkspace\AiHomePresenter;
+    use App\Library\AiWorkspace\WorkspaceMode;
     use App\Library\Dashboard\BusinessHomePresenter;
     use App\Library\Navigation\CustomerShellComposer;
     use App\Models\User;
@@ -47,6 +50,26 @@
             // resolves the context, asks the presenter and returns the view.
             $dashboard = $businessHome->present($context, $user, $request->query())
                 ?? $accountHome->present($context, $user);
+
+            // AI workspace: the same Home data, shown conversation-first for a person who chose it.
+            // Outside a Business (or if it cannot be composed) Classic Home is what renders.
+            if (WorkspaceMode::availableTo($user) && WorkspaceMode::forUser($user) === WorkspaceMode::AI) {
+                $ai = app(AiHomePresenter::class)->present($dashboard, $context, $user);
+
+                if ($ai !== null) {
+                    return view('customer.ai-workspace.home', [
+                        'ai' => $ai,
+                        'dashboard' => $dashboard,
+                        'pageConfigs' => ['pageHeader' => false],
+                    ]);
+                }
+
+                $agency = app(AgencyHomePresenter::class)->present($dashboard, $context, $user);
+
+                if ($agency !== null) {
+                    return view('customer.ai-workspace.agency', ['ai' => $agency, 'pageConfigs' => ['pageHeader' => false]]);
+                }
+            }
 
             return view('customer.dashboard', [
                 'dashboard' => $dashboard,

@@ -298,6 +298,74 @@ final class MobilePushSender
         return count($messages);
     }
 
+    /**
+     * A platform announcement written by MotionGrove, so unlike every other push it carries its own title and text
+     * (never customer data). One push per (device, dedupe key); it is dropped by the provider after `ttl` seconds.
+     *
+     * @param  iterable<MobileDevice>  $devices
+     * @return int number of pushes the provider accepted
+     */
+    public function sendAnnouncement(iterable $devices, string $dedupeKey, string $title, string $body, string $announcementUid, ?int $ttl = null): int
+    {
+        if (! (bool) config('mobile.push.enabled')) {
+            return 0;
+        }
+
+        $claimed = [];
+        $messages = [];
+
+        foreach ($devices as $device) {
+            $token = (string) $device->push_token;
+
+            if (! self::validToken($token)) {
+                $this->clearToken($device);
+
+                continue;
+            }
+
+            try {
+                $row = DB::table('mobile_push_deliveries')->insertGetId([
+                    'mobile_device_id' => $device->id, 'dedupe_key' => $dedupeKey, 'status' => 'pending', 'created_at' => now(), 'updated_at' => now(),
+                ]);
+            } catch (UniqueConstraintViolationException) {
+                continue;
+            }
+
+            $claimed[] = [$device, $row];
+            $messages[] = [
+                'to' => $token, 'title' => mb_substr($title, 0, 100), 'body' => mb_substr($body, 0, 240), 'sound' => 'default', 'priority' => 'default', 'channelId' => 'default',
+                'data' => ['v' => 1, 't' => 'announcement', 'c' => $announcementUid],
+            ] + ($ttl === null ? [] : ['ttl' => max(0, $ttl)]);
+        }
+
+        if ($messages === []) {
+            return 0;
+        }
+
+        try {
+            $tickets = $this->transport->send($messages);
+        } catch (\Throwable $e) {
+            DB::table('mobile_push_deliveries')->whereIn('id', array_column($claimed, 1))->delete();
+            Log::warning('mobile_push_transport_failed', ['exception' => $e::class]);
+
+            throw $e;
+        }
+
+        $accepted = 0;
+
+        foreach ($claimed as $i => [$device, $rowId]) {
+            $ticket = $tickets[$i] ?? ['status' => 'error', 'error' => 'missing_ticket'];
+            DB::table('mobile_push_deliveries')->where('id', $rowId)->update(['status' => $ticket['status'] === 'ok' ? 'sent' : 'error', 'updated_at' => now()]);
+            $accepted += $ticket['status'] === 'ok' ? 1 : 0;
+
+            if (($ticket['error'] ?? null) === 'DeviceNotRegistered') {
+                $this->clearToken($device);
+            }
+        }
+
+        return $accepted;
+    }
+
     public static function validToken(string $token): bool
     {
         return (bool) preg_match('/^(Exponent|Expo)PushToken\[[A-Za-z0-9_\-]{10,}\]$/', $token);

@@ -72,6 +72,13 @@ class ManagedDispatchDelegate
         return $smsType !== null && in_array($smsType, self::SUPPORTED_MESSAGE_TYPES, true);
     }
 
+    private static function workspaceIdOf(int $businessId): ?int
+    {
+        $id = Business::query()->whereKey($businessId)->value('workspace_id');
+
+        return $id === null ? null : (int) $id;
+    }
+
     /**
      * @param list<string> $mediaUrls
      * @param string|null  $historySource who asked for the send, recorded on its
@@ -124,6 +131,15 @@ class ManagedDispatchDelegate
     ): ?OutboundMessageResult {
         if ($businessId === null || $toNumber === null || $toNumber === '') {
             return null;
+        }
+
+        // The platform owner's per-account switch. Refusing here, before the
+        // managed/legacy decision, stops every transport: managed, the
+        // agency's own sender and legacy gateways alike.
+        $service = $smsType === 'voice' ? \App\Library\PlatformOwner\ServiceSwitches::CALLING : \App\Library\PlatformOwner\ServiceSwitches::SMS;
+
+        if (\App\Library\PlatformOwner\ServiceSwitches::blocked(self::workspaceIdOf($businessId), $service)) {
+            return OutboundMessageResult::rejected(\App\Enums\Messaging\ProviderErrorCategory::Restricted);
         }
 
         // Voice, and anything else managed messaging does not carry, falls

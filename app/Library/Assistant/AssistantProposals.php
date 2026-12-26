@@ -21,11 +21,12 @@ final class AssistantProposals
     /** @param mixed $rawArgs */
     public function prepare(
         AssistantContext $context,
-        AssistantConversation $conversation,
-        AssistantMessage $userMessage,
+        ?AssistantConversation $conversation,
+        ?AssistantMessage $userMessage,
         ActionTool $tool,
         mixed $rawArgs,
         string $intro,
+        ?string $idempotencyKey = null,
     ): AssistantTurn {
         $registry = app(AssistantToolRegistry::class);
 
@@ -46,34 +47,37 @@ final class AssistantProposals
             return new AssistantTurn(AssistantTurn::UNSUPPORTED, $e->getMessage(), ['links' => []]);
         }
 
+        $uid = (string) Str::uuid();
+        $payload = $preview->toArray() + ['risk' => $tool->definition()->risk->value];
+
         $proposal = AssistantActionProposal::create([
-            'uid' => (string) Str::uuid(),
-            'conversation_id' => $conversation->id,
+            'uid' => $uid,
+            'conversation_id' => $conversation?->id,
             'workspace_id' => $context->workspace->id,
             'business_id' => $context->business->id,
             'user_id' => $context->user->id,
             'tool_key' => $tool->key(),
             'params' => $preview->resolved,
-            'preview' => $preview->toArray(),
-            'params_hash' => hash('sha256', json_encode([$tool->key(), $preview->resolved, $context->business->id, $context->user->id])),
+            'preview' => $payload,
+            'params_hash' => ConfirmationBinding::hash($tool->key(), $preview->resolved, (int) $context->business->id, (int) $context->user->id, $payload, $fingerprint),
             'state_fingerprint' => $fingerprint,
             'status' => AssistantActionProposal::PENDING,
             'expires_at' => CarbonImmutable::now()->addMinutes((int) config('assistant.proposal_ttl_minutes')),
-            'idempotency_key' => hash('sha256', 'assistant-proposal|' . Str::uuid()),
+            'idempotency_key' => $idempotencyKey ?? hash('sha256', 'assistant-proposal|' . Str::uuid()),
         ]);
 
         AssistantActionAudit::create([
             'proposal_id' => $proposal->id,
             'event' => 'proposed',
             'actor_user_id' => $context->user->id,
-            'detail' => ['tool' => $tool->key(), 'mode' => $tool->mode(), 'message' => $userMessage->uid],
+            'detail' => ['tool' => $tool->key(), 'mode' => $tool->mode(), 'message' => $userMessage?->uid],
             'created_at' => now(),
         ]);
 
         return new AssistantTurn(
             AssistantTurn::PROPOSAL,
             $intro !== '' ? $intro : 'Here is what I would do. Nothing happens until you confirm.',
-            ['mode' => $tool->mode()],
+            ['mode' => $tool->mode()] + ($tool instanceof Blocks\DraftsContent ? ['blocks' => $tool->blocks($args)] : []),
             $proposal,
         );
     }

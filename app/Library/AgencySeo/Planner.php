@@ -97,17 +97,28 @@ final class Planner
         foreach ($f['gbp_drafts'] as $item) {
             if ($item['kind'] === 'review_reply') {
                 $stars = (int) $item['review_rating'];
+                // Complaints and sensitive wording are put in front of a person, never answered by Autopilot.
+                $reasons = \App\Library\GbpAutopilot\ReviewTriage::reasons($stars, (string) $item['review_excerpt']);
+                if (($item['failure_reason'] ?? null) === 'possible_duplicate') {
+                    $reasons[] = 'another review has the same text';
+                }
                 $add('REV-REPLY', 'gbp_item', 'review_reply', 'Reply to a '.$stars.'★ Google review', [
-                    'subject' => $item['uid'], 'public' => true, 'priority' => $stars <= 3 ? 'high' : null,
+                    'subject' => $item['uid'], 'public' => true, 'priority' => $stars <= 3 || $reasons !== [] ? 'high' : null,
                     'current' => $item['review_excerpt'], 'proposed' => $item['body'], 'payload' => ['item' => $item['uid'], 'kind' => 'review_reply'],
-                    'evidence' => ['New review read from the connected Google profile.'],
+                    'evidence' => array_merge(['New review read from the connected Google profile.'],
+                        $reasons === [] ? [] : ['Read carefully before approving: '.implode(', ', $reasons).'.']),
                 ]);
             } else {
-                $add('GBP-POST', 'gbp_item', 'gbp_post', $item['kind'] === 'photo' ? 'Publish a website photo to Google' : 'Publish a Google post', [
+                $topic = $item['topic_type'] ?? 'STANDARD';
+                $event = $topic === 'STANDARD' ? [] : (array) json_decode((string) $item['event'], true);
+                $add('GBP-POST', 'gbp_item', 'gbp_post', $item['kind'] === 'photo' ? 'Publish a website photo to Google'
+                    : ($topic === 'STANDARD' ? 'Publish a Google post' : 'Publish a Google '.strtolower($topic).': '.($event['title'] ?? '')), [
                     'subject' => $item['uid'], 'public' => true, 'proposed' => $item['body'] ?? 'Photo from the published website',
                     'payload' => ['item' => $item['uid'], 'kind' => $item['kind'],
                         'fingerprint' => sha1(($item['website_asset_id'] ?? '').'|'.($item['cta_type'] ?? '').'|'.($item['cta_url'] ?? ''))],
-                    'evidence' => ['Drafted from this business\'s own published website photos and service areas.'],
+                    'evidence' => $topic === 'STANDARD' ? ['Drafted from this business\'s own published website photos and service areas.']
+                        : array_values(array_filter(['Entered by a person. Runs '.($event['start'] ?? '?').' to '.($event['end'] ?? '?').'.',
+                            empty($event['coupon']) ? null : 'Coupon code: '.$event['coupon'], empty($event['terms']) ? null : 'Terms: '.$event['terms']])),
                 ]);
             }
         }

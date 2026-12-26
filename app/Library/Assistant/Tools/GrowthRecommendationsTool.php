@@ -2,6 +2,8 @@
 
 namespace App\Library\Assistant\Tools;
 
+use App\Library\Assistant\Capability\CapabilityDefinition;
+use App\Library\Assistant\Capability\Risk;
 use App\Library\Assistant\AssistantContext;
 use App\Library\Assistant\ToolResult;
 use App\Library\Growth\GrowthHomeBand;
@@ -16,6 +18,11 @@ final class GrowthRecommendationsTool implements ReadTool
     public function key(): string
     {
         return 'growth_recommendations';
+    }
+
+    public function definition(): CapabilityDefinition
+    {
+        return new CapabilityDefinition('Growth recommendations', 'analytics', Risk::Read, ['business_advisor'], ['ai_coo_basic']);
     }
 
     public function description(): string

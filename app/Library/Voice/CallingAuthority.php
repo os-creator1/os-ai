@@ -26,7 +26,8 @@ final class CallingAuthority
 
     public function mayCall(?User $user, Business $business): bool
     {
-        if ($user === null) {
+        if ($user === null
+            || \App\Library\PlatformOwner\ServiceSwitches::blocked((int) $business->workspace_id, \App\Library\PlatformOwner\ServiceSwitches::CALLING)) {
             return false;
         }
 
