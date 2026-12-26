@@ -30,6 +30,7 @@
 @section('title', 'Opportunities')
 
 @section('page-style')
+    <link rel="stylesheet" href="{{ asset('css/crm/pipeline-manager.css') }}?v={{ filemtime(public_path('css/crm/pipeline-manager.css')) }}">
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap');
         #crm-opportunities { display: flex; flex-direction: column; gap: var(--space-3, .75rem); min-width: 0; }
@@ -133,6 +134,9 @@
             background-color: #fff; background-image: none; appearance: auto; -webkit-appearance: menulist;
             font: 400 14.5px 'Figtree', system-ui, sans-serif; line-height: normal; color: #1F1A19;
         }
+        #crm-opportunities .crm-filter-grid > div.crm-filter-tags { flex: 2 1 260px; }
+        #crm-opportunities .crm-filter-tags .mg-tagpick-field { min-height: 44px; border: 1px solid #D6CFC8; border-radius: 10px; }
+        #crm-opportunities .crm-card-tags { margin: 0; }
         #crm-opportunities .crm-filter-search [data-role="search-field"] { display: flex; align-items: center; }
         #crm-opportunities .crm-filter-search [data-role="search-field"] > svg { left: 12px !important; width: 16px; height: 16px; color: #6B625E !important; }
         #crm-opportunities .crm-filter-search input[type="search"] {
@@ -273,6 +277,16 @@
                                         @else
                                             <span class="crm-card-contact crm-card-contact-missing">Contact removed</span>
                                         @endif
+                                        @if (! empty($card['tags']))
+                                            <div class="mg-tags-inline crm-card-tags" data-role="crm-card-tags">
+                                                @foreach (array_slice($card['tags'], 0, 3) as $tag)
+                                                    <x-tag-pill :name="$tag['name']" :color="$tag['color']" :archived="$tag['archived']" />
+                                                @endforeach
+                                                @if (count($card['tags']) > 3)
+                                                    <span class="mg-tags-more" title="{{ collect($card['tags'])->slice(3)->pluck('name')->implode(', ') }}">+{{ count($card['tags']) - 3 }}</span>
+                                                @endif
+                                            </div>
+                                        @endif
                                         <div class="crm-card-meta">
                                             <x-badge :variant="$card['contact_status'] === \App\Enums\Crm\CrmContactStatus::InContact ? 'success' : 'warning'" data-role="crm-card-contact-status">{{ $card['contact_status']->label() }}</x-badge>
                                             @unless ($isOpen)
@@ -310,12 +324,21 @@
             <div class="crm-filters-card">
                 <div class="crm-filter-grid">
                     <div>
-                        <label for="crm-pipeline" class="form-label text-label">Pipeline</label>
-                        <select id="crm-pipeline" name="pipeline" class="form-select" data-role="crm-pipeline-select">
-                            @foreach ($pipelines as $option)
-                                <option value="{{ $option->uid }}" data-settings-url="{{ route('customer.workspaces.businesses.crm.pipelines.settings', [$workspaceUid, $businessUid, $option->uid]) }}" @selected($option->is($pipeline))>{{ $option->name }}</option>
-                            @endforeach
-                        </select>
+                        <div class="crm-pipeline-label">
+                            <label for="crm-pipeline" class="form-label text-label mb-0">Pipeline</label>
+                            @if ($canManage)
+                                <button type="button" class="btn btn-outline-secondary" data-role="crm-manage-pipelines"
+                                        data-url="{{ route('customer.workspaces.businesses.crm.pipelines.manage', [$workspaceUid, $businessUid]) }}"
+                                        data-board-url="{{ $boardUrl }}">Manage pipelines</button>
+                            @endif
+                        </div>
+                        <div>
+                            <select id="crm-pipeline" name="pipeline" class="form-select" data-role="crm-pipeline-select">
+                                @foreach ($pipelines as $option)
+                                    <option value="{{ $option->uid }}" data-settings-url="{{ route('customer.workspaces.businesses.crm.pipelines.settings', [$workspaceUid, $businessUid, $option->uid]) }}" @selected($option->is($pipeline))>{{ $option->name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
                     </div>
                     <div class="crm-filter-search">
                         <label for="crm-search" class="form-label text-label">Search</label>
@@ -337,6 +360,15 @@
                             @endforeach
                         </select>
                     </div>
+                    <div class="crm-filter-tags" data-role="crm-tag-filter">
+                        <label class="form-label text-label">Contact tags</label>
+                        <x-tag-picker mode="filter" name="tags[]" :tags="$tagFilter" label="Filter by contact tag" placeholder="Filter by tag…" :can-edit="true" />
+                        <select name="tag_mode" class="form-select" aria-label="How the tags are matched" data-role="crm-tag-mode" @if ($tagFilter === []) hidden @endif>
+                            @foreach (['any' => 'Has any of these', 'all' => 'Has all of these', 'none' => 'Has none of these'] as $value => $label)
+                                <option value="{{ $value }}" @selected($filters->tagMode === $value)>{{ $label }}</option>
+                            @endforeach
+                        </select>
+                    </div>
                     <div class="crm-filter-buttons">
                         <x-button type="submit" variant="outline">Apply</x-button>
                         @unless ($filters->isDefault())
@@ -351,6 +383,12 @@
             </div>
         </form>
     </section>
+
+    @if ($canManage)
+        <x-dialog id="crm-manage-pipelines-dialog" title="Manage pipelines" size="lg">
+            <div data-role="pm-body"></div>
+        </x-dialog>
+    @endif
 @endsection
 
 @section('page-script')
@@ -375,7 +413,21 @@
             }
         }
         document.addEventListener('async-region:updated', syncCustomizeLink);
+
+        // Contact-tag filter: choosing or removing a tag shows the narrowed board straight away.
+        (function () {
+            var cell = document.querySelector('[data-role="crm-tag-filter"]');
+            var form = cell && cell.closest('form');
+            if (!cell || !form) { return; }
+            var mode = cell.querySelector('[data-role="crm-tag-mode"]');
+            function go() { if (typeof form.requestSubmit === 'function') { form.requestSubmit(); } else { form.submit(); } }
+            cell.addEventListener('mgtp:change', function (e) { mode.hidden = e.detail.tags.length === 0; go(); });
+            mode.addEventListener('change', go);
+        })();
     </script>
+    @if ($canManage)
+        <script src="{{ asset('js/crm/pipeline-manager.js') }}?v={{ filemtime(public_path('js/crm/pipeline-manager.js')) }}"></script>
+    @endif
     @foreach (['board-moves', 'board'] as $script)
         <script src="{{ asset('js/crm/' . $script . '.js') }}?v={{ filemtime(public_path('js/crm/' . $script . '.js')) }}"></script>
     @endforeach

@@ -45,7 +45,7 @@ class CrmBoardQueryBudgetTest extends TestCase
             [$crowdedQueries, $crowdedBoard] = $this->measure($crowded, $crowdedPipeline, $filter);
 
             $this->assertSame($smallQueries, $crowdedQueries, "{$label}: the query count must not grow with rows ({$smallQueries} vs {$crowdedQueries}).");
-            $this->assertLessThanOrEqual(5, $crowdedQueries, "{$label}: stages, totals, cards, contacts, contact names.");
+            $this->assertLessThanOrEqual(6, $crowdedQueries, "{$label}: stages, totals, cards, contacts, contact names, contact tags (one batched query).");
             $this->assertGreaterThan($smallBoard['total'], $crowdedBoard['total'], "{$label}: the crowded fixture really is bigger.");
         }
 

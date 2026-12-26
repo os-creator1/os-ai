@@ -146,7 +146,7 @@ class WorkflowFoundationBuilderTest extends TestCase
         $this->assertNotContains((int) $theirs->id, array_column($catalogs['tags'], 'id'));
         $this->assertSame([$myForm], array_column($catalogs['forms'], 'id'));
         $this->assertNotContains($theirForm, array_column($catalogs['forms'], 'id'));
-        $this->assertSame(['id', 'name', 'archived'], array_keys($catalogs['tags'][0]), 'Ids, names and the archive flag only.');
+        $this->assertSame(['id', 'name', 'archived', 'color'], array_keys($catalogs['tags'][0]), 'Ids, names, the archive flag and the display colour only.');
         $this->assertSame(['id', 'name', 'lifecycle', 'pages'], array_keys($catalogs['forms'][0]), 'Plus the page count, so the builder can tell a questionnaire from a form.');
         $this->assertTrue((bool) collect($catalogs['tags'])->firstWhere('id', $archived->id)['archived'], 'An archived tag is flagged, so the picker can hide it.');
 

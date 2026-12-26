@@ -81,13 +81,14 @@
             'errors' => $draft['errors'] ?? [],
         ],
         'basePath' => rtrim($basePath, '/') . '/' . $workflow->uid,
+        'tagCreateUrl' => route('customer.workspaces.businesses.settings.tags.quick', [$workspaceUid, $businessUid], false),
         'catalogs' => [
             'contactGroups' => $toArrayList($contactGroups ?? [], ['id', 'name']),
             'dateFields' => $toArrayList($dateFields ?? [], ['id', 'label', 'contact_group_id']),
             'writableFields' => $toArrayList($writableFields ?? [], ['id', 'label', 'contact_group_id', 'type']),
             'crmPipelines' => $toArrayList($crmPipelines ?? [], ['id', 'name', 'archived']),
             'crmStages' => $toArrayList($crmStages ?? [], ['id', 'pipeline_id', 'name', 'archived']),
-            'tags' => $toArrayList($tags ?? [], ['id', 'name', 'archived']),
+            'tags' => $toArrayList($tags ?? [], ['id', 'name', 'archived', 'color']),
             'forms' => $toArrayList($forms ?? [], ['id', 'name', 'lifecycle', 'pages']),
             'staff' => array_values($staff ?? []),
             'callStaff' => array_values($callStaff ?? []),
@@ -131,6 +132,7 @@
 @section('page-style')
     <link rel="stylesheet" href="{{ asset(mix('css/base/pages/automations-workflow-builder.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/snippets/snippets.css') }}?v=1">
+    <link rel="stylesheet" href="{{ asset('css/crm/tags.css') }}?v=1">
 @endsection
 
 @section('content')

@@ -26,6 +26,8 @@
   var del = root.querySelector('[data-mgx-delete]');
   var confirmBox = root.querySelector('[data-mgx-confirm]');
   var groupSel = root.querySelector('[data-mgx-group]');
+  var tagsEl = root.querySelector('[data-mg-tagpicker]');
+  function tagPicker() { return tagsEl ? (tagsEl.__mgtp || (window.MgTagPicker && window.MgTagPicker.mount(tagsEl))) : null; }
   form.elements.notes.placeholder = 'Event date, venue, how they found you\u2026';
   var region = byIso[cfg.defaultRegion] ? cfg.defaultRegion : 'US';
   var contact = null;
@@ -109,7 +111,7 @@
     var f = fieldFor(name);
     if (f) { f.classList.remove('is-bad'); f.removeAttribute('aria-invalid'); }
   }
-  function clearErrors() { ['phone', 'email', 'group'].forEach(clearError); }
+  function clearErrors() { ['phone', 'email', 'group', 'tags'].forEach(clearError); }
   function setStatus(text, bad) {
     status.hidden = !text;
     status.textContent = text || '';
@@ -153,6 +155,8 @@
     form.elements.company.value = d.company || '';
     form.elements.notes.value = d.notes || '';
     fillGroups(d.groups || [], d.group || '');
+    var picker = tagPicker();
+    if (picker) { picker.set(d.tags || []); }
     del.hidden = !d.can_delete;
   }
 
@@ -264,7 +268,8 @@
       email: form.elements.email.value,
       company: form.elements.company.value,
       group: groupSel.value,
-      notes: form.elements.notes.value
+      notes: form.elements.notes.value,
+      tag_uids: tagPicker() ? tagPicker().uids() : undefined
     }).then(function (r) {
       if (r.status >= 200 && r.status < 300 && r.json.status === 'success') {
         dirty = true;

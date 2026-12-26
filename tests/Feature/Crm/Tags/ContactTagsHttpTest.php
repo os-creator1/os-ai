@@ -258,7 +258,7 @@ class ContactTagsHttpTest extends TestCase
 
         DB::enableQueryLog();
         DB::flushQueryLog();
-        $this->get(route('customer.workspaces.businesses.tags.index', $this->routeArgs($workspace, $business)))->assertSuccessful();
+        $this->get(route('customer.workspaces.businesses.settings.tags.index', $this->routeArgs($workspace, $business)))->assertSuccessful();
         $withThree = count(DB::getQueryLog());
         DB::flushQueryLog();
 
@@ -267,7 +267,7 @@ class ContactTagsHttpTest extends TestCase
         }
 
         DB::flushQueryLog();
-        $this->get(route('customer.workspaces.businesses.tags.index', $this->routeArgs($workspace, $business)))->assertSuccessful();
+        $this->get(route('customer.workspaces.businesses.settings.tags.index', $this->routeArgs($workspace, $business)))->assertSuccessful();
         $withFifteen = count(DB::getQueryLog());
         DB::disableQueryLog();
         DB::flushQueryLog();

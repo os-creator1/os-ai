@@ -11,6 +11,7 @@
 import { NODE_LABELS, NODE_ICONS, STEP_CATALOG, TRIGGER_TYPES, offsetLabel, triggerTypeInfo } from './constants.js'
 import { BUSINESS_FIELD_PREFIX, FACT_SUBJECTS, GROUP_SUBJECTS, REPLIED_SUBJECT, factSubjectAvailable, isDateSubject, isNumberSubject, needsOperand, operatorLabel, optionSubject, subjectOperators } from './conditions.js'
 import { el, icon } from './dom.js'
+import { mountTagPicker, requestCreateTag } from './tag-picker.js'
 import { ACTION_TYPES, populateAction, readAction } from './drawer-actions.js'
 import { callNumber, callStaffName } from './summaries.js'
 import { MESSAGE_LIMIT, mountNotifyEditor } from './notify-editor.js'
@@ -72,7 +73,7 @@ function attachCounter(field, counterEl, max) {
     sync()
 }
 
-export function createDrawer({ drawerEl, catalogs, dateOffsets, limits, locationScope, capabilities, currency, triggerType, onSave, onDelete, onClose }) {
+export function createDrawer({ drawerEl, catalogs, tagCreateUrl, dateOffsets, limits, locationScope, capabilities, currency, triggerType, onSave, onDelete, onClose }) {
     const data = { locationScope, capabilities: capabilities || {}, currency: currency || '', triggerType }
     const iconEl = drawerEl.querySelector('[data-role="wf-drawer-icon"]')
     const eyebrowEl = drawerEl.querySelector('[data-role="wf-drawer-eyebrow"]')
@@ -577,7 +578,8 @@ export function createDrawer({ drawerEl, catalogs, dateOffsets, limits, location
 
         fillSelect(tagSelect, tags.filter((row) => !row.archived || String(row.id) === selectedTag).map((row) => ({ id: row.id, label: row.archived ? `${row.name} (archived)` : row.name })), 'id', 'label', 'Any tag')
         tagSelect.value = selectedTag
-        noTags.hidden = tags.length > 0
+        noTags.hidden = true
+        mountTagPicker({ select: tagSelect, catalogs, createUrl: tagCreateUrl, placeholder: 'Any tag', includeArchived: false })
 
         // "Form submitted" may narrow to any one form; "Questionnaire submitted" only
         // to a questionnaire (two or more pages). The list follows the chosen trigger.
@@ -618,7 +620,9 @@ export function createDrawer({ drawerEl, catalogs, dateOffsets, limits, location
 
         fillSelect(select, rows, 'id', 'label', 'Choose a tag')
         select.value = selected
-        noTags.hidden = tags.length > 0
+        noTags.hidden = true
+        // Search, or type a new name and "+ Create" it without leaving the step.
+        mountTagPicker({ select, catalogs, createUrl: tagCreateUrl, placeholder: 'Search or create a tag', includeArchived: node.type === 'remove_tag' })
     }
 
     /**
@@ -760,6 +764,90 @@ export function createDrawer({ drawerEl, catalogs, dateOffsets, limits, location
                 opt.value = `contact.has_tag:${tag.id}`
                 tagGroup.appendChild(opt)
             })
+
+            // "+ Create a tag": make the tag here (the one canonical tag system, a duplicate name reuses the existing tag)
+            // and have this condition use it straight away.
+            const newTag = row.querySelector('[data-role="wf-condition-newtag"]')
+
+            if (newTag && tagCreateUrl && !readOnly) {
+                const newTagForm = newTag.querySelector('[data-role="wf-condition-newtag-form"]')
+                const newTagName = newTag.querySelector('[data-role="wf-condition-newtag-name"]')
+                const newTagSave = newTag.querySelector('[data-role="wf-condition-newtag-save"]')
+                const newTagError = newTag.querySelector('[data-role="wf-condition-newtag-error"]')
+                const newTagOpen = newTag.querySelector('[data-role="wf-condition-newtag-open"]')
+                const closeNewTag = () => {
+                    newTagForm.hidden = true
+                    newTagOpen.hidden = false
+                    newTagError.hidden = true
+                    newTagName.value = ''
+                }
+
+                newTag.hidden = false
+                newTagOpen.addEventListener('click', () => {
+                    newTagOpen.hidden = true
+                    newTagForm.hidden = false
+                    newTagName.focus()
+                })
+                newTag.querySelector('[data-role="wf-condition-newtag-cancel"]').addEventListener('click', closeNewTag)
+
+                const saveNewTag = async () => {
+                    const name = newTagName.value.trim()
+
+                    if (name === '' || newTagSave.disabled) {
+                        return
+                    }
+
+                    newTagSave.disabled = true
+                    newTagError.hidden = true
+
+                    try {
+                        const tag = await requestCreateTag(tagCreateUrl, name)
+
+                        catalogs.tags = catalogs.tags || []
+
+                        if (!catalogs.tags.some((known) => String(known.id) === String(tag.id))) {
+                            catalogs.tags.push({ id: tag.id, name: tag.name, archived: false, color: tag.color })
+                        }
+
+                        const value = `contact.has_tag:${tag.id}`
+                        let group = row.querySelector('[data-role="wf-condition-tag-group"]')
+
+                        if (!group) {
+                            group = el('optgroup')
+                            group.label = tagGroup.label || 'Tags'
+                            group.setAttribute('data-role', 'wf-condition-tag-group')
+                            subjectSelect.insertBefore(group, factGroup && factGroup.parentNode === subjectSelect ? factGroup : null)
+                        }
+
+                        if (![...subjectSelect.options].some((option) => option.value === value)) {
+                            const option = el('option', null, tag.name)
+                            option.value = value
+                            group.appendChild(option)
+                        }
+
+                        subjectSelect.value = value
+                        subjectSelect.dispatchEvent(new Event('change', { bubbles: true }))
+                        closeNewTag()
+                    } catch (failure) {
+                        newTagError.textContent = failure.message
+                        newTagError.hidden = false
+                    } finally {
+                        newTagSave.disabled = false
+                    }
+                }
+
+                newTagSave.addEventListener('click', saveNewTag)
+                newTagName.addEventListener('keydown', (event) => {
+                    if (event.key === 'Enter') {
+                        event.preventDefault()
+                        saveNewTag()
+                    } else if (event.key === 'Escape') {
+                        event.preventDefault()
+                        event.stopPropagation()
+                        closeNewTag()
+                    }
+                })
+            }
 
             if (tagGroup.children.length === 0) {
                 tagGroup.remove()

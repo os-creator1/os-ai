@@ -269,6 +269,13 @@
                     </section>
                 @endif
 
+                @if ($contact && $detail['contactModel'])
+                    <section class="od-card od-pad" data-role="od-tags-card">
+                        <div class="od-row"><b class="od-h">Contact tags</b></div>
+                        <x-tag-picker mode="live" :tags="$detail['contactTags']" :contact-uid="$contact['uid']" label="Add a tag to this contact" empty="No tags yet" data-role="opportunity-contact-tags" />
+                    </section>
+                @endif
+
                 <section class="od-card od-pad od-activity">
                     <b class="od-h">Activity</b>
                     @if ($editable)

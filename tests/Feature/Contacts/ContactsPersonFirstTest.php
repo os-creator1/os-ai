@@ -331,7 +331,7 @@ class ContactsPersonFirstTest extends TestCase
         $page->assertSee('No activity yet');
 
         $body = $this->between($page->getContent(), '<section id="contact-profile">', '</section>');
-        foreach (['Source', 'Submitted via', 'Form', 'Notes', 'Tags', 'Lead score'] as $notStored) {
+        foreach (['Source', 'Submitted via', 'Form', 'Notes', 'Lead score'] as $notStored) {
             $this->assertStringNotContainsString($notStored, $body, "{$notStored} is not stored for contacts, so it is not shown.");
         }
     }

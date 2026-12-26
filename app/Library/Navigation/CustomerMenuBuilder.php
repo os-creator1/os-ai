@@ -85,6 +85,7 @@ final class CustomerMenuBuilder
         'locations' => 'Addresses and the areas this business serves.',
         'services' => 'What this business offers, and which service comes first.',
         'custom-fields' => 'The extra details you keep about contacts, like event date or venue.',
+        'tags' => 'The labels you put on contacts, with their colours.',
         'snippets' => 'Messages you write once and use in Conversations and Automations.',
         'text-messaging' => 'This business’s number and whether texting is ready.',
         'email' => 'The mailbox this business sends and receives email from.',
@@ -812,6 +813,12 @@ final class CustomerMenuBuilder
         // live with the Business's setup (Blueprint §25), not under Contacts.
         $setup[] = $this->item($user, 'custom-fields', 'Custom fields', 'sliders', ['view_contact'], 'customer.workspaces.businesses.custom-fields.index', $scoped, $current, [
             'customer.workspaces.businesses.custom-fields.',
+        ]);
+
+        // Business-wide Tags — the labels on contacts; the one management surface.
+        $setup[] = $this->item($user, 'tags', 'Tags', 'tag', ['view_contact'], 'customer.workspaces.businesses.settings.tags.index', $scoped, $current, [
+            'customer.workspaces.businesses.settings.tags.',
+            'customer.workspaces.businesses.tags.',
         ]);
 
         // Reusable Email & SMS messages for Conversations and Automations. Business-scoped, `chat_box` permission.

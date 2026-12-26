@@ -262,7 +262,7 @@ class CrmOpportunitiesHttpTest extends TestCase
             ->filter(fn ($name) => is_string($name) && str_starts_with($name, 'customer.workspaces.businesses.crm.'))
             ->values();
 
-        $this->assertCount(25, $names);
+        $this->assertCount(32, $names); // 25 + the seven "Manage pipelines" actions
         foreach ($names as $name) {
             $this->assertSame(ViewAsRouteClass::BusinessScoped, $classification->classifyByName($name), $name);
         }

@@ -11,4 +11,11 @@ enum CrmOpportunityHistoryEvent: string
     case Lost = 'lost';
     case Reopened = 'reopened';
     case ContactStatusChanged = 'contact_status_changed';
+
+    /**
+     * An administrative move of the whole pipeline (Manage pipelines → Delete → move). A
+     * history row only: no occurrence is raised for it, so it can never start an
+     * automation, email or text.
+     */
+    case PipelineChanged = 'pipeline_changed';
 }
