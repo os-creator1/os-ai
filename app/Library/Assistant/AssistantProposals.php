@@ -44,7 +44,8 @@ final class AssistantProposals
         } catch (AssistantMissingInformation $e) {
             return new AssistantTurn(AssistantTurn::CLARIFY, implode(' ', $e->questions), $e->options === [] ? [] : ['options' => $e->options]);
         } catch (AssistantActionRefused $e) {
-            return new AssistantTurn(AssistantTurn::UNSUPPORTED, $e->getMessage(), ['links' => []]);
+            return new AssistantTurn(AssistantTurn::UNSUPPORTED, $e->getMessage(), ['links' => [],
+                'already_satisfied' => in_array($e->reason, ['nothing_to_change', 'already_there', 'already_unsubscribed'], true)]);
         }
 
         $uid = (string) Str::uuid();

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Enums\Entitlement\PlatformFeature;
+use App\Library\OwnerApp\Grants\TemporaryGrants;
 use App\Enums\Entitlement\WorkspaceEntitlementOverrideState;
 use App\Enums\Entitlement\WorkspacePlanAssignmentStatus;
 use App\Enums\Entitlement\WorkspacePlanTier;
@@ -122,10 +123,13 @@ class WorkspaceEntitlementController extends AdminBaseController
         $this->authorize('manage workspace plans');
 
         try {
-            $this->entitlementManager->grantComplimentaryStatus(
-                $workspace,
-                (int) Auth::id(),
-                $request->validated('reason'),
+            app(TemporaryGrants::class)->savePermanent(
+                $workspace, null, (int) Auth::id(), $request->validated('reason'),
+                fn () => $this->entitlementManager->grantComplimentaryStatus(
+                    $workspace,
+                    (int) Auth::id(),
+                    $request->validated('reason'),
+                ),
             );
         } catch (WorkspaceNotFoundException) {
             abort(404);
@@ -182,12 +186,15 @@ class WorkspaceEntitlementController extends AdminBaseController
         $this->authorize('manage workspace plans');
 
         try {
-            $this->entitlementManager->createOrChangeOverride(
-                $workspace,
-                PlatformFeature::from($request->validated('feature_key')),
-                WorkspaceEntitlementOverrideState::from($request->validated('state')),
-                (int) Auth::id(),
-                $request->validated('reason'),
+            app(TemporaryGrants::class)->savePermanent(
+                $workspace, PlatformFeature::from($request->validated('feature_key')), (int) Auth::id(), $request->validated('reason'),
+                fn () => $this->entitlementManager->createOrChangeOverride(
+                    $workspace,
+                    PlatformFeature::from($request->validated('feature_key')),
+                    WorkspaceEntitlementOverrideState::from($request->validated('state')),
+                    (int) Auth::id(),
+                    $request->validated('reason'),
+                ),
             );
         } catch (WorkspaceNotFoundException) {
             abort(404);

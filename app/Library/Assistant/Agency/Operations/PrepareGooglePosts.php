@@ -61,7 +61,11 @@ final class PrepareGooglePosts extends AgencyOperation
 
     public function ineligible(Workspace $agency, User $actor, Business $business, AgencyClientWorkspaceRelationship $link, array $args): ?string
     {
+        $facts = app(\App\Library\AgencySeo\ClientFacts::class)->gather($business);
+
         return match (true) {
+            \App\Library\GbpAutopilot\GbpSettings::mode((int) $agency->id, (int) $business->id) === \App\Library\GbpAutopilot\GbpSettings::MANUAL => 'Manual mode',
+            empty($facts['services']) || blank($facts['locations'][0]['city'] ?? null) => 'Add a service and town first',
             $this->context->paused((int) $agency->id, (int) $business->id) => 'Paused',
             $this->context->decision((int) $agency->id, (int) $business->id, 'gbp_post') === Permissions::DISABLED => 'Google posts are switched off',
             default => null,

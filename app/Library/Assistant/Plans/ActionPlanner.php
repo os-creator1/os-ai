@@ -71,6 +71,12 @@ final class ActionPlanner
     {
         $current = $this->currentProposal($context, $plan);
 
+        if ($current?->status === AssistantActionProposal::FAILED && ! $current->mayRetry()) {
+            $this->cancel($plan);
+
+            return new AssistantTurn(AssistantTurn::UNSUPPORTED, 'This step failed. Check the result before starting again.', ['plan' => $this->view($plan)]);
+        }
+
         // A step that already ran (even if nobody recorded it, e.g. its conversation was deleted) is never prepared again.
         if ($current !== null && in_array($current->status, [AssistantActionProposal::COMPLETED, AssistantActionProposal::HANDED_OFF], true)) {
             $plan = $this->record($context, $current) ?? $plan;
@@ -100,6 +106,19 @@ final class ActionPlanner
         $position = 'Step ' . ($index + 1) . ' of ' . count($steps) . '. ';
         $turn = $this->proposals->prepare($context, $conversation, $userMessage, $tool, $step['args'], $position . ($intro !== '' ? $intro : $step['title'] . '.'));
 
+        if (($turn->payload['already_satisfied'] ?? false) === true) {
+            $steps[$index]['status'] = 'skipped';
+            $steps[$index]['proposal_uid'] = null;
+            $finished = ++$index >= count($steps);
+            $plan->update(['steps' => $steps, 'current_step' => $index,
+                'status' => $finished ? AssistantActionPlan::COMPLETED : AssistantActionPlan::ACTIVE]);
+            if ($finished) {
+                return new AssistantTurn(AssistantTurn::ANSWER, $position . $turn->body . ' The plan is complete.', ['plan' => $this->view($plan)]);
+            }
+
+            return $this->prepareLocked($context, $plan, $conversation, $userMessage, $turn->body);
+        }
+
         if ($turn->proposal !== null) {
             $steps[$index]['status'] = 'proposed';
             $steps[$index]['proposal_uid'] = $turn->proposal->uid;
@@ -114,7 +133,7 @@ final class ActionPlanner
         return match ($proposal->status) {
             AssistantActionProposal::EXECUTING => true,
             AssistantActionProposal::PENDING => $proposal->expires_at->isFuture(),
-            AssistantActionProposal::FAILED => $proposal->attempts < AssistantActionService::MAX_ATTEMPTS && $proposal->expires_at->isFuture(),
+            AssistantActionProposal::FAILED => $proposal->mayRetry() && $proposal->expires_at->isFuture(),
             default => false,
         };
     }
@@ -157,7 +176,8 @@ final class ActionPlanner
 
         // A send that happens after approval records its failure in the result; later steps must not build on it.
         // The plan stops rather than retries, since "could not confirm" may mean it did go out.
-        if (($proposal->fresh()?->result['ok'] ?? null) === false && $proposal->status === AssistantActionProposal::COMPLETED) {
+        if (($proposal->status === AssistantActionProposal::FAILED && ! $proposal->mayRetry())
+            || (($proposal->fresh()?->result['ok'] ?? null) === false && $proposal->status === AssistantActionProposal::COMPLETED)) {
             $steps[$index]['status'] = 'failed';
             $plan->update(['steps' => $steps]);
             $this->cancel($plan->refresh());
@@ -178,7 +198,7 @@ final class ActionPlanner
     public function cancel(AssistantActionPlan $plan): void
     {
         $steps = array_map(function (array $s): array {
-            if ($s['status'] !== 'done') {
+            if (! in_array($s['status'], ['done', 'skipped', 'failed'], true)) {
                 $s['status'] = 'cancelled';
             }
 

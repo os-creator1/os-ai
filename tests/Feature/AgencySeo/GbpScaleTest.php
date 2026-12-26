@@ -131,7 +131,8 @@ class GbpScaleTest extends TestCase
         $this->refresh();
         $this->authenticateAs($this->ctx['agencyOwner']);
         $started = microtime(true);
-        $queries = $this->queries(fn () => $this->get(route('customer.workspaces.agency.seo.gbp', [$this->ctx['agencyWorkspace']->uid]))->assertOk());
+        $queries = $this->queries(fn () => $this->get(route('customer.workspaces.agency.seo.gbp', [$this->ctx['agencyWorkspace']->uid]))->assertOk()
+            ->assertViewHas('shown', fn ($shown) => $shown->total() === $n && $shown->count() === min($n, 25)));
         fwrite(STDERR, sprintf("\n[scale screen n=%d] planner_hours=%d queries=%d (%.1f/client) %.1fs peak=%dMB\n",
             $n, $hours, $queries, $queries / $n, microtime(true) - $started, memory_get_peak_usage(true) / 1048576));
         $this->assertLessThan($n * 55 + 80, $queries);

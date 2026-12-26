@@ -133,7 +133,8 @@ final class GbpPublisher
     }
 
     /** One run stops here so the worker's 120 second timeout never kills it between sending and recording. */
-    public const RUN_SECONDS = 60;
+    // Reserve 80 seconds for a token refresh and three photo requests at 20s each, plus bookkeeping.
+    public const RUN_SECONDS = 30;
 
     public const RUN_PROFILES = 200;
 
@@ -142,6 +143,7 @@ final class GbpPublisher
     /** @return int items Google accepted in this run */
     public function publishDue(?Carbon $now = null, ?int $seconds = null): int
     {
+        $stop = microtime(true) + ($seconds ?? self::RUN_SECONDS);
         // A run that died mid-send: Google may or may not have it, so it is surfaced for a person and never replayed.
         GbpPublishItem::query()->where('status', GbpPublishItem::STATUS_SENDING)->where('updated_at', '<', ($now ?? now())->copy()->subHour())
             ->update(['status' => GbpPublishItem::STATUS_FAILED, 'failure_reason' => 'outcome_unknown', 'updated_at' => $now ?? now()]);
@@ -163,8 +165,6 @@ final class GbpPublisher
             $bindingIds = $bindingIds->concat($due()->where('business_google_location_id', '<=', $after)
                 ->limit(self::RUN_PROFILES - $bindingIds->count())->pluck('business_google_location_id'));
         }
-        $stop = microtime(true) + ($seconds ?? self::RUN_SECONDS);
-
         foreach ($bindingIds as $bindingId) {
             if (microtime(true) >= $stop) {
                 break;
@@ -244,6 +244,10 @@ final class GbpPublisher
 
                     continue;
                 }
+            }
+            // Fetching reviews can consume the rest of the window.
+            if (microtime(true) >= $stop) {
+                break;
             }
             // Claim: a concurrent run cannot send the same item.
             if (GbpPublishItem::query()->whereKey($item->id)->where('status', GbpPublishItem::STATUS_APPROVED)

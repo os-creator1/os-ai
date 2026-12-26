@@ -52,6 +52,12 @@ class AssistantActionProposal extends Model
         'fence' => 'integer',
     ];
 
+    public function mayRetry(): bool
+    {
+        return $this->attempts < \App\Library\Assistant\AssistantActionService::MAX_ATTEMPTS
+            && ! in_array($this->failure_code, ['delivery_failed', 'delivery_unconfirmed'], true);
+    }
+
     public function conversation(): BelongsTo
     {
         return $this->belongsTo(AssistantConversation::class, 'conversation_id');

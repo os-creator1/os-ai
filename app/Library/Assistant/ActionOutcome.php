@@ -6,7 +6,7 @@ namespace App\Library\Assistant;
 final readonly class ActionOutcome
 {
     /** @param array<string, mixed> $details */
-    public function __construct(public string $message, public ?string $url = null, public array $details = [])
+    public function __construct(public string $message, public ?string $url = null, public array $details = [], public ?\Closure $afterCommit = null)
     {
     }
 }

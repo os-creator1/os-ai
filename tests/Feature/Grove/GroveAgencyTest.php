@@ -124,6 +124,15 @@ class GroveAgencyTest extends TestCase
         $this->assertSame(Carbon::tomorrow()->toDateString(), FakeGbpCatalog::$calls[0][1]['date']);
     }
 
+    public function test_missing_services_are_excluded_before_the_google_preview(): void
+    {
+        $this->two['clientBusiness']->services()->delete();
+        $p = $this->prepare('agency_prepare_google_posts', ['date' => Carbon::tomorrow()->toDateString()])->assertCreated()->json('proposal');
+        $this->assertCount(1, $p['preview']['clients']);
+        $this->assertStringContainsString('service and town', json_encode($p['preview']));
+        $this->assertSame([], FakeGbpCatalog::$calls);
+    }
+
     public function test_a_client_unlinked_after_the_preview_is_skipped(): void
     {
         $p = $this->prepare('agency_prepare_google_posts', ['date' => Carbon::tomorrow()->toDateString()])->assertCreated()->json('proposal');

@@ -437,6 +437,8 @@ class GroveController extends Controller
         $file = \App\Models\AssistantFile::query()->where('uid', $fileUid)->where('business_id', $context->business->id)->where('user_id', $context->user->id)
             ->where('expires_at', '>', now())->where('path', 'like', 'assistant-exports/%')->firstOrFail();
 
+        abort_unless(app(\App\Library\Assistant\Tools\Contacts\ExportContactsTool::class)->canDownload($context, $file), 403);
+
         return \Illuminate\Support\Facades\Storage::disk('local')->download($file->path, $file->original_name);
     }
 

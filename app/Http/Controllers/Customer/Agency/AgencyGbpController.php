@@ -119,8 +119,15 @@ class AgencyGbpController extends Controller
             default => $rows,
         };
 
+        // Keep counts, filters and calendar agency-wide. Limit only the selectable table.
+        $page = min(\Illuminate\Pagination\Paginator::resolveCurrentPage(), max(1, (int) ceil($filtered->count() / 25)));
+        $shown = new \Illuminate\Pagination\LengthAwarePaginator(
+            $filtered->forPage($page, 25)->values(), $filtered->count(), 25, $page,
+            ['path' => request()->url(), 'query' => request()->only('show')],
+        );
+
         return $this->page('gbp', $agency, [
-            'shown' => $filtered->values(), 'show' => $show, 'recent' => $recent->take(8),
+            'shown' => $shown, 'show' => $show, 'recent' => $recent->take(8),
             'rows' => $rows, 'businesses' => $businesses, 'failed' => $failed,
             'calendar' => $this->calendar($agency, $ids, $businesses),
             'defaults' => GbpSettings::agencyDefaults((int) $agency->id),

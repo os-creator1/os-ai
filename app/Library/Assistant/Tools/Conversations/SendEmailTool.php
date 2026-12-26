@@ -16,10 +16,8 @@ use App\Library\Assistant\Tools\Support\BaseAction;
 use App\Library\Assistant\Tools\Support\RefusesInDemo;
 use App\Library\BusinessEmail\BusinessEmailSender;
 use App\Library\Conversations\UnifiedEmailInbox;
-use App\Models\AssistantActionProposal;
 use App\Models\BusinessEmailMessage;
 use App\Models\Contacts;
-use Illuminate\Support\Facades\DB;
 
 /** One email, to a contact or as a reply in a thread, shown in full and sent only on approval. */
 final class SendEmailTool extends BaseAction
@@ -127,7 +125,7 @@ final class SendEmailTool extends BaseAction
             inResponseTo: $original,
         );
 
-        DB::afterCommit(function () use ($request, $proposalUid, $link): void {
+        return new ActionOutcome('Sending email. Check sent mail before trying again.', $link, afterCommit: function () use ($request): array {
             try {
                 $message = app(BusinessEmailSender::class)->send($request);
                 $sent = $message->status === BusinessEmailMessageStatus::Accepted;
@@ -139,10 +137,8 @@ final class SendEmailTool extends BaseAction
                 [$sent, $note] = [false, 'We could not confirm the email was sent. Check your sent mail before sending again.'];
             }
 
-            AssistantActionProposal::query()->where('uid', $proposalUid)->update(['result' => json_encode(['ok' => $sent, 'message' => $note, 'url' => $link, 'details' => []])]);
+            return [$sent, $note];
         });
-
-        return new ActionOutcome('The email is being sent.', $link);
     }
 
     /** @return array{0: ?BusinessEmailMessage, 1: ?Contacts} re-read under this actor's reach */

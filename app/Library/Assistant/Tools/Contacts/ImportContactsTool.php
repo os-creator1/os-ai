@@ -92,6 +92,9 @@ final class ImportContactsTool extends BaseAction
         $lines[] = $this->line('No valid phone (skipped)', (string) $plan['invalid']);
 
         if ($plan['new'] === []) {
+            if ($plan['existing'] > 0 && $plan['invalid'] === 0) {
+                throw new AssistantActionRefused('nothing_to_change', 'All contacts in the file already exist.');
+            }
             throw new AssistantActionRefused('nothing_to_import', 'There is nothing new in that file: every row is already a contact, repeated, or has no valid phone number.');
         }
 
@@ -209,7 +212,8 @@ final class ImportContactsTool extends BaseAction
             $candidates[$phone] = ['phone' => $phone, 'first_name' => mb_substr($first, 0, 120), 'last_name' => mb_substr($last, 0, 120), 'email' => $email, 'company' => $this->plain($cell('company')) === '' ? null : mb_substr($this->plain($cell('company')), 0, 191)];
         }
 
-        $existing = Contacts::query()->where('business_id', $context->business->id)->where('location_id', $locationId)
+        $existing = Contacts::query()->where('business_id', $context->business->id)
+            ->where(fn ($query) => $query->where('location_id', $locationId)->orWhereNull('location_id'))->distinct()
             ->whereIn('phone', array_map('strval', array_keys($candidates)))->pluck('phone')->map(fn ($p): string => (string) $p)->all();
 
         foreach ($existing as $phone) {

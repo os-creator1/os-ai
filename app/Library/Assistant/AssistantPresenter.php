@@ -116,7 +116,7 @@ final class AssistantPresenter
         $stepUp = app(AssistantToolRegistry::class)->action($p->tool_key) instanceof RequiresStepUp;
         $status = $p->status === AssistantActionProposal::PENDING && $p->expires_at->isPast() ? AssistantActionProposal::EXPIRED : $p->status;
         $actionable = in_array($status, [AssistantActionProposal::PENDING, AssistantActionProposal::FAILED], true)
-            && ($status === AssistantActionProposal::PENDING || $p->attempts < AssistantActionService::MAX_ATTEMPTS)
+            && ($status === AssistantActionProposal::PENDING || $p->mayRetry())
             && ! $p->expires_at->isPast();
 
         return [

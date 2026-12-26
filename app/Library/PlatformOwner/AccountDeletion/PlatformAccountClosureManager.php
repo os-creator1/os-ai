@@ -762,7 +762,8 @@ class PlatformAccountClosureManager
     {
         $pending = [];
 
-        foreach (BusinessGoogleConnection::query()->whereIn('business_id', $businessIds)->whereIn('state', ['pending', 'active'])->get() as $connection) {
+        foreach (BusinessGoogleConnection::query()->whereIn('product', array_column(GoogleConnectionProduct::cases(), 'value'))
+            ->whereIn('business_id', $businessIds)->whereIn('state', ['pending', 'active'])->get() as $connection) {
             $this->heartbeat($closure);
 
             try {

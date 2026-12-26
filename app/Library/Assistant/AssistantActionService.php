@@ -120,7 +120,7 @@ final class AssistantActionService
                     return $out('busy');
                 }
 
-                if ($locked->status === AssistantActionProposal::FAILED && $locked->attempts >= self::MAX_ATTEMPTS) {
+                if ($locked->status === AssistantActionProposal::FAILED && ! $locked->mayRetry()) {
                     return $out('final');
                 }
 
@@ -190,6 +190,34 @@ final class AssistantActionService
                 $row->forceFill(['lease_expires_at' => now()->addSeconds(max(5, (int) config('assistant.action_lease_seconds')))])->save();
 
                 $outcome = $tool->execute($context, $row->params + ['_proposal_uid' => $row->uid]);
+                if ($outcome->afterCommit !== null) {
+                    // Reserve the operation before contacting the provider. A crash after commit must
+                    // never appear successful or let a second confirmation send the message again.
+                    $row->forceFill([
+                        'status' => AssistantActionProposal::FAILED, 'failure_code' => 'delivery_unconfirmed',
+                        'lease_token' => null, 'lease_expires_at' => null,
+                        'result' => ['ok' => false, 'message' => $outcome->message, 'url' => $outcome->url, 'details' => []],
+                    ])->save();
+                    DB::afterCommit(function () use ($outcome, $row, $context, $fence): void {
+                        [$sent, $message] = ($outcome->afterCommit)();
+                        DB::transaction(function () use ($sent, $message, $row, $context, $fence): void {
+                            $current = AssistantActionProposal::query()->whereKey($row->id)->lockForUpdate()->first();
+                            if (! $current || $current->status !== AssistantActionProposal::FAILED
+                                || $current->failure_code !== 'delivery_unconfirmed' || (int) $current->fence !== $fence) {
+                                return;
+                            }
+                            $current->forceFill([
+                                'status' => $sent ? AssistantActionProposal::COMPLETED : AssistantActionProposal::FAILED,
+                                'failure_code' => $sent ? null : 'delivery_failed',
+                                'executed_at' => $sent ? now() : null,
+                                'result' => array_replace($current->result, ['ok' => $sent, 'message' => $message]),
+                            ])->save();
+                            $this->audit($current, $sent ? 'executed' : 'failed', $context, ['message' => $message, 'fence' => $fence]);
+                        });
+                    });
+
+                    return;
+                }
                 $handoff = $tool->mode() === ActionTool::MODE_HANDOFF;
 
                 $row->forceFill([

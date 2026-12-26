@@ -42,6 +42,8 @@ class AgencySeoDoctor extends Command
             }
         }
 
+        $this->call('gbp:doctor');
+
         return self::SUCCESS;
     }
 

@@ -96,6 +96,18 @@ class GroveApiTest extends TestCase
         $this->assertSame(0, $this->aiCalls());
     }
 
+    public function test_a_stale_session_cannot_approve_after_permission_removal(): void
+    {
+        [$customer, $business, $workspace] = $this->signIn();
+        $action = $this->prepare($workspace, $business, 'create_contact_group', ['name' => 'No longer allowed'])->assertCreated()->json('proposal');
+        DB::table('customers')->where('id', $customer->id)->update(['permissions' => json_encode(array_values(
+            array_diff(array_merge(['access_backend'], $this->allCustomerPermissions()), ['create_contact_group'])
+        ))]);
+        $this->confirm($workspace, $business, $action);
+        $this->assertDatabaseMissing('contact_groups', ['name' => 'No longer allowed']);
+        $this->assertNotSame('completed', AssistantActionProposal::where('uid', $action['uid'])->value('status'));
+    }
+
     public function test_an_action_is_confirmed_once_with_the_token_it_was_previewed_with(): void
     {
         [, $business, $workspace] = $this->signIn();
@@ -160,6 +172,8 @@ class GroveApiTest extends TestCase
 
         $this->assertSame(2, Contacts::query()->where('business_id', $business->id)->where('group_id', $group->id)->count());
 
+        // A legacy contact with no Location is still a match in this Business.
+        Contacts::query()->where('business_id', $business->id)->update(['location_id' => null]);
         $repeat = $this->prepare($workspace, $business, 'import_contacts', ['group' => $group->name]);
         $repeat->assertStatus(422)->assertJsonPath('error.code', 'refused');
     }

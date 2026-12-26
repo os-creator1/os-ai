@@ -68,6 +68,15 @@ final class ExportContactsTool extends BaseAction
         return $this->visible($context, $resolved['ids']);
     }
 
+    public function canDownload(AssistantContext $context, AssistantFile $file): bool
+    {
+        $ids = $file->export_contact_ids;
+
+        // A pre-upgrade CSV has no provable scope. Require a fresh export.
+        return is_array($ids) && $ids !== [] && count($ids) === (int) $file->row_count
+            && $this->visible($context, $ids) === $ids;
+    }
+
     public function execute(AssistantContext $context, array $resolved): ActionOutcome
     {
         $ids = $this->visible($context, $resolved['ids']);
@@ -89,7 +98,7 @@ final class ExportContactsTool extends BaseAction
         Storage::disk('local')->put(self::PATH . $uid . '.csv', $csv);
         AssistantFile::query()->create([
             'uid' => $uid, 'business_id' => $context->business->id, 'user_id' => $context->user->id, 'original_name' => 'contacts.csv', 'path' => self::PATH . $uid . '.csv',
-            'size_bytes' => strlen($csv), 'row_count' => count($ids), 'headers' => ['phone'], 'sha256' => hash('sha256', $csv), 'expires_at' => now()->addDay(),
+            'size_bytes' => strlen($csv), 'row_count' => count($ids), 'headers' => ['phone'], 'export_contact_ids' => $ids, 'sha256' => hash('sha256', $csv), 'expires_at' => now()->addDay(),
         ]);
 
         return new ActionOutcome(count($ids) . ' contacts exported.', $this->url($context, 'customer.workspaces.businesses.grove.files.download', [$uid]));

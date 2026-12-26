@@ -100,6 +100,12 @@ class GroveContactPowerTest extends TestCase
         $this->assertStringContainsString('13035550102', $csv);
         $this->get($this->url('files.download', [$file->uid]))->assertOk();
         $this->prepare('import_contacts', ['group' => 'Anything'])->assertStatus(422);
+        $ids = $file->export_contact_ids;
+        $ids[0] = 0;
+        $file->update(['export_contact_ids' => $ids]);
+        $this->get($this->url('files.download', [$file->uid]))->assertNotFound();
+        $file->update(['export_contact_ids' => null]);
+        $this->get($this->url('files.download', [$file->uid]))->assertNotFound();
 
         [$other] = $this->tenant(WorkspacePlanTier::Growth, 'Other Venue', 'Other Account');
         $this->authenticateAs($other);
@@ -204,6 +210,21 @@ class GroveContactPowerTest extends TestCase
 
         $this->assertNotSame('completed', $done->json('state'));
         $this->assertSame($group->name, DB::table('contact_groups')->where('id', $group->id)->value('name'));
+    }
+
+    public function test_an_already_satisfied_plan_step_advances_to_the_next_preview_only(): void
+    {
+        $this->seedContacts();
+        $this->run_('add_contact_tag', ['everyone' => true, 'tag' => 'vip']);
+        $this->modelSays(['action' => 'plan', 'steps' => [
+            ['tool' => 'add_contact_tag', 'args' => ['everyone' => true, 'tag' => 'vip']],
+            ['tool' => 'create_contact_group', 'args' => ['name' => 'Spring prospects']],
+        ], 'message' => 'Two steps.']);
+        $reply = $this->lastReply($this->postJson($this->url('messages'), [
+            'q' => 'Tag everyone vip and make a group called Spring prospects', 'client_message_id' => (string) Str::uuid(),
+        ])->assertOk());
+        $this->assertSame(['skipped', 'proposed'], array_column($reply['payload']['plan']['steps'], 'status'));
+        $this->assertDatabaseMissing('contact_groups', ['name' => 'Spring prospects']);
     }
 
     public function test_tags_and_groups_are_renamed_and_archived(): void

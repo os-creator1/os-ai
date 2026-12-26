@@ -105,6 +105,23 @@ class OwnerPresetsTest extends TestCase
         $this->assertFalse($this->allows($workspace, $business, PlatformFeature::SeoModule));
     }
 
+    public function test_a_permanent_save_of_the_same_access_survives_expiry(): void
+    {
+        [, $business, $workspace] = $this->trialAccount(5);
+        $this->run_('temporary_seo', $workspace);
+        $feature = PlatformFeature::SeoModule;
+        $actor = (int) $this->owner->id;
+        $grants = app(\App\Library\OwnerApp\Grants\TemporaryGrants::class);
+        $grants->savePermanent($workspace, $feature, $actor, 'Keep SEO', fn () =>
+            app(EntitlementManager::class)->createOrChangeOverride($workspace, $feature,
+                \App\Enums\Entitlement\WorkspaceEntitlementOverrideState::Allow, $actor, 'Keep SEO'));
+        $this->assertNotContains($feature->value, $grants->activeFeatureKeys($workspace->id));
+        OwnerTemporaryGrant::query()->update(['expires_at' => now()->subMinute()]);
+        $grants->expireDue();
+        app()->forgetScopedInstances();
+        $this->assertTrue($this->allows($workspace, $business, $feature));
+    }
+
     public function test_restoring_standard_ends_temporary_access(): void
     {
         [, , $workspace] = $this->trialAccount(5);

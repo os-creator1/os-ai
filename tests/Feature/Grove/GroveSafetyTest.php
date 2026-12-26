@@ -113,15 +113,22 @@ class GroveSafetyTest extends TestCase
         DB::table('contacts')->insert(['uid' => uniqid(), 'customer_id' => $this->business->customer_id, 'business_id' => $this->business->id, 'location_id' => $second->id, 'group_id' => $this->group->id, 'phone' => '14155550199', 'status' => 'subscribe', 'created_at' => now(), 'updated_at' => now()]);
 
         $staff = $this->createCustomer();
-        $staff->forceFill(['permissions' => json_encode(['access_backend', 'view_contact', 'delete_contact'])])->save();
+        $staff->forceFill(['permissions' => json_encode(['access_backend', 'view_contact', 'view_contact_group', 'delete_contact'])])->save();
         $membership = WorkspaceMembership::create(['workspace_id' => $this->workspace->id, 'user_id' => $staff->user_id, 'role' => 'staff', 'business_access_scope' => 'all', 'location_access_scope' => 'selected', 'is_active' => true]);
         $assignments = app(WorkspaceMembershipLocationRepository::class);
         $assignments->assign($membership, $first);
         $assignments->assign($membership, $second);
         $this->authenticateAs($staff);
 
+        Storage::fake('local');
+        $export = $this->prepare('export_contacts', ['group' => $this->group->name])->assertCreated()->json('proposal');
+        $this->confirm($export)->assertJsonPath('state', 'completed');
+        $download = $this->url('files.download', [\App\Models\AssistantFile::query()->sole()->uid]);
+        $this->get($download)->assertOk();
+
         $action = $this->prepare('delete_contacts', ['group' => $this->group->name])->assertCreated()->json('proposal');
         DB::table('workspace_membership_locations')->where('business_location_id', $second->id)->delete();
+        $this->get($download)->assertNotFound();
 
         $this->assertNotSame('completed', $this->confirm($action)->json('state'));
         $this->assertSame(1, Contacts::query()->where('business_id', $this->business->id)->count());

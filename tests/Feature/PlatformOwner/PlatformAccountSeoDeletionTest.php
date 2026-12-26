@@ -25,7 +25,7 @@ class PlatformAccountSeoDeletionTest extends TestCase
     use RefreshDatabase;
     use PlatformOwnerFixtures;
 
-    private const BUSINESS_DATA = ['agency_seo_keyword_metrics', 'agency_seo_gbp_audits', 'agency_seo_site_changes', 'seo_google_metrics', 'seo_google_properties'];
+    private const BUSINESS_DATA = ['gbp_change_notices', 'agency_seo_keyword_metrics', 'agency_seo_gbp_audits', 'agency_seo_site_changes', 'seo_google_metrics', 'seo_google_properties'];
 
     private User $admin;
 
@@ -58,6 +58,8 @@ class PlatformAccountSeoDeletionTest extends TestCase
     /** One row in each of the Business's own SEO tables. */
     private function seedBusinessData(int $businessId): void
     {
+        DB::table('gbp_change_notices')->insert(['business_id' => $businessId, 'ref' => 'item:'.$businessId,
+            'summary' => 'Published', 'occurred_at' => now()]);
         DB::table('agency_seo_keyword_metrics')->insert(['business_id' => $businessId, 'phrase' => 'photo booth', 'location_code' => 2124, 'volume' => 90, 'fetched_at' => now()]);
         DB::table('agency_seo_gbp_audits')->insert(['business_id' => $businessId, 'business_google_location_id' => 1, 'data' => '{"phone":"416-555-0100"}', 'fetched_at' => now()]);
         DB::table('agency_seo_site_changes')->insert(['uid' => (string) Str::uuid(), 'business_id' => $businessId, 'site_key' => 'snap-' . $businessId, 'path' => '/',

@@ -8,7 +8,7 @@ class AssistantFile extends Model
 {
     protected $guarded = ['id'];
 
-    protected $casts = ['headers' => 'array', 'expires_at' => 'datetime'];
+    protected $casts = ['export_contact_ids' => 'array', 'headers' => 'array', 'expires_at' => 'datetime'];
 
-    protected $hidden = ['path'];
+    protected $hidden = ['path', 'export_contact_ids'];
 }

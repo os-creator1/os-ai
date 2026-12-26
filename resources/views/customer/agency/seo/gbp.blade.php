@@ -90,6 +90,7 @@
             </div>
         @endif
     </form>
+    {{ $shown->links() }}
 
     <div class="card">
         <div class="ch"><h2>Publishing calendar</h2></div>

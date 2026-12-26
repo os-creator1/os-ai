@@ -352,17 +352,16 @@ AI rewriting and map scans are the existing paid, separately authorized features
 | 100 | 4,307 / 2.1 s | 5,041 / 1.8 s | 3 runs |
 | 250 | 10,760 / 4.7 s (2 runs) | 12,541 / 4.8 s | 7 runs |
 
-Real Google calls add network time: a publishing run stops after 60 seconds and takes up to 200 profiles in turn, so
-a large backlog drains over several 10-minute runs. The profiles screen is about 50 queries a client and is not
-paginated; beyond roughly 100 clients on a remote database it will feel slow.
+These figures predate the integration changes. The default publishing window now admits new sends for 30 seconds
+across up to 200 profiles, leaving time for a token refresh and three photo requests before worker shutdown.
+The profiles table shows 25 clients per page. Counts and filters still evaluate the full agency, so large fleets can load slowly.
 
 ## 10. Merge order and shared files
 
 1. PR #888 (live domains). The earlier conflict in `ContentPublisher` is resolved on this side; with it present, post
    links use the live domain.
 2. PR #890, #891 and #893 merge cleanly with this branch in any order.
-3. This work. #888 adds `agency-seo:doctor`; when both are merged, add `$this->call('gbp:doctor');` at the end of its
-   `handle()` so one command covers both (its worker checks overlap the queue rows here and can stay).
+3. `agency-seo:doctor` includes the GBP report. Run `gbp:doctor` directly for its readiness exit code.
 
 Shared files edited here: `routes/customer.php`, `app/Console/Kernel.php`, the Agency SEO layout, planner, task
 runner, approvals, rulebook, content calendar, report PDF and delivery, and the GBP publishing classes.

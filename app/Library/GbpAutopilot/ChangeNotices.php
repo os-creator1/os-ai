@@ -47,8 +47,10 @@ final class ChangeNotices
     /** Called at the moment a profile write succeeds, so only real changes are reported and none is overwritten. */
     public static function record(int $agencyId, int $businessId, string $ref, string $summary): void
     {
-        GbpChangeNotice::query()->insertOrIgnore(['agency_workspace_id' => $agencyId, 'business_id' => $businessId, 'ref' => $ref,
-            'summary' => mb_substr($summary, 0, 190), 'occurred_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
+        app(AgencySeoContext::class)->whileServing($businessId, $agencyId, function () use ($agencyId, $businessId, $ref, $summary): void {
+            GbpChangeNotice::query()->insertOrIgnore(['agency_workspace_id' => $agencyId, 'business_id' => $businessId, 'ref' => $ref,
+                'summary' => mb_substr($summary, 0, 190), 'occurred_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
+        });
     }
 
     /** @return int newly published posts, photos and replies recorded. Safe to run any number of times. */
@@ -61,7 +63,9 @@ final class ChangeNotices
         }
         $added = 0;
         foreach ($rows as $row) {
-            $added += GbpChangeNotice::query()->insertOrIgnore($row + ['created_at' => now(), 'updated_at' => now()]);
+            app(AgencySeoContext::class)->whileServing((int) $row['business_id'], null, function () use ($row, &$added): void {
+                $added += GbpChangeNotice::query()->insertOrIgnore($row + ['created_at' => now(), 'updated_at' => now()]);
+            });
         }
 
         return $added;

@@ -273,6 +273,10 @@ trait CreatesCustomerContextFixtures
         $user->email_verified_at = now();
         $user->save();
 
+        // Match a signed-in account. Explicit database restrictions must survive sign-in.
+        Customer::query()->whereKey($customer->id)->whereNull('permissions')->update([
+            'permissions' => json_encode(array_merge(['access_backend'], $permissions ?? $this->allCustomerPermissions())),
+        ]);
         $this->withSession(['permissions' => collect(array_merge(['access_backend'], $permissions ?? $this->allCustomerPermissions()))]);
         $this->actingAs($user);
     }

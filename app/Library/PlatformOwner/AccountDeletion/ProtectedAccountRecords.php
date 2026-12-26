@@ -146,6 +146,7 @@ final class ProtectedAccountRecords
             // rows that describe it; see ownedPredicates() for what is kept.
             'agency_seo_authorizations' => ['agency_workspace_id' => 'workspaces', 'business_id' => 'businesses'],
             'agency_seo_spend' => ['agency_workspace_id' => 'workspaces', 'business_id' => 'businesses'],
+            'gbp_change_notices' => ['agency_workspace_id' => 'workspaces', 'business_id' => 'businesses'],
             'agency_seo_contents' => ['agency_workspace_id' => 'workspaces', 'business_id' => 'businesses'],
             // The Business's own data: cached provider results and the changes
             // published to its hosted site.

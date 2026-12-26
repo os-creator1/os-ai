@@ -65,6 +65,38 @@ class TemporaryGrants
             ->where('kind', self::COMPLIMENTARY)->exists();
     }
 
+    /** A permanent web save can be a no-op to the entitlement manager. Retire only
+     * the matching part of any temporary grant, even when no transition was emitted.
+     */
+    public function savePermanent(Workspace $workspace, ?PlatformFeature $feature, int $actor, string $reason, \Closure $save): void
+    {
+        DB::transaction(function () use ($workspace, $feature, $actor, $reason, $save): void {
+            $grants = OwnerTemporaryGrant::query()->where('workspace_id', $workspace->id)
+                ->where('kind', $feature === null ? self::COMPLIMENTARY : self::OVERRIDES)
+                ->where('status', OwnerTemporaryGrant::ACTIVE)->orderBy('id')->lockForUpdate()->get();
+            $save();
+            foreach ($grants as $grant) {
+                $changes = $grant->changes;
+                if ($feature !== null) {
+                    if (! isset($changes['features'][$feature->value])) {
+                        continue;
+                    }
+                    unset($changes['features'][$feature->value]);
+                }
+                $key = $feature?->value ?? 'complimentary';
+                $notes = array_replace($grant->end_notes ?? [], [$key => 'superseded by permanent web save']);
+                if ($feature === null || empty($changes['features'])) {
+                    $grant->forceFill(['status' => OwnerTemporaryGrant::REVOKED, 'ended_at' => now()]);
+                } else {
+                    $grant->changes = $changes;
+                }
+                $grant->forceFill(['end_notes' => $notes])->save();
+                $this->audit->record($actor, 'owner_app.grant_superseded', 'workspace', $workspace->uid,
+                    'Permanent access saved for ' . $key, $reason, ['grant' => $grant->uid, 'key' => $key]);
+            }
+        }, 3);
+    }
+
     /** Ends one active grant. Returns false if it was already ended. */
     public function end(OwnerTemporaryGrant $grant, string $status, ?int $actorId = null): bool
     {
@@ -89,7 +121,7 @@ class TemporaryGrants
                 ? $this->endComplimentary($workspace, $locked->changes, $actor)
                 : $this->endOverrides($workspace, $locked->changes, $actor);
 
-            $locked->forceFill(['status' => $status, 'ended_at' => now(), 'end_notes' => $notes])->save();
+            $locked->forceFill(['status' => $status, 'ended_at' => now(), 'end_notes' => array_replace($locked->end_notes ?? [], $notes)])->save();
             $this->audit->record($actor, 'owner_app.grant_' . $status, 'workspace', $workspace->uid,
                 'Temporary access ' . $status . ': ' . $locked->label, $locked->reason, ['grant' => $locked->uid, 'result' => $notes]);
 
