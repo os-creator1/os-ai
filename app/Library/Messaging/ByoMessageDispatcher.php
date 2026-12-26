@@ -58,6 +58,10 @@ class ByoMessageDispatcher
     ): OutboundMessageResult {
         \App\Library\NicheBlueprint\Safety\BlueprintSafetyGuard::check('sms_send');
 
+        if (\App\Library\PlatformOwner\ServiceSwitches::blocked((int) $business->workspace_id, \App\Library\PlatformOwner\ServiceSwitches::SMS)) {
+            throw new ByoSenderNotReadyException('sms_off', 'SMS is switched off for this account.');
+        }
+
         // Ownership, re-proven here and not trusted from the caller: the channel
         // must be this Business's own agency's, and the Business that agency's
         // own sole Business.

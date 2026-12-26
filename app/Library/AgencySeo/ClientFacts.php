@@ -32,7 +32,31 @@ final class ClientFacts
     ) {}
 
     /** @return array<string, mixed> */
+    /** @var array<int, array<string, mixed>>|null */
+    private static ?array $memo = null;
+
+    /** Within $work each business is gathered once: the profiles screen asks several times per client. */
+    public static function once(\Closure $work): mixed
+    {
+        $outer = self::$memo;
+        self::$memo ??= [];
+        try {
+            return $work();
+        } finally {
+            self::$memo = $outer;
+        }
+    }
+
     public function gather(Business $business, ?Carbon $now = null): array
+    {
+        if ($now !== null || self::$memo === null) {
+            return $this->collect($business, $now);
+        }
+
+        return self::$memo[(int) $business->id] ??= $this->collect($business, null);
+    }
+
+    private function collect(Business $business, ?Carbon $now): array
     {
         $now ??= now();
         $id = (int) $business->id;
@@ -47,7 +71,7 @@ final class ClientFacts
         $published = $website && $website->status === WebsiteStatus::Published && $website->published_revision_id
             ? $this->content->forRevision((int) $website->id, (int) $website->published_revision_id) : null;
         $sites = $this->staticSites($business);
-        $external = trim((string) $business->website_url) !== '' ? trim((string) $business->website_url) : null;
+        $external = self::siteUrl($business, $sites);
         $type = $sites !== [] ? 'static' : ($published !== null ? 'builder' : ($external !== null ? 'external' : 'none'));
 
         $connection = DB::table('business_google_connections')->where('business_id', $id)
@@ -72,7 +96,7 @@ final class ClientFacts
                 'industry' => $business->industry?->value,
                 'description' => trim((string) $business->description) ?: null,
                 'phone' => trim((string) $business->phone) ?: null,
-                'website_url' => $external,
+                'website_url' => trim((string) $business->website_url) ?: null,
             ],
             'services' => $services,
             'locations' => $locations->map(fn ($l): array => [
@@ -133,10 +157,36 @@ final class ClientFacts
             'geo_weak' => \App\Library\AgencySeo\GeoTrends::weakAreas($id),
             'citations_wrong' => DB::table('seo_citations')->where('business_id', $id)->where('status', 'needs_correction')->count(),
             'gbp_drafts' => DB::table('gbp_publish_items')->where('business_id', $id)->where('status', 'draft')
-                ->orderBy('id')->limit(20)->get(['uid', 'kind', 'body', 'review_rating', 'review_excerpt', 'website_asset_id', 'cta_type', 'cta_url'])->map(fn ($r) => (array) $r)->all(),
+                ->orderBy('id')->limit(20)->get(['uid', 'kind', 'body', 'review_rating', 'review_excerpt', 'website_asset_id', 'cta_type', 'cta_url', 'topic_type', 'event', 'failure_reason'])->map(fn ($r) => (array) $r)->all(),
             'article_drafts' => \App\Models\WebsiteArticle::query()->where('business_id', $id)->where('status', 'draft')->where('source', 'ai_draft')
                 ->orderBy('id')->limit(5)->get()->map(fn ($a) => ['uid' => $a->uid, 'title' => $a->title, 'slug' => $a->slug, 'fingerprint' => ArticleFingerprint::of($a)])->all(),
         ];
+    }
+
+    /**
+     * The address of the client's site: the builder website's active primary domain (the address visitors actually see),
+     * else the recorded website, else the domain of the hosted static site that belongs to it. Null when none is live.
+     *
+     * @param  list<string>|null  $sites  static site keys, when already known
+     */
+    public static function siteUrl(Business $business, ?array $sites = null): ?string
+    {
+        $domain = Website::query()->where('business_id', $business->id)->orderByDesc('published_revision_id')->orderBy('id')->first()
+            ?->activePrimaryDomain()?->domain;
+        if (is_string($domain) && $domain !== '') {
+            return 'https://'.$domain;
+        }
+        if (trim((string) $business->website_url) !== '') {
+            return trim((string) $business->website_url);
+        }
+        foreach ($sites ?? app(self::class)->staticSites($business) as $key) {
+            $host = trim((string) (((array) config('site_leads.sites.'.$key.'.hosts'))[0] ?? ''));
+            if ($host !== '') {
+                return 'https://'.$host;
+            }
+        }
+
+        return null;
     }
 
     /** @return list<string> keys of the hosted static sites that resolve to exactly this Business */

@@ -69,6 +69,10 @@
             </x-card>
         @endif
 
+        @if(config('business_insights.enabled'))
+            <div class="mb-1"><a href="{{ route('customer.workspaces.agency-insights.index', $agencyWorkspace->uid) }}" data-role="agency-insights-link">Which clients need attention?</a></div>
+        @endif
+
         <x-card title="Managed clients">
             @php
                 $stateLabels = ['setup' => 'Waiting for setup', 'active' => 'Active business', 'inactive' => 'Inactive business'];

@@ -129,13 +129,13 @@ enum WorkspaceMemberModule: string
     public function growthDomains(): array
     {
         return match ($this) {
-            self::Crm => ['crm'],
-            self::Conversations => ['conversations'],
-            self::Calendar => ['booking'],
-            self::Automations => ['automations'],
-            self::Website => ['website'],
-            self::Seo => ['seo', 'citations', 'reviews', 'rank'],
-            self::Ads => ['ads'],
+            self::Crm => ['crm', 'leads', 'events'],
+            self::Conversations => ['conversations', 'responses', 'outreach'],
+            self::Calendar => ['booking', 'schedule'],
+            self::Automations => ['automations', 'workflows', 'outreach'],
+            self::Website => ['website', 'traffic'],
+            self::Seo => ['seo', 'citations', 'reviews', 'rank', 'profile', 'feedback', 'market'],
+            self::Ads => ['ads', 'adspend'],
             default => [],
         };
     }

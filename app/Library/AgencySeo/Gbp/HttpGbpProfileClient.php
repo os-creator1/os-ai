@@ -46,6 +46,38 @@ final class HttpGbpProfileClient implements GbpProfileClient
         $this->call(fn () => $this->http($accessToken)->delete(self::ACTIONS.$name));
     }
 
+    public function updateAttributes(string $accessToken, string $location, array $values): void
+    {
+        foreach (array_keys($values) as $name) {
+            if (preg_match('#^attributes/[\w:.\-]+$#D', (string) $name) !== 1) {
+                throw new GbpProfileError('That attribute is not valid.', true);
+            }
+        }
+        $path = self::INFO.$this->location($location).'/attributes';
+        $body = ['name' => $this->location($location).'/attributes',
+            'attributes' => array_values(array_map(fn (string $name, bool $v): array => ['name' => $name, 'values' => [$v]], array_keys($values), $values))];
+        $this->call(fn () => $this->http($accessToken)->patch($path.'?attributeMask='.rawurlencode(implode(',', array_keys($values))), $body));
+    }
+
+    public function updateActionLink(string $accessToken, string $name, string $uri): void
+    {
+        if (preg_match('#^locations/\d+/placeActionLinks/[\w\-]+$#D', $name) !== 1) {
+            throw new GbpProfileError('That appointment link is not valid.', true);
+        }
+        $this->call(fn () => $this->http($accessToken)->patch(self::ACTIONS.$name.'?updateMask=uri', ['uri' => $uri]));
+    }
+
+    public function reviewSummary(string $accessToken, string $parent): array
+    {
+        if (preg_match('#^accounts/[\w\-]+/locations/\d+$#D', $parent) !== 1) {
+            throw new GbpProfileError('That location is not valid.', true);
+        }
+        $page = $this->call(fn () => $this->http($accessToken)->get(self::V4.$parent.'/reviews', ['pageSize' => 1]));
+
+        return ['count' => is_numeric($page['totalReviewCount'] ?? null) ? (int) $page['totalReviewCount'] : null,
+            'average' => is_numeric($page['averageRating'] ?? null) ? round((float) $page['averageRating'], 2) : null];
+    }
+
     public function media(string $accessToken, string $parent): array
     {
         if (preg_match('#^accounts/\d+/locations/\d+$#D', $parent) !== 1) {
@@ -55,7 +87,22 @@ final class HttpGbpProfileClient implements GbpProfileClient
         $dates = array_column($body['mediaItems'] ?? [], 'createTime');
         rsort($dates);
 
-        return ['count' => (int) ($body['totalMediaItemCount'] ?? count($body['mediaItems'] ?? [])), 'newest' => $dates[0] ?? null];
+        return ['count' => (int) ($body['totalMediaItemCount'] ?? count($body['mediaItems'] ?? [])), 'newest' => $dates[0] ?? null,
+            'categories' => array_values(array_unique(array_filter(array_map(fn ($m) => $m['locationAssociation']['category'] ?? null, $body['mediaItems'] ?? []))))];
+    }
+
+    public function attributes(string $accessToken, string $location): array
+    {
+        $available = $this->call(fn () => $this->http($accessToken)->get(self::INFO.'attributes', ['parent' => $this->location($location), 'pageSize' => 200]))['attributeMetadata'] ?? [];
+        $set = $this->call(fn () => $this->http($accessToken)->get(self::INFO.$this->location($location).'/attributes'))['attributes'] ?? [];
+
+        return [
+            'available' => array_values(array_map(fn ($a): array => ['name' => (string) ($a['parent'] ?? ''), 'label' => (string) ($a['displayName'] ?? '')],
+                array_filter($available, fn ($a) => ($a['valueType'] ?? '') === 'BOOL' && ! ($a['deprecated'] ?? false)))),
+            'set' => array_values(array_map(fn ($a): string => (string) ($a['name'] ?? ''), $set)),
+            'values' => array_column(array_values(array_filter(array_map(fn ($a): ?array => is_bool($a['values'][0] ?? null)
+                ? ['name' => (string) ($a['name'] ?? ''), 'value' => $a['values'][0]] : null, $set))), 'value', 'name'),
+        ];
     }
 
     public function category(string $accessToken, string $displayName, string $regionCode): ?string

@@ -45,6 +45,25 @@ final class OpenAiCompletionClient implements AiCompletionClient
         return $requested !== null && $requested > 0 ? min($requested, self::PROVIDER_TIMEOUT_SECONDS) : self::PROVIDER_TIMEOUT_SECONDS;
     }
 
+    /**
+     * The output bound in the shape the model accepts. GPT-5.1 and later reject `max_tokens`, and reason by default:
+     * `none` keeps the whole bound for the answer these short drafting routes ask for.
+     *
+     * @return array<string, int|string>
+     */
+    public static function outputLimit(string $model, int $maxOutputTokens): array
+    {
+        return preg_match('/^gpt-(5\.\d|[6-9])/', $model) === 1
+            ? ['max_completion_tokens' => $maxOutputTokens, 'reasoning_effort' => 'none']
+            : ['max_tokens' => $maxOutputTokens];
+    }
+
+    /** The date OpenAI has announced it shuts this model down (its deprecations page, read 2026-12-24), else null. */
+    public static function retiresOn(string $model): ?string
+    {
+        return preg_match('/^gpt-4(o|o-mini|\.1|\.1-mini)(-\d{4}-\d{2}-\d{2})?$/', $model) === 1 ? '2027-01-14' : null;
+    }
+
     public function complete(AiCompletionRequest $request): AiCompletionResult
     {
         if (! config('services.openai.active') || empty(config('services.openai.api_key'))) {
@@ -60,8 +79,7 @@ final class OpenAiCompletionClient implements AiCompletionClient
             $payload = [
                 'model' => $request->model,
                 'messages' => $request->messages,
-                'max_tokens' => $request->maxOutputTokens,
-            ];
+            ] + self::outputLimit($request->model, $request->maxOutputTokens);
 
             if ($request->jsonMode) {
                 $payload['response_format'] = ['type' => 'json_object'];

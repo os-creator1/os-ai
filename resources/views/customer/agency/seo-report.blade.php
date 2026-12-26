@@ -130,6 +130,10 @@
             </section>
         @endif
 
+        @if(! empty($gbp))
+            @include('customer.agency._report-google', ['gbp' => $gbp])
+        @endif
+
         <section aria-labelledby="next-heading">
             <h2 id="next-heading">Next month</h2>
             @if(! empty($report['strategy']))

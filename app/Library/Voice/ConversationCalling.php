@@ -30,6 +30,10 @@ final class ConversationCalling
      */
     public function unavailableReason(Business $business): ?string
     {
+        if (\App\Library\PlatformOwner\ServiceSwitches::blocked((int) $business->workspace_id, \App\Library\PlatformOwner\ServiceSwitches::CALLING)) {
+            return 'Calling is switched off for this account.';
+        }
+
         // A Business on its Agency's own Telnyx account is judged by THAT account's setup, never the platform's Telnyx settings
         // (and, being selected, never silently by them either): the reason names the exact missing voice step.
         if (\App\Library\Voice\Byo\AgencyByoVoice::selectedChannel($business) !== null) {

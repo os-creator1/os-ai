@@ -59,6 +59,7 @@ class AgencySeoBoardController extends Controller
             'business' => $business,
             'month' => $month->format('Y-m'),
             'report' => $this->report->build($agency, $business, $month, $row['actions'] ?? []),
+            'gbp' => app(\App\Library\GbpAutopilot\Performance::class)->section($agency, $business, $month),
         ]);
     }
 
@@ -76,14 +77,32 @@ class AgencySeoBoardController extends Controller
 
         $approved = 0;
         $refused = 0;
+        $manual = 0;
+        $disabled = 0;
+        $context = app(\App\Library\AgencySeo\AgencySeoContext::class);
         $byBusiness = GbpPublishItem::query()->whereIn('uid', array_values($input['items']))
             ->where('status', GbpPublishItem::STATUS_DRAFT)->get(['uid', 'business_id'])->groupBy('business_id');
 
         foreach ($this->board->businesses($agency) as $business) {
             $uids = $byBusiness->get($business->id)?->pluck('uid')->all() ?? [];
 
+            // Manual mode means nothing is sent for this client, from any screen.
             if ($uids === []) {
                 continue;
+            }
+            if (\App\Library\GbpAutopilot\GbpSettings::mode((int) $agency->id, (int) $business->id) === \App\Library\GbpAutopilot\GbpSettings::MANUAL) {
+                $manual += count($uids);
+
+                continue;
+            }
+            // A kind switched off by a permission would only sit in the queue, so say so instead.
+            $blocked = array_filter(['review_reply' => $context->decision((int) $agency->id, (int) $business->id, 'review_reply'),
+                'gbp_post' => $context->decision((int) $agency->id, (int) $business->id, 'gbp_post')], fn (string $d): bool => $d === \App\Library\AgencySeo\Permissions::DISABLED);
+            if ($blocked !== []) {
+                $allowed = GbpPublishItem::query()->whereIn('uid', $uids)->get(['uid', 'kind'])
+                    ->reject(fn (GbpPublishItem $i): bool => isset($blocked[$i->kind === GbpPublishItem::KIND_REVIEW_REPLY ? 'review_reply' : 'gbp_post']))->pluck('uid')->all();
+                $disabled += count($uids) - count($allowed);
+                $uids = $allowed;
             }
 
             $result = $this->publisher->approve(Auth::user(), $business, $uids);
@@ -92,6 +111,12 @@ class AgencySeoBoardController extends Controller
         }
 
         $message = $approved === 1 ? '1 item approved.' : $approved . ' items approved.';
+        if ($manual > 0) {
+            $message .= ' ' . $manual . ' left as drafts: that client is in Manual mode.';
+        }
+        if ($disabled > 0) {
+            $message .= ' ' . $disabled . ' left as drafts: that kind of publishing is switched off for the client.';
+        }
         if ($refused > 0) {
             $message .= ' ' . $refused . ' could not be approved: the text is empty or too long for Google.';
         }

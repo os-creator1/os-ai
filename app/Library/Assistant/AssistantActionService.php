@@ -51,7 +51,7 @@ final class AssistantActionService
     }
 
     /** @return array{state: string, proposal: AssistantActionProposal, message: ?string, url: ?string, transitioned: bool} */
-    public function approve(AssistantContext $context, string $uid): array
+    public function approve(AssistantContext $context, string $uid, ?string $password = null): array
     {
         $proposal = $this->find($context, $uid);
 
@@ -59,7 +59,7 @@ final class AssistantActionService
             abort(404);
         }
 
-        $claim = $this->claimForExecution($context, $proposal);
+        $claim = $this->claimForExecution($context, $proposal, $password);
 
         if ($claim['kind'] !== 'claimed') {
             return $this->view($claim['kind'] === 'replay' ? 'replayed' : ($claim['kind'] === 'busy' ? 'busy' : $claim['proposal']->status), $claim['proposal'], $claim['transitioned']);
@@ -68,17 +68,41 @@ final class AssistantActionService
         return $this->executeClaimed($context, $claim['proposal'], $claim['token'], $claim['fence']);
     }
 
+    /** Access-granting actions need the person's password again. Checked before anything is claimed or run. */
+    private function assertStepUp(AssistantContext $context, AssistantActionProposal $proposal, ?string $password): void
+    {
+        if (! $this->tools->action($proposal->tool_key) instanceof RequiresStepUp) {
+            return;
+        }
+
+        $key = 'grove-stepup:' . $context->user->id;
+        $limited = \Illuminate\Support\Facades\RateLimiter::tooManyAttempts($key, 5);
+
+        if (! $limited && $password !== null && $password !== '' && \Illuminate\Support\Facades\Hash::check($password, (string) $context->user->password)) {
+            \Illuminate\Support\Facades\RateLimiter::clear($key);
+
+            return;
+        }
+
+        if ($password !== null && $password !== '') {
+            \Illuminate\Support\Facades\RateLimiter::hit($key, 300);
+        }
+
+        abort(response()->json(['state' => 'step_up_required', 'error' => ['code' => 'step_up_required', 'retryable' => true,
+            'message' => $limited ? 'Too many incorrect attempts. Try again in a few minutes.' : 'Enter your password to confirm this.']], 403));
+    }
+
     /**
      * Phase 1 — revalidate, then take (or refuse) the lease. Public so the protocol can be exercised step by step.
      *
      * @return array{kind: string, proposal: AssistantActionProposal, token: ?string, fence: ?int, transitioned: bool}
      */
-    public function claimForExecution(AssistantContext $context, AssistantActionProposal $proposal): array
+    public function claimForExecution(AssistantContext $context, AssistantActionProposal $proposal, ?string $password = null): array
     {
         $tool = $this->tools->action($proposal->tool_key);
 
         try {
-            return DB::transaction(function () use ($proposal, $context, $tool): array {
+            return DB::transaction(function () use ($proposal, $context, $tool, $password): array {
                 $locked = AssistantActionProposal::query()->whereKey($proposal->id)->lockForUpdate()->first();
                 $out = fn (string $kind, bool $changed = false, ?string $token = null, ?int $fence = null): array => ['kind' => $kind, 'proposal' => $locked, 'token' => $token, 'fence' => $fence, 'transitioned' => $changed];
 
@@ -96,7 +120,7 @@ final class AssistantActionService
                     return $out('busy');
                 }
 
-                if ($locked->status === AssistantActionProposal::FAILED && $locked->attempts >= self::MAX_ATTEMPTS) {
+                if ($locked->status === AssistantActionProposal::FAILED && ! $locked->mayRetry()) {
                     return $out('final');
                 }
 
@@ -114,6 +138,9 @@ final class AssistantActionService
 
                     return $out('final', true);
                 }
+
+                // Only an action that could otherwise run asks for the password.
+                $this->assertStepUp($context, $locked, $password);
 
                 $token = (string) Str::uuid();
                 $fence = (int) $locked->fence + 1;
@@ -163,6 +190,34 @@ final class AssistantActionService
                 $row->forceFill(['lease_expires_at' => now()->addSeconds(max(5, (int) config('assistant.action_lease_seconds')))])->save();
 
                 $outcome = $tool->execute($context, $row->params + ['_proposal_uid' => $row->uid]);
+                if ($outcome->afterCommit !== null) {
+                    // Reserve the operation before contacting the provider. A crash after commit must
+                    // never appear successful or let a second confirmation send the message again.
+                    $row->forceFill([
+                        'status' => AssistantActionProposal::FAILED, 'failure_code' => 'delivery_unconfirmed',
+                        'lease_token' => null, 'lease_expires_at' => null,
+                        'result' => ['ok' => false, 'message' => $outcome->message, 'url' => $outcome->url, 'details' => []],
+                    ])->save();
+                    DB::afterCommit(function () use ($outcome, $row, $context, $fence): void {
+                        [$sent, $message] = ($outcome->afterCommit)();
+                        DB::transaction(function () use ($sent, $message, $row, $context, $fence): void {
+                            $current = AssistantActionProposal::query()->whereKey($row->id)->lockForUpdate()->first();
+                            if (! $current || $current->status !== AssistantActionProposal::FAILED
+                                || $current->failure_code !== 'delivery_unconfirmed' || (int) $current->fence !== $fence) {
+                                return;
+                            }
+                            $current->forceFill([
+                                'status' => $sent ? AssistantActionProposal::COMPLETED : AssistantActionProposal::FAILED,
+                                'failure_code' => $sent ? null : 'delivery_failed',
+                                'executed_at' => $sent ? now() : null,
+                                'result' => array_replace($current->result, ['ok' => $sent, 'message' => $message]),
+                            ])->save();
+                            $this->audit($current, $sent ? 'executed' : 'failed', $context, ['message' => $message, 'fence' => $fence]);
+                        });
+                    });
+
+                    return;
+                }
                 $handoff = $tool->mode() === ActionTool::MODE_HANDOFF;
 
                 $row->forceFill([
@@ -224,8 +279,12 @@ final class AssistantActionService
             return ['view_as_client', "Ask MotionGrove can't make changes while you're viewing as a client, so nothing was done. Switch back to your own account and ask again."];
         }
 
-        if ($tool === null || ! $tool->available($context)) {
+        if ($tool === null || ! $this->tools->permits($context, $proposal->tool_key)) {
             return ['authorization_changed', "You no longer have access to do this, so nothing was changed."];
+        }
+
+        if (! ConfirmationBinding::intact($proposal)) {
+            return ['binding_changed', 'This no longer matches what you were shown, so nothing was done. Ask me again.'];
         }
 
         try {

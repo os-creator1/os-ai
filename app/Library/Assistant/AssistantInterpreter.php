@@ -176,6 +176,9 @@ final class AssistantInterpreter
 
                 case 'propose':
                     return $this->propose($context, $conversation, $userMessage, $parsed);
+
+                case 'plan':
+                    return app(\App\Library\Assistant\Plans\ActionPlanner::class)->start($context, $conversation, $userMessage, is_array($parsed['steps'] ?? null) ? $parsed['steps'] : [], $this->clip((string) ($parsed['message'] ?? '')));
             }
         }
 
@@ -189,7 +192,7 @@ final class AssistantInterpreter
         $tool = $this->tools->read($key);
 
         // Unregistered, or registered but not this actor's: indistinguishable, and never run.
-        if ($tool === null || ! $tool->available($context)) {
+        if ($tool === null || ! $this->tools->offers($context, $key)) {
             return ToolResult::unavailable($key !== '' ? $key : 'unknown', 'That information is not available to you (your plan or role does not include it), so it cannot be used.');
         }
 
@@ -201,6 +204,10 @@ final class AssistantInterpreter
 
         try {
             return $tool->read($context, $args);
+        } catch (AssistantMissingInformation $e) {
+            return ToolResult::unavailable($key, implode(' ', $e->questions));
+        } catch (AssistantActionRefused $e) {
+            return ToolResult::unavailable($key, $e->getMessage());
         } catch (Throwable $e) {
             report($e);
 
@@ -251,7 +258,7 @@ final class AssistantInterpreter
         $key = is_string($parsed['tool'] ?? null) ? $parsed['tool'] : '';
         $tool = $this->tools->action($key);
 
-        if (! $tool instanceof ActionTool || ! $tool->available($context)) {
+        if (! $tool instanceof ActionTool || ! $this->tools->offers($context, $key)) {
             return new AssistantTurn(
                 AssistantTurn::UNSUPPORTED,
                 "I can't do that for you from here right now. It may not be part of your plan or role, or something it needs — such as a location — isn't set up yet. Nothing was changed.",
@@ -308,8 +315,13 @@ final class AssistantInterpreter
         $facts = [];
         $links = [];
         $limits = [];
+        $blocks = [];
 
         foreach ($results as $r) {
+            foreach ($r->blocks as $b) {
+                $blocks[hash('sha256', (string) json_encode($b))] = $b;
+            }
+
             foreach ($r->facts as $f) {
                 $facts[$f['label']] = $f;
             }
@@ -327,6 +339,7 @@ final class AssistantInterpreter
             'facts' => array_slice(array_values($facts), 0, 8),
             'links' => array_slice(array_values($links), 0, 5),
             'limitations' => array_slice(array_values($limits), 0, 4),
+            'blocks' => array_slice(array_values($blocks), 0, 4),
         ];
     }
 
@@ -363,7 +376,7 @@ final class AssistantInterpreter
     {
         $data = json_decode(trim($content), true);
 
-        if (! is_array($data) || ! in_array($data['action'] ?? null, ['call_tools', 'answer', 'ask_user', 'propose', 'unsupported'], true)) {
+        if (! is_array($data) || ! in_array($data['action'] ?? null, ['call_tools', 'answer', 'ask_user', 'propose', 'plan', 'unsupported'], true)) {
             return null;
         }
 

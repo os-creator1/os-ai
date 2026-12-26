@@ -1147,6 +1147,7 @@ class ChatBoxSecurityTest extends TestCase
         ]);
 
         $this->assertSame('success', $response->getData()->status);
+        $this->assertSame($fx['business']->id, $stub->switchBusinessId, 'The service switch is judged on the thread the reply joins.');
         $this->assertSame(1, ChatBox::query()->count(), 'The auto-reply joins the thread the inbound message opened.');
         $this->assertSame(2, ChatBoxMessage::where('box_id', $inbound->id)->count());
     }

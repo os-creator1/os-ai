@@ -15,6 +15,12 @@
 
 <form class="card" method="GET" action="{{ route('customer.workspaces.agency.seo.presets', [$agencyWorkspace->uid]) }}">
     <div class="ch"><h2>Assign to clients</h2></div>
+    @if($clients->isNotEmpty())
+        <div class="pad note">
+            <a href="{{ route('customer.workspaces.agency.seo.presets', [$agencyWorkspace->uid, 'all' => 1]) }}" data-select-all>Select all {{ $clients->count() }}</a>
+            · <a href="{{ route('customer.workspaces.agency.seo.presets', [$agencyWorkspace->uid]) }}">Clear</a>
+        </div>
+    @endif
     <div class="list">
         @forelse($clients as $row)
             @php $c = $assigned->get($row['business']->id); @endphp

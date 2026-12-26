@@ -2,6 +2,8 @@
 
 namespace App\Library\Assistant\Tools;
 
+use App\Library\Assistant\Capability\CapabilityDefinition;
+use App\Library\Assistant\Capability\Risk;
 use App\Library\Assistant\AssistantContext;
 use App\Library\Assistant\AssistantHandles;
 use App\Library\Assistant\ToolResult;
@@ -23,6 +25,11 @@ final class WaitingMessageTool implements ReadTool
     public function key(): string
     {
         return 'waiting_message';
+    }
+
+    public function definition(): CapabilityDefinition
+    {
+        return new CapabilityDefinition('Read a waiting message', 'conversations', Risk::Read, ['chat_box'], ['conversations']);
     }
 
     public function description(): string

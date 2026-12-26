@@ -63,6 +63,11 @@ class BusinessOnboardingController extends CustomerBaseController
 
         $resolved = $this->onboarding->resolveStep($onboarding, $requested);
 
+        // Optional (GUIDED_SETUP_AUTO_FOR_NEW): a brand-new signup opens guided setup, which offers the classic steps.
+        if ($step === null && $resolved === OnboardingStep::Business && app(\App\Library\GuidedSetup\SetupStatus::class)->startsAutomatically($request, $onboarding)) {
+            return redirect()->route('customer.guided-setup.index');
+        }
+
         // A requested step beyond what's allowed gets clamped by resolveStep(), and a
         // removed legacy step is mapped onto its current equivalent; redirecting to the
         // resolved step (rather than silently rendering it) is what stops route

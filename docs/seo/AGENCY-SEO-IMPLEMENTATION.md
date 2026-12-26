@@ -90,7 +90,7 @@ default for agency clients. Customers not managed by an agency keep their plan's
 ### 1. Google Cloud APIs
 
 Use the Cloud project already approved for Business Profile. Enable: My Business Account Management, My Business
-Business Information, My Business Place Actions, Business Profile Performance, Google My Business API (posts, photos,
+Business Information, My Business Place Actions, My Business Verifications, Business Profile Performance, Google My Business API (posts, photos,
 reviews; needs Google's Business Profile access approval), Google Search Console, Google Analytics Data and Google
 Analytics Admin.
 
@@ -134,6 +134,22 @@ AGENCY_SEO_GBP_WRITES_ENABLED=false     # true only after a test on one real pro
 GBP_PUBLISHING_ENABLED=false            # posts, photos, replies: same advice
 ```
 
+**OpenAI models retire on 2027-01-14.** `gpt-4o` and `gpt-4o-mini` are this app's defaults, so every AI feature (not
+only SEO) stops on that date unless the routes are moved. OpenAI's named replacement is `gpt-6-luna` ($0.10 input,
+$0.01 cached, $0.50 output per million tokens, read 2026-12-24). No call to it has been made from this app yet: set
+these, try one AI draft, and raise each route's `*_PRICE_VERSION` by one when you change it.
+
+```
+AI_ROUTE_<ROUTE>_MODEL=gpt-6-luna
+AI_ROUTE_<ROUTE>_INPUT_PRICE_MICROUSD_PER_MTOK=100000
+AI_ROUTE_<ROUTE>_CACHED_INPUT_PRICE_MICROUSD_PER_MTOK=10000
+AI_ROUTE_<ROUTE>_OUTPUT_PRICE_MICROUSD_PER_MTOK=500000
+AI_ROUTE_<ROUTE>_PRICE_VERSION=2
+```
+
+`<ROUTE>` is every route `php artisan agency-seo:doctor` lists. `OPENAI_MODEL` (the older chat setting) needs the same
+change.
+
 Do **not** set `SEO_RANK_COST_PER_PAGE_MICROS`; it no longer exists. Prices default to the list prices below.
 
 **Platform spending maximums.** Defaults: $25 a month per agency workspace, $10 a day and $150 a month for the whole
@@ -160,6 +176,9 @@ Planner hourly, sweep every 5 minutes, scans daily 04:40, rank checks hourly, re
 Manual: `php artisan agency-seo:run plan|sweep|reports|scans|deliver`.
 
 ### 7. Existing client onboarding
+
+`php artisan agency-seo:doctor` (read-only, prints no secrets, calls no provider) lists every setting, whether the
+queue and scheduler are moving, what each linked client still needs, and the monthly estimate for your client count.
 
 For each client:
 

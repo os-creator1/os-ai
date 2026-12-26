@@ -40,7 +40,7 @@ final class AssistantSuggestions
      */
     public function draftReplies(AssistantContext $context): ?array
     {
-        if (! $context->entitled('ai_coo_basic') || ! isset($this->tools->availableActions($context)['draft_reply'])) {
+        if (! $context->entitled('ai_coo_basic') || ! $this->tools->offers($context, 'draft_reply')) {
             return null;
         }
 
@@ -56,7 +56,7 @@ final class AssistantSuggestions
      */
     public function explainRecommendation(AssistantContext $context): ?array
     {
-        if (! $context->entitled('ai_coo_basic') || ! isset($this->tools->availableReads($context)['growth_recommendations'])) {
+        if (! $context->entitled('ai_coo_basic') || ! $this->tools->offers($context, 'growth_recommendations')) {
             return null;
         }
 
@@ -66,8 +66,6 @@ final class AssistantSuggestions
     /** @return array<int, array{key: string, label: string, available: bool, prompt: string}> */
     public function for(AssistantContext $context, bool $launching): array
     {
-        $reads = $this->tools->availableReads($context);
-        $actions = $this->tools->availableActions($context);
         // A chip that needs the model is offered only where the plan includes the assistant (`ai_coo_basic`); the
         // exact-phrase lookups and navigation chips are answered without one and are always offered.
         $modelEntitled = $context->entitled('ai_coo_basic');
@@ -77,7 +75,7 @@ final class AssistantSuggestions
             $available = false;
 
             foreach (explode('|', $chip['needs']) as $need) {
-                if (isset($reads[$need]) || isset($actions[$need])) {
+                if ($this->tools->offers($context, $need)) {
                     $available = true;
                 }
             }

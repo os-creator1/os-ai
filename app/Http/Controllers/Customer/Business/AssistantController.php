@@ -7,16 +7,13 @@ use App\Http\Controllers\Customer\Business\Concerns\ResolvesBusinessTenancy;
 use App\Library\Ai\AiAllowanceReader;
 use App\Library\Assistant\AssistantActionService;
 use App\Library\Assistant\AssistantContext;
+use App\Library\Assistant\AssistantContextFactory;
 use App\Library\Assistant\AssistantPresenter;
 use App\Library\Assistant\AssistantService;
-use App\Library\Dashboard\Home\HomeActionRouter;
-use App\Library\Dashboard\Home\HomeBookingReader;
-use App\Library\Navigation\CustomerShellComposer;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Gate;
 
 /**
  * Ask MotionGrove on Home — the conversation, and the approval of the actions it prepares.
@@ -31,9 +28,7 @@ class AssistantController extends Controller
     use ResolvesBusinessTenancy;
 
     public function __construct(
-        private readonly CustomerShellComposer $shell,
-        private readonly HomeActionRouter $router,
-        private readonly HomeBookingReader $booking,
+        private readonly AssistantContextFactory $contexts,
         private readonly AssistantService $assistant,
         private readonly AssistantActionService $actions,
         private readonly AssistantPresenter $presenter,
@@ -114,7 +109,7 @@ class AssistantController extends Controller
     public function approve(string $workspaceUid, string $businessUid, string $proposalUid): JsonResponse
     {
         $context = $this->context($workspaceUid, $businessUid);
-        $result = $this->actions->approve($context, $proposalUid);
+        $result = $this->actions->approve($context, $proposalUid, request()->string('password')->value() ?: null);
         $this->assistant->recordOutcome($context, $result);
 
         return $this->proposalResponse($context, $result);
@@ -146,27 +141,7 @@ class AssistantController extends Controller
 
         /** @var User $user */
         $user = Auth::user();
-        $customer = $this->shell->currentContext($user);
 
-        // The context must be THIS route's Business — never "whatever is selected".
-        abort_unless($customer->isBusinessFrame()
-            && $customer->selectedBusiness !== null
-            && $customer->selectedBusiness->uid === $businessUid
-            && $customer->frameWorkspace()?->uid === $workspaceUid, 404);
-
-        $entitlements = $this->shell->currentMenuEntitlements($customer);
-        $summary = $entitlements->allows('calendar') && Gate::forUser($user)->allows('access_backend')
-            ? $this->booking->summary($business, (int) $user->id)
-            : null;
-
-        return new AssistantContext(
-            $workspace,
-            $business,
-            $user,
-            $customer,
-            $entitlements,
-            $this->router->forActor($customer, $user, $entitlements, [$workspaceUid, $businessUid], $summary['firstLocationUid'] ?? null),
-            [$workspaceUid, $businessUid],
-        );
+        return $this->contexts->make($workspace, $business, $user);
     }
 }

@@ -91,7 +91,10 @@ final class ProtectedAccountRecords
      * foreign key (so the database neither blocks nor cascades them), and that
      * must be retained. If any exist for the account, it is closed, not erased.
      *
-     * @return array<string, array{0: string, 1: array<string, string>}> table => [label, column => root table]
+     * An optional third element narrows which of the account's rows are
+     * retained; the rest are not records worth keeping (see ownedPredicates()).
+     *
+     * @return array<string, array{0: string, 1: array<string, string>, 2?: callable(Builder): void}> table => [label, column => root table, predicate]
      */
     public static function retainedByReference(): array
     {
@@ -104,6 +107,20 @@ final class ProtectedAccountRecords
             'platform_account_notes' => ['Platform Owner account notes', ['workspace_id' => 'workspaces', 'business_id' => 'businesses']],
             'legal_acceptances' => ['Legal acceptance records', ['workspace_id' => 'workspaces']],
             'messaging_cost_reconciliations' => ['Messaging cost reconciliations', ['business_id' => 'businesses']],
+            'owner_platform_payments' => ['Subscription payment records', ['workspace_id' => 'workspaces']],
+            'voice_call_costs' => ['Call cost records', ['business_id' => 'businesses']],
+
+            // Agency SEO money. The PAYER is the Agency, so only the Agency's
+            // account retains it: deleting a client never erases, or is blocked
+            // by, what an Agency spent working on that client. A released
+            // reservation cost nothing and is not a record.
+            'agency_seo_spend' => ['Agency SEO spend records', ['agency_workspace_id' => 'workspaces'], self::seoChargedSpend()],
+            // An Agency that paid for map scans is not erasable: the cost is moved to its spend ledger before the
+            // scans are purged (AccountRecordGraph::keepScanSpend).
+            'agency_seo_geo_scans' => ['Agency map scan costs', ['agency_workspace_id' => 'workspaces'],
+                fn (Builder $q) => $q->whereRaw('coalesce(agency_seo_geo_scans.actual_micros, agency_seo_geo_scans.reserved_micros) > 0')],
+            // The Agency owner's approval for money that was then spent.
+            'agency_seo_authorizations' => ['Agency SEO spending approvals', ['agency_workspace_id' => 'workspaces'], self::seoUsedApproval()],
         ];
     }
 
@@ -125,14 +142,69 @@ final class ProtectedAccountRecords
             'business_voice_browser_credentials' => ['business_id' => 'businesses'],
             'chat_box_notes' => ['business_id' => 'businesses'],
             'free_tool_requests' => ['business_id' => 'businesses'],
+            // Agency SEO. Either side of the relationship going away takes the
+            // rows that describe it; see ownedPredicates() for what is kept.
+            'agency_seo_authorizations' => ['agency_workspace_id' => 'workspaces', 'business_id' => 'businesses'],
+            'agency_seo_spend' => ['agency_workspace_id' => 'workspaces', 'business_id' => 'businesses'],
+            'gbp_change_notices' => ['agency_workspace_id' => 'workspaces', 'business_id' => 'businesses'],
+            'agency_seo_contents' => ['agency_workspace_id' => 'workspaces', 'business_id' => 'businesses'],
+            // The Business's own data: cached provider results and the changes
+            // published to its hosted site.
+            'agency_seo_keyword_metrics' => ['business_id' => 'businesses'],
+            'agency_seo_gbp_audits' => ['business_id' => 'businesses'],
+            'agency_seo_site_changes' => ['business_id' => 'businesses'],
+            'seo_google_metrics' => ['business_id' => 'businesses'],
+            'seo_google_properties' => ['business_id' => 'businesses'],
             'mobile_activity_reads' => ['business_id' => 'businesses'],
             'mobile_notification_preferences' => ['business_id' => 'businesses'],
             'outreach_send_slots' => ['business_id' => 'businesses'],
+            'owner_temporary_grants' => ['workspace_id' => 'workspaces'],
             'site_lead_forms' => ['business_id' => 'businesses'],
             'website_analytics_campaigns' => ['workspace_id' => 'workspaces'],
             'business_google_operations' => ['business_id' => 'businesses'],
             'business_meta_operations' => ['business_id' => 'businesses'],
             'seo_audit_runs' => ['business_id' => 'businesses'],
+            // Per-account assistant rollout rows (workspace 0, "everyone", is never an owned Workspace).
+            'grove_rollouts' => ['workspace_id' => 'workspaces'],
         ];
+    }
+
+    /**
+     * Limits what ownedByReference() may delete in tables that also hold
+     * retained records. The complement of the retention predicate, so a row is
+     * always exactly one of the two.
+     *
+     * @return array<string, callable(Builder): void>
+     */
+    public static function ownedPredicates(): array
+    {
+        return [
+            'agency_seo_spend' => fn (Builder $q) => $q->where('agency_seo_spend.status', 'released'),
+            'agency_seo_authorizations' => fn (Builder $q) => $q->whereNot(self::seoUsedApproval()),
+        ];
+    }
+
+    private static function seoChargedSpend(): \Closure
+    {
+        return fn (Builder $q) => $q->where('agency_seo_spend.status', '!=', 'released');
+    }
+
+    /** An approval under which something was actually charged (or may have been). */
+    private static function seoUsedApproval(): \Closure
+    {
+        return fn (Builder $q) => $q->where(fn (Builder $any) => $any->whereExists(fn (Builder $spend) => $spend->from('agency_seo_spend')
+            ->whereColumn('agency_seo_spend.agency_workspace_id', 'agency_seo_authorizations.agency_workspace_id')
+            ->whereColumn('agency_seo_spend.kind', 'agency_seo_authorizations.kind')
+            ->where('agency_seo_spend.status', '!=', 'released')
+            ->where(fn (Builder $w) => $w->whereNull('agency_seo_authorizations.business_id')
+                ->orWhereColumn('agency_seo_spend.business_id', 'agency_seo_authorizations.business_id')))
+            // Scheduled map scans are charged on the scan itself, not in the spend table.
+            ->orWhere(fn (Builder $geo) => $geo->where('agency_seo_authorizations.kind', 'geo_schedule')
+                ->whereExists(fn (Builder $scan) => $scan->from('agency_seo_geo_scans')
+                    ->whereColumn('agency_seo_geo_scans.agency_workspace_id', 'agency_seo_authorizations.agency_workspace_id')
+                    ->where('agency_seo_geo_scans.idempotency_key', 'like', 'sched:%')
+                    ->whereRaw('coalesce(agency_seo_geo_scans.actual_micros, agency_seo_geo_scans.reserved_micros) > 0')
+                    ->where(fn (Builder $w) => $w->whereNull('agency_seo_authorizations.business_id')
+                        ->orWhereColumn('agency_seo_geo_scans.business_id', 'agency_seo_authorizations.business_id')))));
     }
 }

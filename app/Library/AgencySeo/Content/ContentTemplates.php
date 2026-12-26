@@ -28,13 +28,14 @@ final class ContentTemplates
 
         return match ($spec['type']) {
             // Four different angles, so weekly posts about the same service are never the same text.
+            // Google posts carry no phone number or link in the text (Google may remove them): the button does that.
             'gbp_post' => [
                 'title' => [$service.' in '.$city, 'Planning '.$lower.' in '.$city.'?', 'Booking '.$lower.': what to send us', $service.': check your date'][(int) $spec['angle']],
                 'body' => ($photo !== '' ? rtrim($photo, '.').'. ' : '').[
-                    $name.' offers '.$lower.' in '.$city.'.'.$served.' '.$contact.' to check your date.',
-                    'Planning an event in '.$city.'? Tell '.$name.' the date and venue and ask about '.$lower.'.'.$served.' '.$contact.'.',
-                    'For a quick answer about '.$lower.', send the date, start time, venue and rough guest count. '.$contact.'.',
-                    'Have a date in mind? Ask '.$name.' about '.$lower.' for your '.$city.' event.'.($others === [] ? '' : ' We also offer '.mb_strtolower(self::list(array_slice($others, 0, 3))).'.').' '.$contact.'.',
+                    $name.' offers '.$lower.' in '.$city.'.'.$served.' Send an enquiry to check your date.',
+                    'Planning an event in '.$city.'? Tell '.$name.' the date and venue and ask about '.$lower.'.'.$served,
+                    'For a quick answer about '.$lower.', send the date, start time, venue and rough guest count.',
+                    'Have a date in mind? Ask '.$name.' about '.$lower.' for your '.$city.' event.'.($others === [] ? '' : ' We also offer '.mb_strtolower(self::list(array_slice($others, 0, 3))).'.'),
                 ][(int) $spec['angle']],
             ],
             'article' => self::article($spec['angle'], $name, $lower, $city, $contact),
@@ -59,6 +60,18 @@ final class ContentTemplates
                 'body' => 'See our '.$lower.' page for '.$city.'.',
             ],
         };
+    }
+
+    /**
+     * A post written from a template the agency approved: {business}, {service} and {city} are filled from records.
+     *
+     * @return array{title: string, body: string}
+     */
+    public static function approved(string $template, array $f, array $spec): array
+    {
+        $body = strtr($template, ['{business}' => $f['business']['name'], '{service}' => mb_strtolower($spec['service']), '{city}' => $spec['city']]);
+
+        return ['title' => $spec['service'].' in '.$spec['city'], 'body' => trim($body)];
     }
 
     /** Subjects for the monthly articles; each is a different piece, never the same text with a word swapped. */

@@ -16,6 +16,7 @@ class AgencySeoSetting extends Model
         'paused_at' => 'datetime',
         'policies' => 'array',
         'preset_policy' => 'array',
+        'gbp_defaults' => 'array',
         'monthly_cap_micros' => 'integer',
         'client_monthly_cap_micros' => 'integer',
         'alert_threshold_percent' => 'integer',

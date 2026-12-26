@@ -437,6 +437,37 @@ final class StripeApiPlatformGateway implements PlatformStripeGateway
         return $this->subscriptionSnapshot($subscription);
     }
 
+    public function previewPriceChange(string $providerSubscriptionId, string $providerPriceId): array
+    {
+        try {
+            $current = $this->client()->subscriptions->retrieve($providerSubscriptionId, []);
+            $itemId = $current->items->data[0]->id ?? null;
+
+            if (! is_string($itemId)) {
+                throw PlatformBillingException::because(PlatformBillingException::PROVIDER_FAILED);
+            }
+
+            // The preview endpoint, at the API version that introduced it (this SDK has no typed method for it yet).
+            $invoice = $this->client()->request('post', '/v1/invoices/create_preview', [
+                'subscription' => $providerSubscriptionId,
+                'subscription_details' => [
+                    'items' => [['id' => $itemId, 'price' => $providerPriceId]],
+                    'proration_behavior' => 'always_invoice',
+                ],
+            ], ['stripe_version' => '2024-09-30.acacia']);
+        } catch (ApiErrorException) {
+            throw PlatformBillingException::because(PlatformBillingException::PROVIDER_FAILED);
+        }
+
+        $proration = 0;
+
+        foreach ($invoice->lines->data ?? [] as $line) {
+            $proration += ($line->proration ?? false) ? (int) $line->amount : 0;
+        }
+
+        return ['currency' => strtoupper((string) $invoice->currency), 'amount_due_minor' => (int) $invoice->amount_due, 'proration_minor' => $proration];
+    }
+
     public function setCancelAtPeriodEnd(string $providerSubscriptionId, bool $cancelAtPeriodEnd): PlatformSubscriptionSnapshot
     {
         try {

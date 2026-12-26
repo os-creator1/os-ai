@@ -302,7 +302,8 @@ class AgencySeoController extends Controller
             'committed' => $presets->committed($id), 'limit' => $presets->limit($id),
             'platformLimit' => Presets::platformLimit(),
             'policy' => $this->context->settings($id)->preset_policy,
-            'preview' => $preview, 'selected' => $input['clients'] ?? [],
+            'preview' => $preview,
+            'selected' => $request->boolean('all') ? $clients->map(fn ($row) => $row['business']->uid)->values()->all() : ($input['clients'] ?? []),
             'isOwner' => $this->context->maySpend(Auth::user(), $agency),
         ]);
     }
@@ -343,7 +344,8 @@ class AgencySeoController extends Controller
     {
         $report = $reports->byToken($token) ?? abort(404);
 
-        return view('customer.agency.seo-report', ['report' => $report->data, 'public' => true, 'pdfUrl' => route('agency-seo.shared-report.pdf', [$token])]);
+        return view('customer.agency.seo-report', ['report' => $report->data, 'public' => true,
+            'gbp' => config('gbp_autopilot.report.shared_link') ? \App\Library\GbpAutopilot\Performance::forReport($report) : null, 'pdfUrl' => route('agency-seo.shared-report.pdf', [$token])]);
     }
 
     private function business(Workspace $agency, string $uid): Business

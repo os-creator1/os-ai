@@ -5,6 +5,7 @@ namespace App\Library\Assistant\Tools;
 use App\Library\Assistant\ActionOutcome;
 use App\Library\Assistant\ActionPreview;
 use App\Library\Assistant\AssistantContext;
+use App\Library\Assistant\Capability\CapabilityDefinition;
 
 /**
  * A write the assistant can PREPARE. It never runs from model text: the model may only name the tool and offer
@@ -23,6 +24,8 @@ interface ActionTool
     public const MODE_HANDOFF = 'handoff';
 
     public function key(): string;
+
+    public function definition(): CapabilityDefinition;
 
     public function description(): string;
 

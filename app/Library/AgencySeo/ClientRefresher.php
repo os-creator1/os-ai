@@ -2,6 +2,9 @@
 
 namespace App\Library\AgencySeo;
 
+use App\Library\GbpAutopilot\AutopilotRunner;
+use App\Library\GbpAutopilot\GbpSettings;
+use App\Library\GbpAutopilot\SelfManaged;
 use App\Models\AgencyClientWorkspaceRelationship;
 use App\Models\AgencySeoSnapshot;
 use App\Models\Business;
@@ -28,13 +31,34 @@ final class ClientRefresher
         $facts ??= $this->facts->gather($business);
         // Drafts belong to the agency that made them.
         $facts['contents'] = array_values(array_filter($facts['contents'] ?? [], fn ($c) => (int) $c['agency_workspace_id'] === (int) $link->agency_workspace_id));
+        $self = SelfManaged::is($link);
         if ($this->context->decision((int) $link->agency_workspace_id, (int) $business->id, 'reply_preparation') === Permissions::DISABLED) {
             $facts['gbp_drafts'] = array_values(array_filter($facts['gbp_drafts'] ?? [], fn ($d) => $d['kind'] !== 'review_reply'));
         }
-        $package = $this->context->decision((int) $link->agency_workspace_id, (int) $business->id, 'rank_tracking') === Permissions::DISABLED
+        $package = $self || $this->context->decision((int) $link->agency_workspace_id, (int) $business->id, 'rank_tracking') === Permissions::DISABLED
             ? null : $this->packages->build($link, $business, $facts);
 
-        return $this->planner->plan($business, $facts, $this->links($link, $business), $package);
+        $drafts = $this->planner->plan($business, $facts, $this->links($link, $business), $package);
+        // A self-managed business gets the Google work only; the rest is the agency service.
+        if ($self) {
+            $drafts = array_values(array_filter($drafts, fn (array $d): bool => in_array($d['action'], ['gbp_item', 'gbp_profile'], true)
+                || ($d['action'] === 'content' && ($d['payload']['type'] ?? null) === 'gbp_post') || str_starts_with($d['rule'], 'GBP-')));
+        }
+
+        return GbpSettings::mode((int) $link->agency_workspace_id, (int) $business->id) === GbpSettings::MANUAL ? self::recommendationsOnly($drafts) : $drafts;
+    }
+
+    /** Manual mode: the same findings, as things for a person to do on Google. Nothing is prepared for sending. */
+    private static function recommendationsOnly(array $drafts): array
+    {
+        foreach ($drafts as &$draft) {
+            if (in_array($draft['action'], ['gbp_item', 'gbp_profile'], true) || ($draft['action'] === 'content' && ($draft['payload']['type'] ?? null) === 'gbp_post')) {
+                $draft = ['action' => 'manual', 'blocked' => true, 'payload' => [],
+                    'evidence' => array_merge($draft['evidence'], ['Manual mode: MotionGrove recommends this but does not send it.'])] + $draft;
+            }
+        }
+
+        return $drafts;
     }
 
     public function sync(AgencyClientWorkspaceRelationship $link, Business $business, array $drafts): array
@@ -55,6 +79,13 @@ final class ClientRefresher
         $this->prepare($agency, $business, $link);
         $facts = $this->facts->gather($business);
         $counts = $this->sync($link, $business, $this->drafts($link, $business, $facts));
+        app(AutopilotRunner::class)->run($agency, $business);
+        app(\App\Library\GbpAutopilot\Blockers::class)->alert($agency, $business);
+        if (SelfManaged::is($link)) {
+            $this->context->clientSettings($agencyId, (int) $business->id)->fill(['last_audited_at' => now(), 'last_error' => null])->save();
+
+            return $counts;
+        }
         $health = HealthScore::compute($facts);
 
         // Preset work: give a newly linked client the approved preset, then retry anything it could not set up before.
@@ -83,11 +114,12 @@ final class ClientRefresher
     private function prepare(Workspace $agency, Business $business, AgencyClientWorkspaceRelationship $link): void
     {
         $on = fn (string $key): bool => $this->context->decision((int) $agency->id, (int) $business->id, $key) === Permissions::AUTOMATIC;
+        $self = SelfManaged::is($link);
         $steps = [
             'gbp_audit' => function () use ($business) {
                 $audit = app(Gbp\ProfileAudit::class);
                 $age = DB::table('agency_seo_gbp_audits')->where('business_id', $business->id)->value('fetched_at');
-                if ($age === null || \Illuminate\Support\Carbon::parse($age)->lt(now()->subDays(7))) {
+                if ($age === null || \Illuminate\Support\Carbon::parse($age)->lt(now()->subDays(7)) || Gbp\ProfileAudit::outdated((int) $business->id)) {
                     $audit->run($business);
                 }
             },
@@ -101,7 +133,7 @@ final class ClientRefresher
             },
         ];
         foreach ($steps as $permission => $step) {
-            if (! $on($permission)) {
+            if (! $on($permission) || ($self && ! in_array($permission, ['gbp_audit', 'content_preparation'], true))) {
                 continue;
             }
             try {
@@ -139,7 +171,9 @@ final class ClientRefresher
     {
         $agency = $link->agencyWorkspace;
         $client = $business->workspace;
-        $url = $agency && $client ? route('customer.workspaces.clients.show', [$agency->uid, $client->uid]) : null;
+        $url = $agency && $client ? (SelfManaged::is($link)
+            ? route('customer.workspaces.businesses.gbp-automation.show', [$client->uid, $business->uid])
+            : route('customer.workspaces.clients.show', [$agency->uid, $client->uid])) : null;
 
         return ['google' => $url, 'keywords' => $url, 'citations' => $url, 'website' => $url, 'business' => $url, 'reviews' => $url];
     }

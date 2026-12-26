@@ -2,6 +2,8 @@
 
 namespace App\Library\Assistant\Tools;
 
+use App\Library\Assistant\Capability\CapabilityDefinition;
+use App\Library\Assistant\Capability\Risk;
 use App\Library\Assistant\ActionOutcome;
 use App\Library\Assistant\ActionPreview;
 use App\Library\Assistant\AssistantActionRefused;
@@ -26,6 +28,11 @@ final class CreateBookingTypeTool implements ActionTool
     public function key(): string
     {
         return 'create_booking_type';
+    }
+
+    public function definition(): CapabilityDefinition
+    {
+        return new CapabilityDefinition('Create a booking type', 'calendar', Risk::Medium, ['access_backend'], ['calendar']);
     }
 
     public function description(): string

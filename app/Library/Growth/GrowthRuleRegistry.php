@@ -39,14 +39,16 @@ use App\Library\Growth\Rules\WebsitePackageOutOfSyncRule;
  */
 final class GrowthRuleRegistry
 {
-    /** @var array<string, GrowthRule>|null */
-    private static ?array $rules = null;
+    /** @var array<int, array<string, GrowthRule>> keyed by whether Business Intelligence is on */
+    private static array $rules = [];
 
     /** @return array<string, GrowthRule> keyed by rule key, in registry order */
     public static function all(): array
     {
-        if (self::$rules !== null) {
-            return self::$rules;
+        $insights = (int) (bool) config('business_insights.enabled', false);
+
+        if (isset(self::$rules[$insights])) {
+            return self::$rules[$insights];
         }
 
         $list = [
@@ -85,6 +87,8 @@ final class GrowthRuleRegistry
             new FormsQuietRule(),
             // Automations
             new AutomationFailuresRule(),
+            // Business Intelligence signals (absent entirely while the feature is off)
+            ...($insights ? \App\Library\Growth\Signals\SignalRules::all() : []),
         ];
 
         $rules = [];
@@ -99,7 +103,7 @@ final class GrowthRuleRegistry
             $rules[$key] = $rule;
         }
 
-        return self::$rules = $rules;
+        return self::$rules[$insights] = $rules;
     }
 
     public static function find(string $key): ?GrowthRule

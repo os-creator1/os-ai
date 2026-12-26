@@ -30,7 +30,7 @@ final class HttpGbpPublishingClient implements GbpPublishingClient
     {
     }
 
-    public function createPost(string $accessToken, string $location, string $summary, ?string $ctaType, ?string $ctaUrl, ?string $photoUrl): string
+    public function createPost(string $accessToken, string $location, string $summary, ?string $ctaType, ?string $ctaUrl, ?string $photoUrl, ?array $offer = null): string
     {
         $this->assertLocation($location);
 
@@ -42,6 +42,18 @@ final class HttpGbpPublishingClient implements GbpPublishingClient
                 : ['actionType' => $ctaType, 'url' => $this->httpsUrl($ctaUrl)];
         }
 
+        if ($offer !== null) {
+            $date = fn (string $d): array => ['year' => (int) substr($d, 0, 4), 'month' => (int) substr($d, 5, 2), 'day' => (int) substr($d, 8, 2)];
+            $body['topicType'] = $offer['topic'] === 'OFFER' ? 'OFFER' : 'EVENT';
+            $body['event'] = ['title' => mb_substr((string) $offer['title'], 0, 58), 'schedule' => ['startDate' => $date($offer['start']), 'endDate' => $date($offer['end'])]];
+            if ($body['topicType'] === 'OFFER') {
+                $body['offer'] = array_filter(['couponCode' => $offer['coupon'] ?? null, 'termsConditions' => $offer['terms'] ?? null,
+                    'redeemOnlineUrl' => isset($offer['redeem_url']) ? $this->httpsUrl($offer['redeem_url']) : null]);
+                // Google ignores the button on an offer.
+                unset($body['callToAction']);
+            }
+        }
+
         if ($photoUrl !== null) {
             $body['media'] = [['mediaFormat' => 'PHOTO', 'sourceUrl' => $this->httpsUrl($photoUrl)]];
         }
@@ -51,7 +63,7 @@ final class HttpGbpPublishingClient implements GbpPublishingClient
         return $this->resourceName($created);
     }
 
-    public function uploadPhoto(string $accessToken, string $location, string $bytes, string $mimeType): string
+    public function uploadPhoto(string $accessToken, string $location, string $bytes, string $mimeType, string $category = 'ADDITIONAL'): string
     {
         $this->assertLocation($location);
 
@@ -72,7 +84,7 @@ final class HttpGbpPublishingClient implements GbpPublishingClient
 
         $created = $this->json('post', self::BASE . '/' . $location . '/media', $accessToken, [
             'mediaFormat' => 'PHOTO',
-            'locationAssociation' => ['category' => 'ADDITIONAL'],
+            'locationAssociation' => ['category' => preg_match('/^[A-Z_]{3,24}$/', $category) === 1 ? $category : 'ADDITIONAL'],
             'dataRef' => ['resourceName' => $ref],
         ]);
 
@@ -106,6 +118,9 @@ final class HttpGbpPublishingClient implements GbpPublishingClient
                 self::rating($review['starRating'] ?? null),
                 is_string($review['comment'] ?? null) ? mb_substr($review['comment'], 0, 4000) : '',
                 is_array($review['reviewReply'] ?? null),
+                self::word($review['reviewReply']['reviewReplyState'] ?? null, 12),
+                self::word($review['reviewReply']['policyViolation'] ?? null, 64),
+                is_string($review['createTime'] ?? null) ? mb_substr($review['createTime'], 0, 40) : null,
             );
         }
 
@@ -119,6 +134,11 @@ final class HttpGbpPublishingClient implements GbpPublishingClient
         }
 
         $this->json('put', self::BASE . '/' . $reviewResourceName . '/reply', $accessToken, ['comment' => $comment]);
+    }
+
+    private static function word(mixed $value, int $max): ?string
+    {
+        return is_string($value) && preg_match('/^[A-Z_]{1,'.$max.'}$/', $value) === 1 ? $value : null;
     }
 
     /** Google sends the rating as a word. */

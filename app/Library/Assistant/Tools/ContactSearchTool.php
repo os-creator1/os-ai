@@ -2,6 +2,8 @@
 
 namespace App\Library\Assistant\Tools;
 
+use App\Library\Assistant\Capability\CapabilityDefinition;
+use App\Library\Assistant\Capability\Risk;
 use App\Library\Assistant\AssistantContext;
 use App\Library\Assistant\AssistantHandles;
 use App\Library\Assistant\ToolResult;
@@ -18,6 +20,11 @@ final class ContactSearchTool implements ReadTool
     public function key(): string
     {
         return 'find_contact';
+    }
+
+    public function definition(): CapabilityDefinition
+    {
+        return new CapabilityDefinition('Find a contact', 'contacts', Risk::Read, ['view_contact'], []);
     }
 
     public function description(): string
@@ -58,6 +65,7 @@ final class ContactSearchTool implements ReadTool
             $found === [] ? ['No contact matched that search among the contacts you can see.'] : [],
             true,
             $display,
+            \App\Library\Assistant\Blocks\Blocks::list(\App\Library\Assistant\Blocks\Blocks::contacts(array_map(fn (array $c): array => ['name' => $c['name'] ?: $c['phone'], 'phone' => $c['phone'], 'url' => route('customer.workspaces.businesses.people.show', [$workspaceUid, $businessUid, $c['uid']])], $found))),
         );
     }
 }

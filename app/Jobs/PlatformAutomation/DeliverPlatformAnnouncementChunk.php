@@ -2,6 +2,8 @@
 
 namespace App\Jobs\PlatformAutomation;
 
+use App\Library\Mobile\MobileRecipients;
+use App\Library\Mobile\Push\MobilePushSender;
 use App\Mail\PlatformAutomationMail;
 use App\Models\PlatformAnnouncement;
 use App\Models\PlatformAnnouncementReceipt;
@@ -37,7 +39,7 @@ class DeliverPlatformAnnouncementChunk implements ShouldQueue
         $announcement = PlatformAnnouncement::query()->find($this->announcementId);
 
         // Cancelled / expired between publish and this chunk: deliver nothing more.
-        if ($announcement === null || $announcement->status !== \App\Enums\PlatformOwner\PlatformAnnouncementStatus::Published) {
+        if ($announcement === null || $announcement->effectiveStatus() !== \App\Enums\PlatformOwner\PlatformAnnouncementStatus::Published) {
             return;
         }
 
@@ -58,8 +60,9 @@ class DeliverPlatformAnnouncementChunk implements ShouldQueue
                 $fresh = true;
 
                 try {
-                    $this->deliver($announcement, $user, $channel);
-                    $receipt->forceFill(['delivered_at' => now()])->save();
+                    if ($this->deliver($announcement, $user, $channel)) {
+                        $receipt->forceFill(['delivered_at' => now()])->save();
+                    }
                 } catch (Throwable $e) {
                     // One bad address must not fail the chunk. The receipt stays
                     // undelivered; the error is reported, not shown to anyone.
@@ -73,13 +76,27 @@ class DeliverPlatformAnnouncementChunk implements ShouldQueue
         DB::table('platform_announcements')->where('id', $announcement->id)->increment('recipients_done', $done);
     }
 
-    private function deliver(PlatformAnnouncement $announcement, User $user, string $channel): void
+    /** @return bool whether something reached this person; false (no phone registered) is not a delivery */
+    private function deliver(PlatformAnnouncement $announcement, User $user, string $channel): bool
     {
+        if ($channel === 'push') {
+            return app(MobilePushSender::class)->sendAnnouncement(
+                app(MobileRecipients::class)->pushDevicesFor($user),
+                'announcement:' . $announcement->id,
+                $announcement->title,
+                $announcement->body,
+                $announcement->uid,
+                $announcement->expires_at === null ? null : (int) now()->diffInSeconds($announcement->expires_at, false),
+            ) > 0;
+        }
+
         if ($channel === 'notification') {
             $user->notify(new PlatformNoticeNotification($announcement->title, $announcement->body, $announcement->severity, $announcement->id));
         } elseif ($channel === 'email') {
             Mail::to($user->email)->send(new PlatformAutomationMail($announcement->title, $announcement->body, 'product_notice'));
         }
         // 'banner' is the receipt itself: the shell shows banners for receipts it can find.
+
+        return true;
     }
 }
